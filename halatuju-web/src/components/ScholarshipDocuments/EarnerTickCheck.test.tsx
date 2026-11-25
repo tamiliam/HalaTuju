@@ -132,3 +132,32 @@ describe('#84: ask before saving a disagreeing tick', () => {
     expect(screen.queryByTestId('earner-tick-check')).toBeNull()
   })
 })
+
+describe('TD-NEW-earner-tick-followups: who and what the sentence names', () => {
+  // The sentences keep their placeholders so the test reads what fills them.
+  const tt = (k: string) => (/\.earnerCheck\.(ask|note)Not/.test(k) ? `${k} {who} | {status}` : k)
+  function Named({ conflicts, whoKey, start = [] }: { conflicts: EarnerTickConflicts; whoKey?: string; start?: WorkingMemberRole[] }) {
+    const check = useEarnerTickCheck({ conflicts, members: start, t: tt, whoKey, saveMembers: jest.fn() })
+    return <div><button type="button" onClick={(e) => check.toggle('brother', e.currentTarget)}>tick-brother</button>{check.node}</div>
+  }
+
+  it('(c) mid-sentence {who} is the sentence-case label, by default the wizard\'s', () => {
+    render(<Named conflicts={{ brother: { kind: 'not_listed' } }} />)
+    fireEvent.click(screen.getByText('tick-brother'))
+    expect(screen.getByRole('alertdialog').textContent).toContain(`${W}.askNotListed ${W}.who.brother`)
+  })
+
+  it('(c) a caller (the Action Centre switch) passes its own labels; the standing note uses them too', () => {
+    render(<Named conflicts={{ brother: { kind: 'not_listed' } }} whoKey="scholarship.incomeRouteSwitch.who" start={['brother']} />)
+    expect(screen.getByTestId('earner-tick-note-brother').textContent).toContain('scholarship.incomeRouteSwitch.who.brother')
+  })
+
+  it('(b) every served occupation is named, in order; an older api\'s single occupation still reads', () => {
+    const { unmount } = render(<Named conflicts={{ brother: { kind: 'not_working', occupation: 'unemployed', occupations: ['unemployed', 'homemaker'] } }} start={['brother']} />)
+    expect(screen.getByTestId('earner-tick-note-brother').textContent).toContain(
+      '| scholarship.nextSteps.story.cardA.prof.unemployed, scholarship.nextSteps.story.cardA.prof.homemaker')
+    unmount()
+    render(<Named conflicts={{ brother: { kind: 'not_working', occupation: 'retired' } }} start={['brother']} />)
+    expect(screen.getByTestId('earner-tick-note-brother').textContent).toMatch(/\| scholarship\.nextSteps\.story\.cardA\.prof\.retired$/)
+  })
+})

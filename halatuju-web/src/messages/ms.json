@@ -1488,13 +1488,20 @@
             "sister": "Kakak"
           },
           "earnerCheck": {
+            "who": {
+              "father": "bapa anda",
+              "mother": "ibu anda",
+              "guardian": "penjaga sah anda",
+              "brother": "abang anda",
+              "sister": "kakak anda"
+            },
             "askNotWorking": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}.",
             "askNotListed": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini.",
             "askCheck": "Sila semak. Jika butiran keluarga anda sudah lapuk, kemas kini juga. Kami meminta IC dan bukti pendapatan bagi setiap orang yang ditanda di sini.",
             "confirm": "Ya, mereka bekerja",
             "cancel": "Tidak, jangan tanda",
-            "noteNotWorking": "{who} ditanda sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}. Sila semak jawapan mana yang betul dan betulkan yang satu lagi.",
-            "noteNotListed": "{who} ditanda sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini. Sila semak jawapan mana yang betul dan betulkan yang satu lagi."
+            "noteNotWorking": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}. Sila semak jawapan mana yang betul dan betulkan yang satu lagi.",
+            "noteNotListed": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini. Sila semak jawapan mana yang betul dan betulkan yang satu lagi."
           },
           "icHelp": {
             "father": "Gambar MyKad bapa anda. Kami menggunakannya untuk mengesahkan dokumen pendapatan yang biasanya dikeluarkan atas namanya.",
@@ -2077,7 +2084,14 @@
         "salary": "Kami tidak menerima STR"
       },
       "earnerQ": "STR didaftarkan atas nama siapa?",
-      "membersQ": "Siapa dalam isi rumah anda yang memperoleh pendapatan? Tandakan semua.",
+      "who": {
+        "father": "bapa anda",
+        "mother": "ibu anda",
+        "guardian": "penjaga anda",
+        "brother": "abang anda",
+        "sister": "kakak anda"
+      },
+      "membersQ": "Siapa dalam isi rumah anda yang bekerja? Tandakan semua.",
       "member": {
         "father": "Bapa",
         "mother": "Ibu",
@@ -4738,8 +4752,9 @@
         "reason": "Sebab: {reason}",
         "earners": "Pencari nafkah",
         "noEarner": "Tiada yang dinamakan",
-        "tickDisagrees": "Ditanda sebagai berpendapatan, tetapi butiran keluarga menyatakan: {status}",
-        "tickNotListed": "{role}: ditanda sebagai berpendapatan, tetapi tiada dalam butiran keluarga"
+        "earnerDisagrees": "{role} (butiran keluarga tidak sepadan)",
+        "tickDisagrees": "Ditanda sebagai bekerja, tetapi butiran keluarga menyatakan: {status}",
+        "tickNotListed": "{role}: ditanda sebagai bekerja, tetapi tiada dalam butiran keluarga"
       },
       "call": {
         "needs": "Telefon dikongsi: hubungi ibu bapa",

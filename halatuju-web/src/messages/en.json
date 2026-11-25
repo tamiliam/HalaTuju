@@ -1488,13 +1488,20 @@
             "sister": "Elder sister"
           },
           "earnerCheck": {
+            "who": {
+              "father": "your father",
+              "mother": "your mother",
+              "guardian": "your legal guardian",
+              "brother": "your elder brother",
+              "sister": "your elder sister"
+            },
             "askNotWorking": "You are ticking {who} as working, but your family details say: {status}.",
             "askNotListed": "You are ticking {who} as working, but your family details do not list this person.",
             "askCheck": "Please check. If your family details are out of date, update them too. We ask for an IC and proof of income for everyone ticked here.",
             "confirm": "Yes, they work",
             "cancel": "No, leave unticked",
-            "noteNotWorking": "{who} is ticked as working, but your family details say: {status}. Please check which answer is right and correct the other.",
-            "noteNotListed": "{who} is ticked as working, but your family details do not list this person. Please check which answer is right and correct the other."
+            "noteNotWorking": "You ticked {who} as working, but your family details say: {status}. Please check which answer is right and correct the other.",
+            "noteNotListed": "You ticked {who} as working, but your family details do not list this person. Please check which answer is right and correct the other."
           },
           "icHelp": {
             "father": "A photo of your father's MyKad. We use it to verify the income documents that are usually issued in their name.",
@@ -2077,7 +2084,14 @@
         "salary": "We don't receive STR"
       },
       "earnerQ": "Whose name is the STR registered in?",
-      "membersQ": "Who in your household earns an income? Tick everyone.",
+      "who": {
+        "father": "your father",
+        "mother": "your mother",
+        "guardian": "your guardian",
+        "brother": "your elder brother",
+        "sister": "your elder sister"
+      },
+      "membersQ": "Who in your household is working? Tick everyone.",
       "member": {
         "father": "Father",
         "mother": "Mother",
@@ -4738,8 +4752,9 @@
         "reason": "Reason: {reason}",
         "earners": "Household earners",
         "noEarner": "No one named",
-        "tickDisagrees": "Ticked as earning, but the family details say: {status}",
-        "tickNotListed": "{role}: ticked as earning, but not in the family details"
+        "earnerDisagrees": "{role} (the family details disagree)",
+        "tickDisagrees": "Ticked as working, but the family details say: {status}",
+        "tickNotListed": "{role}: ticked as working, but not in the family details"
       },
       "call": {
         "needs": "Shared phone: call parent",

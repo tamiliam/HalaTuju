@@ -24,7 +24,8 @@ jest.mock('@/lib/api', () => ({
   listDocuments: jest.fn(),
   switchIncomeRoute: jest.fn(),
 }))
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
+// The question's own sentences keep their placeholders, so a test can read what fills `{who}` and `{status}`.
+jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => (/\.earnerCheck\.(ask|note)Not/.test(k) ? `${k} {who} | {status}` : k), locale: 'en' }) }))
 jest.mock('./DocumentHelpCoach', () => ({ __esModule: true, default: () => null, CoachCard: () => null }))
 jest.mock('./IncomeClusterCoach', () => ({ __esModule: true, default: () => null }))
 
@@ -55,6 +56,15 @@ async function openSalary(conflicts: EarnerTickConflicts | null = CONFLICTS) {
 beforeEach(() => { jest.clearAllMocks() })
 
 describe('#84 after submission: the Action Centre asks before holding a disagreeing tick', () => {
+  it('TD-NEW-earner-tick-followups (c): the question names the member with the switch\'s own sentence-case label', async () => {
+    await openSalary({ mother: { kind: 'not_working', occupation: 'unemployed', occupations: ['unemployed', 'homemaker'] } })
+    await act(async () => { fireEvent.click(chip('mother')) })
+    const text = screen.getByRole('alertdialog').textContent || ''
+    expect(text).toContain(`${S}.who.mother`)
+    expect(text).not.toContain(`${W.replace('.earnerCheck', '')}.member.mother`)
+    expect(text).toContain('scholarship.nextSteps.story.cardA.prof.unemployed, scholarship.nextSteps.story.cardA.prof.homemaker')
+  })
+
   it('a disagreeing member is asked about, not ticked; "No" leaves it unticked', async () => {
     await openSalary()
     fireEvent.click(chip('mother'))

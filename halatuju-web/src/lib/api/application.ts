@@ -180,7 +180,9 @@ export interface ScholarshipApplication {
 }
 
 export type WorkingMemberRole = 'father' | 'mother' | 'guardian' | 'brother' | 'sister'
-export type EarnerTickConflict = { kind: 'not_working'; occupation: string } | { kind: 'not_listed' }
+/** `occupations` (TD-NEW-earner-tick-followups (b)): every distinct non-earning code, in listing order —
+ *  a role listed twice can say two. Optional for one release: an older api sends `occupation` only. */
+export type EarnerTickConflict = { kind: 'not_working'; occupation: string; occupations?: string[] } | { kind: 'not_listed' }
 export type EarnerTickConflicts = Partial<Record<WorkingMemberRole, EarnerTickConflict>>
 
 export async function submitScholarshipApplication(

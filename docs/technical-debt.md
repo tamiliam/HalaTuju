@@ -9827,3 +9827,10 @@ the wizard's capitalised member labels mid-sentence; the Action Centre switch's 
 the switch's own; and the switch asks who "earns an income" while the question (and the wizard) says "working". A
 wording pass that needs
 Sol's Malay and Tamil read. *(C - S)*
+
+**Built 2026-11-25 (branch req84-td754-755, not yet live).** (a) the earners line marks each served warning
+(`FamilyAnswers.tsx`, `earner-disagrees-<member>`); (b) `occupations` served beside `occupation`, every name shown,
+the old shape still read (`test_a_role_listed_twice_serves_every_distinct_non_earning_occupation`,
+`lib/earnerTicks.ts`); (c) sentence-case `earnerCheck.who.*` and `incomeRouteSwitch.who.*`, the switch passes its
+own, "working" throughout (tests in `EarnerTickCheck.test.tsx`, `IncomeRouteSwitch.earnerTicks.test.tsx`,
+`FamilyAnswers.earnerTicks.test.tsx`). ms / ta drafts wait for Sol's read.

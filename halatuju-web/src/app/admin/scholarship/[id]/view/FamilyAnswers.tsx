@@ -16,6 +16,7 @@
  * the income beside it.
  */
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
+import { conflictOccupations } from '@/lib/earnerTicks'
 import type { T } from './shared'
 
 const CA = 'scholarship.nextSteps.story.cardA'
@@ -26,7 +27,7 @@ const OTHER_ROLES = new Set(['brother', 'sister', 'guardian'])
  *  `family.earner_tick_warnings` (the one rule is `family.earner_tick_conflicts`). Declared here,
  *  not on `AdminScholarshipDetail`, because `admin-api/applications.ts` sits at the 600-line limit.
  *  Absent (an older api) or empty = no warning, a plain "Earns". */
-export type EarnerTickWarning = { member: string; kind: 'not_working' | 'not_listed'; occupation?: string }
+export type EarnerTickWarning = { member: string; kind: 'not_working' | 'not_listed'; occupation?: string; occupations?: string[] }
 type FamilyDetail = AdminScholarshipDetail & { earner_tick_warnings?: EarnerTickWarning[] | null }
 
 type Member = { key: string; role: string; name?: string; occupation?: string; occupationOther?: string }
@@ -93,7 +94,7 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
                 {earns && !disagrees && <span className="ml-1.5 rounded bg-positive-50 px-1.5 py-0.5 text-xs text-positive-700">{t(`${FA}.earns`)}</span>}
                 {disagrees && (
                   <p className="mt-0.5 text-xs font-medium text-caution-800" data-testid={`earner-tick-warning-${m.role}`}>
-                    ⚠ {t(`${FA}.tickDisagrees`, { status: disagrees.occupation ? t(`${CA}.prof.${disagrees.occupation}`) : '' })}
+                    ⚠ {t(`${FA}.tickDisagrees`, { status: conflictOccupations(disagrees).map((o) => t(`${CA}.prof.${o}`)).join(', ') })}
                   </p>
                 )}
                 {typeof amount === 'number' && amount > 0 && (
@@ -119,7 +120,16 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
       {earners && (
         <p className="mt-2 text-sm text-ground-800">
           <span className="text-xs text-ground-400 uppercase tracking-wider">{t(`${FA}.earners`)}: </span>
-          {earners.length ? earners.map(roleLabel).join(', ') : t(`${FA}.noEarner`)}
+          {/* TD-NEW-earner-tick-followups (a): a ticked member the family details disagree with is marked here
+              too (the SERVED warnings), so no plain name sits beside the warning above. */}
+          {earners.length ? earners.map((r, i) => (
+            <span key={`${r}-${i}`}>
+              {i > 0 && ', '}
+              {warnings.has(r)
+                ? <span className="font-medium text-caution-800" data-testid={`earner-disagrees-${r}`}>⚠ {t(`${FA}.earnerDisagrees`, { role: roleLabel(r) })}</span>
+                : roleLabel(r)}
+            </span>
+          )) : t(`${FA}.noEarner`)}
         </p>
       )}
     </div>

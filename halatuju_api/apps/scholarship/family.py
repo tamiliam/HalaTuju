@@ -309,9 +309,12 @@ def _roster_occupations(application, member):
 def earner_tick_conflicts(application):
     """Request #84 (2026-11-25): THE ONE RULE for "a tick on the income step's who-is-working
     question disagrees with the family details". For each of the five members, what a tick WOULD
-    disagree with: ``{'kind': 'not_working', 'occupation': <code>}`` when every listing of that
-    member carries a NON_EARNING occupation (unemployed, homemaker, retired, unable, deceased,
-    no_contact), or ``{'kind': 'not_listed'}`` when the details do not list them. A member who
+    disagree with: ``{'kind': 'not_working', 'occupation': <first code>, 'occupations': [<every
+    distinct code, in listing order>]}`` when every listing of that member carries a NON_EARNING
+    occupation (unemployed, homemaker, retired, unable, deceased, no_contact), or
+    ``{'kind': 'not_listed'}`` when the details do not list them. (TD-NEW-earner-tick-followups
+    (b): a brother listed twice, "unemployed" and "homemaker", is served both; ``occupation`` stays
+    the first one so a web image from before this change still reads it.) A member who
     agrees, or whose listing has no occupation (or 'other'), is absent — the details say nothing
     against the tick. ``{}`` when no structured roster is filled in at all (nothing to compare).
 
@@ -326,7 +329,8 @@ def earner_tick_conflicts(application):
         if occs is None:
             out[member] = {'kind': 'not_listed'}
         elif all(o in NON_EARNING for o in occs):
-            out[member] = {'kind': 'not_working', 'occupation': occs[0]}
+            distinct = list(dict.fromkeys(occs))
+            out[member] = {'kind': 'not_working', 'occupation': distinct[0], 'occupations': distinct}
     return out
 
 

@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### refactor: sprint #84 follow-ups - TD-NEW-earner-tick-followups (2026-11-25)
+
+Branch req84-td754-755 (cut from req84-on-live 18bdc828a), not pushed. Migration: none. Services: both. Brief:
+`docs/plans/2026-11-25-req84-td754-755-brief.md`; ruling in `docs/decisions.md` (25 Nov 2026, #84 follow-ups).
+- **(a) Officer's earners line:** "Household earners" marks each ticked member the served `earner_tick_warnings`
+  names ("Mother (the family details disagree)", amber), so no plain name sits beside the warning.
+- **(b) A role listed twice:** `family.earner_tick_conflicts` now serves `occupations` (every distinct non-earning code,
+  in listing order) beside `occupation` (still the first, for the old web image). The student's question and note and
+  the officer's warning name them all ("unemployed, homemaker"); the web reads an older api's single `occupation`
+  (`lib/earnerTicks.ts`). The a37 pin is unchanged (the field list did not move).
+- **(c) Wording:** mid-sentence `{who}` uses new sentence-case labels ("your mother"): the wizard's
+  `scholarship.docs.income.wizard.earnerCheck.who.*` and the switch's own `scholarship.incomeRouteSwitch.who.*`
+  (the switch's question now uses the switch's labels). The standing notes put `{who}` mid-sentence ("You ticked your
+  mother as working..."). "Working" throughout: the switch asks "Who in your household is working?" and the officer's
+  warnings say "Ticked as working". en final; ms and ta drafts for Sol's read. New: `earnerCheck.who.*`,
+  `incomeRouteSwitch.who.*`, `admin.scholarship.familyAnswers.earnerDisagrees`. Changed: `earnerCheck.noteNotWorking`,
+  `earnerCheck.noteNotListed`, `incomeRouteSwitch.membersQ`, `familyAnswers.tickDisagrees`, `familyAnswers.tickNotListed`.
+- **Unchanged:** blockers and the verdict (nothing they read moved); no version bump.
+
 ### fix: sprint #84 - a working tick the family details disagree with (2026-11-25)
 
 Branch req84-earner-ticks, not pushed. Migration: none. Services: both. Brief:
