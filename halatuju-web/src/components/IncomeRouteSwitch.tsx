@@ -64,7 +64,8 @@ export default function IncomeRouteSwitch({
 
   const reset = () => { setOpen(false); setRoute(''); setEarner(''); setMembers([]); setError(null) }
   // #84: the local choice is the "save"; a disagreeing tick is asked about first (and a route change drops the question).
-  const tickCheck = useEarnerTickCheck({ conflicts: earnerTickConflicts, members, t, route, saveMembers: setMembers })
+  const tickCheck = useEarnerTickCheck({ conflicts: earnerTickConflicts, members, t, route, saveMembers: setMembers,
+    whoKey: 'scholarship.incomeRouteSwitch.who' })   // the switch's own member labels, sentence case
 
   const confirm = async () => {
     if (!token || !valid) return

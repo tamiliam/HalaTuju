@@ -104,6 +104,20 @@ Owner decision, 25 Nov 2026, after round 2 (group 2, "Rule not met" but the revi
 - **Why.** Until 19 Nov 2026 the Pass and Fail buttons carried no stated meaning, 8 of the 9 round-2 facts came from 4 reviewers who had never pressed Fail, and reviewers did not see the "Rule not met" band when they decided. Reviewer answers from before 19 Nov are a weak teacher, so no rule is changed on them. A split of the scorecard would build machinery to read answers we do not yet trust.
 - **Open idea (not decided, nothing built).** After two rounds by hand, a routine (a workflow plus one counting tool) may be proposed to the owner.
 
+## 2026-11-25 — #84 follow-ups: every disagreement is named, and named the same way (TD-755)
+
+Owner 25 Nov: "fix these two TDs" (bug follow-up, no charge). Brief `docs/plans/2026-11-25-req84-td754-755-brief.md`.
+- **The served shape grows, it does not change.** A `not_working` conflict carries `occupations` (every distinct
+  non-earning code of that member's listings, in listing order) beside `occupation` (the first, kept for the web image
+  from before). Still one rule, `family.earner_tick_conflicts`; the browser reads either shape (`lib/earnerTicks.ts`).
+- **The officer never sees a plain name beside the warning:** the "Household earners" line marks each member the served
+  `earner_tick_warnings` names.
+- **Wording:** a member named mid-sentence uses sentence-case labels ("your mother"); each place uses its own labels
+  (the income step the wizard's, the Action Centre switch its own); "working", not "earning", in the switch's question
+  and the officer's warnings. ms / ta are drafts for Sol.
+- **What is owed does not move:** nothing the blockers or the verdict read changed; no version bump.
+
+
 ## 2026-11-25 — A "working" tick the family details disagree with: ask, warn, owe the same (request #84)
 
 Bug, no charge; analysis 190 (posted 24 Nov). No earlier ruling on earner ticks against the family details was found.

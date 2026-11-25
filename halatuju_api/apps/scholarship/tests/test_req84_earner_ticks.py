@@ -33,7 +33,7 @@ CASE_84 = dict(father_name='A', father_occupation='factory', mother_name='B',
 class TestTheOneRule(TestCase):
     def test_the_84_shape(self):
         self.assertEqual(earner_tick_conflicts(_roster(**CASE_84)), {
-            'mother': {'kind': 'not_working', 'occupation': 'unemployed'},
+            'mother': {'kind': 'not_working', 'occupation': 'unemployed', 'occupations': ['unemployed']},
             'guardian': {'kind': 'not_listed'},
             'brother': {'kind': 'not_listed'},
             'sister': {'kind': 'not_listed'},
@@ -43,7 +43,8 @@ class TestTheOneRule(TestCase):
         for code in ('homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact'):
             with self.subTest(code=code):
                 got = earner_tick_conflicts(_roster(father_name='A', father_occupation=code))
-                self.assertEqual(got['father'], {'kind': 'not_working', 'occupation': code})
+                self.assertEqual(got['father'], {'kind': 'not_working', 'occupation': code,
+                                                 'occupations': [code]})
 
     def test_earning_other_and_blank_occupations_agree(self):
         for code in ('factory', 'hawker', 'other', ''):
@@ -63,7 +64,17 @@ class TestTheOneRule(TestCase):
         got = earner_tick_conflicts(_roster(father_name='A', other_family_members=pool))
         self.assertNotIn('brother', got)
         self.assertNotIn('guardian', got)   # listed, occupation blank: the details say nothing
-        self.assertEqual(got['sister'], {'kind': 'not_working', 'occupation': 'homemaker'})
+        self.assertEqual(got['sister'], {'kind': 'not_working', 'occupation': 'homemaker', 'occupations': ['homemaker']})
+
+    def test_a_role_listed_twice_serves_every_distinct_non_earning_occupation(self):
+        """TD-755 (b): every occupation, in listing order, de-duplicated;
+        ``occupation`` stays the first one for a web image from before the list was served."""
+        pool = [{'role': 'brother', 'occupation': 'unemployed'},
+                {'role': 'brother', 'occupation': 'homemaker'},
+                {'role': 'brother', 'occupation': 'unemployed'}]
+        got = earner_tick_conflicts(_roster(father_name='A', other_family_members=pool))
+        self.assertEqual(got['brother'], {'kind': 'not_working', 'occupation': 'unemployed',
+                                          'occupations': ['unemployed', 'homemaker']})
 
     def test_no_roster_at_all_compares_nothing(self):
         self.assertEqual(earner_tick_conflicts(_roster(income_working_members=['father'])), {})
@@ -74,7 +85,8 @@ class TestTheSavedTicks(TestCase):
         app = _roster(**dict(CASE_84, income_working_members=['sister', 'father', 'mother']))
         self.assertEqual(earner_tick_warnings(app), [
             {'member': 'sister', 'kind': 'not_listed'},
-            {'member': 'mother', 'kind': 'not_working', 'occupation': 'unemployed'},
+            {'member': 'mother', 'kind': 'not_working', 'occupation': 'unemployed',
+             'occupations': ['unemployed']},
         ])
 
     def test_off_the_salary_route_no_warning(self):
@@ -104,7 +116,7 @@ class TestItIsServed(TestCase):
     def test_the_student_payload_carries_the_per_member_answer(self):
         served = ApplicationReadSerializer(self.app).data['earner_tick_conflicts']
         self.assertEqual(set(served), {'mother', 'guardian', 'brother', 'sister'})
-        self.assertEqual(served['mother'], {'kind': 'not_working', 'occupation': 'unemployed'})
+        self.assertEqual(served['mother'], {'kind': 'not_working', 'occupation': 'unemployed', 'occupations': ['unemployed']})
 
 
 class TestWhatIsOwedDoesNotMove(TestCase):

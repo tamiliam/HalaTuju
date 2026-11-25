@@ -48,3 +48,26 @@ describe('#84: a disagreeing tick warns instead of "Earns"', () => {
     expect(screen.queryByTestId(/earner-tick-warning/)).toBeNull()
   })
 })
+
+describe('TD-755: the earners line and a role listed twice', () => {
+  it('(a) the "Household earners" line marks each member the family details disagree with', () => {
+    renderIt({ earner_tick_warnings: [
+      { member: 'mother', kind: 'not_working', occupation: 'unemployed', occupations: ['unemployed'] },
+      { member: 'guardian', kind: 'not_listed' },
+    ] })
+    for (const m of ['mother', 'guardian']) {
+      expect(screen.getByTestId(`earner-disagrees-${m}`).textContent).toContain('admin.scholarship.familyAnswers.earnerDisagrees')
+    }
+    // the father agrees: plain, unmarked
+    expect(screen.queryByTestId('earner-disagrees-father')).toBeNull()
+    expect(screen.queryByTestId('earner-disagrees-brother')).toBeNull()
+  })
+
+  it('(b) every served occupation is named; an older api\'s single occupation still reads', () => {
+    renderIt({ earner_tick_warnings: [
+      { member: 'mother', kind: 'not_working', occupation: 'unemployed', occupations: ['unemployed', 'homemaker'] },
+    ] })
+    expect(screen.getByTestId('earner-tick-warning-mother').textContent).toContain(
+      '{"status":"scholarship.nextSteps.story.cardA.prof.unemployed, scholarship.nextSteps.story.cardA.prof.homemaker"}')
+  })
+})

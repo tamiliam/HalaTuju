@@ -10039,6 +10039,13 @@ the switch's own; and the switch asks who "earns an income" while the question (
 wording pass that needs
 Sol's Malay and Tamil read. *(C - S)*
 
+**Built 2026-11-25 (branch req84-td754-755, not yet live).** (a) the earners line marks each served warning
+(`FamilyAnswers.tsx`, `earner-disagrees-<member>`); (b) `occupations` served beside `occupation`, every name shown,
+the old shape still read (`test_a_role_listed_twice_serves_every_distinct_non_earning_occupation`,
+`lib/earnerTicks.ts`); (c) sentence-case `earnerCheck.who.*` and `incomeRouteSwitch.who.*`, the switch passes its
+own, "working" throughout (tests in `EarnerTickCheck.test.tsx`, `IncomeRouteSwitch.earnerTicks.test.tsx`,
+`FamilyAnswers.earnerTicks.test.tsx`). ms / ta drafts wait for Sol's read.
+
 ### [TD-747] STR parser: a stray mark on the "Status Pedalaman" label line, and OCR spelling variants, read rejected - low
 
 **Raised 2026-11-25 as STR fix follow-up (1) (TD-718 repair).** The parser (B5) can take a stray mark on the "Status Pedalaman" label line for a status word, and OCR spelling variants of the status words read rejected. Logged, not built; none blocks. **Fix:** ignore marks on that label line and add the spelling variants to the status vocabulary, with a fixture each. *(A - S)*
@@ -10761,3 +10768,4 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-NEW-EPFa] The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
 
 **Raised 2026-12-06 (EPF reader 1.4.0, review r1; not fixed).** `halatuju_api/apps/scholarship/doc_parse_epf.py` reads an inline employer number only when it ends at a space or at the line end. So `000000000/01` is not read. But `000000000 /01`, with a space before the suffix, still ends at a space, and the reader takes it as `000000000` (no employer). 0 real cases: no statement in the checked set prints the number this way. Fix if one shows up: refuse a nine-digit number that a slash suffix follows, with or without a space, and add a test. *(OCR lane, EPF employer fix; logged at the train join)*
+

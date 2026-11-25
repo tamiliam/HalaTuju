@@ -22,25 +22,31 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
+import { conflictOccupations } from '@/lib/earnerTicks'
 
 const W = 'scholarship.docs.income.wizard'
 const PROF = 'scholarship.nextSteps.story.cardA.prof'
 
+/** The wizard's sentence-case member labels for mid-sentence `{who}` ("your father"); the Action Centre
+ *  switch passes its own (`scholarship.incomeRouteSwitch.who`). */
+const WIZARD_WHO = `${W}.earnerCheck.who`
+
 /** The sentence for one member: what the family details say against the tick. */
-function said(t: (key: string) => string, m: WorkingMemberRole, conflicts: EarnerTickConflicts, key: 'ask' | 'note') {
+function said(t: (key: string) => string, m: WorkingMemberRole, conflicts: EarnerTickConflicts, key: 'ask' | 'note', whoKey: string) {
   const c = conflicts[m]
   if (!c) return ''
-  const who = t(`${W}.member.${m}`)
-  const status = c.kind === 'not_working' && c.occupation ? t(`${PROF}.${c.occupation}`) : ''
+  const who = t(`${whoKey}.${m}`)
+  const status = c.kind === 'not_working' ? conflictOccupations(c).map((o) => t(`${PROF}.${o}`)).join(', ') : ''
   return t(`${W}.earnerCheck.${key}${c.kind === 'not_working' ? 'NotWorking' : 'NotListed'}`)
     .replace('{who}', who).replace('{status}', status)
 }
 
 /** The standing note for each ticked member the served conflicts disagree with (nothing when none). */
-function EarnerTickNotes({ conflicts, members, t }: {
+function EarnerTickNotes({ conflicts, members, t, whoKey }: {
   conflicts: EarnerTickConflicts | null | undefined
   members: readonly string[]
   t: (key: string) => string
+  whoKey: string
 }) {
   const served = conflicts || {}
   const standing = members.filter((m): m is WorkingMemberRole => !!served[m as WorkingMemberRole])
@@ -49,20 +55,22 @@ function EarnerTickNotes({ conflicts, members, t }: {
     <>
       {standing.map((m) => (
         <p key={m} className="rounded-lg bg-caution-50 px-3 py-2 text-sm text-caution-800" data-testid={`earner-tick-note-${m}`}>
-          {said(t, m, served, 'note')}
+          {said(t, m, served, 'note', whoKey)}
         </p>
       ))}
     </>
   )
 }
 
-export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route }: {
+export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route, whoKey = WIZARD_WHO }: {
   conflicts: EarnerTickConflicts | null | undefined
   members: WorkingMemberRole[]
   saveMembers: (next: WorkingMemberRole[]) => void
   t: (key: string) => string
   /** The income route on screen: a change drops an open question (STR and back never revives it). */
   route?: string
+  /** Where the mid-sentence member labels live (default: the wizard's `earnerCheck.who`). */
+  whoKey?: string
 }): { toggle: (m: WorkingMemberRole, opener?: HTMLElement | null) => void; node: ReactNode; open: boolean } {
   const [pending, setPending] = useState<WorkingMemberRole | null>(null)
   const served = conflicts || {}
@@ -99,14 +107,14 @@ export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route }
     setPending(null)
   }
 
-  const notes = <EarnerTickNotes conflicts={served} members={members} t={t} />
+  const notes = <EarnerTickNotes conflicts={served} members={members} t={t} whoKey={whoKey} />
   const node = (asking || members.some((m) => served[m])) ? (
     <div className="mt-3 space-y-2" data-testid="earner-tick-check">
       {asking && (
         <div role="alertdialog" aria-labelledby={`${ids}-ask`} aria-describedby={`${ids}-check`}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setPending(null) } }}   // Escape = No
           className="rounded-lg border border-caution-200 bg-caution-50 p-3 text-sm text-caution-800">
-          <p id={`${ids}-ask`} className="font-medium">{said(t, asking, served, 'ask')}</p>
+          <p id={`${ids}-ask`} className="font-medium">{said(t, asking, served, 'ask', whoKey)}</p>
           <p id={`${ids}-check`} className="mt-1">{t(`${W}.earnerCheck.askCheck`)}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" onClick={() => { saveMembers(members.includes(asking) ? members : [...members, asking]); setPending(null) }}
