@@ -18,7 +18,7 @@ one). **Lands:** after S4 is built; may share S4's publish (plan: "Small and fre
   a legacy label and decides nothing.
 - **R6 (programme):** no implicit powers: every staff action is decided by something the org admin can see and
   change.
-- **Groups first, switches second (24 Nov):** switches are powers inside a role, default on, any may be off
+- **Roles first, switches second (24 Nov):** switches are powers inside a role, default on, any may be off
   without leaving the role.
 
 ## The one principle
@@ -305,7 +305,7 @@ mentor's desk page. Mentor switches (S6b, or Q1 = A). Retiring `finance` (S6).
 
 1. As a mentor: open your scholar's file, add a note; it shows with your name; no "Staff only" toggle; no other
    control appears.
-2. As an admin with the Mentoring tab: the note shows with the mentor's name. Without it: "A mentor".
+2. As someone with the Mentoring tab: the note shows with the mentor's name. Without it: "A mentor".
 3. End the mentoring: the mentor can no longer open the file.
 
 ## File budget
