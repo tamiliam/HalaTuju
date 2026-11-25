@@ -22,6 +22,9 @@ Branch req84-td754-755 (cut from req84-on-live 18bdc828a), not pushed. Migration
   `incomeRouteSwitch.who.*`, `admin.scholarship.familyAnswers.earnerDisagrees`. Changed: `earnerCheck.noteNotWorking`,
   `earnerCheck.noteNotListed`, `incomeRouteSwitch.membersQ`, `familyAnswers.tickDisagrees`, `familyAnswers.tickNotListed`.
 - **Unchanged:** blockers and the verdict (nothing they read moved); no version bump.
+- **TD-NEW-earner-tick-confirm-unstored: not built, waiting on the owner.** Storing the student's "yes, they work"
+  needs a new store: `models/applications.py` is past its budget and no existing JSON store fits honestly. Options A
+  (own model) and B (compact the file, then one field) are in the TD entry.
 
 ### fix: sprint #84 - a working tick the family details disagree with (2026-11-25)
 
