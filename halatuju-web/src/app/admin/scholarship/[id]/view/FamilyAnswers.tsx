@@ -122,14 +122,14 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
           <span className="text-xs text-ground-400 uppercase tracking-wider">{t(`${FA}.earners`)}: </span>
           {/* TD-755 (a): a ticked member the family details disagree with is marked here
               too (the SERVED warnings), so no plain name sits beside the warning above. */}
-          {earners.length ? earners.map((r, i) => (
+          {!earners.length ? t(`${FA}.noEarner`) : !earners.some((r) => warnings.has(r)) ? earners.map(roleLabel).join(', ') : earners.map((r, i) => (
             <span key={`${r}-${i}`}>
               {i > 0 && ', '}
               {warnings.has(r)
                 ? <span className="font-medium text-caution-800" data-testid={`earner-disagrees-${r}`}>⚠ {t(`${FA}.earnerDisagrees`, { role: roleLabel(r) })}</span>
                 : roleLabel(r)}
             </span>
-          )) : t(`${FA}.noEarner`)}
+          ))}
         </p>
       )}
     </div>

@@ -10028,6 +10028,15 @@ the same whether the student confirmed the tick after the question or saved it b
 25 Nov). Not built because the promise was a check and a warning, and storing the answer needs a model field. **Fix:**
 record the confirmation per member (additive JSON field) and let the officer's warning say "the student confirmed". *(A - S)*
 
+**Not built 2026-11-25 (branch req84-td754-755): stopped for an owner choice, as the brief says.**
+`models/applications.py` is 915 lines against its 899 budget (already in the 20-line hotfix allowance), so a new field
+there is new work it may not take; no existing store fits honestly (`form_data` is the apply form's student-writable
+blob, copied into the immutable `intake_snapshot`; `income_declared` / `income_nonearning` mean other things and feed
+other readers; `StudentActivity` is the funded student's timeline). Options: **A** a small model in its own module
+(additive table + RLS service_role policy; its read must fold into the officer detail's existing queries, which are
+pinned at 38), or **B** a compaction of `models/applications.py` in its own commit (to about 895) and then one
+additive JSON field with a database default. Waiting on the owner.
+
 ### [TD-755] #84 follow-ups: the officer's earners line, a role listed twice, the question's wording - low
 
 **Raised 2026-11-25 by the #84 review round 2 (laptop session).** Logged, not built. **(a)** The officer's
