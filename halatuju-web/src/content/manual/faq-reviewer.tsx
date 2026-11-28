@@ -262,9 +262,10 @@ export const REVIEWER_FAQ: QA[] = [
       q: <>What do the chips on a salary slip, EPF statement or support document mean, and where are the names?</>,
       a: <>A slip or EPF statement shows <strong>Type</strong>, <strong>Name</strong> and <strong>IC No</strong>,
         checked against the IC on file for the same person; a slip also shows <strong>Date</strong>. Green is a
-        match. Amber is a near match, a check still pending, or a document that could not be read as a whole
-        (or reads as a different document). Grey is a name or IC No not read on one side, so nothing was
-        compared. Red is a mismatch or the wrong type. A slip&rsquo;s <strong>Date</strong> is green when the
+        match. Amber is a near match, a check still pending, or (on IC No only) a document that could not be
+        read as a whole or reads as a different document. Grey is a name or IC No not read on one side, so
+        nothing was compared: an unreadable slip shows IC No amber but Name grey. When the document&rsquo;s own
+        IC No was not read and the document itself was read, there is no IC No chip at all. Red is a mismatch or the wrong type. A slip&rsquo;s <strong>Date</strong> is green when the
         pay period is within the last {INCOME_DOC_CURRENT_MONTHS} months, amber when it is older or not shown,
         and never red. An EPF statement date is a plain value, because
         nothing checks it. The amount and any other copied value have no colour. An amount that looks misread,

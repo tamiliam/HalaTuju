@@ -41,11 +41,30 @@ export interface IncomeChecks {
 
 const rm = (v: string) => (/^rm/i.test(v) ? v : `RM ${v}`)
 
-/** The same idea as the server's `name_guard.clean_person_name`, for display only: a value with no real
- *  name in it (IC numbers dropped, fewer than 4 letters: blank, ':' or stray marks) is '' ("Not shown"). */
+/** The server's `name_guard` word lists and letter floor, copied for display (drift-tested:
+ *  halatuju-web/src/lib/__tests__/memberIcCardDrift.test.ts). */
+export const NAME_MIN_LETTERS = 4
+export const NAME_LABEL_WORDS: readonly string[] = [
+  'NAMA', 'NAME', 'PENUH', 'FULL', 'PENERIMA', 'RECIPIENT', 'PEMOHON', 'PERMOHONAN',
+  'KAD', 'PENGENALAN', 'NO', 'IC', 'MYKAD', 'NRIC', 'BARU', 'LAMA',
+  'STATUS', 'SEMASA', 'FASA', 'BAYARAN', 'TARIKH', 'ALAMAT', 'ADDRESS',
+  'AHLI', 'PENYATA', 'SULIT', 'DAN', 'PERSENDIRIAN', 'KWSP', 'EPF', 'STR', 'SARA',
+  'JUMLAH', 'BIL', 'MAKLUMAT', 'KP', 'K', 'P', 'PASANGAN', 'LULUS', 'DILULUSKAN', 'CARUMAN',
+  'TIDAK', 'BERKENAAN',
+]
+export const NAME_JOINING_WORDS: readonly string[] = ['BIN', 'BINTI', 'ANAK', 'A', 'L', 'P', 'S', 'O', 'D']
+const NOT_A_NAME = new Set([...NAME_LABEL_WORDS, ...NAME_JOINING_WORDS])
+
+/** The server's `name_guard.clean_person_name`, for display only: '' ("Not shown") when the value is no
+ *  name (IC numbers dropped, a leading "NAMA :" label dropped, leading/trailing marks trimmed, fewer than
+ *  4 letters, or only label / joining words such as "PENERIMA" or "BIN"). */
 export function shownName(raw: unknown): string {
-  const s = (typeof raw === 'string' ? raw : '').replace(/\d{6}\s*-?\s*\d{2}\s*-?\s*\d{4}/g, ' ').trim()
-  return (s.match(/\p{L}/gu) || []).length < 4 ? '' : s.replace(/\s+/g, ' ')
+  let s = (typeof raw === 'string' ? raw : '').replace(/\d{6}\s*-?\s*\d{2}\s*-?\s*\d{4}/g, ' ')
+  s = s.split(/\s+/).filter(Boolean).join(' ').replace(/^NAMA(\s+(PENERIMA|AHLI|PENUH|PASANGAN))?\s*:\s*/i, '')
+  s = s.replace(/^[^\p{L}]+/u, '').replace(/[\s:;,|()-]+$/, '')
+  if ((s.match(/\p{L}/gu) || []).length < NAME_MIN_LETTERS) return ''
+  const words = s.toUpperCase().match(/[A-Z]+/g) || []
+  return words.length && words.every((w) => NOT_A_NAME.has(w)) ? '' : s
 }
 
 /** A served `uploaded_at` as microseconds (the engine orders on the full value), or null when unreadable. */
@@ -84,11 +103,17 @@ export function memberIcCard(app: AdminScholarshipDetail, member: string): Card 
   return { doc: keyed[0].d }
 }
 
-/** The name and number to show off that card, each '' ("Not shown") unless the card is safe to show:
- *  not a wrong card, not half-read (the engine may set it aside), and with a clean value. */
-function cardValues(card: Card): { name: string; nric: string } {
+/** The name and number to show off that card beside `member`'s slip, each '' ("Not shown") unless the
+ *  card is safe to show: its own check was made for that same member (review round 2: the card's
+ *  `display_wrong_card` is judged for the card's member, the tag or else the declared earner, while the
+ *  slip side drops a card off the chain for the SLIP's member; an untagged card with no earner named has
+ *  member '' and its wrong-card flag means nothing for the slip), not a wrong card, not half-read (the
+ *  engine may set it aside), and with a clean value. */
+function cardValues(card: Card, member: string): { name: string; nric: string } {
   const icc = card?.doc.income_ic_check
-  if (!card || !icc || icc.display_wrong_card || icc.deferred) return { name: '', nric: '' }
+  if (!card || !icc || !member || (icc.member || '').trim() !== member || icc.display_wrong_card || icc.deferred) {
+    return { name: '', nric: '' }
+  }
   return { name: shownName(card.doc.vision_name), nric: (card.doc.vision_nric || '').trim() }
 }
 
@@ -113,7 +138,7 @@ export function incomeChecksFor(d: AdminApplicantDocument, app: AdminScholarship
   }
   const c = d.income_proof_check
   if (!c) return undefined
-  const ic = cardValues(memberIcCard(app, c.member || ''))
+  const ic = cardValues(memberIcCard(app, c.member || ''), c.member || '')
   const slip = d.doc_type === 'salary_slip'
   const figureRefused = !!d.figure_refused && !capped
   const amount = slip ? incomePoint(c, 'amount', 'gross_income', 'net_income') : incomePoint(c, 'avgContribution')

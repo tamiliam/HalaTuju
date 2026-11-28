@@ -148,8 +148,28 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
   test('an untagged card the name resolved to the member is not used on the salary route', () => {
     expect(pairedIc('father', [ic(3, '', { resolved_member: 'father' })])).toEqual(NOT_SHOWN)
   })
-  test('off the salary route an untagged card is used when no earner is named', () => {
-    expect(pairedIc('father', [ic(3, '')], { income_route: 'str' }).name).toBe('SAMPLE UNTAGGED IC 3')
+  test('off the salary route an untagged card is shown when its own check was made for the slip member', () => {
+    // The card's check reads the tag, else the declared earner: here the earner is the slip's member.
+    const card = ic(3, '', { income_ic_check: { member: 'father', name: 'x', nric: 'x' } })
+    expect(pairedIc('father', [card], { income_route: 'str', income_earner: 'father' }))
+      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '700101-01-0003' })
+    expect(pairedIc('father', [card], { income_route: '', income_earner: 'father' }))
+      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '700101-01-0003' })
+  })
+  test('an untagged card with no earner named is "Not shown": its wrong-card check was not made for the slip member', () => {
+    // Blank route, no earner: the engine compares this card with the father slip, but the card's own
+    // check has member '' so its display_wrong_card says nothing about the father (it may be another person).
+    const card = ic(3, '', { vision_nric: '991231149999', income_ic_check: { member: '', display_wrong_card: false } })
+    const c = pairedIc('father', [card], { income_route: '', income_earner: '' })
+    expect(c.nric).toBe('')
+    expect(c.name).toBe('')
+    const doc = slip()
+    const text = panel(doc, app(doc, [card], { income_route: '', income_earner: '' }))
+    expect(text).toContain('Not shown')
+    for (const s of ['SAMPLE UNTAGGED IC 3', '991231-14-9999']) expect(text).not.toContain(s)
+  })
+  test('a tagged card whose check names another member is "Not shown"', () => {
+    expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { member: 'mother' } })])).toEqual(NOT_SHOWN)
   })
   test('father and mother on one application: each slip gets its own card', () => {
     const ics = [ic(4, 'mother'), ic(8, 'father')]
@@ -181,14 +201,21 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
   test('an unknown route, an unreadable upload time, a wrong card or a half read: "Not shown"', () => {
     expect(pairedIc('father', [ic(3, 'father')], { income_route: undefined })).toEqual(NOT_SHOWN)
     expect(pairedIc('father', [ic(3, 'father', { uploaded_at: null }), ic(4, 'father')])).toEqual(NOT_SHOWN)
-    expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { display_wrong_card: true } })])).toEqual(NOT_SHOWN)
-    expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { deferred: true } })])).toEqual(NOT_SHOWN)
+    expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { member: 'father', display_wrong_card: true } })])).toEqual(NOT_SHOWN)
+    expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { member: 'father', deferred: true } })])).toEqual(NOT_SHOWN)
   })
   test('a junk name (an IC number, a label, stray marks) is "Not shown"', () => {
-    for (const vision_name of ['700101010003', '- :', 'Nm']) expect(pairedIc('father', [ic(3, 'father', { vision_name })]).name).toBe('')
+    for (const vision_name of ['700101010003', '- :', 'Nm', 'NAMA :', 'PENERIMA', 'NAMA PENERIMA :', 'BIN', ': KAD PENGENALAN -']) {
+      expect(pairedIc('father', [ic(3, 'father', { vision_name })]).name).toBe('')
+    }
+  })
+  test('a real name keeps only its name: the "NAMA :" label, a glued IC number and stray marks go', () => {
+    expect(pairedIc('father', [ic(3, 'father', { vision_name: 'NAMA : SAMPLE PERSON  BIN TEST 700101-01-0003 :' })]).name)
+      .toBe('SAMPLE PERSON BIN TEST')
+    expect(pairedIc('father', [ic(3, 'father', { vision_name: '- : Sample Nama' })]).name).toBe('Sample Nama')
   })
   test('a wrong card or a junk name reads "Not shown" in the panel', () => {
-    for (const extra of [{ income_ic_check: { display_wrong_card: true } }, { vision_name: '- :' }]) {
+    for (const extra of [{ income_ic_check: { member: 'father', display_wrong_card: true } }, { vision_name: '- :' }]) {
       const doc = slip()
       const text = panel(doc, app(doc, [ic(3, 'father', extra)]))
       expect(text).toContain('Not shown')
@@ -229,6 +256,11 @@ describe('the Guide and FAQ income words', () => {
     const text = get()
     expect(text).toContain(`within the last ${INCOME_DOC_CURRENT_MONTHS} months`)
     expect(text).not.toMatch(/side that could not be read|one side could not be read/)
+  })
+  test.each([['Guide', guide], ['FAQ', faq]])('%s says an unreadable slip is IC No amber, Name grey; no own IC No, no chip', (_n, get) => {
+    const text = get().replace(/\s+/g, ' ')
+    expect(text).toContain('an unreadable slip shows IC No amber but Name grey')
+    expect(text).toContain('there is no IC No chip at all')
   })
 })
 
