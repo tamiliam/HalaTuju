@@ -18,7 +18,8 @@ fixture (``tests/fixtures/doc_chip_parity.json`` ``student_cases``):
 The student rules are NOT the officer rules (``doc_chips``); where they differ that is today's code,
 copied as it is and listed in ``docs/document-chip-standard.md``. Not ported (drawn by lazy components
 outside the two files): a higher result on the SPM slot and the higher results' own checklist; for
-those only the genuineness note is served.
+those only the genuineness note was served. Sprint 5 (academic) serves both, and the results slip, from
+``doc_chips_academic`` (the officer's rules, one home).
 
 A chip is the officer dict plus ``label``:
   key             the row it sits on (the last part of today's row-label i18n key), or ``assist`` /
@@ -26,7 +27,8 @@ A chip is the officer dict plus ``label``:
   status          verified / partial / not / unknown (the officer words, from the colour)
   state           green / amber / red / grey (today's student colour)
   student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2), the salary slip /
-                  EPF (Sprint 3) and the STR (Sprint 4): every amber or red chip there carries what
+                  EPF (Sprint 3), the STR (Sprint 4) and the results slip / higher results
+                  (Sprint 5, ``doc_chips_academic``): every amber or red chip there carries what
                   the student does next (reupload / fix_entry / add_doc / we_check)
   reason          the engine word the badge was drawn from
   kind            fact (a status badge) | plain (a grey "from the document" tag) | note (the amber
@@ -48,7 +50,11 @@ _D = 'scholarship.docs.'
 _NOT_FINAL = frozenset({'matric_result_slip', 'poly_result_slip', 'poly_portal_page',
                         'matric_transcript_not_final', 'poly_transcript_not_final'})
 _NOT_RESULTS = frozenset({'matric_offer_letter'})
-_SLIP_NO_BADGE = frozenset({'not_spm', 'not_compared'})
+_ACADEMIC = {'results_slip': 'academic_check', 'higher_results': 'higher_check'}
+# Sprint 5 (owner question still open): on a read results slip / higher results the Type chip carries the
+# genuineness, so the amber note stays only for its special cases (sample copy, ask for the final, not a
+# results paper). False brings back today's note on every non-genuine academic document.
+ACADEMIC_NOTE_SPECIAL_ONLY = True
 
 
 def _js(v):
@@ -327,31 +333,6 @@ def _guardianship_checklist(c):
     return [_rel('guardian', _get(c, 'guardian_status')), _rel('ward', _get(c, 'ward_status'))]
 
 
-def _slip_kind(s):
-    if s == 'match':
-        return 'match'
-    if s in ('partial', 'uncertain'):
-        return 'partial'
-    return s if s in ('mismatch', 'unreadable') else 'none'
-
-
-def _results_slip_checklist(c):
-    """``ResultsSlipChecklist``: Name · Subjects · Results, plus the exam as a plain tag. A status of
-    not_spm / not_compared draws no badge; not_compared also drops the Subjects / Results row."""
-    def badge(key, s):
-        if _word(s) in _SLIP_NO_BADGE:
-            return []
-        return [_badge(key, _slip_kind(s), s, _D + 'slipCheck.status.' + _tpl(c, key))]
-
-    chips = badge('name', _get(c, 'name'))
-    for key in ('subjects', 'results'):
-        if _get(c, key) != 'not_compared':
-            chips += badge(key, _get(c, key))
-    if _truthy(_get(c, 'exam_year')) or _truthy(_get(c, 'exam')):
-        chips.append(_plain('exam', _D + 'slipCheck.fromSlip'))
-    return chips
-
-
 def _path_kind(s):
     if s == 'match':
         return 'match'
@@ -407,12 +388,9 @@ def _supporting_checklist(doc):
 def _listed(doc):
     """The per-document branch of ``cards.tsx`` for a listed (not the read identity card) document."""
     dt = _get(doc, 'doc_type')
-    if dt == 'results_slip' and _truthy(_get(_get(doc, 'academic_check'), 'higher_kind')):
-        return []                                     # LazySlipHigherNote: not ported
-    if dt == 'higher_results' and _truthy(_get(doc, 'higher_check')):
-        return []                                     # LazyHigherDetails: not ported
+    if dt in _ACADEMIC and _truthy(_get(doc, _ACADEMIC[dt])):
+        return []                                     # a check that is not an object (a dict is served first)
     pairs = (
-        (('results_slip',), 'academic_check', _results_slip_checklist),
         (('offer_letter',), 'pathway_check', _offer_letter_checklist),
         (('birth_certificate',), 'bc_check', _birth_certificate_checklist),
         (('guardianship_letter',), 'guardianship_check', _guardianship_checklist),
@@ -438,6 +416,14 @@ def _listed(doc):
 
 # ── the public face ─────────────────────────────────────────────────────────────────────────
 
+def _academic_note(doc):
+    """Sprint 5: the genuineness note beside the academic Type chip, only for its special cases."""
+    note = _genuineness_note(doc)
+    if ACADEMIC_NOTE_SPECIAL_ONLY and note and note[0]['label'] == _D + 'genuineness.note':
+        return []
+    return note
+
+
 def chips_for(payload):
     """Every badge the student sees under one document today, in screen order."""
     if not isinstance(payload, dict):
@@ -450,6 +436,10 @@ def chips_for(payload):
         return _listed(payload)                      # Sprint 3: the same for the slip and the EPF
     if _get(payload, 'doc_type') == 'str' and _check_obj(payload, 'str_check') is not None:
         return _listed(payload)                      # Sprint 4: the same for the STR
+    dt = _get(payload, 'doc_type')
+    if dt in _ACADEMIC and _check_obj(payload, _ACADEMIC[dt]) is not None:
+        from . import doc_chips_academic             # Sprint 5: the slip and the higher results
+        return doc_chips_academic.student_chips(payload) + _academic_note(payload)
     return _listed(payload) + _genuineness_note(payload)
 
 

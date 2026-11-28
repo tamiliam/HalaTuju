@@ -32,6 +32,9 @@ Type, Name, Address, Date, and the amount as a plain value. See ``_utility``.
 
 Sprint 3 (income proof, owner 2026-11-28) moved the salary slip, EPF statement and income support
 document: Type, Name, IC No, the slip's Date, and the copied figures as plain values. See ``_income_proof``.
+
+Sprint 5 (academic) moved the results slip and the higher results to ``doc_chips_academic`` (one rule
+for both audiences); the year chip stays here.
 """
 import datetime
 
@@ -198,37 +201,6 @@ def _parent_ic(doc, gf, cap):
         ns = _get(c, 'name_status')
         chips.append(_chip('relationship', fact_status(ns), ns))
     return chips
-
-
-def _higher_results(c, gf):
-    """``higherResultsFacts``: no genuineness cap here (today's code); the Genuine chip is appended."""
-    if c is None:
-        return []
-    kind = _get(c, 'kind_status')
-    chips = [
-        _chip('name', fact_status(_get(c, 'name')), _get(c, 'name')),
-        _chip('type', 'verified' if kind == 'match' else ('not' if _truthy(kind) else 'unknown'), kind),
-        _chip('cgpa', fact_status(_get(c, 'cgpa_status')), _get(c, 'cgpa_status')),
-    ]
-    grades = _get(c, 'grades_status')
-    if _truthy(grades):
-        chips.append(_chip('results', fact_status(grades), grades))
-    if gf:
-        chips.append(gf)
-    return chips
-
-
-def _results_slip(doc, gf, cap):
-    c = _check_obj(doc, 'academic_check')
-    if c is None:
-        return []
-    if _truthy(_get(c, 'higher_kind')):          # S4 (#43): a higher result on the SPM slot
-        nm = _get(c, 'name')
-        chips = [_fc('name', cap, gf, fact_status(nm), nm), _chip('type', 'not', 'higher_kind')]
-    else:
-        chips = [_fc(k, cap, gf, fact_status(_get(c, k)), _get(c, k))
-                 for k in ('name', 'subjects', 'results')]
-    return chips + ([gf] if gf else [])
 
 
 def _offer_letter(doc):
@@ -474,10 +446,9 @@ def fact_chips(doc):
         return _ic_chips(doc, gf, cap)
     if dt == 'parent_ic':
         return _parent_ic(doc, gf, cap)
-    if dt == 'results_slip':
-        return _results_slip(doc, gf, cap)
-    if dt == 'higher_results':
-        return _higher_results(_check_obj(doc, 'higher_check'), gf)
+    if dt in ('results_slip', 'higher_results'):     # Sprint 5: the academic rules live in their own module
+        from . import doc_chips_academic
+        return doc_chips_academic.officer_chips(doc)
     if dt == 'offer_letter':
         return _offer_letter(doc)
     if dt == 'str':

@@ -610,15 +610,15 @@
    },
    "chips": [
     {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
      "key": "type",
      "status": "not",
      "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
      "kind": "fact"
     }
    ],
@@ -644,6 +644,12 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
@@ -657,12 +663,6 @@
     },
     {
      "key": "results",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
      "status": "not",
      "state": "red",
      "kind": "fact"
@@ -695,6 +695,12 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
@@ -710,12 +716,6 @@
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "genuine",
-     "status": "partial",
-     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -753,7 +753,7 @@
      "kind": "fact"
     },
     {
-     "key": "type",
+     "key": "kind",
      "status": "verified",
      "state": "green",
      "kind": "fact"
@@ -781,7 +781,7 @@
    "pill": "verified"
   },
   {
-   "name": "higher type mismatch is red",
+   "name": "higher kind junk word is grey",
    "doc": {
     "id": 24,
     "doc_type": "higher_results",
@@ -799,22 +799,22 @@
      "kind": "fact"
     },
     {
-     "key": "type",
-     "status": "not",
-     "state": "red",
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
      "key": "cgpa",
-     "status": "partial",
-     "state": "amber",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     }
    ],
-   "pill": "check"
+   "pill": "verified"
   },
   {
-   "name": "higher type any other word is red",
+   "name": "higher kind unreadable word is grey",
    "doc": {
     "id": 25,
     "doc_type": "higher_results",
@@ -835,9 +835,9 @@
      "kind": "fact"
     },
     {
-     "key": "type",
-     "status": "not",
-     "state": "red",
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
@@ -854,10 +854,10 @@
      "value": "2024"
     }
    ],
-   "pill": "check"
+   "pill": "unread"
   },
   {
-   "name": "higher type blank grey",
+   "name": "higher kind blank grey, name pending grey",
    "doc": {
     "id": 26,
     "doc_type": "higher_results",
@@ -870,12 +870,12 @@
    "chips": [
     {
      "key": "name",
-     "status": "partial",
-     "state": "amber",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
-     "key": "type",
+     "key": "kind",
      "status": "unknown",
      "state": "grey",
      "kind": "fact"
@@ -890,7 +890,7 @@
    "pill": "check"
   },
   {
-   "name": "higher no cap on wrong type",
+   "name": "higher wrong type caps name and cgpa",
    "doc": {
     "id": 27,
     "doc_type": "higher_results",
@@ -907,25 +907,25 @@
    },
    "chips": [
     {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
+     "key": "type",
+     "status": "not",
+     "state": "red",
      "kind": "fact"
     },
     {
-     "key": "type",
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
      "status": "verified",
      "state": "green",
      "kind": "fact"
     },
     {
      "key": "cgpa",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
      "status": "not",
      "state": "red",
      "kind": "fact"
@@ -951,13 +951,19 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
      "kind": "fact"
     },
     {
-     "key": "type",
+     "key": "kind",
      "status": "verified",
      "state": "green",
      "kind": "fact"
@@ -966,12 +972,6 @@
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "genuine",
-     "status": "partial",
-     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -2910,7 +2910,7 @@
      "kind": "fact"
     },
     {
-     "key": "type",
+     "key": "kind",
      "status": "unknown",
      "state": "grey",
      "kind": "fact"
@@ -3340,9 +3340,9 @@
      "kind": "fact"
     },
     {
-     "key": "type",
-     "status": "not",
-     "state": "red",
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
@@ -3358,7 +3358,7 @@
      "kind": "fact"
     }
    ],
-   "pill": "check"
+   "pill": "verified"
   },
   {
    "name": "offer_letter flags not strings",
@@ -4290,6 +4290,1000 @@
      "status": "verified",
      "state": "green",
      "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 slip pending is grey",
+   "doc": {
+    "id": 7501,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "unread"
+  },
+  {
+   "name": "S5 slip unreadable is amber",
+   "doc": {
+    "id": 7502,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "unreadable",
+     "subjects": "unreadable",
+     "results": "unreadable",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 slip name mismatch red, results uncertain amber",
+   "doc": {
+    "id": 7503,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "mismatch",
+     "subjects": "match",
+     "results": "uncertain",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 slip not compared and not spm grey",
+   "doc": {
+    "id": 7504,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "not_compared",
+     "results": "not_spm",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 slip likely genuine has no type chip",
+   "doc": {
+    "id": 7505,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 slip final owed is a grey type",
+   "doc": {
+    "id": 7506,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "final_owed",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 slip higher kind on a wrong type caps the name",
+   "doc": {
+    "id": 7507,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "higher_kind": "stpm",
+     "subjects": "not_spm",
+     "results": "not_spm"
+    },
+    "authenticity": {
+     "status": "not_results_slip",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 slip higher kind name near",
+   "doc": {
+    "id": 7508,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "partial",
+     "higher_kind": "matric",
+     "subjects": "not_spm",
+     "results": "not_spm"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher kind different red",
+   "doc": {
+    "id": 7511,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "different",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher kind spm red",
+   "doc": {
+    "id": 7512,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "spm",
+     "cgpa_status": "match",
+     "grades_status": ""
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher cgpa unreadable amber",
+   "doc": {
+    "id": 7513,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "unreadable",
+     "grades_status": "match"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher cgpa not read grey",
+   "doc": {
+    "id": 7514,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": ""
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 higher cgpa nothing entered grey",
+   "doc": {
+    "id": 7515,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": null,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": "match"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 higher cgpa unknown label amber",
+   "doc": {
+    "id": 7516,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.2,
+     "cgpa_entered": 3.6,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": "match"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher grades not compared grey",
+   "doc": {
+    "id": 7517,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "not_compared"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 higher grades pending grey",
+   "doc": {
+    "id": 7518,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "pending"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5 higher grades mismatch red",
+   "doc": {
+    "id": 7519,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.0,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "mismatch",
+     "grades_status": "mismatch"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher name near and unreadable amber",
+   "doc": {
+    "id": 7520,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "partial",
+     "kind_status": "match",
+     "cgpa_status": "unreadable",
+     "grades_status": "match"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher name mismatch red",
+   "doc": {
+    "id": 7521,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "mismatch",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": null
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5 higher wrong type caps results too",
+   "doc": {
+    "id": 7522,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "not_stpm_results",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
     }
    ],
    "pill": "check"
@@ -5960,7 +6954,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.name"
     },
     {
      "key": "subjects",
@@ -5968,7 +6962,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.subjects"
     },
     {
      "key": "results",
@@ -5976,7 +6970,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.results"
     },
     {
      "key": "exam",
@@ -6029,23 +7023,23 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.name"
     },
     {
      "key": "subjects",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.mismatch"
+     "label": "scholarship.docs.slipCheck.subjects"
     },
     {
      "key": "results",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.mismatch"
+     "label": "scholarship.docs.slipCheck.results"
     },
     {
      "key": "exam",
@@ -6090,9 +7084,9 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.partial"
+     "label": "scholarship.docs.slipCheck.name"
     },
     {
      "key": "subjects",
@@ -6100,15 +7094,15 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.subjects"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.uncertain"
+     "label": "scholarship.docs.slipCheck.results"
     },
     {
      "key": "exam",
@@ -6121,7 +7115,7 @@
    ]
   },
   {
-   "name": "student slip not compared has no rows",
+   "name": "student slip not compared is grey",
    "doc": {
     "id": 9040,
     "doc_type": "results_slip",
@@ -6151,7 +7145,23 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
     },
     {
      "key": "exam",
@@ -6189,12 +7199,20 @@
    },
    "chips": [
     {
-     "key": "subjects",
+     "key": "name",
      "status": "unknown",
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.unreadable"
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
     },
     {
      "key": "results",
@@ -6202,12 +7220,12 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.pending"
+     "label": "scholarship.docs.slipCheck.results"
     }
    ]
   },
   {
-   "name": "student slip suspect shows the note",
+   "name": "student slip wrong type caps, no note",
    "doc": {
     "id": 9042,
     "doc_type": "results_slip",
@@ -6232,49 +7250,41 @@
    },
    "chips": [
     {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
     },
     {
      "key": "subjects",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
+     "label": "scholarship.docs.slipCheck.subjects"
     },
     {
      "key": "results",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
      "kind": "fact",
-     "label": "scholarship.docs.slipCheck.status.match"
-    },
-    {
-     "key": "exam",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "plain",
-     "label": "scholarship.docs.slipCheck.fromSlip"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.genuineness.note"
+     "label": "scholarship.docs.slipCheck.results"
     }
    ]
   },
   {
-   "name": "student slip with a higher result is not ported",
+   "name": "student slip with a higher result",
    "doc": {
     "id": 9043,
     "doc_type": "results_slip",
@@ -6290,17 +7300,25 @@
    },
    "chips": [
     {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
      "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.genuineness.note"
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
     }
    ]
   },
   {
-   "name": "student higher results are not ported",
+   "name": "student higher name only",
    "doc": {
     "id": 9044,
     "doc_type": "higher_results",
@@ -6313,7 +7331,32 @@
      "name": "match"
     }
    },
-   "chips": []
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    }
+   ]
   },
   {
    "name": "student offer all read",
@@ -7864,6 +8907,1446 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip name mismatch",
+   "doc": {
+    "id": 9501,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "mismatch",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip name near",
+   "doc": {
+    "id": 9502,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "partial",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip name unreadable",
+   "doc": {
+    "id": 9503,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "unreadable",
+     "subjects": "unreadable",
+     "results": "unreadable",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip subjects mismatch, results uncertain",
+   "doc": {
+    "id": 9504,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "mismatch",
+     "results": "uncertain",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip pending is grey",
+   "doc": {
+    "id": 9505,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip not spm is grey",
+   "doc": {
+    "id": 9506,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "not_spm",
+     "results": "not_spm",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip suspect is an amber type, no note",
+   "doc": {
+    "id": 9507,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip likely genuine has nothing extra",
+   "doc": {
+    "id": 9508,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip sample copy keeps its note",
+   "doc": {
+    "id": 9509,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip not final keeps the ask final note",
+   "doc": {
+    "id": 9510,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "subjects": "match",
+     "results": "match",
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "matric_result_slip"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.askFinal"
+    }
+   ]
+  },
+  {
+   "name": "student S5 slip higher kind",
+   "doc": {
+    "id": 9511,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "name": "match",
+     "higher_kind": "stpm",
+     "subjects": "not_spm",
+     "results": "not_spm",
+     "exam": "STPM",
+     "exam_year": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher all match",
+   "doc": {
+    "id": 9521,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher kind different",
+   "doc": {
+    "id": 9522,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "different",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher kind spm",
+   "doc": {
+    "id": 9523,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "spm",
+     "cgpa_status": "match",
+     "grades_status": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher kind blank grey",
+   "doc": {
+    "id": 9524,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher cgpa mismatch",
+   "doc": {
+    "id": 9525,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.0,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "mismatch",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher cgpa unreadable",
+   "doc": {
+    "id": 9526,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "unreadable",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher cgpa unknown label",
+   "doc": {
+    "id": 9527,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.2,
+     "cgpa_entered": 3.6,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher cgpa nothing entered",
+   "doc": {
+    "id": 9528,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": null,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher results mismatch",
+   "doc": {
+    "id": 9529,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "mismatch"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher results pending",
+   "doc": {
+    "id": 9530,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "pending"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher wrong type caps",
+   "doc": {
+    "id": 9531,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "not_stpm_results",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher suspect is an amber type",
+   "doc": {
+    "id": 9532,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher final owed keeps the ask final note",
+   "doc": {
+    "id": 9533,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "final_owed",
+     "reason": "",
+     "doc_seen": "matric_transcript_not_final"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.askFinal"
+    }
+   ]
+  },
+  {
+   "name": "student S5 higher name near",
+   "doc": {
+    "id": 9534,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "partial",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
     }
    ]
   }

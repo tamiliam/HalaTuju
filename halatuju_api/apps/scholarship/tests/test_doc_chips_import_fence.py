@@ -1,7 +1,7 @@
 """The chip modules are DISPLAY ONLY: no engine may reach them, directly or through other modules.
 
-The chip modules are ``doc_chips`` (the officer's chips) and ``doc_chips_student`` (the student's,
-chip standard S1). Five locks, because no single one is enough here:
+The chip modules are ``doc_chips`` (the officer's chips), ``doc_chips_student`` (the student's,
+chip standard S1) and ``doc_chips_academic`` (the results slip and higher results, both audiences, S5). Five locks, because no single one is enough here:
 
 1. DIRECT (static, lazy imports included): no engine file names a chip module at all: imported,
    named as code (N1: a ``doc_chips`` / ``chips_for`` / ``pill_for`` Name or Attribute), or named in
@@ -50,7 +50,7 @@ _ENGINE = re.compile(
     r'|eligibility.*|pool|payments|.*_gift|gift_.*|.*_gifts)$')
 _NOT_ENGINES = {'tests', 'migrations', 'management', 'views', 'views_admin', 'emails', 'eval'}
 ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py'}
-_CHIP_MODULES = {'doc_chips', 'doc_chips_student'}
+_CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic'}   # Sprint 5: + academic
 # The chip family itself (the student module imports the officer one), by FULL path: a file elsewhere
 # that merely shares the name is still scanned.
 _CHIP_PATHS = {f'apps/scholarship/{m}.py' for m in _CHIP_MODULES}
@@ -331,7 +331,7 @@ class DocChipsImportFenceTests(SimpleTestCase):
 
     def test_the_importer_scan_skips_the_chip_files_by_full_path_only(self):
         for rel in ('apps/scholarship/doc_chips.py', 'apps/scholarship/doc_chips_student.py',
-                    'apps/scholarship/tests/test_x.py', 'apps/courses/migrations/0001_x.py'):
+                    'apps/scholarship/doc_chips_academic.py', 'apps/scholarship/tests/test_x.py', 'apps/courses/migrations/0001_x.py'):
             with self.subTest(rel):
                 self.assertTrue(_skipped_by_the_importer_scan(pathlib.PurePosixPath(rel)))
         for rel in ('apps/courses/doc_chips.py', 'apps/scholarship/views/doc_chips_student.py',
@@ -346,7 +346,8 @@ class DocChipsImportFenceTests(SimpleTestCase):
             'django.setup()\n'
             f'for m in {modules!r}:\n'
             '    importlib.import_module(m)\n'
-            "    if {'apps.scholarship.doc_chips', 'apps.scholarship.doc_chips_student'} & set(sys.modules):\n"
+            "    if {'apps.scholarship.doc_chips', 'apps.scholarship.doc_chips_student',\n"
+            "        'apps.scholarship.doc_chips_academic'} & set(sys.modules):\n"
             "        print('LOADED_BY ' + m); sys.exit(3)\n"
             "print('CLEAN')\n"
         )

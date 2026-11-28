@@ -1,0 +1,287 @@
+"""Chip Sprint 5 Phase A (Academic): the results slip and the higher results, PRESENTING only (the engine
+words come from ``academic_engine.student_slip_check``, ``wrong_slip.slip_check`` and
+``higher_results.student_higher_check``; nothing here decides). One rule for both audiences
+(``doc_chips_academic``): a Type chip from the genuineness (hidden when genuine / likely_genuine), the red
+cap, the field name only, and on the student screen what to do next. All values are invented."""
+from django.test import SimpleTestCase
+
+from apps.scholarship import doc_chips as O, doc_chips_academic as A, doc_chips_student as S
+
+G = {'status': 'genuine', 'reason': '', 'doc_seen': ''}
+SLIP_WORDS = {'match': 'green', 'partial': 'amber', 'uncertain': 'amber', 'unreadable': 'amber',
+              'mismatch': 'red', 'not_compared': 'grey', 'not_spm': 'grey', 'pending': 'grey', '': 'grey'}
+
+
+def auth(s, seen=''):
+    return {'status': s, 'reason': '', 'doc_seen': seen}
+
+
+def slip(a=G, **c):
+    check = {'name': 'match', 'subjects': 'match', 'results': 'match', 'exam': 'SPM', 'exam_year': '2025',
+             'exam_year_status': 'current', **c}
+    return {'doc_type': 'results_slip', 'academic_check': check, 'authenticity': a}
+
+
+def higher(a=G, **c):
+    check = {'name': 'match', 'kind_status': 'match', 'cgpa_status': 'match', 'grades_status': 'match',
+             'readable': True, 'cgpa_slip': 3.5, 'cgpa_entered': 3.5, 'exam_year': '2025',
+             'exam_year_status': 'current', **c}
+    return {'doc_type': 'higher_results', 'higher_check': check, 'authenticity': a}
+
+
+def officer(doc):
+    return {c['key']: c['state'] for c in O.chips_for(doc) if c['kind'] == 'fact'}
+
+
+def student(doc):
+    return {c['key']: (c['state'], c['student_action']) for c in S.chips_for(doc) if c['kind'] == 'fact'}
+
+
+def reason(doc, key):
+    return next(c['reason'] for c in O.chips_for(doc) if c['key'] == key)
+
+
+class SlipStateTests(SimpleTestCase):
+    def test_every_engine_word_on_name_subjects_results_both_screens(self):
+        for word, state in SLIP_WORDS.items():
+            for key in ('name', 'subjects', 'results'):
+                with self.subTest(word, key=key):
+                    self.assertEqual(officer(slip(**{key: word}))[key], state)
+                    self.assertEqual(student(slip(**{key: word}))[key][0], state)
+
+    def test_pending_is_grey_no_longer_amber(self):
+        self.assertEqual(officer(slip(name='pending', subjects='pending', results='pending')),
+                         {'name': 'grey', 'subjects': 'grey', 'results': 'grey'})
+        self.assertEqual(O.pill_for(O.chips_for(slip(name='pending', subjects='pending', results='pending'))),
+                         'unread')
+
+    def test_student_unreadable_is_amber_no_longer_grey(self):
+        self.assertEqual(student(slip(subjects='unreadable'))['subjects'], ('amber', 'reupload'))
+
+    def test_student_not_compared_is_a_grey_chip_no_longer_dropped(self):
+        s = student(slip(subjects='not_compared', results='not_compared'))
+        self.assertEqual((s['subjects'], s['results']), (('grey', 'none'), ('grey', 'none')))
+
+    def test_the_order_is_type_name_subjects_results(self):
+        self.assertEqual(list(officer(slip(auth('suspect')))), ['type', 'name', 'subjects', 'results'])
+        self.assertEqual(list(student(slip(auth('suspect')))), ['type', 'name', 'subjects', 'results'])
+
+    def test_the_year_chip_is_unchanged(self):
+        for word, state in (('current', 'green'), ('off', 'amber'), ('', 'grey')):
+            with self.subTest(word):
+                year = [c for c in O.chips_for(slip(exam_year_status=word)) if c['kind'] == 'year']
+                self.assertEqual([(c['key'], c['state'], c['value']) for c in year], [('examYear', state, '2025')])
+        self.assertNotIn('year', {c['kind'] for c in S.chips_for(slip())})
+
+
+class SlipTypeAndCapTests(SimpleTestCase):
+    def test_genuine_and_likely_genuine_hide_the_type_chip(self):
+        for a in (G, auth('likely_genuine'), None):
+            with self.subTest(a):
+                self.assertNotIn('type', officer(slip(a)))
+                self.assertNotIn('type', student(slip(a)))
+
+    def test_suspect_is_an_amber_type_and_caps_nothing(self):
+        o = officer(slip(auth('suspect')))
+        self.assertEqual(o, {'type': 'amber', 'name': 'green', 'subjects': 'green', 'results': 'green'})
+        self.assertEqual(student(slip(auth('suspect')))['type'], ('amber', 'reupload'))
+
+    def test_a_wrong_type_caps_name_subjects_results_red(self):
+        doc = slip(auth('not_results_slip'))
+        self.assertEqual(officer(doc), {'type': 'red', 'name': 'red', 'subjects': 'red', 'results': 'red'})
+        self.assertEqual({c['reason'] for c in O.chips_for(doc) if c['kind'] == 'fact'}, {'not_results_slip'})
+        self.assertEqual(set(student(doc).values()), {('red', 'reupload')})
+        self.assertNotIn('plain', {c['kind'] for c in S.chips_for(doc)})   # the exam tag is dropped
+
+    def test_the_old_officer_genuineness_keys_are_gone(self):
+        for a in (auth('suspect'), auth('not_results_slip')):
+            keys = {c['key'] for c in O.chips_for(slip(a))}
+            self.assertFalse(keys & {'genuine', 'wrongType'})
+
+    def test_a_higher_result_on_the_slip_is_one_red_type_chip(self):
+        doc = slip(G, higher_kind='stpm', subjects='not_spm', results='not_spm')
+        self.assertEqual(officer(doc), {'type': 'red', 'name': 'green'})
+        self.assertEqual(reason(doc, 'type'), 'higher_kind')
+        self.assertEqual(student(doc), {'type': ('red', 'reupload'), 'name': ('green', 'none')})
+        self.assertEqual([c['kind'] for c in S.chips_for(doc)], ['fact', 'fact'])    # no exam tag
+
+    def test_a_higher_result_on_the_slip_shows_no_second_type_chip(self):
+        doc = slip(auth('suspect'), higher_kind='matric', name='partial')
+        self.assertEqual(officer(doc), {'type': 'red', 'name': 'amber'})
+        self.assertEqual(reason(doc, 'type'), 'higher_kind')
+
+    def test_a_higher_result_on_a_wrong_type_caps_the_name(self):
+        doc = slip(auth('not_results_slip'), higher_kind='stpm')
+        self.assertEqual(officer(doc), {'type': 'red', 'name': 'red'})
+        self.assertEqual(reason(doc, 'name'), 'not_results_slip')
+
+
+class HigherStateTests(SimpleTestCase):
+    def test_kind(self):
+        for word, state in (('match', 'green'), ('different', 'red'), ('spm', 'red'), ('', 'grey'),
+                            ('unreadable', 'grey')):
+            with self.subTest(word):
+                self.assertEqual(officer(higher(kind_status=word))['kind'], state)
+                self.assertEqual(student(higher(kind_status=word))['kind'][0], state)
+
+    def test_the_kind_key_replaces_type(self):
+        self.assertEqual(list(officer(higher())), ['name', 'kind', 'cgpa', 'results'])
+        self.assertEqual(list(student(higher())), ['name', 'kind', 'cgpa', 'results'])
+
+    def test_name_uses_the_slip_rule(self):
+        for word, state in SLIP_WORDS.items():
+            with self.subTest(word):
+                self.assertEqual(officer(higher(name=word))['name'], state)
+
+    def test_cgpa_match_mismatch_unreadable(self):
+        for word, state in (('match', 'green'), ('mismatch', 'red'), ('unreadable', 'amber')):
+            with self.subTest(word):
+                self.assertEqual(officer(higher(cgpa_status=word))['cgpa'], state)
+
+    def test_cgpa_pending_not_read_is_grey(self):
+        doc = higher(cgpa_status='pending', readable=None, cgpa_slip=None)
+        self.assertEqual(officer(doc)['cgpa'], 'grey')
+        self.assertEqual(student(doc)['cgpa'], ('grey', 'none'))
+
+    def test_cgpa_pending_nothing_entered_is_grey(self):
+        doc = higher(cgpa_status='pending', cgpa_entered=None)
+        self.assertEqual(officer(doc)['cgpa'], 'grey')
+        self.assertEqual(student(doc)['cgpa'], ('grey', 'none'))
+
+    def test_cgpa_pending_on_an_unknown_label_is_amber(self):
+        doc = higher(cgpa_status='pending', cgpa_slip=3.2, cgpa_entered=3.6)
+        self.assertEqual(officer(doc)['cgpa'], 'amber')
+        self.assertEqual(reason(doc, 'cgpa'), 'unknown_label')
+        self.assertEqual(student(doc)['cgpa'], ('amber', 'reupload'))
+
+    def test_results_only_when_grades_status_is_set(self):
+        self.assertNotIn('results', officer(higher(grades_status='')))
+        self.assertNotIn('results', student(higher(grades_status='')))
+        for word, state in (('not_compared', 'grey'), ('match', 'green'), ('mismatch', 'red'), ('pending', 'grey')):
+            with self.subTest(word):
+                self.assertEqual(officer(higher(grades_status=word))['results'], state)
+                self.assertEqual(student(higher(grades_status=word))['results'][0], state)
+
+
+class HigherTypeAndCapTests(SimpleTestCase):
+    def test_genuine_hides_and_suspect_is_amber(self):
+        self.assertNotIn('type', officer(higher(auth('likely_genuine'))))
+        o = officer(higher(auth('suspect')))
+        self.assertEqual(o, {'type': 'amber', 'name': 'green', 'kind': 'green', 'cgpa': 'green', 'results': 'green'})
+
+    def test_a_wrong_type_caps_name_cgpa_results_but_not_kind(self):
+        doc = higher(auth('not_stpm_results'))
+        self.assertEqual(officer(doc), {'type': 'red', 'name': 'red', 'kind': 'green', 'cgpa': 'red',
+                                        'results': 'red'})
+        self.assertEqual(student(doc), {'type': ('red', 'reupload'), 'name': ('red', 'reupload'),
+                                        'kind': ('green', 'none'), 'cgpa': ('red', 'reupload'),
+                                        'results': ('red', 'reupload')})
+        self.assertEqual(A.HIGHER_CAPPED, ('name', 'cgpa', 'results'))   # add 'kind' to cap it too
+
+    def test_final_owed_is_a_grey_type(self):
+        self.assertEqual(officer(higher(auth('final_owed')))['type'], 'grey')
+        self.assertEqual(student(higher(auth('final_owed')))['type'], ('grey', 'none'))
+
+
+class StudentActionTests(SimpleTestCase):
+    def test_name(self):
+        self.assertEqual(student(slip(name='mismatch'))['name'], ('red', 'fix_entry'))
+        self.assertEqual(student(slip(name='partial'))['name'], ('amber', 'we_check'))
+        self.assertEqual(student(slip(name='unreadable'))['name'], ('amber', 'reupload'))
+        self.assertEqual(student(higher(name='mismatch'))['name'], ('red', 'fix_entry'))
+        self.assertEqual(student(higher(name='partial'))['name'], ('amber', 'we_check'))
+
+    def test_subjects_and_results(self):
+        for key in ('subjects', 'results'):
+            with self.subTest(key):
+                self.assertEqual(student(slip(**{key: 'mismatch'}))[key], ('red', 'fix_entry'))
+                self.assertEqual(student(slip(**{key: 'uncertain'}))[key], ('amber', 'we_check'))
+                self.assertEqual(student(slip(**{key: 'unreadable'}))[key], ('amber', 'reupload'))
+        self.assertEqual(student(higher(grades_status='mismatch'))['results'], ('red', 'fix_entry'))
+
+    def test_kind(self):
+        self.assertEqual(student(higher(kind_status='different'))['kind'], ('red', 'fix_entry'))
+        self.assertEqual(student(higher(kind_status='spm'))['kind'], ('red', 'reupload'))
+
+    def test_cgpa(self):
+        self.assertEqual(student(higher(cgpa_status='mismatch'))['cgpa'], ('red', 'fix_entry'))
+        self.assertEqual(student(higher(cgpa_status='unreadable'))['cgpa'], ('amber', 'reupload'))
+
+    def test_type(self):
+        self.assertEqual(student(slip(auth('suspect')))['type'], ('amber', 'reupload'))
+        self.assertEqual(student(higher(auth('not_stpm_results')))['type'], ('red', 'reupload'))
+
+    def test_green_grey_and_plain_carry_none(self):
+        chips = (S.chips_for(slip(subjects='pending', exam_year='2025'))
+                 + S.chips_for(higher(kind_status='', cgpa_status='pending', cgpa_entered=None)))
+        for c in chips:
+            if c['state'] in ('green', 'grey'):
+                with self.subTest(c['key'], state=c['state'], kind=c['kind']):
+                    self.assertEqual(c['student_action'], 'none')
+        self.assertIn('plain', {c['kind'] for c in chips})
+        self.assertIn('grey', {c['state'] for c in chips if c['kind'] == 'fact'})
+
+    def test_the_action_rule_directly(self):
+        self.assertEqual(A.student_action('cgpa', 'amber', 'unknown_label', False), 'reupload')
+        self.assertEqual(A.student_action('name', 'red', 'not_x', True), 'reupload')
+        self.assertEqual(A.student_action('name', 'green', 'match', False), 'none')
+        self.assertEqual(A.student_action('results', 'grey', 'pending', False), 'none')
+
+    def test_officer_chips_ask_nothing(self):
+        for doc in (slip(auth('not_results_slip')), higher(auth('suspect'), cgpa_status='mismatch')):
+            self.assertEqual({c['student_action'] for c in O.chips_for(doc)}, {'none'})
+
+    def test_officer_amber_and_red_chips_carry_a_reason(self):
+        for doc in (slip(name='partial', subjects='mismatch', results='uncertain'),
+                    higher(kind_status='different', cgpa_status='unreadable', grades_status='mismatch')):
+            for c in O.chips_for(doc):
+                if c['state'] in ('amber', 'red'):
+                    with self.subTest(c['key']):
+                        self.assertTrue(c['reason'])
+
+
+class StudentLabelAndNoteTests(SimpleTestCase):
+    def test_the_label_is_the_field_name_key(self):
+        for doc in (slip(auth('suspect')), higher(auth('suspect'))):
+            for c in S.chips_for(doc):
+                if c['kind'] == 'fact':
+                    with self.subTest(c['key']):
+                        self.assertEqual(c['label'], 'scholarship.docs.slipCheck.' + c['key'])
+
+    def test_the_plain_note_is_replaced_by_the_type_chip(self):
+        for doc in (slip(auth('suspect')), slip(auth('not_results_slip')), higher(auth('suspect'))):
+            self.assertNotIn('note', {c['kind'] for c in S.chips_for(doc)})
+
+    def test_the_special_notes_stay(self):
+        cases = ((slip(auth('suspect', 'sample_document')), 'genuineness.sampleDoc'),
+                 (slip(auth('suspect', 'matric_result_slip')), 'genuineness.askFinal'),
+                 (higher(auth('suspect', 'matric_offer_letter')), 'genuineness.notResults'),
+                 (higher(auth('final_owed', 'poly_transcript_not_final')), 'genuineness.askFinal'))
+        for doc, label in cases:
+            with self.subTest(label):
+                notes = [c for c in S.chips_for(doc) if c['kind'] == 'note']
+                self.assertEqual([c['label'] for c in notes], ['scholarship.docs.' + label])
+
+    def test_the_switch_brings_back_every_note(self):
+        from unittest import mock
+        with mock.patch.object(S, 'ACADEMIC_NOTE_SPECIAL_ONLY', False):
+            notes = [c for c in S.chips_for(slip(auth('suspect'))) if c['kind'] == 'note']
+        self.assertEqual([c['label'] for c in notes], ['scholarship.docs.genuineness.note'])
+
+    def test_no_check_yet_keeps_the_old_path(self):
+        doc = {'doc_type': 'higher_results', 'authenticity': auth('suspect')}
+        self.assertEqual([c['kind'] for c in S.chips_for(doc)], ['note'])
+        self.assertEqual(O.chips_for({'doc_type': 'results_slip', 'academic_check': None}), [])
+
+
+class JunkTests(SimpleTestCase):
+    def test_junk_values_never_raise(self):
+        junk = ([], {}, 5, None, True, ['match'])
+        for j in junk:
+            for doc in (slip(j, name=j, subjects=j, results=j, higher_kind=j),
+                        higher(j, name=j, kind_status=j, cgpa_status=j, grades_status=j, readable=j,
+                               cgpa_slip=j, cgpa_entered=j)):
+                with self.subTest(repr(j), dt=doc['doc_type']):
+                    for chips in (O.chips_for(doc), S.chips_for(doc)):
+                        for c in chips:
+                            self.assertEqual(c['state'], O.STATES[c['status']])

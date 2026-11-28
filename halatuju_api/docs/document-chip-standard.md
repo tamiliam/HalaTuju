@@ -70,14 +70,14 @@ One server module, `apps/scholarship/doc_chips.py`, builds every document's chip
 | Birth certificate | no `unreadable` row | has one |
 | Offer letter | a pathway mismatch is amber on programme / institution; issuer, date and address are plain tags | adds Official and Reporting date chips |
 | STR stale / future | Sprint 4: the same on both (Status grey, Year amber) | Sprint 4: the same on both |
-| Results slip not SPM / not compared | no badge (not compared drops the row) | a chip on every row |
+| Results slip not SPM / not compared | Sprint 5 (server): a grey chip on both | a grey chip on both |
 | Year chips | none | `exam_year` / `intake_year` |
 | Pill | none drawn | served and drawn |
 | Unread IC | no checklist until read (`[]`) | two grey chips |
 
 **Known gaps (for Phase 1b).** The server works from ONE document at a time, so it cannot see what a screen decides from the whole card or from another code path. Each of these must be closed (or the screen kept on its own drawing for that case) before Phase 1b moves the student screen onto the served chips:
 
-1. **Higher results.** A higher result on the SPM slot and the higher results' own checklist are drawn by lazy components outside the two files. For those the student module serves only the genuineness note.
+1. **Higher results (server side closed in Sprint 5 Phase A).** The student module now serves full chips for a higher result on the SPM slot and for the higher results. The web still draws them from lazy components outside the two files until Phase C moves them onto the served chips.
 2. **A second read IC on one card.** `cards.tsx` (`visionDoc = existing.find((d) => d.vision_run_at)`) gives `ICChecklist` only to the FIRST read IC on a card; a second read IC there gets `SupportingDocChip` + `GenuinenessNote`. The server (`doc_chips_student.chips_for`) gives every read IC the IC checklist.
 3. **The no-app income fallback.** `IncomeProofCard` (used from `ScholarshipDocuments.tsx` when there is no application, rendered in `cards.tsx`) draws only `SupportingDocChip` for `str` / `salary_slip` / `epf`, never their checklists. The server serves those types' checklists.
 4. **The jest dispatch is a copy.** `student-chip-parity.test.tsx` (`checks`) copies the `cards.tsx` dispatch rather than rendering `cards.tsx`, so a change to the dispatch in `cards.tsx` would not fail it. Phase 1b should render the real card, or pin the dispatch.
@@ -97,6 +97,39 @@ Checked (round 1 review): no served year can be a float. Every served year is a 
 **Loud fallback (N6).** When working out the chips raises, the serializer still serves `chips = []`, `chip_pill = 'unread'`. It now logs at ERROR, once per process per exception type, with the document id and the exception type name only, and bumps `serializers.documents.CHIP_FALLBACKS['count']` on every fallback.
 
 **Dry run.** `chip_dry_run` counts both audiences: `chips`, `state_changed`, `pill_changed` (officer, `old` / `new`), `problem_pills` and `check_to_problem` (officer documents that read Problem, and that moved from Check under a frozen pre-Problem rule) and `student_chips`, `student_state_changed`, `student_pill_changed` (student, `student_old` / `student_new`). Sprint 0's `student_differs` is gone: the audiences now differ on purpose. While it re-reads the bands, EVERY public function of both modules (`chips_for`, `pill_for`, `fact_chips`, `fact_status`, `year_chip`, `genuineness_note_key`) is rigged to raise. It also reports `chip_fallbacks`, how far `CHIP_FALLBACKS['count']` moved during the run (N6), so a clean run proves 0 fallbacks as well as 0 changes.
+
+## What Sprint 5 Phase A adds (Academic, server only)
+
+Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `academic_engine.student_slip_check`, `wrong_slip.slip_check` and `higher_results.student_higher_check`; no engine, ladder, verdict, band, award or MODEL_VERSION change. No web change: the web fallbacks still draw today's rules (Phase C).
+
+**One module, one rule.** `apps/scholarship/doc_chips_academic.py` holds the rule for both audiences (`slip_rows` / `higher_rows`, a row = role, status, reason, capped). `doc_chips.fact_chips` and `doc_chips_student.chips_for` call it; it is in the import fence. It reads the serializer output only (no DB query).
+
+**Results slip, today → target (officer and student get the same states):**
+
+| Chip | Today (officer / student) | Target |
+|---|---|---|
+| `type` | officer `genuine` / `wrongType` chip; student amber note | the genuineness chip (key `type`): hidden on genuine / likely_genuine, amber on suspect, red on `not_*`, grey on final_owed. Shown first. |
+| `name`, `subjects`, `results` | pending amber (officer); student unreadable grey, not_compared row dropped, not_spm no badge | match green; partial / uncertain / unreadable amber; mismatch red; not_compared / not_spm / pending grey |
+| cap | name / subjects / results red | the same (`SLIP_CAPPED`); the student's exam tag is dropped under the cap |
+| higher kind on the SPM slot | `name` + red `type` | ONE red `type` (reason `higher_kind`) + `name`; no second genuineness chip; Name capped only by a `not_*` word |
+| `examYear` | year chip | unchanged (officer only) |
+
+**Higher results, today → target:**
+
+| Chip | Today | Target |
+|---|---|---|
+| `type` | genuineness chip, no cap; student: note only | the genuineness chip as for the slip; a red Type caps Name, CGPA, Results (`HIGHER_CAPPED`; add `kind` there to cap it too) |
+| `name` | as engine word | as for the slip |
+| `kind` (was `type`) | red on any word but match | match green; different / spm red; anything else grey |
+| `cgpa` | | match green; mismatch red; unreadable amber; pending: grey when not read (`readable` None) or nothing entered (`cgpa_entered` None), amber `unknown_label` when read with a figure on the page and one entered |
+| `results` | only when `grades_status` set | the same; match green, mismatch red, not_compared / pending grey |
+| student | genuineness note only | the same chips, label `scholarship.docs.slipCheck.<key>` |
+
+**Student actions** (green / grey / plain: `none`): Type and any capped chip reupload; Name red fix_entry, partial we_check, unreadable reupload; Subjects / Results red fix_entry, uncertain we_check, unreadable reupload; Kind different fix_entry, spm reupload; CGPA mismatch fix_entry, any amber reupload. Officer amber / red chips carry the engine word (or the cap word, `higher_kind`, `unknown_label`) as the reason.
+
+**Genuineness note (open owner question; built on the brief's pick).** On a read results slip or higher results the plain note (`genuineness.note`) is dropped because the Type chip shows; the special notes stay (sample copy, ask for the final, not a results paper). Switch: `doc_chips_student.ACADEMIC_NOTE_SPECIAL_ONLY` (False brings every note back). With no check yet the old path is kept.
+
+**Owed to Phase C (web):** the officer fallback (`drawerChips`) and the student `DocChecks` follow the fixture (61 jest cases fail until then); i18n keys `scholarship.docs.slipCheck.type / kind / cgpa`, `admin.scholarship.docsDrawer.fact.kind`, the officer reason lines and the student action lines.
 
 ## The standard (target, from the approved mock-up)
 
@@ -128,8 +161,8 @@ Checked (round 1 review): no served year can be a float. Every served year is a 
 |----------|-------|--------|
 | ic | `name`, `ic_no`, plus the genuineness chip. A wrong type (`not_*`) caps both red. | Name, IC No, Type. Unread = 2 grey chips with no symbol. |
 | parent_ic | `name`, `ic_no` from `readable` only. Then one of: genuineness chip, `wrong_card` (amber), or `relationship` (patronymic member). | Name and IC No from the real name/IC match, not readability. Type. |
-| results_slip | `name`, `subjects`, `results` (capped); a higher-kind result on the SPM slot gives `name` + `type` red. Year chip `examYear`. | Name, Subjects, Results, Type; the year as a plain value with its colour. |
-| higher_results | `name`, `type`, `cgpa`, `results` (optional), genuineness chip, with no cap. `type` is green only on `match`. Year chip `stpmExamYear`. | Name, Type, CGPA, Results; a near-type word becomes amber, not red. |
+| results_slip | **Sprint 5 Phase A (server only, both audiences; see "What Sprint 5 Phase A adds"):** `type` (genuineness chip), `name`, `subjects`, `results`; a higher result on the SPM slot is ONE red `type` (reason `higher_kind`) + `name`. Year chip `examYear` unchanged. | Done on the server; the web moves in Phase C. |
+| higher_results | **Sprint 5 Phase A (server only, both audiences):** `type` (genuineness chip), `name`, `kind` (was `type`), `cgpa`, `results` (only when `grades_status` is set). A wrong type caps Name, CGPA and Results red (new). Year chip `stpmExamYear` unchanged. | Done on the server; the web moves in Phase C. |
 | offer_letter | `name`, `ic_no` (unreadable = amber), `pathway`, `official`, `reportingDate`, `switched`. Year chip `intakeYear`. No separate genuineness chip: `official` carries it. | Name, IC No, Course/Pathway, Type, Reporting date; unread = grey chips (see the mock-up). |
 | str | **Sprint 4 Phase A (owner 2026-11-29), both screens, presenting only (the engine word `str_check.current_status` decides):** `type` first (the genuineness chip; `likely_genuine` / `genuine` hidden; `not_*` red, `final_owed` grey, anything else amber), then Name (`recipient`), IC No (officer `ic_no`, student `icNo`; only when a number was read), Status (`status`) and Year (officer `current`, student `year`); the text is the field name only. Status: current / unconfirmed green; rejected / not_approved / wrong_type red; unreadable amber; stale / future / unknown grey (another year's page claims no approval). Year: current green; unconfirmed / stale / future / unreadable amber (never red); wrong_type / not_approved / rejected / unknown grey. A wrong type (`not_str`) caps Name, IC No and Status red; the Year keeps its own colour; the student sees no values. A real MySTR page with no approval (`wrong_type`, page genuine) gets no Type chip; Name and IC No stay as matched. Officer reason lines `docsDrawer.reason.str*` (one per amber / red chip; under the cap only the Type line). Student actions: Status red add_doc (a payslip or EPF instead), unreadable reupload; Year unreadable reupload, else add_doc (this year's dated page); Name / IC No red fix_entry, amber we_check; Type and capped chips reupload. The student genuineness note on a read STR is replaced by the Type chip. **Checks panel (Sprint 4 Phase B, officer only):** the Name and IC No on the page beside the live family IC cards, the Status word, the Year read and the rule (this year's approval is required); lazy chunk `lib/strPanel.ts`; a red Type chip drops the page reads. Dry run (test DB, 12 synthetic STR pages): bands identical, 1 officer pill moves (approved with no date: Verified to Check), 3 student pills move. | Done. |
 | salary_slip | **Sprint 3 (owner 2026-11-28), both screens:** `type` (genuineness chip; `likely_genuine` and `genuine` hidden), `name` (match green; check / check_near / check_name / check_one / check_both / close amber; mismatch red; no_ref / not_read grey), ONE `ic_no` (mismatch red, unreadable amber), `date` (within the engine's `_INCOME_DOC_CURRENT_MONTHS` (3) green; older amber "Older than 3 months."; not shown or unreadable amber "Date not shown"; never red), then `amount` as a plain value (officer: amber under `figure_refused`). A wrong type caps Name and IC No red and drops the plain values; the Date keeps its own colour. Student actions: Type and capped chips reupload; Name red fix_entry, amber we_check; IC No red fix_entry, amber reupload; Date older add_doc, not shown reupload; Amount amber we_check. **Checks panel (Sprint 3 Phase B, officer only):** the slip's name and IC No beside the name and IC No on the ONE parent IC the engine compared (`_cluster_docs`; 'Not shown' when that card is unknown, unreadable, a wrong card or half read), the pay period with the date rule ('Must be within the last {n} months', n from the engine limit) and the amount; a misread amount shows beside an officer line. A wrong type shows no values. None of these are in the drawer. | Done. |
@@ -147,8 +180,8 @@ Checked (round 1 review): no served year can be a float. Every served year is a 
 1. **CLOSED in Sprint 4:** STR Status 'unreadable' was amber but STR Current 'unreadable' grey. Both are amber now (Status and Year).
 2. **Semester 'partial' is green and 'not_found' is red** (owner rule of 2026-07-05). Under the standard, a near match and a missing field are both amber.
 3. **Parent IC Name and IC No come only from `readable`.** Both chips are green when the card could be read and red when it could not. Neither chip compares the name or the number.
-4. **Officer higher-results Type: any word except 'match' is red.** That includes words that should mean "a person must look".
-5. **The higher-results chips are never capped by a wrong-type verdict**, unlike the other types.
+4. **CLOSED in Sprint 5 (server):** officer higher-results Type was red on any word but 'match'. The chip is now `kind`: match green, different / spm red, anything else grey (nothing the engine can tell).
+5. **CLOSED in Sprint 5 (server):** the higher-results chips are now capped by a wrong type (Name, CGPA, Results; Kind is left out, `doc_chips_academic.HIGHER_CAPPED`).
 6. **The pill has no Problem state**: red and amber both give `check`.
 7. **Salary slip / EPF Amount on the student payload ignores `figure_refused`** (see above). Kept on purpose in Sprint 3: the officer sees it amber; the student sees the plain value.
 
