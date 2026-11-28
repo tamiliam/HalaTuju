@@ -61,3 +61,11 @@ test('a non-income document never loads the income chunk', async () => {
   expect(container.querySelector('[data-income-checks-loading]')).toBeNull()
   expect(mockBuilder).not.toHaveBeenCalled()
 })
+
+test('a loader that rejects shows the load-failed line and no income block', async () => {
+  const checks = { chips: [], pill: 'verified', loadIncome: () => Promise.reject(new Error('chunk gone')) } as unknown as Parameters<typeof DocChecksPanel>[0]['checks']
+  const { container } = render(<DocChecksPanel checks={checks} />)
+  expect((await screen.findByRole('alert')).textContent).toBe(t('admin.sourceConsole.loadFailed'))
+  expect(container.querySelector('[data-income-checks]')).toBeNull()
+  expect(container.querySelector('[data-income-checks-loading]')).toBeNull()
+})

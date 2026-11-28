@@ -120,12 +120,16 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
 function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | undefined>; chips: DocChipData[] }) {
   const [income, setIncome] = useState<IncomeChecks | undefined>()
   const [done, setDone] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const { t } = useT()
   useEffect(() => {
     let live = true
-    load().then((v) => { if (live) { setIncome(v); setDone(true) } }, () => { if (live) setDone(true) })
+    setIncome(undefined); setDone(false); setFailed(false)
+    load().then((v) => { if (live) { setIncome(v); setDone(true) } }, () => { if (live) { setFailed(true); setDone(true) } })
     return () => { live = false }
   }, [load])
   if (income) return <IncomeBlock income={income} chips={chips} />
+  if (failed) return <p role="alert" className="mt-4 text-sm text-critical-600">{t('admin.sourceConsole.loadFailed')}</p>
   if (done) return null
   return (
     <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks-loading aria-busy="true">
