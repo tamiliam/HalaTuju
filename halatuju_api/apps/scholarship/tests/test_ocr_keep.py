@@ -278,7 +278,7 @@ class TestPrivate(_Base):
         'scholarship/management/commands/eval_genuineness_38.py': {'kept_texts', 'ids_with_kept_text_containing'},
         # OCR-15 part A 1.2.0: the parent IC read drops a corroborating document whose kept text is the card's
         # own page or shows a MyKad face. IDS ONLY: the text is compared inside ocr_keep and never returned.
-        # The one live-path reader (lead's brief, 29 Nov; flagged for the owner's yes).
+        # The one live-path reader: owner-approved 29 Nov (ids only).
         'scholarship/vision/ic.py': {'ids_with_kept_text_like'},
     }
     #: (c) ``writes_refused`` is process-wide (module + class state): one-off command processes only.
