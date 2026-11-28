@@ -119,6 +119,13 @@ class TheCorroboration(SimpleTestCase):
                                 proofs=[_src(FATHER, text=' \n', doc_type=doc_type)])
                 self.assertEqual((c['corr_upper_no_corroboration'], c['corr_dropped_no_text']), (1, 1))
 
+    def test_a_textless_slip_only_vetoes_beside_an_agreeing_bc(self):
+        """As production: it never corroborates alone, but never stops an agreeing BC either."""
+        c = self._score(bc={'father': [_src(FATHER, doc_type='birth_certificate')], 'mother': []},
+                        proofs=[_src(FATHER, text='', doc_type='salary_slip')])
+        self.assertEqual((c['corr_lower_accepted'], c['corr_upper_accepted'],
+                          c['corr_dropped_no_text']), (1, 1, 1))
+
     def test_a_bc_or_str_with_no_text_still_counts(self):
         c = self._score(bc={'father': [_src(FATHER, text='', doc_type='birth_certificate')],
                             'mother': []}, proofs=[_src(FATHER, text='', doc_type='str')])

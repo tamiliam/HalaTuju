@@ -13,7 +13,8 @@ WHAT IT RUNS (production code, never a copy of the rules)
   Rules 1.2.0: then ``parent_ic_checks.corroboration_failure`` with the numbers the same
   application's birth certificate and income proofs carry (``_score_corroboration``: a lower and an
   upper bound, as the corpus holds no member tag), each source first kept only when it is genuine
-  and its cached text is not the card's own (``_usable``; 1.2.1: a slip or EPF needs cached text).
+  and its cached text is not the card's own (``_usable``; 1.2.1: a slip or EPF with no cached
+  text only vetoes, as production).
 
 WHAT IT CANNOT REPLAY
   * the name check: it needs the parent's reference names (the family roster and the parent's own
@@ -166,21 +167,21 @@ def score_parent_reads(recs, today):
 
 def _usable(c, source, card_text):
     """1.2.0 guards the corpus allows: GENUINE only (none yet = not), and not the card's own text
-    nor a page showing a MyKad face (the production ``text_like``); 1.2.1: a slip or EPF with no
-    cached text is dropped (``needs_kept_text``). The same-file guard (size and content type)
-    cannot run: the corpus holds neither."""
+    nor a page showing a MyKad face (the production ``text_like``): 'use', else ''. 1.2.1: a slip
+    or EPF with no cached text (``needs_kept_text``) is 'veto' (it can refuse, never corroborate).
+    The same-file guard (size and content type) cannot run: the corpus holds neither."""
     from apps.scholarship.vision.parent_ic_checks import card_face_markers, needs_kept_text, text_like
     if not source.get('genuine'):
         c['corr_dropped_not_genuine'] += 1
-        return False
-    if needs_kept_text(source.get('type') or '') and not (source.get('text') or '').strip():
-        c['corr_dropped_no_text'] += 1
-        return False
+        return ''
     if text_like(source.get('text') or '', same_as=card_text or '',
                  markers=card_face_markers(source.get('type') or '')):
         c['corr_dropped_card_text'] += 1
-        return False
-    return True
+        return ''
+    if needs_kept_text(source.get('type') or '') and not (source.get('text') or '').strip():
+        c['corr_dropped_no_text'] += 1
+        return 'veto'
+    return 'use'
 
 
 def _score_corroboration(c, r, nric, ai_number):
@@ -195,11 +196,12 @@ def _score_corroboration(c, r, nric, ai_number):
                                                          twelve_digits)
     digits = twelve_digits(nric)
     side = (r.get('bc') or {}).get('father' if sex_of_number(digits) == 'M' else 'mother') or []
-    bc = [s['nric'] for s in side if _usable(c, s, r['text'])]
-    same = [s['nric'] for s in (r.get('proofs') or [])
-            if twelve_digits(s['nric']) == digits and _usable(c, s, r['text'])]
-    for bound, numbers in (('lower', bc), ('upper', bc + same)):
-        why = corroboration_failure(nric, numbers)
+    bc = [(s['nric'], _usable(c, s, r['text'])) for s in side]
+    same = [(s['nric'], _usable(c, s, r['text'])) for s in (r.get('proofs') or [])
+            if twelve_digits(s['nric']) == digits]
+    for bound, pairs in (('lower', bc), ('upper', bc + same)):
+        why = corroboration_failure(nric, [n for n, use in pairs if use == 'use'],
+                                    [n for n, use in pairs if use == 'veto'])
         if why:
             c[f'corr_{bound}_{why}'] += 1
             continue

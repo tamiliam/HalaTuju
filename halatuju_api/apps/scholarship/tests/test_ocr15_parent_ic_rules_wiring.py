@@ -349,6 +349,19 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
         self.assertEqual([s['type'] for s in card.vision_fields['parent_ic_rules']['sources']],
                          ['birth_certificate'])
 
+    def test_a_slip_with_no_kept_text_that_disagrees_still_vetoes(self):
+        """Final review round 2: 1.2.0 sent this card to the AI (the slip disagrees), so 1.2.1 must
+        too. The textless slip or EPF can refuse, never corroborate (an agreeing one is never listed:
+        ``test_a_slip_with_no_kept_text_leaves_the_bc_to_decide``)."""
+        for doc_type in ('salary_slip', 'epf'):
+            with self.subTest(doc_type=doc_type):
+                app = _with_bc()
+                _doc(app, doc_type, 'father', {'nric': '760620-08-5671'})
+                card = _doc(app, 'parent_ic', 'father')
+                self.assertEqual(self._judged(app, card), ('corroboration_mismatch', 1))
+                card.refresh_from_db()
+                self.assertNotIn('sources', card.vision_fields['parent_ic_rules'])
+
     def test_a_bc_or_str_with_no_kept_text_still_counts(self):
         """1.2.1 keeps 1.2.0 on these two: their own Layer-1 type check rejects a MyKad photo."""
         app = _app()

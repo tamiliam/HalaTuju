@@ -39,7 +39,9 @@ The checks, in order (the first failure is the answer, a short code, never perso
   face (``card_face_markers``: the same photo, or a combined IC + payslip scan, filed as a proof).
   1.2.1 (final review): a salary slip or EPF source with NO kept text is dropped too
   (``needs_kept_text``): kept text exists only since S0b, and a write can be lost, so the text
-  guard could not run on it; a combined IC + payslip scan reads genuine on its wage fields.
+  guard could not run on it; a combined IC + payslip scan reads genuine on its wage fields. Its
+  number still VETOES (``veto_numbers``): one that differs from the read = they disagree, so
+  1.2.1 only ever refuses more than 1.2.0; one that agrees never counts as a source.
 
 Pure: no database, no network, never raises (a fault reads as a failed check)."""
 
@@ -233,29 +235,39 @@ def number_failure(nric: str, text: str, *, student_nric: str, member: str, name
     return ''
 
 
-def corroboration_failure(nric: str, corroborating_numbers) -> str:
+def _full_numbers(numbers) -> set:
+    return {n for n in (twelve_digits(str(s or '')) for s in (numbers or [])) if n}
+
+
+def corroboration_failure(nric: str, corroborating_numbers, veto_numbers=()) -> str:
     """'' only when at least one separate document's number is a full 12 digits and EVERY such
     number equals the read's 12 digits exactly. A partial number on a source (not 12 digits) is not
-    evidence either way and is skipped; none left = ``no_corroboration``."""
+    evidence either way and is skipped; none left = ``no_corroboration``. 1.2.1: ``veto_numbers``
+    (a slip or EPF dropped only for having no kept text) can only REFUSE: any full number there
+    that differs = ``corroboration_mismatch``; one that agrees never counts as a source."""
     digits = twelve_digits(nric)
     if not digits:
         return 'no_corroboration'
-    found = {n for n in (twelve_digits(str(s or '')) for s in (corroborating_numbers or [])) if n}
+    if _full_numbers(veto_numbers) - {digits}:
+        return 'corroboration_mismatch'
+    found = _full_numbers(corroborating_numbers)
     if not found:
         return 'no_corroboration'
     return '' if found == {digits} else 'corroboration_mismatch'
 
 
 def parent_ic_failure(nric: str, name: str, text, *, student_nric: str, member: str,
-                      reference_names, corroborating_numbers, today: date) -> str:
+                      reference_names, corroborating_numbers, veto_numbers, today: date) -> str:
     """The first failed check's code, or '' when the free read of a parent's card may stand.
     ``corroborating_numbers``: the numbers that member's OTHER, separate, genuine documents carry
-    (``vision.ic._corroborating_sources``); required, so no caller can forget it.
+    (``vision.ic._corroborating_sources``); ``veto_numbers`` (1.2.1): those of a slip or EPF dropped
+    only for having no kept text, which can refuse but never corroborate. Both required, so no
+    caller can forget them.
     Never raises: an unexpected fault reads as ``error`` (a failure, so the AI is asked)."""
     try:
         return (number_failure(nric, text, student_nric=student_nric, member=member, name=name,
                                today=today)
                 or name_failure(name, reference_names)
-                or corroboration_failure(nric, corroborating_numbers))
+                or corroboration_failure(nric, corroborating_numbers, veto_numbers))
     except Exception:       # a check that cannot run is never a pass
         return 'error'

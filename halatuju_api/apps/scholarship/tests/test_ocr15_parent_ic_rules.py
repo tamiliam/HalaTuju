@@ -18,13 +18,13 @@ MOTHER_NAME = 'SARASWATHY A/P MUTHU'
 
 
 def fail(nric=FATHER, name=FATHER_NAME, text=None, *, student=STUDENT, member='father',
-         refs=('Kumaran A/L Raju',), corr=None):
+         refs=('Kumaran A/L Raju',), corr=None, veto=()):
     """``corr`` None: a separate document carries the read's own number (so the other checks are
     what is tested); pass a list for the corroboration cases."""
     corr = [nric] if corr is None else corr
     return pc.parent_ic_failure(nric, name, text, student_nric=student, member=member,
                                 reference_names=list(refs), corroborating_numbers=corr,
-                                today=TODAY)
+                                veto_numbers=list(veto), today=TODAY)
 
 
 class AGoodReadStands(SimpleTestCase):
@@ -247,10 +247,24 @@ class TheNumberMustBeCorroborated(SimpleTestCase):
         self.assertFalse(pc.text_like('', same_as=''))
         self.assertFalse(pc.text_like('SLIP GAJI', same_as='', markers=()))
 
+    def test_a_veto_number_can_only_refuse(self):
+        """1.2.1: a slip or EPF dropped for no kept text: one that differs refuses, even beside an
+        agreeing source; one that agrees never corroborates alone; a partial one is no evidence."""
+        other = '760620-08-5671'
+        self.assertEqual(fail(corr=[FATHER], veto=[other]), 'corroboration_mismatch')
+        self.assertEqual(fail(corr=[], veto=[other]), 'corroboration_mismatch')
+        self.assertEqual(fail(corr=[], veto=[FATHER]), 'no_corroboration')
+        self.assertEqual(fail(corr=[FATHER], veto=[FATHER]), '')
+        self.assertEqual(fail(corr=[FATHER], veto=['760620-08-567']), '')
+        self.assertEqual(pc.corroboration_failure(FATHER, [FATHER]), '')
+
     def test_the_corroboration_is_required_by_every_caller(self):
-        with self.assertRaises(TypeError):
-            pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
-                                 member='father', reference_names=['Kumaran A/L Raju'], today=TODAY)
+        for missing in ('corroborating_numbers', 'veto_numbers'):
+            kw = {'corroborating_numbers': [FATHER], 'veto_numbers': []}
+            del kw[missing]
+            with self.subTest(missing=missing), self.assertRaises(TypeError):
+                pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT, member='father',
+                                     reference_names=['Kumaran A/L Raju'], today=TODAY, **kw)
 
 
 class Helpers(SimpleTestCase):
@@ -261,10 +275,15 @@ class Helpers(SimpleTestCase):
     def test_a_check_fault_is_never_a_pass(self):
         self.assertEqual(pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
                                               member='father', reference_names=[object()],
-                                              corroborating_numbers=[FATHER],
+                                              corroborating_numbers=[FATHER], veto_numbers=[],
                                               today=TODAY), 'error')
 
     def test_a_fault_in_the_sources_is_never_a_pass(self):
         self.assertEqual(pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
                                               member='father', reference_names=['Kumaran A/L Raju'],
-                                              corroborating_numbers=object(), today=TODAY), 'error')
+                                              corroborating_numbers=object(), veto_numbers=[],
+                                              today=TODAY), 'error')
+        self.assertEqual(pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
+                                              member='father', reference_names=['Kumaran A/L Raju'],
+                                              corroborating_numbers=[FATHER], veto_numbers=object(),
+                                              today=TODAY), 'error')

@@ -43,25 +43,27 @@ def _signatures(profile) -> list:
         return []
 
 
-def _corroborating_sources(doc, text: str) -> list:
+def _corroborating_sources(doc, text: str):
     """OCR-15 part A 1.2.0: ``income_engine.parent_ic_sources`` (separate, genuine, not the card's
     own file) less any source whose KEPT OCR text is the card's own text or shows a MyKad face
     (``parent_ic_checks.card_face_markers``, per document type): the same photo, or a combined
     IC + payslip page, filed as a proof. 1.2.1: a salary slip or EPF source with NO kept text is
-    dropped too (``parent_ic_checks.needs_kept_text``: the text guard must run on it); a birth
-    certificate or STR with none rests on the other guards (its own type check rejects a MyKad).
-    ``ocr_keep`` answers with ids only. Any fault here raises, and the caller reads that as a failed
-    check (the AI)."""
+    dropped too (``parent_ic_checks.needs_kept_text``: the text guard must run on it), but its
+    number is returned apart as a VETO (it can refuse, never corroborate); a birth certificate or
+    STR with none rests on the other guards (its own type check rejects a MyKad).
+    Returns ``(sources, veto_numbers)``. ``ocr_keep`` answers with ids only. Any fault here raises,
+    and the caller reads that as a failed check (the AI)."""
     from ..income_engine import parent_ic_sources
     sources = parent_ic_sources(doc)
-
-    def rule(s):
-        return (parent_ic_checks.card_face_markers(s['type']), parent_ic_checks.needs_kept_text(s['type']))
     same = set()
-    for markers, or_none in {rule(s) for s in sources}:
-        ids = [s['id'] for s in sources if rule(s) == (markers, or_none)]
-        same |= ocr_keep.ids_with_kept_text_like(ids, same_as=text or '', markers=markers, or_none=or_none)
-    return [s for s in sources if s['id'] not in same]
+    for markers in {parent_ic_checks.card_face_markers(s['type']) for s in sources}:
+        ids = [s['id'] for s in sources if parent_ic_checks.card_face_markers(s['type']) == markers]
+        same |= ocr_keep.ids_with_kept_text_like(ids, same_as=text or '', markers=markers)
+    need_text = [s['id'] for s in sources if parent_ic_checks.needs_kept_text(s['type'])]
+    # Blank same_as and no markers match no text, so this is exactly the ids with none kept.
+    no_text = ocr_keep.ids_with_kept_text_like(need_text, or_none=True) if need_text else set()
+    kept = [s for s in sources if s['id'] not in same and s['id'] not in no_text]
+    return kept, [s['nric'] for s in sources if s['id'] in no_text and s['id'] not in same]
 
 
 def _parent_rules_failure(doc, result: dict, profile, text: str, sources_out=None) -> str:
@@ -77,7 +79,7 @@ def _parent_rules_failure(doc, result: dict, profile, text: str, sources_out=Non
     app = getattr(doc, 'application', None)
     member = ((getattr(doc, 'household_member', '') or '').strip()
               or (getattr(app, 'income_earner', '') or '').strip())
-    sources = _corroborating_sources(doc, text)
+    sources, vetoes = _corroborating_sources(doc, text)
     if sources_out is not None:
         sources_out.extend({'id': s['id'], 'type': s['type']} for s in sources
                            if parent_ic_checks.twelve_digits(str(s['nric'] or '')))
@@ -85,7 +87,8 @@ def _parent_rules_failure(doc, result: dict, profile, text: str, sources_out=Non
         result.get('nric') or '', result.get('name') or '', text,
         student_nric=(getattr(profile, 'nric', '') or '') if profile else '', member=member,
         reference_names=parent_ic_reference(doc).names,
-        corroborating_numbers=[s['nric'] for s in sources], today=timezone.localdate())
+        corroborating_numbers=[s['nric'] for s in sources], veto_numbers=vetoes,
+        today=timezone.localdate())
 
 
 def _should_gemini_ic(result: dict, profile, own_card: bool = False, parent_rules=None) -> bool:
