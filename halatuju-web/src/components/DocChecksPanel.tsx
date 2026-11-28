@@ -2,12 +2,15 @@
 
 /** THE OPENED DOCUMENT'S "CHECKS" PANEL — each chip with its state and reason, plus the full read and upload time.
  *  A water or electricity bill also shows what the bill says beside what the application says (chip Sprint 2):
- *  the only place a name or an address appears. */
+ *  the only place a name or an address appears. An income or STR document's block is built on demand;
+ *  an academic document's block is built in this (lazy) chunk. */
 import { useEffect, useState } from 'react'
 import { useT } from '@/lib/i18n'
 import { formatReadTime, STATE_COLOURS, type ChipPillWord, type DocChipData } from '@/lib/docChips'
 import type { BillChecks } from '@/lib/billChecks'
 import type { IncomeChecks } from '@/lib/incomePanel'
+import type { AcademicSource } from '@/lib/academicChecks'
+import { AcademicSection } from '@/components/AcademicChecksBlock'
 import { DocChip, DocPill } from '@/components/DocChip'
 import { REASON_WORDS, chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
 
@@ -23,6 +26,9 @@ export interface DocChecks {
   income?: IncomeChecks
   /** The same, built on demand: the income panel builder is a separate chunk, fetched only when an income document opens. */
   loadIncome?: () => Promise<IncomeChecks | undefined>
+  /** A results slip, higher results, semester result or school-leaving certificate (chip Sprint 5): the
+   *  document read beside the application, built here in the viewer's lazy chunk (`lib/academicChecks.ts`). */
+  academic?: AcademicSource
   /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
   words?: Record<string, string>
 }
@@ -187,6 +193,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       {checks.bill && <BillBlock bill={checks.bill} chips={checks.chips} />}
       {checks.income && <IncomeBlock income={checks.income} chips={checks.chips} />}
       {!checks.income && checks.loadIncome && <IncomeLoader load={checks.loadIncome} chips={checks.chips} />}
+      {checks.academic && <AcademicSection source={checks.academic} chips={checks.chips} />}
     </aside>
   )
 }

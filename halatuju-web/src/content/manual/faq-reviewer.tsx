@@ -292,6 +292,32 @@ export const REVIEWER_FAQ: QA[] = [
         and IC No on the page beside the IC on file for the family member it was checked against, the status, and the year against the rule.</>,
     },
     {
+      q: <>What do the chips on a results slip or higher result mean, and where did the subject count go?</>,
+      a: <>A results slip shows <strong>Name</strong>, <strong>Subjects</strong>, <strong>Results</strong> and
+        <strong> Year</strong>; a higher result shows <strong>Name</strong>, <strong>Kind</strong>,
+        <strong> CGPA</strong>, <strong>Results</strong> and <strong>Year</strong>. Green is a match, amber needs
+        your eye, red does not match and grey means nothing to compare. A <strong>Type</strong> chip shows only
+        when the document may not be genuine; a red one turns the other chips red. The old count of subjects
+        (such as &ldquo;(8/9)&rdquo;) has gone from the drawer: the Subjects chip says whether the subjects match.
+        Open the document and the <strong>Checks</strong> panel shows the name on it beside the application, the
+        number of subjects read, and the subjects not entered, not on the document or with a different grade.</>,
+    },
+    {
+      q: <>A higher result on the <strong>SPM slot</strong> shows a red Type chip, but the other chips are not red. Why?</>,
+      a: <>The student uploaded an STPM, matriculation, foundation or diploma result where the SPM slip belongs. The
+        red Type chip says so (&ldquo;A higher result was uploaded as the SPM slip.&rdquo;). The document is real, so
+        its name is still checked and nothing else turns red. Ask for the SPM slip. An amber Type that says the final
+        one is still owed means the page is not the final result: ask for the final transcript.</>,
+    },
+    {
+      q: <>Why is a semester result&rsquo;s <strong>CGPA</strong> not coloured, and what do the school-leaving chips mean?</>,
+      a: <>Nothing checks a semester CGPA, so it is a plain value with no colour; only its <strong>Name</strong> and
+        <strong> IC No</strong> are checked. A school-leaving certificate shows <strong>School</strong>,
+        <strong> Name</strong>, <strong>IC No</strong> and <strong>Behaviour</strong>: good is green, a concern is
+        amber, bad is red, and a rating the system could not place is amber. Names, IC numbers and schools are not
+        in the drawer: the <strong>Checks</strong> panel shows them beside the application.</>,
+    },
+    {
       q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,
       a: <><strong>Not read</strong> (grey) means we could not read one side of that check: either this document
         gave us nothing usable for that row, or the parent&rsquo;s IC it is checked against did not &mdash; a blank,

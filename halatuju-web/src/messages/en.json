@@ -5501,6 +5501,18 @@
           },
           "str": {
             "yearRule": "This year's approval is required. The year read is shown above."
+          },
+          "academic": {
+            "onDoc": "{field} on the document",
+            "onApp": "{field} on the application",
+            "subjectsRead": "Subjects read",
+            "notEntered": "On the document, not entered",
+            "notOnDoc": "Entered, not on the document",
+            "gradesDiffer": "Grades that differ",
+            "checkByEye": "Check by eye",
+            "notChecked": "Entered, not checked",
+            "notRecognised": "Subjects not recognised",
+            "gradePair": "{subject}: {typed} entered, {slip} on the document"
           }
         },
         "pill": {
@@ -5599,7 +5611,6 @@
           }
         },
         "certValue": {
-          "school": "School",
           "behaviour": "Behaviour",
           "notes": "Notes"
         },

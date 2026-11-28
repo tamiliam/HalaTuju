@@ -446,19 +446,18 @@ export function utilityBillValues(doc: AdminApplicantDocument): UtilityValue[] {
 
 /**
  * The school-leaving certificate's VALUES to show inline under its chips (owner 2026-07-15):
- * the school name, the conduct rating (kelakuan), and the co-curricular / leadership notes
- * (activities). labelKey maps to admin.scholarship.docsDrawer.certValue.*. Empty ones are omitted.
+ * the conduct rating (kelakuan) and the co-curricular / leadership notes (activities). labelKey maps
+ * to admin.scholarship.docsDrawer.certValue.*. Empty ones are omitted. The school name left the drawer
+ * at chip S5 Phase D: the opened document's Checks panel shows it beside the application's school
+ * (the drawer row shows no names, IC numbers or schools).
  */
 export function schoolLeavingValues(doc: AdminApplicantDocument): UtilityValue[] {
   const c = doc.school_leaving_check
   if (!c) return []
   const out: UtilityValue[] = []
-  // Owner 2026-07-15: the school + conduct VALUES are redundant with their (green) chips in the clean
-  // case — show them ONLY when there's a discrepancy worth the officer's eye: a non-matching school,
-  // or a middling/poor conduct. The leadership notes always show (they're not on any chip).
-  if ((c.school || '').trim() && c.school_status !== 'match' && c.school_status !== 'no_ref') {
-    out.push({ labelKey: 'school', value: c.school.trim() })
-  }
+  // Owner 2026-07-15: the conduct VALUE is redundant with its (green) chip in the clean case — show it
+  // ONLY when it is worth the officer's eye: a middling/poor conduct. The leadership notes always show
+  // (they're not on any chip).
   if ((c.kelakuan || '').trim() && (c.kelakuan_status === 'concern' || c.kelakuan_status === 'bad')) {
     out.push({ labelKey: 'behaviour', value: c.kelakuan.trim() })
   }

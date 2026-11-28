@@ -411,8 +411,9 @@ describe('documentFacts', () => {
       activities: '' } })
     expect(documentFacts(d).find((f) => f.key === 'school')!.status).toBe('not')     // mismatch → red
     expect(documentFacts(d).find((f) => f.key === 'behaviour')!.status).toBe('not')  // poor conduct → red
-    // a mismatched school + poor conduct → their values surface (no leadership notes on this one)
-    expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['school', 'behaviour'])
+    // poor conduct → its value surfaces (no leadership notes on this one); the mismatched school
+    // shows only in the opened document's Checks panel (chip S5 Phase D: no school in the drawer)
+    expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['behaviour'])
   })
 
   it('school-leaving cert not read yet → no facts, no values', () => {

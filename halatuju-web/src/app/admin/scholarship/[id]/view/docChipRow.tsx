@@ -19,7 +19,7 @@ import type { T } from './shared'
 const FACT_STATE: Record<string, ChipState> = { verified: 'green', partial: 'amber', not: 'red', unknown: 'grey' }
 const YEAR_STATE: Record<string, ChipState> = { current: 'green', off: 'amber' }
 
-const ACADEMIC_DOC_TYPES = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
+export const ACADEMIC_DOC_TYPES = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
 
 /** True when the served chips are the drawing. An academic document's served list counts even when empty
  *  (chip Sprint 5: a deferred read serves no chips and the 'unread' pill; the old rules would not agree). */

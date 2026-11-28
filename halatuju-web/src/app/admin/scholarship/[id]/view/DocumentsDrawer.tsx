@@ -25,7 +25,7 @@ import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
-import { ChipLine, NotesIcon, ReadTime, ReasonLines, readTimeShows, drawerChips, drawerPill, reasonWordsFor } from './docChipRow'
+import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, ReasonLines, readTimeShows, drawerChips, drawerPill, reasonWordsFor } from './docChipRow'
 
 export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
@@ -90,10 +90,13 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
             const loadIncome = INCOME_DOC_TYPES.includes(d.doc_type)
               ? () => import('@/lib/incomePanel').then((m) => m.incomeChecksFor(d, app, chips))
               : d.doc_type === 'str' ? () => import('@/lib/strPanel').then((m) => m.strChecksFor(d, app, chips)) : undefined
+            // The academic block (chip S5) is built inside the viewer's lazy chunk (no chunk of its own: a new
+            // chunk grows every route's runtime): a results slip, higher results, semester result or school-leaving certificate.
+            const academic = ACADEMIC_DOC_TYPES.includes(d.doc_type) ? { doc: d, app } : undefined
             setViewerDoc({
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
-              checks: { chips, loadIncome, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
+              checks: { chips, loadIncome, academic, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
                 bill: billChecksFor(d, app), words: reasonWordsFor(d.doc_type) },
             })
           }

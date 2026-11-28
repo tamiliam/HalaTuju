@@ -50,7 +50,8 @@ export const basicsFourChecks: ManualChapter = {
           application details page (<em>Maklumat Pemohon</em> with age and address, and no status) fails too:
           it has no Type chip, and its Status chip is red with the reason &ldquo;Not an STR approval page (no
           approval shown)&rdquo;. An amber
-          <em> Academic</em> means the results slip needs re-reading against the grades.</span></>
+          <em> Academic</em> means a results document needs your eye: open it, and the Checks panel shows what
+          the document says beside what the student entered.</span></>
       ),
     },
     {
@@ -111,7 +112,25 @@ export const basicsFourChecks: ManualChapter = {
         red chip the drawer usually gives one short reason; when the Type chip is red, its line explains the chips it turns red. The drawer shows no names: open the page and the
         <strong> Checks</strong> panel sets the name and IC No on the page beside the IC on file for the family member it was
         checked against, and shows the status word and the year read against the rule (this year&rsquo;s
-        approval is required).</>
+        approval is required).
+        <br /><br /><strong>Results slips, higher results, semester results and school-leaving certificates</strong>{' '}
+        carry the academic chips. A results slip shows <strong>Name</strong>, <strong>Subjects</strong>,{' '}
+        <strong>Results</strong> and the exam <strong>Year</strong>; a higher result (STPM, matriculation,
+        foundation or diploma) shows <strong>Name</strong>, <strong>Kind</strong>, <strong>CGPA</strong>,{' '}
+        <strong>Results</strong> and <strong>Year</strong>. Each is green when it matches the application, amber
+        when it needs your eye (a part match, a grade to check by eye, or a page that could not be read), red when
+        it does not match, and grey when there was nothing to compare. A <strong>Type</strong> chip comes first
+        only when the document may not be genuine: amber when it looks doubtful, red when it is not a results
+        document at all. A red Type turns the other chips red, because nothing on a wrong document counts. A
+        higher result uploaded on the SPM slot shows one red Type chip with Name beside it; it turns nothing
+        else red, so ask for the SPM slip. An amber Type with the line &ldquo;Not the final result. The final one is
+        still owed.&rdquo; means a final transcript is owed: ask for it. A semester result shows <strong>Name</strong> and{' '}
+        <strong>IC No</strong>; its CGPA is a plain value with no colour, because nothing checks it. A
+        school-leaving certificate shows <strong>School</strong>, <strong>Name</strong>, <strong>IC No</strong>{' '}
+        and <strong>Behaviour</strong>: good is green, a concern is amber, bad is red, and a rating the system
+        could not place is amber. The drawer shows no names: open the document and the{' '}
+        <strong>Checks</strong> panel sets the name, IC No and school on the document beside the application,
+        and lists the subjects not entered, the subjects not on the document and the grades that differ.</>
       ),
       img: '/reviewer-guide/step4-documents.png',
       alt: 'A student document opened for viewing',
