@@ -101,10 +101,13 @@ describe('D15: "Move it to STPM results"', () => {
   })
 
   it('an SPM slip keeps its usual checklist', async () => {
-    mockApi.listDocuments.mockResolvedValue({ documents: [slip({
-      higher_kind: '', subjects: 'match', results: 'pending', slip_count: 9 })] })   // not 'done', so open
+    // chip Sprint 5: the card draws the served chips (here a lone Name chip)
+    mockApi.listDocuments.mockResolvedValue({ documents: [{ ...slip({
+      higher_kind: '', subjects: 'match', results: 'pending', slip_count: 9 }),   // not 'done', so open
+    chips: [{ key: 'name', status: 'verified', state: 'green', student_action: 'none', reason: 'match', kind: 'fact',
+      label: 'scholarship.docs.slipCheck.name' }] }] })
     await mount()
-    expect(await screen.findByText(/scholarship\.docs\.slipCheck\.name/)).toBeTruthy()
+    expect((await screen.findAllByText(/scholarship\.docs\.slipCheck\.name/)).length).toBeGreaterThan(0)
     expect(screen.queryByText('documentsTab.higher.note.slipIsHigher')).toBeNull()
   })
 })

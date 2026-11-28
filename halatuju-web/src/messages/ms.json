@@ -1764,22 +1764,12 @@
         "results": "Keputusan",
         "exam": "Peperiksaan",
         "fromSlip": "daripada slip anda",
-        "allEntered": "semua mata pelajaran dimasukkan",
-        "missing": "Belum dimasukkan",
-        "notOnSlip": "Tiada pada slip anda",
-        "allMatch": "semua gred sepadan",
-        "youTyped": "anda masukkan",
-        "slipSays": "slip menyatakan",
-        "uncertainNote": "Kami akan semak semula secara manual",
-        "status": {
-          "match": "Sepadan",
-          "mismatch": "Tidak sepadan",
-          "unreadable": "Tidak dapat dibaca",
-          "uncertain": "Sila semak",
-          "partial": "Sila semak",
-          "pending": "Belum disemak"
-        }
+        "type": "Jenis",
+        "kind": "Kelayakan",
+        "cgpa": "PNGK"
       },
+      "semesterCheck": { "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
+      "schoolLeavingCheck": { "type": "Jenis", "school": "Sekolah", "name": "Nama", "icNo": "No. KP", "behaviour": "Kelakuan" },
       "pathwayCheck": {
         "name": "Nama",
         "ic": "Nombor KP",
@@ -5410,7 +5400,27 @@
           "strYearUnconfirmed": "Diluluskan, tetapi halaman ini tidak membuktikan tahun ini.",
           "strYearStale": "Halaman ini dari tahun lebih awal.",
           "strYearFuture": "Tahun yang ditunjukkan ialah tahun hadapan.",
-          "strYearUnreadable": "Tahun belum disahkan: status tidak dapat dibaca."
+          "strYearUnreadable": "Tahun belum disahkan: status tidak dapat dibaca.",
+          "acadMismatch": "Tidak sepadan dengan maklumat yang dimasukkan pelajar.",
+          "acadPartial": "Hampir sepadan. Semak sendiri.",
+          "acadUnreadable": "Tidak dapat dibaca.",
+          "acadUncertain": "Sebahagiannya sukar dibaca.",
+          "acadPending": "Belum disemak. Sila lihat.",
+          "acadCapped": "Tidak disemak: dokumen salah.",
+          "acadHigherKind": "Keputusan peringkat tinggi dimuat naik sebagai slip SPM.",
+          "acadFinalOwed": "Bukan keputusan akhir. Keputusan akhir belum diserahkan.",
+          "acadSuspect": "Mungkin tidak tulen. Semak sendiri.",
+          "acadNotSlip": "Bukan slip keputusan SPM.",
+          "acadNotHigher": "Bukan dokumen keputusan peringkat tinggi.",
+          "acadNotSemester": "Bukan keputusan semester.",
+          "acadNotLeaving": "Bukan sijil berhenti sekolah.",
+          "acadKindDifferent": "Kelayakan berbeza daripada yang dimasukkan.",
+          "acadKindSpm": "Keputusan SPM, bukan peringkat tinggi.",
+          "acadKindUnknown": "Kelayakan tidak dapat dikenal pasti.",
+          "acadCgpaLabel": "Angka tidak jelas ditanda sebagai PNGK.",
+          "acadBehaviourBad": "Penilaian kelakuan lemah.",
+          "acadBehaviourConcern": "Penilaian kelakuan perlu dilihat.",
+          "acadBehaviourUnclassified": "Penilaian dibaca, tetapi tidak dikenali."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",
@@ -5525,6 +5535,7 @@
           "finalOwed": "Transkrip akhir belum diterima",
           "unreadable": "Tidak dapat dibaca",
           "cgpa": "PNGK",
+          "kind": "Kelayakan",
           "child": "Anak",
           "mother": "Ibu",
           "father": "Bapa",
@@ -10357,6 +10368,16 @@
     }
   },
   "documentsTab": {
+    "slip": {
+      "allEntered": "semua mata pelajaran dimasukkan",
+      "missing": "Belum dimasukkan",
+      "notOnSlip": "Tiada pada slip anda",
+      "allMatch": "semua gred sepadan",
+      "youTyped": "anda masukkan",
+      "slipSays": "slip menyatakan",
+      "uncertainNote": "Kami akan semak semula secara manual",
+      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima" }
+    },
     "pathwayCheck": {
       "startYearOne": "Pemberian ini untuk pelajar yang kursusnya bermula pada {year}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan.",
       "startYearMany": "Pemberian ini untuk pelajar yang kursusnya bermula pada {years} atau {last}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan."
@@ -10370,9 +10391,6 @@
     "higher": {
       "typeLabel": "Jenis keputusan:",
       "change": "Tukar",
-      "readOk": "Keputusan {kind}. PNGK {cgpa}, seperti yang dimasukkan dalam permohonan anda.",
-      "nameMismatch": "Nama pada keputusan ini tidak sepadan dengan nama anda. Sila muat naik keputusan anda sendiri.",
-      "unreadable": "Kami tidak dapat membaca keputusan ini. Sila muat naik salinan yang lebih jelas.",
       "kind": {
         "stpm": "STPM",
         "matric": "Matrikulasi",

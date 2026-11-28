@@ -15,6 +15,7 @@ import type { ApplicantDocument, ApplicationRequirements, HigherCheck, Scholarsh
 import { sandboxApplication } from '@/sandbox/fixtures/scholarship'
 import * as api from '@/lib/api'
 import { KEY_RESULTS_EXAM_TYPE, KEY_STPM_CGPA, KEY_STPM_GRADES } from '@/lib/storage'
+import type { DocChipData } from '@/lib/docChips'
 
 const push = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -111,10 +112,14 @@ describe('D12: the cards follow the server\'s answer', () => {
 })
 
 describe('D13: the one-line read and the one note', () => {
-  it('a clean read says so in one line, with no note', async () => {
-    mockApi.listDocuments.mockResolvedValue({ documents: [higherDoc({})] })
+  it('a clean read draws its served chips, with no note', async () => {
+    // chip Sprint 5 Phase C: the one-line read was a fallback; the served chips say it now
+    const chips: DocChipData[] = ['name', 'kind', 'cgpa', 'results'].map((key) => ({ key, status: 'verified', state: 'green',
+      student_action: 'none', reason: 'match', kind: 'fact', label: `scholarship.docs.slipCheck.${key}` }))
+    mockApi.listDocuments.mockResolvedValue({ documents: [{ ...higherDoc({}), chips }] })
     await mount(appWith(DEGREE_STPM))
-    expect(await screen.findByText('documentsTab.higher.readOk')).toBeTruthy()
+    await waitFor(() => expect(document.querySelectorAll('span[data-chip="green"]').length).toBe(4))
+    expect(screen.queryByText('documentsTab.higher.readOk')).toBeNull()
     expect(screen.queryByText('documentsTab.higher.moveToSpm')).toBeNull()
   })
 

@@ -12,6 +12,13 @@
  * `checks` below renders the real `DocChecks` dispatch exported from `cards.tsx`; the identity card that
  * has been read takes `ICChecklist`. The lazy
  * higher-results components are not drawn here (the server does not port them either).
+ *
+ * Chip Sprint 5 Phase C: the four ACADEMIC documents (results slip, higher results, semester result,
+ * school-leaving certificate) lost their web fallback rules; the card now draws only the chips the server
+ * serves. So for those four the case hands the card the fixture doc PLUS its served `chips` (as the api
+ * does), and this test checks the served drawing: every served chip drawn, in served order, with its
+ * state, its label and its action line. It stays a real check: a chip dropped, re-ordered, re-coloured,
+ * re-worded or given the wrong action still goes red. The other documents still get no chips here.
  */
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -22,6 +29,14 @@ import { DocChecks } from '../cards'
 
 type Chip = { key: string; status: string; state: string; student_action: string; kind: string; label: string; value?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[] }
+
+const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
+
+/** The doc as the card gets it: an academic one carries its served chips (Phase C), the rest do not. */
+function served(c: Case): ApplicantDocument {
+  const d = c.doc as unknown as ApplicantDocument
+  return (ACADEMIC.includes(d.doc_type) ? { ...d, chips: c.chips } : d) as ApplicantDocument
+}
 
 const t = (key: string) => key
 
@@ -79,7 +94,7 @@ describe("student chip parity (today's student checklists vs the shared fixture)
   })
 
   test.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
-    const { container } = render(<>{checks(c.doc as unknown as ApplicantDocument)}</>)
+    const { container } = render(<>{checks(served(c))}</>)
     // The approved look draws a plain copied value as the value only (no "from the document" tag), so the
     // plain chips are not drawn: every OTHER served chip is, in the same order, state and word.
     expect(drawn(container)).toEqual(c.chips.filter((x) => x.kind !== 'plain'))

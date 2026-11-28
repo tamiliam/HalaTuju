@@ -1,4 +1,6 @@
 /**
+ * @jest-environment jsdom
+ *
  * Document chip standard S0: today's officer-drawer chips against the SHARED parity fixture.
  *
  * The api's `doc_chips.chips_for` / `pill_for` (halatuju_api/apps/scholarship/doc_chips.py) is checked
@@ -6,16 +8,47 @@
  * `documentPill` (cockpitDocFacts.ts, which calls offerFacts.ts and higherResultsFacts.ts), and the
  * drawer's fallback `drawerChips` (docChipRow.tsx). So the server can only serve what the drawer draws today, or one side
  * goes red. Sprint 1+ moves the screens onto the served chips; this test then retires with them.
+ *
+ * Chip Sprint 5 Phase C: the four ACADEMIC documents (results slip, higher results, semester result,
+ * school-leaving certificate) follow the server's newer academic rules, which the old web fallback does
+ * not know (porting them would grow the admin page past its bundle budget; the fallback goes in Sprint 9).
+ * So for those four this test checks the SERVED drawing instead: the fixture doc plus its served `chips`
+ * and pill go through the drawer's real `ChipLine`, and every chip must come out in served order, with
+ * its state and its words (a fact or year label that exists in en.json, or the plain value). The pill is
+ * the served one. A chip dropped, re-ordered, re-coloured or left without English words still goes red.
  */
+import { createElement } from 'react'
+import { render } from '@testing-library/react'
 import { documentPill } from '@/lib/cockpitDocFacts'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
+import type { ChipPillWord, DocChipData } from '@/lib/docChips'
+import en from '@/messages/en.json'
 import { readApi } from '@/test/apiSource'
 // The drawer's FALLBACK drawing (today's functions, for a payload with no `chips`): deleted in Sprint 9.
-import { drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { ChipLine, drawerChips, drawerPill } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 type Chip = { key: string; status?: string; state: string; kind: string; value?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[]; pill: string }
 const cases: Case[] = JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_chip_parity.json')).cases
+const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
+
+/** English for a key, or a throw: a served chip with no English words must fail here. */
+function t(key: string): string {
+  const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
+  if (typeof v !== 'string') throw new Error(`no en.json words for ${key}`)
+  return key
+}
+
+/** The chips the drawer draws for a served academic doc, read off the DOM (state + visible words). */
+function servedDrawing(c: Case): { state: string; words: string }[] {
+  const doc = { ...c.doc, chips: c.chips, chip_pill: c.pill } as unknown as AdminApplicantDocument
+  const { container } = render(createElement(ChipLine, { chips: drawerChips(doc), t }))
+  return [...container.querySelectorAll('span[data-chip]')].map((el) => {
+    const copy = el.cloneNode(true) as Element
+    copy.querySelectorAll('.sr-only, [aria-hidden]').forEach((x) => x.remove())
+    return { state: el.getAttribute('data-chip') ?? '', words: (copy.textContent ?? '').trim() }
+  })
+}
 
 describe('document chip parity (today\'s web vs the shared fixture)', () => {
   test('the fixture is big enough to mean something', () => {
@@ -24,6 +57,16 @@ describe('document chip parity (today\'s web vs the shared fixture)', () => {
 
   test.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const doc = c.doc as unknown as AdminApplicantDocument
+    if (ACADEMIC.includes(doc.doc_type)) {
+      expect(servedDrawing(c)).toEqual(c.chips.map((ch) => ({
+        state: ch.kind === 'plain' ? 'plain' : ch.state,
+        words: ch.kind === 'plain' ? String(ch.value)
+          : ch.kind === 'year' ? `admin.scholarship.docsDrawer.${ch.key}` : `admin.scholarship.docsDrawer.fact.${ch.key}`,
+      })))
+      const served = { ...doc, chips: c.chips as DocChipData[], chip_pill: c.pill as ChipPillWord }
+      expect(drawerPill(served)).toBe(c.pill)
+      return
+    }
     const web: Chip[] = drawerChips(doc).map((c) => (c.kind === 'year'
       ? { key: c.key, state: c.state, kind: 'year', value: String(c.value) }
       : c.kind === 'plain'

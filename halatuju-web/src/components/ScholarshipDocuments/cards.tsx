@@ -22,7 +22,8 @@ import {
   StrChecklist,
   BcChecklist,
   GuardianshipChecklist,
-  ResultsSlipChecklist,
+  AcademicChecklist,
+  ACADEMIC_TYPES,
 } from './checklists'
 import { OfferLetterChecklist, SupportingDocChip } from './checklistsPathway'
 import { LazyHigherDetails, LazyKindLine, LazySlipHigherNote } from './LazyHigherResults'
@@ -241,15 +242,19 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
   t: (key: string, vars?: Record<string, string>) => string
   token: string | null; onChanged?: () => void; lazyHigher?: boolean
 }) {
+  // Chip Sprint 5: an academic document draws its SERVED chips (any list, even a lone Type chip); a
+  // not-read one whose server sends the supporting chip keeps today's chip and note.
+  const served = ACADEMIC_TYPES.includes(d.doc_type) && !!d.chips?.length && !d.chips.some((c) => c.key === 'assist' || c.key === 'match')
   return (
     <>
-    {d.doc_type === 'results_slip' && d.academic_check?.higher_kind ? (
-      lazyHigher ? <LazySlipHigherNote doc={d} chk={d.academic_check} token={token} onChanged={onChanged} /> : null
-    ) : d.doc_type === 'results_slip' && d.academic_check ? (
-      <ResultsSlipChecklist doc={d} t={t} />
-    ) : d.doc_type === 'higher_results' && d.higher_check ? (
-      lazyHigher ? <LazyHigherDetails doc={d} chk={d.higher_check} token={token} onChanged={onChanged} /> : null
-    ) : d.doc_type === 'offer_letter' && d.pathway_check ? (
+    {served && <AcademicChecklist doc={d} t={t} />}
+    {lazyHigher && d.doc_type === 'results_slip' && d.academic_check?.higher_kind ? (
+      <LazySlipHigherNote doc={d} chk={d.academic_check} token={token} onChanged={onChanged} />
+    ) : lazyHigher && d.doc_type === 'higher_results' && d.higher_check ? (
+      <LazyHigherDetails doc={d} chk={d.higher_check} token={token} onChanged={onChanged} />
+    ) : null}
+    {served || (d.doc_type === 'results_slip' && d.academic_check) || (d.doc_type === 'higher_results' && d.higher_check) ? null
+    : d.doc_type === 'offer_letter' && d.pathway_check ? (
       <OfferLetterChecklist doc={d} t={t} />
     ) : d.doc_type === 'parent_ic' && d.income_ic_check ? (
       <IncomeIcChecklist doc={d} t={t} />
@@ -266,8 +271,9 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
     ) : (
       <SupportingDocChip doc={d} t={t} />
     )}
-      {/* chip Sprints 2-4: on a read bill, slip, EPF statement or STR the Type chip carries this, so no second note */}
-      {((d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && d.utility_check)
+      {/* chip Sprints 2-5: on a read bill, slip, EPF statement or STR the Type chip carries this, so no second note;
+          an academic document draws the served note */}
+      {served || ((d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && d.utility_check)
         || ((d.doc_type === 'salary_slip' || d.doc_type === 'epf') && d.income_proof_check)
         || (d.doc_type === 'str' && d.str_check) ? null : <GenuinenessNote doc={d} t={t} />}
     </>

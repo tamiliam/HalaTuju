@@ -19,9 +19,17 @@ import type { T } from './shared'
 const FACT_STATE: Record<string, ChipState> = { verified: 'green', partial: 'amber', not: 'red', unknown: 'grey' }
 const YEAR_STATE: Record<string, ChipState> = { current: 'green', off: 'amber' }
 
+const ACADEMIC_DOC_TYPES = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
+
+/** True when the served chips are the drawing. An academic document's served list counts even when empty
+ *  (chip Sprint 5: a deferred read serves no chips and the 'unread' pill; the old rules would not agree). */
+function servedChips(d: AdminApplicantDocument): d is AdminApplicantDocument & { chips: DocChipData[] } {
+  return !!d.chips?.length || (!!d.chips && ACADEMIC_DOC_TYPES.includes(d.doc_type))
+}
+
 /** The chips to draw: the served ones, or today's functions when the payload has none. */
 export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
-  if (d.chips?.length) return d.chips
+  if (servedChips(d)) return d.chips
   const out: DocChipData[] = documentFacts(d).map((f) => ({
     key: f.key, status: f.status, state: FACT_STATE[f.status] ?? 'grey', student_action: 'none',
     reason: '', kind: 'fact',
@@ -49,7 +57,7 @@ export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
  *  An empty served chip list means the server's chip code failed (it serves `[]` and 'unread'), so
  *  the pill falls back with the chips. */
 export function drawerPill(d: AdminApplicantDocument): ChipPillWord {
-  if (d.chips?.length && d.chip_pill) return d.chip_pill
+  if (servedChips(d) && d.chip_pill) return d.chip_pill
   // Fallback: the pill follows the chips the row draws, so a red fact chip reads Problem.
   if (drawerChips(d).some((c) => c.kind === 'fact' && c.state === 'red')) return 'problem'
   return documentPill(d)
@@ -65,10 +73,10 @@ export function chipText(c: DocChipData, t: T): string {
     : t(`admin.scholarship.docsDrawer.fact.${c.key}`)
 }
 
-/** The field name a plain chip needs because its value alone says nothing (the EPF statement date), else
- *  null. The drawer hides it (screen readers only); the Checks panel shows it. One rule for both. */
+/** The field name a plain chip needs because its value alone says nothing (the EPF statement date, the
+ *  semester CGPA), else null. The drawer hides it (screen readers only); the Checks panel shows it. */
 export function chipFieldName(c: DocChipData, t: T): string | null {
-  return c.kind === 'plain' && c.key === 'statementDate' ? t('admin.scholarship.docsDrawer.fact.statementDate') : null
+  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
 }
 
 export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
@@ -139,10 +147,33 @@ export const STR_REASON_WORDS: Record<string, string> = {
   'current.unreadable': `${R}strYearUnreadable`,
 }
 
+/** Officer reason words for the four academic documents (chip Sprint 5 Phase C), keyed `<chip key>.<served
+ *  reason>`. The content words are shared (the chip label already names the field); a content chip capped
+ *  by a wrong-type Type chip carries the cap word, so it reads "Not checked: wrong document". */
+const NOT_TYPE: Record<string, string> = { not_results_slip: 'NotSlip', not_stpm_results: 'NotHigher',
+  not_semester_result: 'NotSemester', not_school_leaving_cert: 'NotLeaving' }
+export const ACADEMIC_REASON_WORDS: Record<string, string> = {
+  ...Object.fromEntries(['name', 'subjects', 'results', 'kind', 'cgpa', 'ic_no', 'school', 'behaviour'].flatMap((k) => [
+    ...['mismatch', 'partial', 'unreadable', 'uncertain', 'pending'].map((w) => [`${k}.${w}`, `${R}acad${w[0].toUpperCase()}${w.slice(1)}`]),
+    ...Object.keys(NOT_TYPE).map((w) => [`${k}.${w}`, `${R}acadCapped`])])),
+  ...Object.fromEntries(Object.entries(NOT_TYPE).map(([w, v]) => [`type.${w}`, `${R}acad${v}`])),
+  'type.higher_kind': `${R}acadHigherKind`,
+  'type.final_owed': `${R}acadFinalOwed`,
+  'type.suspect': `${R}acadSuspect`,
+  'kind.different': `${R}acadKindDifferent`,
+  'kind.spm': `${R}acadKindSpm`,
+  'kind.kind_unknown': `${R}acadKindUnknown`,
+  'cgpa.unknown_label': `${R}acadCgpaLabel`,
+  'behaviour.bad': `${R}acadBehaviourBad`,
+  'behaviour.concern': `${R}acadBehaviourConcern`,
+  'behaviour.unclassified': `${R}acadBehaviourUnclassified`,
+}
+
 /** The reason words for one document: an income document's (or the STR's) words win over the shared
  *  ones (its Name, IC No and Date say something different from a bill's). Chip Sprints 3 and 4. */
 export function reasonWordsFor(docType: string | undefined): Record<string, string> {
   if (docType === 'str') return { ...REASON_WORDS, ...STR_REASON_WORDS }
+  if (docType && ACADEMIC_DOC_TYPES.includes(docType)) return { ...REASON_WORDS, ...ACADEMIC_REASON_WORDS }
   return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
 }
 

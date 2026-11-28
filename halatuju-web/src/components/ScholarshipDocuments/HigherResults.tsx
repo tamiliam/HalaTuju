@@ -79,25 +79,6 @@ export function KindLine({ kind, spmOnly = false }: { kind: string; spmOnly?: bo
   )
 }
 
-/**
- * The read, in ONE line (the approved mock): clean → "STPM results. CGPA 3.67, as entered on your
- * application."; another person's name / an unreadable copy → that, plainly. Nothing while unread,
- * and nothing when a note speaks instead (the note IS the line then).
- */
-export function HigherChecklist({ chk }: { chk: HigherCheck }) {
-  const { t } = useT()
-  const label = useKindLabel()
-  if (chk.note) return null
-  let line = ''
-  if (chk.name === 'mismatch') line = t('documentsTab.higher.nameMismatch')
-  else if (chk.readable === false) line = t('documentsTab.higher.unreadable')
-  else if (chk.kind_status === 'match' && chk.cgpa_status === 'match' && chk.cgpa_slip != null)
-    line = t('documentsTab.higher.readOk', { kind: label(chk.kind_held), cgpa: chk.cgpa_slip.toFixed(2) })
-  if (!line) return null
-  const bad = chk.name === 'mismatch' || chk.readable === false
-  return <p className={`mt-2 text-xs ${bad ? 'text-critical-600' : 'text-positive-700'}`}>{line}</p>
-}
-
 export function HigherNote({ doc, chk, token, onChanged }: {
   doc: ApplicantDocument; chk: HigherCheck; token: string | null; onChanged?: () => void
 }) {

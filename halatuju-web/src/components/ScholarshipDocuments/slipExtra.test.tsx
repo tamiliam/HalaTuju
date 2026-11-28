@@ -6,15 +6,16 @@
  * Both readings come from the server: the checklist from `academic_check.extra`, the coach from
  * the help response's `extra_subjects` (`slip_coach.coach_detail`), so they cannot disagree. The
  * tone is "please check", never "you are wrong". `t` echoes its key.
+ *
+ * Chip Sprint 5 Phase C: the checklist draws the SERVED chips (`AcademicChecklist`); the old per-status
+ * labels went with the fallback, so the cases below hand the card its served chips.
  */
 import { render, screen, waitFor } from '@testing-library/react'
 
-import { ResultsSlipChecklist, SLIP_STATUSES, slipStatusLabelKey } from './checklists'
-import enMessages from '@/messages/en.json'
-import msMessages from '@/messages/ms.json'
-import taMessages from '@/messages/ta.json'
+import { AcademicChecklist } from './checklists'
 import DocumentHelpCoach from '../DocumentHelpCoach'
 import type { AcademicCheck, ApplicantDocument } from '@/lib/api'
+import type { DocChipData } from '@/lib/docChips'
 import * as api from '@/lib/api'
 
 jest.mock('@/lib/api', () => ({
@@ -34,24 +35,28 @@ const check = (over: Partial<AcademicCheck>): AcademicCheck => ({
   ...over,
 })
 
-const slipDoc = (academic: AcademicCheck, id = 401) => ({
+const chip = (key: string, state: DocChipData['state'], student_action: DocChipData['student_action'] = 'none'): DocChipData => ({
+  key, status: 'unknown', state, student_action, reason: '', kind: 'fact', label: `scholarship.docs.slipCheck.${key}` })
+const ALL_CHIPS = [chip('name', 'green'), chip('subjects', 'red', 'fix_entry'), chip('results', 'green')]
+
+const slipDoc = (academic: AcademicCheck, id = 401, chips: DocChipData[] = ALL_CHIPS) => ({
   id, doc_type: 'results_slip', academic_check: academic, vision_run_at: null,
-  vision_fields: { student_verdict: 'ok' },
+  vision_fields: { student_verdict: 'ok' }, chips,
 }) as unknown as ApplicantDocument
 
 describe('the results-slip checklist', () => {
   it('⚠ NAMES AN ENTERED SUBJECT THE SLIP DOES NOT SHOW, without a broken count', () => {
-    render(<ResultsSlipChecklist doc={slipDoc(check({ subjects: 'mismatch', extra: ['Fizik'] }))} t={t} />)
-    expect(screen.getByText('scholarship.docs.slipCheck.notOnSlip: Fizik')).toBeTruthy()
+    render(<AcademicChecklist doc={slipDoc(check({ subjects: 'mismatch', extra: ['Fizik'] }))} t={t} />)
+    expect(screen.getByText('documentsTab.slip.notOnSlip: Fizik')).toBeTruthy()
     expect(screen.queryByText(/\(2\/2\)/)).toBeNull()
+    expect(document.querySelector('[data-chip-action]')?.getAttribute('data-chip-action')).toBe('fix_entry')
   })
 
   it('shows missing AND extra together when both are served', () => {
-    render(<ResultsSlipChecklist
+    render(<AcademicChecklist
       doc={slipDoc(check({ subjects: 'mismatch', missing: ['KIMIA'], extra: ['Fizik'] }))} t={t} />)
     expect(screen.getByText(
-      'scholarship.docs.slipCheck.missing: KIMIA; scholarship.docs.slipCheck.notOnSlip: Fizik')).toBeTruthy()
-    expect(screen.getByText(/\(1\/2\)/)).toBeTruthy()
+      'documentsTab.slip.missing: KIMIA; documentsTab.slip.notOnSlip: Fizik')).toBeTruthy()
   })
 })
 
@@ -74,23 +79,12 @@ describe('the document coach', () => {
 })
 
 describe('request #62 review 2: nothing compared, nothing shown', () => {
-  it('every slip status renders a real label in en/ms/ta, or nothing at all (never a raw key)', () => {
-    const lookup = (m: unknown, key: string) =>
-      key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], m)
-    for (const s of SLIP_STATUSES) {
-      const key = slipStatusLabelKey(s)
-      if (key === null) continue
-      for (const m of [enMessages, msMessages, taMessages]) expect(typeof lookup(m, key)).toBe('string')
-    }
-    expect(slipStatusLabelKey('not_compared')).toBeNull()
-  })
-
-  it('a not-compared slip draws no Subjects or Results row and no badge key', () => {
-    const { container } = render(
-      <ResultsSlipChecklist doc={slipDoc(check({ subjects: 'not_compared', results: 'not_compared' }))} t={t} />)
+  it('a not-compared slip (the server serves only Name) draws no Subjects or Results row and no badge key', () => {
+    const { container } = render(<AcademicChecklist
+      doc={slipDoc(check({ subjects: 'not_compared', results: 'not_compared' }), 401, [chip('name', 'green')])} t={t} />)
     expect(container.textContent).not.toContain('not_compared')
     expect(screen.queryByText(/scholarship\.docs\.slipCheck\.subjects/)).toBeNull()
     expect(screen.queryByText(/scholarship\.docs\.slipCheck\.results/)).toBeNull()
-    expect(screen.getByText(/scholarship\.docs\.slipCheck\.name/)).toBeTruthy()
+    expect(screen.getAllByText(/scholarship\.docs\.slipCheck\.name/).length).toBeGreaterThan(0)   // the row and its chip
   })
 })

@@ -159,6 +159,21 @@ function row(label: string, val: string | undefined, right?: ReactNode, below?: 
   )
 }
 
+/** Chip Sprints 2-5: ONE drawing of the fact chips (served, or a type's fallback) as checklist rows, in
+ *  order: the field name, the value read (none on the Type or under a red Type), the chip, and the action
+ *  line on an amber / red one. No per-type rule here. */
+function chipRows(chips: DocChipData[], t: (key: string) => string, value: Record<string, string | undefined>,
+  actionKey: (c: DocChipData) => string, prefix = ''): ReactNode[] {
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
+  return chips.filter((c) => c.kind === 'fact').map((c) => {
+    const label = t(c.label ?? prefix + c.key)
+    return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key],
+      <DocChip state={c.state}>{label}</DocChip>, c.student_action !== 'none'
+        ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(actionKey(c))}</p>
+        : null)}</div>
+  })
+}
+
 /** Member-tagged salary slip / EPF checklist (Check-1 Income), chip Sprint 3 (owner 2026-11-28): Type,
  *  Name, IC No and the slip's Date chips (the field name only), each amber / red one with the line saying
  *  what the student does next; then the other values the document read, plain. Name and IC No are
@@ -168,22 +183,13 @@ export function IncomeProofChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
   const chk = doc.income_proof_check
   if (!chk) return null
   const all = incomeProofChips(doc, factStatus)
-  const chips = all.filter((c) => c.kind === 'fact')
-  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   const value: Record<string, string | undefined> = {
-    name: chk.name, icNo: chk.nric ? formatNric(chk.nric) : undefined,
-    date: (chk.points || []).find((p) => p.key === 'period')?.value,
+    name: chk.name ?? '', icNo: chk.nric ? formatNric(chk.nric) : '',
+    date: (chk.points || []).find((p) => p.key === 'period')?.value ?? '',
   }
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chips.map((c) => {
-        const label = t(c.label ?? `scholarship.docs.incomeProofCheck.${c.key}`)
-        const action = c.student_action !== 'none'
-          ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(incomeActionKey(c))}</p>
-          : null
-        return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key] ?? '',
-          <DocChip state={c.state}>{label}</DocChip>, action)}</div>
-      })}
+      {chipRows(all, t, value, incomeActionKey, 'scholarship.docs.incomeProofCheck.')}
       {all.filter((c) => c.kind === 'plain').map((c, i) => (
         <div key={`${c.key}-${i}`}>{row(t(c.label ?? `scholarship.docs.incomeProofCheck.${c.key}`), String(c.value ?? ''))}</div>
       ))}
@@ -243,19 +249,11 @@ function billActionKey(c: DocChipData): string {
 export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.utility_check
   if (!chk) return null
-  const chips = utilityBillChips(doc).filter((c) => c.kind === 'fact')
+  const chips = utilityBillChips(doc)
   const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
-  const value: Record<string, string | undefined> = { address: chk.address }
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chips.map((c) => {
-        const label = t(c.label ?? `scholarship.docs.utilityCheck.${c.key}`)
-        const action = c.student_action !== 'none'
-          ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(billActionKey(c))}</p>
-          : null
-        return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key],
-          <DocChip state={c.state}>{label}</DocChip>, action)}</div>
-      })}
+      {chipRows(chips, t, { address: chk.address }, billActionKey, 'scholarship.docs.utilityCheck.')}
       {chk.monthly_bill?.trim() && !capped ? row(t('scholarship.docs.utilityCheck.monthlyBill'), chk.monthly_bill.trim()) : null}
     </div>
   )
@@ -290,12 +288,16 @@ export function genuinenessNoteKey(docSeen: string | undefined, docType = '', st
 export function GenuinenessNote({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const s = doc.authenticity?.status
   if (!s || s === 'genuine') return null   // show for any non-genuine canonical status (suspect / not_<type>)
+  return <NoteBox text={t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))} />
+}
+
+function NoteBox({ text }: { text: string }) {
   return (
     <div className="mt-2 flex items-start gap-2 rounded-xl border border-caution-200 bg-caution-50 px-3 py-2.5">
       <svg className="mt-0.5 h-4 w-4 shrink-0 text-caution-700" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
       </svg>
-      <p className="text-xs text-caution-800">{t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))}</p>
+      <p className="text-xs text-caution-800">{text}</p>
     </div>
   )
 }
@@ -353,21 +355,12 @@ function strActionKey(c: DocChipData): string {
 export function StrChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.str_check
   if (!chk) return null
-  const chips = strChips(doc).filter((c) => c.kind === 'fact')
-  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   const value: Record<string, string | undefined> = {
-    recipient: chk.name, icNo: chk.nric ? formatNric(chk.nric) : undefined, status: chk.status, year: chk.year,
+    recipient: chk.name ?? '', icNo: chk.nric ? formatNric(chk.nric) : '', status: chk.status ?? '', year: chk.year ?? '',
   }
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chips.map((c) => {
-        const label = t(c.label ?? S + c.key)
-        const action = c.student_action !== 'none'
-          ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(strActionKey(c))}</p>
-          : null
-        return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key] ?? '',
-          <DocChip state={c.state}>{label}</DocChip>, action)}</div>
-      })}
+      {chipRows(strChips(doc), t, value, strActionKey, S)}
     </div>
   )
 }
@@ -437,99 +430,58 @@ export function GuardianshipChecklist({ doc, t }: { doc: ApplicantDocument; t: (
   )
 }
 
-// ── Results-slip clinical 3-check (Check-1 Academic) ─────────────────────
-// Same shape as the IC checklist: three rows the student can read at a glance —
-// Name · Subjects · Results — each with what we read + a pass/fail badge, plus
-// the exam (year) as a soft data point. Cikgu Gopal (below) gives the specific
-// "what to do" only when there's a real problem.
+// ── The four academic documents (chip Sprint 5): the SERVED chips only ──────
+// Results slip, higher results, semester result, school-leaving certificate. The server's
+// `doc_chips_academic` decides every state and action; this draws them in order (`chipRows`), then the
+// plain values and the served notes. A payload with no chips draws nothing here (the fallback rules were
+// deleted in Sprint 5 Phase C; the plan deletes every fallback in Sprint 9).
 
-// not_spm: S4, never drawn here. not_compared (owner 2026-11-06): a tertiary student with no SPM prereq —
-// nothing to compare her slip with, so no tick, no warning and NO ROW (nothing was checked, so nothing
-// to say; request #62 review 2).
-export const SLIP_STATUSES = ['match', 'partial', 'mismatch', 'unreadable', 'uncertain', 'pending', 'not_spm', 'not_compared'] as const
-type SlipStatus = (typeof SLIP_STATUSES)[number]
+// The web's own slip words (actions, value text) live in the lazy `documentsTab` slice: in
+// `scholarship.*` they rode /scholarship/application's first load. Served labels stay in `scholarship.docs`.
+const A = 'documentsTab.slip.action.'
+const ACADEMIC_LABEL: Record<string, string> = {
+  results_slip: 'scholarship.docs.slipCheck.', higher_results: 'scholarship.docs.slipCheck.',
+  semester_result: 'scholarship.docs.semesterCheck.', school_leaving_cert: 'scholarship.docs.schoolLeavingCheck.',
+}
+export const ACADEMIC_TYPES = Object.keys(ACADEMIC_LABEL)
 
-/** The badge's i18n key, or null when the status draws no badge (nothing was compared). */
-export function slipStatusLabelKey(s: SlipStatus): string | null {
-  return s === 'not_spm' || s === 'not_compared' ? null : `scholarship.docs.slipCheck.status.${s}`
+/** The i18n key for a student action line on an academic chip. */
+function academicActionKey(c: DocChipData): string {
+  const a = c.student_action
+  return a === 'fix_entry' ? A + 'fixEntry' : a === 'add_doc' ? A + 'addDoc' : I + (a === 'we_check' ? 'weCheck' : 'reupload')
 }
 
-function slipBadgeKind(s: SlipStatus): ICCheckKind {
-  if (s === 'match') return 'match'
-  if (s === 'partial' || s === 'uncertain') return 'partial' // amber "please check"
-  if (s === 'mismatch') return 'mismatch'
-  if (s === 'unreadable') return 'unreadable'
-  return 'none' // pending
-}
-
-export function ResultsSlipChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
-  const chk = doc.academic_check
-  if (!chk) return null
-
-  const badge = (s: SlipStatus, key: string) => {
-    const labelKey = slipStatusLabelKey(s)
-    if (!labelKey) return null
-    const kind = slipBadgeKind(s)
-    const sc = servedChip(doc, key)
-    return (
-      <DocChip spoken={false} state={sc ? sc.state : kindToState(kind)}>
-        {sc?.label ? t(sc.label) : t(labelKey)}
-      </DocChip>
-    )
+/** The values read beside the slip's chips (never on the Type or under a red Type). */
+function academicValues(doc: ApplicantDocument, t: (key: string) => string): Record<string, string | undefined> {
+  const s = doc.academic_check
+  if (s) {
+    const L = 'documentsTab.slip.'
+    const extra = s.extra || []   // request #62: entered, but the slip does not show it (server's list)
+    return {
+      name: s.candidate_name ?? '',
+      subjects: s.subjects === 'match' ? t(L + 'allEntered') : [
+        s.missing?.length ? `${t(L + 'missing')}: ${s.missing.join(', ')}` : '',
+        extra.length ? `${t(L + 'notOnSlip')}: ${extra.join(', ')}` : ''].filter(Boolean).join('; '),
+      results: s.results === 'match' ? t(L + 'allMatch')
+        : s.results === 'mismatch' ? (s.mismatched || []).map((m) => `${m.subject} (${t(L + 'youTyped')} ${m.typed}, ${t(L + 'slipSays')} ${m.slip})`).join('; ')
+          : s.results === 'uncertain' ? `${t(L + 'uncertainNote')}: ${(s.uncertain || []).map((m) => m.subject).join(', ')}` : '',
+      exam: s.exam || s.exam_year,
+    }
   }
+  return {}   // the semester and leaving cards show only the served plain values (their checks are not sent)
+}
 
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
-  const entered = chk.slip_count - chk.missing.length
-  const extra = chk.extra || []   // request #62: entered, but the slip does not show it (server's list)
-  const subjectsValue =
-    chk.subjects === 'match'
-      ? t('scholarship.docs.slipCheck.allEntered')
-      : chk.subjects === 'mismatch'
-        ? [
-            chk.missing.length ? `${t('scholarship.docs.slipCheck.missing')}: ${chk.missing.join(', ')}` : '',
-            extra.length ? `${t('scholarship.docs.slipCheck.notOnSlip')}: ${extra.join(', ')}` : '',
-          ].filter(Boolean).join('; ')
-        : '—'
-  const resultsValue =
-    chk.results === 'match'
-      ? t('scholarship.docs.slipCheck.allMatch')
-      : chk.results === 'mismatch'
-        ? chk.mismatched
-            .map((m) => `${m.subject} (${t('scholarship.docs.slipCheck.youTyped')} ${m.typed}, ${t('scholarship.docs.slipCheck.slipSays')} ${m.slip})`)
-            .join('; ')
-        : chk.results === 'uncertain'
-          ? `${t('scholarship.docs.slipCheck.uncertainNote')}: ${(chk.uncertain || []).map((m) => m.subject).join(', ')}`
-          : '—'
-
+export function AcademicChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
+  const chips = doc.chips ?? []
+  const value = academicValues(doc, t)
+  const P = ACADEMIC_LABEL[doc.doc_type] ?? ''
+  const rows = [...chipRows(chips, t, value, academicActionKey, P),
+    ...chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key])).map((c) => (
+      <div key={c.key}>{row(t(P + c.key), String(c.value ?? value[c.key]))}</div>))]
   return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {row(t('scholarship.docs.slipCheck.name'), chk.candidate_name, badge(chk.name, 'name'))}
-      {chk.subjects !== 'not_compared' && row(
-        // Only show the "(entered/total)" count when there's a real subjects mismatch;
-        // for match / couldn't-read / pending it's noise (and "(0/0)" looks broken).
-        chk.subjects === 'mismatch' && chk.missing.length > 0
-          ? `${t('scholarship.docs.slipCheck.subjects')} (${entered}/${chk.slip_count})`
-          : t('scholarship.docs.slipCheck.subjects'),
-        subjectsValue,
-        badge(chk.subjects, 'subjects'),
-      )}
-      {chk.results !== 'not_compared' && row(t('scholarship.docs.slipCheck.results'), resultsValue, badge(chk.results, 'results'))}
-      {chk.exam_year || chk.exam
-        ? row(
-            t('scholarship.docs.slipCheck.exam'),
-            chk.exam || chk.exam_year,
-            null,
-          )
-        : null}
-    </div>
+    <>
+      {rows.length ? <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">{rows}</div> : null}
+      {chips.filter((c) => c.kind === 'note').map((c) => <NoteBox key={c.key} text={t(c.label ?? '')} />)}
+    </>
   )
 }
