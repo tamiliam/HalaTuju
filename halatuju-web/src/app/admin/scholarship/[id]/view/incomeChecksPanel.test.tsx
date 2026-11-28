@@ -8,7 +8,7 @@
  * Review round 1: the IC beside a slip is ONLY the card the engine compared (`_cluster_docs`); when unsure,
  * the panel says "Not shown".
  */
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { DocumentsDrawer } from './DocumentsDrawer'
 import DocChecksPanel from '@/components/DocChecksPanel'
 import type { ViewerDoc } from '@/components/DocViewer'
@@ -87,9 +87,15 @@ function open(doc: unknown, a: AdminScholarshipDetail = app(doc)) {
   return { r, click }
 }
 
-function panel(doc: unknown, a?: AdminScholarshipDetail) {
+/** The income block loads on demand: wait for its loading placeholder to go before reading the panel. */
+async function renderPanel(v: ViewerDoc) {
+  const r = render(<DocChecksPanel checks={v.checks!} />)
+  await waitFor(() => expect(r.container.querySelector('[data-income-checks-loading]')).toBeNull())
+  return r
+}
+async function panel(doc: unknown, a?: AdminScholarshipDetail) {
   const v = open(doc, a).click()
-  return render(<DocChecksPanel checks={v!.checks!} />).container.textContent || ''
+  return (await renderPanel(v!)).container.textContent || ''
 }
 
 /** The IC set beside a `member` slip, given these parent ICs and app fields. */
@@ -108,8 +114,8 @@ describe('the drawer row for an income document', () => {
 })
 
 describe('the Checks panel for a salary slip', () => {
-  test('names and IC numbers side by side, the date rule with the engine limit, the values with field names', () => {
-    const text = panel(slip())
+  test('names and IC numbers side by side, the date rule with the engine limit, the values with field names', async () => {
+    const text = await panel(slip())
     for (const s of ['Name on the document', 'SAMPLE EARNER SLIP', 'Name on the IC', 'SAMPLE FATHER IC',
       'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009',
       'Pay period', 'Jan 2001', `Must be within the last ${INCOME_DOC_CURRENT_MONTHS} months.`,
@@ -125,21 +131,21 @@ describe('the Checks panel for a salary slip', () => {
   test('the limit comes from the engine constant, not the words', () => {
     expect(en.admin.scholarship.docsDrawer.checks.income.dateRuleText).toContain('{n}')
   })
-  test('a misread amount draws the officer line beside the amount; an ordinary slip does not', () => {
+  test('a misread amount draws the officer line beside the amount; an ordinary slip does not', async () => {
     const v = open(slip({ figure_refused: true })).click()
-    const { container } = render(<DocChecksPanel checks={v!.checks!} />)
+    const { container } = await renderPanel(v!)
     const block = container.querySelector('[data-figure-refused]')
     expect(block?.textContent).toContain('RM 1500')
     expect(block?.textContent).toContain('The amount looks misread.')
-    expect(panel(slip())).not.toContain('looks misread')
+    expect(await panel(slip())).not.toContain('looks misread')
   })
-  test('a wrong type (red Type chip) shows no values', () => {
+  test('a wrong type (red Type chip) shows no values', async () => {
     const doc = slip({ chips: [{ key: 'type', status: 'mismatch', state: 'red', student_action: 'reupload', reason: 'wrong_type', kind: 'fact' }] })
     expect(incomeChecksFor(doc as unknown as AdminApplicantDocument, app(doc))!.values).toEqual([])
-    expect(panel(doc)).not.toContain('RM 1500')
+    expect(await panel(doc)).not.toContain('RM 1500')
   })
-  test('a slip with nothing read says so, not a blank', () => {
-    const text = panel(slip({ income_proof_check: { name: '', nric: '', member: '', ic_present: false, name_status: 'no_ref', nric_status: 'no_ref', points: [] } }))
+  test('a slip with nothing read says so, not a blank', async () => {
+    const text = await panel(slip({ income_proof_check: { name: '', nric: '', member: '', ic_present: false, name_status: 'no_ref', nric_status: 'no_ref', points: [] } }))
     expect(text).toContain('Not shown')
   })
 })
@@ -156,7 +162,7 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
     expect(pairedIc('father', [card], { income_route: '', income_earner: 'father' }))
       .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '700101-01-0003' })
   })
-  test('an untagged card with no earner named is "Not shown": its wrong-card check was not made for the slip member', () => {
+  test('an untagged card with no earner named is "Not shown": its wrong-card check was not made for the slip member', async () => {
     // Blank route, no earner: the engine compares this card with the father slip, but the card's own
     // check has member '' so its display_wrong_card says nothing about the father (it may be another person).
     const card = ic(3, '', { vision_nric: '991231149999', income_ic_check: { member: '', display_wrong_card: false } })
@@ -164,7 +170,7 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
     expect(c.nric).toBe('')
     expect(c.name).toBe('')
     const doc = slip()
-    const text = panel(doc, app(doc, [card], { income_route: '', income_earner: '' }))
+    const text = await panel(doc, app(doc, [card], { income_route: '', income_earner: '' }))
     expect(text).toContain('Not shown')
     for (const s of ['SAMPLE UNTAGGED IC 3', '991231-14-9999']) expect(text).not.toContain(s)
   })
@@ -176,11 +182,11 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
     expect(pairedIc('mother', ics).name).toBe('SAMPLE MOTHER IC 4')
     expect(pairedIc('father', ics).name).toBe('SAMPLE FATHER IC 8')
   })
-  test('the right card unreadable says "Not shown", never the next card', () => {
+  test('the right card unreadable says "Not shown", never the next card', async () => {
     const ics = [ic(8, 'father', { vision_name: ':', vision_nric: '' }), ic(2, 'father')]
     expect(pairedIc('father', ics)).toEqual(NOT_SHOWN)
     const doc = slip()
-    expect(panel(doc, app(doc, ics))).not.toContain('SAMPLE FATHER IC 2')
+    expect(await panel(doc, app(doc, ics))).not.toContain('SAMPLE FATHER IC 2')
   })
   test('a superseded card listed before the live one is skipped', () => {
     const ics = [ic(9, 'father', { superseded_at: '2026-10-20T00:00:00Z' }), ic(3, 'father')]
@@ -214,10 +220,10 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
       .toBe('SAMPLE PERSON BIN TEST')
     expect(pairedIc('father', [ic(3, 'father', { vision_name: '- : Sample Nama' })]).name).toBe('Sample Nama')
   })
-  test('a wrong card or a junk name reads "Not shown" in the panel', () => {
+  test('a wrong card or a junk name reads "Not shown" in the panel', async () => {
     for (const extra of [{ income_ic_check: { member: 'father', display_wrong_card: true } }, { vision_name: '- :' }]) {
       const doc = slip()
-      const text = panel(doc, app(doc, [ic(3, 'father', extra)]))
+      const text = await panel(doc, app(doc, [ic(3, 'father', extra)]))
       expect(text).toContain('Not shown')
       expect(text).not.toContain('SAMPLE FATHER IC 3')
     }
@@ -225,23 +231,23 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
 })
 
 describe('the Checks panel for an EPF statement', () => {
-  test('values with field names, and no date rule', () => {
-    const text = panel(epf())
+  test('values with field names, and no date rule', async () => {
+    const text = await panel(epf())
     for (const s of ['SAMPLE EARNER EPF', 'Contribution', 'RM 180', 'Months averaged', 'Balance', 'RM 25000.50',
       'Statement date', '31/12/2001', 'Address', '9 JALAN CONTOH']) expect(text).toContain(s)
     expect(text).not.toContain('Must be within')
   })
-  test('the statement date chip names its field on screen (the panel shows it; the drawer hides it)', () => {
+  test('the statement date chip names its field on screen (the panel shows it; the drawer hides it)', async () => {
     const v = open(epf()).click()
-    const { container } = render(<DocChecksPanel checks={v!.checks!} />)
+    const { container } = await renderPanel(v!)
     const chip = container.querySelector('[data-check="grey"]:last-of-type, li:last-child')
     expect(chip?.textContent).toContain('Statement date: 31/12/2001')
   })
 })
 
 describe('the Checks panel for a support document', () => {
-  test('the name and the amount only; no IC rows (the engine compares no IC)', () => {
-    const text = panel(support())
+  test('the name and the amount only; no IC rows (the engine compares no IC)', async () => {
+    const text = await panel(support())
     expect(text).toContain('SAMPLE EARNER SUPPORT')
     expect(text).toContain('RM 900')
     for (const s of ['IC No on the document', 'Name on the IC', 'SAMPLE FATHER IC']) expect(text).not.toContain(s)

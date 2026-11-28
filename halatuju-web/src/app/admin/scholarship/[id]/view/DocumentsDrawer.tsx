@@ -19,7 +19,7 @@ import type { AdminScholarshipDetail, AdminApplicantDocument } from '@/lib/admin
 import type { ViewerDoc } from '@/components/DocViewer'
 
 import { billChecksFor } from '@/lib/billChecks'
-import { incomeChecksFor } from '@/lib/incomePanel'
+import { INCOME_DOC_TYPES } from '@/lib/incomeChecks'
 import { PILL_STATE, STATE_COLOURS } from '@/lib/docChips'
 import { DocPill } from '@/components/DocChip'
 
@@ -85,11 +85,15 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
           // Open the document in the in-cockpit viewer (embedded, never a download).
           const openViewer = (d: AdminApplicantDocument) => {
             if (!d.download_url) return
+            // The income panel builder is its own chunk: fetched only for a salary slip, EPF or support document.
+            const chips = drawerChips(d)
+            const loadIncome = INCOME_DOC_TYPES.includes(d.doc_type)
+              ? () => import('@/lib/incomePanel').then((m) => m.incomeChecksFor(d, app, chips)) : undefined
             setViewerDoc({
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
-              checks: { chips: drawerChips(d), pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
-                bill: billChecksFor(d, app), income: incomeChecksFor(d, app, drawerChips(d)), words: reasonWordsFor(d.doc_type) },
+              checks: { chips, loadIncome, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
+                bill: billChecksFor(d, app), words: reasonWordsFor(d.doc_type) },
             })
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'

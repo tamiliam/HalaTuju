@@ -3,6 +3,7 @@
 /** THE OPENED DOCUMENT'S "CHECKS" PANEL — each chip with its state and reason, plus the full read and upload time.
  *  A water or electricity bill also shows what the bill says beside what the application says (chip Sprint 2):
  *  the only place a name or an address appears. */
+import { useEffect, useState } from 'react'
 import { useT } from '@/lib/i18n'
 import { formatReadTime, STATE_COLOURS, type ChipPillWord, type DocChipData } from '@/lib/docChips'
 import type { BillChecks } from '@/lib/billChecks'
@@ -20,6 +21,8 @@ export interface DocChecks {
   bill?: BillChecks
   /** A salary slip, EPF statement or support document only: the document read beside the IC on file. */
   income?: IncomeChecks
+  /** The same, built on demand: the income panel builder is a separate chunk, fetched only when an income document opens. */
+  loadIncome?: () => Promise<IncomeChecks | undefined>
   /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
   words?: Record<string, string>
 }
@@ -113,6 +116,30 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
   )
 }
 
+/** Holds the income block's place (same rhythm of rows, no words) while its chunk loads: no jump, and no blank that reads as "no checks". */
+function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | undefined>; chips: DocChipData[] }) {
+  const [income, setIncome] = useState<IncomeChecks | undefined>()
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    let live = true
+    load().then((v) => { if (live) { setIncome(v); setDone(true) } }, () => { if (live) setDone(true) })
+    return () => { live = false }
+  }, [load])
+  if (income) return <IncomeBlock income={income} chips={chips} />
+  if (done) return null
+  return (
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks-loading aria-busy="true">
+      {[2, 2, 2, 2].map((n, i) => (
+        <div key={i} className="space-y-1.5">
+          {Array.from({ length: n }, (_, j) => (
+            <div key={j} className="space-y-1"><div className="h-3 w-1/3 rounded bg-ground-100" /><div className="h-3 w-2/3 rounded bg-ground-100" /></div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
@@ -148,6 +175,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       )}
       {checks.bill && <BillBlock bill={checks.bill} chips={checks.chips} />}
       {checks.income && <IncomeBlock income={checks.income} chips={checks.chips} />}
+      {!checks.income && checks.loadIncome && <IncomeLoader load={checks.loadIncome} chips={checks.chips} />}
     </aside>
   )
 }
