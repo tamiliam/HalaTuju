@@ -568,11 +568,14 @@ class NoDecisionCallerTests(SimpleTestCase):
     def test_only_the_allowed_modules_import_declaration_name(self):
         importers = {}
         # A bracketed import captures "(" and so fails the name check below: the safe direction.
-        pattern = re.compile(r'(?:from\s+[.\w]*declaration_name\s+import\s+([^\n#]+)'
-                             r'|from\s+[.\w]*income_engine\s+import\s+[^\n]*\bdeclaration_name\b'
-                             r'|import\s+[.\w]*declaration_name\b'
-                             r'|import_module\([^)]*declaration_name'
-                             r'|__import__\([^)]*declaration_name)', re.M)
+        # declaration_warnings holds the word filters split out of declaration_name (pure move,
+        # 2026-11-29): reaching them directly must pass the same guard.
+        mod = r'declaration_(?:name|warnings)'
+        pattern = re.compile(r'(?:from\s+[.\w]*' + mod + r'\s+import\s+([^\n#]+)'
+                             r'|from\s+[.\w]*income_engine\s+import\s+[^\n]*\b' + mod + r'\b'
+                             r'|import\s+[.\w]*' + mod + r'\b'
+                             r'|import_module\([^)]*' + mod +
+                             r'|__import__\([^)]*' + mod + r')', re.M)
         for rel, src in self._sources():
             if rel in self.ALLOWED:
                 continue
@@ -612,10 +615,12 @@ class ShowCloseSwitchTests(SimpleTestCase):
     def test_the_switch_is_off_in_code(self):
         self.assertIs(declaration_name.SHOW_CLOSE, False)
         import inspect
-        src = inspect.getsource(declaration_name)
-        self.assertNotIn('environ', src)
-        self.assertNotIn('getenv', src)
-        self.assertNotIn('settings', src)
+        from apps.scholarship.income_engine import declaration_warnings
+        for module in (declaration_name, declaration_warnings):
+            src = inspect.getsource(module)
+            self.assertNotIn('environ', src, module.__name__)
+            self.assertNotIn('getenv', src, module.__name__)
+            self.assertNotIn('settings', src, module.__name__)
 
     def test_switch_off_the_payload_is_byte_identical_to_base(self):
         # Base cb6a81b33 had no soften step at all: the display was the chain/deferral/not-read result,
