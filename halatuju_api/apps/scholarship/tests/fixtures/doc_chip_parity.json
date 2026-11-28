@@ -890,7 +890,7 @@
    "pill": "check"
   },
   {
-   "name": "higher wrong type caps name and cgpa",
+   "name": "higher wrong type caps name, kind and cgpa",
    "doc": {
     "id": 27,
     "doc_type": "higher_results",
@@ -920,8 +920,8 @@
     },
     {
      "key": "kind",
-     "status": "verified",
-     "state": "green",
+     "status": "not",
+     "state": "red",
      "kind": "fact"
     },
     {
@@ -4997,7 +4997,7 @@
    "pill": "verified"
   },
   {
-   "name": "S5 higher grades pending grey",
+   "name": "S5 higher grades pending amber",
    "doc": {
     "id": 7518,
     "doc_type": "higher_results",
@@ -5035,8 +5035,8 @@
     },
     {
      "key": "results",
-     "status": "unknown",
-     "state": "grey",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     },
     {
@@ -5047,7 +5047,7 @@
      "value": "2025"
     }
    ],
-   "pill": "verified"
+   "pill": "check"
   },
   {
    "name": "S5 higher grades mismatch red",
@@ -5245,8 +5245,8 @@
     },
     {
      "key": "kind",
-     "status": "verified",
-     "state": "green",
+     "status": "not",
+     "state": "red",
      "kind": "fact"
     },
     {
@@ -5666,7 +5666,7 @@
    "pill": "check"
   },
   {
-   "name": "S5B leaving wrong type caps school name ic, not behaviour",
+   "name": "S5B leaving wrong type caps school name ic and behaviour",
    "doc": {
     "id": 7610,
     "doc_type": "school_leaving_cert",
@@ -5714,8 +5714,8 @@
     },
     {
      "key": "behaviour",
-     "status": "partial",
-     "state": "amber",
+     "status": "not",
+     "state": "red",
      "kind": "fact"
     }
    ],
@@ -5770,6 +5770,430 @@
     }
    ],
    "pill": "verified"
+  },
+  {
+   "name": "S5R slip subjects pending after a read is amber",
+   "doc": {
+    "id": 7612,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "SAMPLE NAME A",
+     "name": "match",
+     "subjects": "pending",
+     "results": "match",
+     "slip_count": 6,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R slip results pending after a read is amber",
+   "doc": {
+    "id": 7613,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "SAMPLE NAME A",
+     "name": "match",
+     "subjects": "match",
+     "results": "pending",
+     "slip_count": 8,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R slip pending with no subject read stays grey",
+   "doc": {
+    "id": 7614,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "SAMPLE NAME A",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "examYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "unread"
+  },
+  {
+   "name": "S5R higher wrong type caps a different kind",
+   "doc": {
+    "id": 7615,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "different",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "not_stpm_results",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R higher cgpa unknown label and grades pending amber",
+   "doc": {
+    "id": 7616,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.2,
+     "cgpa_entered": 3.6,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": "pending"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R leaving wrong type caps a bad behaviour",
+   "doc": {
+    "id": 7617,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "LEMAH",
+     "kelakuan_status": "bad",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R leaving punctuation only is not read",
+   "doc": {
+    "id": 7618,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "-",
+     "school_status": "no_ref",
+     "name": ".",
+     "name_status": "no_ref",
+     "nric": "  ",
+     "nric_status": "no_ref",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R semester dash and dot are not read",
+   "doc": {
+    "id": 7619,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "-",
+     "nric": ".",
+     "cgpa": "3.50",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.50"
+    }
+   ],
+   "pill": "check"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -7699,9 +8123,9 @@
     },
     {
      "key": "results",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
      "label": "scholarship.docs.slipCheck.results"
     }
@@ -9780,7 +10204,7 @@
    ]
   },
   {
-   "name": "student S5 slip likely genuine has nothing extra",
+   "name": "student S5 slip likely genuine keeps the generic note",
    "doc": {
     "id": 9508,
     "doc_type": "results_slip",
@@ -9830,6 +10254,14 @@
      "student_action": "none",
      "kind": "plain",
      "label": "scholarship.docs.slipCheck.fromSlip"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.note"
     }
    ]
   },
@@ -10388,7 +10820,7 @@
      "key": "cgpa",
      "status": "partial",
      "state": "amber",
-     "student_action": "reupload",
+     "student_action": "we_check",
      "kind": "fact",
      "label": "scholarship.docs.slipCheck.cgpa"
     },
@@ -10565,9 +10997,9 @@
     },
     {
      "key": "results",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
      "label": "scholarship.docs.slipCheck.results"
     }
@@ -10614,9 +11046,9 @@
     },
     {
      "key": "kind",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
      "kind": "fact",
      "label": "scholarship.docs.slipCheck.kind"
     },
@@ -11353,9 +11785,9 @@
     },
     {
      "key": "behaviour",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
      "kind": "fact",
      "label": "scholarship.docs.schoolLeavingCheck.behaviour"
     }
@@ -11418,9 +11850,9 @@
     },
     {
      "key": "behaviour",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
      "kind": "fact",
      "label": "scholarship.docs.schoolLeavingCheck.behaviour"
     },
@@ -11431,6 +11863,476 @@
      "student_action": "none",
      "kind": "note",
      "label": "scholarship.docs.genuineness.sampleDoc"
+    }
+   ]
+  },
+  {
+   "name": "student S5R slip pending after a read is amber",
+   "doc": {
+    "id": 9612,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "SAMPLE NAME A",
+     "name": "match",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 7,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5R slip pending with nothing read stays grey",
+   "doc": {
+    "id": 9613,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "SAMPLE NAME A",
+     "name": "match",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "SPM",
+     "exam_year": "2025",
+     "exam_year_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "subjects",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.subjects"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "exam",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.slipCheck.fromSlip"
+    }
+   ]
+  },
+  {
+   "name": "student S5R higher wrong type caps a different kind",
+   "doc": {
+    "id": 9614,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "different",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "not_stpm_results",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5R higher likely genuine keeps the generic note",
+   "doc": {
+    "id": 9615,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "match",
+     "grades_status": "match"
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.note"
+    }
+   ]
+  },
+  {
+   "name": "student S5R higher cgpa unknown label and grades pending we check",
+   "doc": {
+    "id": 9616,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.2,
+     "cgpa_entered": 3.6,
+     "name": "match",
+     "kind_status": "match",
+     "cgpa_status": "pending",
+     "grades_status": "pending"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5R leaving wrong type caps a bad behaviour",
+   "doc": {
+    "id": 9617,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "LEMAH",
+     "kelakuan_status": "bad",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.type"
+    },
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5R leaving punctuation only is not read",
+   "doc": {
+    "id": 9618,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "-",
+     "school_status": "no_ref",
+     "name": ".",
+     "name_status": "no_ref",
+     "nric": "  ",
+     "nric_status": "no_ref",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5R semester dash and dot are not read",
+   "doc": {
+    "id": 9619,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "-",
+     "nric": ".",
+     "cgpa": "3.50",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.semesterCheck.cgpa",
+     "value": "3.50"
     }
    ]
   }

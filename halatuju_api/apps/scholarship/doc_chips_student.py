@@ -421,10 +421,11 @@ def _listed(doc):
 
 def _academic_note(doc, chips):
     """Sprint 5: the genuineness note beside the academic Type chip, only for its special cases. With no
-    Type chip (the semester result never has one; the school-leaving certificate only on a wrong type, and
-    not at all with ``doc_chips_academic.SCHOOL_LEAVING_TYPE_CHIP`` off) today's note is kept."""
+    Type chip shown (the semester result never has one; a likely-genuine slip or higher result has none;
+    the school-leaving certificate only on a wrong type, and not at all with
+    ``doc_chips_academic.SCHOOL_LEAVING_TYPE_CHIP`` off) today's note is kept, as before Sprint 5."""
     note = _genuineness_note(doc)
-    shown = _get(doc, 'doc_type') in _SLIP_TYPES or any(c['key'] == 'type' for c in chips)
+    shown = any(c['key'] == 'type' for c in chips)        # review r1: a Type chip that really appears
     if ACADEMIC_NOTE_SPECIAL_ONLY and shown and note and note[0]['label'] == _D + 'genuineness.note':
         return []
     return note

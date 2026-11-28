@@ -27,16 +27,19 @@ from .doc_chips import _check_obj, _chip, _genuineness_chip, _get, _trim, _truth
 
 # The slip's Name / Subjects / Results, and the higher results' Name (the same engine word family).
 # not_compared / not_spm / pending / anything unlisted: grey (not checked yet, or nothing to compare).
+# Review r1: the slip's Subjects / Results 'pending' AFTER a read is amber (``_slip_status``).
 _SLIP = {'match': 'verified', 'partial': 'partial', 'uncertain': 'partial', 'unreadable': 'partial',
          'mismatch': 'not'}
 _KIND = {'match': 'verified', 'different': 'not', 'spm': 'not'}        # '' (cannot tell): grey
 _CGPA = {'match': 'verified', 'mismatch': 'not', 'unreadable': 'partial'}
-_GRADES = {'match': 'verified', 'mismatch': 'not'}                       # not_compared / pending: grey
+# 'pending' is only made AFTER a read (``student_higher_check``: an unrecognised / uncertain / unchecked
+# STPM row), so it is amber (please check), never grey. not_compared: grey.
+_GRADES = {'match': 'verified', 'mismatch': 'not', 'pending': 'partial'}
 
-# A red Type (a not_* genuineness word) caps these red. Kind is left out on purpose (the brief's list);
-# add 'kind' here to cap it too.
+# A red Type (a not_* genuineness word) caps these red: every chip read off the wrong document (review r1:
+# Kind too).
 SLIP_CAPPED = ('name', 'subjects', 'results')
-HIGHER_CAPPED = ('name', 'cgpa', 'results')
+HIGHER_CAPPED = ('name', 'kind', 'cgpa', 'results')
 
 SLIP_ROLES = ('type', 'name', 'subjects', 'results')
 HIGHER_ROLES = ('type', 'name', 'kind', 'cgpa', 'results')
@@ -49,6 +52,25 @@ def _status(table, s):
 def _genuineness(doc):
     gf = _genuineness_chip(doc)
     return gf, gf is not None and gf['status'] == 'not'
+
+
+def _was_read(c):
+    """The slip was read: ``slip_count`` (the subject rows the read found) is a number above 0. A
+    non-number (a bool, a string, a list) never counts, nor does a missing one."""
+    n = _get(c, 'slip_count')
+    return isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0
+
+
+def _slip_status(c, key):
+    """The slip's Name / Subjects / Results. The engine's 'pending' on Subjects / Results has two
+    meanings (``academic_engine.student_slip_check``): no subject row read (``slip_count`` 0: the read
+    has not run, grey) or, AFTER a read, a short read / an entered subject with no readable grade
+    (``academic_compare.spm_slip_compare``: "check by eye", no tick), which is amber. Name 'pending' is
+    always "not read yet": grey."""
+    s = _get(c, key)
+    if key != 'name' and _word(s) == 'pending' and _was_read(c):
+        return 'partial'
+    return _status(_SLIP, s)
 
 
 def _cap(rows, gf, cap, capped_roles):
@@ -66,7 +88,7 @@ def slip_rows(doc, c):
         return [('type', 'not', 'higher_kind', False)] + _cap([('name', _status(_SLIP, nm), nm)], gf, cap,
                                                                SLIP_CAPPED)
     head = [] if gf is None else [('type', gf['status'], gf['reason'], False)]
-    rows = [(k, _status(_SLIP, _get(c, k)), _get(c, k)) for k in ('name', 'subjects', 'results')]
+    rows = [(k, _slip_status(c, k), _get(c, k)) for k in ('name', 'subjects', 'results')]
     return head + _cap(rows, gf, cap, SLIP_CAPPED)
 
 
@@ -84,7 +106,7 @@ def _cgpa_row(c):
 
 def higher_rows(doc, c):
     """The higher results: Type, Name, Kind, CGPA, then Results only when ``grades_status`` is set.
-    A red Type caps Name, CGPA and Results red (new in Sprint 5: there was no cap before)."""
+    A red Type caps Name, Kind, CGPA and Results red (new in Sprint 5: there was no cap before)."""
     gf, cap = _genuineness(doc)
     nm, kind = _get(c, 'name'), _get(c, 'kind_status')
     rows = [('name', _status(_SLIP, nm), nm), ('kind', _status(_KIND, kind), kind), ('cgpa', *_cgpa_row(c))]
@@ -104,19 +126,28 @@ _BEHAVIOUR = {'good': 'verified', 'concern': 'partial', 'bad': 'not'}   # owner 
 
 # Open owner question (Sprint 5, the brief's pick (a)): a red Type chip on the school-leaving certificate,
 # shown ONLY on a wrong type (the serializer serves no other genuineness word for it, AUTH_WRONG_TYPE_ONLY),
-# capping School, Name and IC No red; Behaviour stays uncapped. False is option (b): no Type chip, no cap.
+# capping School, Name, IC No and Behaviour red (review r1: the rating was read off a document that is not
+# a school-leaving certificate). With no cap Behaviour keeps the owner rule 2026-07-15 colours. False is
+# option (b): no Type chip, no cap.
 SCHOOL_LEAVING_TYPE_CHIP = True
-LEAVING_CAPPED = ('school', 'name', 'ic')
+LEAVING_CAPPED = ('school', 'name', 'ic', 'behaviour')
+
+
+def _value_read(v):
+    """A value was read off the document: a string with at least one letter or digit (any script). A
+    blank, '-', '.' or other punctuation only is NOT read, and nor is a non-string."""
+    return any(ch.isalnum() for ch in _trim(v))
 
 
 def _id_row(role, c, status_key, value_key):
     """match green, partial amber, mismatch red. The engine's 'no_ref' means EITHER side was blank, so it
-    is told apart by the value the document served beside it: a value read (the reference is missing,
-    nothing to compare) is grey, reason 'no_ref'; nothing read is amber, reason 'unreadable' (couldn't
-    read). Read off the served check only (``name`` / ``nric`` / ``school``), no engine change."""
+    is told apart by the value the document served beside it: a value read (``_value_read``: the
+    reference is missing, nothing to compare) is grey, reason 'no_ref'; nothing read (blank, or only
+    punctuation such as '-' or '.') is amber, reason 'unreadable' (couldn't read). Read off the served
+    check only (``name`` / ``nric`` / ``school``), no engine change."""
     s = _get(c, status_key)
     if _word(s) == 'no_ref':
-        return (role, 'unknown', s) if _trim(_get(c, value_key)) else (role, 'partial', 'unreadable')
+        return (role, 'unknown', s) if _value_read(_get(c, value_key)) else (role, 'partial', 'unreadable')
     return role, _status(_ID, s), s
 
 
@@ -129,7 +160,7 @@ def semester_rows(doc, c):
 
 def leaving_rows(doc, c):
     """The school-leaving certificate: Type (only red, only on a wrong type, behind
-    ``SCHOOL_LEAVING_TYPE_CHIP``), School, Name, IC No, Behaviour. A red Type caps School, Name, IC No."""
+    ``SCHOOL_LEAVING_TYPE_CHIP``), School, Name, IC No, Behaviour. A red Type caps all four."""
     gf, cap = _genuineness(doc)
     cap = cap and SCHOOL_LEAVING_TYPE_CHIP
     k = _get(c, 'kelakuan_status')
@@ -152,7 +183,7 @@ _OFFICER_KEY = {'ic': 'ic_no'}
 _STUDENT_KEY = {'ic': 'icNo'}
 
 
-def _rows(doc):
+def _doc_rows(doc):
     """(check, rows) for an academic document, or (None, []) when its check has not run."""
     field, fn = _SOURCES[_get(doc, 'doc_type')]
     c = _check_obj(doc, field)
@@ -164,7 +195,7 @@ def _rows(doc):
 def officer_chips(doc):
     """The officer's chips; the reason is the engine word (or the cap / 'higher_kind' / 'unknown_label' /
     'unreadable'), then the plain values."""
-    c, rows = _rows(doc)
+    c, rows = _doc_rows(doc)
     chips = [_chip(_OFFICER_KEY.get(role, role), st, why) for role, st, why, _capped in rows]
     return chips + [_chip(role, 'unknown', 'read', kind='plain', value=v) for role, v in _plain_rows(doc, c)]
 
@@ -183,6 +214,8 @@ def student_action(role, state, reason, capped):
         return 'none'
     if role == 'type' or capped:
         return 'reupload'                      # upload the right, whole document
+    if reason in ('unknown_label', 'pending'):
+        return 'we_check'                      # read, but a person must look (not a clearer copy)
     if role == 'behaviour':
         return 'we_check'                      # the school's rating: the student cannot change it
     if role == 'kind':
@@ -198,7 +231,7 @@ def student_chips(doc):
     """The student's chips: the same rows, the field name as the label, the action on amber / red, then the
     plain values. Then the exam as a plain tag (a real SPM slip only; dropped under the cap, read off the
     wrong document)."""
-    c, rows = _rows(doc)
+    c, rows = _doc_rows(doc)
     label = _LABELS[_get(doc, 'doc_type')]
     chips = []
     for role, st, why, capped in rows:

@@ -3,8 +3,8 @@
 ``academic_engine.student_school_leaving_check``; nothing here decides). One rule for both audiences
 (``doc_chips_academic.semester_rows`` / ``leaving_rows``): Name / School / IC No match green, partial amber,
 mismatch red, 'no_ref' split by the value read; the semester CGPA a plain value; the school-leaving Type chip
-only on a wrong type (behind ``SCHOOL_LEAVING_TYPE_CHIP``), capping School, Name and IC No, never Behaviour.
-All values are invented."""
+only on a wrong type (behind ``SCHOOL_LEAVING_TYPE_CHIP``), capping School, Name, IC No and Behaviour (review
+r1). All values are invented."""
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -119,6 +119,25 @@ class NoRefSplitTests(SimpleTestCase):
     def test_a_value_that_is_not_a_string_counts_as_blank(self):
         self.assertEqual(officer(sem(name=123, name_status='no_ref'))['name'], 'amber')
 
+    def test_punctuation_only_counts_as_not_read(self):
+        # Review r1: a value with no letter or digit ('-', '.', '  ') is NOT read: amber 'unreadable'.
+        for v in ('-', '.', '  ', ' - ', '--', '/'):
+            with self.subTest(repr(v)):
+                doc = lv(school=v, school_status='no_ref', name=v, name_status='no_ref', nric=v,
+                         nric_status='no_ref')
+                self.assertEqual(officer(doc), {'school': 'amber', 'name': 'amber', 'ic_no': 'amber',
+                                                'behaviour': 'green'})
+                self.assertEqual({ochip(doc, k)['reason'] for k in ('school', 'name', 'ic_no')}, {'unreadable'})
+                self.assertEqual(student(doc)['school'], ('amber', 'reupload'))
+                s = sem(name=v, name_status='no_ref', nric=v, nric_status='no_ref')
+                self.assertEqual(officer(s), {'name': 'amber', 'ic_no': 'amber'})
+
+    def test_one_letter_or_digit_counts_as_read(self):
+        for v in ('A', '7', '-A-', 'SMK X.', '\u0b85'):
+            with self.subTest(repr(v)):
+                self.assertEqual(officer(lv(school=v, school_status='no_ref'))['school'], 'grey')
+                self.assertEqual(officer(sem(nric=v, nric_status='no_ref'))['ic_no'], 'grey')
+
 
 class LeavingStateTests(SimpleTestCase):
     def test_every_engine_word_on_school_name_ic_both_screens(self):
@@ -153,12 +172,17 @@ class LeavingTypeChipTests(SimpleTestCase):
         self.assertEqual((chips[0]['key'], chips[0]['state'], chips[0]['reason']),
                          ('type', 'red', 'not_school_leaving_cert'))
 
-    def test_wrong_type_caps_school_name_ic_not_behaviour(self):
-        doc = lv(WRONG, kelakuan_status='concern')
-        self.assertEqual(officer(doc), {'type': 'red', 'school': 'red', 'name': 'red', 'ic_no': 'red',
-                                        'behaviour': 'amber'})
-        self.assertEqual(ochip(doc, 'school')['reason'], 'not_school_leaving_cert')
-        self.assertEqual(ochip(doc, 'behaviour')['reason'], 'concern')
+    def test_wrong_type_caps_school_name_ic_and_behaviour(self):
+        # Review r1: the rating was read off a document that is not a school-leaving certificate.
+        for word in ('good', 'concern', 'bad', 'unknown', ''):
+            with self.subTest(word):
+                doc = lv(WRONG, kelakuan_status=word)
+                self.assertEqual(officer(doc), {'type': 'red', 'school': 'red', 'name': 'red', 'ic_no': 'red',
+                                                'behaviour': 'red'})
+                self.assertEqual(ochip(doc, 'school')['reason'], 'not_school_leaving_cert')
+                self.assertEqual(ochip(doc, 'behaviour')['reason'], 'not_school_leaving_cert')
+                self.assertEqual(student(doc)['behaviour'], ('red', 'reupload'))
+        self.assertEqual(A.LEAVING_CAPPED, ('school', 'name', 'ic', 'behaviour'))
 
     def test_genuine_suspect_and_likely_genuine_show_no_type_chip(self):
         # (any not_* word is red; the serializer serves only not_school_leaving_cert, AUTH_WRONG_TYPE_ONLY)
@@ -210,13 +234,12 @@ class StudentActionTests(SimpleTestCase):
 
     def test_type_red_and_the_capped_fields_reupload(self):
         got = student(lv(WRONG, kelakuan_status='bad'))
-        self.assertEqual({k: v for k, v in got.items() if k != 'behaviour'},
-                         {k: ('red', 'reupload') for k in ('type', 'school', 'name', 'icNo')})
+        self.assertEqual(got, {k: ('red', 'reupload') for k in ('type', 'school', 'name', 'icNo', 'behaviour')})
 
     def test_behaviour_concern_or_bad_we_check(self):
         self.assertEqual(student(lv(kelakuan_status='concern'))['behaviour'], ('amber', 'we_check'))
         self.assertEqual(student(lv(kelakuan_status='bad'))['behaviour'], ('red', 'we_check'))
-        self.assertEqual(student(lv(WRONG, kelakuan_status='bad'))['behaviour'], ('red', 'we_check'))
+        self.assertEqual(student(lv(WRONG, kelakuan_status='bad'))['behaviour'], ('red', 'reupload'))   # capped
 
     def test_green_grey_and_plain_carry_none(self):
         docs = (sem(), sem(name_status='no_ref', nric_status=''), lv(), lv(kelakuan_status='unknown'),
