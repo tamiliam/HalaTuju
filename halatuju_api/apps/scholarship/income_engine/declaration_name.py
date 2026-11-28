@@ -35,9 +35,20 @@ A/P, S/O, D/O, BIN, BINTI, BT as `vision._canonical_name_seq` already drops them
 
 Review round 3: the order is fixed (own name first, father's after), and a reversal is judged with this
 module's own allowance too ("RAJAN A/L KUMARIM" is not "KUMARAN A/L RAJAN"). A connector GLUED onto a
-part ("KUMARIAL", "KUMARANAP", "APARUMUGAM") never agrees with the bare part: its sex would go unread.
+part ("KUMARIAL", "KUMARANAP", "APARUMUGAM") never agrees with the bare part: its sex would go unread
+(TD-778, below: it may split off and be read instead, beside a printed connector of its own sex).
 Only the allowlisted words drop: real short name parts (AH, HO, LO, SOO, SOH, BAN, BUN, BEN, AN, AI, DOO,
 SIN, LIN) never do.
+
+TD-778 (OCR reading sprint 1): a glued connector is now READ, not only refused. When one name prints a
+SLASH connector (A/L, S/O, A/P, D/O; all of one sex) and the other prints none, a connector glued onto the
+END of a name part on the other side (AL, ALL, ALE, AIL, NL, SO for A/L or S/O; AP, AIP, NP, DO for A/P or
+D/O) splits off, as the connector printed at that very place, and the pair is judged by the rule above
+("KUMARANAL RAJAN", "KUMARANALE RAJAN", "KAVITHAP RAJAN" where the AP took the last letter, all against
+"... A/L ..." or "... A/P ..." of the same sex). It never splits against the other sex (a glued AP beside
+A/L), beside a name that prints no connector, at the front of a part, after the last part, nor for BIN,
+BINTI, BT, BNT or BN; the stem keeps ``MIN_PART_LETTERS`` letters; one split only, and the part counts
+must then be equal. "ALL" as a word drops like ALE.
 
 A reversed patronymic (a father and a son) is never close. A different given name is still 'mismatch'.
 Review round 1: opposite-sex connectors (A/L or S/O or BIN against A/P or D/O or BINTI/BT) are never
@@ -164,7 +175,8 @@ def _agree(a: list, b: list, min_parts: int = 2) -> bool:
 #:     none of them is a name part; they drop even when the other name prints no connector;
 #:   * the slash-less exact connectors that ``_parts`` keeps (SO, DO, BNT) — SO and DO are also real
 #:     Chinese/Vietnamese name parts, so they drop ONLY when the other name prints a connector itself.
-_MISREAD_CONNECTORS = {'ale': 'm', 'ail': 'm', 'nl': 'm', 'aip': 'f', 'np': 'f'}
+#: TD-778: "ALL" (a handwritten A/L read as a word; not a name part) drops like ALE.
+_MISREAD_CONNECTORS = {'ale': 'm', 'ail': 'm', 'nl': 'm', 'all': 'm', 'aip': 'f', 'np': 'f'}
 _EXACT_CONNECTORS = {'so': 'm', 'do': 'f', 'bnt': 'f'}
 
 
@@ -242,8 +254,89 @@ def _reversed_within_allowance(extracted, reference) -> bool:
     return patronymic_reversed(extracted, reference, matcher)
 
 
+#: TD-778 (OCR reading sprint 1): a connector GLUED onto the end of a name part ("KUMARANAL RAJAN",
+#: "KAVITHAP RAJAN" for "KAVITHA A/P", "KUMARANALE RAJAN") is split off and READ, with its sex, but only
+#: beside a printed slash connector of that same sex at the same place (``_glued_near_miss``).
+_GLUED_SEX = {'al': 'm', 'all': 'm', 'ale': 'm', 'ail': 'm', 'nl': 'm', 'so': 'm',
+              'ap': 'f', 'aip': 'f', 'np': 'f', 'do': 'f'}
+#: Longest first, so "KUMARANALL" reads ALL and "KAVITHAAIP" reads AIP.
+_GLUED_SPLIT_ORDER = tuple(sorted(_GLUED_SEX, key=lambda c: (-len(c), c)))
+
+
+def _slash_slots(words: list) -> list:
+    """``(parts before it, slash connector)`` for each SLASH connector (A/L, S/O, A/P, D/O) in ``words``."""
+    out, n = [], 0
+    for w in words:
+        if w in _SLASH_SIGNS:
+            out.append((n, w))
+        else:
+            n += len(_parts(w))
+    return out
+
+
+def _glued_splits(words: list):
+    """``(sex, slot, stem, new words)`` for each single split: a glued form off the END of a name part
+    that is not the last part, the stem keeping ``MIN_PART_LETTERS`` letters or more. ``slot`` is the
+    number of parts before the connector the split puts in. A form glued at the FRONT never splits."""
+    total = sum(len(_parts(w)) for w in words)
+    n = 0
+    for i, w in enumerate(words):
+        p = _parts(w)
+        if p != [w]:
+            n += len(p)
+            continue
+        if n < total - 1:
+            for c in _GLUED_SPLIT_ORDER:
+                if w.endswith(c) and len(w) - len(c) >= MIN_PART_LETTERS:
+                    yield _GLUED_SEX[c], n + 1, w[:-len(c)], i
+                    break
+        n += 1
+
+
+def _glued_near_miss(extracted, reference) -> bool:
+    """TD-778: True when ONE glued connector, split off and read as the slash connector the other name
+    prints at that very place, makes the pair a near miss under the rule before TD-778. Only when:
+    the split side prints no connector of its own; the other side prints one or more SLASH connectors,
+    all of one sex, and every connector it prints is that sex; the glued form is that sex (a glued AL
+    against a printed A/P, or an AP against an A/L, never splits); the split leaves exactly as many parts
+    as the other side. BIN, BINTI, BT, BNT and BN never split; nor does anything beside a name with no
+    printed connector (its sex would go unread)."""
+    names = (extracted, reference)
+    for side in (0, 1):
+        this, other = names[side], names[1 - side]
+        if _gender_signs(this):
+            continue
+        slots = _slash_slots(_name_words(other))
+        sexes = {_SLASH_SIGNS[c] for _, c in slots}
+        if len(sexes) != 1 or _gender_signs(other) != sexes:
+            continue
+        at = dict(slots)
+        words = _name_words(this)
+        other_count = len(_parts(other))
+        for sex, slot, stem, i in _glued_splits(words):
+            if slot not in at or _SLASH_SIGNS[at[slot]] != sex:
+                continue
+            split = ' '.join(words[:i] + [stem, at[slot]] + words[i + 1:])
+            if len(_parts(split)) != other_count:
+                continue
+            if _near_miss_before_glue(*((split, other) if side == 0 else (other, split))):
+                return True
+    return False
+
+
 def near_miss(extracted, reference) -> bool:
-    """True when the two names differ only by a small misread (the rule above)."""
+    """True when the two names differ only by a small misread (the rule above), or by a glued
+    connector of the printed sex (TD-778, ``_glued_near_miss``)."""
+    from .buckets import _near_miss_reversal
+    if _near_miss_before_glue(extracted, reference):
+        return True
+    if _near_miss_reversal(extracted, reference) or _reversed_within_allowance(extracted, reference):
+        return False
+    return _glued_near_miss(extracted, reference)
+
+
+def _near_miss_before_glue(extracted, reference) -> bool:
+    """The near-miss rule before TD-778 (review rounds 1 to 4)."""
     from .buckets import _near_miss_reversal
     a, b = _parts(extracted), _parts(reference)
     if _near_miss_reversal(extracted, reference) or _reversed_within_allowance(extracted, reference):

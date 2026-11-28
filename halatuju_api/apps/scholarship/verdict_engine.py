@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-11-28.3'   # ruling A: ON the per-person income line passes.
+VERDICT_ENGINE_VERSION = '2026-11-29.1'   # TD-778: a glued connector of the printed sex reads close.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.

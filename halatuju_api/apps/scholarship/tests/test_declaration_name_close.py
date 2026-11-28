@@ -729,8 +729,9 @@ class R3GluedConnectorTests(SimpleTestCase):
     def test_near_variants_are_not_close(self):
         for read, ic in (('kumarial rajan', 'kumari a/p rajan'), ('Kumarial  Rajan.', 'KUMARI A / P RAJAN'),
                          ('KUMARIAL RAJAN', 'KUMARI RAJAN'), ('KUMARI A/P RAJAN', 'KUMARIAL RAJAN'),
-                         ('DEVIAP RAJAN', 'DEVI A/P RAJAN'),                   # same sex: still swallowed
-                         ('KUMARANSO RAJAN', 'KUMARAN S/O RAJAN'), ('KUMARANDO RAJAN', 'KUMARAN S/O RAJAN'),
+                         # TD-778: DEVIAP / A/P and KUMARANSO / S/O (same sex, same place) now split
+                         # and read close: tests/test_declaration_glue_td778.py.
+                         ('KUMARANDO RAJAN', 'KUMARAN S/O RAJAN'),
                          ('KUMARANBIN RAJAN', 'KUMARAN BIN RAJAN'), ('AMINAHBT YUSOF', 'AMINAH BINTI YUSOF'),
                          ('AMINAHBNT YUSOF', 'AMINAH BIN YUSOF'), ('AMINAHBINTI YUSOF', 'AMINAH BIN YUSOF'),
                          ('DEVI APARUMUGAM', 'DEVI A/L ARUMUGAM'),             # glued at the front
@@ -824,9 +825,9 @@ class R4GluedMisreadConnectorTests(SimpleTestCase):
                          ('kumarinl rajan', 'KUMARI A / P RAJAN'), ('kumarannp rajan', 'kumaran a / l rajan'),
                          ('Kumaranp  Rajan', 'KUMARAN A / L RAJAN'), ('DEVI A/P RAJAN', 'DEVINL RAJAN'),
                          ('KUMARAN A/L RAJAN', 'KUMARANP RAJAN'), ('DEVINL RAJAN', 'DEVI RAJAN'),
-                         ('KUMARANP RAJAN', 'KUMARAN RAJAN'), ('KUMARANAIL RAJAN', 'KUMARAN A/L RAJAN'),
-                         ('KUMARANALE RAJAN', 'KUMARAN A/L RAJAN'), ('KAVITHAAIP RAJAN', 'KAVITHA A/P RAJAN'),
-                         ('KAVITHANP RAJAN', 'KAVITHA A/P RAJAN'), ('DEVI NPRAJAN', 'DEVI A/P RAJAN'),
+                         # TD-778: KUMARANAIL / KUMARANALE beside A/L and KAVITHAAIP / KAVITHANP beside
+                         # A/P (same sex, same place) now split and read close: test_declaration_glue_td778.py.
+                         ('KUMARANP RAJAN', 'KUMARAN RAJAN'), ('DEVI NPRAJAN', 'DEVI A/P RAJAN'),
                          ('KUMARAN NLRAJAN', 'KUMARAN A/L RAJAN')):
             self.assertFalse(near_miss(read, ic), (read, ic))
 

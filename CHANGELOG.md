@@ -8,6 +8,15 @@ All notable changes to this project will be documented in this file.
 
 Branch ocr-truth-reader, not pushed. Eval tooling only (`eval/ocr_first_dryrun.py`); no production code, no network. With `snapshots/_answer_keys/<tnb|bc|str>_truth.json` (or `--truth TYPE=FILE`) the lane reads "truth set" and Gate 1 (`lane_gate`) is judged on the held-out documents; dev counts, unreadable, incomplete, not-checked cells and the rules-unanswered share are reported apart (an incomplete document is still scored on its checked fields; only its not_checked fields are skipped); counts only, no value or key printed. No truth file: unchanged "no truth set". Tests: `tests/test_ocr_first_dryrun_truth.py`.
 
+### fix: OCR reading sprint 1 - a glued connector on a declaration name reads close (TD-778, 2026-11-29)
+
+Branch ocr-reading-1, not pushed. API only. No migration. Verdict engine 2026-11-29.1.
+- **What changes:** in `income_engine/declaration_name.py`, a near-miss name on a handwritten income declaration now reads "close" when the connector is glued to the name (AL, SO, DO, AP, also over the last letter) or misread (ALL, ALE, AIL, NL, AIP, NP), but only when the other side prints a slash connector of the same sex at the same place. "ALL" as a word is now a misread male connector.
+- **Still refused (stays mismatch):** a different given name, A/L against A/P, a sibling, an extra real name part, a 3-letter error, a reversal, a glued connector beside an IC that prints none, a connector glued to the front of the next part. `names._tokens_close` is unchanged.
+- **Nothing visible changes:** `SHOW_CLOSE` stays off, close is display-only and never passes a gate or turns green, so no Guide or FAQ change.
+- **Census (read-only, counts only):** 142 live salary-slip declarations, 129 with both names, 16 mismatch, 1 moves to close, 0 to ok. Doc 9066 already read close under the old rule.
+- **Tests:** new `test_declaration_glue_td778.py` (27); the old "not close" pins for glued forms in `test_declaration_name_close.py` moved there.
+
 ### feat: DuitNow column on the officer's Students tab (spending item 5, 2026-11-28)
 
 Branch spending-fix, not pushed. Services: both. No migration. Officer view only.
