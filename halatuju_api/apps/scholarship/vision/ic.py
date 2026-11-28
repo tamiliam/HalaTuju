@@ -43,22 +43,44 @@ def _signatures(profile) -> list:
         return []
 
 
-def _parent_rules_failure(doc, result: dict, profile, text: str) -> str:
+def _corroborating_sources(doc, text: str) -> list:
+    """OCR-15 part A 1.2.0: ``income_engine.parent_ic_sources`` (separate, genuine, not the card's
+    own file) less any source whose KEPT OCR text is the card's own text or shows a MyKad face
+    (``parent_ic_checks.card_face_markers``, per document type): the same photo, or a combined
+    IC + payslip page, filed as a proof. ``ocr_keep`` answers with ids only; a source with no kept
+    text rests on the other guards. Any fault here raises, and the caller reads that as a failed
+    check (the AI)."""
+    from ..income_engine import parent_ic_sources
+    sources = parent_ic_sources(doc)
+    same = set()
+    for markers in {parent_ic_checks.card_face_markers(s['type']) for s in sources}:
+        ids = [s['id'] for s in sources if parent_ic_checks.card_face_markers(s['type']) == markers]
+        same |= ocr_keep.ids_with_kept_text_like(ids, same_as=text or '', markers=markers)
+    return [s for s in sources if s['id'] not in same]
+
+
+def _parent_rules_failure(doc, result: dict, profile, text: str, sources_out=None) -> str:
     """OCR-15 phase 2: the first failed free check on a PARENT's card (``parent_ic_checks``), or ''
     when the free read may stand. The reference names are that parent's own
     (``parent_ic_reference``), the age is measured against the student's own number, and the sex
     against the card's tag (else the declared earner, as the reference reads it). 1.1.0: the number
-    must also equal, exactly, the number a separate document of that member carries
-    (``parent_ic_corroboration``: the birth certificate, the member's own income proof)."""
-    from ..income_engine import parent_ic_corroboration, parent_ic_reference
+    must also equal, exactly, the number a separate document of that member carries; 1.2.0: a
+    separate, GENUINE document that is not the card's own photo (``_corroborating_sources``).
+    ``sources_out`` (a list) receives the ids and types of the sources with a full 12-digit
+    number (those ``corroboration_failure`` weighed), never the numbers."""
+    from ..income_engine import parent_ic_reference
     app = getattr(doc, 'application', None)
     member = ((getattr(doc, 'household_member', '') or '').strip()
               or (getattr(app, 'income_earner', '') or '').strip())
+    sources = _corroborating_sources(doc, text)
+    if sources_out is not None:
+        sources_out.extend({'id': s['id'], 'type': s['type']} for s in sources
+                           if parent_ic_checks.twelve_digits(str(s['nric'] or '')))
     return parent_ic_checks.parent_ic_failure(
         result.get('nric') or '', result.get('name') or '', text,
         student_nric=(getattr(profile, 'nric', '') or '') if profile else '', member=member,
         reference_names=parent_ic_reference(doc).names,
-        corroborating_numbers=parent_ic_corroboration(doc), today=timezone.localdate())
+        corroborating_numbers=[s['nric'] for s in sources], today=timezone.localdate())
 
 
 def _should_gemini_ic(result: dict, profile, own_card: bool = False, parent_rules=None) -> bool:
@@ -154,7 +176,8 @@ def _merge_ic_reads(det: dict, g: dict, profile, own_card: bool = False) -> dict
 #: answering (third pass L1).
 IC_SECOND_READING = 'ic_second_reading'
 
-#: OCR-15 phase 2: where a parent card's free-check outcome is kept (a version and a code, no data).
+#: OCR-15 phase 2: where a parent card's free-check outcome is kept (a version and a code, no data;
+#: 1.2.0: on a card that stood, ``sources`` lists the corroborating documents' ids and types only).
 #: ⚠ ``failed == ''`` means ONLY "no need to ask the AI for a second read". It is NOT an identity
 #: pass: the reference names come from the applicant-typed roster (and the parent's own income
 #: proof), so an applicant controls both sides. No verdict, gate, chip or relationship check may read
@@ -226,6 +249,7 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
     second_reading = None           # L5: the second reader's usable answer, kept for a re-run
     second, second_error = '', ''   # TD-390: the second opinion was 'ok' / failed on 'ours' / 'theirs'
     parent_rules = None             # OCR-15 phase 2: a parent card's first failed check ('' = none)
+    parent_sources = []             # OCR-15 1.2.0: the documents that corroborated it (ids, types)
     with _ctx:
         if image is None:
             result = {'nric': '', 'name': '', 'address': '', 'error': 'could not fetch image'}
@@ -238,7 +262,8 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
                 own_card = getattr(doc, 'doc_type', '') == 'ic'   # D4: the student's own card only
                 if getattr(doc, 'doc_type', '') == 'parent_ic':   # OCR-15 phase 2: its own checks
                     try:
-                        parent_rules = _parent_rules_failure(doc, result, profile, ''.join(seen))
+                        parent_rules = _parent_rules_failure(doc, result, profile, ''.join(seen),
+                                                             sources_out=parent_sources)
                     except Exception:    # a check that cannot run is never a pass: ask the AI
                         logger.warning('parent ic rules failed for doc %s', doc.id, exc_info=True)
                         parent_rules = 'error'
@@ -309,6 +334,8 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
         if parent_rules is not None:   # OCR-15 phase 2: which rules judged it, and the first failure
             vf[PARENT_IC_RULES] = {'version': parent_ic_checks.PARENT_IC_RULES_VERSION,
                                    'failed': parent_rules}
+            if parent_rules == '':       # 1.2.0: which documents corroborated it (ids, types only)
+                vf[PARENT_IC_RULES]['sources'] = parent_sources
         else:
             vf.pop(PARENT_IC_RULES, None)
     if image is not None and getattr(settings, 'DOC_GENUINENESS_CHECK_ENABLED', False):

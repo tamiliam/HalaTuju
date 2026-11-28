@@ -23,7 +23,8 @@ and it would stay IMMEDIATE for the rest of the caller's transaction.)
 
 THE ONE READ PATH (OCR-16, owner's choice 28 Nov 2026). Only the model and this module name the table: the
 owner-approved jobs that read the stored text call ``kept_texts``, ``ids_with_kept_text`` or
-``ids_with_kept_text_containing`` (a test pins, per job, exactly which of them it may call; every other
+``ids_with_kept_text_containing``, and since OCR-15 part A 1.2.0 the parent IC read (``vision.ic``) calls
+``ids_with_kept_text_like`` (ids only: a test pins, per module, exactly which of them it may call; every other
 module may use only ``keep`` and the constants). Each takes the caller's document ids (a list, a set or an id
 queryset), so none reads the whole table, and returns only ids or the texts of the ids asked for. They never
 log or print text. ``writes_refused`` is the paid eval's write guard (one-off command processes only): inside
@@ -127,6 +128,18 @@ def ids_with_kept_text_containing(words, doc_ids) -> set:
     if not q:
         return set()
     return set(_kept_rows(doc_ids).filter(q).values_list('document_id', flat=True))
+
+
+def ids_with_kept_text_like(doc_ids, *, same_as: str = '', markers=()) -> set:
+    """The ids of ``doc_ids`` whose stored text is ``same_as`` (both folded through the genuineness
+    marker normaliser: case, accents, spacing and punctuation ignored), or holds any of ``markers``
+    as whole words. IDS ONLY: the stored text is compared here, in memory, and never returned,
+    logged or printed. A blank ``same_as`` matches nothing. (OCR-15 part A 1.2.0: a parent card's
+    corroborating document must not be the card's own page; the rule is
+    ``vision.parent_ic_checks.text_like``.)"""
+    from .vision.parent_ic_checks import text_like
+    return {doc_id for doc_id, text in _kept_rows(doc_ids).values_list('document_id', 'text')
+            if text_like(text or '', same_as=same_as or '', markers=markers)}
 
 
 @contextmanager

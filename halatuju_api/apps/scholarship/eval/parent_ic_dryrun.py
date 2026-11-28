@@ -10,15 +10,18 @@ WHAT IT RUNS (production code, never a copy of the rules)
   / ``_extract_name``; the layout read needs word boxes, which are not cached, and only ever adds
   name parts), then ``parent_ic_checks.number_failure`` against the student's number. The student's
   number is the stored read of that application's own card (``snapshots/ic__<app>__*.json``).
-  Rules 1.1.0: then ``parent_ic_checks.corroboration_failure`` with the numbers the same
+  Rules 1.2.0: then ``parent_ic_checks.corroboration_failure`` with the numbers the same
   application's birth certificate and income proofs carry (``_score_corroboration``: a lower and an
-  upper bound, as the corpus holds no member tag).
+  upper bound, as the corpus holds no member tag), each source first kept only when it is genuine
+  and its cached text is not the card's own (``_usable``).
 
 WHAT IT CANNOT REPLAY
   * the name check: it needs the parent's reference names (the family roster and the parent's own
     income proof), which the corpus does not hold. So the name is reported as information only
     (the free name against the stored one), never as accepted.
   * the member sex check: the corpus does not hold the card's member tag.
+  * the 1.2.0 same-file guard: the corpus holds no size or content type, so the corroboration
+    UPPER bound still counts a same-image re-upload the text guard cannot tell apart.
   Both checks can only refuse more, so the accepted count here is an UPPER bound.
 
 WHAT IT COMPARES WITH
@@ -68,21 +71,38 @@ def _snapshot_fields(path):
     return f if isinstance(f, dict) else {}
 
 
+def _source(path, doc_type, number):
+    """One other document, IN MEMORY only: its number, whether its stored Layer-1 verdict is exactly
+    'genuine' (the production ``stored_status`` / ``canonical_status``; none yet = not), and its
+    cached text (the sibling ``.ocr.txt``; '' when none) for the 1.2.0 text guard."""
+    from apps.scholarship.genuineness.bands import canonical_status, stored_status
+    snap = _load_snapshot(path)
+    vf = snap.get('vision_fields') if isinstance(snap, dict) else None
+    text = ''
+    try:
+        with open(path[:-len('.json')] + '.ocr.txt', encoding='utf-8') as fh:
+            text = fh.read()
+    except OSError:
+        pass
+    return {'nric': number or '', 'text': text, 'type': doc_type,
+            'genuine': canonical_status(stored_status(vf), doc_type) == 'genuine'}
+
+
 def _other_documents(snap_dir, app):
-    """1.1.0: the numbers the application's OTHER cached documents carry. The corpus holds no member
-    tag, so the birth certificate's father and mother numbers are kept apart and the income proofs
-    (salary slip, EPF, STR) are pooled (their member is unknown)."""
+    """The application's OTHER cached documents (``_source``). The corpus holds no member tag, so
+    the birth certificate's father and mother numbers are kept apart and the income proofs (salary
+    slip, EPF, STR) are pooled (their member is unknown)."""
     bc = {'father': [], 'mother': []}
     proofs = []
     if not app:
         return bc, proofs
     for p in sorted(glob.glob(os.path.join(snap_dir, f'birth_certificate__{app}__*.json'))):
         f = _snapshot_fields(p)
-        bc['father'].append(f.get('bc_father_nric') or '')
-        bc['mother'].append(f.get('bc_mother_nric') or '')
+        bc['father'].append(_source(p, 'birth_certificate', f.get('bc_father_nric')))
+        bc['mother'].append(_source(p, 'birth_certificate', f.get('bc_mother_nric')))
     for dt, key in (('salary_slip', 'nric'), ('epf', 'nric'), ('str', 'recipient_nric')):
         for p in sorted(glob.glob(os.path.join(snap_dir, f'{dt}__{app}__*.json'))):
-            proofs.append(_snapshot_fields(p).get(key) or '')
+            proofs.append(_source(p, dt, _snapshot_fields(p).get(key)))
     return bc, proofs
 
 
@@ -144,18 +164,37 @@ def score_parent_reads(recs, today):
     return {'counts': dict(c), 'to_ai_by_check': dict(failures)}
 
 
+def _usable(c, source, card_text):
+    """1.2.0 guards the corpus allows: GENUINE only (none yet = not), and not the card's own text
+    nor a page showing a MyKad face (the production ``text_like``). The same-file guard (size and
+    content type) cannot run: the corpus holds neither."""
+    from apps.scholarship.vision.parent_ic_checks import card_face_markers, text_like
+    if not source.get('genuine'):
+        c['corr_dropped_not_genuine'] += 1
+        return False
+    if text_like(source.get('text') or '', same_as=card_text or '',
+                 markers=card_face_markers(source.get('type') or '')):
+        c['corr_dropped_card_text'] += 1
+        return False
+    return True
+
+
 def _score_corroboration(c, r, nric, ai_number):
-    """1.1.0, through the production ``corroboration_failure``. No member tag in the corpus, so:
+    """1.2.0, through the production ``corroboration_failure``, after ``_usable`` drops a source
+    that is not genuine or reads as the card's own page. No member tag in the corpus, so:
     LOWER bound = the birth certificate's number for the sex the card's last digit gives (odd
     father, even mother) only; UPPER bound = that plus any pooled income proof that carries the
     read's exact number (a proof that differs may be the other parent's, so it is not held against
-    the read here; the production code only ever reads that member's own proofs)."""
+    the read here; the production code only ever reads that member's own proofs). The upper bound
+    also counts a same-image re-upload the text guard cannot see (no size or content type here)."""
     from apps.scholarship.vision.parent_ic_checks import (corroboration_failure, sex_of_number,
                                                          twelve_digits)
     digits = twelve_digits(nric)
-    bc = (r.get('bc') or {}).get('father' if sex_of_number(digits) == 'M' else 'mother') or []
-    same = [p for p in (r.get('proofs') or []) if twelve_digits(p) == digits]
-    for bound, numbers in (('lower', bc), ('upper', list(bc) + same)):
+    side = (r.get('bc') or {}).get('father' if sex_of_number(digits) == 'M' else 'mother') or []
+    bc = [s['nric'] for s in side if _usable(c, s, r['text'])]
+    same = [s['nric'] for s in (r.get('proofs') or [])
+            if twelve_digits(s['nric']) == digits and _usable(c, s, r['text'])]
+    for bound, numbers in (('lower', bc), ('upper', bc + same)):
         why = corroboration_failure(nric, numbers)
         if why:
             c[f'corr_{bound}_{why}'] += 1
@@ -188,7 +227,11 @@ def print_parent_report(s):
     gate = ('NOT MEASURABLE (no accepted card has an AI second reading)' if not compared
             else 'MET' if c.get('wrong_number', 0) == 0 else 'NOT MET')
     print(f'  GATE (zero wrong IC numbers among accepted, against the AI reading): {gate}')
-    print('  1.1.0 corroboration (a separate document carries the same 12 digits; name check still not replayed):')
+    print('  1.2.0 corroboration (a separate, genuine document carries the same 12 digits; name check still not replayed):')
+    print(f"    sources dropped: not genuine (or no verdict yet) {c.get('corr_dropped_not_genuine', 0)},"
+          f" the card's own text or a MyKad face {c.get('corr_dropped_card_text', 0)}")
+    print('    the same-file guard (size and content type) cannot run here, so the UPPER bound still'
+          ' counts a same-image re-upload whose text the text guard cannot tell apart')
     for bound in ('lower', 'upper'):
         print(f"    {bound}: accepted {c.get(f'corr_{bound}_accepted', 0)}"
               f" (right {c.get(f'corr_{bound}_right_number', 0)},"

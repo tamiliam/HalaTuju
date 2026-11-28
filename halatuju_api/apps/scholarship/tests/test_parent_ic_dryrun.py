@@ -48,8 +48,14 @@ class TheScore(SimpleTestCase):
         self.assertEqual(s['to_ai_by_check'], {'same_as_student': 1})
 
 
+def _src(nric, genuine=True, text='SLIP GAJI BULAN OKTOBER\nGAJI POKOK 2000.00\n',
+         doc_type='salary_slip'):
+    return {'nric': nric, 'genuine': genuine, 'text': text, 'type': doc_type}
+
+
 class TheCorroboration(SimpleTestCase):
-    """1.1.0: the dry run replays ``corroboration_failure`` with the corpus's other documents."""
+    """1.2.0: the dry run replays ``corroboration_failure`` with the corpus's other documents, each
+    kept only when genuine and not the card's own page."""
 
     def _score(self, **rec):
         base = {'text': _card(FATHER), 'stored_nric': FATHER, 'second_nric': FATHER,
@@ -57,20 +63,21 @@ class TheCorroboration(SimpleTestCase):
         return dr.score_parent_reads([{**base, **rec}], date(2026, 11, 29))['counts']
 
     def test_a_bc_father_number_corroborates_both_bounds(self):
-        c = self._score(bc={'father': [FATHER], 'mother': []}, proofs=[])
+        c = self._score(bc={'father': [_src(FATHER)], 'mother': []}, proofs=[])
         self.assertEqual((c['corr_lower_accepted'], c['corr_upper_accepted']), (1, 1))
         self.assertEqual(c['corr_lower_right_number'], 1)
 
     def test_the_bc_mother_number_never_counts_for_an_odd_card(self):
-        c = self._score(bc={'father': [], 'mother': [FATHER]}, proofs=[])
+        c = self._score(bc={'father': [], 'mother': [_src(FATHER)]}, proofs=[])
         self.assertEqual(c['corr_lower_no_corroboration'], 1)
 
     def test_a_matching_proof_counts_only_in_the_upper_bound(self):
-        c = self._score(bc={'father': [], 'mother': []}, proofs=['750620085671', '780402145682'])
+        c = self._score(bc={'father': [], 'mother': []},
+                        proofs=[_src('750620085671'), _src('780402145682')])
         self.assertEqual((c['corr_lower_no_corroboration'], c['corr_upper_accepted']), (1, 1))
 
     def test_a_bc_that_disagrees_goes_to_the_ai(self):
-        c = self._score(bc={'father': ['760620-08-5671'], 'mother': []}, proofs=[FATHER])
+        c = self._score(bc={'father': [_src('760620-08-5671')], 'mother': []}, proofs=[_src(FATHER)])
         self.assertEqual((c['corr_lower_corroboration_mismatch'],
                           c['corr_upper_corroboration_mismatch']), (1, 1))
 
@@ -78,21 +85,62 @@ class TheCorroboration(SimpleTestCase):
         c = self._score()
         self.assertEqual(c['corr_upper_no_corroboration'], 1)
 
+    def test_a_source_with_no_genuine_verdict_is_dropped(self):
+        c = self._score(bc={'father': [_src(FATHER, genuine=False)], 'mother': []},
+                        proofs=[_src(FATHER, genuine=False)])
+        self.assertEqual((c['corr_upper_no_corroboration'], c['corr_dropped_not_genuine']), (1, 2))
+
+    def test_the_cards_own_text_filed_as_a_proof_is_dropped(self):
+        c = self._score(bc={'father': [], 'mother': []}, proofs=[_src(FATHER, text=_card(FATHER))])
+        self.assertEqual((c['corr_upper_no_corroboration'], c['corr_dropped_card_text']), (1, 1))
+
+    def test_a_combined_ic_and_payslip_page_is_dropped(self):
+        page = 'WARGANEGARA\n' + _card(FATHER) + 'SLIP GAJI\nGAJI POKOK 2000.00\n'
+        c = self._score(bc={'father': [], 'mother': []}, proofs=[_src(FATHER, text=page)])
+        self.assertEqual((c['corr_upper_no_corroboration'], c['corr_dropped_card_text']), (1, 1))
+
+    def test_a_birth_certificate_printing_warganegara_still_counts(self):
+        page = 'SIJIL KELAHIRAN\nTaraf Kewarganegaraan : WARGANEGARA\n'
+        c = self._score(bc={'father': [_src(FATHER, text=page, doc_type='birth_certificate')],
+                            'mother': []}, proofs=[])
+        self.assertEqual(c['corr_lower_accepted'], 1)
+
+    def test_a_birth_certificate_with_the_card_back_face_is_dropped(self):
+        page = 'WARGANEGARA\nKETUA PENGARAH PENDAFTARAN NEGARA\n'
+        c = self._score(bc={'father': [_src(FATHER, text=page, doc_type='birth_certificate')],
+                            'mother': []}, proofs=[])
+        self.assertEqual(c['corr_dropped_card_text'], 1)
+
+    def test_a_genuine_separate_slip_with_no_text_still_counts(self):
+        c = self._score(bc={'father': [], 'mother': []}, proofs=[_src(FATHER, text='')])
+        self.assertEqual(c['corr_upper_accepted'], 1)
+
 
 class TheRecords(SimpleTestCase):
 
-    def test_records_carry_the_other_documents_numbers(self):
+    def test_records_carry_the_other_documents_numbers_verdicts_and_text(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, 'parent_ic__a7__d70.ocr.txt'), 'w', encoding='utf-8') as fh:
                 fh.write(_card(FATHER))
-            for key, fields in (('birth_certificate__a7__d72', {'bc_father_nric': FATHER,
-                                                                'bc_mother_nric': 'M'}),
-                                ('epf__a7__d73', {'nric': 'E'}), ('str__a8__d74', {'recipient_nric': 'S'})):
+            with open(os.path.join(d, 'epf__a7__d73.ocr.txt'), 'w', encoding='utf-8') as fh:
+                fh.write('PENYATA KWSP')
+            for key, fields, status in (
+                    ('birth_certificate__a7__d72', {'bc_father_nric': FATHER, 'bc_mother_nric': 'M'},
+                     'genuine'),
+                    ('epf__a7__d73', {'nric': 'E'}, None), ('str__a8__d74', {'recipient_nric': 'S'},
+                                                            'genuine')):
+                vf = {'fields': fields}
+                if status:
+                    vf['authenticity'] = {'status': status}
                 with open(os.path.join(d, f'{key}.json'), 'w', encoding='utf-8') as fh:
-                    json.dump({'vision_fields': {'fields': fields}}, fh)
+                    json.dump({'vision_fields': vf}, fh)
             recs = dr.records(d)
-        self.assertEqual(recs[0]['bc'], {'father': [FATHER], 'mother': ['M']})
-        self.assertEqual(recs[0]['proofs'], ['E'])     # another application's STR is not read
+        self.assertEqual([s['nric'] for s in recs[0]['bc']['father']], [FATHER])
+        self.assertEqual([s['nric'] for s in recs[0]['bc']['mother']], ['M'])
+        self.assertTrue(recs[0]['bc']['father'][0]['genuine'])
+        self.assertEqual(recs[0]['bc']['father'][0]['text'], '')
+        self.assertEqual([(s['nric'], s['genuine'], s['text'], s['type']) for s in recs[0]['proofs']],
+                         [('E', False, 'PENYATA KWSP', 'epf')])     # another application's STR is not read
 
     def test_records_pair_the_parent_card_with_the_students_own_card(self):
         with tempfile.TemporaryDirectory() as d:

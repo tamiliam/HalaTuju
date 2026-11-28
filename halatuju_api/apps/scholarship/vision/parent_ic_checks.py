@@ -32,7 +32,11 @@ The checks, in order (the first failure is the answer, a short code, never perso
   father or mother, the member's own income proof). One misread birth-year digit passes every check
   above (one live card did); it cannot also match a second document. No such number = the check
   cannot run; any such number that differs (even one of two) = they disagree. Both go to the AI.
-  Never the same card's text, never a number the applicant or a reviewer typed, never a near match.
+  Never a number the applicant or a reviewer typed, never a near match. 1.2.0 (part A review): a
+  source counts only when it is a SEPARATE, GENUINE document: its stored Layer-1 verdict is exactly
+  'genuine' (none yet = not), it is not the card's own file (same size and content type, or an
+  unknown size), and its kept OCR text is neither the card's own text nor a page showing a MyKad
+  face (``card_face_markers``: the same photo, or a combined IC + payslip scan, filed as a proof).
 
 Pure: no database, no network, never raises (a fault reads as a failed check)."""
 
@@ -44,7 +48,25 @@ from .names import _canonical_nric, canonical_name_tokens, name_match
 
 #: Recorded with each parent card's outcome (``vision_fields['parent_ic_rules']``) so a decision
 #: can always be traced to the rules that made it. Bump on any change to the checks below.
-PARENT_IC_RULES_VERSION = '1.1.0'
+PARENT_IC_RULES_VERSION = '1.2.0'
+
+#: 1.2.0: words printed on a MyKad's own face (the same list the salary slip, water and electricity
+#: scorers reject a card photo by; 'KAD PENGENALAN' and 'MYKAD' are left out because a real payslip,
+#: EPF statement or STR page prints them as a label). A corroborating document whose kept text holds
+#: any of them, as whole words, may be the card's own photo and is not counted.
+CARD_FACE_MARKERS = ('WARGANEGARA', 'PENGARAH PENDAFTARAN', 'PENDAFTARAN NEGARA')
+
+#: A birth certificate and an STR print 'WARGANEGARA' themselves (a parent's citizenship; local
+#: corpus 43 of 44 birth certificates, 14 of 49 STRs) and a birth certificate also 'PENDAFTARAN
+#: NEGARA', so on those two only the card's back-face words, which neither prints, mark a MyKad.
+#: Their own Layer-1 verdict (``not_birth_certificate`` / ``not_str``) already drops a card photo.
+_FACE_MARKERS_BY_TYPE = {'birth_certificate': ('PENGARAH PENDAFTARAN',),
+                         'str': ('PENGARAH PENDAFTARAN',)}
+
+
+def card_face_markers(doc_type: str) -> tuple:
+    """The MyKad face words that drop a corroborating document of ``doc_type`` (1.2.0)."""
+    return _FACE_MARKERS_BY_TYPE.get(doc_type or '', CARD_FACE_MARKERS)
 
 #: The gap, in whole years, between the holder's and the student's birth dates that a parent's
 #: card may show. Outside it the card goes to the AI.
@@ -60,6 +82,20 @@ VALID_PLACE_CODES = frozenset(
 _MALE_MARKERS = re.compile(r'\b(a\s*/\s*l|s\s*/\s*o|bin)\b', re.IGNORECASE)
 _FEMALE_MARKERS = re.compile(r'\b(a\s*/\s*p|d\s*/\s*o|binti)\b', re.IGNORECASE)
 _MEMBER_SEX = {'father': 'M', 'brother': 'M', 'mother': 'F', 'sister': 'F'}
+
+
+def text_like(text: str, *, same_as: str = '', markers=()) -> bool:
+    """1.2.0: ``text`` is ``same_as`` (both folded through the genuineness marker normaliser: case,
+    accents, spacing and punctuation ignored), or holds any of ``markers`` as whole words. A blank
+    ``same_as`` matches nothing. The one rule behind the kept-text reader's id filter and the dry
+    run's replay of it; it returns a yes or no, never the text."""
+    from ..genuineness.results_doc import _norm_fold_upper_alnum
+    folded = _norm_fold_upper_alnum(text or '')
+    card = _norm_fold_upper_alnum(same_as or '')
+    if card and folded == card:
+        return True
+    padded = f' {folded} '
+    return any(w and f' {w} ' in padded for w in (_norm_fold_upper_alnum(m) for m in markers))
 
 
 def twelve_digits(nric: str) -> str:
@@ -197,8 +233,8 @@ def corroboration_failure(nric: str, corroborating_numbers) -> str:
 def parent_ic_failure(nric: str, name: str, text, *, student_nric: str, member: str,
                       reference_names, corroborating_numbers, today: date) -> str:
     """The first failed check's code, or '' when the free read of a parent's card may stand.
-    ``corroborating_numbers``: the numbers that member's OTHER documents carry
-    (``income_engine.parent_ic_corroboration``); required, so no caller can forget it.
+    ``corroborating_numbers``: the numbers that member's OTHER, separate, genuine documents carry
+    (``vision.ic._corroborating_sources``); required, so no caller can forget it.
     Never raises: an unexpected fault reads as ``error`` (a failure, so the AI is asked)."""
     try:
         return (number_failure(nric, text, student_nric=student_nric, member=member, name=name,

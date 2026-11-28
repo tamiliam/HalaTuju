@@ -27,11 +27,17 @@ def _app(**kw):
                             student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'), **kw)
 
 
-def _doc(app, doc_type, member, fields=None):
+def _doc(app, doc_type, member, fields=None, *, status='genuine', size=None):
+    """A document with its own path and its own size (1.2.0: a source with the card's size, or no
+    size, is the card's own file). A source is Layer-1 ``genuine`` unless ``status`` says otherwise
+    (None: no verdict stored); the card itself carries no verdict."""
+    n = ApplicantDocument.objects.count()
+    vf = {'fields': fields} if fields is not None else {}
+    if status is not None and doc_type != 'parent_ic':
+        vf['authenticity'] = {'status': status}
     return create_document(application=app, doc_type=doc_type, household_member=member,
-                           storage_path=f'test/{doc_type}/{ApplicantDocument.objects.count()}',
-                           content_type='image/jpeg',
-                           vision_fields={'fields': fields} if fields is not None else {})
+                           storage_path=f'test/{doc_type}/{n}', content_type='image/jpeg',
+                           size=size if size is not None else 100_000 + n, vision_fields=vf)
 
 
 def _bc(app, father=FATHER_NRIC, mother=MOTHER_NRIC):
@@ -74,8 +80,10 @@ class AParentsCardThatPassesStandsFree(TestCase):
         g.assert_not_called()
         self.assertEqual(doc.vision_nric, FATHER_NRIC)
         self.assertEqual(doc.vision_fields['capture'], 'deterministic')
+        bc = ApplicantDocument.objects.get(application=doc.application, doc_type='birth_certificate')
         self.assertEqual(doc.vision_fields['parent_ic_rules'],
-                         {'version': PARENT_IC_RULES_VERSION, 'failed': ''})
+                         {'version': PARENT_IC_RULES_VERSION, 'failed': '',
+                          'sources': [{'id': bc.pk, 'type': 'birth_certificate'}]})
 
     def test_a_clean_mothers_card_never_asks_the_ai(self):
         doc, g = _read(_doc(_with_bc(), 'parent_ic', 'mother'), nric=MOTHER_NRIC,
@@ -181,9 +189,161 @@ class TheSeparateDocuments(TestCase):
     def test_a_fault_reads_as_no_corroboration(self):
         app = _with_bc()
         card = _doc(app, 'parent_ic', 'father')
-        with patch('apps.scholarship.income_engine.identity_checks.live_docs',
+        with patch('apps.scholarship.income_engine.parent_ic_sources.live_docs',
                    side_effect=RuntimeError('boom')):
             self.assertEqual(self._numbers(card), [])
+
+    def test_on_the_salary_route_an_untagged_proof_counts_for_nobody(self):
+        """Should-fix: the untagged member is read on the STR route only (route == 'str')."""
+        app = _app()
+        _doc(app, 'salary_slip', '', {'nric': FATHER_NRIC})
+        self.assertEqual(self._numbers(_doc(app, 'parent_ic', 'father')), [])
+
+    def test_on_an_unset_route_an_untagged_proof_counts_for_nobody(self):
+        app = make_application('profile_complete', income_route='', income_earner='father',
+                               student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'),
+                               father_name='Kumar A/L Raju', other_family_members=[])
+        _doc(app, 'salary_slip', '', {'nric': FATHER_NRIC})
+        self.assertEqual(self._numbers(_doc(app, 'parent_ic', 'father')), [])
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=True)
+class OnlyASeparateGenuineDocumentCounts(TestCase):
+    """1.2.0 (part A review BLOCKER): every upload key carries the doc type and a fresh random id, so
+    the same photo filed as a proof never shares the card's storage path. A source counts only when
+    it is genuine, is not the card's own file (size + content type) and its kept text is not the
+    card's own page. Each case below must go to the AI."""
+
+    CARD_TEXT = f'MYKAD\nWARGANEGARA\n{FATHER_NRIC}\nKUMAR A/L RAJU\nLELAKI\n'
+    SLIP_TEXT = 'SLIP GAJI NOVEMBER\nGAJI POKOK 2,100.00\nKWSP 231.00\nNO K/P 700101-14-5677\n'
+
+    def _keep(self, doc, text):
+        from apps.scholarship import ocr_keep
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(ocr_keep.keep(doc, text, source='vision_ocr', reader='test'))
+
+    def _judged(self, app, card, text=None):
+        with self.captureOnCommitCallbacks(execute=True):
+            doc, g = _read(card, nric=FATHER_NRIC, name='KUMAR A/L RAJU', text=text or self.CARD_TEXT)
+        return doc.vision_fields['parent_ic_rules']['failed'], g.call_count
+
+    def _same_photo_filed_as(self, doc_type, field):
+        app = make_application('profile_complete', income_route='str' if doc_type == 'str' else 'salary',
+                               income_earner='father', income_working_members=['father'],
+                               student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'),
+                               father_name='Kumar A/L Raju', other_family_members=[])
+        card = _doc(app, 'parent_ic', 'father', size=123_456)
+        member = '' if doc_type == 'str' else 'father'
+        proof = _doc(app, doc_type, member, {field: FATHER_NRIC}, size=123_456)
+        return app, card, proof
+
+    def test_the_same_photo_filed_as_a_salary_slip_goes_to_the_ai(self):
+        app, card, _ = self._same_photo_filed_as('salary_slip', 'nric')
+        self.assertEqual(self._judged(app, card), ('no_corroboration', 1))
+
+    def test_the_same_photo_filed_as_epf_goes_to_the_ai(self):
+        app, card, _ = self._same_photo_filed_as('epf', 'nric')
+        self.assertEqual(self._judged(app, card), ('no_corroboration', 1))
+
+    def test_the_same_photo_filed_as_str_goes_to_the_ai(self):
+        app, card, _ = self._same_photo_filed_as('str', 'recipient_nric')
+        self.assertEqual(self._judged(app, card), ('no_corroboration', 1))
+
+    def test_the_same_photo_resaved_at_another_size_is_caught_by_its_kept_text(self):
+        """Size differs (a re-save), but the slip slot's kept text is the card's face."""
+        for doc_type, field, text in (('salary_slip', 'nric', self.CARD_TEXT),
+                                      ('epf', 'nric', 'WARGANEGARA ' + FATHER_NRIC),
+                                      ('str', 'recipient_nric', 'KUMAR A/L RAJU ' + FATHER_NRIC)):
+            with self.subTest(doc_type=doc_type):
+                app, card, proof = self._same_photo_filed_as(doc_type, field)
+                proof.size = 99_999
+                proof.save(update_fields=['size'])
+                self._keep(proof, text)
+                card_text = text if doc_type == 'str' else None   # the STR case: the card's own text
+                self.assertEqual(self._judged(app, card, card_text), ('no_corroboration', 1))
+
+    def test_a_slip_flagged_not_genuine_goes_to_the_ai(self):
+        for status in ('suspect', 'not_salary_slip', 'low_confidence'):
+            with self.subTest(status=status):
+                app = _app()
+                _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, status=status)
+                self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')),
+                                 ('no_corroboration', 1))
+
+    def test_a_proof_with_no_verdict_yet_goes_to_the_ai(self):
+        for status in (None, 'unchecked'):
+            with self.subTest(status=status):
+                app = _app()
+                _doc(app, 'epf', 'father', {'nric': FATHER_NRIC}, status=status)
+                self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')),
+                                 ('no_corroboration', 1))
+
+    def test_a_bc_with_no_verdict_yet_goes_to_the_ai(self):
+        app = _app()
+        bc = _bc(app)
+        bc.vision_fields.pop('authenticity')
+        bc.save(update_fields=['vision_fields'])
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
+
+    def test_a_proof_of_unknown_size_goes_to_the_ai(self):
+        app = _app()
+        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, size=0)
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
+
+    def test_a_combined_ic_and_payslip_page_goes_to_the_ai(self):
+        """One scan of the card beside the payslip, filed in both slots at different sizes: the
+        slip reads genuine on its wage labels, but its kept text shows the card's face."""
+        app = _app()
+        combined = self.CARD_TEXT + self.SLIP_TEXT
+        slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        self._keep(slip, combined)
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father'), combined),
+                         ('no_corroboration', 1))
+
+    def test_a_genuine_separate_slip_still_corroborates(self):
+        app = _app()
+        slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        self._keep(slip, self.SLIP_TEXT)
+        card = _doc(app, 'parent_ic', 'father')
+        self.assertEqual(self._judged(app, card), ('', 0))
+        card.refresh_from_db()
+        self.assertEqual(card.vision_fields['parent_ic_rules']['sources'],
+                         [{'id': slip.pk, 'type': 'salary_slip'}])
+
+    def test_a_genuine_slip_with_no_kept_text_still_corroborates(self):
+        app = _app()
+        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('', 0))
+
+    def test_a_dropped_source_leaves_the_others_to_decide(self):
+        """A same-photo slip is dropped; the genuine BC alone still corroborates."""
+        app = _with_bc()
+        card = _doc(app, 'parent_ic', 'father', size=55_555)
+        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, size=55_555)
+        self.assertEqual(self._judged(app, card), ('', 0))
+        card.refresh_from_db()
+        self.assertEqual([s['type'] for s in card.vision_fields['parent_ic_rules']['sources']],
+                         ['birth_certificate'])
+
+    def test_a_birth_certificate_printing_the_parents_citizenship_still_corroborates(self):
+        """A real BC prints 'WARGANEGARA' (43 of 44 local ones): only the card's back-face words
+        drop it; with them it goes to the AI."""
+        for text, want in (('SIJIL KELAHIRAN\nTaraf Kewarganegaraan : WARGANEGARA\n', ('', 0)),
+                           ('WARGANEGARA\nKETUA PENGARAH PENDAFTARAN NEGARA\n', ('no_corroboration', 1))):
+            with self.subTest(want=want):
+                app = _app()
+                self._keep(_bc(app), text)
+                self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), want)
+
+    def test_no_number_is_recorded_with_the_sources(self):
+        app = _app()
+        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        card = _doc(app, 'parent_ic', 'father')
+        self._judged(app, card)
+        card.refresh_from_db()
+        stored = str(card.vision_fields['parent_ic_rules'])
+        self.assertNotIn('700101', stored)
+        self.assertNotIn('KUMAR', stored)
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=True)

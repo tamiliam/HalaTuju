@@ -223,6 +223,22 @@ class TheNumberMustBeCorroborated(SimpleTestCase):
     def test_no_read_number_cannot_be_corroborated(self):
         self.assertEqual(pc.corroboration_failure('', [FATHER]), 'no_corroboration')
 
+    def test_the_card_face_markers_are_the_payslip_scorers_own(self):
+        """1.2.0: the words that mark a MyKad photo filed as a proof are the ones the salary slip
+        scorer already rejects a card photo by (never 'KAD PENGENALAN' or 'MYKAD': payslip labels)."""
+        from apps.scholarship.genuineness import salary_doc
+        self.assertEqual(list(pc.CARD_FACE_MARKERS), list(salary_doc._MYKAD))
+        self.assertEqual(pc.PARENT_IC_RULES_VERSION, '1.2.0')
+
+    def test_text_like_the_same_page_or_a_card_face(self):
+        """1.2.0: folded equality with the card's text, or a face word as a whole word only."""
+        m = pc.CARD_FACE_MARKERS
+        self.assertTrue(pc.text_like('Kad  pengenalan, 750620', same_as='KAD PENGENALAN 750620'))
+        self.assertTrue(pc.text_like('SLIP GAJI\nWarganegara\n', markers=m))
+        self.assertFalse(pc.text_like('KEWARGANEGARAAN MALAYSIA', markers=m))
+        self.assertFalse(pc.text_like('', same_as=''))
+        self.assertFalse(pc.text_like('SLIP GAJI', same_as='', markers=()))
+
     def test_the_corroboration_is_required_by_every_caller(self):
         with self.assertRaises(TypeError):
             pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,

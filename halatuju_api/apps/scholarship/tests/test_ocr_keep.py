@@ -276,6 +276,10 @@ class TestPrivate(_Base):
         'scholarship/management/commands/capture_parent_ic_text.py': {'ids_with_kept_text'},
         # OCR-16: the paid eval scores slips on their text and finds sample words (ids printed only).
         'scholarship/management/commands/eval_genuineness_38.py': {'kept_texts', 'ids_with_kept_text_containing'},
+        # OCR-15 part A 1.2.0: the parent IC read drops a corroborating document whose kept text is the card's
+        # own page or shows a MyKad face. IDS ONLY: the text is compared inside ocr_keep and never returned.
+        # The one live-path reader (lead's brief, 29 Nov; flagged for the owner's yes).
+        'scholarship/vision/ic.py': {'ids_with_kept_text_like'},
     }
     #: (c) ``writes_refused`` is process-wide (module + class state): one-off command processes only.
     WRITE_GUARD = {'scholarship/management/commands/eval_genuineness_38.py'}
@@ -448,12 +452,31 @@ class TestTheReadPath(_Base):
                 ocr_keep.ids_with_kept_text(bad)
             with self.subTest(bad=bad), self.assertRaises(TypeError):
                 ocr_keep.ids_with_kept_text_containing(('made',), bad)
+            with self.subTest(bad=bad), self.assertRaises(TypeError):
+                ocr_keep.ids_with_kept_text_like(bad, same_as='MADE UP A')
+
+    def test_ids_with_kept_text_like_the_same_page_or_a_marker(self):
+        """OCR-15 1.2.0: ids only. The same page folds case, spacing and punctuation; a marker must be
+        whole words (KEWARGANEGARAAN is not WARGANEGARA); a blank page and no markers match nothing."""
+        same = self._store('Made  up\nCARD, face')
+        marked = self._store('SLIP GAJI\nWARGANEGARA MADE UP')
+        inside = self._store('KEWARGANEGARAAN MADE UP')
+        other = self._store('SLIP GAJI MADE UP')
+        ids = [same.pk, marked.pk, inside.pk, other.pk, self.doc().pk]
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD FACE',
+                                                          markers=('WARGANEGARA',)), {same.pk, marked.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD FACE'), {same.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, markers=('Warganegara',)), {marked.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='  '), set())
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([other.pk], same_as='MADE UP CARD FACE',
+                                                          markers=('WARGANEGARA',)), set())
 
     def test_the_reads_never_log_the_text(self):
         a = self._store('MADE UP SECRET')
         with self.assertNoLogs('apps.scholarship.ocr_keep'):
             ocr_keep.kept_texts([a.pk])
             ocr_keep.ids_with_kept_text_containing(('secret',), [a.pk])
+            ocr_keep.ids_with_kept_text_like([a.pk], same_as='MADE UP SECRET', markers=('SECRET',))
 
 
 class TestWritesRefused(_Base):

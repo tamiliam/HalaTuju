@@ -232,53 +232,8 @@ def parent_ic_reference(doc):
         return SimpleNamespace(nric='', names=[])
 
 
-def parent_ic_corroboration(doc) -> list:
-    """OCR-15 part A, 1.1.0 (29 Nov census gate): the IC numbers that SEPARATE documents of the
-    card's own member carry, each read separately from its own image, for
-    ``parent_ic_checks.corroboration_failure``. Raw strings (the caller keeps only full 12 digits).
-
-    * the student's birth certificate, for a father or mother only (``_bc_parent_identity``: its
-      child is the student by name and Layer 1 has not flagged it);
-    * that member's own live salary slips and EPF statements (salary route: tagged with the member;
-      STR route: also an untagged one, but only when the member IS the named earner, never on a
-      blank wizard, so an untagged document is never counted for a member it may not belong to);
-    * on the STR route, the STR's recipient number, for the named earner only (the STR is theirs).
-
-    Never: the card itself or its own text, a document with the card's own stored image, the
-    roster or profile (typed by the applicant), or anything a reviewer typed (the readers write
-    ``vision_fields['fields']``; nothing else does). The member is the card's tag, else the named
-    earner (as ``parent_ic_reference`` reads it). Never raises: a fault returns [] (no
-    corroboration, so the card goes to the AI)."""
-    try:
-        app = doc.application
-        route = (getattr(app, 'income_route', '') or '').strip()
-        earner = (getattr(app, 'income_earner', '') or '').strip()
-        member = (getattr(doc, 'household_member', '') or '').strip() or earner
-        if not member:
-            return []
-        own_path = getattr(doc, 'storage_path', '') or None
-
-        def separate(d):
-            return (d is not None and d.pk != getattr(doc, 'pk', None)
-                    and (own_path is None or (getattr(d, 'storage_path', '') or '') != own_path))
-        out = []
-        if member in ('father', 'mother'):
-            bc = _bc_doc(app)
-            if separate(bc):
-                out.append(_bc_parent_identity(app, member)[1])
-        members = [member] + ([''] if route != 'salary' and earner and member == earner else [])
-        for proof in live_docs(app, doc_types=('salary_slip', 'epf'), members=members):
-            if separate(proof):
-                out.append(_doc_fields(proof).get('nric', '') or '')
-        if route == 'str' and earner and member == earner:
-            s = latest_doc(app, 'str')
-            if separate(s):
-                out.append(_doc_fields(s).get('recipient_nric', '') or '')
-        return [n for n in out if (n or '').strip()]
-    except Exception:   # no corroboration is never a pass: the card goes to the AI
-        logging.getLogger('apps.scholarship.income_engine').warning(
-            'parent_ic_corroboration failed; none')
-        return []
+# OCR-15 part A: ``parent_ic_corroboration`` / ``parent_ic_sources`` moved to
+# ``parent_ic_sources.py`` at 1.2.0 (this file was near the 600-line cap).
 
 
 def _cluster_docs(application, member, doc_type):
