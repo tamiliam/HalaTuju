@@ -26,8 +26,6 @@ installCockpitConsoleGuard()
 
 const loaded = async () => {
   const student = await screen.findByText('Test Student 07')
-  // The org-reject panel is its own chunk (chip S3 bundle trim): let it arrive before the test looks.
-  await act(async () => { await import('./view/OrgRejectPanel') })
   await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
   return student
 }
@@ -461,8 +459,7 @@ describe('nothing on the case page carries to the next case (#75 re-check 4, TD-
     expect(screen.getByText('admin.scholarship.orgReject.confirmTitle')).toBeTruthy()
     await toCase8(view, 'shortlisted')
     expect(screen.queryByText('admin.scholarship.orgReject.confirmTitle')).toBeNull()
-    // The case reload remounts the lazy panel: wait for its chunk again.
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.scholarship.orgReject.start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.scholarship.orgReject.start' }))
     expect((screen.getByLabelText('admin.scholarship.orgReject.whyLabel') as HTMLTextAreaElement).value).toBe('')
     expect(view.api.orgRejectApplication).not.toHaveBeenCalled()
   })

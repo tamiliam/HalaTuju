@@ -58,7 +58,7 @@ import { RateAndEstimate } from './view/RateAndEstimate'
 import { BlockersPanel } from './view/BlockersPanel'
 import { LazyQcPanel, qcShows } from './view/LazyQcPanel'   // chip S3 bundle trim
 import { ReverifyIcCard } from './view/ReverifyIcCard'   // TD-378
-import { LazyOrgRejectPanel, orgRejectShows } from './view/LazyOrgRejectPanel'   // chip S3 bundle trim
+import { OrgRejectPanel } from './view/OrgRejectPanel'
 import { AssignAndWitness } from './view/AssignAndWitness'
 import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreInterview'   // request #75
 import { ReviewerNotesCard } from './view/ReviewerNotesCard'
@@ -428,14 +428,12 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
       {/* Owner 2026-11-23: a reject before interview shows its record FIRST, the "Rejection
           reason" below it, and nothing else (`cockpitStages.isRejectedBeforeReview`). */}
       {app.status === 'rejected' && app.rejection_category === PRE_INTERVIEW_CATEGORY && <LazyPreInterviewRecord app={app} t={t} />}
-      {orgRejectShows(app, role) && (
-        <LazyOrgRejectPanel
-          app={app} t={t} busy={busy} role={role}
-          rejectStep={rejectStep} setRejectStep={setRejectStep}
-          rejectComments={rejectComments} setRejectComments={setRejectComments}
-          rejectErr={rejectErr} closeReject={closeReject} doOrgReject={doOrgReject}
-        />
-      )}
+      <OrgRejectPanel
+        app={app} t={t} busy={busy} role={role}
+        rejectStep={rejectStep} setRejectStep={setRejectStep}
+        rejectComments={rejectComments} setRejectComments={setRejectComments}
+        rejectErr={rejectErr} closeReject={closeReject} doOrgReject={doOrgReject}
+      />
       {preInterviewErr && !app.pre_interview && (
         <p className="text-sm text-critical-600" role="alert" data-testid="pre-interview-refused"
           tabIndex={-1} ref={focusOnArrival}>{preInterviewErr}</p>
