@@ -10134,3 +10134,7 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (case 1048, review round 1, nit 8).** `test_warning_topics` (the guard that only the reader, the display filter and the serializer that drops the key may name `warning_topics`) walks `halatuju_api` only. Since round 1 no serializer serves the key, so the web app cannot receive it today; but a later serializer change plus a web read would not be caught here. **Fix:** a web-side check (a jest or grep gate over `halatuju-web/src`) that no file names `warning_topics`, or one cross-repo guard run by `npm run gates`. *(A-S)*
 
+
+### [TD-799] An outgoing person transfer would read as money in - low
+
+**Raised 2026-11-28 (spending code fix).** The spending import now reads direction from the DuitNow type alone (docs/decisions.md 2026-11-28), because Vircle swapped its TX Type words around 16 Nov 2026. Every person-type row seen so far is money IN. If a student ever pays a person and Vircle exports it under one of the three person types, the rule files it as RECEIVED, and it drops out of the spend total. A new code would be flagged as an unknown type, not guessed. **Fix:** when the first outgoing person transfer is seen, find the column that tells it apart (amount sign, Entry Type, or a new code) and add it to `spending_types`, with a test. *(A-S)*

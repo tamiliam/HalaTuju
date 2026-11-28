@@ -60,7 +60,8 @@ import statistics
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from .spending_import import DUITNOW_P2P, TX_SPEND, norm_text
+from .spending_import import TX_SPEND, norm_text
+from .spending_types import is_merchant_duitnow_type, is_person_duitnow_type
 
 logger = logging.getLogger(__name__)
 
@@ -527,8 +528,10 @@ def sort_transactions(*, apply=False, resort=False, use_ai=True,
     report.owner_rows_untouched = BursarySpendTxn.objects.filter(decided_by=BY_OWNER).count()
 
     # ⚠ Rung 1 is per ROW, so a person-transfer row never contributes its merchant to rung 4 — we
-    # must not pay to ask the model about somebody's name.
-    merchants = sorted({r.merchant for r in rows if r.duitnow_type != DUITNOW_P2P and r.merchant})
+    # must not pay to ask the model about somebody's name. ⚠ TD-799: an ALLOWLIST of the merchant
+    # QR types, so a person type we have not met yet (or a blank one) is never sent either.
+    merchants = sorted({r.merchant for r in rows
+                        if is_merchant_duitnow_type(r.duitnow_type) and r.merchant})
     report.merchants_reasked = len(stale.intersection(merchants))
     verdicts = merchant_verdicts(merchants, stats, stored, use_ai=use_ai, report=report)
     row_verdicts = {**{m: v for m, v in kept.items() if m in merchants}, **verdicts}
@@ -536,8 +539,10 @@ def sort_transactions(*, apply=False, resort=False, use_ai=True,
     changed = []
     for row in rows:
         report.rows_considered += 1
-        if row.duitnow_type == DUITNOW_P2P:
+        if is_person_duitnow_type(row.duitnow_type):
             category, decided_by = 'transfer', BY_DUITNOW
+        elif not is_merchant_duitnow_type(row.duitnow_type):
+            category, decided_by = 'unsorted', ''            # unknown type: never guessed
         else:
             verdict = row_verdicts.get(row.merchant)
             if verdict and verdict[1] == BY_INFERENCE:

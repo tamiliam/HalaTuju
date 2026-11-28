@@ -207,11 +207,14 @@ class TestRowFacts(TestCase):
         self.assertFalse(rows[0].is_person_transfer)   # a person's NAME, but a shop
         self.assertTrue(rows[1].is_person_transfer)    # a shop's name, but a person
 
-    def test_a_spend_is_read_from_tx_type_not_entry_type(self):
-        """⚠ Entry Type reads CREDIT on a spend — it is the counterparty's view."""
-        rows, _ = si.rows_from_values(
-            HEADER_C, [row_c('t1', '8000400170001', tx='Spend', entry='CREDIT')], 'f.xlsx')
+    def test_a_spend_is_read_from_duitnow_type_not_tx_type_or_entry_type(self):
+        """⚠ TD-799: both words drift. A merchant QR row is a spend whatever they say."""
+        rows, _ = si.rows_from_values(HEADER_C, [
+            row_c('t1', '8000400170001', tx='Spend', entry='CREDIT'),
+            row_c('t2', '8000400170001', tx='Received', entry='DEBIT'),
+        ], 'f.xlsx')
         self.assertTrue(rows[0].is_spend)
+        self.assertTrue(rows[1].is_spend)
 
     def test_merchant_and_wallet_are_normalised(self):
         rows, _ = si.rows_from_values(
@@ -316,7 +319,7 @@ class TestIngest(TestCase):
         answer a question we were handed the data for."""
         report = self._ingest([
             row_c('t1', self.wallet, amount=5, tx='Spend'),
-            row_c('t2', self.wallet, amount=7, tx='Received', entry='DEBIT'),
+            row_c('t2', self.wallet, amount=7, tx='Received', entry='DEBIT', duitnow=si.DUITNOW_P2P),
         ], apply=True)
         self.assertEqual(BursarySpendTxn.objects.count(), 2)
         self.assertEqual(report.spend_rows, 1)

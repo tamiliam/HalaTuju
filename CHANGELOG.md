@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: spending import reads direction from the DuitNow type (TD-799, 2026-11-28)
+
+Branch spending-fix, not pushed. Services: api. No migration. Vircle's export swapped its TX Type words around 16 Nov 2026 (a shop payment reads "Received" + DEBIT, money from a person reads "Spend" + CREDIT); a one-off data fix already ran live, and this stops the daily `spending-ingest` cron filing new rows wrongly.
+- **Direction (new `spending_types.py`):** a merchant QR type (static or dynamic) is SPEND; a person type (static or dynamic customer QR P2P, or P2P by account) is RECEIVED and a person transfer. The stored `tx_type` is this derived value, so every reader that filters `tx_type='SPEND'` stays right for old and new files, and an old and a new copy of one transaction are an identical repeat, not a conflict. The raw word is kept on the parsed row (`tx_label`) only to count disagreements (information, not a finding).
+- **Unknown or blank DuitNow type:** never guessed. The row is skipped and named (file, row, the code if it looks like a code, else a placeholder) under `unknown_types`, which sets `needs_attention`, so the existing alert email fires. After adding the code to `spending_types`, `--reread` loads the skipped rows.
+- **Sorter:** only merchant QR types can send a merchant name to the model (an allowlist); all three person types are `transfer` by DuitNow; an unknown type stays unsorted and is never sent.
+- **Drive reader:** `read_spending_report` pages 5,000 rows at a time until a short page; any failed page, or a sheet still full after 20 pages (100,000 rows), is a failed read (TD-242 finding), never a cut.
+- **Missing-from-newer alert (new `spending_coverage.py`):** a held row whose date falls inside the range of an export in this run dated strictly later than the row's own file, and whose id is in none of those later exports, is listed under `missing_from_newer` (id, date, wallet, file; no merchant, no amount) and raises the existing alert. Same-dated exports never judge each other.
+- **Report:** a "stored as <DuitNow type>: n" count per type; a conflicting repeat now names the fields that differ instead of printing both copies (which held a merchant and an amount).
+- **Moves:** `IngestReport` moved to `spending_findings.py` (re-exported); `spending_import.py` 760 -> 691 and its `oversize_files` budget lowered 749 -> 691.
+- **Tests:** new `test_spending_direction.py` (old and new label shapes, all three person types, unknown types, the model never sees a person, paging, missing-row edges); two tests in `test_spending_import.py` moved to the new rule.
 ### fix: OCR-16b - the 3.8 eval can run chosen ids, shows the direction of each change and says which gate it did not test (2026-11-28)
 
 Branch ocr-16b-eval, not pushed. Migration: none. Services: none (the eval command only; no live verdict path, prompt, MODEL_VERSION or digest changes).

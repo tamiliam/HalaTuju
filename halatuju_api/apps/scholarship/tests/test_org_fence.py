@@ -830,6 +830,8 @@ class TestOrgFenceStaticGuard(TestCase):
     #: query — including ones in submodules that did not exist when it was written.
     SCANNED = ('views_admin/', 'spend_report.py', 'spend_category.py',
                'spending_import.py', 'spend_summary.py', 'spend_sponsor.py', 'invoicing.py',
+               # TD-799 (2026-11-28): the import's missing-from-newer check, the day it was written.
+               'spending_coverage.py',
                # Programme Overview (2026-09-15) — a pure aggregation module that queries
                # ScholarshipApplication and BursarySpendTxn for an admin surface, so it joined
                # this tuple on the day it was written, per the note above.
@@ -949,6 +951,7 @@ class TestOrgFenceStaticGuard(TestCase):
         the guard is structurally blind to it."""
         candidates = ('views_admin.py', 'views_sponsor.py', 'views_branding.py',
                       'spend_report.py', 'spend_category.py', 'spending_import.py',
+                      'spending_coverage.py',
                       'spend_summary.py', 'spend_sponsor.py', 'invoicing.py', 'invoice_pdf.py',
                       'programme_overview.py', 'merchant_flags.py', 'scholars.py')
         unscanned = []

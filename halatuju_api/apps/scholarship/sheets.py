@@ -361,9 +361,10 @@ def _sheet_values_or_none(spreadsheet_id, cell_range):
 #: Deliberately brand-neutral (no "BrightPath"): a second tenant's export would carry its own name.
 _SPENDING_FILENAME_RE = re.compile(r'^\d{4}-\d{2}-\d{2}\b.*usage report', re.I)
 
-#: Wide enough for any report seen (the busiest week was 377 rows x 11 columns) with headroom.
-#: The API trims trailing empties, so over-asking costs nothing.
-_SPENDING_RANGE = 'A1:Z5000'
+#: ⚠ TD-799: ONE fixed `A1:Z5000` read cut a longer sheet short in silence (a full export is
+#: 5,237 rows). The read now PAGES; a sheet still full at the cap is a FAILED read, never a cut.
+_SPENDING_PAGE_ROWS = 5000
+_SPENDING_MAX_PAGES = 20             # 100,000 rows
 
 
 def spending_reports_in(folder_path):
@@ -426,8 +427,20 @@ def read_spending_report(file_id):
 
     ⚠ TD-242: the two are different findings — Drive LISTED this file, so a failed read is a file
     we know exists and got nothing from (`drive_sources` reports it). Never raises.
+    Pages of `_SPENDING_PAGE_ROWS` until a SHORT page (the API trims trailing empties); any page
+    failing, or the cap reached on a full page, is None — the whole file, or nothing.
     """
-    return _sheet_values_or_none(file_id, _SPENDING_RANGE)
+    values = []
+    for page in range(_SPENDING_MAX_PAGES):
+        top = page * _SPENDING_PAGE_ROWS + 1
+        got = _sheet_values_or_none(file_id, f'A{top}:Z{top + _SPENDING_PAGE_ROWS - 1}')
+        if got is None:
+            return None
+        values += got
+        if len(got) < _SPENDING_PAGE_ROWS:
+            return values
+    logger.warning('Spending: %r is still full after %d pages; refused', file_id, page + 1)
+    return None
 
 
 def _find_file_in_folder(drive, folder_id, name):

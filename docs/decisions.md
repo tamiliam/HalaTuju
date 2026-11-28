@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-11-28 — TD-799: a spending row's direction comes from its DuitNow type alone
+
+Vircle's export swapped the TX Type words around 16 Nov 2026: a payment to a shop arrives as "Received" (Entry Type DEBIT) and money in from a person as "Spend" (CREDIT). Older files carry the old, correct words, and Entry Type has drifted too. The DuitNow type is the one column that has meant the same thing in every export.
+- **The rule (`apps/scholarship/spending_types.py`).** STATIC_MERCHANT_QR_CODE_DUITNOW and DYNAMIC_MERCHANT_QR_CODE_DUITNOW = SPEND. STATIC_CUSTOMER_QR_CODE_DUITNOW_P2P, DYNAMIC_CUSTOMER_QR_CODE_DUITNOW_P2P and P2P_DUITNOW_BY_ACCOUNT = RECEIVED and a person transfer. The stored `tx_type` is the derived value; the TX Type word is read only to count disagreements.
+- **Unknown or blank type: skip and name, never guess.** Same pattern as an unparsed amount or an unknown wallet: the row is not stored, it is listed in the import report (file, row, the code only if it is code-shaped), and the finding sets `needs_attention`, so the existing alert email goes. A new code is added to the rule by hand after someone has looked at it; `--reread` then loads the skipped rows.
+- **The sorter uses an allowlist.** Only the two merchant QR types can send a merchant name to the model. Person types are `transfer`; an unknown type stays unsorted. A person's name never reaches Gemini.
+- **Open (TD-799).** No outgoing person transfer (a student paying a person) has been seen in any export. If one appears with a person type, this rule reads it as RECEIVED. If Vircle adds a code for it, it will arrive as an unknown type and be flagged, not guessed.
+- **Missing-from-newer.** A held row is named when an export in the same run, dated strictly later than the row's own file, covers the row's date (its own min..max, inclusive) and does not carry the row's id. The import never deletes; a person checks with Vircle.
+
 ## 2026-11-26 — TD-771: income passes on EITHER the gift's household line OR its per-person line (owner)
 
 Owner ruling, 26 Nov 2026 (criteria Sprint 3a). A gift's income test passes when the household income is AT MOST the gift's household line, OR (above that) the income per person is UNDER the gift's per-person line. "On the line" passes the household line but NOT the per-person line. The officer's income band says "over" only when BOTH fail. Each gift's lines come from its own rule (the stored criteria tree, else its columns), never a universal number. The shortlist gate already worked this way and is unchanged; the officer band (`income_engine/amounts.income_headroom`, read by `verdict_income_salary`) was aligned to it. Example: intake 1, 5 people on RM7,920 (RM1,584 each, above RM5,860) is now "over" for the officer, as the gate already refused it. Officer verdict only; no shortlist decision changes. Verdict engine 2026-11-26.3.
