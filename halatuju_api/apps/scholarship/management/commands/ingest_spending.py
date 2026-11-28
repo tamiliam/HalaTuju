@@ -28,7 +28,8 @@ import os
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.scholarship import emails, spend_category, spend_summary, spending_import
+from apps.scholarship import (emails, spend_category, spend_summary, spending_coverage,
+                              spending_import)
 
 logger = logging.getLogger(__name__)
 
@@ -76,10 +77,12 @@ class Command(BaseCommand):
             raise CommandError('nothing to read - pass --file, --dir or --drive')
 
         sources, unreadable, failed_reads = [], [], []
+        # ⚠ TD-799: the same-date siblings a Drive run reads for the missing-row check, ids only.
+        evidence = spending_coverage.Evidence()
         if use_drive:
             drive_folder = getattr(settings, 'VIRCLE_SPENDING_FOLDER', '')
             sources, unreadable, failed_reads = spending_import.drive_sources(
-                drive_folder, reread=options['reread'])
+                drive_folder, reread=options['reread'], evidence=evidence)
         for path in paths:
             name = os.path.basename(path)
             try:
@@ -99,7 +102,7 @@ class Command(BaseCommand):
             report = None
             self.stdout.write('--- ingest_spending (drive) --- nothing new to read.')
         else:
-            report = spending_import.ingest(sources, apply=options['apply'])
+            report = spending_import.ingest(sources, apply=options['apply'], evidence=evidence)
             report.unreadable_files.extend(unreadable)
             report.failed_reads.extend(failed_reads)
             mode = 'APPLIED' if options['apply'] else 'REPORT ONLY - nothing was written'

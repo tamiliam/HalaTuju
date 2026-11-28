@@ -588,6 +588,9 @@ class TestFailedReadIsAFinding(TestCase):
                              'the general reader keeps its [] contract')
         api = mock.Mock()
         api.spreadsheets.return_value.values.return_value.get.return_value.execute.return_value = {}
+        # TD-799 review round 1: the read asks the sheet for its GRID size before paging.
+        api.spreadsheets.return_value.get.return_value.execute.return_value = {
+            'sheets': [{'properties': {'title': 'Sheet1', 'gridProperties': {'rowCount': 1000}}}]}
         with self.settings(GOOGLE_DWD_SERVICE_ACCOUNT=dwd), \
                 mock.patch('google.auth.default', return_value=(mock.Mock(), 'p')), \
                 mock.patch('google.auth.iam.Signer'), \

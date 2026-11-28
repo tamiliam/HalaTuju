@@ -4,15 +4,18 @@ Direction comes from `duitnow_type` alone; person transfers of all three kinds n
 model; a long sheet is read in full or refused; a stored row that a newer export of the same dates
 no longer carries is named. Every value here is MADE UP: no real name, wallet or id.
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from apps.scholarship import sheets
 from apps.scholarship import spend_category as sc
+from apps.scholarship import spending_coverage
 from apps.scholarship import spending_import as si
+from apps.scholarship import spending_sheet
 from apps.scholarship import spending_types as st
 from apps.scholarship.models import BursarySpendTxn
 from apps.scholarship.tests.test_spend_category import SEAM
@@ -22,6 +25,7 @@ from apps.scholarship.tests.test_spending_import import (
 
 D = Decimal
 WALLET = '8000400179999'
+OTHER_WALLET = '8000400170000'    # another programme's student
 SHOP = 'STATIC_MERCHANT_QR_CODE_DUITNOW'
 SHOP_DYNAMIC = 'DYNAMIC_MERCHANT_QR_CODE_DUITNOW'
 PERSON_TYPES = ('STATIC_CUSTOMER_QR_CODE_DUITNOW_P2P', 'DYNAMIC_CUSTOMER_QR_CODE_DUITNOW_P2P',
@@ -194,47 +198,91 @@ class TestTheSorterNeverSendsAPerson(TestCase):
 # ── item 3: a long sheet is read in full, or refused ─────────────────────────
 
 class TestTheSpendingSheetIsReadInPages(SimpleTestCase):
+    """⚠ Review round 1 (BLOCKER): the API trims the empty rows at the end of EACH requested
+    range, so a short page proves nothing. The read pages up to the sheet's GRID size instead."""
 
-    def _read(self, pages, size=3):
+    def _read(self, pages, grid_rows, size=3, title='Export'):
         calls = []
 
         def fake(file_id, cell_range):
             calls.append(cell_range)
-            page = pages[len(calls) - 1] if len(calls) <= len(pages) else []
-            return page() if callable(page) else page
+            return pages[len(calls) - 1] if len(calls) <= len(pages) else []
 
-        with mock.patch.object(sheets, '_SPENDING_PAGE_ROWS', size), \
+        tab = None if grid_rows is None else (title, grid_rows)
+        with mock.patch.object(spending_sheet, 'PAGE_ROWS', size), \
+                mock.patch.object(spending_sheet, 'first_visible_tab', return_value=tab), \
                 mock.patch.object(sheets, '_sheet_values_or_none', side_effect=fake):
             return sheets.read_spending_report('id'), calls
 
-    def test_a_short_sheet_is_one_read(self):
-        values, calls = self._read([[['h'], ['a']]])
-        self.assertEqual((values, calls), ([['h'], ['a']], ['A1:Z3']))
+    def test_a_short_sheet_is_one_read_of_its_named_tab(self):
+        values, calls = self._read([[['h'], ['a']]], grid_rows=3)
+        self.assertEqual((values, calls), ([['h'], ['a']], ["'Export'!A1:Z3"]))
 
     def test_an_empty_sheet_is_still_empty(self):
-        self.assertEqual(self._read([[]])[0], [])
+        self.assertEqual(self._read([[]], grid_rows=3)[0], [])
 
-    def test_EXACTLY_one_full_page_asks_once_more_and_keeps_every_row(self):
-        values, calls = self._read([[['h'], ['a'], ['b']], []])
-        self.assertEqual(len(values), 3)
-        self.assertEqual(calls, ['A1:Z3', 'A4:Z6'])
+    def test_PROBE_a_blank_row_on_a_page_edge_does_NOT_end_the_read(self):
+        """The reviewer's probe: row 3 is blank, so page 1 comes back [h, a] — trimmed, SHORT —
+        and the old loop stopped there and lost `c` in silence."""
+        values, calls = self._read([[['h'], ['a']], [['c']]], grid_rows=6)
+        self.assertEqual(values, [['h'], ['a'], [], ['c']], 'every row, each on its own row')
+        self.assertEqual(calls, ["'Export'!A1:Z3", "'Export'!A4:Z6"])
+        rows, _unknown = si.rows_from_values(HEADER_C, [shop_row('t1', NEW), [],
+                                                        shop_row('t2', NEW)], 'f')
+        self.assertEqual([r.row_number for r in rows], [2, 4], 'the blank keeps its number')
 
-    def test_one_row_past_a_page_is_read_not_cut(self):
-        values, calls = self._read([[['h'], ['a'], ['b']], [['c']]])
-        self.assertEqual(values, [['h'], ['a'], ['b'], ['c']])
-        self.assertEqual(calls, ['A1:Z3', 'A4:Z6'])
+    def test_the_last_page_asks_only_up_to_the_grid(self):
+        values, calls = self._read([[['h'], ['a'], ['b']], [['c'], ['d']]], grid_rows=5)
+        self.assertEqual(len(values), 5)
+        self.assertEqual(calls, ["'Export'!A1:Z3", "'Export'!A4:Z5"])
+
+    def test_a_FAILED_size_lookup_is_a_failed_read_and_reads_nothing(self):
+        values, calls = self._read([[['h']]], grid_rows=None)
+        self.assertIsNone(values)
+        self.assertEqual(calls, [])
 
     def test_a_failed_later_page_fails_the_WHOLE_read(self):
-        self.assertIsNone(self._read([[['h'], ['a'], ['b']], None])[0])
+        self.assertIsNone(self._read([[['h'], ['a'], ['b']], None], grid_rows=6)[0])
 
-    def test_a_sheet_still_full_at_the_cap_is_REFUSED_not_cut(self):
-        full = [['x']] * 3
-        values, calls = self._read([full] * sheets._SPENDING_MAX_PAGES)
+    def test_a_page_LONGER_than_asked_is_not_trusted(self):
+        self.assertIsNone(self._read([[['h'], ['a'], ['b'], ['x']]], grid_rows=3)[0])
+
+    def test_a_sheet_over_the_cap_is_REFUSED_and_never_read_in_part(self):
+        values, calls = self._read([[['h']]], grid_rows=spending_sheet.MAX_ROWS + 1)
         self.assertIsNone(values)
-        self.assertEqual(len(calls), sheets._SPENDING_MAX_PAGES)
+        self.assertEqual(calls, [])
+
+    def test_a_tab_name_with_a_quote_is_quoted(self):
+        calls = self._read([[['h']]], grid_rows=3, title="Bob's export")[1]
+        self.assertEqual(calls, ["'Bob''s export'!A1:Z3"])
 
     def test_the_live_page_is_the_old_range(self):
-        self.assertEqual(sheets._SPENDING_PAGE_ROWS, 5000)
+        self.assertEqual((spending_sheet.PAGE_ROWS, spending_sheet.MAX_ROWS), (5000, 100_000))
+
+
+class TestTheGridSizeLookup(SimpleTestCase):
+
+    def _tab(self, *props):
+        return spending_sheet._tab_from_meta({'sheets': [{'properties': p} for p in props]})
+
+    def test_it_names_the_first_VISIBLE_tab_the_one_an_unqualified_range_reads(self):
+        grid = {'rowCount': 6000}
+        self.assertEqual(self._tab({'title': 'Old', 'hidden': True, 'gridProperties': grid},
+                                   {'title': 'Export', 'gridProperties': grid}), ('Export', 6000))
+
+    def test_a_missing_or_odd_answer_is_None_never_a_guessed_size(self):
+        for meta in (None, {}, {'sheets': []}, mock.Mock(), {'sheets': ['x']}):
+            self.assertIsNone(spending_sheet._tab_from_meta(meta), meta)
+        for props in ({'title': 'Export'}, {'title': '', 'gridProperties': {'rowCount': 5}},
+                      {'title': 'Export', 'gridProperties': {'rowCount': 0}},
+                      {'title': 'Export', 'gridProperties': {'rowCount': '9'}}):
+            self.assertIsNone(self._tab(props), props)
+
+    def test_the_lookup_FAILING_is_None(self):
+        with mock.patch.object(sheets, 'sheets_enabled', return_value=True), \
+                mock.patch.object(spending_sheet.google_dwd, 'dwd_credentials',
+                                  side_effect=RuntimeError('no identity')):
+            self.assertIsNone(spending_sheet.first_visible_tab('id'))
 
 
 # ── item 4: a stored row a newer export no longer carries ────────────────────
@@ -268,14 +316,16 @@ class TestMissingFromANewerExport(TestCase):
         self.assertIn('STORED ROWS MISSING FROM A NEWER EXPORT', text)
         self.assertNotIn('TEST CAFE', text)
 
-    def test_rows_ON_the_boundary_dates_count_and_one_day_outside_does_not(self):
-        self._store(OLDER, [('lo', 10), ('hi', 12), ('out', 13)])
+    def test_rows_ON_the_boundary_dates_are_NOT_judged_and_one_day_outside_is_not(self):
+        """Review round 1: the range's first and last days are not judged (a week can end partway
+        through a day). Only dates STRICTLY inside are."""
+        self._store(OLDER, [('lo', 10), ('mid', 11), ('hi', 12), ('out', 13)])
         report = self._missing(self._src(NEWER, [('a', 10), ('b', 12)]))
-        self.assertEqual([m[0] for m in report.missing_from_newer], ['lo', 'hi'])
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['mid'])
 
     def test_a_newer_export_with_a_SHORTER_range_judges_only_its_own_dates(self):
-        self._store(OLDER, [('t10', 10), ('t11', 11), ('t12', 12)])
-        report = self._missing(self._src(NEWER, [('t11', 11), ('x', 12)]))
+        self._store(OLDER, [('t10', 10), ('t11', 11), ('t12', 12), ('t13', 13)])
+        report = self._missing(self._src(NEWER, [('t11', 11), ('x', 13)]))
         self.assertEqual([m[0] for m in report.missing_from_newer], ['t12'])
 
     def test_DUPLICATE_rows_are_one_id_and_never_a_false_alarm(self):
@@ -289,6 +339,12 @@ class TestMissingFromANewerExport(TestCase):
                                self._src(NEWER + ' B', [('b1', 10), ('b2', 12)]))
         self.assertEqual(report.missing_from_newer, [])
 
+    def test_the_halves_of_one_date_in_ONE_local_run_are_pooled(self):
+        self._store(OLDER, [('t1', 11), ('t2', 12)])
+        report = self._missing(self._src(NEWER + ' A', [('e1', 10), ('t1', 11), ('e2', 13)]),
+                               self._src(NEWER + ' B', [('t2', 12)]))
+        self.assertEqual(report.missing_from_newer, [])
+
     def test_a_file_name_with_no_date_judges_nothing(self):
         self._store(OLDER, [('t1', 10)])
         report = self._missing(self._src('export.xlsx', [('x', 10)]))
@@ -296,6 +352,108 @@ class TestMissingFromANewerExport(TestCase):
 
     def test_report_mode_names_the_same_rows_and_writes_nothing(self):
         report = self._missing(self._src(OLDER, [('t1', 10), ('t2', 11)]),
-                               self._src(NEWER, [('t1', 10), ('t3', 11)]))
+                               self._src(NEWER, [('t1', 10), ('t3', 12)]))
         self.assertEqual([m[0] for m in report.missing_from_newer], ['t2'])
         self.assertEqual(BursarySpendTxn.objects.count(), 0)
+
+    # review round 1, 2b: a day shared by two weeks
+
+    def test_PROBE_a_shared_boundary_day_is_not_a_false_alarm(self):
+        """Week 1 ends partway through 16 Nov; week 2 starts later on 16 Nov."""
+        self._store(OLDER, [('w1a', 10), ('w1b', 16)])
+        report = self._missing(self._src(NEWER, [('w2a', 16), ('w2b', 20), ('w2c', 23)]))
+        self.assertEqual(report.missing_from_newer, [])
+
+    # review round 1, 2c: another programme's export in the same folder
+
+    def test_PROBE_an_export_of_OTHER_wallets_judges_none_of_ours(self):
+        self._store(OLDER, [('t1', 11), ('t2', 12)])
+        other = (NEWER, parse([shop_row(t, NEW, when=f'{d} Nov 2026', wallet=OTHER_WALLET)
+                               for t, d in [('o1', 10), ('o2', 11), ('o3', 13)]], NEWER), [])
+        self.assertEqual(self._missing(other).missing_from_newer, [])
+
+    def test_the_wallet_test_still_names_OUR_missing_row(self):
+        self._store(OLDER, [('t1', 11), ('t2', 12)])
+        mixed = (NEWER, parse([shop_row('o1', NEW, when='10 Nov 2026', wallet=OTHER_WALLET),
+                               shop_row('t1', NEW, when='11 Nov 2026'),
+                               shop_row('o3', NEW, when='13 Nov 2026', wallet=OTHER_WALLET)],
+                              NEWER), [])
+        self.assertEqual([m[0] for m in self._missing(mixed).missing_from_newer], ['t2'])
+
+
+def days_ago(days):
+    return timezone.now() - timedelta(days=days)
+
+
+class TestSplitHalvesOnDifferentNights(TestCase):
+    """Review round 1, 2a. The nightly run reads only NEW files, so half A of one export date can
+    arrive on night 1 and half B on night 2. Judged alone, B named the rows of A as missing."""
+
+    A, B = NEWER + ' A', NEWER + ' B'
+
+    def setUp(self):
+        org = make_org(code='dir-split')
+        make_app(make_cohort(org), org, WALLET)
+        self.sheets = {'id-a': self._sheet([('e1', 10), ('t1', 11), ('e2', 13)]),
+                       'id-b': self._sheet([('f1', 10), ('t2', 12), ('f2', 13)])}
+        self._store(OLDER, [('t1', 11), ('t2', 12)])
+        self._store(self.A, [('e1', 10), ('t1', 11), ('e2', 13)])          # night 1: half A
+
+    def _sheet(self, ids_and_days):
+        return [HEADER_C] + [shop_row(t, NEW, when=f'{d} Nov 2026') for t, d in ids_and_days]
+
+    def _store(self, name, ids_and_days):
+        si.ingest([(name, parse(self._sheet(ids_and_days)[1:], name), [])], apply=True)
+
+    def _drive(self, listing, evidence):
+        reader = mock.Mock(side_effect=lambda fid: self.sheets[fid])
+        with mock.patch.multiple('apps.scholarship.sheets',
+                                 spending_reports_in=mock.Mock(return_value=listing),
+                                 read_spending_report=reader):
+            sources, unreadable, failed = si.drive_sources('any', evidence=evidence)
+        return sources, unreadable, failed, reader
+
+    def _night(self, *, use_evidence=True, a_new=False):
+        listing = [('id-a', self.A, days_ago(0 if a_new else 3)), ('id-b', self.B, days_ago(0))]
+        evidence = spending_coverage.Evidence() if use_evidence else None
+        sources, unreadable, failed, _reader = self._drive(listing, evidence)
+        report = si.ingest(sources, evidence=evidence)
+        report.failed_reads.extend(failed)
+        report.unreadable_files.extend(unreadable)
+        return sources, report
+
+    def test_PROBE_night_2_reads_half_A_for_ids_and_names_nothing(self):
+        sources, report = self._night()
+        self.assertEqual([name for name, _r, _u in sources], [self.B], 'A is NOT ingested again')
+        self.assertEqual(report.missing_from_newer, [])
+        self.assertEqual(report.coverage_unchecked, [])
+        self.assertEqual(report.rows_stored, 2, 'f1 and f2 are new; t2 is already stored')
+
+    def test_without_the_sibling_the_same_night_WOULD_name_t1(self):
+        """Proves the probe above is a real test: the sibling read is what clears t1."""
+        _sources, report = self._night(use_evidence=False)
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['t1'])
+
+    def test_a_sibling_that_cannot_be_read_marks_its_date_NOT_CHECKED(self):
+        self.sheets['id-a'] = None
+        _sources, report = self._night()
+        self.assertEqual(report.missing_from_newer, [], 'never judged on half an export')
+        self.assertEqual(report.coverage_unchecked, [(date(2026, 11, 23), [self.A])])
+        self.assertTrue(report.needs_attention)
+        self.assertIn('NOT CHECKED FOR MISSING ROWS', '\n'.join(report.lines()))
+
+    def test_a_half_whose_OWN_read_failed_in_this_run_marks_its_date_NOT_CHECKED(self):
+        self.sheets['id-b'] = None
+        sources, report = self._night(a_new=True)
+        self.assertEqual([name for name, _r, _u in sources], [self.A])
+        self.assertEqual(report.missing_from_newer, [], 'without B, t2 would be named')
+        self.assertEqual(report.coverage_unchecked, [(date(2026, 11, 23), [self.B])])
+        self.assertEqual(report.failed_reads, [self.B])
+
+    def test_a_file_of_ANOTHER_date_is_never_read_for_ids(self):
+        self.sheets['id-old'] = None        # it would show as "not checked" if it were read
+        listing = [('id-old', OLDER, days_ago(3)), ('id-b', self.B, days_ago(0))]
+        evidence = spending_coverage.Evidence()
+        _s, _u, _f, reader = self._drive(listing, evidence)
+        self.assertEqual([c.args[0] for c in reader.call_args_list], ['id-b'])
+        self.assertEqual((evidence.siblings, evidence.unchecked), ([], {}))

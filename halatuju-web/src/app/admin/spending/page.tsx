@@ -310,7 +310,7 @@ export default function SpendingPage() {
                     <span className={balanceTone(s.balance)}>
                       {money(s.balance)}</span></span>
                   <span>{t('admin.spending.students.duitnow')}{' '}
-                    <span>RM{rm(s.duitnow_received)}</span></span>
+                    <span>RM{rm(s.duitnow_received ?? '0.00')}</span></span>
                 </div>
               </div>
             ))}
@@ -351,12 +351,12 @@ export default function SpendingPage() {
                       {money(s.balance)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-ground-700">
-                      RM{rm(s.duitnow_received)}
+                      RM{rm(s.duitnow_received ?? '0.00')}
                     </td>
                   </tr>
                 ))}
                 {!loading && students.rows.length === 0 && (
-                  <tr><td colSpan={6}className="px-4 py-8 text-center text-ground-400">
+                  <tr><td colSpan={6} className="px-4 py-8 text-center text-ground-400">
                     {t('admin.spending.students.empty')}
                   </td></tr>
                 )}

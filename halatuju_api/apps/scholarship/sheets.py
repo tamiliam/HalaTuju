@@ -361,11 +361,6 @@ def _sheet_values_or_none(spreadsheet_id, cell_range):
 #: Deliberately brand-neutral (no "BrightPath"): a second tenant's export would carry its own name.
 _SPENDING_FILENAME_RE = re.compile(r'^\d{4}-\d{2}-\d{2}\b.*usage report', re.I)
 
-#: ⚠ TD-799: ONE fixed `A1:Z5000` read cut a longer sheet short in silence (a full export is
-#: 5,237 rows). The read now PAGES; a sheet still full at the cap is a FAILED read, never a cut.
-_SPENDING_PAGE_ROWS = 5000
-_SPENDING_MAX_PAGES = 20             # 100,000 rows
-
 
 def spending_reports_in(folder_path):
     """List the Vircle spending exports in ``folder_path`` → ``[(file_id, name, modified)]``.
@@ -427,20 +422,11 @@ def read_spending_report(file_id):
 
     ⚠ TD-242: the two are different findings — Drive LISTED this file, so a failed read is a file
     we know exists and got nothing from (`drive_sources` reports it). Never raises.
-    Pages of `_SPENDING_PAGE_ROWS` until a SHORT page (the API trims trailing empties); any page
-    failing, or the cap reached on a full page, is None — the whole file, or nothing.
+    ⚠ TD-799: ONE fixed `A1:Z5000` read cut a longer sheet short in silence (a full export is
+    5,237 rows). `spending_sheet` now reads the WHOLE grid in pages, or fails the read.
     """
-    values = []
-    for page in range(_SPENDING_MAX_PAGES):
-        top = page * _SPENDING_PAGE_ROWS + 1
-        got = _sheet_values_or_none(file_id, f'A{top}:Z{top + _SPENDING_PAGE_ROWS - 1}')
-        if got is None:
-            return None
-        values += got
-        if len(got) < _SPENDING_PAGE_ROWS:
-            return values
-    logger.warning('Spending: %r is still full after %d pages; refused', file_id, page + 1)
-    return None
+    from apps.scholarship import spending_sheet
+    return spending_sheet.read_whole_sheet(file_id)
 
 
 def _find_file_in_folder(drive, folder_id, name):

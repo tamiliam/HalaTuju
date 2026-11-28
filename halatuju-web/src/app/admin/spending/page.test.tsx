@@ -843,6 +843,20 @@ describe('the Students tab', () => {
     expect(cards.getByText('RM75.00')).not.toBeNull()
   })
 
+  it('shows RM0.00 when a row carries no DuitNow figure (an older API), table and card', async () => {
+    // Review round 1, nit 5: a missing field must read as none, never "RMNaN" or a blank.
+    const { duitnow_received: _gone, ...older } = OVERVIEW.students[0]
+    // The cast stands for a server that does not send the field, which the type says it always does.
+    const row = { ...older, unplaced: '5.00', balance: '10.00' } as (typeof OVERVIEW.students)[number]
+    mockApi.getSpendingOverview.mockResolvedValue({ ...OVERVIEW, students: [row] })
+    render(<SpendingPage />)
+    await openTab('students')
+    const shown = bodyRows().find((r) => (r.textContent || '').includes('NURUL TEST'))!
+    expect(within(shown).getAllByRole('cell').slice(-1)[0].textContent).toBe('RM0.00')
+    const cards = within(screen.getByTestId('student-cards'))
+    expect(cards.getAllByText('RM0.00')).toHaveLength(1)
+  })
+
   it('sorts by DuitNow received, largest first', async () => {
     render(<SpendingPage />)
     await openTab('students')

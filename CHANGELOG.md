@@ -14,6 +14,7 @@ Branch spending-fix, not pushed. Services: both. No migration. Officer view only
 - **Web:** a sortable "DuitNow" column after Balance (opens largest first), `RM0.00` for none, plain style; the phone card lists "DuitNow RM..." as one more inline item. New key `admin.spending.students.duitnow` = "DuitNow" in en, ms and ta (a brand name).
 - **Guide and FAQ (English only, as those pages are):** the Spending section explains the column; a new admin FAQ "Why is a student's balance negative?".
 - **Tests:** new `test_spend_duitnow.py` (the sum, zero, merchant types, a top-up, the query count, the fence, the endpoint, the sponsor side); web sorting and page tests.
+- **Review round 1:** a row without `duitnow_received` (an older API) shows `RM0.00` in the table and on the card, not "RMundefined.00" (page test); the empty-row cell's missing space before `className` added.
 
 ### fix: spending import reads direction from the DuitNow type (TD-799, 2026-11-28)
 
@@ -26,6 +27,13 @@ Branch spending-fix, not pushed. Services: api. No migration. Vircle's export sw
 - **Report:** a "stored as <DuitNow type>: n" count per type; a conflicting repeat now names the fields that differ instead of printing both copies (which held a merchant and an amount).
 - **Moves:** `IngestReport` moved to `spending_findings.py` (re-exported); `spending_import.py` 760 -> 691 and its `oversize_files` budget lowered 749 -> 691.
 - **Tests:** new `test_spending_direction.py` (old and new label shapes, all three person types, unknown types, the model never sees a person, paging, missing-row edges); two tests in `test_spending_import.py` moved to the new rule.
+- **Review round 1 (supersedes the Drive reader and missing-from-newer lines above where they differ):**
+  - *Blocker, paging:* the Sheets API trims each range's trailing blank rows, so "stop at a short page" could cut a sheet with a blank band. The read (moved to the new `spending_sheet.py`) now asks the first visible tab's grid row count and pages up to it, padding trimmed rows back so row numbers hold. A failed size lookup, a failed page, a page longer than asked, or a sheet over 100,000 rows is a failed read.
+  - *Split halves on different nights:* a Drive run also reads, for ids only, every other listed file of an export date it judges with (`spending_drive.py`, `spending_coverage.Evidence`); nothing read this way is ingested. If any file of that date cannot be read, that date judges nothing and a "NOT CHECKED FOR MISSING ROWS" finding (`coverage_unchecked`) raises the alert. The local `--file`/`--dir` path pools same-date files in the run.
+  - *Boundary days:* only dates STRICTLY inside a newer export's range are judged. *Wallets:* a row is judged only by an export that carries its wallet.
+  - *Repeat alert:* not fixed (needs state, a migration, and would overturn ruling C); recorded as TD-800.
+  - *Moves:* `drive_sources` moved to `spending_drive.py` (a wrapper of the same name stays); `spending_import.py` 691 -> 654 and its budget lowered to match; `sheets.py` 596 -> 582. Nothing raised.
+  - *Tests:* the paging probe (page size 3, a blank band), a failed size lookup, odd size answers; the split-halves probe across two nights, an unreadable sibling, a half whose own read failed, another date never read; the shared boundary day; another programme's wallets.
 ### fix: OCR-16b - the 3.8 eval can run chosen ids, shows the direction of each change and says which gate it did not test (2026-11-28)
 
 Branch ocr-16b-eval, not pushed. Migration: none. Services: none (the eval command only; no live verdict path, prompt, MODEL_VERSION or digest changes).

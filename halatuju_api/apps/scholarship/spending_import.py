@@ -458,48 +458,10 @@ def files_needing_read(listing) -> list:
     return out
 
 
-def drive_sources(folder_path, *, reread=False):
-    """Every spending report in `folder_path` that needs reading, parsed → `ingest` input.
-
-    Returns `(sources, unreadable, failed_reads)`: the first two in the command's own shape, so the
-    Drive path and the local `--file` path hand `ingest` exactly the same thing; the third names
-    every listed file whose READ failed (TD-242). **No parsing rule lives here** — this is an
-    adapter, and `rows_from_values` remains the one parser.
-
-    ⚠⚠ **`reread=True` IGNORES "new or changed" AND READS EVERY FILE.** It exists for one
-    situation and it is not hypothetical: **the parser was wrong, so rows were dropped from files
-    we have already marked as read.** The `Sept` date bug (2026-09-12) lost every September
-    transaction, and fixing the parser alone would not have recovered a single one — the file was
-    imported this morning, so `files_needing_read` would skip it until somebody edited it.
-
-    ⚠ **IT IS SAFE BECAUSE `ingest` DEDUPS ON `txn_id`**, not because of anything here. Re-reading
-    a file already stored adds nothing and reports `rows already stored`. It is expensive, not
-    dangerous — which is exactly why it is a deliberate flag and never the default.
-    """
-    from . import sheets
-
-    listing = sheets.spending_reports_in(folder_path)
-    sources, unreadable, failed_reads = [], [], []
-    wanted = listing if reread else files_needing_read(listing)
-    for file_id, name, _modified in wanted:
-        values = sheets.read_spending_report(file_id)
-        if values is None:
-            # ⚠⚠ TD-242: a FAILED read of a file Drive just listed. On 2026-09-11 this was
-            # skipped like an empty sheet and the run said APPLIED, 63 payments short. It is a
-            # named finding now, so `needs_attention` is true and the alert email fires.
-            failed_reads.append(name)
-            continue
-        if not values:
-            # An EMPTY sheet (no cells at all): nothing to parse and nothing to report as a
-            # fault — the read worked and found nothing, which is not a file we lost.
-            continue
-        try:
-            rows, unknown = rows_from_values(values[0], values[1:], name)
-        except UnreadableReport as exc:
-            unreadable.append((name, str(exc)))
-            continue
-        sources.append((name, rows, unknown))
-    return sources, unreadable, failed_reads
+def drive_sources(folder_path, *, reread=False, evidence=None):
+    """The Drive adapter: moved to `spending_drive.drive_sources` (TD-799), the same contract."""
+    from . import spending_drive
+    return spending_drive.drive_sources(folder_path, reread=reread, evidence=evidence)
 
 
 def days_since_last_report() -> int | None:
@@ -573,7 +535,7 @@ def _students_without_wallet() -> list:
                 .values_list('id', flat=True))
 
 
-def ingest(sources, *, apply=False) -> IngestReport:
+def ingest(sources, *, apply=False, evidence=None) -> IngestReport:
     """Read every source and (optionally) store what is new. **Report-first by default.**
 
     `sources` is an iterable of `(name, rows, unknown_headers)` — already parsed, so this function
@@ -681,7 +643,8 @@ def ingest(sources, *, apply=False) -> IngestReport:
 
     report.students_without_wallet = _students_without_wallet()
     # Read-only, and BEFORE the write, so report mode and --apply name the same rows.
-    report.missing_from_newer = spending_coverage.missing_from_newer_exports(sources)
+    # `evidence` = the same-date siblings a Drive run read for ids only (`spending_coverage`).
+    report.missing_from_newer, report.coverage_unchecked =         spending_coverage.check_against_newer_exports(sources, evidence)
 
     if apply and to_create:
         with transaction.atomic():

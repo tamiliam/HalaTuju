@@ -7,23 +7,51 @@ own; it names the row and the existing alert email carries it (`IngestReport.mis
 
 THE RULE, exactly:
 
-- An export's DATE is the `YYYY-MM-DD` its file name starts with. Its RANGE is the inclusive
-  min..max of the transaction dates parsed out of it — its own range, not a calendar week.
-- A held row (already stored, or arriving in this run) is checked against every export in this run
-  dated STRICTLY LATER than the file the row came from. Exports of the same date (a full export
-  split A/B) never judge each other, and a file name with no date judges nothing.
-- The row is MISSING when its date falls inside at least one such newer export's range AND its
-  `txn_id` is in none of them. A row on the boundary date counts as inside; a newer export with a
-  shorter range only judges the dates it covers; a `txn_id` repeated in a file is one id.
+- An export's DATE is the `YYYY-MM-DD` its file name starts with. Every file of one date is ONE
+  export (a full export split A/B): its ids, its wallets and its RANGE (the min..max of the
+  transaction dates parsed out of all its files) are pooled. A file name with no date judges
+  nothing.
+- ⚠ The nightly run reads only NEW files, so the halves of one date can arrive on different
+  nights. A Drive run therefore reads every same-date sibling of a date it is judging with, for
+  ids only (`Evidence.siblings`, never ingested). If any file of that date could not be read, that
+  date judges NOTHING and the report says "not checked" (`Evidence.unchecked`): half an export
+  would name the other half's rows as missing. The local `--file`/`--dir` path pools the files of
+  one date that are in the run.
+- A held row (already stored, or arriving in this run) is judged by an export dated STRICTLY LATER
+  than the file the row came from, and only when BOTH hold:
+    * its date is STRICTLY INSIDE that export's range. The first and last days are not judged: a
+      week can end partway through a day and the next export start later that same day.
+    * its wallet appears in that export. A second programme's export can sit in the same folder
+      (the file name rule is brand-neutral), and its range says nothing about wallets it lacks.
+- A judged row is MISSING when its `txn_id` is in none of the newer exports. A `txn_id` repeated in
+  a file is one id.
 
 Prints ids, dates, wallets and file names only: never a merchant, a name or an amount.
 """
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from datetime import date
 
 _FILE_DATE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})')
+
+
+@dataclass
+class Evidence:
+    """What a Drive run knows beyond its own new files (filled by `spending_drive`)."""
+    #: `(name, rows)` of same-date files read for their ids ONLY. Never ingested.
+    siblings: list = field(default_factory=list)
+    #: export date -> names of its files that could not be read. That date judges nothing.
+    unchecked: dict = field(default_factory=dict)
+
+
+@dataclass
+class _Export:
+    lo: date
+    hi: date
+    ids: set
+    wallets: set
 
 
 def export_file_date(name) -> date | None:
@@ -36,16 +64,24 @@ def export_file_date(name) -> date | None:
         return None
 
 
-def _exports(sources) -> list:
-    """`[(file date, lo, hi, {txn_id})]` for every source with a dated name and a dated row."""
-    out = []
-    for name, rows, _unknown in sources:
+def _exports(sources, evidence) -> dict:
+    """`{export date: _Export}`, one per DATE: every same-date file in the run and its siblings."""
+    pooled: dict = {}
+    files = [(name, rows) for name, rows, _unknown in sources] + list(evidence.siblings)
+    for name, rows in files:
         when = export_file_date(name)
-        dates = [r.txn_date for r in rows if r.txn_date is not None]
-        if when is None or not dates:
+        if when is None:
             continue
-        out.append((when, min(dates), max(dates), {r.txn_id for r in rows if r.txn_id}))
-    return out
+        dates, ids, wallets = pooled.setdefault(when, (set(), set(), set()))
+        for row in rows:
+            if row.txn_date is not None:
+                dates.add(row.txn_date)
+            if row.txn_id:
+                ids.add(row.txn_id)
+            if row.wallet_id:
+                wallets.add(row.wallet_id)
+    return {when: _Export(min(d), max(d), ids, wallets)
+            for when, (d, ids, wallets) in pooled.items() if d}
 
 
 def _held_rows(sources, lo, hi) -> dict:
@@ -67,22 +103,30 @@ def _held_rows(sources, lo, hi) -> dict:
     return held
 
 
-def missing_from_newer_exports(sources) -> list:
-    """`[(txn_id, txn_date, wallet, source file)]`, sorted. Read-only; see the module docstring."""
-    exports = _exports(sources)
+def check_against_newer_exports(sources, evidence=None) -> tuple[list, list]:
+    """`(missing, not_checked)`. Read-only; see the module docstring.
+
+    `missing` is `[(txn_id, txn_date, wallet, source file)]`, sorted. `not_checked` is
+    `[(export date, [file names])]` for every date in the run that judged nothing because one of
+    its files could not be read.
+    """
+    evidence = evidence or Evidence()
+    exports = _exports(sources, evidence)
+    not_checked = sorted((when, sorted(names)) for when, names in evidence.unchecked.items()
+                         if when in exports)
     if not exports:
-        return []
-    lo = min(e[1] for e in exports)
-    hi = max(e[2] for e in exports)
+        return [], not_checked
+    lo = min(e.lo for e in exports.values())
+    hi = max(e.hi for e in exports.values())
     missing = []
     for txn_id, (when, wallet, source) in _held_rows(sources, lo, hi).items():
         held_from = export_file_date(source)
         if held_from is None:
             continue
-        newer = [e for e in exports if e[0] > held_from]
-        if not any(e[1] <= when <= e[2] for e in newer):
-            continue
-        if any(txn_id in e[3] for e in newer):
+        newer = {d: e for d, e in exports.items() if d > held_from}
+        judges = [e for d, e in newer.items() if d not in evidence.unchecked
+                  and e.lo < when < e.hi and wallet in e.wallets]
+        if not judges or any(txn_id in e.ids for e in newer.values()):
             continue
         missing.append((txn_id, when, wallet, source))
-    return sorted(missing, key=lambda m: (m[1], m[0]))
+    return sorted(missing, key=lambda m: (m[1], m[0])), not_checked
