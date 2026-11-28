@@ -4,7 +4,7 @@
 ``higher_results.student_higher_check`` / ``academic_fact``):
 
 1. a read our AI service deferred ('review_manually', no fields) is NOT READ on both screens: today's
-   not-read path, never an amber "upload again";
+   not-read path, never an amber "upload again" (review r4 keeps its Type chip: test_doc_chips_academic_r4);
 2. higher results Kind '' after a read, a kind held and none detected: amber 'kind_unknown', we_check;
 3. 'final_owed' on the results slip / higher results: an amber Type, add_doc (other types unchanged);
 4. higher Results 'pending' with no unrecognised / uncertain / unchecked row: reupload;
@@ -111,12 +111,15 @@ class DeferredReadTests(SimpleTestCase):
                 self.assertEqual([(c['key'], c['state'], c['label']) for c in got],
                                  [('assist', 'grey', 'scholarship.docs.assist.review_manually')])
 
-    def test_slip_and_higher_keep_only_the_genuineness_note(self):
+    def test_slip_and_higher_with_no_genuineness_signal_show_nothing(self):
+        # Review r4 (owner Q3 a) changed the suspect half: a deferred suspect slip / higher result now
+        # keeps its amber Type chip (we_check) in place of the generic note (test_doc_chips_academic_r4).
         for dt in ('results_slip', 'higher_results'):
             with self.subTest(dt):
                 self.assertEqual(S.chips_for(deferred(blank_docs()[dt])), [])
                 got = S.chips_for(deferred(blank_docs(auth('suspect'))[dt]))
-                self.assertEqual([c['kind'] for c in got], ['note'])
+                self.assertEqual([(c['key'], c['kind'], c['student_action']) for c in got],
+                                 [('type', 'fact', 'we_check')])
 
     def test_no_read_fields_means_missing_null_or_empty(self):
         for fields in ({}, [], None, ''):

@@ -27,6 +27,10 @@ NOT READ (``read_check``): no check object, or a read our AI service deferred (r
 ``vision_fields`` holds ``student_verdict`` 'review_manually' and no read fields, as
 ``read_errors.deferred_by_us``). Both screens then keep today's not-read path: no officer chips, and the
 student's old path (``doc_chips_student.chips_for``), never an amber "upload again".
+
+Review r4 (owner Q3 a): the genuineness score of a deferred read comes from the page text, not the AI read,
+so a deferred read keeps ONLY its Type row (``type_rows``), when genuineness shows one, and no other chip.
+The student then takes the academic chips (``serves_chips``); with no Type row, today's not-read path.
 """
 from .doc_chips import _check_obj, _chip, _genuineness_chip, _get, _trim, _truthy, _word
 
@@ -101,9 +105,8 @@ def slip_rows(doc, c):
     if _truthy(_get(c, 'higher_kind')):
         return [('type', 'not', 'higher_kind', False)] + _cap([('name', _status(_SLIP, nm), nm)], gf, cap,
                                                                SLIP_CAPPED)
-    head = [] if gf is None else [('type', gf['status'], gf['reason'], False)]
     rows = [(k, _slip_status(c, k), _get(c, k)) for k in ('name', 'subjects', 'results')]
-    return head + _cap(rows, gf, cap, SLIP_CAPPED)
+    return type_rows(doc) + _cap(rows, gf, cap, SLIP_CAPPED)
 
 
 def _cgpa_row(c):
@@ -154,8 +157,7 @@ def higher_rows(doc, c):
     rows = [('name', _status(_SLIP, nm), nm), ('kind', *_kind_row(c)), ('cgpa', *_cgpa_row(c))]
     if _truthy(_get(c, 'grades_status')):
         rows.append(('results', *_grades_row(c)))
-    head = [] if gf is None else [('type', gf['status'], gf['reason'], False)]
-    return head + _cap(rows, gf, cap, HIGHER_CAPPED)
+    return type_rows(doc) + _cap(rows, gf, cap, HIGHER_CAPPED)
 
 
 # ── Phase B: the semester result and the school-leaving certificate ─────────────────────────
@@ -216,12 +218,14 @@ def leaving_rows(doc, c):
     cap = cap and SCHOOL_LEAVING_TYPE_CHIP
     rows = [_id_row('school', c, 'school_status', 'school'), _id_row('name', c, 'name_status', 'name'),
             _id_row('ic', c, 'nric_status', 'nric'), _behaviour_row(c)]
-    head = [('type', 'not', gf['reason'], False)] if cap else []
-    return head + _cap(rows, gf, cap, LEAVING_CAPPED)
+    return type_rows(doc) + _cap(rows, gf, cap, LEAVING_CAPPED)
 
 
 def _plain_rows(doc, c):
-    """(role, value) of the values copied from the document: the semester result's CGPA, when not blank."""
+    """(role, value) of the values copied from the document: the semester result's CGPA, when not blank.
+    None (a deferred read, review r4): no values."""
+    if c is None:
+        return []
     cgpa = _trim(_get(c, 'cgpa'))
     return [('cgpa', cgpa)] if _get(doc, 'doc_type') == 'semester_result' and cgpa else []
 
@@ -248,10 +252,37 @@ def read_check(doc):
     return None if c is None or _deferred(doc) else c
 
 
+def type_rows(doc):
+    """Review r4 (owner Q3 a): the Type row alone, by the same rule as the full rows. Results slip and
+    higher results: any genuineness chip (red not_*, amber suspect, amber final_owed); school-leaving
+    certificate: red on a wrong type only, behind ``SCHOOL_LEAVING_TYPE_CHIP``; semester result: none."""
+    dt = _get(doc, 'doc_type')
+    gf, cap = _genuineness(doc)
+    if dt == 'school_leaving_cert':
+        return [('type', 'not', gf['reason'], False)] if cap and SCHOOL_LEAVING_TYPE_CHIP else []
+    if dt in ('results_slip', 'higher_results') and gf is not None:
+        return [('type', gf['status'], gf['reason'], False)]
+    return []
+
+
+def _deferred_rows(doc):
+    """The rows of a deferred read with a check object (review r4): the Type row only, nothing capped."""
+    if _check_obj(doc, _SOURCES[_get(doc, 'doc_type')][0]) is None or not _deferred(doc):
+        return []
+    return type_rows(doc)
+
+
+def serves_chips(doc):
+    """The student takes the academic chips: the document is read, or it is a deferred read that keeps a
+    Type row (review r4). Otherwise today's not-read path (``doc_chips_student.chips_for``)."""
+    return read_check(doc) is not None or bool(_deferred_rows(doc))
+
+
 def _doc_rows(doc):
-    """(check, rows) for an academic document, or (None, []) when it is not read (``read_check``)."""
+    """(check, rows) for an academic document; (None, the Type row only) on a deferred read (review r4);
+    (None, []) when it is not read at all (``read_check``)."""
     c = read_check(doc)
-    return (None, []) if c is None else (c, _SOURCES[_get(doc, 'doc_type')][1](doc, c))
+    return (None, _deferred_rows(doc)) if c is None else (c, _SOURCES[_get(doc, 'doc_type')][1](doc, c))
 
 
 # ── the officer (``doc_chips.fact_chips`` calls these) ──────────────────────────────────────
@@ -272,12 +303,16 @@ _LABELS = {'results_slip': _L, 'higher_results': _L, 'semester_result': 'scholar
            'school_leaving_cert': 'scholarship.docs.schoolLeavingCheck.'}
 
 
-def student_action(role, state, reason, capped):
-    """Sprint 5 (owner brief 2026-11-29): what the student does about an amber / red academic chip."""
+def student_action(role, state, reason, capped, deferred=False):
+    """Sprint 5 (owner brief 2026-11-29): what the student does about an amber / red academic chip.
+    ``deferred`` (review r4, owner Q3 a): the Type row of a deferred read; amber (not final_owed) is
+    we_check, never "upload again" (nothing was read yet), red stays reupload."""
     if state not in ('amber', 'red'):
         return 'none'
     if role == 'type' and reason == 'final_owed':
         return 'add_doc'                       # review r2: upload the final transcript or slip
+    if deferred and role == 'type' and state == 'amber':
+        return 'we_check'                      # review r4: a suspect page on a read we put off
     if role == 'type' or capped:
         return 'reupload'                      # upload the right, whole document
     if reason in ('unknown_label', 'pending', 'kind_unknown', 'unclassified'):
@@ -303,12 +338,12 @@ def student_chips(doc):
     for role, st, why, capped in rows:
         key = _STUDENT_KEY.get(role, role)
         chip = dict(_chip(key, st, why), label=label + key)
-        chip['student_action'] = student_action(role, chip['state'], chip['reason'], capped)
+        chip['student_action'] = student_action(role, chip['state'], chip['reason'], capped, deferred=c is None)
         chips.append(chip)
     chips += [dict(_chip(role, 'unknown', '', kind='plain', value=v), label=label + role)   # reason '' (web)
               for role, v in _plain_rows(doc, c)]
     slip = _get(doc, 'doc_type') == 'results_slip'
-    plain_ok = slip and not _truthy(_get(c, 'higher_kind')) and not any(r[3] for r in rows)
+    plain_ok = c is not None and slip and not _truthy(_get(c, 'higher_kind')) and not any(r[3] for r in rows)
     if plain_ok and (_truthy(_get(c, 'exam_year')) or _truthy(_get(c, 'exam'))):
         chips.append({'key': 'exam', 'status': 'unknown', 'state': 'grey', 'student_action': 'none',
                       'reason': '', 'kind': 'plain', 'label': _L + 'fromSlip'})

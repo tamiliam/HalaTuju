@@ -184,9 +184,20 @@ Five fixes, presenting only (no engine word changed; meanings checked in `read_e
 4. **Higher Results pending with no row read.** `grades_status` 'pending' with nothing in `unrecognised`, `uncertain` or `unchecked` (missing or not a list counts as nothing) means the results could not be read: reason `unreadable`, student reupload. A named row keeps reason `pending`, we_check.
 5. **School-leaving Behaviour unclassified.** `kelakuan_status` 'unknown' on a rating read (a letter or digit, as for no_ref) is amber, reason `unclassified`, student we_check. A blank or punctuation-only rating stays grey; good / concern / bad keep the owner colours; the cap still wins.
 
-**Known gaps (unchanged from before Sprint 5).** A semester result flagged as a sample copy shows no genuineness chip to the officer (there is no semester genuineness check; the student keeps the sample note). A deferred read shows no officer Type chip, as on any not-read document.
+**Known gaps (unchanged from before Sprint 5).** A semester result flagged as a sample copy shows no genuineness chip to the officer (there is no semester genuineness check; the student keeps the sample note). (The deferred-read Type chip gap is closed by review round 4.)
 
 Fixture: 1 officer case changed (renamed 'S5 slip final owed is an amber type') and 4 student cases changed (higher results pending, higher final owed, leaving no_ref split, higher CGPA unknown label with grades pending); 15 officer and 15 student cases added (S5R2). Jest parity: 126 of 310 fail until Phase C (was 100 of 280).
+
+## Sprint 5 review round 4 (owner Q3 a, server only)
+
+The genuineness score of a deferred read comes from the page text, not the AI read, so review r2 hid a red or suspect Type chip the officer saw before Sprint 5. Now a deferred read keeps **only its Type row** (`doc_chips_academic.type_rows`, the same rule as a read document) and no other chip; nothing is capped, as nothing else is served.
+
+- Results slip and higher results: red on `not_*`, amber on suspect, amber `final_owed`. School-leaving certificate: red on a wrong type only (Q1 a). Semester result: no Type chip, unchanged.
+- Officer: the Type chip keeps its reason key; the pill follows `pill_for` (red problem, amber check).
+- Student (`doc_chips_academic.serves_chips`): with a Type row the academic chips are served, not the deferred path. Red Type reupload; amber suspect **we_check** on a deferred read (a read document still says reupload); `final_owed` add_doc. The generic note gives way to the Type chip (Q2 a); the special notes stay. No exam tag and no plain value. With no Type row: today's deferred path, unchanged (never "upload again").
+- A deferred read with no check object stays not read.
+
+Tests: `tests/test_doc_chips_academic_r4.py`. One r2 test changed (the suspect half of the deferred slip / higher test: it now pins the amber Type, not the note). Fixture: 9 officer (ids 7640-7648) and 9 student (ids 9640-9648) cases added (S5R4); no case changed.
 
 ## The standard (target, from the approved mock-up)
 

@@ -6944,6 +6944,362 @@
     }
    ],
    "pill": "check"
+  },
+  {
+   "name": "S5R4 slip deferred wrong type keeps a red type",
+   "doc": {
+    "id": 7640,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "",
+     "exam_year": "",
+     "exam_year_status": "",
+     "school": "",
+     "school_status": "no_ref"
+    },
+    "authenticity": {
+     "status": "not_results_slip",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R4 higher deferred wrong type keeps a red type",
+   "doc": {
+    "id": 7641,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "pending",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "not_stpm_results",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R4 leaving deferred wrong type keeps a red type",
+   "doc": {
+    "id": 7642,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "",
+     "school_status": "no_ref",
+     "name": "",
+     "name_status": "no_ref",
+     "nric": "",
+     "nric_status": "no_ref",
+     "kelakuan": "",
+     "kelakuan_status": "unknown",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R4 slip deferred suspect keeps an amber type",
+   "doc": {
+    "id": 7643,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "",
+     "exam_year": "",
+     "exam_year_status": "",
+     "school": "",
+     "school_status": "no_ref"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R4 higher deferred suspect keeps an amber type",
+   "doc": {
+    "id": 7644,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "pending",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R4 higher deferred final owed keeps an amber type",
+   "doc": {
+    "id": 7645,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "pending",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "final_owed",
+     "reason": "",
+     "doc_seen": "matric_result_slip"
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R4 slip deferred genuine has no chips",
+   "doc": {
+    "id": 7646,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "",
+     "exam_year": "",
+     "exam_year_status": "",
+     "school": "",
+     "school_status": "no_ref"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [],
+   "pill": "unread"
+  },
+  {
+   "name": "S5R4 leaving deferred suspect has no type",
+   "doc": {
+    "id": 7647,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "",
+     "school_status": "no_ref",
+     "name": "",
+     "name_status": "no_ref",
+     "nric": "",
+     "nric_status": "no_ref",
+     "kelakuan": "",
+     "kelakuan_status": "unknown",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [],
+   "pill": "unread"
+  },
+  {
+   "name": "S5R4 semester deferred with a suspect mark is unchanged",
+   "doc": {
+    "id": 7648,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "",
+     "nric": "",
+     "cgpa": "",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [],
+   "pill": "unread"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -13899,6 +14255,407 @@
      "student_action": "reupload",
      "kind": "fact",
      "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 slip deferred wrong type keeps a red type",
+   "doc": {
+    "id": 9640,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "",
+     "exam_year": "",
+     "exam_year_status": "",
+     "school": "",
+     "school_status": "no_ref"
+    },
+    "authenticity": {
+     "status": "not_results_slip",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 higher deferred wrong type keeps a red type",
+   "doc": {
+    "id": 9641,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "pending",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "not_stpm_results",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 leaving deferred wrong type keeps a red type",
+   "doc": {
+    "id": 9642,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "",
+     "school_status": "no_ref",
+     "name": "",
+     "name_status": "no_ref",
+     "nric": "",
+     "nric_status": "no_ref",
+     "kelakuan": "",
+     "kelakuan_status": "unknown",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.type"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 slip deferred suspect keeps an amber type",
+   "doc": {
+    "id": 9643,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "",
+     "exam_year": "",
+     "exam_year_status": "",
+     "school": "",
+     "school_status": "no_ref"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 higher deferred suspect keeps an amber type",
+   "doc": {
+    "id": 9644,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "pending",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 higher deferred final owed keeps an amber type",
+   "doc": {
+    "id": 9645,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": null,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "pending",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "final_owed",
+     "reason": "",
+     "doc_seen": "matric_result_slip"
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.type"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.askFinal"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 slip deferred genuine has no chips",
+   "doc": {
+    "id": 9646,
+    "doc_type": "results_slip",
+    "academic_check": {
+     "candidate_name": "",
+     "name": "pending",
+     "subjects": "pending",
+     "results": "pending",
+     "slip_count": 0,
+     "missing": [],
+     "extra": [],
+     "mismatched": [],
+     "uncertain": [],
+     "exam": "",
+     "exam_year": "",
+     "exam_year_status": "",
+     "school": "",
+     "school_status": "no_ref"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": []
+  },
+  {
+   "name": "student S5R4 leaving deferred suspect has no type",
+   "doc": {
+    "id": 9647,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "",
+     "school_status": "no_ref",
+     "name": "",
+     "name_status": "no_ref",
+     "nric": "",
+     "nric_status": "no_ref",
+     "kelakuan": "",
+     "kelakuan_status": "unknown",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    }
+   },
+   "chips": [
+    {
+     "key": "assist",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.assist.review_manually"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.note"
+    }
+   ]
+  },
+  {
+   "name": "student S5R4 semester deferred with a suspect mark is unchanged",
+   "doc": {
+    "id": 9648,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "",
+     "nric": "",
+     "cgpa": "",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    },
+    "vision_fields": {
+     "student_verdict": "review_manually",
+     "fields": {},
+     "warnings": [],
+     "error": "rate_limited",
+     "service_error": true
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "assist",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.assist.review_manually"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.note"
     }
    ]
   }

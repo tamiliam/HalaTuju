@@ -446,7 +446,7 @@ def chips_for(payload):
         return _listed(payload)                      # Sprint 4: the same for the STR
     if _get(payload, 'doc_type') in _ACADEMIC:
         from . import doc_chips_academic             # Sprint 5: the four academic types, once read
-        if doc_chips_academic.read_check(payload) is not None:     # review r2: a deferred read is not read
+        if doc_chips_academic.serves_chips(payload):     # r2: a deferred read is not read; r4: but keeps its Type
             chips = doc_chips_academic.student_chips(payload)
             return chips + _academic_note(payload, chips)
     return _listed(payload) + _genuineness_note(payload)
