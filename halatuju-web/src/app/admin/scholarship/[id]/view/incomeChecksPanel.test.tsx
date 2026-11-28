@@ -262,6 +262,13 @@ describe('the Guide and FAQ income words', () => {
     expect(text).toContain('an unreadable slip shows IC No amber but Name grey')
     expect(text).toContain('there is no IC No chip at all')
   })
+  // Review r3: 'close' is off (declaration_name.SHOW_CLOSE), so Name / IC No are never a near-match amber.
+  test.each([['Guide', guide], ['FAQ', faq]])('%s does not describe a near-match amber on income Name / IC No', (_n, get) => {
+    const text = get().replace(/\s+/g, ' ')
+    expect(text).toContain('IC No is amber only when the whole document could not be read')
+    expect(text).not.toMatch(/Amber (means|is) a near match/)
+    expect(text).not.toContain('check still pending')
+  })
 })
 
 describe('other documents', () => {

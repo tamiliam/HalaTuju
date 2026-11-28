@@ -83,13 +83,13 @@ export const basicsFourChecks: ManualChapter = {
         <strong> Reasonable</strong>, <strong>Outstanding</strong> and period as plain values.
         <br /><br /><strong>Salary slips, EPF statements and support documents</strong> follow the same pattern.
         A slip or EPF statement shows <strong>Type</strong>, <strong>Name</strong> and <strong>IC No</strong>,
-        read against the IC on file for the same person; a slip adds <strong>Date</strong>. Green means it
-        matches. Amber means a near match, a check still pending, or (on IC No only) that the whole document
-        could not be read or reads as a different document. Grey means a name or IC No was not read on one
-        side, so nothing was compared: an unreadable slip shows IC No amber but Name grey. When the
-        document&rsquo;s own IC No was not read and the document itself was read, there is no IC No chip at
-        all. Red means it does not match, or the document is the wrong type (which turns Name and IC No
-        red). A slip&rsquo;s <strong>Date</strong> is green when the pay period is within the last{' '}
+        read against the IC on file for the same person; a slip adds <strong>Date</strong>. Name and IC No
+        are green when they match and red when they do not. Grey means nothing was compared: a name or IC
+        No was not read on one side, or there is no IC on file for that person. IC No is amber only when
+        the whole document could not be read or reads as a different document, so an unreadable slip shows
+        IC No amber but Name grey. When the document&rsquo;s own IC No was not read and the document itself
+        was read, there is no IC No chip at all. A wrong type turns Name red, and IC No red when an IC No
+        was read. A slip&rsquo;s <strong>Date</strong> is green when the pay period is within the last{' '}
         {INCOME_DOC_CURRENT_MONTHS} months and amber when it is older or no date shows; it is never red. An EPF statement date is shown as a plain value because nothing checks it. The slip
         amount, the EPF contribution and any copied value have no colour. If the amount looks misread, the
         amount chip is amber with a one-line reason, and a support document that could not be read is amber.
