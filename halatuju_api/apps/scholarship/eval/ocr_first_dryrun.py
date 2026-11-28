@@ -18,8 +18,10 @@ WHAT IT COMPARES WITH (two answers, never mixed)
      ``offer_read_check``'s scorer: exact / blank_correct / missing / wrong / extra per core field.
   2. the stored AI read: AGREEMENT ONLY (the AI is not the truth): agree / differ / rules_blank /
      ai_blank / both_blank per field.
-  Only the offer corpus has hand-checked answers. The other document types are agreement-only, so
-  they can never pass Gate 1 (the lane table says "no truth set").
+  The offer corpus has hand-checked answers; so may electricity bills, birth certificates and STR
+  (``<snap>/_answer_keys/<tnb|bc|str>_truth.json``, or ``--truth TYPE=FILE``): then the lane table says
+  "truth set" and Gate 1 is judged on the held-out documents. With no truth file a type is
+  agreement-only and reads "no truth set" (it cannot pass Gate 1).
 
 THE OUTPUT
   * per lane (offers: per university or family; other types: per document type): documents, how many
@@ -49,6 +51,7 @@ import glob
 import json
 import logging
 import os
+import re
 import sys
 from collections import Counter
 
@@ -69,6 +72,8 @@ LABEL_TYPES = ('str', 'electricity_bill', 'water_bill', 'birth_certificate', 'ep
 #: Types with cached text but no text parser: reported as "no rules yet".
 NO_RULES_TYPES = {'salary_slip': 'no rules yet (signature model, not a text parser)',
                   'results_slip': 'no rules yet (the slip parser reads word boxes; none cached)'}
+#: Label types that may have a hand-checked truth file ``<snap>/_answer_keys/<name>_truth.json``.
+TRUTH_NAMES = {'electricity_bill': 'tnb', 'birth_certificate': 'bc', 'str': 'str'}
 AGREEMENT = ('agree', 'differ', 'rules_blank', 'ai_blank', 'both_blank')
 COURSE = ('unique', 'none', 'refused', 'n/a', 'not_run')
 
@@ -270,7 +275,111 @@ def other_type_counts(snap_dir, doc_type):
     return out
 
 
-def other_summary(snap_dir):
+# ── Hand-checked truth for the label types (electricity bill, birth certificate, STR) ────────
+def _tidy_amount(value):
+    """An amount as a number string ('RM 1,234.5' and '1234.50' agree); not a number: tidied text."""
+    text = re.sub(r'(?i)\bRM\b|[\s,]', '', str(value or ''))
+    try:
+        return f'{float(text):.2f}'
+    except ValueError:
+        return orc.tidy_text(value)
+
+
+def _tidier(field):
+    """The comparison normaliser of one label field, chosen by its name."""
+    if 'nric' in field or field == 'year':
+        return orc.tidy_nric                   # digits only
+    if field in ('amount', 'unpaid_balance'):
+        return _tidy_amount
+    if field.endswith('date') or field.endswith('dob'):
+        return orc.tidy_date
+    return orc.tidy_text
+
+
+def _guard_key(field):
+    """The ``lane_gate`` guarded-field bucket a label field counts under (name / nric), else None."""
+    return 'nric' if 'nric' in field else 'name' if 'name' in field else None
+
+
+def truth_path(snap_dir, doc_type, truth_files=None):
+    given = (truth_files or {}).get(doc_type)
+    return given or os.path.join(snap_dir, '_answer_keys', f'{TRUTH_NAMES[doc_type]}_truth.json')
+
+
+def _truth_docs(truth):
+    """``({key: doc}, {held-out keys})`` of a truth file: the container is "docs" (BC, STR) or "bills" (TNB)."""
+    docs = truth.get('docs') if isinstance(truth.get('docs'), dict) else truth.get('bills')
+    docs = docs if isinstance(docs, dict) else {}
+    held = {k for k in (truth.get('heldout') or []) if isinstance(k, str)}
+    held |= {k for k, d in docs.items() if isinstance(d, dict) and d.get('split') == 'heldout'}
+    return docs, held
+
+
+def _new_truth_split():
+    return {'docs': 0, 'unreadable': 0, 'incomplete': 0, 'no_text': 0, 'rules_unanswered': 0, 'locked': 0,
+            'core_right': 0, 'core_total': 0, 'not_checked_cells': 0, 'wrong': Counter(), 'fields': {}}
+
+
+def truth_counts(snap_dir, doc_type, path):
+    """Counts-only score of the rules against a truth file, or None when the file does not exist.
+    Per split (heldout / dev): documents, unreadable, incomplete, no cached text, rules unanswered
+    (the parser returned None), rules answered, and per-field outcome buckets over the answered fields
+    only. A field in ``not_checked`` is skipped. No value and no key is kept or printed."""
+    truth = orc.read_json_file(path)
+    if not isinstance(truth, dict):
+        return None
+    docs, held = _truth_docs(truth)
+    out = {'heldout': _new_truth_split(), 'dev': _new_truth_split()}
+    for key, doc in sorted(docs.items()):
+        if not isinstance(doc, dict):
+            continue
+        c = out['heldout' if key in held else 'dev']
+        c['docs'] += 1
+        if not doc.get('is_readable'):
+            c['unreadable'] += 1
+            continue
+        c['incomplete'] += not doc.get('complete')
+        txt = os.path.join(snap_dir, f'{key}.ocr.txt')
+        if not os.path.isfile(txt):
+            c['no_text'] += 1
+            continue
+        with open(txt, encoding='utf-8') as fh:
+            read = doc_parse.parse_by_labels(doc_type, fh.read())
+        if read is None:
+            c['rules_unanswered'] += 1
+            continue
+        c['locked'] += 1
+        skip = set(doc.get('not_checked') or [])
+        for field, expected in sorted((doc.get('fields') or {}).items()):
+            if field in skip:
+                c['not_checked_cells'] += 1
+                continue
+            outcome = orc.field_outcome(expected, read.get(field), _tidier(field))
+            c['fields'].setdefault(field, Counter())[outcome] += 1
+            c['core_total'] += 1
+            c['core_right'] += outcome in orc.RIGHT
+            guard = _guard_key(field)
+            if guard and outcome in ('wrong', 'extra'):
+                c['wrong'][guard] += 1
+    return out
+
+
+def truth_gate(heldout):
+    """``(verdict, why)`` of Gate 1 for a label type from its held-out truth counts: ``lane_gate`` as
+    the offer path calls it (the course match does not apply to these types: passed as 0 wrong)."""
+    gate = lane_gate(locked=heldout['locked'], core_right=heldout['core_right'],
+                     core_total=heldout['core_total'], wrong=heldout['wrong'], course_match_wrong=0)
+    return ('pass' if gate.passed else 'fail'), '; '.join(gate.reasons)
+
+
+def _freeze_truth(counts):
+    """JSON-ready counts: Counters to dicts, outcome buckets in a fixed order."""
+    return {split: {**c, 'wrong': dict(c['wrong']),
+                    'fields': {f: {o: n[o] for o in orc.OUTCOMES} for f, n in sorted(c['fields'].items())}}
+            for split, c in counts.items()}
+
+
+def other_summary(snap_dir, truth_files=None):
     rows = []
     for doc_type in LABEL_TYPES:
         c = other_type_counts(snap_dir, doc_type)
@@ -279,6 +388,12 @@ def other_summary(snap_dir):
         c.update({'agree_cells': agree, 'compared_cells': cells,
                   'status': 'no truth set' if c['texts'] else 'no cached text',
                   'why': 'agreement with the stored AI only; cannot pass Gate 1'})
+        tc = truth_counts(snap_dir, doc_type, truth_path(snap_dir, doc_type, truth_files)) \
+            if doc_type in TRUTH_NAMES and c['texts'] else None
+        if tc is not None:
+            verdict, why = truth_gate(tc['heldout'])
+            c.update({'status': 'truth set', 'gate': verdict, 'truth': _freeze_truth(tc),
+                      'why': f'Gate 1 {verdict}' + (f': {why}' if why else '')})
         c['fields'] = {f: {b: n[b] for b in AGREEMENT} for f, n in sorted(c['fields'].items())}
         rows.append(c)
     for doc_type, why in NO_RULES_TYPES.items():
@@ -293,7 +408,7 @@ def _pct(n, d):
     return f'{100.0 * n / d:.1f}%' if d else '-'
 
 
-def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher):
+def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None):
     lanes = aggregate_offers(offer_records(eval_dir, split, split_file, matcher))
     offers = []
     for name, lane in sorted(lanes.items(), key=lambda kv: (-kv[1]['docs'], kv[0])):
@@ -304,7 +419,7 @@ def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher):
                        'wrong': dict(lane['wrong']), 'course': {c: lane['course'][c] for c in COURSE},
                        'fields': {f: {o: lane['fields'][f][o] for o in orc.OUTCOMES} for f in orc.CORE},
                        'ai': {f: {b: lane['ai'][f][b] for b in AGREEMENT} for f in orc.CORE}})
-    return {'split': split, 'offers': offers, 'other': other_summary(snap_dir) if snap_dir else []}
+    return {'split': split, 'offers': offers, 'other': other_summary(snap_dir, truth_files) if snap_dir else []}
 
 
 def _print_offer_lane(lane):
@@ -343,6 +458,18 @@ def print_report(s):
               f"AI {row['ai_compared']}  agreement {_pct(row['agree_cells'], row['compared_cells'])}")
         for field, c in row['fields'].items():
             print(f'  {field:<18}' + '  '.join(f'{b} {c[b]}' for b in AGREEMENT))
+        for split_name in ('heldout', 'dev'):
+            t = (row.get('truth') or {}).get(split_name)
+            if t is None:
+                continue
+            print(f"  TRUTH {split_name}: docs {t['docs']}  unreadable {t['unreadable']}  incomplete "
+                  f"{t['incomplete']}  no text {t['no_text']}  rules unanswered {t['rules_unanswered']}  "
+                  f"rules answered {t['locked']}  agreement {_pct(t['core_right'], t['core_total'])}  "
+                  f"not-checked cells {t['not_checked_cells']}")
+            for field, c in t['fields'].items():
+                print(f'    {field:<18}' + '  '.join(f'{o} {c[o]}' for o in orc.OUTCOMES))
+        if row.get('gate'):
+            print(f"  {row['why']}")
 
 
 def main(argv=None):
@@ -352,15 +479,24 @@ def main(argv=None):
     ap.add_argument('--snap-dir', default=DEFAULT_SNAP_DIR, help="the other types' snapshots/ folder")
     ap.add_argument('--split-file', default=orc.SPLIT_PATH)
     ap.add_argument('--catalogue-db', default=None, help='a sqlite file holding the catalogue')
+    ap.add_argument('--truth', action='append', default=[], metavar='TYPE=FILE',
+                    help='a truth file for electricity_bill, birth_certificate or str (default: '
+                         '<snap-dir>/_answer_keys/<tnb|bc|str>_truth.json); repeatable')
     ap.add_argument('--json', action='store_true', help='the summary as JSON (counts only)')
     args = ap.parse_args(argv)
+    truth_files = {}
+    for spec in args.truth:
+        name, _, file = spec.partition('=')
+        if name not in TRUTH_NAMES or not file:
+            ap.error('--truth takes TYPE=FILE, TYPE one of ' + ', '.join(TRUTH_NAMES))
+        truth_files[name] = file
     logging.getLogger('pypdf').setLevel(logging.CRITICAL)      # a damaged corpus PDF's warnings are noise here
     if not orc.offer_keys(args.eval_dir):
         print(f'No offer letters in {args.eval_dir} - this measurement needs the local corpus.')
         return 2
     matcher = setup_django(args.catalogue_db)
     snap_dir = args.snap_dir if os.path.isdir(args.snap_dir) else ''
-    summary = dryrun_summary(args.eval_dir, snap_dir, args.split, args.split_file, matcher)
+    summary = dryrun_summary(args.eval_dir, snap_dir, args.split, args.split_file, matcher, truth_files)
     if args.json:
         print(json.dumps(summary, indent=1, sort_keys=True))
     else:
