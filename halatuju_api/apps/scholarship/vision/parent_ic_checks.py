@@ -1,0 +1,184 @@
+"""OCR-15 phase 2 (part A): the free checks on a PARENT's MyKad read.
+
+A parent's card has no typed number to compare with (the student types only their own), so the old
+gate measured it against the STUDENT's profile and sent almost every parent card to the paid second
+opinion. These checks replace that comparison for ``parent_ic`` only. Each one can only REFUSE: any
+failed check, or a check that cannot run (no student number, no reference name), sends the card to
+the AI second opinion exactly as before. Only a read that passes EVERY check stands without it.
+
+The checks, in order (the first failure is the answer, a short code, never personal data):
+
+* ``no_number`` / ``bad_digits``: the read must give exactly 12 digits.
+* ``several_numbers``: the card's text must hold one IC number only (two cards in one photo, or a
+  student's card beside the parent's, could put the wrong number first).
+* ``bad_date``: the first six digits must be a real YYMMDD date.
+* ``bad_place``: the 7th and 8th digits must be a place-of-birth code the JPN issues.
+* ``same_as_student``: the number must not be the student's own.
+* ``no_student_date``: the student's own number must give a real birth date (else age cannot run).
+* ``parent_age``: the holder must be born 15 to 75 years before the student. An elder brother or
+  sister, or a grandparent guardian, fails this and goes to the AI (today's path).
+* ``sex_vs_marker``: where the card's name carries a parentage marker (A/L, BIN, S/O are male; A/P,
+  BINTI, D/O are female), the last digit must agree (odd male, even female).
+* ``sex_vs_member``: a card tagged father or brother must end odd; mother or sister, even.
+* ``no_name`` / ``no_reference`` / ``name_mismatch`` / ``name_short``: the read name must agree with
+  one of that parent's reference names (``income_engine.parent_ic_reference``: the roster, then the
+  parent's own income proof) on ``names.name_match`` (the owner's NRIC words, unchanged), and must
+  not be a strict subset of any agreeing reference (a lost name line, as D4 on the student's card).
+
+Pure: no database, no network, never raises (a fault reads as a failed check)."""
+
+import re
+from datetime import date
+
+from .mykad import _NRIC_REGEX, _trailing_marker_canonical
+from .names import _canonical_nric, canonical_name_tokens, name_match
+
+#: Recorded with each parent card's outcome (``vision_fields['parent_ic_rules']``) so a decision
+#: can always be traced to the rules that made it. Bump on any change to the checks below.
+PARENT_IC_RULES_VERSION = '1.0.0'
+
+#: The gap, in whole years, between the holder's and the student's birth dates that a parent's
+#: card may show. Outside it the card goes to the AI.
+MIN_PARENT_GAP_YEARS = 15
+MAX_PARENT_GAP_YEARS = 75
+
+#: JPN place-of-birth codes (the 7th and 8th digits): the states (01-16, 21-59), the listed
+#: countries and regions (60-68, 71-72, 74-79, 82-93) and 98 / 99. Anything else is a misread.
+VALID_PLACE_CODES = frozenset(
+    list(range(1, 17)) + list(range(21, 60)) + list(range(60, 69)) + [71, 72]
+    + list(range(74, 80)) + list(range(82, 94)) + [98, 99])
+
+_MALE_MARKERS = re.compile(r'\b(a\s*/\s*l|s\s*/\s*o|bin)\b', re.IGNORECASE)
+_FEMALE_MARKERS = re.compile(r'\b(a\s*/\s*p|d\s*/\s*o|binti)\b', re.IGNORECASE)
+_MEMBER_SEX = {'father': 'M', 'brother': 'M', 'mother': 'F', 'sister': 'F'}
+
+
+def twelve_digits(nric: str) -> str:
+    """The read's digits when there are exactly 12 of them, else ''."""
+    digits = _canonical_nric(nric)
+    return digits if len(digits) == 12 and digits.isdigit() else ''
+
+
+def _real_date(year: int, month: int, day: int):
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def birth_dates(digits: str) -> list:
+    """Every real date the YYMMDD can stand for (19YY and 20YY), oldest first; [] when neither."""
+    if len(digits) != 12:
+        return []
+    yy, mm, dd = int(digits[:2]), int(digits[2:4]), int(digits[4:6])
+    return [d for d in (_real_date(1900 + yy, mm, dd), _real_date(2000 + yy, mm, dd)) if d]
+
+
+def student_birth_date(student_nric: str, today: date):
+    """The student's birth date from their own number: the latest real reading not after today."""
+    dates = [d for d in birth_dates(twelve_digits(student_nric)) if d <= today]
+    return dates[-1] if dates else None
+
+
+def _years_between(older: date, younger: date) -> int:
+    years = younger.year - older.year
+    if (younger.month, younger.day) < (older.month, older.day):
+        years -= 1
+    return years
+
+
+def parent_birth_date(digits: str, student_born: date):
+    """The holder's birth date: the ONE reading 15 to 75 years before the student, else None.
+    The window is narrower than a century, so two readings can never both fit."""
+    fits = [d for d in birth_dates(digits)
+            if MIN_PARENT_GAP_YEARS <= _years_between(d, student_born) <= MAX_PARENT_GAP_YEARS]
+    return fits[0] if len(fits) == 1 else None
+
+
+def place_code_valid(digits: str) -> bool:
+    return len(digits) == 12 and int(digits[6:8]) in VALID_PLACE_CODES
+
+
+def sex_of_number(digits: str) -> str:
+    """'M' for an odd last digit, 'F' for an even one."""
+    return 'M' if int(digits[-1]) % 2 else 'F'
+
+
+def marker_sex(name: str) -> str:
+    """The sex the name's parentage marker states, or '' when it has none (or both kinds)."""
+    text = name or ''
+    trailing = _trailing_marker_canonical(text)
+    male = bool(_MALE_MARKERS.search(text)) or trailing in ('A/L', 'S/O')
+    female = bool(_FEMALE_MARKERS.search(text)) or trailing in ('A/P', 'D/O')
+    if male == female:
+        return ''
+    return 'M' if male else 'F'
+
+
+def distinct_numbers(text: str) -> int:
+    """How many different IC-shaped numbers the card's text holds."""
+    return len({_canonical_nric(m) for m in _NRIC_REGEX.findall(text or '')})
+
+
+def _short_of(read: str, ref: str) -> bool:
+    a, b = canonical_name_tokens(read), canonical_name_tokens(ref)
+    return bool(a) and a < b
+
+
+def name_failure(name: str, reference_names) -> str:
+    """'' when the read name agrees with a reference name and is short of none that agrees."""
+    if not (name or '').strip():
+        return 'no_name'
+    refs = [r for r in (reference_names or []) if (r or '').strip()]
+    if not refs:
+        return 'no_reference'
+    agreeing = [r for r in refs if name_match(name, r) != 'mismatch']
+    if not agreeing:
+        return 'name_mismatch'
+    if any(_short_of(name, r) for r in agreeing):
+        return 'name_short'
+    return ''
+
+
+def number_failure(nric: str, text: str, *, student_nric: str, member: str, name: str,
+                   today: date) -> str:
+    """'' when the read number passes every number check (see the module docstring)."""
+    if not (nric or '').strip():
+        return 'no_number'
+    digits = twelve_digits(nric)
+    if not digits:
+        return 'bad_digits'
+    if text is not None and distinct_numbers(text) > 1:
+        return 'several_numbers'
+    if not birth_dates(digits):
+        return 'bad_date'
+    if not place_code_valid(digits):
+        return 'bad_place'
+    student = twelve_digits(student_nric)
+    if student and student == digits:
+        return 'same_as_student'
+    student_born = student_birth_date(student_nric, today)
+    if student_born is None:
+        return 'no_student_date'
+    if parent_birth_date(digits, student_born) is None:
+        return 'parent_age'
+    sex = sex_of_number(digits)
+    stated = marker_sex(name)
+    if stated and stated != sex:
+        return 'sex_vs_marker'
+    expected = _MEMBER_SEX.get((member or '').strip().lower(), '')
+    if expected and expected != sex:
+        return 'sex_vs_member'
+    return ''
+
+
+def parent_ic_failure(nric: str, name: str, text, *, student_nric: str, member: str,
+                      reference_names, today: date) -> str:
+    """The first failed check's code, or '' when the free read of a parent's card may stand.
+    Never raises: an unexpected fault reads as ``error`` (a failure, so the AI is asked)."""
+    try:
+        return (number_failure(nric, text, student_nric=student_nric, member=member, name=name,
+                               today=today)
+                or name_failure(name, reference_names))
+    except Exception:       # a check that cannot run is never a pass
+        return 'error'

@@ -12,6 +12,7 @@ from ..genuineness.bands import keep_stored_authenticity
 from ..read_errors import IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, is_ai_service_error
 from .names import canonical_name_tokens, name_match, nric_match, same_raw_words
 from .ocr import _doc_usage_ctx
+from . import parent_ic_checks   # OCR-15 phase 2: the free checks on a parent's card
 from .. import ocr_keep        # OCR-15: the IC read's Vision text is kept (private; see ocr_keep.py)
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
@@ -42,7 +43,22 @@ def _signatures(profile) -> list:
         return []
 
 
-def _should_gemini_ic(result: dict, profile, own_card: bool = False) -> bool:
+def _parent_rules_failure(doc, result: dict, profile, text: str) -> str:
+    """OCR-15 phase 2: the first failed free check on a PARENT's card (``parent_ic_checks``), or ''
+    when the free read may stand. The reference names are that parent's own
+    (``parent_ic_reference``), the age is measured against the student's own number, and the sex
+    against the card's tag (else the declared earner, as the reference reads it)."""
+    from ..income_engine import parent_ic_reference
+    app = getattr(doc, 'application', None)
+    member = ((getattr(doc, 'household_member', '') or '').strip()
+              or (getattr(app, 'income_earner', '') or '').strip())
+    return parent_ic_checks.parent_ic_failure(
+        result.get('nric') or '', result.get('name') or '', text,
+        student_nric=(getattr(profile, 'nric', '') or '') if profile else '', member=member,
+        reference_names=parent_ic_reference(doc).names, today=timezone.localdate())
+
+
+def _should_gemini_ic(result: dict, profile, own_card: bool = False, parent_rules=None) -> bool:
     """Escalate to the Gemini second opinion only when the deterministic read is
     low-confidence: a core field is missing, OR it disagrees with the profile the
     student typed (a likely OCR misread, not necessarily a real mismatch). A clean
@@ -52,9 +68,16 @@ def _should_gemini_ic(result: dict, profile, own_card: bool = False) -> bool:
     name is SHORTER than the typed name (a strict subset) escalates too, because a lost second
     line of the name reads exactly like that — and so does one SHORTER than a name the student
     signed (``_signatures``), however short the profile name was later edited. A read LONGER than
-    the typed name does not."""
+    the typed name does not.
+
+    ``parent_rules`` (OCR-15 phase 2, a ``parent_ic`` only): the code ``_parent_rules_failure``
+    gave. A parent's card is never measured against the STUDENT's profile: it escalates exactly
+    when one of its own free checks failed or could not run ('' = all passed, the free read
+    stands). None (every other card) keeps the rules above."""
     if not getattr(settings, 'IC_GEMINI_FALLBACK_ENABLED', True):
         return False
+    if parent_rules is not None:
+        return bool(parent_rules)
     nric = (result.get('nric') or '').strip()
     name = (result.get('name') or '').strip()
     if not nric or not name:
@@ -128,6 +151,9 @@ def _merge_ic_reads(det: dict, g: dict, profile, own_card: bool = False) -> dict
 #: answering (third pass L1).
 IC_SECOND_READING = 'ic_second_reading'
 
+#: OCR-15 phase 2: where a parent card's free-check outcome is kept (a version and a code, no data).
+PARENT_IC_RULES = 'parent_ic_rules'
+
 #: OCR-15: the ``reader`` an IC or parent IC read stores its Vision text under (``ocr_keep``).
 IC_TEXT_READER = 'run_vision_for_document'
 
@@ -191,6 +217,7 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
     used_gemini = False
     second_reading = None           # L5: the second reader's usable answer, kept for a re-run
     second, second_error = '', ''   # TD-390: the second opinion was 'ok' / failed on 'ours' / 'theirs'
+    parent_rules = None             # OCR-15 phase 2: a parent card's first failed check ('' = none)
     with _ctx:
         if image is None:
             result = {'nric': '', 'name': '', 'address': '', 'error': 'could not fetch image'}
@@ -201,7 +228,13 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
             if not result.get('error'):
                 profile = getattr(doc.application, 'profile', None)
                 own_card = getattr(doc, 'doc_type', '') == 'ic'   # D4: the student's own card only
-                if _v._should_gemini_ic(result, profile, own_card=own_card):
+                if getattr(doc, 'doc_type', '') == 'parent_ic':   # OCR-15 phase 2: its own checks
+                    try:
+                        parent_rules = _parent_rules_failure(doc, result, profile, ''.join(seen))
+                    except Exception:    # a check that cannot run is never a pass: ask the AI
+                        logger.warning('parent ic rules failed for doc %s', doc.id, exc_info=True)
+                        parent_rules = 'error'
+                if _v._should_gemini_ic(result, profile, own_card=own_card, parent_rules=parent_rules):
                     # L5: an automatic re-run of the same image reuses the answer it already paid
                     # for (same model, same question); a deliberate re-read asks again.
                     g = None if fresh else _stored_second_reading(doc, image)
@@ -265,6 +298,11 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
             vf[IC_SECOND_READING] = second_reading
         else:
             vf.pop(IC_SECOND_READING, None)
+        if parent_rules is not None:   # OCR-15 phase 2: which rules judged it, and the first failure
+            vf[PARENT_IC_RULES] = {'version': parent_ic_checks.PARENT_IC_RULES_VERSION,
+                                   'failed': parent_rules}
+        else:
+            vf.pop(PARENT_IC_RULES, None)
     if image is not None and getattr(settings, 'DOC_GENUINENESS_CHECK_ENABLED', False):
         with usage.usage_context(application=getattr(doc, 'application', None), source='genuineness'):
             auth = _v.ic_genuineness(image, doc.content_type)

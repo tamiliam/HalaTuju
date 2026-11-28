@@ -188,6 +188,10 @@ _NOT_A_MODEL_VERSION = {
         'A hash of the IC second-opinion READ prompt (NRIC / name / address): it keys the reuse of '
         'a stored second reading. A field reader, not a scorer; IC genuineness is its own '
         "registered model ('ic', genuineness/ic.py MODEL_VERSION).",
+    'apps/scholarship/vision/parent_ic_checks.py:PARENT_IC_RULES_VERSION':
+        'The free checks on a parent IC read (OCR-15 phase 2): they only decide whether the '
+        'card is sent to the AI for a second reading, and are stamped into vision_fields. A '
+        'gate on a field reader, not a scorer; IC genuineness is its own registered model.',
     'apps/scholarship/vision/field_extraction.py:SLIP_READER_VERSION':
         'The SPM slip field read (OCR to fields). Not on the LL3 model list; a reader, not a '
         'scorer. To register it, add it to MODELS.',

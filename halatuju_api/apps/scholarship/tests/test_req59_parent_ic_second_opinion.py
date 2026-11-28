@@ -105,9 +105,10 @@ class AFathersCardIsComparedWithTheFather(TestCase):
         app = _app()
         _slip(app, 'father', 'KUMAR A/L RAJU', FATHER_NRIC)
         for second_nric in (FATHER_NRIC, STUDENT_NRIC):
-            pic = _read(_doc(app, 'parent_ic', 'father'), nric='700101-14-5617', name='KUMAR A/L RAJU',
+            # OCR-15 phase 2: a misread month (13) fails the free checks, so the AI is still asked.
+            pic = _read(_doc(app, 'parent_ic', 'father'), nric='701301-14-5617', name='KUMAR A/L RAJU',
                         second={'nric': second_nric, 'name': 'KUMAR A/L RAJU', 'address': ''})
-            self.assertEqual(pic.vision_nric, '700101-14-5617')
+            self.assertEqual(pic.vision_nric, '701301-14-5617')
 
     def test_the_second_opinion_still_fills_a_number_the_cheap_read_missed(self):
         app = _app()
