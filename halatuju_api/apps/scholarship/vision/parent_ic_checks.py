@@ -37,6 +37,9 @@ The checks, in order (the first failure is the answer, a short code, never perso
   'genuine' (none yet = not), it is not the card's own file (same size and content type, or an
   unknown size), and its kept OCR text is neither the card's own text nor a page showing a MyKad
   face (``card_face_markers``: the same photo, or a combined IC + payslip scan, filed as a proof).
+  1.2.1 (final review): a salary slip or EPF source with NO kept text is dropped too
+  (``needs_kept_text``): kept text exists only since S0b, and a write can be lost, so the text
+  guard could not run on it; a combined IC + payslip scan reads genuine on its wage fields.
 
 Pure: no database, no network, never raises (a fault reads as a failed check)."""
 
@@ -48,7 +51,7 @@ from .names import _canonical_nric, canonical_name_tokens, name_match
 
 #: Recorded with each parent card's outcome (``vision_fields['parent_ic_rules']``) so a decision
 #: can always be traced to the rules that made it. Bump on any change to the checks below.
-PARENT_IC_RULES_VERSION = '1.2.0'
+PARENT_IC_RULES_VERSION = '1.2.1'
 
 #: 1.2.0: words printed on a MyKad's own face (the same list the salary slip, water and electricity
 #: scorers reject a card photo by; 'KAD PENGENALAN' and 'MYKAD' are left out because a real payslip,
@@ -67,6 +70,19 @@ _FACE_MARKERS_BY_TYPE = {'birth_certificate': ('PENGARAH PENDAFTARAN',),
 def card_face_markers(doc_type: str) -> tuple:
     """The MyKad face words that drop a corroborating document of ``doc_type`` (1.2.0)."""
     return _FACE_MARKERS_BY_TYPE.get(doc_type or '', CARD_FACE_MARKERS)
+
+
+#: 1.2.1: the source types whose text guard MUST run: one with no kept text is dropped (fail
+#: closed). A combined IC + payslip scan reads genuine as a slip or an EPF statement on its own wage
+#: or contribution fields, so only its text shows the card. A birth certificate and an STR keep
+#: 1.2.0's rule (no kept text, the other guards decide): their own Layer-1 type check rejects a
+#: MyKad photo (``not_birth_certificate`` / ``not_str``).
+KEPT_TEXT_REQUIRED = frozenset({'salary_slip', 'epf'})
+
+
+def needs_kept_text(doc_type: str) -> bool:
+    """1.2.1: a source of ``doc_type`` counts only when it has kept text (``KEPT_TEXT_REQUIRED``)."""
+    return (doc_type or '') in KEPT_TEXT_REQUIRED
 
 #: The gap, in whole years, between the holder's and the student's birth dates that a parent's
 #: card may show. Outside it the card goes to the AI.

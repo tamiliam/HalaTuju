@@ -54,6 +54,17 @@ def _with_bc(**kw):
     return app
 
 
+SLIP_TEXT = 'SLIP GAJI NOVEMBER\nGAJI POKOK 2,100.00\nKWSP 231.00\nNO K/P 700101-14-5677\n'
+
+
+def _keep(test, doc, text=SLIP_TEXT):
+    """Store ``doc``'s kept OCR text (1.2.1: a slip or EPF source counts only with it)."""
+    from apps.scholarship import ocr_keep
+    with test.captureOnCommitCallbacks(execute=True):
+        test.assertTrue(ocr_keep.keep(doc, text, source='vision_ocr', reader='test'))
+    return doc
+
+
 def _read(doc, *, nric, name, text=None, second=None):
     """Vision answers ``nric``/``name`` (and ``text`` as the card's text); the mocked Gemini answers
     ``second``. Returns (the saved doc, the Gemini mock)."""
@@ -111,12 +122,12 @@ class TheNumberMustBeCorroboratedEndToEnd(TestCase):
 
     def test_the_fathers_own_salary_slip_corroborates(self):
         app = _app()
-        _doc(app, 'salary_slip', 'father', {'nric': '700101145677'})
+        _keep(self, _doc(app, 'salary_slip', 'father', {'nric': '700101145677'}))
         self.assertEqual(self._rules_and_ai_calls(app, 'father', FATHER_NRIC, 'KUMAR A/L RAJU'), ('', 0))
 
     def test_a_bc_and_a_slip_that_disagree_go_to_the_ai(self):
         app = _with_bc()
-        _doc(app, 'salary_slip', 'father', {'nric': '710101-14-5677'})
+        _keep(self, _doc(app, 'salary_slip', 'father', {'nric': '710101-14-5677'}))
         self.assertEqual(self._rules_and_ai_calls(app, 'father', FATHER_NRIC, 'KUMAR A/L RAJU'),
                          ('corroboration_mismatch', 1))
 
@@ -212,15 +223,13 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
     """1.2.0 (part A review BLOCKER): every upload key carries the doc type and a fresh random id, so
     the same photo filed as a proof never shares the card's storage path. A source counts only when
     it is genuine, is not the card's own file (size + content type) and its kept text is not the
-    card's own page. Each case below must go to the AI."""
+    card's own page (1.2.1: a slip or EPF must HAVE kept text). Each case below must go to the AI.
+    The slips that test another guard keep clean text, so only that guard can drop them."""
 
     CARD_TEXT = f'MYKAD\nWARGANEGARA\n{FATHER_NRIC}\nKUMAR A/L RAJU\nLELAKI\n'
-    SLIP_TEXT = 'SLIP GAJI NOVEMBER\nGAJI POKOK 2,100.00\nKWSP 231.00\nNO K/P 700101-14-5677\n'
 
-    def _keep(self, doc, text):
-        from apps.scholarship import ocr_keep
-        with self.captureOnCommitCallbacks(execute=True):
-            self.assertTrue(ocr_keep.keep(doc, text, source='vision_ocr', reader='test'))
+    def _keep(self, doc, text=SLIP_TEXT):
+        return _keep(self, doc, text)
 
     def _judged(self, app, card, text=None):
         with self.captureOnCommitCallbacks(execute=True):
@@ -266,7 +275,7 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
         for status in ('suspect', 'not_salary_slip', 'low_confidence'):
             with self.subTest(status=status):
                 app = _app()
-                _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, status=status)
+                self._keep(_doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, status=status))
                 self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')),
                                  ('no_corroboration', 1))
 
@@ -274,7 +283,7 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
         for status in (None, 'unchecked'):
             with self.subTest(status=status):
                 app = _app()
-                _doc(app, 'epf', 'father', {'nric': FATHER_NRIC}, status=status)
+                self._keep(_doc(app, 'epf', 'father', {'nric': FATHER_NRIC}, status=status))
                 self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')),
                                  ('no_corroboration', 1))
 
@@ -287,14 +296,14 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
 
     def test_a_proof_of_unknown_size_goes_to_the_ai(self):
         app = _app()
-        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, size=0)
+        self._keep(_doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}, size=0))
         self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
 
     def test_a_combined_ic_and_payslip_page_goes_to_the_ai(self):
         """One scan of the card beside the payslip, filed in both slots at different sizes: the
         slip reads genuine on its wage labels, but its kept text shows the card's face."""
         app = _app()
-        combined = self.CARD_TEXT + self.SLIP_TEXT
+        combined = self.CARD_TEXT + SLIP_TEXT
         slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
         self._keep(slip, combined)
         self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father'), combined),
@@ -302,17 +311,53 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
 
     def test_a_genuine_separate_slip_still_corroborates(self):
         app = _app()
-        slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
-        self._keep(slip, self.SLIP_TEXT)
+        slip = self._keep(_doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}))
         card = _doc(app, 'parent_ic', 'father')
         self.assertEqual(self._judged(app, card), ('', 0))
         card.refresh_from_db()
         self.assertEqual(card.vision_fields['parent_ic_rules']['sources'],
                          [{'id': slip.pk, 'type': 'salary_slip'}])
 
-    def test_a_genuine_slip_with_no_kept_text_still_corroborates(self):
+    def test_a_genuine_slip_with_no_kept_text_goes_to_the_ai(self):
+        """1.2.1 (final review should-fix 1): with no kept text the text guard cannot run, so a
+        combined IC + payslip scan (genuine on its wage fields, another size) would stand free. The
+        slip is dropped; the card goes to the AI."""
         app = _app()
         _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
+
+    def test_a_genuine_epf_with_no_kept_text_goes_to_the_ai(self):
+        app = _app()
+        _doc(app, 'epf', 'father', {'nric': FATHER_NRIC})
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
+
+    def test_blank_kept_text_on_a_slip_is_no_kept_text(self):
+        from django.utils import timezone
+        from apps.scholarship.models import ApplicantDocumentOcrText
+        app = _app()
+        slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        ApplicantDocumentOcrText.objects.create(document=slip, text='  \n', source='vision_ocr',
+                                                reader='test', stored_at=timezone.now())
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
+
+    def test_a_slip_with_no_kept_text_leaves_the_bc_to_decide(self):
+        app = _with_bc()
+        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        card = _doc(app, 'parent_ic', 'father')
+        self.assertEqual(self._judged(app, card), ('', 0))
+        card.refresh_from_db()
+        self.assertEqual([s['type'] for s in card.vision_fields['parent_ic_rules']['sources']],
+                         ['birth_certificate'])
+
+    def test_a_bc_or_str_with_no_kept_text_still_counts(self):
+        """1.2.1 keeps 1.2.0 on these two: their own Layer-1 type check rejects a MyKad photo."""
+        app = _app()
+        _bc(app)
+        self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('', 0))
+        app = make_application('profile_complete', income_route='str', income_earner='father',
+                               student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'),
+                               father_name='Kumar A/L Raju', other_family_members=[])
+        _doc(app, 'str', '', {'recipient_nric': FATHER_NRIC})
         self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('', 0))
 
     def test_a_dropped_source_leaves_the_others_to_decide(self):
@@ -337,9 +382,9 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
 
     def test_no_number_is_recorded_with_the_sources(self):
         app = _app()
-        _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        self._keep(_doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC}))
         card = _doc(app, 'parent_ic', 'father')
-        self._judged(app, card)
+        self.assertEqual(self._judged(app, card), ('', 0))
         card.refresh_from_db()
         stored = str(card.vision_fields['parent_ic_rules'])
         self.assertNotIn('700101', stored)

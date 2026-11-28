@@ -111,8 +111,22 @@ class TheCorroboration(SimpleTestCase):
                             'mother': []}, proofs=[])
         self.assertEqual(c['corr_dropped_card_text'], 1)
 
-    def test_a_genuine_separate_slip_with_no_text_still_counts(self):
-        c = self._score(bc={'father': [], 'mother': []}, proofs=[_src(FATHER, text='')])
+    def test_a_genuine_slip_or_epf_with_no_text_is_dropped(self):
+        """1.2.1, as production: the text guard must run on a slip or EPF."""
+        for doc_type in ('salary_slip', 'epf'):
+            with self.subTest(doc_type=doc_type):
+                c = self._score(bc={'father': [], 'mother': []},
+                                proofs=[_src(FATHER, text=' \n', doc_type=doc_type)])
+                self.assertEqual((c['corr_upper_no_corroboration'], c['corr_dropped_no_text']), (1, 1))
+
+    def test_a_bc_or_str_with_no_text_still_counts(self):
+        c = self._score(bc={'father': [_src(FATHER, text='', doc_type='birth_certificate')],
+                            'mother': []}, proofs=[_src(FATHER, text='', doc_type='str')])
+        self.assertEqual((c['corr_lower_accepted'], c['corr_upper_accepted']), (1, 1))
+        self.assertNotIn('corr_dropped_no_text', c)
+
+    def test_a_genuine_separate_slip_with_clean_text_still_counts(self):
+        c = self._score(bc={'father': [], 'mother': []}, proofs=[_src(FATHER)])
         self.assertEqual(c['corr_upper_accepted'], 1)
 
 

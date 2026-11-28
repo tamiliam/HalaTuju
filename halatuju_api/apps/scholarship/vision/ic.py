@@ -47,15 +47,20 @@ def _corroborating_sources(doc, text: str) -> list:
     """OCR-15 part A 1.2.0: ``income_engine.parent_ic_sources`` (separate, genuine, not the card's
     own file) less any source whose KEPT OCR text is the card's own text or shows a MyKad face
     (``parent_ic_checks.card_face_markers``, per document type): the same photo, or a combined
-    IC + payslip page, filed as a proof. ``ocr_keep`` answers with ids only; a source with no kept
-    text rests on the other guards. Any fault here raises, and the caller reads that as a failed
+    IC + payslip page, filed as a proof. 1.2.1: a salary slip or EPF source with NO kept text is
+    dropped too (``parent_ic_checks.needs_kept_text``: the text guard must run on it); a birth
+    certificate or STR with none rests on the other guards (its own type check rejects a MyKad).
+    ``ocr_keep`` answers with ids only. Any fault here raises, and the caller reads that as a failed
     check (the AI)."""
     from ..income_engine import parent_ic_sources
     sources = parent_ic_sources(doc)
+
+    def rule(s):
+        return (parent_ic_checks.card_face_markers(s['type']), parent_ic_checks.needs_kept_text(s['type']))
     same = set()
-    for markers in {parent_ic_checks.card_face_markers(s['type']) for s in sources}:
-        ids = [s['id'] for s in sources if parent_ic_checks.card_face_markers(s['type']) == markers]
-        same |= ocr_keep.ids_with_kept_text_like(ids, same_as=text or '', markers=markers)
+    for markers, or_none in {rule(s) for s in sources}:
+        ids = [s['id'] for s in sources if rule(s) == (markers, or_none)]
+        same |= ocr_keep.ids_with_kept_text_like(ids, same_as=text or '', markers=markers, or_none=or_none)
     return [s for s in sources if s['id'] not in same]
 
 

@@ -22,7 +22,9 @@ source (dropped sources mean the card goes to the AI):
    image and dropped. So is the card itself (same pk or storage path).
 3. NOT THE CARD'S OWN TEXT: applied by the caller (``vision.ic._corroborating_sources``), because
    it needs the kept OCR text, which this package never reads. ``parent_ic_sources`` returns each
-   source's id so the caller can drop it.
+   source's id so the caller can drop it. 1.2.1 (final review): a salary slip or EPF source with
+   NO kept text is dropped too, so the guard cannot be skipped (kept text exists only since S0b,
+   and a write can be lost); a birth certificate or STR with none rests on guards 1 and 2.
 
 Never raises: a fault returns [] (no corroboration, so the card goes to the AI)."""
 from __future__ import annotations

@@ -13,7 +13,7 @@ WHAT IT RUNS (production code, never a copy of the rules)
   Rules 1.2.0: then ``parent_ic_checks.corroboration_failure`` with the numbers the same
   application's birth certificate and income proofs carry (``_score_corroboration``: a lower and an
   upper bound, as the corpus holds no member tag), each source first kept only when it is genuine
-  and its cached text is not the card's own (``_usable``).
+  and its cached text is not the card's own (``_usable``; 1.2.1: a slip or EPF needs cached text).
 
 WHAT IT CANNOT REPLAY
   * the name check: it needs the parent's reference names (the family roster and the parent's own
@@ -166,11 +166,15 @@ def score_parent_reads(recs, today):
 
 def _usable(c, source, card_text):
     """1.2.0 guards the corpus allows: GENUINE only (none yet = not), and not the card's own text
-    nor a page showing a MyKad face (the production ``text_like``). The same-file guard (size and
-    content type) cannot run: the corpus holds neither."""
-    from apps.scholarship.vision.parent_ic_checks import card_face_markers, text_like
+    nor a page showing a MyKad face (the production ``text_like``); 1.2.1: a slip or EPF with no
+    cached text is dropped (``needs_kept_text``). The same-file guard (size and content type)
+    cannot run: the corpus holds neither."""
+    from apps.scholarship.vision.parent_ic_checks import card_face_markers, needs_kept_text, text_like
     if not source.get('genuine'):
         c['corr_dropped_not_genuine'] += 1
+        return False
+    if needs_kept_text(source.get('type') or '') and not (source.get('text') or '').strip():
+        c['corr_dropped_no_text'] += 1
         return False
     if text_like(source.get('text') or '', same_as=card_text or '',
                  markers=card_face_markers(source.get('type') or '')):
@@ -229,6 +233,7 @@ def print_parent_report(s):
     print(f'  GATE (zero wrong IC numbers among accepted, against the AI reading): {gate}')
     print('  1.2.0 corroboration (a separate, genuine document carries the same 12 digits; name check still not replayed):')
     print(f"    sources dropped: not genuine (or no verdict yet) {c.get('corr_dropped_not_genuine', 0)},"
+          f" a slip or EPF with no text {c.get('corr_dropped_no_text', 0)},"
           f" the card's own text or a MyKad face {c.get('corr_dropped_card_text', 0)}")
     print('    the same-file guard (size and content type) cannot run here, so the UPPER bound still'
           ' counts a same-image re-upload whose text the text guard cannot tell apart')

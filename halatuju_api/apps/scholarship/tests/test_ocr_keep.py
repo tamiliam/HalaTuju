@@ -471,6 +471,18 @@ class TestTheReadPath(_Base):
         self.assertEqual(ocr_keep.ids_with_kept_text_like([other.pk], same_as='MADE UP CARD FACE',
                                                           markers=('WARGANEGARA',)), set())
 
+    def test_ids_with_kept_text_like_or_none_adds_the_ids_with_no_text(self):
+        """OCR-15 1.2.1: ``or_none`` also returns the asked ids with nothing stored (fail closed),
+        never an id that was not asked for; off by default."""
+        same, other, plain = self._store('MADE UP CARD'), self._store('SLIP GAJI MADE UP'), self.doc()
+        stranger = self.doc()
+        ids = [same.pk, other.pk, plain.pk]
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD', or_none=True),
+                         {same.pk, plain.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD'), {same.pk})
+        self.assertNotIn(stranger.pk, ocr_keep.ids_with_kept_text_like(ids, or_none=True))
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([], or_none=True), set())
+
     def test_the_reads_never_log_the_text(self):
         a = self._store('MADE UP SECRET')
         with self.assertNoLogs('apps.scholarship.ocr_keep'):

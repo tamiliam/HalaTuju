@@ -130,16 +130,21 @@ def ids_with_kept_text_containing(words, doc_ids) -> set:
     return set(_kept_rows(doc_ids).filter(q).values_list('document_id', flat=True))
 
 
-def ids_with_kept_text_like(doc_ids, *, same_as: str = '', markers=()) -> set:
+def ids_with_kept_text_like(doc_ids, *, same_as: str = '', markers=(), or_none: bool = False) -> set:
     """The ids of ``doc_ids`` whose stored text is ``same_as`` (both folded through the genuineness
     marker normaliser: case, accents, spacing and punctuation ignored), or holds any of ``markers``
     as whole words. IDS ONLY: the stored text is compared here, in memory, and never returned,
     logged or printed. A blank ``same_as`` matches nothing. (OCR-15 part A 1.2.0: a parent card's
     corroborating document must not be the card's own page; the rule is
-    ``vision.parent_ic_checks.text_like``.)"""
+    ``vision.parent_ic_checks.text_like``.) ``or_none`` (1.2.1): also the ids of ``doc_ids`` with no
+    stored text (or blank text), so a caller that drops every id returned fails closed."""
     from .vision.parent_ic_checks import text_like
-    return {doc_id for doc_id, text in _kept_rows(doc_ids).values_list('document_id', 'text')
-            if text_like(text or '', same_as=same_as or '', markers=markers)}
+    texts = dict(_kept_rows(doc_ids).values_list('document_id', 'text'))
+    out = {doc_id for doc_id, text in texts.items()
+           if text_like(text or '', same_as=same_as or '', markers=markers)}
+    if or_none:
+        out |= {doc_id for doc_id in doc_ids if not (texts.get(doc_id) or '').strip()}
+    return out
 
 
 @contextmanager
