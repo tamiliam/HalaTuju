@@ -458,6 +458,12 @@ export const FAQ: Record<Audience, QA[]> = {
         countersigns. The money only becomes spendable on a student after that countersignature.</>,
     },
     {
+      q: <>Why is a student&rsquo;s balance negative?</>,
+      a: <>Money other people send the student by DuitNow goes into the same wallet and can be spent too, so
+        the spending can be more than the bursary we paid. Check the <strong>DuitNow</strong> column on the
+        Spending page&rsquo;s Students tab: it shows what came in from other people.</>,
+    },
+    {
       q: <>I typed the wrong amount on a credit. Can I fix it?</>,
       a: <>If it is not yet confirmed, use <strong>Void this credit</strong> and record it again — the voided row
         stays visible as history. Once a credit has been confirmed it cannot be voided; tell your organisation

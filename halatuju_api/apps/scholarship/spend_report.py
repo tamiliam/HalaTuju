@@ -48,6 +48,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from .spending_import import TX_SPEND, norm_text
+from .spending_types import PERSON_DUITNOW_TYPES, TX_RECEIVED
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +261,27 @@ def _released_by_application(scope):
     return {r['application_id']: (r['total'] or _ZERO, r['last']) for r in rows}
 
 
+def _duitnow_received_by_application(org, programme, app_ids):
+    """`{application_id: total}` — money this scope's students RECEIVED FROM PEOPLE by DuitNow.
+
+    ⚠⚠ **A BURSARY TOP-UP IS NEVER COUNTED, AND THAT IS TWO WALLS, NOT ONE.** Our own top-ups are
+    `Disbursement` rows (`_released_by_application`), a different table this query never reads.
+    And the filter below is an ALLOWLIST of the person DuitNow types: a row is counted only when it
+    is both `RECEIVED` and one of `PERSON_DUITNOW_TYPES`, so a top-up that ever reached the spending
+    table under any other type (or none) still adds nothing. One aggregate query for the page.
+    """
+    from django.db.models import Sum
+
+    rows = (_txns(org, programme)
+            .filter(tx_type=TX_RECEIVED, duitnow_type__in=PERSON_DUITNOW_TYPES,
+                    application_id__in=app_ids)
+            .values('application_id')
+            .annotate(total=Sum('amount')))
+    # Quantized to the sen: an aggregate is not a column, so a backend may hand back more places
+    # than the field holds (SQLite gives `32.3000000000000`), and this figure goes on the wire.
+    return {r['application_id']: (r['total'] or _ZERO).quantize(_ZERO) for r in rows}
+
+
 def student_rows(org, programme=None) -> list:
     """One row per funded student: what they spent, and how much of it is placed.
 
@@ -290,10 +312,13 @@ def student_rows(org, programme=None) -> list:
     # real figure. Same reasoning as showing them merchant names and a sponsor none.
     released = _released_by_application(
         _application_scope(org, programme).filter(id__in=list(agg)))
+    # The DuitNow column (officer only): why a balance can go below zero. Zero when none came in.
+    duitnow = _duitnow_received_by_application(org, programme, list(agg))
     for app_id, row in agg.items():
         paid = released.get(app_id, (_ZERO, None))[0]
         row['paid'] = paid
         row['balance'] = paid - row['spent']
+        row['duitnow_received'] = duitnow.get(app_id, _ZERO)
     out = sorted(agg.values(), key=lambda r: (-r['spent'], r['name']))
     return out
 

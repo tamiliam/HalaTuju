@@ -170,6 +170,10 @@ class AdminSpendingView(_SpendingBase):
                 # the wallet is the student's own and a parent may top it up — and the
                 # officer is exactly the person who should notice and ask.
                 'balance': str(r['balance']),
+                # Money RECEIVED FROM PEOPLE by DuitNow — never a bursary top-up (see
+                # `spend_report._duitnow_received_by_application`). Officer only: the sponsor
+                # card is built by `spend_sponsor` and has no such field.
+                'duitnow_received': str(r['duitnow_received']),
             } for r in spend_report.student_rows(org, programme)],
             # ⚠ `model_decisions` WAS HERE AND IS DELETED (S7, 2026-09-11). It was this same data
             # filtered to `ai` within 14 days, rendered read-only beside a table that CAN be

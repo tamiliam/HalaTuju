@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: DuitNow column on the officer's Students tab (spending item 5, 2026-11-28)
+
+Branch spending-fix, not pushed. Services: both. No migration. Officer view only.
+- **What it shows:** per student, the money RECEIVED FROM PEOPLE by DuitNow (rows stored as `RECEIVED` with one of the three person types: static or dynamic customer QR P2P, or P2P by account). It explains a negative balance: someone else put money in the wallet and the student spent it.
+- **A bursary top-up is never counted:** top-ups are `Disbursement` rows (the Paid figure), a table this sum never reads; and the sum is an allowlist of the person types, so a `RECEIVED` row of any other type, or none, adds nothing.
+- **API:** `spend_report._duitnow_received_by_application` (one aggregate query for the page, inside the same organisation fence, quantized to the sen); `student_rows` carries `duitnow_received`; the officer endpoint sends it as a string, `'0.00'` when none came in. The student row set is unchanged.
+- **Sponsor side unchanged:** the sponsor card and the sponsor student serializer carry no such field (tested).
+- **Web:** a sortable "DuitNow" column after Balance (opens largest first), `RM0.00` for none, plain style; the phone card lists "DuitNow RM..." as one more inline item. New key `admin.spending.students.duitnow` = "DuitNow" in en, ms and ta (a brand name).
+- **Guide and FAQ (English only, as those pages are):** the Spending section explains the column; a new admin FAQ "Why is a student's balance negative?".
+- **Tests:** new `test_spend_duitnow.py` (the sum, zero, merchant types, a top-up, the query count, the fence, the endpoint, the sponsor side); web sorting and page tests.
+
 ### fix: spending import reads direction from the DuitNow type (TD-799, 2026-11-28)
 
 Branch spending-fix, not pushed. Services: api. No migration. Vircle's export swapped its TX Type words around 16 Nov 2026 (a shop payment reads "Received" + DEBIT, money from a person reads "Spend" + CREDIT); a one-off data fix already ran live, and this stops the daily `spending-ingest` cron filing new rows wrongly.

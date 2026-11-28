@@ -210,7 +210,7 @@ export function shopsWithUnplacedMoney(rows: SpendingMerchantRow[]): SpendingMer
 // ── students ──────────────────────────────────────────────────────────────────
 
 export type StudentSortKey =
-  'name' | 'transactions' | 'spent' | 'unplaced' | 'balance'
+  'name' | 'transactions' | 'spent' | 'unplaced' | 'balance' | 'duitnow'
 
 export const STUDENT_SORT_LABEL: Record<StudentSortKey, string> = {
   name: 'admin.spending.students.name',
@@ -218,6 +218,7 @@ export const STUDENT_SORT_LABEL: Record<StudentSortKey, string> = {
   spent: 'admin.spending.students.spent',
   unplaced: 'admin.spending.students.unsorted',
   balance: 'admin.spending.students.balance',
+  duitnow: 'admin.spending.students.duitnow',
 }
 
 const STUDENT_FIRST_DIR: Record<StudentSortKey, SortDir> = {
@@ -225,6 +226,8 @@ const STUDENT_FIRST_DIR: Record<StudentSortKey, SortDir> = {
   // ⚠ ASCENDING FIRST, alone among the money columns. A balance is scanned for the SMALLEST
   // value — who has run their wallet down, and who has gone negative — not the largest.
   balance: 'asc',
+  // Largest first: the students who received the most from other people.
+  duitnow: 'desc',
 }
 
 export function studentFirstDir(key: StudentSortKey): SortDir {
@@ -245,6 +248,7 @@ export function sortStudents(
     // ⚠ A BALANCE CAN BE NEGATIVE, so it must sort as a signed number. `byNumber` does; any
     // string comparison would file '-40.00' beside '4.00' and look almost right.
     balance: (a, b) => byNumber(a.balance, b.balance),
+    duitnow: (a, b) => byNumber(a.duitnow_received, b.duitnow_received),
   }
   // ⚠ A student with no name recorded sorts LAST in both directions — same reasoning as the date
   // column above. It is a missing record, not a name that begins with nothing.

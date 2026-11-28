@@ -6955,6 +6955,7 @@
         "spent": "Spent",
         "unsorted": "Not categorised",
         "balance": "Balance",
+        "duitnow": "DuitNow",
         "empty": "No student expenditure has been recorded."
       },
       "gaps": {

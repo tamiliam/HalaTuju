@@ -309,6 +309,8 @@ export default function SpendingPage() {
                   <span>{t('admin.spending.students.balance')}{' '}
                     <span className={balanceTone(s.balance)}>
                       {money(s.balance)}</span></span>
+                  <span>{t('admin.spending.students.duitnow')}{' '}
+                    <span>RM{rm(s.duitnow_received)}</span></span>
                 </div>
               </div>
             ))}
@@ -319,7 +321,7 @@ export default function SpendingPage() {
             )}
           </div>
 
-          <TableFrame className="hidden md:block" minWidth={560}
+          <TableFrame className="hidden md:block" minWidth={660}
             label={t('admin.spending.students.title')}>
             <table className="w-full text-sm">
               <thead className="bg-ground-50 border-b">
@@ -334,6 +336,8 @@ export default function SpendingPage() {
                     sort={studentSort} onSort={onStudentSort} align="right" />
                   <SortHeader col="balance" label={t(STUDENT_SORT_LABEL.balance)}
                     sort={studentSort} onSort={onStudentSort} align="right" />
+                  <SortHeader col="duitnow" label={t(STUDENT_SORT_LABEL.duitnow)}
+                    sort={studentSort} onSort={onStudentSort} align="right" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-ground-100">
@@ -346,10 +350,13 @@ export default function SpendingPage() {
                     <td className={`px-4 py-3 text-right tabular-nums ${balanceTone(s.balance)}`}>
                       {money(s.balance)}
                     </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-ground-700">
+                      RM{rm(s.duitnow_received)}
+                    </td>
                   </tr>
                 ))}
                 {!loading && students.rows.length === 0 && (
-                  <tr><td colSpan={5} className="px-4 py-8 text-center text-ground-400">
+                  <tr><td colSpan={6}className="px-4 py-8 text-center text-ground-400">
                     {t('admin.spending.students.empty')}
                   </td></tr>
                 )}
