@@ -46,10 +46,12 @@ class GluedConnectorReadsCloseTests(SimpleTestCase):
         self.assertTrue(near_miss('KUMARANALE RAJIM', 'KUMARAN S/O RAJAN'))
 
     def test_owner_pin_a_real_name_ending_in_al_or_so(self):
-        # Owner ruling pending (default accept): a real name ending in AL/SO against a shorter IC name
-        # plus the connector reads close. If the owner refuses, the glued-at-end split goes.
+        # Owner ruling 29 Nov 2026 (A, accept): a real name ending in AL/SO against a shorter IC name
+        # plus the connector reads close, also in the overlap form (IC name plus one letter). The text
+        # cannot tell it from a glued connector; close is a reviewer hint only, never ok, never money.
         self.assertTrue(near_miss('SHYAMAL RAJAN', 'SHYAM A/L RAJAN'))
         self.assertTrue(near_miss('ALFONSO RAJAN', 'ALFON S/O RAJAN'))
+        self.assertTrue(near_miss('NIRMAL RAJAN', 'NIRMA A/L RAJAN'))     # the overlap form
 
     def test_the_glue_may_be_on_the_ic_side(self):
         self.assertTrue(near_miss(FATHER, 'KUMARANAL RAJAN'))
