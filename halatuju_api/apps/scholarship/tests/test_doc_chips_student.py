@@ -60,7 +60,8 @@ class StudentParityFixtureTests(SimpleTestCase):
                     # Sprint 2 / 3 / 4 / 5: the bills, slips, EPF, STR and academic documents ask the student
                     # to act on an amber / red chip.
                     if case['doc'].get('doc_type') in ('water_bill', 'electricity_bill', 'salary_slip', 'epf', 'str',
-                                                       'results_slip', 'higher_results'):
+                                                       'results_slip', 'higher_results', 'semester_result',
+                                                       'school_leaving_cert'):
                         self.assertIn(chip['student_action'], doc_chips.STUDENT_ACTIONS)
                     else:
                         self.assertEqual(chip['student_action'], 'none')

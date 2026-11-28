@@ -131,6 +131,36 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 
 **Owed to Phase C (web):** the officer fallback (`drawerChips`) and the student `DocChecks` follow the fixture (61 jest cases fail until then); i18n keys `scholarship.docs.slipCheck.type / kind / cgpa`, `admin.scholarship.docsDrawer.fact.kind`, the officer reason lines and the student action lines.
 
+## What Sprint 5 Phase B adds (semester result and school-leaving certificate, server only)
+
+Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `academic_engine.semester_check` and `academic_engine.student_school_leaving_check`; no engine, ladder, verdict, band, award or MODEL_VERSION change, no DB query. The old `doc_chips._semester` / `_school_leaving` are removed; both types now go through `doc_chips_academic` (`semester_rows` / `leaving_rows`) for both audiences. No web change (Phase C).
+
+**The no_ref split.** The engine's `no_ref` means either side was blank (the document's value or the profile's). The served check carries the document's value beside the word (`name`, `nric`, `school`), so: a value read (the reference is missing, nothing to compare) is grey, reason `no_ref`; nothing read is amber, reason `unreadable`. A school made only of stop words (for example "SMK") counts as a value read, so grey.
+
+**Semester result, today → target (officer and student get the same states):**
+
+| Chip | Today | Target |
+|---|---|---|
+| `name`, `ic_no` (student `icNo`) | match / partial green; anything else red (not_found and no_ref included) | match green; partial amber; mismatch red; no_ref grey with a value read, amber (`unreadable`) without; anything unlisted grey |
+| `cgpa` | green when read, else grey | a plain value (never coloured), only when the trimmed value is not blank |
+| `type` | none | none (no genuineness check on the semester result; the student keeps today's note, sample copy included) |
+| student | no chips (note only) | the same chips, label `scholarship.docs.semesterCheck.<key>` |
+
+**School-leaving certificate, today → target:**
+
+| Chip | Today | Target |
+|---|---|---|
+| `type` | none | red ONLY on a wrong type (`not_school_leaving_cert`; any `not_*` word, but the serializer serves only that one, AUTH_WRONG_TYPE_ONLY), shown first; otherwise hidden. Behind `doc_chips_academic.SCHOOL_LEAVING_TYPE_CHIP` (True; False = no Type chip, no cap, the student note comes back) |
+| `school`, `name`, `ic_no` | as the engine word | match green; partial amber; mismatch red; no_ref split as above; capped red under a red Type (`LEAVING_CAPPED`) |
+| `behaviour` | good green / concern amber / bad red | the same; never capped |
+| student | no chips (note only) | the same chips, label `scholarship.docs.schoolLeavingCheck.<key>`; the plain genuineness note is dropped when the Type chip shows (special notes stay) |
+
+**Student actions** (green / grey / plain: `none`): Name and School red fix_entry, partial we_check, blank on the document reupload; IC No red fix_entry, any amber reupload; Type and any capped chip reupload; Behaviour concern / bad we_check (even under the cap). Officer amber / red chips carry the engine word, `unreadable`, or the cap word as the reason.
+
+**Not read yet** (no check object, or a check that is not an object): today's path, unchanged (no officer chips; the student genuineness note only).
+
+**Owed to Phase C (web):** the officer fallback and the student `DocChecks` follow the fixture (25 more jest cases fail until then: 13 officer, 12 student). i18n keys: `scholarship.docs.semesterCheck.name / icNo / cgpa`; `scholarship.docs.schoolLeavingCheck.type / school / name / icNo / behaviour`; `admin.scholarship.docsDrawer.fact.type` on the school-leaving drawer if missing; the officer reason lines for `unreadable`, `no_ref` (grey: no line) and the `not_school_leaving_cert` cap; the student action lines for these chips.
+
 ## The standard (target, from the approved mock-up)
 
 | State | Symbol | Meaning |
@@ -169,8 +199,8 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 | epf | **Sprint 3:** `type`, `name`, `ic_no` as for the salary slip; NO Date chip. `contribution` and `statementDate` are plain values (officer: `contribution` amber under `figure_refused`). Known gap 8. **Checks panel (Sprint 3 Phase B, officer only):** the statement's name and IC No beside the name and IC No on the ONE parent IC the engine compared (as for the slip), then the contribution, months averaged, balance, statement date and address as plain values; no date rule (nothing checks the EPF date); a misread contribution shows beside an officer line. A wrong type shows no values. None of these are in the drawer. | Done. |
 | birth_certificate | `child`, `mother`, `father` (capped), genuineness chip; unreadable = one amber `unreadable` chip. | Child, Mother, Father, Type. |
 | guardianship_letter | `guardian`, `ward`; unreadable = one amber `unreadable` chip. | Guardian, Ward. |
-| semester_result | `name`, `ic_no` (green on match or partial, red otherwise, including not_found), `cgpa` (green when read, else grey). | Name, IC No, CGPA, with near match = amber and not found = amber. |
-| school_leaving_cert | `school`, `name`, `ic_no`, `behaviour` (good / concern / bad). | Same fields under the standard colours. |
+| semester_result | **Sprint 5 Phase B (server only, both audiences; see "What Sprint 5 Phase B adds"):** `name`, `ic_no` (match green, partial amber, mismatch red, no_ref grey with a value read / amber without), `cgpa` as a plain value when not blank. No Type chip. | Done on the server; the web moves in Phase C. |
+| school_leaving_cert | **Sprint 5 Phase B (server only, both audiences):** `type` (red only on a wrong type, behind `SCHOOL_LEAVING_TYPE_CHIP`), `school`, `name`, `ic_no` (as for the semester; capped red under a red Type), `behaviour` (good / concern / bad, never capped). | Done on the server; the web moves in Phase C. |
 | income_support_doc | **Sprint 3 (officer only):** `evidence` (green when read, amber when unread), `amount` as a plain value. The student screen is unchanged (Known gap 9). **Checks panel (Sprint 3 Phase B, officer only):** the name on the document and the amount only; no IC numbers (the engine compares none), no date rule, no misread line. None of these are in the drawer. | Done (officer). |
 | water_bill / electricity_bill | **Sprint 2 (owner 2026-11-28), both screens:** `type` (the genuineness chip), `name` (green = the holder is family, grey = no name on the bill, red = `unrelated`), `address` (found green, mismatch red, unconfirmed / unreadable / not_found amber), ONE `date` (current green, ageing amber, stale red, unknown amber), then `amount` as a plain value (`monthly_bill`). A wrong type caps name / address / date red and drops the amount. Reasonable and Outstanding are no longer chips; their values show in the opened document's Checks panel only. Student actions: Type and capped chips reupload; Name red fix_entry; Address red fix_entry, amber we_check; Date red / ageing add_doc, unknown reupload. | Type, Name, Address, Date; the amount as a plain value. |
 | photo and other types | The genuineness chip only, if there is a signal. | Type only. |
@@ -178,7 +208,7 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 ## Odd findings in today's code (copied as they are; not fixed in Sprint 0)
 
 1. **CLOSED in Sprint 4:** STR Status 'unreadable' was amber but STR Current 'unreadable' grey. Both are amber now (Status and Year).
-2. **Semester 'partial' is green and 'not_found' is red** (owner rule of 2026-07-05). Under the standard, a near match and a missing field are both amber.
+2. **CLOSED in Sprint 5 Phase B (server):** semester 'partial' was green and 'not_found' / no_ref red (owner rule of 2026-07-05). Now partial is amber, mismatch red, and no_ref grey (a value read) or amber (nothing read).
 3. **Parent IC Name and IC No come only from `readable`.** Both chips are green when the card could be read and red when it could not. Neither chip compares the name or the number.
 4. **CLOSED in Sprint 5 (server):** officer higher-results Type was red on any word but 'match'. The chip is now `kind`: match green, different / spm red, anything else grey (nothing the engine can tell).
 5. **CLOSED in Sprint 5 (server):** the higher-results chips are now capped by a wrong type (Name, CGPA, Results; Kind is left out, `doc_chips_academic.HIGHER_CAPPED`).

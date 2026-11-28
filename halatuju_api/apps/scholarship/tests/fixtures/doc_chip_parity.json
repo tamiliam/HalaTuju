@@ -2325,21 +2325,22 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
      "key": "cgpa",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.45"
     }
    ],
    "pill": "check"
@@ -2366,12 +2367,6 @@
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "cgpa",
-     "status": "unknown",
-     "state": "grey",
      "kind": "fact"
     }
    ],
@@ -2438,8 +2433,8 @@
     },
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     },
     {
@@ -3084,24 +3079,18 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "fact"
     }
    ],
-   "pill": "check"
+   "pill": "unread"
   },
   {
    "name": "school_leaving_cert empty check object",
@@ -3528,18 +3517,12 @@
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "cgpa",
-     "status": "unknown",
-     "state": "grey",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
-   "pill": "verified"
+   "pill": "check"
   },
   {
    "name": "water address not_found is amber",
@@ -5287,6 +5270,506 @@
     }
    ],
    "pill": "check"
+  },
+  {
+   "name": "S5B semester all match, cgpa plain",
+   "doc": {
+    "id": 7600,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "match",
+     "nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.50"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5B semester name partial amber",
+   "doc": {
+    "id": 7601,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "partial",
+     "nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.50"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B semester name and ic mismatch red",
+   "doc": {
+    "id": 7602,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "mismatch",
+     "nric_status": "mismatch"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.50"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B semester no_ref with a value read is grey",
+   "doc": {
+    "id": 7603,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.50"
+    }
+   ],
+   "pill": "unread"
+  },
+  {
+   "name": "S5B semester no_ref with nothing read is amber",
+   "doc": {
+    "id": 7604,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "",
+     "nric": "",
+     "cgpa": "3.50",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "3.50"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B semester blank cgpa has no cgpa chip",
+   "doc": {
+    "id": 7605,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "  ",
+     "name_status": "match",
+     "nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5B leaving all match",
+   "doc": {
+    "id": 7606,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S5B leaving school and name partial amber",
+   "doc": {
+    "id": 7607,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "partial",
+     "name": "TEST STUDENT ONE",
+     "name_status": "partial",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B leaving mismatch red, behaviour bad red",
+   "doc": {
+    "id": 7608,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "mismatch",
+     "name": "TEST STUDENT ONE",
+     "name_status": "mismatch",
+     "nric": "000000-00-0001",
+     "nric_status": "mismatch",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "bad",
+     "activities": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B leaving no_ref split grey and amber",
+   "doc": {
+    "id": 7609,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "no_ref",
+     "name": "",
+     "name_status": "no_ref",
+     "nric": "000000-00-0001",
+     "nric_status": "no_ref",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B leaving wrong type caps school name ic, not behaviour",
+   "doc": {
+    "id": 7610,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "concern",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5B leaving suspect shows no type chip",
+   "doc": {
+    "id": 7611,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "verified"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -10347,6 +10830,607 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "student S5B semester all match, cgpa plain",
+   "doc": {
+    "id": 9600,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "match",
+     "nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.semesterCheck.cgpa",
+     "value": "3.50"
+    }
+   ]
+  },
+  {
+   "name": "student S5B semester name partial",
+   "doc": {
+    "id": 9601,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "partial",
+     "nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.semesterCheck.cgpa",
+     "value": "3.50"
+    }
+   ]
+  },
+  {
+   "name": "student S5B semester name and ic mismatch",
+   "doc": {
+    "id": 9602,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "mismatch",
+     "nric_status": "mismatch"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.semesterCheck.cgpa",
+     "value": "3.50"
+    }
+   ]
+  },
+  {
+   "name": "student S5B semester no_ref with a value read",
+   "doc": {
+    "id": 9603,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    }
+   ]
+  },
+  {
+   "name": "student S5B semester no_ref with nothing read",
+   "doc": {
+    "id": 9604,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "",
+     "nric": "",
+     "cgpa": "3.50",
+     "name_status": "no_ref",
+     "nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.semesterCheck.cgpa",
+     "value": "3.50"
+    }
+   ]
+  },
+  {
+   "name": "student S5B semester sample copy keeps its note",
+   "doc": {
+    "id": 9605,
+    "doc_type": "semester_result",
+    "semester_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000000-00-0001",
+     "cgpa": "3.50",
+     "name_status": "match",
+     "nric_status": "match"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.semesterCheck.icNo"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.semesterCheck.cgpa",
+     "value": "3.50"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
+    }
+   ]
+  },
+  {
+   "name": "student S5B leaving all match",
+   "doc": {
+    "id": 9606,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5B leaving near matches and concern",
+   "doc": {
+    "id": 9607,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "partial",
+     "name": "TEST STUDENT ONE",
+     "name_status": "partial",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "concern",
+     "activities": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5B leaving mismatch and bad",
+   "doc": {
+    "id": 9608,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "mismatch",
+     "name": "TEST STUDENT ONE",
+     "name_status": "mismatch",
+     "nric": "000000-00-0001",
+     "nric_status": "mismatch",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "bad",
+     "activities": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "not",
+     "state": "red",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5B leaving no_ref split",
+   "doc": {
+    "id": 9609,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "no_ref",
+     "name": "",
+     "name_status": "no_ref",
+     "nric": "",
+     "nric_status": "no_ref",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "unknown",
+     "activities": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "school",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5B leaving wrong type caps",
+   "doc": {
+    "id": 9610,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.type"
+    },
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    }
+   ]
+  },
+  {
+   "name": "student S5B leaving wrong type sample keeps its note",
+   "doc": {
+    "id": 9611,
+    "doc_type": "school_leaving_cert",
+    "school_leaving_check": {
+     "school": "SMK CONTOH",
+     "school_status": "match",
+     "name": "TEST STUDENT ONE",
+     "name_status": "match",
+     "nric": "000000-00-0001",
+     "nric_status": "match",
+     "kelakuan": "BAIK",
+     "kelakuan_status": "good",
+     "activities": ""
+    },
+    "authenticity": {
+     "status": "not_school_leaving_cert",
+     "reason": "",
+     "doc_seen": "sample_document"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.type"
+    },
+    {
+     "key": "school",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.school"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.icNo"
+    },
+    {
+     "key": "behaviour",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.schoolLeavingCheck.behaviour"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
     }
    ]
   }

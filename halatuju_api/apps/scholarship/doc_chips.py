@@ -33,8 +33,9 @@ Type, Name, Address, Date, and the amount as a plain value. See ``_utility``.
 Sprint 3 (income proof, owner 2026-11-28) moved the salary slip, EPF statement and income support
 document: Type, Name, IC No, the slip's Date, and the copied figures as plain values. See ``_income_proof``.
 
-Sprint 5 (academic) moved the results slip and the higher results to ``doc_chips_academic`` (one rule
-for both audiences); the year chip stays here.
+Sprint 5 (academic) moved the results slip and the higher results (Phase A), and the semester result and
+the school-leaving certificate (Phase B), to ``doc_chips_academic`` (one rule for both audiences); the
+year chip stays here.
 """
 import datetime
 
@@ -350,35 +351,6 @@ def _guardianship(doc):
     return [_chip(k, fact_status(_get(c, f'{k}_status')), _get(c, f'{k}_status')) for k in ('guardian', 'ward')]
 
 
-def _semester(doc):
-    """Owner 2026-07-05: Name + IC No green on match OR partial, red on anything else (incl.
-    not_found); CGPA green when read, grey otherwise."""
-    c = _check_obj(doc, 'semester_check')
-    if c is None:
-        return []
-
-    def id_match(s):
-        return 'verified' if s in ('match', 'partial') else 'not'
-
-    cgpa = bool(_trim(_get(c, 'cgpa')))
-    return [
-        _chip('name', id_match(_get(c, 'name_status')), _get(c, 'name_status')),
-        _chip('ic_no', id_match(_get(c, 'nric_status')), _get(c, 'nric_status')),
-        _chip('cgpa', 'verified' if cgpa else 'unknown', 'read' if cgpa else 'not_read'),
-    ]
-
-
-def _school_leaving(doc):
-    c = _check_obj(doc, 'school_leaving_check')
-    if c is None:
-        return []
-    k = _get(c, 'kelakuan_status')
-    behaviour = {'good': 'verified', 'concern': 'partial', 'bad': 'not'}.get(_word(k), 'unknown')
-    return [_chip(key, fact_status(_get(c, f)), _get(c, f))
-            for key, f in (('school', 'school_status'), ('name', 'name_status'), ('ic_no', 'nric_status'))
-            ] + [_chip('behaviour', behaviour, k)]
-
-
 def _support_doc(doc):
     c = _check_obj(doc, 'support_doc_check')
     if c is None:
@@ -437,6 +409,10 @@ def _utility(doc, gf, cap):
     return chips
 
 
+# Sprint 5: the results slip, higher results (Phase A), semester result and school-leaving cert (Phase B).
+_ACADEMIC_TYPES = ('results_slip', 'higher_results', 'semester_result', 'school_leaving_cert')
+
+
 def fact_chips(doc):
     """``documentFacts``: the fact chips one document provides ([] = its check has not run)."""
     dt = _get(doc, 'doc_type')
@@ -446,7 +422,7 @@ def fact_chips(doc):
         return _ic_chips(doc, gf, cap)
     if dt == 'parent_ic':
         return _parent_ic(doc, gf, cap)
-    if dt in ('results_slip', 'higher_results'):     # Sprint 5: the academic rules live in their own module
+    if dt in _ACADEMIC_TYPES:                        # Sprint 5: the academic rules live in their own module
         from . import doc_chips_academic
         return doc_chips_academic.officer_chips(doc)
     if dt == 'offer_letter':
@@ -459,10 +435,6 @@ def fact_chips(doc):
         return _birth_certificate(doc, gf, cap)
     if dt == 'guardianship_letter':
         return _guardianship(doc)
-    if dt == 'semester_result':
-        return _semester(doc)
-    if dt == 'school_leaving_cert':
-        return _school_leaving(doc)
     if dt == 'income_support_doc':
         return _support_doc(doc)
     if dt in ('water_bill', 'electricity_bill'):

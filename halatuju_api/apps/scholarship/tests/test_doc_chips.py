@@ -103,7 +103,7 @@ _FIELDS = (
     'results', 'kind_status', 'cgpa', 'cgpa_status', 'grades_status', 'pathway', 'pathway_set_by_offer',
     'reporting_date', 'switched_from', 'points', 'unreadable', 'child_status', 'mother_status',
     'display_mother_status', 'father_status', 'guardian_status', 'ward_status', 'kelakuan_status',
-    'school_status', 'read_status', 'amount', 'address_status', 'reasonable_status', 'outstanding_status',
+    'school_status', 'school', 'read_status', 'amount', 'address_status', 'reasonable_status', 'outstanding_status',
     'exam_year', 'exam_year_status', 'intake_year', 'intake_year_status',
 )
 
@@ -149,8 +149,9 @@ class WhereTheWebThrowsTests(SimpleTestCase):
         self.assertEqual(self.keys({'doc_type': 'income_support_doc',
                                     'support_doc_check': {'read_status': 'read', 'amount': 500}}),
                          [('evidence', 'green')])
+        # Sprint 5 Phase B: the CGPA is a plain value, shown only when a non-blank STRING was read.
         self.assertEqual(self.keys({'doc_type': 'semester_result', 'semester_check': {
-            'name_status': 'match', 'nric_status': 'match', 'cgpa': 3.5}})[-1], ('cgpa', 'grey'))
+            'name_status': 'match', 'nric_status': 'match', 'cgpa': 3.5}}), [('name', 'green'), ('ic_no', 'green')])
 
     def test_points_that_are_not_a_list_read_as_none(self):   # the web: {}.some throws
         doc = {'doc_type': 'salary_slip', 'income_proof_check': {'name_status': 'match',
