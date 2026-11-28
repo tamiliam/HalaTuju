@@ -42,6 +42,7 @@ Branch spending-fix, not pushed. Services: api. No migration. Vircle's export sw
   - *Field mask:* the Sheets size lookup asks `sheets.properties(title,hidden,gridProperties)`, the form Google's "Use field masks" guide shows; a test pins the exact string.
   - *Nits:* `spending_import.py`'s broken line continuation is bracketed; the DuitNow sort uses the same `?? '0.00'` fallback as the display (a test; `byNumber` already read a missing value as 0, so no order changes).
   - *Tests:* `test_spending_direction.py` coverage section rewritten to the real shapes (dropped student, another organisation, cut-short tail, day before the file date, same-date rule with a strictly-inside row, part C, query count, field mask); `spendingTable.test.ts` missing-field sort.
+
 ### fix: OCR-16b - the 3.8 eval can run chosen ids, shows the direction of each change and says which gate it did not test (2026-11-28)
 
 Branch ocr-16b-eval, not pushed. Migration: none. Services: none (the eval command only; no live verdict path, prompt, MODEL_VERSION or digest changes).
