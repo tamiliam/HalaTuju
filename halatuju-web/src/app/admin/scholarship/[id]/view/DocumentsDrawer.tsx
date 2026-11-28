@@ -89,7 +89,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
               checks: { chips: drawerChips(d), pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
-                bill: billChecksFor(d, app), income: incomeChecksFor(d, app), words: reasonWordsFor(d.doc_type) },
+                bill: billChecksFor(d, app), income: incomeChecksFor(d, app, drawerChips(d)), words: reasonWordsFor(d.doc_type) },
             })
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'

@@ -1,6 +1,7 @@
 /** The reviewer FAQ — moved out of `faq.tsx` whole (2026-10-30) when that file passed the 600-line
  *  standard. Moves only: every Q&A below is the line it was. */
 import type { QA } from './types'
+import { INCOME_DOC_CURRENT_MONTHS } from '@/lib/incomeChecks'
 
 export const REVIEWER_FAQ: QA[] = [
     {
@@ -261,9 +262,11 @@ export const REVIEWER_FAQ: QA[] = [
       q: <>What do the chips on a salary slip, EPF statement or support document mean, and where are the names?</>,
       a: <>A slip or EPF statement shows <strong>Type</strong>, <strong>Name</strong> and <strong>IC No</strong>,
         checked against the IC on file for the same person; a slip also shows <strong>Date</strong>. Green is a
-        match, amber is a near match or a side that could not be read, and red is a mismatch or the wrong
-        type. A slip&rsquo;s <strong>Date</strong> is green when the pay period is within the last 3 months,
-        amber when it is older or not shown, and never red. An EPF statement date is a plain value, because
+        match. Amber is a near match, a check still pending, or a document that could not be read as a whole
+        (or reads as a different document). Grey is a name or IC No not read on one side, so nothing was
+        compared. Red is a mismatch or the wrong type. A slip&rsquo;s <strong>Date</strong> is green when the
+        pay period is within the last {INCOME_DOC_CURRENT_MONTHS} months, amber when it is older or not shown,
+        and never red. An EPF statement date is a plain value, because
         nothing checks it. The amount and any other copied value have no colour. An amount that looks misread,
         or a document that could not be read, is amber with a one-line reason. Names are not in the drawer:
         open the document and the <strong>Checks</strong> panel shows the name and IC No on the document beside

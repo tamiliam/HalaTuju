@@ -76,13 +76,15 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
   const { t } = useT()
   const none = t(`${P}checks.bill.none`)
   const dateState = chips.find((c) => c.key === 'date')?.state
+  // A support document is compared with no IC (the engine has none for it), so no IC rows.
+  const support = income.docType === 'income_support_doc'
   return (
     <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks>
       <dl className="space-y-1.5">
         <Row label={t(`${P}checks.income.docName`)}>{income.docName || none}</Row>
-        <Row label={t(`${P}checks.income.icName`)}>{income.icName || none}</Row>
+        {!support && <Row label={t(`${P}checks.income.icName`)}>{income.icName || none}</Row>}
       </dl>
-      {income.docType !== 'income_support_doc' && (
+      {!support && (
         <dl className="space-y-1.5">
           <Row label={t(`${P}checks.income.docNric`)}>{income.docNric || none}</Row>
           <Row label={t(`${P}checks.income.icNric`)}>{income.icNric || none}</Row>
@@ -101,7 +103,12 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
           {income.values.map((v) => <Row key={v.labelKey} label={t(`${P}${v.labelKey}`)}>{v.value}</Row>)}
         </dl>
       )}
-      {income.figureRefused && <p className={`text-xs ${STATE_COLOURS.amber.line}`} data-figure-refused>{t(`${P}checks.income.figureRefused`)}</p>}
+      {income.figureRefused && (
+        <div className="space-y-1.5" data-figure-refused>
+          {income.refused && <dl><Row label={t(`${P}${income.refused.labelKey}`)}>{income.refused.value}</Row></dl>}
+          <p className={`text-xs ${STATE_COLOURS.amber.line}`}>{t(`${P}checks.income.figureRefused`)}</p>
+        </div>
+      )}
     </div>
   )
 }
