@@ -1716,9 +1716,6 @@
         "address": "Alamat pada penyata",
         "totalAccumulated": "Jumlah simpanan (KWSP)",
         "year": "Tahun",
-        "matchesIc": "Sepadan dengan KP mereka",
-        "mismatchIc": "Tidak sepadan dengan KP mereka — semak semula",
-        "addIc": "Muat naik KP mereka untuk semak automatik",
         "notRead": "Tidak dibaca",
         "fromDoc": "daripada dokumen",
         "type": "Jenis",
@@ -5409,10 +5406,10 @@
           "strNotApproved": "Bukan kelulusan (permohonan diterima atau dalam proses).",
           "strWrongType": "Bukan halaman kelulusan STR (tiada kelulusan ditunjukkan).",
           "strRejected": "Permohonan ditolak.",
-          "strYearUnconfirmed": "Diluluskan, tetapi tiada tarikh ditunjukkan.",
+          "strYearUnconfirmed": "Diluluskan, tetapi halaman ini tidak membuktikan tahun ini.",
           "strYearStale": "Halaman ini dari tahun lebih awal.",
           "strYearFuture": "Tahun yang ditunjukkan ialah tahun hadapan.",
-          "strYearUnreadable": "Tahun tidak dapat dibaca."
+          "strYearUnreadable": "Tahun belum disahkan: status tidak dapat dibaca."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",

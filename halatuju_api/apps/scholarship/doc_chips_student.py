@@ -89,33 +89,6 @@ def _note(label, reason):
 
 # ── the shared badge words ──────────────────────────────────────────────────────────────────
 
-def _display_pill(status):
-    """``displayPill``: the served link words beyond match / mismatch / no_ref, or None."""
-    if status == 'not_read':
-        return 'none', _D + 'incomeProofCheck.notRead'
-    if status == 'check_name':
-        return 'partial', _D + 'relCheck.checkName'
-    if status == 'check_near':
-        return 'partial', _D + 'relCheck.checkNumberOneDigit'
-    if status == 'close':                  # Sprint 3: a near-match name (never served today) is amber
-        return 'partial', _D + 'relCheck.checkName'
-    return None
-
-
-def _vs_ic(key, status):
-    """``vsIc`` (IncomeProofChecklist and StrChecklist: the same rule twice)."""
-    shown = _display_pill(status)
-    if shown:
-        tone, label = shown
-    elif status == 'match':
-        tone, label = 'match', _D + 'incomeProofCheck.matchesIc'
-    elif status == 'mismatch':
-        tone, label = 'mismatch', _D + 'incomeProofCheck.mismatchIc'
-    else:
-        tone, label = 'none', _D + 'incomeProofCheck.addIc'
-    return _badge(key, tone, status, label)
-
-
 _REL_LABEL = {'match': 'relCheck.confirmed', 'mismatch': 'relCheck.mismatch',
               'check_near': 'relCheck.checkNumberOneDigit', 'check': 'relCheck.checkNumber',
               'check_name': 'relCheck.checkName', 'check_both': 'relCheck.checkBoth',

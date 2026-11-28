@@ -74,6 +74,7 @@ describe('the STR chips, both screens', () => {
 
   test('no number read: no IC No chip', () => {
     expect(officer(strDoc('current', { nric: '' })).map((c) => c.split(':')[0])).toEqual(['recipient', 'status', 'current'])
+    expect(student(strDoc('current', { nric: 12345 as unknown as string })).map((c) => c.split(':')[0])).toEqual(['recipient', 'status', 'year'])
     expect(student(strDoc('current', { nric: ' ' })).map((c) => c.split(':')[0])).toEqual(['recipient', 'status', 'year'])
   })
 
@@ -120,14 +121,22 @@ describe('the officer STR reason words', () => {
         if (['partial', 'not'].includes(strFact(table, w))) expect([key, w, words[`${key}.${w}`]]).toEqual([key, w, expect.any(String)])
       }
     }
-    for (const w of ['mismatch', 'check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']) {
-      for (const key of ['recipient', 'ic_no']) {
-        if (['partial', 'not'].includes(factStatus(w)) && !(key === 'ic_no' && w === 'check_name') && !(key === 'ic_no' && w === 'close')) {
-          expect([key, w, words[`${key}.${w}`]]).toEqual([key, w, expect.any(String)])
-        }
-      }
-    }
+    // The server serves only match / mismatch / no_ref / not_read for the STR Name and IC No.
+    for (const key of ['recipient', 'ic_no']) expect(words[`${key}.mismatch`]).toEqual(expect.any(String))
+    expect(Object.keys(words).filter((k) => /\.(check|close)/.test(k))).toEqual([])
     expect(words['type.not_str']).toBeDefined()
+  })
+
+  test('the two year reasons say what the engine knows (review r1)', () => {
+    expect(lookup(en, 'admin.scholarship.docsDrawer.reason.strYearUnreadable')).toBe('Year not confirmed: the status could not be read.')
+    expect(lookup(en, 'admin.scholarship.docsDrawer.reason.strYearUnconfirmed')).toBe('Approved, but the page does not prove this year.')
+  })
+
+  test('strFact ignores inherited object keys and non-strings (review r1)', () => {
+    for (const w of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 7, null, undefined]) {
+      expect(strFact('status', w)).toBe('unknown')
+      expect(strFact('year', w)).toBe('unknown')
+    }
   })
 
   test('the officer field names read Name and Year', () => {

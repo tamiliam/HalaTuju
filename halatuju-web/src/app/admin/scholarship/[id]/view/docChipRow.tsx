@@ -123,15 +123,12 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   'evidence.unread': `${R}incomeEvidenceUnread`,
 }
 
-/** Officer reason words for the STR chips (chip Sprint 4, owner lines). Name and IC No near words are
- *  the income ones. */
-const near = (key: string, words: string[], line: string) => Object.fromEntries(words.map((w) => [`${key}.${w}`, `${R}${line}`]))
+/** Officer reason words for the STR chips (chip Sprint 4, owner lines). The server serves only match /
+ *  mismatch / no_ref / not_read for the STR Name and IC No, so there are no "near" words here. */
 export const STR_REASON_WORDS: Record<string, string> = {
   'type.not_str': `${R}strNotStr`,
   'recipient.mismatch': `${R}strNameMismatch`,
-  ...near('recipient', ['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close'], 'incomeNameNear'),
   'ic_no.mismatch': `${R}strIcMismatch`,
-  ...near('ic_no', ['check', 'check_near', 'check_one', 'check_both'], 'incomeIcNear'),
   'status.unreadable': `${R}strStatusUnreadable`,
   'status.not_approved': `${R}strNotApproved`,
   'status.wrong_type': `${R}strWrongType`,

@@ -1716,9 +1716,6 @@
         "address": "Address on statement",
         "totalAccumulated": "Total saved (EPF)",
         "year": "Year",
-        "matchesIc": "Matches their IC",
-        "mismatchIc": "Doesn't match their IC — re-check",
-        "addIc": "Add their IC to auto-check",
         "notRead": "Not read",
         "fromDoc": "from the document",
         "type": "Type",
@@ -5409,10 +5406,10 @@
           "strNotApproved": "Not an approval (application received or in process).",
           "strWrongType": "Not an STR approval page (no approval shown).",
           "strRejected": "Application rejected.",
-          "strYearUnconfirmed": "Approved, but no date shown.",
+          "strYearUnconfirmed": "Approved, but the page does not prove this year.",
           "strYearStale": "Page is from an earlier year.",
           "strYearFuture": "Year shown is in the future.",
-          "strYearUnreadable": "Year could not be read."
+          "strYearUnreadable": "Year not confirmed: the status could not be read."
         },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",

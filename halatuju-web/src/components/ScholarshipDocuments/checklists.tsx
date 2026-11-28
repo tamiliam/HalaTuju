@@ -330,7 +330,7 @@ export function strChips(doc: ApplicantDocument): DocChipData[] {
   const ns = c.display_name_status ?? c.name_status
   const nr = c.display_nric_status ?? c.nric_status
   const rows: [string, DocChipData['status'], unknown][] = [['recipient', factStatus(ns), ns]]
-  if (c.nric?.trim()) rows.push(['icNo', factStatus(nr), nr])
+  if (typeof c.nric === 'string' && c.nric.trim()) rows.push(['icNo', factStatus(nr), nr])
   rows.push(['status', strFact('status', c.current_status), c.current_status],
     ['year', strFact('year', c.current_status), c.current_status])
   return [...(type ? [make('type', CHIP_STATUS[type], s)] : []),

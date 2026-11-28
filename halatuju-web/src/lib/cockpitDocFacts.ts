@@ -68,8 +68,10 @@ const STR_STATUS: Record<string, FactStatus> = {
 const STR_YEAR: Record<string, FactStatus> = {
   current: 'verified', unconfirmed: 'partial', stale: 'partial', future: 'partial', unreadable: 'partial',
 }
-export const strFact = (table: 'status' | 'year', s: unknown): FactStatus =>
-  (typeof s === 'string' && (table === 'status' ? STR_STATUS : STR_YEAR)[s]) || 'unknown'
+export const strFact = (table: 'status' | 'year', s: unknown): FactStatus => {
+  const t = table === 'status' ? STR_STATUS : STR_YEAR
+  return typeof s === 'string' && Object.hasOwn(t, s) ? t[s] : 'unknown'
+}
 
 /**
  * Utility-bill DATE chip (chip Sprint 2, owner 2026-11-28): ONE chip "Date", from the backend
