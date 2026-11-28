@@ -106,11 +106,11 @@ export const basicsFourChecks: ManualChapter = {
         no approval is shown at all, amber when the status could not be read, and grey when the page is
         another year&rsquo;s. <strong>Year</strong> is green for this year&rsquo;s approval and amber when the
         page is older, is for a later year, does not prove this year (an approval with no date, or a
-        dashboard) or could not be read; it is never red, and grey when there is no approval. A document
+        dashboard) or its status could not be read; it is never red, and grey when there is no approval. A document
         that is not an STR page at all shows a red Type chip, with Name, IC No and Status red. Under an amber or
-        red chip the drawer gives one short reason. The drawer shows no names: open the page and the
-        <strong> Checks</strong> panel sets the name and IC No on the page beside the family ICs they were
-        matched against, and shows the status word and the year read against the rule (this year&rsquo;s
+        red chip the drawer usually gives one short reason; when the Type chip is red, its line explains the chips it turns red. The drawer shows no names: open the page and the
+        <strong> Checks</strong> panel sets the name and IC No on the page beside the IC on file for the family member it was
+        checked against, and shows the status word and the year read against the rule (this year&rsquo;s
         approval is required).</>
       ),
       img: '/reviewer-guide/step4-documents.png',

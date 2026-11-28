@@ -12,6 +12,7 @@ import DocChecksPanel from '@/components/DocChecksPanel'
 import type { ViewerDoc } from '@/components/DocViewer'
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import en from '@/messages/en.json'
+import { STATE_COLOURS } from '@/lib/docChips'
 
 const t = (key: string, params?: Record<string, string>) => {
   const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
@@ -60,15 +61,15 @@ describe('the Checks panel for an STR page', () => {
     for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '700101010001', '700101010009']) expect(text).not.toContain(s)
   })
 
-  test('the page name and IC No beside the live family IC cards, the status, the year and the rule', async () => {
+  test('the page name and IC No beside the checked member live IC card, the status, the year and the rule', async () => {
     const text = (await panel(str('current', CURRENT))).textContent || ''
-    for (const s of ['Name on the document', 'SAMPLE EARNER PAGE', 'Name on the IC', 'SAMPLE FATHER IC', 'SAMPLE MOTHER IC',
-      'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009', '720202-02-0002',
+    for (const s of ['Name on the document', 'SAMPLE EARNER PAGE', 'Name on the IC', 'SAMPLE FATHER IC',
+      'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009',
       'Status', 'Lulus', 'Year', '2026', 'approval is required']) {
       expect(text).toContain(s)
     }
     expect(text).not.toContain('SAMPLE OLD IC')
-    expect(text.indexOf('SAMPLE FATHER IC')).toBeLessThan(text.indexOf('SAMPLE MOTHER IC'))   // the page's own member first
+    expect(text).not.toContain('SAMPLE MOTHER IC')   // another member's card is never listed
   })
 
   test('the block loads in its own step: a placeholder first, the rows after', async () => {
@@ -84,7 +85,7 @@ describe('the Checks panel for an STR page', () => {
     const c = await panel(str('unconfirmed', [chip('status', 'green'), chip('current', 'amber', 'unconfirmed')], { year: '' }))
     const year = [...c.querySelectorAll('[data-doc-type="str"] .text-xs')].find((r) => r.textContent?.startsWith('Year'))!
     expect(year.textContent).toContain('Not shown')
-    expect(year.querySelector('dd span')!.className).not.toBe('')
+    expect(year.querySelector('dd span')!.className).toContain(STATE_COLOURS.amber.text)
   })
 
   test.each([
@@ -106,6 +107,27 @@ describe('the Checks panel for an STR page', () => {
     expect(text).not.toContain('700101-01-0001')
     expect(text).not.toContain('Lulus')
     expect(text).toContain('2026')
+  })
+
+  test('a wrong type: the Status row is drawn red', async () => {
+    const c = await panel(str('wrong_type', [chip('type', 'red', 'not_str'), chip('status', 'red'), chip('current', 'amber')]))
+    const row = [...c.querySelectorAll('[data-doc-type="str"] .text-xs')].find((r) => r.textContent?.startsWith('Status'))!
+    expect(row.querySelector('dd span')!.className).toContain(STATE_COLOURS.red.text)
+  })
+
+  test('only the card of the member the page was checked against shows, not the tag card', async () => {
+    const text = (await panel(str('current', CURRENT, { member: 'mother' }))).textContent || ''
+    expect(text).toContain('SAMPLE MOTHER IC')
+    expect(text).toContain('720202-02-0002')
+    expect(text).not.toContain('SAMPLE FATHER IC')
+    expect(text).not.toContain('700101-01-0009')
+  })
+
+  test('a wrong card is never shown', async () => {
+    const ics = [card(9, 'father', 'SAMPLE FATHER IC', '700101010009', { income_ic_check: { member: 'father', display_wrong_card: true } })]
+    const c = await panel(str('current', CURRENT), ics)
+    expect(c.textContent).toContain('Not shown')
+    expect(c.textContent).not.toContain('SAMPLE FATHER IC')
   })
 
   test('no family IC on file says Not shown, never a name', async () => {
