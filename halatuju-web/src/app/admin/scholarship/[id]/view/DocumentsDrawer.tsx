@@ -24,7 +24,7 @@ import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
-import { ChipLine, NotesIcon, ReadTime, ReasonLines, readTimeShows, drawerChips, drawerPill } from './docChipRow'
+import { ChipLine, NotesIcon, ReadTime, ReasonLines, readTimeShows, drawerChips, drawerPill, reasonWordsFor } from './docChipRow'
 
 export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
@@ -88,7 +88,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
               checks: { chips: drawerChips(d), pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
-                bill: billChecksFor(d, app) },
+                bill: billChecksFor(d, app), words: reasonWordsFor(d.doc_type) },
             })
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'
@@ -168,7 +168,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                     </p>
                   )}
                   <ChipLine chips={chips} t={t} />
-                  <ReasonLines chips={chips} t={t} />
+                  <ReasonLines chips={chips} t={t} words={reasonWordsFor(d.doc_type)} />
                   {/* TD-157: a Singapore payslip is counted in ringgit — say at what, and at which rate. */}
                   {d.sgd_conversion && (
                     <p className="mt-0.5 text-xs md:text-[11px] text-ground-600" data-testid="sgd-conversion">

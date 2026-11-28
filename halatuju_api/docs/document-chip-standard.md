@@ -43,7 +43,7 @@ One server module, `apps/scholarship/doc_chips.py`, builds every document's chip
 
 ### Kept on purpose: student and officer can differ on one chip
 
-`figure_refused` is served only on the officer payload. So on a salary slip or EPF statement the officer sees an amber **Amount / Contribution unusable** chip. Since Sprint 1 the student payload serves the student's own chips (below), which never had an Amount chip.
+`figure_refused` is served only on the officer payload. So on a salary slip or EPF statement the officer sees the **Amount / Contribution** chip in amber (same key as the plain value, reason `figure_refused`, "Amount looks misread."), and the plain value is dropped. Since Sprint 3 the old `amount_unusable` / `contribution_unusable` keys are gone. The student payload never shows a refused figure: the student sees the plain value, as before.
 
 ## What Sprint 1 phase 1a adds (server only)
 
@@ -81,9 +81,12 @@ One server module, `apps/scholarship/doc_chips.py`, builds every document's chip
 2. **A second read IC on one card.** `cards.tsx` (`visionDoc = existing.find((d) => d.vision_run_at)`) gives `ICChecklist` only to the FIRST read IC on a card; a second read IC there gets `SupportingDocChip` + `GenuinenessNote`. The server (`doc_chips_student.chips_for`) gives every read IC the IC checklist.
 3. **The no-app income fallback.** `IncomeProofCard` (used from `ScholarshipDocuments.tsx` when there is no application, rendered in `cards.tsx`) draws only `SupportingDocChip` for `str` / `salary_slip` / `epf`, never their checklists. The server serves those types' checklists.
 4. **The jest dispatch is a copy.** `student-chip-parity.test.tsx` (`checks`) copies the `cards.tsx` dispatch rather than rendering `cards.tsx`, so a change to the dispatch in `cards.tsx` would not fail it. Phase 1b should render the real card, or pin the dispatch.
-5. **Officer chips spoken twice (open, for the family sprints).** Some officer fact chips still carry a state word in their text, and the drawer adds the hidden state word too, so a screen reader hears it twice or hears two messages: `ic_no_mismatch` ("IC No does not match…" + "does not match"), `unreadable` ("Could not read" + "not checked"), `stale` ("Outdated"), `wrong_card`, `genuine`, `amount_unusable`, `contribution_unusable`. Each family sprint retires that text to the field name only (owner rule, 2026-11-26), which closes this for its chips.
+5. **Officer chips spoken twice (open, for the family sprints).** Some officer fact chips still carry a state word in their text, and the drawer adds the hidden state word too, so a screen reader hears it twice or hears two messages: `unreadable` ("Could not read" + "not checked"), `stale` ("Outdated"), `wrong_card`, `genuine`. (Sprint 3 retired `ic_no_mismatch`, `amount_unusable` and `contribution_unusable` for the income documents.) Each family sprint retires that text to the field name only (owner rule, 2026-11-26), which closes this for its chips.
 6. **Bill Name green with nothing to compare (owner item, Sprint 2).** The bill `name` chip reads `utility_check.name` / `name_note` only. The engine serves `name_note` '' both when the holder matches a family member AND when there was no reference name at all to compare against (rare: a student profile with no name, no family list, no parent IC). The chip cannot tell the two apart, so it shows green. Fixing it needs an engine signal (out of scope for a display sprint). Pinned by `tests/test_doc_chips_bills.py::OfficerBillChipTests::test_known_gap_name_is_green_with_nothing_to_compare`, so a later fix shows up.
 7. **Bills show Type only as red (wrong type).** The server serves only `not_*` for a bill's type (`AUTH_WRONG_TYPE_ONLY`), so an amber Type needs a genuineness scorer for bills (owner item).
+8. **EPF date is not checked by the engine; shown plain.** (Owner, Sprint 3.) The EPF statement has no Date chip and no ladder: `statementDate` is a plain value, never green. The old green "Current" chip is gone.
+9. **The student support document is unchanged (Sprint 3).** Only the officer `income_support_doc` chips moved (Evidence unread = amber, the amount plain). The student screen keeps today's `SupportingDocChip`.
+10. **IC No check words have no reason line (Sprint 3).** An income IC No served `check_near` / `check_one` / `check_both` is amber with no officer reason line ("could not be read" would be wrong for them). Owner item: words for "IC No is a near match".
 
 **Harder fence (N1, N2, N3, N7).** The import fence now covers both modules and flags a `doc_chips` / `chips_for` / `pill_for` Name or Attribute in an engine (N1), any engine import from inside the api of a module path with a part starting `serializers` (so `serializers_admin` and `serializers_org_requests` too), or of `sgd_conversion` / `upload_read` (N2, allowlist with a reason each; empty today; DRF's `rest_framework.serializers` is not flagged), the bare string `'chips'` or anything naming `chip_pill` (N3), and skips docstrings when scanning strings (N7). Only the document serializer and the dry run may name a chip module; the importer scan skips the chip files themselves by full path (`apps/scholarship/doc_chips*.py`), so a same-named file elsewhere is still scanned.
 
@@ -129,13 +132,13 @@ Checked (round 1 review): no served year can be a float. Every served year is a 
 | higher_results | `name`, `type`, `cgpa`, `results` (optional), genuineness chip, with no cap. `type` is green only on `match`. Year chip `stpmExamYear`. | Name, Type, CGPA, Results; a near-type word becomes amber, not red. |
 | offer_letter | `name`, `ic_no` (unreadable = amber), `pathway`, `official`, `reportingDate`, `switched`. Year chip `intakeYear`. No separate genuineness chip: `official` carries it. | Name, IC No, Course/Pathway, Type, Reporting date; unread = grey chips (see the mock-up). |
 | str | `recipient`, `ic_no`, `status`, `current` (all capped), genuineness chip. | Name, IC No, Status, Current, Type. |
-| salary_slip | `name`, `ic_no` / `ic_no_mismatch` / `ic_no_unreadable`, `amount` or `amount_unusable` (officer only), `period`, genuineness chip. | Name, IC No, Type; the amount and month as plain values; couldn't read = amber. |
-| epf | `name`, IC chip as for the salary slip, `contribution` or `contribution_unusable` (officer only), `balance`, `current`, genuineness chip. | Name, IC No, Contribution, Type; couldn't read = amber. |
+| salary_slip | **Sprint 3 (owner 2026-11-28), both screens:** `type` (genuineness chip; `likely_genuine` and `genuine` hidden), `name` (match green; check / check_near / check_name / check_one / check_both / close amber; mismatch red; no_ref / not_read grey), ONE `ic_no` (mismatch red, unreadable amber), `date` (within the engine's `_INCOME_DOC_CURRENT_MONTHS` (3) green; older amber "Older than 3 months."; not shown or unreadable amber "Date not shown"; never red), then `amount` as a plain value (officer: amber under `figure_refused`). A wrong type caps Name and IC No red and drops the plain values; the Date keeps its own colour. Student actions: Type and capped chips reupload; Name red fix_entry, amber we_check; IC No red fix_entry, amber reupload; Date older add_doc, not shown reupload; Amount amber we_check. | Done. |
+| epf | **Sprint 3:** `type`, `name`, `ic_no` as for the salary slip; NO Date chip. `contribution` and `statementDate` are plain values (officer: `contribution` amber under `figure_refused`). Known gap 8. | Done. |
 | birth_certificate | `child`, `mother`, `father` (capped), genuineness chip; unreadable = one amber `unreadable` chip. | Child, Mother, Father, Type. |
 | guardianship_letter | `guardian`, `ward`; unreadable = one amber `unreadable` chip. | Guardian, Ward. |
 | semester_result | `name`, `ic_no` (green on match or partial, red otherwise, including not_found), `cgpa` (green when read, else grey). | Name, IC No, CGPA, with near match = amber and not found = amber. |
 | school_leaving_cert | `school`, `name`, `ic_no`, `behaviour` (good / concern / bad). | Same fields under the standard colours. |
-| income_support_doc | `evidence` (green when read, else red), `amount` (green when read). | Evidence; the amount as a plain value (never green). |
+| income_support_doc | **Sprint 3 (officer only):** `evidence` (green when read, amber when unread), `amount` as a plain value. The student screen is unchanged (Known gap 9). | Done (officer). |
 | water_bill / electricity_bill | **Sprint 2 (owner 2026-11-28), both screens:** `type` (the genuineness chip), `name` (green = the holder is family, grey = no name on the bill, red = `unrelated`), `address` (found green, mismatch red, unconfirmed / unreadable / not_found amber), ONE `date` (current green, ageing amber, stale red, unknown amber), then `amount` as a plain value (`monthly_bill`). A wrong type caps name / address / date red and drops the amount. Reasonable and Outstanding are no longer chips; their values show in the opened document's Checks panel only. Student actions: Type and capped chips reupload; Name red fix_entry; Address red fix_entry, amber we_check; Date red / ageing add_doc, unknown reupload. | Type, Name, Address, Date; the amount as a plain value. |
 | photo and other types | The genuineness chip only, if there is a signal. | Type only. |
 
@@ -147,11 +150,11 @@ Checked (round 1 review): no served year can be a float. Every served year is a 
 4. **Officer higher-results Type: any word except 'match' is red.** That includes words that should mean "a person must look".
 5. **The higher-results chips are never capped by a wrong-type verdict**, unlike the other types.
 6. **The pill has no Problem state**: red and amber both give `check`.
-7. **Salary slip / EPF Amount on the student payload ignores `figure_refused`** (see above).
+7. **Salary slip / EPF Amount on the student payload ignores `figure_refused`** (see above). Kept on purpose in Sprint 3: the officer sees it amber; the student sees the plain value.
 
-## Case 1048 (Sprint 3)
+## Case 1048 (closed in Sprint 3)
 
-The OCR "name is close" fix (`SHOW_CLOSE` / `name_close`) is **not on main**. It lives only on the branch `fix-1048-declaration`. The near-match amber chip for this case belongs to Sprint 3. Rebase on that fix, or port it, when the name chips move to the standard.
+`declaration_name.SHOW_CLOSE` stays `False`, and the chip modules never import `soften` / `near_miss` / `SHOW_CLOSE` (`test_declaration_name_close`, NoDecisionCallerTests fence). Sprint 3 only draws a served `close` name status amber ("Name is a near match. Check it by eye."), on both screens and in the web fallback (`factStatus`, `documentPill`). Whether `close` is ever served stays the engine's call.
 
 ## Closed in Sprint 1: officer words on the student payload
 

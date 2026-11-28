@@ -1720,7 +1720,10 @@
         "mismatchIc": "Doesn't match their IC — re-check",
         "addIc": "Add their IC to auto-check",
         "notRead": "Not read",
-        "fromDoc": "from the document"
+        "fromDoc": "from the document",
+        "type": "Type",
+        "date": "Date",
+        "action": { "reupload": "Upload the full document", "fixName": "Tell us who this person is in your family list", "fixIc": "Check this person's IC No in your family list", "addDoc": "Add a payslip from the last 3 months", "weCheck": "We will check this for you" }
       },
       "utilityCheck": {
         "type": "Type",
@@ -5395,7 +5398,17 @@
           "billAddressUnchecked": "Address could not be checked.",
           "billDateAgeing": "Bill is older than 3 months.",
           "billDateStale": "Bill is older than 6 months.",
-          "billDateUnknown": "Bill date not shown."
+          "billDateUnknown": "Bill date not shown.",
+          "incomeNotSalarySlip": "Not a salary slip.",
+          "incomeNotEpf": "Not an EPF statement.",
+          "incomeNameMismatch": "Name doesn't match the IC.",
+          "incomeNameNear": "Name is a near match. Check it by eye.",
+          "incomeIcMismatch": "IC No doesn't match the IC on file.",
+          "incomeIcUnreadable": "IC No could not be read.",
+          "incomeAmountMisread": "Amount looks misread.",
+          "incomeDateOlder": "Older than 3 months.",
+          "incomeDateUnknown": "Date not shown.",
+          "incomeEvidenceUnread": "Document could not be read."
         },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",
@@ -5476,8 +5489,6 @@
           "date": "Date",
           "name": "Name",
           "ic_no": "IC No",
-          "ic_no_mismatch": "IC No does not match the IC on file",
-          "ic_no_unreadable": "IC No could not be read",
           "relationship": "Relationship",
           "wrong_card": "Wrong card",
           "subjects": "Subjects",
@@ -5492,8 +5503,6 @@
           "amount": "Amount",
           "period": "Period",
           "contribution": "Contribution",
-          "amount_unusable": "Amount looks misread",
-          "contribution_unusable": "Contribution looks misread",
           "balance": "Balance",
           "genuine": "Genuine",
           "wrongType": "Wrong type",

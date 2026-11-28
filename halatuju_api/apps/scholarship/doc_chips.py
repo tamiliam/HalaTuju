@@ -29,15 +29,21 @@ A chip is a dict:
 
 Sprint 2 (utility bills, owner 2026-11-28) moved the water and electricity bills to the standard:
 Type, Name, Address, Date, and the amount as a plain value. See ``_utility``.
+
+Sprint 3 (income proof, owner 2026-11-28) moved the salary slip, EPF statement and income support
+document: Type, Name, IC No, the slip's Date, and the copied figures as plain values. See ``_income_proof``.
 """
+import datetime
 
 STATES = {'verified': 'green', 'partial': 'amber', 'not': 'red', 'unknown': 'grey'}
 STUDENT_ACTIONS = ('none', 'reupload', 'fix_entry', 'add_doc', 'we_check')
 PILLS = ('verified', 'check', 'problem', 'unread')
 
 _VERIFIED = frozenset({'match', 'found', 'ok', 'current'})
+# 'close' (Sprint 3): a near-match name. Never served today (declaration_name.SHOW_CLOSE is off); drawn
+# amber when it arrives, never dropped as unknown.
 _PARTIAL = frozenset({'partial', 'uncertain', 'pending', 'stale', 'unconfirmed', 'check',
-                      'check_near', 'check_name', 'check_one', 'check_both'})
+                      'check_near', 'check_name', 'check_one', 'check_both', 'close'})
 _NOT = frozenset({'mismatch', 'unreadable', 'not_found', 'rejected'})
 _PATRONYMIC_MEMBER = frozenset({'father', 'brother', 'sister'})
 
@@ -257,43 +263,87 @@ def _str(doc, gf, cap):
     return chips + ([gf] if gf else [])
 
 
-def _income_proof(doc, gf, cap):
-    dt = _get(doc, 'doc_type')
-    c = _check_obj(doc, 'income_proof_check')
-    if c is None:
-        return [gf] if gf else []
+def _slip_today():
+    """Today, for the slip Date chip. A function so a test can fix it (``mock.patch``)."""
+    return datetime.date.today()
+
+
+def _slip_date_status(period):
+    """Sprint 3 (owner 2026-11-28, "follow the engine; the chip invents no limit"): the salary slip's
+    Date chip from its served pay period. Green within the engine's own limit
+    (``income_engine.freshness._INCOME_DOC_CURRENT_MONTHS``, read here, never copied), amber older
+    (NEVER red: the engine has no second line), amber when no date is shown or it cannot be read. The
+    age is worked out the way ``freshness._salary_period_age_months`` does (same parser, same sum), so
+    a future-dated slip is current, as it is to ``stale_income_proof``. Display only: no engine reads it."""
+    from .income_engine.freshness import _INCOME_DOC_CURRENT_MONTHS
+    from .income_engine.utilities import _parse_billing_month
+    ym = _parse_billing_month(period) if isinstance(period, str) else None
+    if not ym:
+        return 'partial', 'unknown'
+    today = _slip_today()
+    age = (today.year - ym[0]) * 12 + (today.month - ym[1])
+    return ('verified', 'current') if age <= _INCOME_DOC_CURRENT_MONTHS else ('partial', 'older')
+
+
+def _income_point(c, *keys):
+    """The first served point value (trimmed) under any of *keys*, or ''."""
     points = _get(c, 'points')
-    points = points if isinstance(points, list) else []
+    for k in keys:
+        for p in points if isinstance(points, list) else []:
+            v = _trim(_get(p, 'value'))
+            if _get(p, 'key') == k and v:
+                return v
+    return ''
 
-    def has(k):
-        return any(_get(p, 'key') == k and _trim(_get(p, 'value')) for p in points)
 
-    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+# The plain copied value each income type shows after its chips (Sprint 3): (chip key, point keys).
+INCOME_VALUE = {'salary_slip': ('amount', ('amount', 'gross_income', 'net_income')),
+                'epf': ('contribution', ('avgContribution',))}
+
+
+def _income_ic_status(doc, c, cap):
+    """The IC No chip's (status, reason), or None for no chip. A number read is compared (mismatch red,
+    near amber, nothing to compare grey); a slip that read nothing (unreadable / wrong_doc) is AMBER
+    (couldn't read); an `incomplete` slip with no number has no IC chip (today's rule, TD-220)."""
     nr = _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))
-    chips = [_fc('name', cap, gf, fact_status(ns), ns)]
     verdict = _get(_get(doc, 'vision_fields'), 'student_verdict') or ''
     if _trim(_get(c, 'nric')):
-        differs = not cap and nr == 'mismatch'
-        chips.append(_fc('ic_no_mismatch' if differs else 'ic_no', cap, gf, fact_status(nr), nr))
-    elif not cap and verdict in ('unreadable', 'wrong_doc'):
-        chips.append(_chip('ic_no_unreadable', 'not', verdict))
-    # `figure_refused` is served on the ADMIN payload only (sgd_conversion.py), so on the student
-    # payload the Amount / Contribution chip always reads the points (see the standard doc).
-    refused = _get(doc, 'figure_refused')
+        return fact_status(nr), nr
+    if not cap and verdict in ('unreadable', 'wrong_doc'):
+        return 'partial', verdict
+    return None
 
-    def read(key, ok):
-        return _chip(key, 'verified' if ok else 'unknown', 'read' if ok else 'not_read')
 
+def _income_proof(doc, gf, cap):
+    """Sprint 3 (owner 2026-11-28): Type (the genuineness chip), Name, IC No, then the salary slip's
+    Date; then the amount (slip) / contribution (EPF) and the EPF statement date as plain values. A
+    wrong type caps Name and IC No red and drops the plain values (read off the wrong document); the
+    Date keeps its own colour, because the owner rule is that a Date is never red. The EPF date is not
+    aged: the engine never checks it (Known gaps)."""
+    dt = _get(doc, 'doc_type')
+    tc = None if gf is None else dict(gf, key='type')
+    c = _check_obj(doc, 'income_proof_check')
+    if c is None:
+        return [tc] if tc else []
+    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+    chips = ([tc] if tc else []) + [_fc('name', cap, gf, fact_status(ns), ns)]
+    ic = _income_ic_status(doc, c, cap)
+    if ic is not None:
+        chips.append(_fc('ic_no', cap, gf, *ic))
     if dt == 'salary_slip':
-        chips.append(_chip('amount_unusable', 'partial', 'figure_refused') if refused
-                     else read('amount', has('amount') or has('gross_income') or has('net_income')))
-        chips.append(read('period', has('period')))
-    else:
-        chips.append(_chip('contribution_unusable', 'partial', 'figure_refused') if refused
-                     else read('contribution', has('avgContribution')))
-        chips.append(read('balance', has('totalAccumulated')))
-        chips.append(read('current', has('statementDate')))
-    return chips + ([gf] if gf else [])
+        chips.append(_chip('date', *_slip_date_status(_income_point(c, 'period'))))   # never red
+    if cap:
+        return chips
+    key, points = INCOME_VALUE[dt]
+    # `figure_refused` is served on the OFFICER payload only (sgd_conversion.py): an amber chip there.
+    if _truthy(_get(doc, 'figure_refused')):
+        chips.append(_chip(key, 'partial', 'figure_refused'))
+    elif _income_point(c, *points):
+        chips.append(_chip(key, 'unknown', 'read', kind='plain', value=_income_point(c, *points)))
+    stated = _income_point(c, 'statementDate') if dt == 'epf' else ''
+    if stated:
+        chips.append(_chip('statementDate', 'unknown', 'read', kind='plain', value=stated))
+    return chips
 
 
 def _birth_certificate(doc, gf, cap):
@@ -354,9 +404,12 @@ def _support_doc(doc):
     if c is None:
         return []
     rs = _get(c, 'read_status')
-    chips = [_chip('evidence', 'verified' if rs == 'read' else 'not', rs)]
-    if _trim(_get(c, 'amount')):
-        chips.append(_chip('amount', 'verified', 'read'))
+    # Sprint 3: a document that could not be read is AMBER (a person must look), not red; the amount is
+    # a plain copied value, never green.
+    chips = [_chip('evidence', 'verified' if rs == 'read' else 'partial', rs)]
+    amount = _trim(_get(c, 'amount'))
+    if amount:
+        chips.append(_chip('amount', 'unknown', 'read', kind='plain', value=amount))
     return chips
 
 

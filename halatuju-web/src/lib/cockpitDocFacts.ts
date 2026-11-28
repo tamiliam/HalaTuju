@@ -8,6 +8,7 @@
 
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
 import { offerFacts } from '@/lib/offerFacts'
+import { incomeFacts, supportFacts } from '@/lib/incomeChecks'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
 // ── Per-document verification facts (Sprint 2 redesign) ──────────────────────
@@ -28,7 +29,7 @@ export interface DocumentFactLabel {
 }
 
 /** Map the assorted check-status enums onto a single fact tone. */
-function factStatus(s: string | undefined | null): FactStatus {
+export function factStatus(s: string | undefined | null): FactStatus {
   switch (s) {
     case 'match': case 'found': case 'ok': case 'current':
       return 'verified'
@@ -41,6 +42,8 @@ function factStatus(s: string | undefined | null): FactStatus {
     case 'check_name': case 'check_one':
     // `check_both` (#78): both cells read — a name spelt differently and a number one digit off.
     case 'check_both':
+    // `close` (chip Sprint 3): a near-match name the display layer serves; amber, a person looks.
+    case 'close':
       return 'partial'
     case 'mismatch': case 'unreadable': case 'not_found': case 'rejected':
       return 'not'
@@ -243,46 +246,11 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     return facts
   }
   if (dt === 'salary_slip' || dt === 'epf') {
-    const c = doc.income_proof_check
-    // Genuineness cap: only a WRONG-TYPE (red) doc — an EPF signature-scored `not_epf`, or a salary
-    // slip the light wrong-type backstop reads as another document (`not_salary_slip`) — discredits
-    // the earner reads (off the wrong paper), so red them. A merely SUSPECT (amber) one does not.
-    if (!c) return gf ? [gf] : []
-    const has = (k: string) => (c.points || []).some((p) => p.key === k && (p.value || '').trim())
-    // TD-742: each slip on its OWN values (the served display words; older payloads fall back).
-    const nameSt = c.display_name_status ?? c.name_status
-    const nricSt = c.display_nric_status ?? c.nric_status
-    const facts: DocumentFactLabel[] = [{ key: 'name', status: cap ? 'not' : factStatus(nameSt) }]
-    // IC No: an EPF statement always carries the member's number; a salary slip only sometimes
-    // (hide it there when absent). Same treatment the STR chip gives it — the number is the strong
-    // earner key — and both read `nric` off the check object the server sent, not a rule of ours.
-    // TD-220: red said "mismatch" and "not read" alike. Now: a number read and differing → the
-    // mismatch chip; a slip that read nothing (unreadable / wrong_doc) → the unreadable chip; an
-    // `incomplete` slip with no number → no IC chip (doc_match_verdict counts it unreadable; we don't).
-    if ((c.nric || '').trim()) {
-      const differs = !cap && nricSt === 'mismatch'
-      facts.push({ key: differs ? 'ic_no_mismatch' : 'ic_no', status: cap ? 'not' : factStatus(nricSt) })
-    } else if (!cap && ['unreadable', 'wrong_doc'].includes(doc.vision_fields?.student_verdict || '')) {
-      facts.push({ key: 'ic_no_unreadable', status: 'not' })
-    }
-    if (dt === 'salary_slip') {
-      // CONSISTENT chip set for every salary slip: Amount + Period always present, grey ('unknown')
-      // when not read — never omitted, so two payslips don't show different numbers of chips.
-      // TD-323: amber, never green, on a figure the engine refused (served `figure_refused`).
-      facts.push(doc.figure_refused ? { key: 'amount_unusable', status: 'partial' }
-        : { key: 'amount', status: (has('amount') || has('gross_income') || has('net_income')) ? 'verified' : 'unknown' })
-      facts.push({ key: 'period', status: has('period') ? 'verified' : 'unknown' })
-    } else {
-      // EPF: surface what we already collect (the FE previously looked for a wrong key so NONE
-      // showed). Contribution = the income figure; Balance = JUMLAH SIMPANAN; Date = statement
-      // currency. Keys match income_engine.student_income_proof_check's EPF points.
-      facts.push(doc.figure_refused ? { key: 'contribution_unusable', status: 'partial' }
-        : { key: 'contribution', status: has('avgContribution') ? 'verified' : 'unknown' })
-      facts.push({ key: 'balance', status: has('totalAccumulated') ? 'verified' : 'unknown' })
-      facts.push({ key: 'current', status: has('statementDate') ? 'verified' : 'unknown' })
-    }
-    if (gf) facts.push(gf)
-    return facts
+    // Chip Sprint 3 (owner 2026-11-28): Type (the genuineness chip) · Name · IC No · the slip's Date.
+    // The amount / contribution and the EPF statement date are plain values (the drawer's
+    // `drawerChips`); period, balance and months averaged go to the Checks panel. A wrong type caps
+    // Name and IC No red. The rules live in `@/lib/incomeChecks`.
+    return incomeFacts(doc, gf, cap, factStatus)
   }
   if (dt === 'birth_certificate') {
     const c = doc.bc_check
@@ -344,16 +312,10 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     ]
   }
   if (dt === 'income_support_doc') {
-    // V1: the declared-income supporting doc. It NAMES THE EARNER, not the student, so there
-    // is no student name-match — the READ is the signal (a blank image can't prove a wage).
-    // 'Evidence' = did it read as a real support document; 'Amount' when a figure was found.
-    const c = doc.support_doc_check
-    if (!c) return []
-    const facts: DocumentFactLabel[] = [
-      { key: 'evidence', status: c.read_status === 'read' ? 'verified' : 'not' },
-    ]
-    if ((c.amount || '').trim()) facts.push({ key: 'amount', status: 'verified' })
-    return facts
+    // V1: the declared-income supporting doc. It NAMES THE EARNER, not the student, so there is no
+    // student name-match: the READ is the signal. Chip Sprint 3: Evidence amber when not read (a
+    // person looks); the amount is a plain value in the drawer.
+    return supportFacts(doc)
   }
   if (dt === 'water_bill' || dt === 'electricity_bill') {
     const c = doc.utility_check

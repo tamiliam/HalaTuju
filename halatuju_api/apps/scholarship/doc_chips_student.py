@@ -25,9 +25,9 @@ A chip is the officer dict plus ``label``:
                   ``match`` (the supporting-document chip) or ``genuineness`` (the amber note)
   status          verified / partial / not / unknown (the officer words, from the colour)
   state           green / amber / red / grey (today's student colour)
-  student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2): every amber or red
-                  bill chip carries what the student does next (reupload / fix_entry / add_doc /
-                  we_check)
+  student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2) and the salary slip /
+                  EPF (Sprint 3): every amber or red chip there carries what the student does next
+                  (reupload / fix_entry / add_doc / we_check)
   reason          the engine word the badge was drawn from
   kind            fact (a status badge) | plain (a grey "from the document" tag) | note (the amber
                   genuineness note)
@@ -35,7 +35,8 @@ A chip is the officer dict plus ``label``:
                   derivable from the colour, so it travels with the chip)
 """
 from .doc_chips import (STATES, _address_status, _bill_date_status, _bill_name_status, _check_obj,
-                        _coalesce, _genuineness_chip, _get, _trim, _truthy, _word)
+                        _coalesce, _genuineness_chip, _get, _trim, _truthy, _word, fact_status,
+                        _income_ic_status, _income_point, _slip_date_status)
 
 # ICCheckKind -> (status, state). 'unreadable' and 'none' are both grey (two greys on the web).
 _TONE = {'match': 'verified', 'partial': 'partial', 'mismatch': 'not', 'unreadable': 'unknown',
@@ -93,6 +94,8 @@ def _display_pill(status):
         return 'partial', _D + 'relCheck.checkName'
     if status == 'check_near':
         return 'partial', _D + 'relCheck.checkNumberOneDigit'
+    if status == 'close':                  # Sprint 3: a near-match name (never served today) is amber
+        return 'partial', _D + 'relCheck.checkName'
     return None
 
 
@@ -201,14 +204,59 @@ def _income_ic_checklist(doc, c):
     return chips
 
 
-def _income_proof_checklist(c):
-    """``IncomeProofChecklist``: Name and IC No against that member's own IC; each point plain."""
-    chips = [_vs_ic('name', _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status')))]
-    if _truthy(_get(c, 'nric')):
-        chips.append(_vs_ic('icNo', _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))))
+_INCOME_TYPES = ('salary_slip', 'epf')
+_I = _D + 'incomeProofCheck.'
+# Sprint 3 (owner 2026-11-28): what the student does about each amber / red income-proof chip.
+_INCOME_ACTION = {
+    ('name', 'red'): 'fix_entry',          # check the document and the IC are the same person's
+    ('icNo', 'red'): 'fix_entry',
+    ('icNo', 'amber'): 'reupload',         # the number could not be read
+}
+
+
+def _income_action(key, state, reason, capped):
+    if state not in ('amber', 'red'):
+        return 'none'
+    if key == 'type' or capped:
+        return 'reupload'                  # upload the right, whole document
+    if key == 'date':
+        return 'reupload' if reason == 'unknown' else 'add_doc'   # add a slip from the last 3 months
+    return _INCOME_ACTION.get((key, state), 'we_check')
+
+
+def _income_chip(key, status, reason, capped=False):
+    chip = _chip(key, status, reason, _I + key)
+    chip['student_action'] = _income_action(key, chip['state'], chip['reason'], capped)
+    return chip
+
+
+def _income_proof_checklist(doc, c):
+    """Sprint 3: the officer's rules (``doc_chips._income_proof``) on the student screen. Type, Name, IC
+    No, the slip's Date (each the field name only), then every other point the document read as a plain
+    value. A wrong type caps Name and IC No red and drops the values; the Date is never red. The officer-only
+    ``figure_refused`` is never on this payload, so the amount is always a plain value here."""
+    gf = _genuineness_chip(doc)
+    cap = gf is not None and gf['status'] == 'not'
+    chips = [] if gf is None else [_income_chip('type', gf['status'], gf['reason'])]
+    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+    rows = [('name', (fact_status(ns), ns))]
+    ic = _income_ic_status(doc, c, cap)
+    if ic is not None:
+        rows.append(('icNo', ic))
+    slip = _get(doc, 'doc_type') == 'salary_slip'
+    if slip:
+        rows.append(('date', _slip_date_status(_income_point(c, 'period'))))
+    for key, (status, reason) in rows:
+        if cap and key != 'date':
+            status, reason = 'not', gf['reason']
+        chips.append(_income_chip(key, status, reason, capped=cap))
+    if cap:
+        return chips
     points = _get(c, 'points')
     for p in points if isinstance(points, list) else []:     # the web: a non-list throws
-        chips.append(_plain(_tpl(p, 'key'), _D + 'incomeProofCheck.fromDoc'))
+        key = _tpl(p, 'key')
+        if not (slip and key == 'period'):                   # the slip's period is its Date chip
+            chips.append(_plain(key, _I + key))
     return chips
 
 
@@ -377,7 +425,6 @@ def _listed(doc):
     pairs = (
         (('results_slip',), 'academic_check', _results_slip_checklist),
         (('offer_letter',), 'pathway_check', _offer_letter_checklist),
-        (('salary_slip', 'epf'), 'income_proof_check', _income_proof_checklist),
         (('str',), 'str_check', _str_checklist),
         (('birth_certificate',), 'bc_check', _birth_certificate_checklist),
         (('guardianship_letter',), 'guardianship_check', _guardianship_checklist),
@@ -385,6 +432,9 @@ def _listed(doc):
     if dt in _BILL_TYPES and _truthy(_get(doc, 'utility_check')):
         c = _check_obj(doc, 'utility_check')
         return _utility_bill(doc, c) if c is not None else []
+    if dt in _INCOME_TYPES and _truthy(_get(doc, 'income_proof_check')):
+        c = _check_obj(doc, 'income_proof_check')
+        return _income_proof_checklist(doc, c) if c is not None else []
     if dt == 'parent_ic' and _truthy(_get(doc, 'income_ic_check')):
         c = _check_obj(doc, 'income_ic_check')
         return _income_ic_checklist(doc, c) if c is not None else []
@@ -405,6 +455,8 @@ def chips_for(payload):
         return _ic_checklist(payload)
     if _get(payload, 'doc_type') in _BILL_TYPES and _check_obj(payload, 'utility_check') is not None:
         return _listed(payload)                      # Sprint 2: the Type chip replaces the note
+    if _get(payload, 'doc_type') in _INCOME_TYPES and _check_obj(payload, 'income_proof_check') is not None:
+        return _listed(payload)                      # Sprint 3: the same for the slip and the EPF
     return _listed(payload) + _genuineness_note(payload)
 
 

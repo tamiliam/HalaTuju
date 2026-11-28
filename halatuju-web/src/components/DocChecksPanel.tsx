@@ -17,6 +17,8 @@ export interface DocChecks {
   uploadedAt?: string | null
   /** A bill only: the bill read beside the application. */
   bill?: BillChecks
+  /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
+  words?: Record<string, string>
 }
 
 const P = 'admin.scholarship.docsDrawer.'
@@ -88,7 +90,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       ) : (
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
-            const word = (c.state === 'amber' || c.state === 'red') ? REASON_WORDS[`${c.key}.${c.reason}`] : undefined
+            const word = (c.state === 'amber' || c.state === 'red') ? (checks.words ?? REASON_WORDS)[`${c.key}.${c.reason}`] : undefined
             return (
               <li key={`${c.key}-${i}`} className="rounded-lg border border-ground-100 px-2.5 py-2" data-check={c.state}>
                 <DocChip state={c.state} plain={c.kind === 'plain'}>{chipText(c, t)}</DocChip>

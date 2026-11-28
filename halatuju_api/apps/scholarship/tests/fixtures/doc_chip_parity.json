@@ -1728,7 +1728,7 @@
       },
       {
        "key": "period",
-       "value": "Okt 2026"
+       "value": "Okt 2099"
       }
      ]
     }
@@ -1747,16 +1747,17 @@
      "kind": "fact"
     },
     {
-     "key": "amount",
+     "key": "date",
      "status": "verified",
      "state": "green",
      "kind": "fact"
     },
     {
-     "key": "period",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "RM1,500"
     }
    ],
    "pill": "verified"
@@ -1786,15 +1787,15 @@
      "kind": "fact"
     },
     {
-     "key": "amount_unusable",
+     "key": "date",
      "status": "partial",
      "state": "amber",
      "kind": "fact"
     },
     {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
+     "key": "amount",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -1831,21 +1832,15 @@
      "kind": "fact"
     },
     {
-     "key": "ic_no_mismatch",
+     "key": "ic_no",
      "status": "not",
      "state": "red",
      "kind": "fact"
     },
     {
-     "key": "amount",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -1873,21 +1868,15 @@
      "kind": "fact"
     },
     {
-     "key": "ic_no_unreadable",
-     "status": "not",
-     "state": "red",
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     },
     {
-     "key": "amount",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -1915,19 +1904,13 @@
      "kind": "fact"
     },
     {
-     "key": "amount",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
-   "pill": "verified"
+   "pill": "check"
   },
   {
    "name": "pay slip wrong type caps",
@@ -1956,6 +1939,12 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
@@ -1968,21 +1957,9 @@
      "kind": "fact"
     },
     {
-     "key": "amount",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -2002,7 +1979,7 @@
    },
    "chips": [
     {
-     "key": "wrongType",
+     "key": "type",
      "status": "not",
      "state": "red",
      "kind": "fact"
@@ -2055,21 +2032,17 @@
     },
     {
      "key": "contribution",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "220"
     },
     {
-     "key": "balance",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "current",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "key": "statementDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "2026-06-30"
     }
    ],
    "pill": "verified"
@@ -2099,6 +2072,12 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
      "key": "name",
      "status": "partial",
      "state": "amber",
@@ -2111,25 +2090,7 @@
      "kind": "fact"
     },
     {
-     "key": "contribution_unusable",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "balance",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "current",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "genuine",
+     "key": "contribution",
      "status": "partial",
      "state": "amber",
      "kind": "fact"
@@ -2593,9 +2554,10 @@
     },
     {
      "key": "amount",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "RM800"
     }
    ],
    "pill": "verified"
@@ -2613,8 +2575,8 @@
    "chips": [
     {
      "key": "evidence",
-     "status": "not",
-     "state": "red",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -3039,19 +3001,13 @@
      "kind": "fact"
     },
     {
-     "key": "amount",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
-   "pill": "unread"
+   "pill": "check"
   },
   {
    "name": "epf empty check object",
@@ -3063,24 +3019,6 @@
    "chips": [
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "contribution",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "balance",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "current",
      "status": "unknown",
      "state": "grey",
      "kind": "fact"
@@ -3214,8 +3152,8 @@
    "chips": [
     {
      "key": "evidence",
-     "status": "not",
-     "state": "red",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -3505,19 +3443,13 @@
      "kind": "fact"
     },
     {
-     "key": "amount",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "period",
-     "status": "verified",
-     "state": "green",
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
-   "pill": "verified"
+   "pill": "check"
   },
   {
    "name": "birth_certificate unreadable an empty list",
@@ -3751,6 +3683,386 @@
      "state": "grey",
      "kind": "plain",
      "value": "20.00"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 slip name close is amber",
+   "doc": {
+    "id": 104,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name_status": "mismatch",
+     "display_name_status": "close",
+     "nric": "",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Mac 2099"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 slip date older is amber",
+   "doc": {
+    "id": 105,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name_status": "match",
+     "nric_status": "match",
+     "nric": "000000000001",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Jan 2001"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 slip date unparseable is amber",
+   "doc": {
+    "id": 106,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name_status": "match",
+     "nric": "",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "bulan lepas"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 slip likely genuine is hidden",
+   "doc": {
+    "id": 107,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name_status": "match",
+     "nric": "",
+     "points": [
+      {
+       "key": "period",
+       "value": "05/2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S3 slip ic wrong_doc is amber",
+   "doc": {
+    "id": 108,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name_status": "no_ref",
+     "nric": "",
+     "points": []
+    },
+    "vision_fields": {
+     "student_verdict": "wrong_doc"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 slip check_one and check_both",
+   "doc": {
+    "id": 109,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name_status": "check_one",
+     "display_nric_status": "check_both",
+     "nric_status": "mismatch",
+     "nric": "000000000002",
+     "points": []
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 epf statement date is plain",
+   "doc": {
+    "id": 110,
+    "doc_type": "epf",
+    "income_proof_check": {
+     "name_status": "match",
+     "nric_status": "no_ref",
+     "nric": "000000000003",
+     "points": [
+      {
+       "key": "avgContribution",
+       "value": "180.50"
+      },
+      {
+       "key": "monthsAveraged",
+       "value": "6"
+      },
+      {
+       "key": "statementDate",
+       "value": "31/12/2001"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "contribution",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "180.50"
+    },
+    {
+     "key": "statementDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "31/12/2001"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S3 epf wrong type caps and drops values",
+   "doc": {
+    "id": 111,
+    "doc_type": "epf",
+    "income_proof_check": {
+     "name_status": "match",
+     "nric_status": "match",
+     "nric": "000000000004",
+     "points": [
+      {
+       "key": "avgContribution",
+       "value": "180.50"
+      },
+      {
+       "key": "statementDate",
+       "value": "2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "not_epf",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S3 support unread is amber, amount plain",
+   "doc": {
+    "id": 112,
+    "doc_type": "income_support_doc",
+    "support_doc_check": {
+     "read_status": "unread",
+     "amount": "650"
+    }
+   },
+   "chips": [
+    {
+     "key": "evidence",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "650"
     }
    ],
    "pill": "check"
@@ -4274,7 +4586,7 @@
       },
       {
        "key": "period",
-       "value": "10/2026"
+       "value": "10/2099"
       }
      ]
     },
@@ -4291,15 +4603,23 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.incomeProofCheck.name"
     },
     {
      "key": "icNo",
      "status": "not",
      "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.mismatchIc"
+     "label": "scholarship.docs.incomeProofCheck.date"
     },
     {
      "key": "amount",
@@ -4307,15 +4627,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
+     "label": "scholarship.docs.incomeProofCheck.amount"
     }
    ]
   },
@@ -4336,7 +4648,7 @@
       },
       {
        "key": "period",
-       "value": "10/2026"
+       "value": "10/2099"
       }
      ],
      "display_name_status": "not_read"
@@ -4354,7 +4666,15 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.notRead"
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
     },
     {
      "key": "amount",
@@ -4362,15 +4682,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
+     "label": "scholarship.docs.incomeProofCheck.amount"
     }
    ]
   },
@@ -4391,7 +4703,7 @@
       },
       {
        "key": "period",
-       "value": "10/2026"
+       "value": "10/2099"
       }
      ]
     },
@@ -4406,17 +4718,25 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkName"
+     "label": "scholarship.docs.incomeProofCheck.name"
     },
     {
      "key": "icNo",
      "status": "partial",
      "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkNumberOneDigit"
+     "label": "scholarship.docs.incomeProofCheck.date"
     },
     {
      "key": "amount",
@@ -4424,15 +4744,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
-    },
-    {
-     "key": "period",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
+     "label": "scholarship.docs.incomeProofCheck.amount"
     }
    ]
   },
@@ -4461,7 +4773,15 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.addIc"
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
     }
    ]
   },
@@ -4490,12 +4810,20 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.type"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.incomeProofCheck.name"
     },
     {
      "key": "avgContribution",
@@ -4503,15 +4831,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.genuineness.note"
+     "label": "scholarship.docs.incomeProofCheck.avgContribution"
     }
    ]
   },
@@ -6623,6 +6943,328 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.utilityCheck.date"
+    }
+   ]
+  },
+  {
+   "name": "student S3 slip name close is amber",
+   "doc": {
+    "id": 9065,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "",
+     "name_status": "mismatch",
+     "display_name_status": "close",
+     "nric_status": "no_ref",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1500"
+      },
+      {
+       "key": "period",
+       "value": "10/2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.amount"
+    }
+   ]
+  },
+  {
+   "name": "student S3 slip check one and check both are amber",
+   "doc": {
+    "id": 9066,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010002",
+     "name_status": "check_one",
+     "nric_status": "check_both",
+     "points": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    }
+   ]
+  },
+  {
+   "name": "student S3 slip date older",
+   "doc": {
+    "id": 9067,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "",
+     "name_status": "match",
+     "nric_status": "no_ref",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1500"
+      },
+      {
+       "key": "period",
+       "value": "Jun 2001"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.amount"
+    }
+   ]
+  },
+  {
+   "name": "student S3 slip wrong type caps",
+   "doc": {
+    "id": 9068,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010003",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1500"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "not_salary_slip",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    }
+   ]
+  },
+  {
+   "name": "student S3 slip ic unreadable",
+   "doc": {
+    "id": 9069,
+    "doc_type": "salary_slip",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "",
+     "name_status": "no_ref",
+     "nric_status": "no_ref",
+     "points": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "vision_fields": {
+     "student_verdict": "unreadable"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    }
+   ]
+  },
+  {
+   "name": "student S3 epf statement date plain",
+   "doc": {
+    "id": 9070,
+    "doc_type": "epf",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010004",
+     "name_status": "mismatch",
+     "nric_status": "mismatch",
+     "points": [
+      {
+       "key": "avgContribution",
+       "value": "200"
+      },
+      {
+       "key": "statementDate",
+       "value": "31/12/2001"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "avgContribution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.avgContribution"
+    },
+    {
+     "key": "statementDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.statementDate"
     }
    ]
   }

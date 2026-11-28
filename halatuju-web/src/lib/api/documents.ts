@@ -106,7 +106,7 @@ type LinkBand = 'green' | 'amber' | 'red' | 'grey'
 // back). DISPLAY ONLY: decisions still read the old fields. 'not_read' = this document's own value
 // was blank or not a name (a ':' or a label word), so nothing was compared: grey, never green.
 type DisplayStatus = 'match' | 'mismatch' | 'no_ref' | 'not_read' | 'check' | 'check_near' | 'check_name'
-  | 'check_one' | 'check_both'
+  | 'check_one' | 'check_both' | 'close'   // chip Sprint 3: a near-match name, amber
 
 export interface BcCheck {
   child_name: string
@@ -221,7 +221,7 @@ export interface IncomeProofCheck {
   points: { key: string; value: string }[]
   member: string
   // vs the member's IC: 'match' | 'mismatch' | 'no_ref' (that member's IC not uploaded / not read)
-  name_status: 'match' | 'mismatch' | 'no_ref'
+  name_status: 'match' | 'mismatch' | 'no_ref' | 'close'   // chip Sprint 3: 'close' reads amber
   nric_status: 'match' | 'mismatch' | 'no_ref'
   // TD-742: what the Name / IC No rows show — THIS slip's own values (fall back to the above).
   display_name_status?: DisplayStatus

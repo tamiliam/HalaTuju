@@ -14,6 +14,8 @@ import type { ApplicantDocument } from '@/lib/api'
 import { formatNric } from '@/lib/scholarship'
 import { DocChip } from '@/components/DocChip'
 import { kindToState, servedChip, type ChipState, type DocChipData } from '@/lib/docChips'
+import { factStatus } from '@/lib/cockpitDocFacts'
+import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
 
 // ── Vision OCR chip (S13 — soft signal under the IC upload) ──────────────
 
@@ -147,55 +149,52 @@ export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key:
 function displayPill(status: string, t: (key: string) => string): { kind: ICCheckKind; label: string } | null {
   if (status === 'not_read') return { kind: 'none', label: t('scholarship.docs.incomeProofCheck.notRead') }
   if (status === 'check_name') return { kind: 'partial', label: t('scholarship.docs.relCheck.checkName') }
+  // chip Sprint 3: 'close' (a near-match name) reads like check_name, amber.
+  if (status === 'close') return { kind: 'partial', label: t('scholarship.docs.relCheck.checkName') }
   if (status === 'check_near') return { kind: 'partial', label: t('scholarship.docs.relCheck.checkNumberOneDigit') }
   return null
 }
 
-/** Member-tagged salary slip / EPF checklist (Check-1 Income). Reads the EARNER's facts
- *  (Name · IC No · Amount · Period) and verifies the Name + IC No against the IC the
- *  student uploaded for that SAME member — never against the student. So a father's
- *  payslip is checked against the father's IC, and Gopal (below) never tells the student
- *  to edit their own name. Amount + period are soft data points shown for reference. */
+/** Member-tagged salary slip / EPF checklist (Check-1 Income), chip Sprint 3 (owner 2026-11-28): Type,
+ *  Name, IC No and the slip's Date chips (the field name only), each amber / red one with the line saying
+ *  what the student does next; then the other values the document read, plain. Name and IC No are
+ *  checked against the IC the student uploaded for that SAME member, never against the student. The
+ *  officer sees the same colours. The fallback rules live in `@/lib/incomeChecks`. */
 export function IncomeProofChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.income_proof_check
   if (!chk) return null
-
-  // A status pill vs the member's IC. 'no_ref' (that IC not uploaded / not read) is a
-  // neutral nudge, never a problem.
-  const vsIc = (status: string) => {
-    const shown = displayPill(status, t)
-    const kind: ICCheckKind = shown ? shown.kind : status === 'match' ? 'match' : status === 'mismatch' ? 'mismatch' : 'none'
-    const label = shown
-      ? shown.label
-      : status === 'match'
-        ? t('scholarship.docs.incomeProofCheck.matchesIc')
-        : status === 'mismatch'
-          ? t('scholarship.docs.incomeProofCheck.mismatchIc')
-          : t('scholarship.docs.incomeProofCheck.addIc')
-    return (
-      <DocChip spoken={false} state={kindToState(kind)}>
-        {label}
-      </DocChip>
-    )
+  const all = incomeProofChips(doc, factStatus)
+  const chips = all.filter((c) => c.kind === 'fact')
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
+  const value: Record<string, string | undefined> = {
+    name: chk.name, icNo: chk.nric ? formatNric(chk.nric) : undefined,
+    date: (chk.points || []).find((p) => p.key === 'period')?.value,
   }
-  const row = (label: string, value: string, right?: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
+  const row = (label: string, val: string | undefined, right?: ReactNode, below?: ReactNode) => (
+    <div className="py-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-xs text-ground-700">
+          <span className="font-medium text-ground-600">{label}: </span>
+          {val !== undefined ? <span className="break-words">{val || '—'}</span> : null}
+        </p>
+        {right}
+      </div>
+      {below}
     </div>
   )
 
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {/* TD-742: each slip on its own values (the served display words; older payloads fall back). */}
-      {row(t('scholarship.docs.incomeProofCheck.name'), chk.name, vsIc(chk.display_name_status ?? chk.name_status))}
-      {chk.nric ? row(t('scholarship.docs.incomeProofCheck.icNo'), formatNric(chk.nric),
-        vsIc(chk.display_nric_status ?? chk.nric_status)) : null}
-      {chk.points.map((p) => (
-        <div key={p.key}>{row(t(`scholarship.docs.incomeProofCheck.${p.key}`), p.value)}</div>
+      {chips.map((c) => {
+        const label = t(c.label ?? `scholarship.docs.incomeProofCheck.${c.key}`)
+        const action = c.student_action !== 'none'
+          ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(incomeActionKey(c))}</p>
+          : null
+        return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key] ?? '',
+          <DocChip state={c.state}>{label}</DocChip>, action)}</div>
+      })}
+      {all.filter((c) => c.kind === 'plain').map((c, i) => (
+        <div key={`${c.key}-${i}`}>{row(t(c.label ?? `scholarship.docs.incomeProofCheck.${c.key}`), String(c.value ?? ''))}</div>
       ))}
     </div>
   )

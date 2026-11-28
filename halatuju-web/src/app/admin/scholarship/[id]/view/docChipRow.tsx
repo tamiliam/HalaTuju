@@ -12,6 +12,7 @@ import { documentFacts, documentPill } from '@/lib/officerCockpit'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { STATE_COLOURS, formatReadTime, type ChipPillWord, type ChipState, type DocChipData } from '@/lib/docChips'
 import { DocChip } from '@/components/DocChip'
+import { INCOME_DOC_TYPES, incomePlainChips } from '@/lib/incomeChecks'
 
 import type { T } from './shared'
 
@@ -36,6 +37,8 @@ export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
     && !out.some((c) => c.key === 'type' && c.state === 'red')) {
     out.push({ key: 'amount', status: 'unknown', state: 'grey', student_action: 'none', reason: 'read', kind: 'plain', value: amount })
   }
+  // Chip Sprint 3: an income document's amount / contribution / EPF statement date are plain values.
+  out.push(...incomePlainChips(d, out.some((c) => c.key === 'type' && c.state === 'red')))
   const hit = y.find((r) => r[0] === d.doc_type && r[3])
   if (hit) {
     out.push({ key: hit[1], status: 'unknown', state: (typeof hit[4] === 'string' && YEAR_STATE[hit[4]]) || 'grey',
@@ -55,7 +58,10 @@ export function drawerPill(d: AdminApplicantDocument): ChipPillWord {
 }
 
 export function chipText(c: DocChipData, t: T): string {
-  if (c.kind === 'plain') return c.key === 'amount' ? `RM ${c.value ?? ''}` : String(c.value ?? '')
+  if (c.kind === 'plain') {
+    const v = String(c.value ?? '')
+    return (c.key === 'amount' || c.key === 'contribution') && !/^rm/i.test(v) ? `RM ${v}` : v
+  }
   return c.kind === 'year'
     ? t(`admin.scholarship.docsDrawer.${c.key}`, { year: String(c.value ?? '') })
     : t(`admin.scholarship.docsDrawer.fact.${c.key}`)
@@ -84,6 +90,29 @@ export const REASON_WORDS: Record<string, string> = {
   'date.ageing': `${R}billDateAgeing`,
   'date.stale': `${R}billDateStale`,
   'date.unknown': `${R}billDateUnknown`,
+}
+
+/** Officer reason words for the income chips, keyed `<chip key>.<served reason>` (owner lines). */
+export const INCOME_REASON_WORDS: Record<string, string> = {
+  'type.not_salary_slip': `${R}incomeNotSalarySlip`,
+  'type.not_epf': `${R}incomeNotEpf`,
+  'name.mismatch': `${R}incomeNameMismatch`,
+  ...Object.fromEntries(['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']
+    .map((w) => [`name.${w}`, `${R}incomeNameNear`])),
+  'ic_no.mismatch': `${R}incomeIcMismatch`,
+  'ic_no.unreadable': `${R}incomeIcUnreadable`,
+  'ic_no.wrong_doc': `${R}incomeIcUnreadable`,
+  'amount.figure_refused': `${R}incomeAmountMisread`,
+  'contribution.figure_refused': `${R}incomeAmountMisread`,
+  'date.older': `${R}incomeDateOlder`,
+  'date.unknown': `${R}incomeDateUnknown`,
+  'evidence.unread': `${R}incomeEvidenceUnread`,
+}
+
+/** The reason words for one document: an income document's words win over the shared ones (its
+ *  Name, IC No and Date say something different from a bill's). Chip Sprint 3. */
+export function reasonWordsFor(docType: string | undefined): Record<string, string> {
+  return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
 }
 
 /** One short line per amber or red chip that has a fixed-word reason. Nothing when none does. */

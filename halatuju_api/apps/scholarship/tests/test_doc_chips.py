@@ -155,7 +155,7 @@ class WhereTheWebThrowsTests(SimpleTestCase):
     def test_points_that_are_not_a_list_read_as_none(self):   # the web: {}.some throws
         doc = {'doc_type': 'salary_slip', 'income_proof_check': {'name_status': 'match',
                                                                  'points': {'key': 'amount', 'value': '9'}}}
-        self.assertEqual(self.keys(doc), [('name', 'green'), ('amount', 'grey'), ('period', 'grey')])
+        self.assertEqual(self.keys(doc), [('name', 'green'), ('date', 'amber')])   # Sprint 3: no point read
 
     def test_n5_a_year_counts_only_when_it_is_a_str_or_an_int(self):
         """The web would draw a junk year as text ("true"); the server serves a str or an int only."""
@@ -292,10 +292,11 @@ class ServedPayloadTests(TestCase):
         """Kept on purpose (S0 changes nothing): the student payload has no ``figure_refused``."""
         doc = {'doc_type': 'salary_slip', 'income_proof_check': {
             'name_status': 'match', 'nric': '', 'points': [{'key': 'amount', 'value': '900'}]}}
-        student = {c['key']: c['state'] for c in doc_chips.chips_for(doc)}
-        officer = {c['key']: c['state'] for c in doc_chips.chips_for({**doc, 'figure_refused': True})}
-        self.assertEqual(student.get('amount'), 'green')
-        self.assertEqual(officer.get('amount_unusable'), 'amber')
+        student = {c['key']: (c['state'], c['kind']) for c in doc_chips.chips_for(doc)}
+        officer = {c['key']: (c['state'], c['kind']) for c in doc_chips.chips_for({**doc, 'figure_refused': True})}
+        # Sprint 3: the amount is a plain value; a refused figure is the same key, amber.
+        self.assertEqual(student.get('amount'), ('grey', 'plain'))
+        self.assertEqual(officer.get('amount'), ('amber', 'fact'))
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,

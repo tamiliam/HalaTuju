@@ -775,41 +775,30 @@ describe('documentFacts', () => {
       ])
   })
 
-  // ── Proof chips (Item C): EPF/salary show IC No when the proof carries one ──
-  it('epf chips: Name + IC No + Contribution + Balance + Current (from the EPF points)', () => {
+  // ── Income proof chips (chip Sprint 3, owner 2026-11-28): Type, Name, IC No, then the slip's Date.
+  //    The amount, contribution and EPF statement date are plain values in the drawer, not facts. ──
+  it('epf facts: Name + IC No only; no Date chip (the engine never checks the EPF date)', () => {
     expect(documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
+      income_proof_check: { name: 'X', nric: '700101-01-0001', name_status: 'match', nric_status: 'match',
         member: 'mother', ic_present: true, points: [
           { key: 'avgContribution', value: '300.00' },
-          { key: 'totalAccumulated', value: '98730.34' },
+          { key: 'totalAccumulated', value: '1000.00' },
           { key: 'statementDate', value: '2026' }] } })))
-      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' },
-                { key: 'contribution', status: 'verified' }, { key: 'balance', status: 'verified' },
-                { key: 'current', status: 'verified' }])
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }])
   })
 
-  it('epf chips stay present (grey) when a field was not read — consistent set', () => {
-    const facts = documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
-        member: 'mother', ic_present: true, points: [] } }))
-    expect(facts.map((f) => f.key)).toEqual(['name', 'ic_no', 'contribution', 'balance', 'current'])
-    expect(facts.filter((f) => ['contribution', 'balance', 'current'].includes(f.key))
-      .every((f) => f.status === 'unknown')).toBe(true)
-  })
-
-  it('salary slip: Amount + Period ALWAYS shown (grey when not read) — consistent 4-chip set', () => {
+  it('salary slip facts: Name + Date; a slip with no date shown reads the Date amber', () => {
     const facts = (pts: { key: string; value: string }[]) => documentFacts(doc({ doc_type: 'salary_slip',
       income_proof_check: { name: 'X', nric: '', name_status: 'match', nric_status: 'no_ref',
         member: 'father', ic_present: true, points: pts } }))
-    expect(facts([{ key: 'amount', value: '2000' }, { key: 'period', value: 'Apr 2026' }]).map((f) => f.key))
-      .toEqual(['name', 'amount', 'period'])
-    const noAmt = facts([{ key: 'period', value: 'Apr 2026' }])   // an EPF-in-the-slot has no amount
-    expect(noAmt.map((f) => f.key)).toEqual(['name', 'amount', 'period'])  // amount not dropped
-    expect(noAmt.find((f) => f.key === 'amount')!.status).toBe('unknown')  // …shown grey instead
+    expect(facts([{ key: 'amount', value: '2000' }, { key: 'period', value: 'Apr 2099' }]))
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'date', status: 'verified' }])
+    expect(facts([{ key: 'amount', value: '2000' }]))
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'date', status: 'partial' }])
   })
 
-  // TD-220: the payslip IC chip SAYS which red it is — the reader disagreed, or read nothing.
-  describe('TD-220 — the payslip IC chip names its failure', () => {
+  // TD-220, chip Sprint 3: the IC No chip is ONE key; its colour says which it is (the reason line says why).
+  describe('TD-220 — the payslip IC chip is one key', () => {
     const slip = (nric: string, nric_status: IncomeProofCheck['nric_status'],
                   extra: Partial<AdminApplicantDocument> = {}) =>
       documentFacts(doc({ doc_type: 'salary_slip', ...extra,
@@ -817,18 +806,18 @@ describe('documentFacts', () => {
           member: 'father', ic_present: true, points: [] } }))
     const ic = (facts: ReturnType<typeof documentFacts>) => facts.filter((f) => f.key.startsWith('ic_no'))
 
-    it('a number READ that differs from the IC on file → "does not match", red (#73\'s case)', () => {
-      expect(ic(slip('751206-06-5041', 'mismatch'))).toEqual([{ key: 'ic_no_mismatch', status: 'not' }])
+    it('a number READ that differs from the IC on file → ic_no red', () => {
+      expect(ic(slip('700101-01-0002', 'mismatch'))).toEqual([{ key: 'ic_no', status: 'not' }])
     })
     it('the same on an EPF statement', () => {
       expect(ic(documentFacts(doc({ doc_type: 'epf', income_proof_check: { name: 'X',
-        nric: '751206-06-5041', name_status: 'match', nric_status: 'mismatch', member: 'father',
-        ic_present: true, points: [] } })))).toEqual([{ key: 'ic_no_mismatch', status: 'not' }])
+        nric: '700101-01-0002', name_status: 'match', nric_status: 'mismatch', member: 'father',
+        ic_present: true, points: [] } })))).toEqual([{ key: 'ic_no', status: 'not' }])
     })
-    it('a slip the reader could not read at all → "could not be read", red', () => {
+    it('a slip the reader could not read at all → ic_no amber (a person must look)', () => {
       for (const sv of ['unreadable', 'wrong_doc']) {
         expect(ic(slip('', 'no_ref', { vision_fields: { student_verdict: sv } } as Partial<AdminApplicantDocument>)))
-          .toEqual([{ key: 'ic_no_unreadable', status: 'not' }])
+          .toEqual([{ key: 'ic_no', status: 'partial' }])
       }
     })
     it('the neighbours are unchanged: a match is plain green, an absent number on a READ slip shows nothing', () => {
@@ -839,13 +828,6 @@ describe('documentFacts', () => {
       // review F2: an `incomplete` slip with no number read shows no IC chip (as the comment says)
       expect(ic(slip('', 'no_ref', { vision_fields: { student_verdict: 'incomplete' } } as Partial<AdminApplicantDocument>)))
         .toEqual([])
-    })
-    it('both labels exist in all three languages (the drawer looks them up by key)', () => {
-      for (const messages of [enMessages, msMessages, taMessages]) {
-        const fact = messages.admin.scholarship.docsDrawer.fact as Record<string, string>
-        expect(String(fact.ic_no_mismatch || '').length).toBeGreaterThan(0)
-        expect(String(fact.ic_no_unreadable || '').length).toBeGreaterThan(0)
-      }
     })
     it('a WRONG-TYPE slip keeps the plain red IC chip — the Wrong type chip says why', () => {
       const f = slip('751206-06-5041', 'mismatch', { authenticity: { status: 'not_salary_slip', reason: 'x' } })
@@ -880,23 +862,23 @@ describe('documentFacts', () => {
   })
 
   // ── genuineness tone (owner 2026-07-07): WRONG-TYPE (red) caps the reads; SUSPECT (amber) never does ──
-  it('a salary slip the wrong-type backstop reads as an EPF → RED reads + Wrong type chip', () => {
+  it('a salary slip the wrong-type backstop reads as an EPF → RED reads + a red Type chip', () => {
     const facts = documentFacts(doc({ doc_type: 'salary_slip',
       income_proof_check: { name: 'X', nric: '', name_status: 'match', nric_status: 'no_ref',
         member: 'father', ic_present: true, points: [{ key: 'amount', value: '300' }] },
       authenticity: { status: 'not_salary_slip', reason: 'reads as an epf' } }))
     expect(facts.find((f) => f.key === 'name')!.status).toBe('not')   // earner read is off the wrong paper
-    expect(facts).toContainEqual({ key: 'wrongType', status: 'not' })
+    expect(facts).toContainEqual({ key: 'type', status: 'not' })
   })
 
-  it('6-extend: an EPF flagged not_epf → RED reads + Wrong type chip (even the value chips do not green)', () => {
+  it('6-extend: an EPF flagged not_epf → RED reads + a red Type chip', () => {
     const facts = documentFacts(doc({ doc_type: 'epf',
       income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
         member: 'mother', ic_present: true, points: [] },
       authenticity: { status: 'not_epf', reason: 'withdrawal form' } }))
     expect(facts.find((f) => f.key === 'name')!.status).toBe('not')
     expect(facts.find((f) => f.key === 'ic_no')!.status).toBe('not')
-    expect(facts).toContainEqual({ key: 'wrongType', status: 'not' })
+    expect(facts).toContainEqual({ key: 'type', status: 'not' })
   })
 
   it('a SUSPECT STR keeps its variable chips + an AMBER Genuine chip (suspect never caps)', () => {

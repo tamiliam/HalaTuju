@@ -1720,7 +1720,10 @@
         "mismatchIc": "Tidak sepadan dengan KP mereka — semak semula",
         "addIc": "Muat naik KP mereka untuk semak automatik",
         "notRead": "Tidak dibaca",
-        "fromDoc": "daripada dokumen"
+        "fromDoc": "daripada dokumen",
+        "type": "Jenis",
+        "date": "Tarikh",
+        "action": { "reupload": "Muat naik dokumen penuh", "fixName": "Beritahu kami siapa orang ini dalam senarai keluarga anda", "fixIc": "Semak No. IC orang ini dalam senarai keluarga anda", "addDoc": "Tambah slip gaji dari 3 bulan terakhir", "weCheck": "Kami akan menyemak perkara ini untuk anda" }
       },
       "utilityCheck": {
         "type": "Jenis",
@@ -5395,7 +5398,17 @@
           "billAddressUnchecked": "Alamat tidak dapat disemak.",
           "billDateAgeing": "Bil lebih lama daripada 3 bulan.",
           "billDateStale": "Bil lebih lama daripada 6 bulan.",
-          "billDateUnknown": "Tarikh bil tidak ditunjukkan."
+          "billDateUnknown": "Tarikh bil tidak ditunjukkan.",
+          "incomeNotSalarySlip": "Bukan slip gaji.",
+          "incomeNotEpf": "Bukan penyata KWSP.",
+          "incomeNameMismatch": "Nama tidak sepadan dengan IC.",
+          "incomeNameNear": "Nama hampir sepadan. Semak dengan mata.",
+          "incomeIcMismatch": "No. IC tidak sepadan dengan IC dalam rekod.",
+          "incomeIcUnreadable": "No. IC tidak dapat dibaca.",
+          "incomeAmountMisread": "Amaun mungkin tersalah baca.",
+          "incomeDateOlder": "Lebih lama daripada 3 bulan.",
+          "incomeDateUnknown": "Tarikh tidak ditunjukkan.",
+          "incomeEvidenceUnread": "Dokumen tidak dapat dibaca."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",
@@ -5476,8 +5489,6 @@
           "date": "Tarikh",
           "name": "Nama",
           "ic_no": "No. IC",
-          "ic_no_mismatch": "No. IC tidak sepadan dengan IC dalam rekod",
-          "ic_no_unreadable": "No. IC tidak dapat dibaca",
           "relationship": "Hubungan",
           "wrong_card": "Kad salah",
           "subjects": "Subjek",
@@ -5492,8 +5503,6 @@
           "amount": "Jumlah",
           "period": "Tempoh",
           "contribution": "Caruman",
-          "amount_unusable": "Jumlah kelihatan salah baca",
-          "contribution_unusable": "Caruman kelihatan salah baca",
           "balance": "Baki",
           "genuine": "Tulen",
           "wrongType": "Jenis salah",
