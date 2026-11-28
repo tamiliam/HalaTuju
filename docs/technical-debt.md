@@ -10173,6 +10173,26 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-29 (NRIC lane, chip work).** The date parser takes the second month name with the first year. So Dis 2025 - Jan 2026 becomes Jan 2025, and the document looks older than it is. **Fix:** parse each month with its own year, use the later end of the range, and add tests for Malay and English month names across a year end. *(A-S)*
 
+### [TD-808] The STR Checks panel can show a card the chips skipped - low
+
+**Raised 2026-11-29 (chip standard S4 review, r3).** On the STR route with no earner named, `strPanel.ts` (lines 26-27) can show an untagged IC card that the STR chips did not use (an `_off_chain` card in str_display). The panel then sets the STR beside a card the chip never checked. Display only; no verdict moves. **Fix:** copy the guard from `incomePanel.cardValues` (`card.income_ic_check.member === member`) into `strPanel.ts`; optionally hide deferred cards. Add a jest test. *(W-S)*
+
+### [TD-809] A split household match shows the wrong IC in the STR Checks panel - low
+
+**Raised 2026-11-29 (chip standard S4 review, r3).** The STR name can match one parent while the IC No matches the other. The panel shows the name-matched parent's IC, so the IC No on screen differs from the STR while the IC No chip is green. The engine does not serve which member the number matched. Display only; no verdict moves. **Fix:** serve the number-matched member from the engine (OCR track, engine change), or show both cards in the panel. *(A-S)*
+
+### [TD-810] officerCockpit.test.ts is 1769 lines - low
+
+**Raised 2026-11-29 (chip standard S4 review, builder).** `halatuju-web/src/lib/__tests__/officerCockpit.test.ts` is far over the 600-line rule, and each chip sprint adds to it. **Fix:** split it by document family (bills, income, STR, academic, pathway, identity) with no test change. *(W-S)*
+
+### [TD-811] The STR and income Checks panels share income-named lazy blocks - low
+
+**Raised 2026-11-29 (chip standard S4 review, builder).** The STR panel reuses the `data-income-checks` lazy-block name and the income loading placeholder. The names mislead a reader and a test that targets one panel can match the other. **Fix:** rename the block and placeholder to a neutral name (for example `data-doc-checks`) and update the tests. *(W-S)*
+
+### [TD-812] An amber Type chip has no officer reason line - low
+
+**Raised 2026-11-29 (chip standard S4 review, r3).** When the genuineness score is suspect, the Type chip is amber but the officer drawer shows no reason line under it. This is true for STR pages and salary slips alike. **Fix:** add a `type.suspect` reason word to REASON_WORDS in `docChipRow.tsx` with en/ms/ta words (ms and ta to Sol), and a jest test. *(W-S)*
+
 ### [TD-816] An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
 
 **Raised 2026-11-29 (OCR-15 part A final review, should-fix).** A parent card can stand without the AI when its number equals the STR recipient number. If the STR upload is a page that also holds a photo of the card's front, the STR's first number is the same card read by the same free OCR, so it is not independent evidence. The text guard checks only the back-of-card words on an STR (an STR prints WARGANEGARA itself). Doc 7110 was not this case: the owner checked that its card and STR agree. **Fix:** a card accepted on an STR alone also needs a birth certificate or a salary slip / EPF, or the STR's kept text must not hold the card's printed name line; add a test for a combined STR + MyKad page. *(A-S)*
