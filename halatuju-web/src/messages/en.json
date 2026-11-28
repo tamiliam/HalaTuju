@@ -5487,6 +5487,9 @@
             "dateRuleText": "Must be within the last {n} months.",
             "monthsAveraged": "Months averaged",
             "figureRefused": "The amount looks misread. Check it on the document."
+          },
+          "str": {
+            "yearRule": "This year's approval is required. The year read is shown above."
           }
         },
         "pill": {

@@ -5487,6 +5487,9 @@
             "dateRuleText": "Mesti dalam tempoh {n} bulan yang lepas.",
             "monthsAveraged": "Bulan dipuratakan",
             "figureRefused": "Jumlah nampaknya tersalah baca. Semak pada dokumen."
+          },
+          "str": {
+            "yearRule": "Kelulusan tahun ini diperlukan. Tahun yang dibaca ditunjukkan di atas."
           }
         },
         "pill": {

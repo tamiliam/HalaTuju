@@ -85,10 +85,11 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
           // Open the document in the in-cockpit viewer (embedded, never a download).
           const openViewer = (d: AdminApplicantDocument) => {
             if (!d.download_url) return
-            // The income panel builder is its own chunk: fetched only for a salary slip, EPF or support document.
+            // The income panel builder is its own chunk: fetched only for a salary slip, EPF, support document or STR page (the STR one is its own chunk too).
             const chips = drawerChips(d)
             const loadIncome = INCOME_DOC_TYPES.includes(d.doc_type)
-              ? () => import('@/lib/incomePanel').then((m) => m.incomeChecksFor(d, app, chips)) : undefined
+              ? () => import('@/lib/incomePanel').then((m) => m.incomeChecksFor(d, app, chips))
+              : d.doc_type === 'str' ? () => import('@/lib/strPanel').then((m) => m.strChecksFor(d, app, chips)) : undefined
             setViewerDoc({
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),

@@ -48,7 +48,8 @@ export const basicsFourChecks: ManualChapter = {
           match found only through the birth certificate) holds
           no such place: the usual order decides (a dated page first, then the newest). A MySTR
           application details page (<em>Maklumat Pemohon</em> with age and address, and no status) fails too:
-          it reads red &ldquo;Not an STR document&rdquo;. An amber
+          it has no Type chip, and its Status chip is red with the reason &ldquo;Not an STR approval page (no
+          approval shown)&rdquo;. An amber
           <em> Academic</em> means the results slip needs re-reading against the grades.</span></>
       ),
     },
@@ -95,7 +96,22 @@ export const basicsFourChecks: ManualChapter = {
         amount chip is amber with a one-line reason, and a support document that could not be read is amber.
         The drawer shows no names: open the document and the <strong>Checks</strong> panel sets the name and
         IC No on the document beside the IC on file, shows the date rule, and lists the amount or
-        contribution, balance, months averaged, statement date and address with their field names.</>
+        contribution, balance, months averaged, statement date and address with their field names.
+        <br /><br /><strong>An STR page</strong> shows up to five chips: <strong>Type</strong>,
+        <strong> Name</strong>, <strong>IC No</strong>, <strong>Status</strong> and <strong>Year</strong>.
+        Name and IC No are checked against the family&rsquo;s IC cards and read like the slip&rsquo;s: green for
+        a match, red for a mismatch, grey when nothing could be compared. IC No appears only when a number was
+        read. <strong>Status</strong> is green when an approval is shown, red when the page only says
+        <em> Permohonan Diterima</em> or <em>Dalam Proses</em>, when the application was rejected, or when
+        no approval is shown at all, amber when the status could not be read, and grey when the page is
+        another year&rsquo;s. <strong>Year</strong> is green for this year&rsquo;s approval and amber when the
+        page is older, is for a later year, does not prove this year (an approval with no date, or a
+        dashboard) or could not be read; it is never red, and grey when there is no approval. A document
+        that is not an STR page at all shows a red Type chip, with Name, IC No and Status red. Under an amber or
+        red chip the drawer gives one short reason. The drawer shows no names: open the page and the
+        <strong> Checks</strong> panel sets the name and IC No on the page beside the family ICs they were
+        matched against, and shows the status word and the year read against the rule (this year&rsquo;s
+        approval is required).</>
       ),
       img: '/reviewer-guide/step4-documents.png',
       alt: 'A student document opened for viewing',

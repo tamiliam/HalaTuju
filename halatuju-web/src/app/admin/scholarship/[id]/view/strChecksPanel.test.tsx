@@ -1,0 +1,116 @@
+/**
+ * @jest-environment jsdom
+ */
+/**
+ * Chip Sprint 4, Phase B: an STR page's Name and IC No (beside the family IC cards), Status word and Year
+ * against the rule live ONLY in the opened document's Checks panel, built in a lazy chunk. The drawer row
+ * shows no names. Presenting only: every value is a field the API already serves, all invented.
+ */
+import { render, waitFor } from '@testing-library/react'
+import { DocumentsDrawer } from './DocumentsDrawer'
+import DocChecksPanel from '@/components/DocChecksPanel'
+import type { ViewerDoc } from '@/components/DocViewer'
+import type { AdminScholarshipDetail } from '@/lib/admin-api'
+import en from '@/messages/en.json'
+
+const t = (key: string, params?: Record<string, string>) => {
+  const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
+  let s = typeof v === 'string' ? v : key
+  for (const [k, val] of Object.entries(params || {})) s = s.replace(`{${k}}`, val)
+  return s
+}
+jest.mock('@/lib/i18n', () => ({ useT: () => ({ t, locale: 'en' }) }))
+
+const chip = (key: string, state: string, reason = 'x') => ({ key, status: 'x', state, student_action: 'none', reason, kind: 'fact' })
+const str = (current_status: string, chips: unknown[], extra: Record<string, unknown> = {}) => ({
+  id: 3, doc_type: 'str', household_member: 'father', original_filename: 'x.pdf', storage_path: 'x',
+  uploaded_at: '2026-10-30T00:00:00Z', superseded_at: null, download_url: 'https://example.test/x.pdf',
+  content_type: 'application/pdf', chips, chip_pill: 'check',
+  str_check: { name: 'SAMPLE EARNER PAGE', nric: '700101010001', status: 'Lulus', year: '2026', member: 'father',
+    name_status: 'match', nric_status: 'match', current_status, ic_present: true, ...extra },
+})
+const card = (id: number, member: string, name: string, nric: string, extra: Record<string, unknown> = {}) => ({
+  id, doc_type: 'parent_ic', household_member: member, vision_name: name, vision_nric: nric,
+  uploaded_at: '2026-10-01T00:00:00Z', superseded_at: null, ...extra,
+})
+const ICS = () => [card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002'),
+  card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
+  card(11, 'father', 'SAMPLE OLD IC', '700101010011', { superseded_at: '2026-10-20T00:00:00Z' })]
+const app = (doc: unknown, ics: unknown[] = ICS()) =>
+  ({ name: 'SAMPLE STUDENT', income_route: 'str', income_earner: '', documents: [doc, ...ics], verdict: [] }) as unknown as AdminScholarshipDetail
+
+function open(doc: unknown, ics?: unknown[]) {
+  let viewer: ViewerDoc | null = null
+  const r = render(<DocumentsDrawer app={app(doc, ics)} t={t as never} busy="" canWrite={false}
+    setViewerDoc={(v) => { viewer = v }} doReRunVision={() => {}} />)
+  ;(r.container.querySelector('button[title]') as HTMLButtonElement).click()
+  return { drawer: r.container.textContent || '', viewer: viewer as unknown as ViewerDoc }
+}
+async function panel(doc: unknown, ics?: unknown[]) {
+  const r = render(<DocChecksPanel checks={open(doc, ics).viewer.checks!} />)
+  await waitFor(() => expect(r.container.querySelector('[data-doc-type="str"]')).not.toBeNull())
+  return r.container
+}
+
+const CURRENT = [chip('recipient', 'green'), chip('ic_no', 'green'), chip('status', 'green'), chip('current', 'green')]
+
+describe('the Checks panel for an STR page', () => {
+  test('the drawer row shows no name and no IC number', () => {
+    const text = open(str('current', CURRENT)).drawer
+    for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '700101010001', '700101010009']) expect(text).not.toContain(s)
+  })
+
+  test('the page name and IC No beside the live family IC cards, the status, the year and the rule', async () => {
+    const text = (await panel(str('current', CURRENT))).textContent || ''
+    for (const s of ['Name on the document', 'SAMPLE EARNER PAGE', 'Name on the IC', 'SAMPLE FATHER IC', 'SAMPLE MOTHER IC',
+      'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009', '720202-02-0002',
+      'Status', 'Lulus', 'Year', '2026', 'approval is required']) {
+      expect(text).toContain(s)
+    }
+    expect(text).not.toContain('SAMPLE OLD IC')
+    expect(text.indexOf('SAMPLE FATHER IC')).toBeLessThan(text.indexOf('SAMPLE MOTHER IC'))   // the page's own member first
+  })
+
+  test('the block loads in its own step: a placeholder first, the rows after', async () => {
+    const { viewer } = open(str('current', CURRENT))
+    expect(viewer.checks!.income).toBeUndefined()
+    expect(typeof viewer.checks!.loadIncome).toBe('function')
+    const r = render(<DocChecksPanel checks={viewer.checks!} />)
+    expect(r.container.querySelector('[data-income-checks-loading]')).not.toBeNull()
+    await waitFor(() => expect(r.container.querySelector('[data-doc-type="str"]')).not.toBeNull())
+  })
+
+  test('no year read says Not shown, and the year row follows the Year chip colour', async () => {
+    const c = await panel(str('unconfirmed', [chip('status', 'green'), chip('current', 'amber', 'unconfirmed')], { year: '' }))
+    const year = [...c.querySelectorAll('[data-doc-type="str"] .text-xs')].find((r) => r.textContent?.startsWith('Year'))!
+    expect(year.textContent).toContain('Not shown')
+    expect(year.querySelector('dd span')!.className).not.toBe('')
+  })
+
+  test.each([
+    ['current', [chip('status', 'green'), chip('current', 'green')]],
+    ['not_approved', [chip('status', 'red', 'not_approved'), chip('current', 'grey')]],
+    ['rejected', [chip('status', 'red', 'rejected'), chip('current', 'grey')]],
+    ['unreadable', [chip('status', 'amber', 'unreadable'), chip('current', 'amber', 'unreadable')]],
+    ['stale', [chip('status', 'grey', 'stale'), chip('current', 'amber', 'stale')]],
+  ])('%s: the Status word is drawn', async (cs, chips) => {
+    const c = await panel(str(cs, chips))
+    expect(c.textContent).toContain('Lulus')
+    expect(c.textContent).toContain('2026')
+  })
+
+  test('a wrong type (red Type chip) drops the page reads but keeps the year', async () => {
+    const text = (await panel(str('wrong_type', [chip('type', 'red', 'not_str'), chip('recipient', 'red'), chip('status', 'red'),
+      chip('current', 'amber')]))).textContent || ''
+    expect(text).not.toContain('SAMPLE EARNER PAGE')
+    expect(text).not.toContain('700101-01-0001')
+    expect(text).not.toContain('Lulus')
+    expect(text).toContain('2026')
+  })
+
+  test('no family IC on file says Not shown, never a name', async () => {
+    const c = await panel(str('current', CURRENT), [])
+    expect(c.textContent).toContain('Not shown')
+    expect(c.textContent).not.toContain('SAMPLE FATHER IC')
+  })
+})

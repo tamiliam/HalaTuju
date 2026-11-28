@@ -19,7 +19,7 @@ export interface DocChecks {
   uploadedAt?: string | null
   /** A bill only: the bill read beside the application. */
   bill?: BillChecks
-  /** A salary slip, EPF statement or support document only: the document read beside the IC on file. */
+  /** A salary slip, EPF statement, support document or STR page only (chip Sprints 3 and 4): the document read beside the IC on file. */
   income?: IncomeChecks
   /** The same, built on demand: the income panel builder is a separate chunk, fetched only when an income document opens. */
   loadIncome?: () => Promise<IncomeChecks | undefined>
@@ -82,7 +82,7 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
   // A support document is compared with no IC (the engine has none for it), so no IC rows.
   const support = income.docType === 'income_support_doc'
   return (
-    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks>
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks data-doc-type={income.docType}>
       <dl className="space-y-1.5">
         <Row label={t(`${P}checks.income.docName`)}>{income.docName || none}</Row>
         {!support && <Row label={t(`${P}checks.income.icName`)}>{income.icName || none}</Row>}
@@ -103,7 +103,14 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
       )}
       {income.values.length > 0 && (
         <dl className="space-y-1.5">
-          {income.values.map((v) => <Row key={v.labelKey} label={t(`${P}${v.labelKey}`)}>{v.value}</Row>)}
+          {income.values.map((v) => {
+            const st = v.chipKey ? chips.find((c) => c.key === v.chipKey)?.state : undefined
+            return (
+              <Row key={v.labelKey} label={t(`${P}${v.labelKey}`)}>
+                <span className={st ? STATE_COLOURS[st].text : ''}>{v.valueKey ? t(`${P}${v.valueKey}`) : v.value || none}</span>
+              </Row>
+            )
+          })}
         </dl>
       )}
       {income.figureRefused && (

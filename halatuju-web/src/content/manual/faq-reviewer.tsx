@@ -224,7 +224,8 @@ export const REVIEWER_FAQ: QA[] = [
         approved STR (someone outside the family, a parent whose IC is not uploaded yet, or a match found only
         through the birth certificate) holds no such place,
         so the usual order decides: a dated page first, then the newest), nor an application details page that lists the
-        applicant&rsquo;s age and address with no status (red &ldquo;Not an STR document&rdquo;); if the status isn&rsquo;t clearly
+        applicant&rsquo;s age and address with no status (its Status chip is red: &ldquo;Not an STR approval page (no
+        approval shown)&rdquo;); if the status isn&rsquo;t clearly
         &ldquo;Lulus&rdquo;, ask for the MySTR Semakan Status / Dashboard, or the approval letter.
         <strong> Salary route:</strong> payslips / EPF, judged against the gift&rsquo;s own income cut-off, which has
         two tests: household income at most the gift&rsquo;s limit, and income per person at most its per-person
@@ -273,6 +274,22 @@ export const REVIEWER_FAQ: QA[] = [
         or a document that could not be read, is amber with a one-line reason. Names are not in the drawer:
         open the document and the <strong>Checks</strong> panel shows the name and IC No on the document beside
         the IC on file, the date rule, and the values with their field names.</>,
+    },
+    {
+      q: <>What do the chips on an STR page mean, and where are the names?</>,
+      a: <>An STR page shows <strong>Type</strong> (only when it is not an STR page), <strong>Name</strong>,
+        <strong> IC No</strong> (only when a number was read), <strong>Status</strong> and <strong>Year</strong>.
+        Name and IC No are checked against the family&rsquo;s IC cards: green for a match, red for a mismatch,
+        grey when nothing could be compared. <strong>Status</strong> is green when an approval is shown. A
+        page that only says <em>Permohonan Diterima</em> or <em>Dalam Proses</em> is not an approval: its Status is
+        red and the pill reads <strong>Problem</strong>. A real MySTR page with no approval shown is red too. Status is grey when
+        the page is another year&rsquo;s, which is why an older page shows grey rather than red: it is not this
+        year&rsquo;s proof, and the Year chip says so. <strong>Year</strong> is green for this year&rsquo;s
+        approval and amber when the page is older, for a later year, not proven or not read; it is never
+        red. An approved page with no date shows Year amber and reads <strong>Check</strong>, not Verified:
+        the approval is there but the page does not prove this year. Amber and red chips carry a one-line
+        reason. Names are not in the drawer: open the page and the <strong>Checks</strong> panel shows the name
+        and IC No on the page beside the family ICs, the status, and the year against the rule.</>,
     },
     {
       q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,
