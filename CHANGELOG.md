@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### feat: OCR-first dry run reads hand-checked truth files for bills, birth certificates and STR (2026-11-29)
 
-Branch ocr-truth-reader, not pushed. Eval tooling only (`eval/ocr_first_dryrun.py`); no production code, no network. With `snapshots/_answer_keys/<tnb|bc|str>_truth.json` (or `--truth TYPE=FILE`) the lane reads "truth set" and Gate 1 (`lane_gate`) is judged on the held-out documents; dev counts, unreadable, incomplete and not-checked cells are reported apart; counts only, no value or key printed. No truth file: unchanged "no truth set". Tests: `tests/test_ocr_first_dryrun_truth.py`.
+Branch ocr-truth-reader, not pushed. Eval tooling only (`eval/ocr_first_dryrun.py`); no production code, no network. With `snapshots/_answer_keys/<tnb|bc|str>_truth.json` (or `--truth TYPE=FILE`) the lane reads "truth set" and Gate 1 (`lane_gate`) is judged on the held-out documents; dev counts, unreadable, incomplete, not-checked cells and the rules-unanswered share are reported apart (an incomplete document is still scored on its checked fields; only its not_checked fields are skipped); counts only, no value or key printed. No truth file: unchanged "no truth set". Tests: `tests/test_ocr_first_dryrun_truth.py`.
 
 ### feat: DuitNow column on the officer's Students tab (spending item 5, 2026-11-28)
 

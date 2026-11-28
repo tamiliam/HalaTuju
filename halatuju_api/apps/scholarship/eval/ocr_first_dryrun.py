@@ -324,7 +324,8 @@ def truth_counts(snap_dir, doc_type, path):
     """Counts-only score of the rules against a truth file, or None when the file does not exist.
     Per split (heldout / dev): documents, unreadable, incomplete, no cached text, rules unanswered
     (the parser returned None), rules answered, and per-field outcome buckets over the answered fields
-    only. A field in ``not_checked`` is skipped. No value and no key is kept or printed."""
+    only. An incomplete document is still scored on the fields that WERE checked; only its
+    ``not_checked`` fields are skipped (and counted). No value and no key is kept or printed."""
     truth = orc.read_json_file(path)
     if not isinstance(truth, dict):
         return None
@@ -463,9 +464,10 @@ def print_report(s):
             if t is None:
                 continue
             print(f"  TRUTH {split_name}: docs {t['docs']}  unreadable {t['unreadable']}  incomplete "
-                  f"{t['incomplete']}  no text {t['no_text']}  rules unanswered {t['rules_unanswered']}  "
-                  f"rules answered {t['locked']}  agreement {_pct(t['core_right'], t['core_total'])}  "
-                  f"not-checked cells {t['not_checked_cells']}")
+                  f"{t['incomplete']}  no text {t['no_text']}  rules answered {t['locked']}  "
+                  f"agreement {_pct(t['core_right'], t['core_total'])}  rules unanswered "
+                  f"{t['rules_unanswered']} ({_pct(t['rules_unanswered'], t['locked'] + t['rules_unanswered'])} "
+                  f"of the documents the rules were run on)  not-checked cells {t['not_checked_cells']}")
             for field, c in t['fields'].items():
                 print(f'    {field:<18}' + '  '.join(f'{o} {c[o]}' for o in orc.OUTCOMES))
         if row.get('gate'):

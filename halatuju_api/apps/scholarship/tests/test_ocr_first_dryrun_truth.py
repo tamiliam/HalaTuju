@@ -145,6 +145,56 @@ class TruthReaderTests(SimpleTestCase):
             r = {r['doc_type']: r for r in dr.other_summary(self.snap, {'electricity_bill': other})}
         self.assertEqual(r['electricity_bill']['status'], 'truth set')
 
+    def test_wrong_ic_lands_in_nric_bucket_and_fails_gate(self):
+        read = {'recipient_nric': '990101-01-0001', 'recipient_name': 'FAKE ONE'}
+        self.truth('str', 'docs', {'k__a1__d1': _doc(fields={'recipient_nric': '880202-02-0002',
+                                                              'recipient_name': 'FAKE ONE'})})
+        self.text('k__a1__d1')
+        h = self.counts('str', read=read)['heldout']
+        self.assertEqual(h['wrong']['nric'], 1)
+        verdict, why = dr.truth_gate(h)
+        self.assertEqual(verdict, 'fail')
+        self.assertIn('wrong nric', why)
+
+    def test_empty_or_missing_container_fails_gate_counts_only(self):
+        for body in ({'heldout': ['k__a1__d1'], 'docs': {}}, {'heldout': ['k__a1__d1']}, {'bills': 'junk'}):
+            path = os.path.join(self.snap, '_answer_keys', 'str_truth.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(body, f)
+            self.text('str__a9__d9')
+            with mock.patch.object(dr.doc_parse, 'parse_by_labels', return_value=FAKE_READ):
+                row = {r['doc_type']: r for r in dr.other_summary(self.snap)}['str']
+            self.assertEqual(row['status'], 'truth set')
+            self.assertEqual(row['gate'], 'fail')
+            self.assertEqual(row['truth']['heldout']['docs'], 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                dr.print_report({'split': 'heldout', 'offers': [], 'other': [row]})
+            self.assertNotIn('k__a1__d1', buf.getvalue())
+
+    def test_pass_case_twenty_heldout_clean(self):
+        docs = {f'k__a{i}__d{i}': _doc(fields={'recipient_name': 'FAKE ONE', 'recipient_nric': '990101-01-0001',
+                                                'amount': '100'}) for i in range(21)}
+        self.truth('str', 'docs', docs)
+        for k in docs:
+            self.text(k)
+        read = {'recipient_name': 'FAKE ONE', 'recipient_nric': '990101010001', 'amount': 'RM 100.00'}
+        h = self.counts('str', read=read)['heldout']
+        self.assertEqual((h['locked'], h['core_total'], h['core_right']), (21, 63, 63))
+        self.assertEqual(dr.truth_gate(h), ('pass', ''))
+
+    def test_unanswered_share_printed_next_to_agreement(self):
+        self.truth('tnb', 'bills', {'k__a1__d1': _doc(fields={'name': 'A'}), 'k__a2__d2': _doc(fields={'name': 'A'})})
+        self.text('k__a1__d1')
+        self.text('k__a2__d2')
+        self.text('electricity_bill__a9__d9')
+        with mock.patch.object(dr.doc_parse, 'parse_by_labels', return_value=None):
+            row = {r['doc_type']: r for r in dr.other_summary(self.snap)}['electricity_bill']
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            dr.print_report({'split': 'heldout', 'offers': [], 'other': [row]})
+        self.assertIn('rules unanswered 2 (100.0%', buf.getvalue())
+
     def test_printed_report_has_counts_only(self):
         self.truth('tnb', 'bills', {'k__a1__d1': _doc(fields={'name': SECRET_NAME, 'amount': SECRET_AMT,
                                                                'address': 'Rumah Rahsia 9'})})
