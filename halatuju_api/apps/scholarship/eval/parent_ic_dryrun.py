@@ -10,6 +10,9 @@ WHAT IT RUNS (production code, never a copy of the rules)
   / ``_extract_name``; the layout read needs word boxes, which are not cached, and only ever adds
   name parts), then ``parent_ic_checks.number_failure`` against the student's number. The student's
   number is the stored read of that application's own card (``snapshots/ic__<app>__*.json``).
+  Rules 1.1.0: then ``parent_ic_checks.corroboration_failure`` with the numbers the same
+  application's birth certificate and income proofs carry (``_score_corroboration``: a lower and an
+  upper bound, as the corpus holds no member tag).
 
 WHAT IT CANNOT REPLAY
   * the name check: it needs the parent's reference names (the family roster and the parent's own
@@ -58,6 +61,31 @@ def _app_of(key):
     return parts[1] if len(parts) >= 3 else ''
 
 
+def _snapshot_fields(path):
+    snap = _load_snapshot(path)
+    vf = snap.get('vision_fields') if isinstance(snap, dict) else None
+    f = vf.get('fields') if isinstance(vf, dict) else None
+    return f if isinstance(f, dict) else {}
+
+
+def _other_documents(snap_dir, app):
+    """1.1.0: the numbers the application's OTHER cached documents carry. The corpus holds no member
+    tag, so the birth certificate's father and mother numbers are kept apart and the income proofs
+    (salary slip, EPF, STR) are pooled (their member is unknown)."""
+    bc = {'father': [], 'mother': []}
+    proofs = []
+    if not app:
+        return bc, proofs
+    for p in sorted(glob.glob(os.path.join(snap_dir, f'birth_certificate__{app}__*.json'))):
+        f = _snapshot_fields(p)
+        bc['father'].append(f.get('bc_father_nric') or '')
+        bc['mother'].append(f.get('bc_mother_nric') or '')
+    for dt, key in (('salary_slip', 'nric'), ('epf', 'nric'), ('str', 'recipient_nric')):
+        for p in sorted(glob.glob(os.path.join(snap_dir, f'{dt}__{app}__*.json'))):
+            proofs.append(_snapshot_fields(p).get(key) or '')
+    return bc, proofs
+
+
 def records(snap_dir):
     """One dict per cached parent IC text: the text, the stored read and the student's number."""
     out = []
@@ -72,7 +100,9 @@ def records(snap_dir):
         student = next((n for n in own_nrics if n), '')
         second = (stored.get('vision_fields') or {}) if isinstance(stored, dict) else {}
         second = second.get('ic_second_reading') if isinstance(second, dict) else None
-        out.append({'text': text, 'stored_nric': stored.get('vision_nric') or '',
+        bc, proofs = _other_documents(snap_dir, app)
+        out.append({'bc': bc, 'proofs': proofs, 'text': text,
+                    'stored_nric': stored.get('vision_nric') or '',
                     'second_nric': (second.get('nric') or '') if isinstance(second, dict) else '',
                     'stored_name': stored.get('vision_name') or '', 'student_nric': student})
     return out
@@ -110,7 +140,33 @@ def score_parent_reads(recs, today):
             c['name_stored_blank'] += 1
         else:
             c[f"name_{name_match(name, r['stored_name'])}"] += 1   # match / partial / mismatch
+        _score_corroboration(c, r, nric, stored)
     return {'counts': dict(c), 'to_ai_by_check': dict(failures)}
+
+
+def _score_corroboration(c, r, nric, ai_number):
+    """1.1.0, through the production ``corroboration_failure``. No member tag in the corpus, so:
+    LOWER bound = the birth certificate's number for the sex the card's last digit gives (odd
+    father, even mother) only; UPPER bound = that plus any pooled income proof that carries the
+    read's exact number (a proof that differs may be the other parent's, so it is not held against
+    the read here; the production code only ever reads that member's own proofs)."""
+    from apps.scholarship.vision.parent_ic_checks import (corroboration_failure, sex_of_number,
+                                                         twelve_digits)
+    digits = twelve_digits(nric)
+    bc = (r.get('bc') or {}).get('father' if sex_of_number(digits) == 'M' else 'mother') or []
+    same = [p for p in (r.get('proofs') or []) if twelve_digits(p) == digits]
+    for bound, numbers in (('lower', bc), ('upper', list(bc) + same)):
+        why = corroboration_failure(nric, numbers)
+        if why:
+            c[f'corr_{bound}_{why}'] += 1
+            continue
+        c[f'corr_{bound}_accepted'] += 1
+        if not ai_number:
+            c[f'corr_{bound}_no_second_reading'] += 1
+        elif ai_number != digits:
+            c[f'corr_{bound}_wrong_number'] += 1
+        else:
+            c[f'corr_{bound}_right_number'] += 1
 
 
 def print_parent_report(s):
@@ -132,6 +188,14 @@ def print_parent_report(s):
     gate = ('NOT MEASURABLE (no accepted card has an AI second reading)' if not compared
             else 'MET' if c.get('wrong_number', 0) == 0 else 'NOT MET')
     print(f'  GATE (zero wrong IC numbers among accepted, against the AI reading): {gate}')
+    print('  1.1.0 corroboration (a separate document carries the same 12 digits; name check still not replayed):')
+    for bound in ('lower', 'upper'):
+        print(f"    {bound}: accepted {c.get(f'corr_{bound}_accepted', 0)}"
+              f" (right {c.get(f'corr_{bound}_right_number', 0)},"
+              f" WRONG {c.get(f'corr_{bound}_wrong_number', 0)},"
+              f" no AI reading {c.get(f'corr_{bound}_no_second_reading', 0)}),"
+              f" no source {c.get(f'corr_{bound}_no_corroboration', 0)},"
+              f" disagrees {c.get(f'corr_{bound}_corroboration_mismatch', 0)}")
 
 
 def main(argv=None):

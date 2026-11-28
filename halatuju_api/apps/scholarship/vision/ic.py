@@ -47,15 +47,18 @@ def _parent_rules_failure(doc, result: dict, profile, text: str) -> str:
     """OCR-15 phase 2: the first failed free check on a PARENT's card (``parent_ic_checks``), or ''
     when the free read may stand. The reference names are that parent's own
     (``parent_ic_reference``), the age is measured against the student's own number, and the sex
-    against the card's tag (else the declared earner, as the reference reads it)."""
-    from ..income_engine import parent_ic_reference
+    against the card's tag (else the declared earner, as the reference reads it). 1.1.0: the number
+    must also equal, exactly, the number a separate document of that member carries
+    (``parent_ic_corroboration``: the birth certificate, the member's own income proof)."""
+    from ..income_engine import parent_ic_corroboration, parent_ic_reference
     app = getattr(doc, 'application', None)
     member = ((getattr(doc, 'household_member', '') or '').strip()
               or (getattr(app, 'income_earner', '') or '').strip())
     return parent_ic_checks.parent_ic_failure(
         result.get('nric') or '', result.get('name') or '', text,
         student_nric=(getattr(profile, 'nric', '') or '') if profile else '', member=member,
-        reference_names=parent_ic_reference(doc).names, today=timezone.localdate())
+        reference_names=parent_ic_reference(doc).names,
+        corroborating_numbers=parent_ic_corroboration(doc), today=timezone.localdate())
 
 
 def _should_gemini_ic(result: dict, profile, own_card: bool = False, parent_rules=None) -> bool:

@@ -27,10 +27,25 @@ def _app(**kw):
                             student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'), **kw)
 
 
-def _doc(app, doc_type, member):
+def _doc(app, doc_type, member, fields=None):
     return create_document(application=app, doc_type=doc_type, household_member=member,
                            storage_path=f'test/{doc_type}/{ApplicantDocument.objects.count()}',
-                           content_type='image/jpeg')
+                           content_type='image/jpeg',
+                           vision_fields={'fields': fields} if fields is not None else {})
+
+
+def _bc(app, father=FATHER_NRIC, mother=MOTHER_NRIC):
+    """The student's birth certificate, read separately: it prints both parents' numbers."""
+    return _doc(app, 'birth_certificate', '', {
+        'bc_child_name': 'ARUN A/L KUMAR', 'bc_child_nric': STUDENT_NRIC,
+        'bc_father_name': 'KUMAR A/L RAJU', 'bc_father_nric': father,
+        'bc_mother_name': 'SARASWATHY A/P MUTHU', 'bc_mother_nric': mother})
+
+
+def _with_bc(**kw):
+    app = _app(**kw)
+    _bc(app)
+    return app
 
 
 def _read(doc, *, nric, name, text=None, second=None):
@@ -55,7 +70,7 @@ def _read(doc, *, nric, name, text=None, second=None):
 class AParentsCardThatPassesStandsFree(TestCase):
 
     def test_a_clean_fathers_card_never_asks_the_ai(self):
-        doc, g = _read(_doc(_app(), 'parent_ic', 'father'), nric=FATHER_NRIC, name='KUMAR A/L RAJU')
+        doc, g = _read(_doc(_with_bc(), 'parent_ic', 'father'), nric=FATHER_NRIC, name='KUMAR A/L RAJU')
         g.assert_not_called()
         self.assertEqual(doc.vision_nric, FATHER_NRIC)
         self.assertEqual(doc.vision_fields['capture'], 'deterministic')
@@ -63,10 +78,112 @@ class AParentsCardThatPassesStandsFree(TestCase):
                          {'version': PARENT_IC_RULES_VERSION, 'failed': ''})
 
     def test_a_clean_mothers_card_never_asks_the_ai(self):
-        doc, g = _read(_doc(_app(), 'parent_ic', 'mother'), nric=MOTHER_NRIC,
+        doc, g = _read(_doc(_with_bc(), 'parent_ic', 'mother'), nric=MOTHER_NRIC,
                        name='SARASWATHY A/P MUTHU')
         g.assert_not_called()
         self.assertEqual(doc.vision_fields['capture'], 'deterministic')
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=True)
+class TheNumberMustBeCorroboratedEndToEnd(TestCase):
+    """1.1.0: a clean read stands free only when a separate document of that member carries the
+    same 12 digits; one misread birth-year digit (the 29 Nov census case) goes to the AI."""
+
+    def _rules_and_ai_calls(self, app, member, nric, name):
+        doc, g = _read(_doc(app, 'parent_ic', member), nric=nric, name=name)
+        return doc.vision_fields['parent_ic_rules']['failed'], g.call_count
+
+    def test_no_other_document_goes_to_the_ai(self):
+        self.assertEqual(self._rules_and_ai_calls(_app(), 'father', FATHER_NRIC, 'KUMAR A/L RAJU'),
+                         ('no_corroboration', 1))
+
+    def test_a_birth_year_misread_with_the_true_number_on_the_bc_goes_to_the_ai(self):
+        self.assertEqual(self._rules_and_ai_calls(_with_bc(), 'father', '710101-14-5677', 'KUMAR A/L RAJU'),
+                         ('corroboration_mismatch', 1))
+
+    def test_the_fathers_own_salary_slip_corroborates(self):
+        app = _app()
+        _doc(app, 'salary_slip', 'father', {'nric': '700101145677'})
+        self.assertEqual(self._rules_and_ai_calls(app, 'father', FATHER_NRIC, 'KUMAR A/L RAJU'), ('', 0))
+
+    def test_a_bc_and_a_slip_that_disagree_go_to_the_ai(self):
+        app = _with_bc()
+        _doc(app, 'salary_slip', 'father', {'nric': '710101-14-5677'})
+        self.assertEqual(self._rules_and_ai_calls(app, 'father', FATHER_NRIC, 'KUMAR A/L RAJU'),
+                         ('corroboration_mismatch', 1))
+
+    def test_the_mothers_slip_never_corroborates_the_fathers_card(self):
+        app = _app()
+        _doc(app, 'salary_slip', 'mother', {'nric': FATHER_NRIC})
+        self.assertEqual(self._rules_and_ai_calls(app, 'father', FATHER_NRIC, 'KUMAR A/L RAJU'),
+                         ('no_corroboration', 1))
+
+    def test_the_bc_mother_number_never_corroborates_the_fathers_card(self):
+        app = _app()
+        _bc(app, father='', mother=FATHER_NRIC)
+        self.assertEqual(self._rules_and_ai_calls(app, 'father', FATHER_NRIC, 'KUMAR A/L RAJU'),
+                         ('no_corroboration', 1))
+
+
+class TheSeparateDocuments(TestCase):
+    """``parent_ic_corroboration``: which documents may vouch for a parent's number."""
+
+    def _numbers(self, card):
+        from apps.scholarship.income_engine import parent_ic_corroboration
+        return parent_ic_corroboration(card)
+
+    def test_the_bc_and_the_members_own_proofs(self):
+        app = _with_bc()
+        _doc(app, 'salary_slip', 'father', {'nric': 'A'})
+        _doc(app, 'epf', 'father', {'nric': 'B'})
+        _doc(app, 'epf', 'mother', {'nric': 'C'})
+        self.assertCountEqual(self._numbers(_doc(app, 'parent_ic', 'father')),
+                              [FATHER_NRIC, 'A', 'B'])
+        self.assertCountEqual(self._numbers(_doc(app, 'parent_ic', 'mother')), [MOTHER_NRIC, 'C'])
+
+    def test_a_brother_has_no_bc_number(self):
+        app = _with_bc()
+        self.assertEqual(self._numbers(_doc(app, 'parent_ic', 'brother')), [])
+
+    def test_a_bc_of_another_child_does_not_count(self):
+        app = _app()
+        bc = _bc(app)
+        bc.vision_fields['fields']['bc_child_name'] = 'MEENA A/P SUBRAMANIAM'
+        bc.save(update_fields=['vision_fields'])
+        self.assertEqual(self._numbers(_doc(app, 'parent_ic', 'father')), [])
+
+    def test_a_document_with_the_cards_own_image_does_not_count(self):
+        app = _app()
+        card = _doc(app, 'parent_ic', 'father')
+        slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        slip.storage_path = card.storage_path
+        slip.save(update_fields=['storage_path'])
+        self.assertEqual(self._numbers(card), [])
+
+    def _str_app(self, earner):
+        app = make_application('profile_complete', income_route='str', income_earner=earner,
+                               student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'),
+                               father_name='Kumar A/L Raju', mother_name='Saraswathy A/P Muthu',
+                               other_family_members=[])
+        _doc(app, 'str', '', {'recipient_nric': MOTHER_NRIC})
+        _doc(app, 'salary_slip', '', {'nric': 'U'})
+        return app
+
+    def test_on_the_str_route_the_str_and_untagged_proofs_are_the_earners_only(self):
+        app = self._str_app('mother')
+        self.assertCountEqual(self._numbers(_doc(app, 'parent_ic', 'mother')), [MOTHER_NRIC, 'U'])
+        self.assertEqual(self._numbers(_doc(app, 'parent_ic', 'father')), [])
+
+    def test_on_a_blank_wizard_an_untagged_proof_counts_for_nobody(self):
+        app = self._str_app('')
+        self.assertEqual(self._numbers(_doc(app, 'parent_ic', 'father')), [])
+
+    def test_a_fault_reads_as_no_corroboration(self):
+        app = _with_bc()
+        card = _doc(app, 'parent_ic', 'father')
+        with patch('apps.scholarship.income_engine.identity_checks.live_docs',
+                   side_effect=RuntimeError('boom')):
+            self.assertEqual(self._numbers(card), [])
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=True)
@@ -127,8 +244,8 @@ class ACleanCardDuringAnOutage(TestCase):
     def test_a_402_on_a_clean_parent_card_defers_nothing(self):
         from apps.scholarship.read_errors import (IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL,
                                                   ic_second_opinion_deferred)
-        doc, g = _read(_doc(_app(), 'parent_ic', 'father'), nric=FATHER_NRIC, name='KUMAR A/L RAJU',
-                       second={'_error': 'gemini 402: prepay credit exhausted'})
+        doc, g = _read(_doc(_with_bc(), 'parent_ic', 'father'), nric=FATHER_NRIC,
+                       name='KUMAR A/L RAJU', second={'_error': 'gemini 402: prepay credit exhausted'})
         g.assert_not_called()
         self.assertFalse(ic_second_opinion_deferred(doc))
         for key in (IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, 'ic_second_opinion'):

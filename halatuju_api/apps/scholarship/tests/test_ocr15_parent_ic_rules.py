@@ -18,9 +18,13 @@ MOTHER_NAME = 'SARASWATHY A/P MUTHU'
 
 
 def fail(nric=FATHER, name=FATHER_NAME, text=None, *, student=STUDENT, member='father',
-         refs=('Kumaran A/L Raju',)):
+         refs=('Kumaran A/L Raju',), corr=None):
+    """``corr`` None: a separate document carries the read's own number (so the other checks are
+    what is tested); pass a list for the corroboration cases."""
+    corr = [nric] if corr is None else corr
     return pc.parent_ic_failure(nric, name, text, student_nric=student, member=member,
-                                reference_names=list(refs), today=TODAY)
+                                reference_names=list(refs), corroborating_numbers=corr,
+                                today=TODAY)
 
 
 class AGoodReadStands(SimpleTestCase):
@@ -169,6 +173,62 @@ class TheNameChecks(SimpleTestCase):
         self.assertEqual(fail(name='KUMARAN', refs=['Kumaran', 'Kumaran A/L Raju']), 'name_short')
 
 
+class TheNumberMustBeCorroborated(SimpleTestCase):
+    """1.1.0 (the 29 Nov census: one accepted card had one misread birth-year digit). Each misread
+    below passes every other check; only a separate document's number can catch it."""
+
+    #: one digit wrong in each part; every one is still a real date, a valid place code, inside the
+    #: age window and odd (male), so the part A checks alone accepted it.
+    MISREADS = {'YY': '760620-08-5671', 'MM': '750720-08-5671', 'place': '750620-09-5671',
+                'last4': '750620-08-5673'}
+
+    def test_each_misread_passes_the_other_checks(self):
+        for part, wrong in self.MISREADS.items():
+            self.assertEqual(fail(nric=wrong, corr=[wrong]), '', part)
+
+    def test_each_misread_without_a_source_goes_to_the_ai(self):
+        for part, wrong in self.MISREADS.items():
+            self.assertEqual(fail(nric=wrong, corr=[]), 'no_corroboration', part)
+
+    def test_each_misread_against_the_true_number_on_a_source_goes_to_the_ai(self):
+        for part, wrong in self.MISREADS.items():
+            self.assertEqual(fail(nric=wrong, corr=[FATHER]), 'corroboration_mismatch', part)
+
+    def test_the_right_read_with_a_source_stands_without_the_ai(self):
+        self.assertEqual(fail(corr=[FATHER]), '')
+        self.assertEqual(fail(corr=['750620085671']), '')            # hyphens are not digits
+
+    def test_the_right_read_without_a_source_goes_to_the_ai(self):
+        self.assertEqual(fail(corr=[]), 'no_corroboration')
+        self.assertEqual(fail(corr=['', '  ']), 'no_corroboration')
+
+    def test_a_partial_source_number_is_not_evidence(self):
+        self.assertEqual(fail(corr=['750620-08-567']), 'no_corroboration')
+        self.assertEqual(fail(corr=['750620-08-567', FATHER]), '')
+
+    def test_two_sources_that_disagree_go_to_the_ai(self):
+        self.assertEqual(fail(corr=[FATHER, '760620-08-5671']), 'corroboration_mismatch')
+        self.assertEqual(fail(corr=['760620-08-5671', FATHER]), 'corroboration_mismatch')
+
+    def test_two_sources_that_agree_with_the_read_stand(self):
+        self.assertEqual(fail(corr=[FATHER, '750620085671']), '')
+
+    def test_another_members_number_never_corroborates(self):
+        self.assertEqual(fail(corr=[MOTHER]), 'corroboration_mismatch')
+
+    def test_no_near_match(self):
+        self.assertEqual(pc.corroboration_failure(FATHER, ['750620-08-5670']),
+                         'corroboration_mismatch')
+
+    def test_no_read_number_cannot_be_corroborated(self):
+        self.assertEqual(pc.corroboration_failure('', [FATHER]), 'no_corroboration')
+
+    def test_the_corroboration_is_required_by_every_caller(self):
+        with self.assertRaises(TypeError):
+            pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
+                                 member='father', reference_names=['Kumaran A/L Raju'], today=TODAY)
+
+
 class Helpers(SimpleTestCase):
 
     def test_birth_dates_both_centuries(self):
@@ -177,4 +237,10 @@ class Helpers(SimpleTestCase):
     def test_a_check_fault_is_never_a_pass(self):
         self.assertEqual(pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
                                               member='father', reference_names=[object()],
+                                              corroborating_numbers=[FATHER],
                                               today=TODAY), 'error')
+
+    def test_a_fault_in_the_sources_is_never_a_pass(self):
+        self.assertEqual(pc.parent_ic_failure(FATHER, FATHER_NAME, None, student_nric=STUDENT,
+                                              member='father', reference_names=['Kumaran A/L Raju'],
+                                              corroborating_numbers=object(), today=TODAY), 'error')

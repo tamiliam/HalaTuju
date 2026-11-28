@@ -48,7 +48,51 @@ class TheScore(SimpleTestCase):
         self.assertEqual(s['to_ai_by_check'], {'same_as_student': 1})
 
 
+class TheCorroboration(SimpleTestCase):
+    """1.1.0: the dry run replays ``corroboration_failure`` with the corpus's other documents."""
+
+    def _score(self, **rec):
+        base = {'text': _card(FATHER), 'stored_nric': FATHER, 'second_nric': FATHER,
+                'stored_name': '', 'student_nric': STUDENT}
+        return dr.score_parent_reads([{**base, **rec}], date(2026, 11, 29))['counts']
+
+    def test_a_bc_father_number_corroborates_both_bounds(self):
+        c = self._score(bc={'father': [FATHER], 'mother': []}, proofs=[])
+        self.assertEqual((c['corr_lower_accepted'], c['corr_upper_accepted']), (1, 1))
+        self.assertEqual(c['corr_lower_right_number'], 1)
+
+    def test_the_bc_mother_number_never_counts_for_an_odd_card(self):
+        c = self._score(bc={'father': [], 'mother': [FATHER]}, proofs=[])
+        self.assertEqual(c['corr_lower_no_corroboration'], 1)
+
+    def test_a_matching_proof_counts_only_in_the_upper_bound(self):
+        c = self._score(bc={'father': [], 'mother': []}, proofs=['750620085671', '780402145682'])
+        self.assertEqual((c['corr_lower_no_corroboration'], c['corr_upper_accepted']), (1, 1))
+
+    def test_a_bc_that_disagrees_goes_to_the_ai(self):
+        c = self._score(bc={'father': ['760620-08-5671'], 'mother': []}, proofs=[FATHER])
+        self.assertEqual((c['corr_lower_corroboration_mismatch'],
+                          c['corr_upper_corroboration_mismatch']), (1, 1))
+
+    def test_a_record_without_other_documents_has_no_source(self):
+        c = self._score()
+        self.assertEqual(c['corr_upper_no_corroboration'], 1)
+
+
 class TheRecords(SimpleTestCase):
+
+    def test_records_carry_the_other_documents_numbers(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, 'parent_ic__a7__d70.ocr.txt'), 'w', encoding='utf-8') as fh:
+                fh.write(_card(FATHER))
+            for key, fields in (('birth_certificate__a7__d72', {'bc_father_nric': FATHER,
+                                                                'bc_mother_nric': 'M'}),
+                                ('epf__a7__d73', {'nric': 'E'}), ('str__a8__d74', {'recipient_nric': 'S'})):
+                with open(os.path.join(d, f'{key}.json'), 'w', encoding='utf-8') as fh:
+                    json.dump({'vision_fields': {'fields': fields}}, fh)
+            recs = dr.records(d)
+        self.assertEqual(recs[0]['bc'], {'father': [FATHER], 'mother': ['M']})
+        self.assertEqual(recs[0]['proofs'], ['E'])     # another application's STR is not read
 
     def test_records_pair_the_parent_card_with_the_students_own_card(self):
         with tempfile.TemporaryDirectory() as d:

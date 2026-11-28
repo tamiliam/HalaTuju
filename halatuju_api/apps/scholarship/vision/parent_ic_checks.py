@@ -26,6 +26,13 @@ The checks, in order (the first failure is the answer, a short code, never perso
   one of that parent's reference names (``income_engine.parent_ic_reference``: the roster, then the
   parent's own income proof) on ``names.name_match`` (the owner's NRIC words, unchanged), and must
   not be a strict subset of any agreeing reference (a lost name line, as D4 on the student's card).
+* ``no_corroboration`` / ``corroboration_mismatch`` (1.1.0, the 29 Nov census gate): the read's 12
+  digits must EQUAL, exactly, the number a SEPARATE document of that same member carries, read
+  separately (``income_engine.parent_ic_corroboration``: the student's birth certificate for a
+  father or mother, the member's own income proof). One misread birth-year digit passes every check
+  above (one live card did); it cannot also match a second document. No such number = the check
+  cannot run; any such number that differs (even one of two) = they disagree. Both go to the AI.
+  Never the same card's text, never a number the applicant or a reviewer typed, never a near match.
 
 Pure: no database, no network, never raises (a fault reads as a failed check)."""
 
@@ -37,7 +44,7 @@ from .names import _canonical_nric, canonical_name_tokens, name_match
 
 #: Recorded with each parent card's outcome (``vision_fields['parent_ic_rules']``) so a decision
 #: can always be traced to the rules that made it. Bump on any change to the checks below.
-PARENT_IC_RULES_VERSION = '1.0.0'
+PARENT_IC_RULES_VERSION = '1.1.0'
 
 #: The gap, in whole years, between the holder's and the student's birth dates that a parent's
 #: card may show. Outside it the card goes to the AI.
@@ -174,13 +181,29 @@ def number_failure(nric: str, text: str, *, student_nric: str, member: str, name
     return ''
 
 
+def corroboration_failure(nric: str, corroborating_numbers) -> str:
+    """'' only when at least one separate document's number is a full 12 digits and EVERY such
+    number equals the read's 12 digits exactly. A partial number on a source (not 12 digits) is not
+    evidence either way and is skipped; none left = ``no_corroboration``."""
+    digits = twelve_digits(nric)
+    if not digits:
+        return 'no_corroboration'
+    found = {n for n in (twelve_digits(str(s or '')) for s in (corroborating_numbers or [])) if n}
+    if not found:
+        return 'no_corroboration'
+    return '' if found == {digits} else 'corroboration_mismatch'
+
+
 def parent_ic_failure(nric: str, name: str, text, *, student_nric: str, member: str,
-                      reference_names, today: date) -> str:
+                      reference_names, corroborating_numbers, today: date) -> str:
     """The first failed check's code, or '' when the free read of a parent's card may stand.
+    ``corroborating_numbers``: the numbers that member's OTHER documents carry
+    (``income_engine.parent_ic_corroboration``); required, so no caller can forget it.
     Never raises: an unexpected fault reads as ``error`` (a failure, so the AI is asked)."""
     try:
         return (number_failure(nric, text, student_nric=student_nric, member=member, name=name,
                                today=today)
-                or name_failure(name, reference_names))
+                or name_failure(name, reference_names)
+                or corroboration_failure(nric, corroborating_numbers))
     except Exception:       # a check that cannot run is never a pass
         return 'error'
