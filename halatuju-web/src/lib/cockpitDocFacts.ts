@@ -248,7 +248,8 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
   if (dt === 'salary_slip' || dt === 'epf') {
     // Chip Sprint 3 (owner 2026-11-28): Type (the genuineness chip) · Name · IC No · the slip's Date.
     // The amount / contribution and the EPF statement date are plain values (the drawer's
-    // `drawerChips`); period, balance and months averaged go to the Checks panel. A wrong type caps
+    // `drawerChips`). Period, balance and months averaged are not drawn in the drawer; they will show in the
+    // opened-document Checks panel (Phase B). A wrong type caps
     // Name and IC No red. The rules live in `@/lib/incomeChecks`.
     return incomeFacts(doc, gf, cap, factStatus)
   }

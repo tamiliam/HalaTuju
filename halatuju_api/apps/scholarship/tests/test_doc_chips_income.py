@@ -145,6 +145,13 @@ class SlipDateTests(SimpleTestCase):
         en = json.loads((LOCALES / 'en.json').read_text(encoding='utf-8'))
         self.assertIn(str(_INCOME_DOC_CURRENT_MONTHS), en['admin']['scholarship']['docsDrawer']['reason']['incomeDateOlder'])
 
+    def test_the_student_add_doc_words_carry_the_engine_limit(self):
+        for lang in ('en', 'ms', 'ta'):
+            with self.subTest(lang):
+                words = json.loads((LOCALES / f'{lang}.json').read_text(encoding='utf-8'))
+                line = words['scholarship']['docs']['incomeProofCheck']['action']['addDoc']
+                self.assertIn(str(_INCOME_DOC_CURRENT_MONTHS), line)
+
 
 class StudentIncomeChipTests(SimpleTestCase):
     def test_the_student_sees_the_officer_colours(self):

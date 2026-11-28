@@ -47,7 +47,10 @@ export function incomeProofChips(doc: IncomeDoc, fs: FactStatusFn): DocChipData[
   }
   if (cap) return out
   for (const p of Array.isArray(c.points) ? (c.points as Point[]) : []) {
-    if (!(slip && p.key === 'period')) out.push(plain(p.key, p.value, `${I}${p.key}`))
+    // reason '' and a trimmed value, as the server serves them (`doc_chips_student._plain`).
+    if (!(slip && p.key === 'period')) {
+      out.push({ ...plain(p.key, typeof p.value === 'string' ? p.value.trim() : '', `${I}${p.key}`), reason: '' })
+    }
   }
   return out
 }

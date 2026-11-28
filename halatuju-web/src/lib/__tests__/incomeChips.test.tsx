@@ -17,6 +17,8 @@ import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { documentPill, factStatus } from '@/lib/cockpitDocFacts'
 import { INCOME_DOC_CURRENT_MONTHS, parseBillingMonth, slipDateStatus } from '@/lib/incomeChecks'
 import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
+import { IncomeProofChecklist } from '@/components/ScholarshipDocuments/checklists'
+import type { ApplicantDocument } from '@/lib/api'
 import {
   ChipLine, INCOME_REASON_WORDS, ReasonLines, drawerChips, reasonWordsFor, REASON_WORDS,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
@@ -150,5 +152,47 @@ describe('the student action table', () => {
     const keys = ['reupload', 'fix_entry', 'add_doc', 'we_check'].flatMap((a) => ['name', 'icNo'].map((key) =>
       incomeActionKey({ key, student_action: a } as never)))
     for (const k of keys) for (const m of [en, ms, ta]) expect(typeof lookup(m, k)).toBe('string')
+  })
+})
+
+describe('the student screen with SERVED chips (the production path)', () => {
+  const served = (key: string, value: string) => ({
+    key, status: 'unknown', state: 'grey', student_action: 'none', reason: '', kind: 'plain', value,
+    label: `scholarship.docs.incomeProofCheck.${key}`,
+  })
+  test('the plain values are drawn, not a dash', () => {
+    const doc = {
+      id: 5, doc_type: 'salary_slip',
+      income_proof_check: { name: 'SAMPLE EARNER', nric: '', name_status: 'match', nric_status: 'no_ref',
+        points: [{ key: 'amount', value: 'RM 1500' }, { key: 'period', value: '05/2099' }] },
+      chips: [
+        { key: 'name', status: 'verified', state: 'green', student_action: 'none', reason: 'match', kind: 'fact',
+          label: 'scholarship.docs.incomeProofCheck.name' },
+        served('amount', 'RM 1500'), served('gross_income', '1800'),
+      ],
+    } as unknown as ApplicantDocument
+    const { container } = render(<IncomeProofChecklist doc={doc} t={t} />)
+    expect(container.textContent).toContain('RM 1500')
+    expect(container.textContent).toContain('1800')
+  })
+  test('the student action line carries the engine limit in every language', () => {
+    for (const m of [en, ms, ta]) {
+      expect(String(lookup(m, 'scholarship.docs.incomeProofCheck.action.addDoc'))).toContain(String(INCOME_DOC_CURRENT_MONTHS))
+    }
+  })
+})
+
+describe('the officer statement date', () => {
+  test('its hidden field name and the IC near-match reason exist in every language', () => {
+    for (const m of [en, ms, ta]) {
+      expect(typeof lookup(m, 'admin.scholarship.docsDrawer.fact.statementDate')).toBe('string')
+      expect(typeof lookup(m, INCOME_REASON_WORDS['ic_no.check_near'])).toBe('string')
+    }
+    for (const w of ['check', 'check_near', 'check_one', 'check_both']) expect(INCOME_REASON_WORDS[`ic_no.${w}`]).toBeDefined()
+  })
+  test('the chip line names the field for screen readers only', () => {
+    const { container } = render(<ChipLine chips={drawerChips(epf())} t={t} />)
+    const hidden = container.querySelector('.sr-only')
+    expect(hidden?.textContent).toContain('admin.scholarship.docsDrawer.fact.statementDate')
   })
 })

@@ -20,7 +20,7 @@ import { readApi } from '@/test/apiSource'
 import { ICChecklist } from '../checklists'
 import { DocChecks } from '../cards'
 
-type Chip = { key: string; status: string; state: string; student_action: string; kind: string; label: string }
+type Chip = { key: string; status: string; state: string; student_action: string; kind: string; label: string; value?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[] }
 
 const t = (key: string) => key
@@ -83,5 +83,7 @@ describe("student chip parity (today's student checklists vs the shared fixture)
     // The approved look draws a plain copied value as the value only (no "from the document" tag), so the
     // plain chips are not drawn: every OTHER served chip is, in the same order, state and word.
     expect(drawn(container)).toEqual(c.chips.filter((x) => x.kind !== 'plain'))
+    // ...but the value of every served plain chip is on the screen (the fallback reads the same value).
+    for (const x of c.chips.filter((y) => y.kind === 'plain' && y.value)) expect(container.textContent).toContain(x.value)
   })
 })

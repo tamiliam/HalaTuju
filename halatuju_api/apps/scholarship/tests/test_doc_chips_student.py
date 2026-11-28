@@ -14,7 +14,7 @@ from apps.scholarship import doc_chips, doc_chips_student as S
 from apps.scholarship.tests.test_doc_chips import _CHECK_KEYS, _FIELDS, _JUNK
 
 FIXTURE = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'doc_chip_parity.json'
-_PROJECTED = ('key', 'status', 'state', 'student_action', 'kind', 'label')
+_PROJECTED = ('key', 'status', 'state', 'student_action', 'kind', 'label', 'value')
 _STUDENT_FIELDS = _FIELDS + (
     'current_status', 'proof_kind', 'proof_name_status', 'proof_nric_status', 'display_proof_name_status',
     'display_proof_nric_status', 'display_wrong_card', 'display_name_status', 'guardian_name', 'ward_name',
@@ -42,7 +42,7 @@ class StudentParityFixtureTests(SimpleTestCase):
     def test_chips_for_matches_every_case(self):
         for case in _cases():
             with self.subTest(case['name']):
-                got = [{k: c[k] for k in _PROJECTED} for c in S.chips_for(case['doc'])]
+                got = [{k: c[k] for k in _PROJECTED if k in c} for c in S.chips_for(case['doc'])]
                 self.assertEqual(got, case['chips'])
 
     def test_every_chip_has_the_standard_shape(self):
@@ -50,8 +50,13 @@ class StudentParityFixtureTests(SimpleTestCase):
         for case in _cases():
             for chip in S.chips_for(case['doc']):
                 with self.subTest(case['name'], key=chip['key']):
-                    self.assertEqual(set(chip), {'key', 'status', 'state', 'student_action', 'reason',
-                                                 'kind', 'label'})
+                    want = {'key', 'status', 'state', 'student_action', 'reason', 'kind', 'label'}
+                    self.assertEqual(set(chip) - {'value'}, want)
+                    if 'value' in chip:                       # only a plain chip carries a value
+                        self.assertEqual(chip['kind'], 'plain')
+                        self.assertEqual(chip['value'], chip['value'].strip())
+                    if chip['kind'] == 'plain':
+                        self.assertEqual(chip['reason'], '')      # the web fallback serves the same
                     # Sprint 2 / 3: the bills, slips and EPF ask the student to act on an amber / red chip.
                     if case['doc'].get('doc_type') in ('water_bill', 'electricity_bill', 'salary_slip', 'epf'):
                         self.assertIn(chip['student_action'], doc_chips.STUDENT_ACTIONS)

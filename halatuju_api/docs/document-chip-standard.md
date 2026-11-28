@@ -86,7 +86,7 @@ One server module, `apps/scholarship/doc_chips.py`, builds every document's chip
 7. **Bills show Type only as red (wrong type).** The server serves only `not_*` for a bill's type (`AUTH_WRONG_TYPE_ONLY`), so an amber Type needs a genuineness scorer for bills (owner item).
 8. **EPF date is not checked by the engine; shown plain.** (Owner, Sprint 3.) The EPF statement has no Date chip and no ladder: `statementDate` is a plain value, never green. The old green "Current" chip is gone.
 9. **The student support document is unchanged (Sprint 3).** Only the officer `income_support_doc` chips moved (Evidence unread = amber, the amount plain). The student screen keeps today's `SupportingDocChip`.
-10. **IC No check words have no reason line (Sprint 3).** An income IC No served `check_near` / `check_one` / `check_both` is amber with no officer reason line ("could not be read" would be wrong for them). Owner item: words for "IC No is a near match".
+10. **CLOSED in round 1:** an income IC No served `check` / `check_near` / `check_one` / `check_both` is amber and now has the officer reason line `docsDrawer.reason.incomeIcNear` ("IC No is a near match. Check it by eye.").
 
 **Harder fence (N1, N2, N3, N7).** The import fence now covers both modules and flags a `doc_chips` / `chips_for` / `pill_for` Name or Attribute in an engine (N1), any engine import from inside the api of a module path with a part starting `serializers` (so `serializers_admin` and `serializers_org_requests` too), or of `sgd_conversion` / `upload_read` (N2, allowlist with a reason each; empty today; DRF's `rest_framework.serializers` is not flagged), the bare string `'chips'` or anything naming `chip_pill` (N3), and skips docstrings when scanning strings (N7). Only the document serializer and the dry run may name a chip module; the importer scan skips the chip files themselves by full path (`apps/scholarship/doc_chips*.py`), so a same-named file elsewhere is still scanned.
 
@@ -152,7 +152,9 @@ Checked (round 1 review): no served year can be a float. Every served year is a 
 6. **The pill has no Problem state**: red and amber both give `check`.
 7. **Salary slip / EPF Amount on the student payload ignores `figure_refused`** (see above). Kept on purpose in Sprint 3: the officer sees it amber; the student sees the plain value.
 
-## Case 1048 (closed in Sprint 3)
+## Case 1048 (chip side only; TD-778 still open)
+
+`close` is not served today (`SHOW_CLOSE` is False); the name-matching fix is TD-778, owned by the reading track, not chip work.
 
 `declaration_name.SHOW_CLOSE` stays `False`, and the chip modules never import `soften` / `near_miss` / `SHOW_CLOSE` (`test_declaration_name_close`, NoDecisionCallerTests fence). Sprint 3 only draws a served `close` name status amber ("Name is a near match. Check it by eye."), on both screens and in the web fallback (`factStatus`, `documentPill`). Whether `close` is ever served stays the engine's call.
 

@@ -71,7 +71,13 @@ export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
   if (chips.length === 0) return null
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1.5" data-chip-line>
-      {chips.map((c, i) => <DocChip key={`${c.key}-${i}`} state={c.state} plain={c.kind === 'plain'}>{chipText(c, t)}</DocChip>)}
+      {chips.map((c, i) => (
+        <DocChip key={`${c.key}-${i}`} state={c.state} plain={c.kind === 'plain'}>
+          {c.kind === 'plain' && c.key === 'statementDate'
+            ? <span className="sr-only">{t('admin.scholarship.docsDrawer.fact.statementDate')}: </span> : null}
+          {chipText(c, t)}
+        </DocChip>
+      ))}
     </p>
   )
 }
@@ -100,6 +106,8 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   ...Object.fromEntries(['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']
     .map((w) => [`name.${w}`, `${R}incomeNameNear`])),
   'ic_no.mismatch': `${R}incomeIcMismatch`,
+  ...Object.fromEntries(['check', 'check_near', 'check_one', 'check_both']
+    .map((w) => [`ic_no.${w}`, `${R}incomeIcNear`])),
   'ic_no.unreadable': `${R}incomeIcUnreadable`,
   'ic_no.wrong_doc': `${R}incomeIcUnreadable`,
   'amount.figure_refused': `${R}incomeAmountMisread`,

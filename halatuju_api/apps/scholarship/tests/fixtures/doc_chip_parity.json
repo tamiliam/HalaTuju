@@ -2007,7 +2007,7 @@
       },
       {
        "key": "statementDate",
-       "value": "2026-06-30"
+       "value": "2001-06-30"
       }
      ]
     },
@@ -2042,7 +2042,7 @@
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "2026-06-30"
+     "value": "2001-06-30"
     }
    ],
    "pill": "verified"
@@ -3430,7 +3430,7 @@
       },
       {
        "key": "period",
-       "value": "Jan 2026"
+       "value": "Jan 2001"
       }
      ]
     }
@@ -4627,7 +4627,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.amount"
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1500"
     }
    ]
   },
@@ -4682,7 +4683,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.amount"
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1500"
     }
    ]
   },
@@ -4744,7 +4746,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.amount"
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1500"
     }
    ]
   },
@@ -4831,7 +4834,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.avgContribution"
+     "label": "scholarship.docs.incomeProofCheck.avgContribution",
+     "value": "200"
     }
    ]
   },
@@ -5330,7 +5334,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.fromDoc"
+     "label": "scholarship.docs.incomeProofCheck.fromDoc",
+     "value": "30.00"
     }
    ]
   },
@@ -6997,7 +7002,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.amount"
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1500"
     }
    ]
   },
@@ -7096,7 +7102,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.amount"
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1500"
     }
    ]
   },
@@ -7256,7 +7263,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.avgContribution"
+     "label": "scholarship.docs.incomeProofCheck.avgContribution",
+     "value": "200"
     },
     {
      "key": "statementDate",
@@ -7264,7 +7272,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.incomeProofCheck.statementDate"
+     "label": "scholarship.docs.incomeProofCheck.statementDate",
+     "value": "31/12/2001"
     }
    ]
   }

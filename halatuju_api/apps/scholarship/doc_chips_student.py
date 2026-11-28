@@ -76,8 +76,11 @@ def _badge(key, tone, reason, label):
     return _chip(key, _TONE[tone], reason, label)
 
 
-def _plain(key, label, reason=''):
-    return _chip(key, 'unknown', reason, label, kind='plain')
+def _plain(key, label, reason='', value=None):
+    chip = _chip(key, 'unknown', reason, label, kind='plain')
+    if value is not None:
+        chip['value'] = value             # the trimmed value copied from the document (the screen draws it)
+    return chip
 
 
 def _note(label, reason):
@@ -256,7 +259,7 @@ def _income_proof_checklist(doc, c):
     for p in points if isinstance(points, list) else []:     # the web: a non-list throws
         key = _tpl(p, 'key')
         if not (slip and key == 'period'):                   # the slip's period is its Date chip
-            chips.append(_plain(key, _I + key))
+            chips.append(_plain(key, _I + key, value=_trim(_get(p, 'value'))))
     return chips
 
 
@@ -300,8 +303,9 @@ def _utility_bill(doc, c):
         if cap:
             status, reason = 'not', gf['reason']
         chips.append(_bill_chip(key, status, reason, capped=cap))
-    if _trim(_get(c, 'monthly_bill')) and not cap:
-        chips.append(_plain('monthlyBill', _D + 'incomeProofCheck.fromDoc'))
+    bill = _trim(_get(c, 'monthly_bill'))
+    if bill and not cap:
+        chips.append(_plain('monthlyBill', _D + 'incomeProofCheck.fromDoc', value=bill))
     return chips
 
 
