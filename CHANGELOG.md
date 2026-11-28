@@ -15,7 +15,8 @@ Branch ocr-reading-1, not pushed. API only. No migration. Verdict engine 2026-11
 - **Still refused (stays mismatch):** a different given name, A/L against A/P, a sibling, an extra real name part, a 3-letter error, a reversal, a glued connector beside an IC that prints none, a connector glued to the front of the next part. `names._tokens_close` is unchanged.
 - **Nothing visible changes:** `SHOW_CLOSE` stays off, close is display-only and never passes a gate or turns green, so no Guide or FAQ change.
 - **Census (read-only, counts only):** 142 live salary-slip declarations, 129 with both names, 16 mismatch, 1 moves to close, 0 to ok. Doc 9066 already read close under the old rule.
-- **Tests:** new `test_declaration_glue_td778.py` (27); the old "not close" pins for glued forms in `test_declaration_name_close.py` moved there.
+- **Tests:** new `test_declaration_glue_td778.py`; the old "not close" pins for glued forms in `test_declaration_name_close.py` moved there.
+- **Review round 2 (strict stem):** the stem a glued connector leaves gets NO edit allowance: it must equal the IC part after folding, or be the overlap where AP/AL took the last letter. Only the parts that did not split keep the usual allowance. So a different given name with a glued AL (made-up: JAYPAL against JAYA A/L, RAJAGOPAL against RAJAGOPI A/L) stays mismatch, and the round-1 tests that let the stem carry an edit now pin mismatch. The fix only narrows, so the census above (1 to close, 0 to ok) can only fall; it was not re-run. New pin, owner ruling pending (default accept): a real name ending in AL/SO against a shorter IC name plus the connector (made-up: SHYAMAL against SHYAM A/L) reads close; if refused, the glued-at-end split goes. Verdict engine stays 2026-11-29.1 (its registry digest updated; not yet pushed).
 
 ### feat: DuitNow column on the officer's Students tab (spending item 5, 2026-11-28)
 

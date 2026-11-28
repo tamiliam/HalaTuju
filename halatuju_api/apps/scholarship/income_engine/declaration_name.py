@@ -48,7 +48,9 @@ D/O) splits off, as the connector printed at that very place, and the pair is ju
 "... A/L ..." or "... A/P ..." of the same sex). It never splits against the other sex (a glued AP beside
 A/L), beside a name that prints no connector, at the front of a part, after the last part, nor for BIN,
 BINTI, BT, BNT or BN; the stem keeps ``MIN_PART_LETTERS`` letters; one split only, and the part counts
-must then be equal. "ALL" as a word drops like ALE.
+must then be equal. Review round 2: the stem gets NO edit allowance (it must equal the other side's
+part after folding, or be the "AP/AL took the last letter" overlap); only the parts that did not split
+keep the usual allowance. "ALL" as a word drops like ALE.
 
 A reversed patronymic (a father and a son) is never close. A different given name is still 'mismatch'.
 Review round 1: opposite-sex connectors (A/L or S/O or BIN against A/P or D/O or BINTI/BT) are never
@@ -300,7 +302,13 @@ def _glued_near_miss(extracted, reference) -> bool:
     all of one sex, and every connector it prints is that sex; the glued form is that sex (a glued AL
     against a printed A/P, or an AP against an A/L, never splits); the split leaves exactly as many parts
     as the other side. BIN, BINTI, BT, BNT and BN never split; nor does anything beside a name with no
-    printed connector (its sex would go unread)."""
+    printed connector (its sex would go unread).
+
+    Review round 2 (strict stem): the stem a split leaves gets NO edit allowance. After folding it must
+    equal the other side's part at that place, or be the overlap where the glued AP/AL took the last
+    letter (stem + the connector's first letter equals that part; the split then reads that word). Only
+    the parts that did not split keep the usual allowance (``_near_miss_before_glue``)."""
+    from ..vision import _fold_name_token
     names = (extracted, reference)
     for side in (0, 1):
         this, other = names[side], names[1 - side]
@@ -312,15 +320,20 @@ def _glued_near_miss(extracted, reference) -> bool:
             continue
         at = dict(slots)
         words = _name_words(this)
-        other_count = len(_parts(other))
+        other_parts = _parts(other)
         for sex, slot, stem, i in _glued_splits(words):
             if slot not in at or _SLASH_SIGNS[at[slot]] != sex:
                 continue
-            split = ' '.join(words[:i] + [stem, at[slot]] + words[i + 1:])
-            if len(_parts(split)) != other_count:
-                continue
-            if _near_miss_before_glue(*((split, other) if side == 0 else (other, split))):
-                return True
+            glued = words[i][len(stem):]
+            for word in (stem, stem + glued[0]):           # exact, or the connector took the last letter
+                split = ' '.join(words[:i] + [word, at[slot]] + words[i + 1:])
+                split_parts = _parts(split)
+                if len(split_parts) != len(other_parts):
+                    continue
+                if _fold_name_token(split_parts[slot - 1]) != _fold_name_token(other_parts[slot - 1]):
+                    continue                               # the stem gets no edit allowance
+                if _near_miss_before_glue(*((split, other) if side == 0 else (other, split))):
+                    return True
     return False
 
 

@@ -40,10 +40,16 @@ class GluedConnectorReadsCloseTests(SimpleTestCase):
                          ('kumaranal  rajan.', 'KUMARAN A / L RAJAN')):
             self.assertTrue(near_miss(read, ic), (read, ic))
 
-    def test_glued_with_a_misread_letter_or_two(self):
+    def test_glued_with_a_misread_letter_or_two_in_a_part_that_did_not_split(self):
         self.assertTrue(near_miss('KUMARANAL RAJIM', FATHER))         # two edits in the father's part
-        self.assertTrue(near_miss('KUMARINAL RAJAN', FATHER))         # two edits in the stem
-        self.assertTrue(near_miss('KAVITAAP RAJAN', MOTHER))          # one edit in the stem
+        self.assertTrue(near_miss('KAVITHAP RAJIN', MOTHER))          # the overlap, one edit in the father's
+        self.assertTrue(near_miss('KUMARANALE RAJIM', 'KUMARAN S/O RAJAN'))
+
+    def test_owner_pin_a_real_name_ending_in_al_or_so(self):
+        # Owner ruling pending (default accept): a real name ending in AL/SO against a shorter IC name
+        # plus the connector reads close. If the owner refuses, the glued-at-end split goes.
+        self.assertTrue(near_miss('SHYAMAL RAJAN', 'SHYAM A/L RAJAN'))
+        self.assertTrue(near_miss('ALFONSO RAJAN', 'ALFON S/O RAJAN'))
 
     def test_the_glue_may_be_on_the_ic_side(self):
         self.assertTrue(near_miss(FATHER, 'KUMARANAL RAJAN'))
@@ -131,6 +137,19 @@ class GluedStaysMismatchTests(SimpleTestCase):
     def test_a_three_letter_error(self):
         for read in ('KUMARANAL RAQYZ', 'KUMQXYZAL RAJAN', 'KUMARAN ALL RAQYZ', 'KUMARANALE RAQYZ'):
             self.assertFalse(near_miss(read, FATHER), read)
+
+    def test_the_split_stem_gets_no_edit_allowance(self):
+        # Review round 2: once a glued connector splits off, the stem must equal the IC part (after
+        # folding) or be the overlap where AP/AL took the last letter; it gets no edit allowance.
+        for read, ic in (('JAYPAL RAJAN', 'JAYA A/L RAJAN'),
+                         ('RAJAGOPAL MUNIANDY', 'RAJAGOPI A/L MUNIANDY'),
+                         ('RAJAGOPAL MUNIANDY', 'RAJAGOPU A/L MUNIANDY'),
+                         ('KUMAREAL RAJAN', FATHER),
+                         ('KUMARINAL RAJAN', FATHER),          # two edits in the stem (was close in round 1)
+                         ('KAVITAAP RAJAN', MOTHER),           # one edit in the stem (was close in round 1)
+                         ('KUMARINALE RAJAN', FATHER), ('KAVITANP RAJAN', MOTHER),
+                         (FATHER, 'KUMARINAL RAJAN')):
+            self.assertFalse(near_miss(read, ic), (read, ic))
 
     def test_a_reversed_patronymic(self):
         self.assertFalse(near_miss('RAJANAL KUMARAN', FATHER))
