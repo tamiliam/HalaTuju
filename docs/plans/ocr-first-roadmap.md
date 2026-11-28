@@ -431,4 +431,11 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
 | TD-740 | 25-27 Nov | 13 | 3.4 | 13.5 | high |
 | **Total to 28 Nov (OCR-4 left out)** | 18-28 Nov | 272 | **about 128** | **about 402** | |
 
+| Sprint | Dates | Commits | Clock h | Agent h | Confidence |
+|---|---|---|---|---|---|
+| TD-778 (OCR reading sprint 1) | 28-29 Nov | 5 | about 3 | about 7 | medium |
+| OCR truth reader (TNB/BC/STR) | 29 Nov | 2 | about 0.8 | about 1.2 | high |
+
+Rows after 28 Nov are the builder session's own estimate at close.
+
 Work before 18 Nov (the first planning) is not counted. **From now on:** at each OCR sprint close, the lead adds one row here with that sprint's clock hours and agent hours, in the same docs change.

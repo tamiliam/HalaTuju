@@ -10148,3 +10148,27 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-801] A wrongly dated export can flood the missing-row alert - low
 
 **Raised 2026-11-28 (spending code fix, review round 3, should-fix 1 and 2, plus nits).** `spending_coverage` judges a newer file over the window from its first row's date to `max(last row date, file date) - 1 day`. Two cases make that window too wide: (1) an old-period re-export saved under a later file name (for example July rows named "2026-11-30 usage report") judges every row we hold after July as missing; (2) a typing error in the file name's year (2062 for 2026) does the same up to the wrong year. Either floods the alert email with false "missing" rows, and TD-800 repeats it every night. No data harm: the alert only reads, the import never deletes. **Fix:** cap the top of the window at `min(file date, last row date + 2 days, today) - 1 day`, with a test for each case. Round-3 nits to fold in: a wallet that sits in two organisations joins both scopes; an application with no organisation is judged by no scope; `test_spend_duitnow`'s no-N+1 test does not fail on an N+1; the unknown-type check runs before the already-stored check, so an old stored row with an unknown type is reported again (noise). *(A-S)*
+
+### [TD-802] A "close" name read would reach the student, not only reviewers - medium
+
+**Raised 2026-11-29 (TD-778, OCR reading sprint 1, review item 3; existed before that branch).** The student document serializer (`ApplicantDocumentSerializer.get_income_proof_check`, `serializers/documents.py` about L307-318) carries `display_name_status`. Today `SHOW_CLOSE` is off, so "close" is never shown. When `SHOW_CLOSE` is turned on, a student would see "close" on their own declaration, although it is a reviewer hint only. **Fix:** before any `SHOW_CLOSE` flip (chip S3 follow-up or the OCR flip step), send "close" only to reviewer serializers; the student keeps the plain status. Add a test that the student payload never carries "close". *(A-S)*
+
+### [TD-803] A retry button is 40px tall, under the 44px touch size - low
+
+**Raised 2026-11-29 (chip work review, logged by the lead).** One document retry button renders 40px tall. The phone touch target rule is 44px. **Fix:** find the button (search the web app for the retry control on the document chips and drawer), give it a 44px minimum height, and add a test or mobile-check line that pins it. *(A-S)*
+
+### [TD-804] The en file has no scholarship.docs.pathwayCheck.status.uncertain key - low
+
+**Raised 2026-11-29 (chip S2 review nit; existed before that branch).** The pathway check can carry the status uncertain, but en.json has no label for it, so the raw key could show. **Fix:** add the en key with ms and ta drafts, and a test that every pathway status has a label in all three languages. *(A-S)*
+
+### [TD-805] The reviewer Guide and FAQ still say Approve where the button says Recommend - low
+
+**Raised 2026-11-29 (lead, chip work).** The reviewer action is Recommend on screen. Some Guide and FAQ lines still say Approve. **Fix:** change the wording in the Guide and the admin FAQ (en, ms, ta) to Recommend. *(A-S)*
+
+### [TD-806] A pay period far in the future still reads green - medium
+
+**Raised 2026-11-29 (NRIC lane, chip work).** The income date check accepts a pay period dated well after today and shows it as fresh. A mistyped year can make an old slip look current. **Fix:** a period more than one month after the upload date reads amber with a plain reason; add a test. *(A-S)*
+
+### [TD-807] A two-month period such as Dis 2025 - Jan 2026 reads as Jan 2025 - medium
+
+**Raised 2026-11-29 (NRIC lane, chip work).** The date parser takes the second month name with the first year. So Dis 2025 - Jan 2026 becomes Jan 2025, and the document looks older than it is. **Fix:** parse each month with its own year, use the later end of the range, and add tests for Malay and English month names across a year end. *(A-S)*
