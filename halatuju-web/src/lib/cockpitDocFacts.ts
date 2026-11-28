@@ -56,44 +56,20 @@ export function factStatus(s: string | undefined | null): FactStatus {
 }
 
 /**
- * STR currency state → doc-chip tone (str-proof-spec.md): a CURRENT approved STR is green; a
- * REJECTED (Ditolak) or WRONG_TYPE (a non-STR — payslip / SARA / SALINAN — in the STR slot) is
- * red; everything in between (unconfirmed = approved-but-undated, stale, unreadable/cropped) is
- * amber "confirm". NB the doc chip has no blue — 🔵 Probable is a verdict-TILE concept (the income
- * tile derives it from the review state + green evidence), not a per-document chip.
+ * STR Status and Year chips (chip Sprint 4, owner 2026-11-29): both from the ONE engine ladder word
+ * (`current_status`; rules in `doc_chips.str_rows`, kept in step by the parity fixture). Status: an
+ * approval read green; not an approval red; status not read amber; another year's page / not read yet
+ * grey. Year: this year green; no date / earlier / later / not read amber, never red; n/a grey.
+ * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity.test.ts
  */
-function strCurrencyFactStatus(s: string | undefined | null): FactStatus {
-  // The Current chip is the OPTIONAL variable — the cycle DATE only (approval lives on the Status
-  // chip). Dated this cycle → green; a prior-year date → amber (a real concern); no date / can't
-  // tell / not-an-STR → grey "we don't know" (its absence is not a fault).
-  switch (s) {
-    case 'current': return 'verified'
-    case 'stale': return 'partial'
-    case 'future': return 'partial'   // TD-403: a LATER year's page — not this year's proof
-    default: return 'unknown'   // unconfirmed / unreadable / rejected / wrong_type → date unknown or n/a
-  }
+const STR_STATUS: Record<string, FactStatus> = {
+  current: 'verified', unconfirmed: 'verified', rejected: 'not', wrong_type: 'not', not_approved: 'not', unreadable: 'partial',
 }
-
-/**
- * Tone for the STR APPROVAL status chip — the third required STR variable (after recipient
- * name + IC), distinct from the currency/date dimension above. Was it approved (Lulus)?
- *   current / unconfirmed → carry an approved status → green (Lulus).
- *   stale / future (another year's page, TD-403) → grey — that year's status says nothing here.
- *   rejected (Ditolak) / wrong_type (not an STR at all) → red — no valid approval.
- *   unreadable (cropped page, status line not visible) → amber — couldn't read it, NOT a
- *     "not approved" (don't brand a cropped upload as rejected).
- */
-function strStatusFactStatus(s: string | undefined | null): FactStatus {
-  switch (s) {
-    // TD-403 review: 'stale' is any EARLIER year's page, read status or not, so it no longer
-    // implies Lulus — grey "we don't know", like 'future'; the Current chip carries the amber.
-    case 'current': case 'unconfirmed': return 'verified'
-    // TD-718: "Permohonan Diterima" / "Dalam Proses [Rayuan]" read clearly and is NOT an approval → red.
-    case 'rejected': case 'wrong_type': case 'not_approved': return 'not'
-    case 'unreadable': return 'partial'
-    default: return 'unknown'
-  }
+const STR_YEAR: Record<string, FactStatus> = {
+  current: 'verified', unconfirmed: 'partial', stale: 'partial', future: 'partial', unreadable: 'partial',
 }
+export const strFact = (table: 'status' | 'year', s: unknown): FactStatus =>
+  (typeof s === 'string' && (table === 'status' ? STR_STATUS : STR_YEAR)[s]) || 'unknown'
 
 /**
  * Utility-bill DATE chip (chip Sprint 2, owner 2026-11-28): ONE chip "Date", from the backend
@@ -228,22 +204,18 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
   if (dt === 'higher_results') return higherResultsFacts(doc.higher_check, factStatus, gf)   // S3b; + Genuine chip (STPM S3)
   if (dt === 'offer_letter') return offerFacts(doc, factStatus)   // offer exact-read S6: its own leaf
   if (dt === 'str') {
+    // Chip Sprint 4: Type (the genuineness chip) · Name · IC No (only when a number was read) · Status ·
+    // Year (keys recipient / ic_no / status / current). A wrong type caps all but the Year red.
     const c = doc.str_check
-    if (!c) return gf ? [gf] : []
-    // The three REQUIRED STR variables — recipient name, IC, and approval Status (Lulus) — then
-    // Current (the date/cycle dimension). Genuineness cap: only a WRONG-TYPE (red) doc (a SALINAN,
-    // a SARA letter, or the wrong document entirely) discredits these reads → red them all. A merely
-    // SUSPECT (amber) STR does not — its chips keep their real status; the amber Genuine fact stands
-    // alongside. (Currency vs approval stays in the Status/Current chips.)
-    const facts: DocumentFactLabel[] = [
-      // TD-742: the served display words first (a recipient not read is grey, not a forced green).
+    const type = gf ? [{ ...gf, key: 'type' }] : []
+    if (!c) return type
+    const nric = typeof c.nric === 'string' && c.nric.trim()
+    return [...type,
       { key: 'recipient', status: cap ? 'not' : factStatus(c.display_name_status ?? c.name_status) },
-      { key: 'ic_no', status: cap ? 'not' : factStatus(c.display_nric_status ?? c.nric_status) },
-      { key: 'status', status: cap ? 'not' : strStatusFactStatus(c.current_status) },
-      { key: 'current', status: cap ? 'not' : strCurrencyFactStatus(c.current_status) },
+      ...(nric ? [{ key: 'ic_no', status: cap ? 'not' : factStatus(c.display_nric_status ?? c.nric_status) }] : []),
+      { key: 'status', status: cap ? 'not' : strFact('status', c.current_status) },
+      { key: 'current', status: strFact('year', c.current_status) },
     ]
-    if (gf) facts.push(gf)
-    return facts
   }
   if (dt === 'salary_slip' || dt === 'epf') {
     // Chip Sprint 3 (owner 2026-11-28): Type (the genuineness chip) · Name · IC No · the slip's Date.

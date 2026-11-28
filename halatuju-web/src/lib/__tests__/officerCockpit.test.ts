@@ -420,8 +420,8 @@ describe('documentFacts', () => {
     expect(schoolLeavingValues(doc({ doc_type: 'school_leaving_cert' }))).toEqual([])
   })
 
-  it('str → Recipient, IC No, Status, Current (Status is the 3rd required variable)', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
+  it('str → Name, IC No, Status, Year (keys recipient / ic_no / status / current; chip Sprint 4)', () => {
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001', name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
       .toEqual([
         { key: 'recipient', status: 'verified' },
         { key: 'ic_no', status: 'not' },
@@ -439,15 +439,17 @@ describe('documentFacts', () => {
     }
   })
 
-  it('str Current chip is DATE-only — dated→green, prior-year→amber, else grey "we don\'t know"', () => {
+  it('str Year chip (chip Sprint 4): dated this year green, any other read amber, never red; not an approval grey', () => {
     const cur = (s: StrStatus) =>
       documentFacts(doc({ doc_type: 'str', str_check: strCheck({ current_status: s }) }))
         .find((f) => f.key === 'current')!.status
     expect(cur('current')).toBe('verified')      // 🟢 dated this cycle
     expect(cur('stale')).toBe('partial')         // 🟡 prior-year (a real concern)
     expect(cur('future')).toBe('partial')        // 🟡 a LATER year's page (TD-403) — not this year's
-    expect(cur('unconfirmed')).toBe('unknown')   // ⚪ approved but no date → we don't know
-    expect(cur('unreadable')).toBe('unknown')    // ⚪ couldn't tell
+    expect(cur('unconfirmed')).toBe('partial')   // 🟡 approved but no date (chip Sprint 4)
+    expect(cur('unreadable')).toBe('partial')    // 🟡 couldn't tell (chip Sprint 4)
+    expect(cur('not_approved')).toBe('unknown')  // ⚪ not an approval (Status chip carries the red)
+    expect(cur('unknown')).toBe('unknown')       // ⚪ not read yet
     expect(cur('rejected')).toBe('unknown')      // ⚪ date n/a (Status chip carries the red)
     expect(cur('wrong_type')).toBe('unknown')    // ⚪ date n/a (Status chip carries the red)
   })
@@ -758,7 +760,7 @@ describe('documentFacts', () => {
   })
 
   it('TD-742 str: a recipient not read is grey, never the forced green', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001',
       name_status: 'match', nric_status: 'match', display_name_status: 'not_read', display_nric_status: 'match' }) })).slice(0, 2))
       .toEqual([
         { key: 'recipient', status: 'unknown' },
@@ -767,7 +769,7 @@ describe('documentFacts', () => {
   })
 
   it('TD-742 str: an older payload without display fields reads the decision fields', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001',
       name_status: 'match', nric_status: 'match' }) })).slice(0, 2))
       .toEqual([
         { key: 'recipient', status: 'verified' },
@@ -881,13 +883,13 @@ describe('documentFacts', () => {
     expect(facts).toContainEqual({ key: 'type', status: 'not' })
   })
 
-  it('a SUSPECT STR keeps its variable chips + an AMBER Genuine chip (suspect never caps)', () => {
+  it('a SUSPECT STR keeps its variable chips + an AMBER Type chip (suspect never caps; chip Sprint 4)', () => {
     const facts = documentFacts(doc({ doc_type: 'str',
       str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'current' }),
       authenticity: { status: 'suspect', reason: 'thin signatures' } }))
     expect(facts.find((f) => f.key === 'recipient')!.status).toBe('verified')
     expect(facts.find((f) => f.key === 'status')!.status).toBe('verified')
-    expect(facts).toContainEqual({ key: 'genuine', status: 'partial' })
+    expect(facts).toContainEqual({ key: 'type', status: 'partial' })
     expect(facts.some((f) => f.status === 'not')).toBe(false)   // suspect reds NOTHING
   })
 

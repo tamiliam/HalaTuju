@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: document chip standard, Sprint 4 (Phase A) - the STR chips (branch chip-std-s4, not pushed)
+
+Owner-approved target 29 Nov. Presenting only: the chips draw the engine's `str_check.current_status`; no engine, ladder, verdict, band, award or MODEL_VERSION change. Migration: none. Services: api, web.
+- **API:** `doc_chips._str` / `doc_chips_student._str_checklist` share ONE rule (`doc_chips._str_rows`): Type first (genuineness chip), Name, IC No (only when a number was read), Status, Year; keys unchanged. Status: current / unconfirmed green, rejected / not_approved / wrong_type red, unreadable amber, stale / future / unknown grey. Year: current green, unconfirmed / stale / future / unreadable amber (never red), the rest grey. A wrong type caps Name, IC No and Status red (the Year keeps its colour). A real MySTR page with no approval gets no Type chip. Student actions filled (add_doc / reupload / fix_entry / we_check).
+- **Web:** the officer fallback (`cockpitDocFacts.strFact`) and the student `StrChecklist` (`strChips`) follow the parity fixture; chip text is the field name only (officer "Recipient" / "Current" now read Name / Year); one action line under each amber / red student chip; officer reason lines `docsDrawer.reason.str*`. The 10 old STR state words in `strCheck` are retired.
+- **For Sol (first drafts, ms and ta):** `scholarship.docs.strCheck.type`, `scholarship.docs.strCheck.action.reupload / uploadStr / salary / thisYear`, `admin.scholarship.docsDrawer.reason.strNotStr / strNameMismatch / strIcMismatch / strStatusUnreadable / strNotApproved / strWrongType / strRejected / strYearUnconfirmed / strYearStale / strYearFuture / strYearUnreadable`, and the changed `admin.scholarship.docsDrawer.fact.recipient` (Name) / `fact.current` (Year).
+- **Tests:** `test_doc_chips_str.py` (every engine word on both screens, the cap, the real page with no approval, no IC No, the action table, the words in en / ms / ta, a dry run on the test DB: bands identical, 1 officer pill and 3 student pills move); parity fixture STR cases; jest `StrChecklist.test.tsx`; `officerCockpit.test.ts` STR cases updated.
+- **Closes** odd finding 1 (STR unreadable amber on Status, grey on Current).
+
 ### feat: document chip standard, Sprint 3 (Phase A) - salary slip, EPF and support document (branch chip-std-s3, not pushed)
 
 Owner answer 28 Nov (slip Date follows the engine). Display only: no engine, verdict, band, award or MODEL_VERSION change. Migration: none. Services: both.

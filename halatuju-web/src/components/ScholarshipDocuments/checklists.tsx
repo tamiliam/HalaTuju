@@ -14,7 +14,7 @@ import type { ApplicantDocument } from '@/lib/api'
 import { formatNric } from '@/lib/scholarship'
 import { DocChip } from '@/components/DocChip'
 import { kindToState, servedChip, type ChipState, type DocChipData } from '@/lib/docChips'
-import { factStatus } from '@/lib/cockpitDocFacts'
+import { factStatus, strFact } from '@/lib/cockpitDocFacts'
 import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
 
 // ── Vision OCR chip (S13 — soft signal under the IC upload) ──────────────
@@ -142,17 +142,21 @@ export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key:
   )
 }
 
-/** TD-742 linkage Phase 1 (owner ruling 25 Nov 2026): the words a served `display_*` link row can
- *  carry beyond match / mismatch / no_ref. 'not_read' = this document's own value was blank or not
- *  a name (a ':' or a label word), so nothing was compared: grey "Not read", never a green tick and
- *  never a fault. The amber 'check_*' words reuse the birth certificate's labels. null = not one. */
-function displayPill(status: string, t: (key: string) => string): { kind: ICCheckKind; label: string } | null {
-  if (status === 'not_read') return { kind: 'none', label: t('scholarship.docs.incomeProofCheck.notRead') }
-  if (status === 'check_name') return { kind: 'partial', label: t('scholarship.docs.relCheck.checkName') }
-  // chip Sprint 3: 'close' (a near-match name) reads like check_name, amber.
-  if (status === 'close') return { kind: 'partial', label: t('scholarship.docs.relCheck.checkName') }
-  if (status === 'check_near') return { kind: 'partial', label: t('scholarship.docs.relCheck.checkNumberOneDigit') }
-  return null
+/** One checklist row: the field name, the value read (none on a Type or capped row), the chip, and the
+ *  action line under it (the income, bill and STR checklists). */
+function row(label: string, val: string | undefined, right?: ReactNode, below?: ReactNode) {
+  return (
+    <div className="py-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-xs text-ground-700">
+          <span className="font-medium text-ground-600">{label}: </span>
+          {val !== undefined ? <span className="break-words">{val || '—'}</span> : null}
+        </p>
+        {right}
+      </div>
+      {below}
+    </div>
+  )
 }
 
 /** Member-tagged salary slip / EPF checklist (Check-1 Income), chip Sprint 3 (owner 2026-11-28): Type,
@@ -170,19 +174,6 @@ export function IncomeProofChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
     name: chk.name, icNo: chk.nric ? formatNric(chk.nric) : undefined,
     date: (chk.points || []).find((p) => p.key === 'period')?.value,
   }
-  const row = (label: string, val: string | undefined, right?: ReactNode, below?: ReactNode) => (
-    <div className="py-1.5">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-xs text-ground-700">
-          <span className="font-medium text-ground-600">{label}: </span>
-          {val !== undefined ? <span className="break-words">{val || '—'}</span> : null}
-        </p>
-        {right}
-      </div>
-      {below}
-    </div>
-  )
-
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
       {chips.map((c) => {
@@ -255,19 +246,6 @@ export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: 
   const chips = utilityBillChips(doc).filter((c) => c.kind === 'fact')
   const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   const value: Record<string, string | undefined> = { address: chk.address }
-  const row = (label: string, val: string | undefined, right?: ReactNode, below?: ReactNode) => (
-    <div className="py-1.5">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-xs text-ground-700">
-          <span className="font-medium text-ground-600">{label}: </span>
-          {val !== undefined ? <span className="break-words">{val || '—'}</span> : null}
-        </p>
-        {right}
-      </div>
-      {below}
-    </div>
-  )
-
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
       {chips.map((c) => {
@@ -283,10 +261,6 @@ export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: 
   )
 }
 
-/** STR document checklist (Check-1 Income). Reads the recipient (Name · IC No) and the
- *  currency facts (Status · Year) and verifies Name + IC against the STR EARNER's IC —
- *  the STR is the household benefit in the earner's name. A stale/rejected STR is
- *  flagged (STR is annual — an out-of-date one no longer proves B40). */
 /** Shared honest genuineness note for the standardised supporting documents (STR / results
  *  slip / BC / EPF) — verification-assurance Sprint 2. Shows an amber "this doesn't look like
  *  a genuine document" note when the fingerprint is low-confidence or wrong-type. Never blocks;
@@ -326,69 +300,74 @@ export function GenuinenessNote({ doc, t }: { doc: ApplicantDocument; t: (key: s
   )
 }
 
+const S = 'scholarship.docs.strCheck.'
+const I = 'scholarship.docs.incomeProofCheck.action.'
+const STATE: Record<DocChipData['status'], ChipState> = { verified: 'green', partial: 'amber', not: 'red', unknown: 'grey' }
+
+/** What the student does about an amber / red STR chip (owner table, chip Sprint 4). */
+function strAction(key: string, state: ChipState, reason: string, capped: boolean): DocChipData['student_action'] {
+  if (state !== 'amber' && state !== 'red') return 'none'
+  if (key === 'type' || (capped && key !== 'year')) return 'reupload'
+  if (key === 'status') return state === 'red' ? 'add_doc' : 'reupload'
+  if (key === 'year') return reason === 'unreadable' ? 'reupload' : 'add_doc'
+  return state === 'red' ? 'fix_entry' : 'we_check'
+}
+
+/** The STR's chips: the served ones, or (an old payload) the same rules as `doc_chips_student._str_checklist`. */
+export function strChips(doc: ApplicantDocument): DocChipData[] {
+  if (doc.chips?.length) return doc.chips
+  const c = doc.str_check
+  if (!c) return []
+  const s: string | undefined = doc.authenticity?.status
+  const type: ChipState | null = !s || s === 'genuine' || s === 'likely_genuine' ? null
+    : s === 'final_owed' ? 'grey' : typeof s === 'string' && s.startsWith('not_') ? 'red' : 'amber'
+  const cap = type === 'red'
+  const make = (key: string, status: DocChipData['status'], why: unknown, capped = false): DocChipData => {
+    const reason = String(why ?? '')
+    return { key, status, state: STATE[status], student_action: strAction(key, STATE[status], reason, capped), reason,
+      kind: 'fact', label: S + key }
+  }
+  const ns = c.display_name_status ?? c.name_status
+  const nr = c.display_nric_status ?? c.nric_status
+  const rows: [string, DocChipData['status'], unknown][] = [['recipient', factStatus(ns), ns]]
+  if (c.nric?.trim()) rows.push(['icNo', factStatus(nr), nr])
+  rows.push(['status', strFact('status', c.current_status), c.current_status],
+    ['year', strFact('year', c.current_status), c.current_status])
+  return [...(type ? [make('type', CHIP_STATUS[type], s)] : []),
+    ...rows.map(([k, st, why]) => (cap && k !== 'year' ? make(k, 'not', s, true) : make(k, st, why, cap)))]
+}
+
+/** The i18n key for a student action line on an STR chip. */
+function strActionKey(c: DocChipData): string {
+  const a = c.student_action
+  if (a === 'fix_entry') return I + (c.key === 'icNo' ? 'fixIc' : 'fixName')
+  if (a === 'we_check') return I + 'weCheck'
+  if (a === 'add_doc') return S + 'action.' + (c.key === 'status' ? 'salary' : 'thisYear')
+  return S + 'action.' + (c.key === 'type' || c.reason.startsWith('not_') ? 'uploadStr' : 'reupload')
+}
+
+/** STR checklist (Check-1 Income), chip Sprint 4 (owner 2026-11-29): Type (only when the page is not
+ *  genuine), Name, IC No (only when a number was read), Status and Year chips, the field name only, each
+ *  amber / red one with the line saying what the student does next. Name and IC No are checked against
+ *  the STR earner's IC. The officer sees the same colours. */
 export function StrChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.str_check
   if (!chk) return null
-
-  const pill = (kind: ICCheckKind, label: string) => (
-    <DocChip spoken={false} state={kindToState(kind)}>{label}</DocChip>
-  )
-  const vsIc = (status: string) => {
-    const shown = displayPill(status, t)
-    return shown
-      ? pill(shown.kind, shown.label)
-      : status === 'match'
-        ? pill('match', t('scholarship.docs.incomeProofCheck.matchesIc'))
-        : status === 'mismatch'
-          ? pill('mismatch', t('scholarship.docs.incomeProofCheck.mismatchIc'))
-          : pill('none', t('scholarship.docs.incomeProofCheck.addIc'))
+  const chips = strChips(doc).filter((c) => c.kind === 'fact')
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
+  const value: Record<string, string | undefined> = {
+    recipient: chk.name, icNo: chk.nric ? formatNric(chk.nric) : undefined, status: chk.status, year: chk.year,
   }
-  // The STR model is exactly four variables — Name · IC · Status · Year (owner 2026-07-07).
-  // STATUS answers "is it approved?" (Lulus/diluluskan); YEAR answers "is it for this cycle?"
-  // (a date, never an amount). The single currency ladder decomposes onto the two axes.
-  const APPROVED_STATES = ['current', 'unconfirmed']   // a "Lulus" was read/inferred
-  // TD-403: a page of ANOTHER year — earlier ('stale', whether or not its status read) or later
-  // ('future' — likely next year's application) — carries no status chip at all: its status is about
-  // another year, so "Approved" would claim what we do not know. The Year row says what is needed.
-  const statusPill =
-    APPROVED_STATES.includes(chk.current_status)
-      ? pill('match', t('scholarship.docs.strCheck.approved'))
-      : chk.current_status === 'unknown'
-        ? pill('none', t('scholarship.docs.strCheck.unknown'))
-        : chk.current_status === 'future' || chk.current_status === 'stale'
-          ? null
-          : pill('mismatch', t(`scholarship.docs.strCheck.${chk.current_status}`))
-  // Year: current (dated this cycle) → green; unconfirmed (approved, no date) → amber; stale
-  // (prior year) → red; future (a later year) → amber, neutral wording; anything not approved →
-  // neutral (the Status row carries that story).
-  const yearPill =
-    chk.current_status === 'current'
-      ? pill('match', t('scholarship.docs.strCheck.current'))
-      : chk.current_status === 'unconfirmed'
-        ? pill('partial', t('scholarship.docs.strCheck.unconfirmed'))
-        : chk.current_status === 'stale'
-          ? pill('mismatch', t('scholarship.docs.strCheck.stale'))
-          : chk.current_status === 'future'
-            ? pill('partial', t('scholarship.docs.strCheck.future'))
-            : pill('none', t('scholarship.docs.strCheck.unknown'))
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {/* TD-742: a recipient name not read shows grey "Not read" (the served display words first). */}
-      {row(t('scholarship.docs.strCheck.recipient'), chk.name, vsIc(chk.display_name_status ?? chk.name_status))}
-      {chk.nric ? row(t('scholarship.docs.strCheck.icNo'), formatNric(chk.nric),
-        vsIc(chk.display_nric_status ?? chk.nric_status)) : null}
-      {row(t('scholarship.docs.strCheck.status'), chk.status, statusPill)}
-      {row(t('scholarship.docs.strCheck.year'), chk.year, yearPill)}
+      {chips.map((c) => {
+        const label = t(c.label ?? S + c.key)
+        const action = c.student_action !== 'none'
+          ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(strActionKey(c))}</p>
+          : null
+        return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key] ?? '',
+          <DocChip state={c.state}>{label}</DocChip>, action)}</div>
+      })}
     </div>
   )
 }

@@ -1329,7 +1329,8 @@
     "str_check": {
      "name_status": "match",
      "nric_status": "match",
-     "current_status": "current"
+     "current_status": "current",
+     "nric": "700101010001"
     },
     "authenticity": {
      "status": "genuine",
@@ -1366,14 +1367,15 @@
    "pill": "verified"
   },
   {
-   "name": "str unreadable: status amber, current grey",
+   "name": "str unreadable: status amber, year amber",
    "doc": {
     "id": 37,
     "doc_type": "str",
     "str_check": {
      "name_status": "match",
      "nric_status": "match",
-     "current_status": "unreadable"
+     "current_status": "unreadable",
+     "nric": "700101010001"
     }
    },
    "chips": [
@@ -1397,8 +1399,8 @@
     },
     {
      "key": "current",
-     "status": "unknown",
-     "state": "grey",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
@@ -1420,12 +1422,6 @@
      "key": "recipient",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "ic_no",
-     "status": "unknown",
-     "state": "grey",
      "kind": "fact"
     },
     {
@@ -1451,7 +1447,8 @@
     "str_check": {
      "name_status": "match",
      "nric_status": "match",
-     "current_status": "future"
+     "current_status": "future",
+     "nric": "700101010001"
     }
    },
    "chips": [
@@ -1490,7 +1487,8 @@
     "str_check": {
      "name_status": "match",
      "nric_status": "match",
-     "current_status": "unconfirmed"
+     "current_status": "unconfirmed",
+     "nric": "700101010001"
     }
    },
    "chips": [
@@ -1514,12 +1512,12 @@
     },
     {
      "key": "current",
-     "status": "unknown",
-     "state": "grey",
+     "status": "partial",
+     "state": "amber",
      "kind": "fact"
     }
    ],
-   "pill": "verified"
+   "pill": "check"
   },
   {
    "name": "str not approved",
@@ -1529,7 +1527,8 @@
     "str_check": {
      "name_status": "match",
      "nric_status": "match",
-     "current_status": "not_approved"
+     "current_status": "not_approved",
+     "nric": "700101010001"
     }
    },
    "chips": [
@@ -1568,7 +1567,8 @@
     "str_check": {
      "name_status": "mismatch",
      "nric_status": "mismatch",
-     "current_status": "rejected"
+     "current_status": "rejected",
+     "nric": "700101010001"
     }
    },
    "chips": [
@@ -1609,7 +1609,8 @@
      "name_status": "match",
      "display_nric_status": "",
      "nric_status": "match",
-     "current_status": "current"
+     "current_status": "current",
+     "nric": "700101010001"
     }
    },
    "chips": [
@@ -1648,7 +1649,8 @@
     "str_check": {
      "name_status": "match",
      "nric_status": "match",
-     "current_status": "current"
+     "current_status": "current",
+     "nric": "700101010001"
     },
     "authenticity": {
      "status": "not_str",
@@ -1657,6 +1659,12 @@
     }
    },
    "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
     {
      "key": "recipient",
      "status": "not",
@@ -1677,14 +1685,8 @@
     },
     {
      "key": "current",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
+     "status": "verified",
+     "state": "green",
      "kind": "fact"
     }
    ],
@@ -1704,7 +1706,7 @@
    },
    "chips": [
     {
-     "key": "genuine",
+     "key": "type",
      "status": "partial",
      "state": "amber",
      "kind": "fact"
@@ -2966,12 +2968,6 @@
      "kind": "fact"
     },
     {
-     "key": "ic_no",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
      "key": "status",
      "status": "unknown",
      "state": "grey",
@@ -4066,6 +4062,237 @@
     }
    ],
    "pill": "check"
+  },
+  {
+   "name": "S4 str wrong type on a real page: no Type chip, name green",
+   "doc": {
+    "id": 7401,
+    "doc_type": "str",
+    "str_check": {
+     "name_status": "match",
+     "nric": "700101010001",
+     "nric_status": "match",
+     "current_status": "wrong_type"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "status",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "current",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S4 str unknown: status and year grey",
+   "doc": {
+    "id": 7402,
+    "doc_type": "str",
+    "str_check": {
+     "name_status": "match",
+     "nric": "700101010001",
+     "nric_status": "match",
+     "current_status": "unknown"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "status",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    },
+    {
+     "key": "current",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S4 str not str caps name ic status, year keeps its colour",
+   "doc": {
+    "id": 7403,
+    "doc_type": "str",
+    "str_check": {
+     "name_status": "match",
+     "nric": "700101010001",
+     "nric_status": "match",
+     "current_status": "stale"
+    },
+    "authenticity": {
+     "status": "not_str",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "recipient",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "status",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "current",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S4 str suspect: amber Type, reads kept",
+   "doc": {
+    "id": 7404,
+    "doc_type": "str",
+    "str_check": {
+     "name_status": "match",
+     "nric": "700101010001",
+     "nric_status": "match",
+     "current_status": "current"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "current",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S4 str no number read: no IC No chip",
+   "doc": {
+    "id": 7405,
+    "doc_type": "str",
+    "str_check": {
+     "name_status": "mismatch",
+     "nric": "  ",
+     "nric_status": "no_ref",
+     "current_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "not",
+     "state": "red",
+     "kind": "fact"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "current",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    }
+   ],
+   "pill": "check"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -4866,7 +5093,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
@@ -4874,7 +5101,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.icNo"
     },
     {
      "key": "status",
@@ -4882,7 +5109,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.approved"
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
@@ -4890,7 +5117,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.current"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -4921,7 +5148,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
@@ -4929,7 +5156,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.icNo"
     },
     {
      "key": "status",
@@ -4937,15 +5164,15 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.approved"
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "add_doc",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.unconfirmed"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -4976,7 +5203,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
@@ -4984,7 +5211,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.icNo"
     },
     {
      "key": "status",
@@ -4992,7 +5219,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.unknown"
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
@@ -5000,12 +5227,12 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.unknown"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
   {
-   "name": "student str stale has no status badge",
+   "name": "student str stale: status grey, year amber",
    "doc": {
     "id": 9022,
     "doc_type": "str",
@@ -5031,7 +5258,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
@@ -5039,15 +5266,23 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
-     "status": "not",
-     "state": "red",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.stale"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -5078,7 +5313,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
@@ -5086,15 +5321,23 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "add_doc",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.future"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -5125,7 +5368,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
@@ -5133,15 +5376,15 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.icNo"
     },
     {
      "key": "status",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "add_doc",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.rejected"
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
@@ -5149,7 +5392,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.unknown"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -5181,15 +5424,15 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.notRead"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "status",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "add_doc",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.not_approved"
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
@@ -5197,7 +5440,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.unknown"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -5228,15 +5471,15 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.matchesIc"
+     "label": "scholarship.docs.strCheck.recipient"
     },
     {
      "key": "icNo",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.mismatchIc"
+     "label": "scholarship.docs.strCheck.icNo"
     },
     {
      "key": "status",
@@ -5244,7 +5487,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.approved"
+     "label": "scholarship.docs.strCheck.status"
     },
     {
      "key": "year",
@@ -5252,7 +5495,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.strCheck.current"
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   },
@@ -7274,6 +7517,353 @@
      "kind": "plain",
      "label": "scholarship.docs.incomeProofCheck.statementDate",
      "value": "31/12/2001"
+    }
+   ]
+  },
+  {
+   "name": "student S4 str unreadable",
+   "doc": {
+    "id": 9401,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010001",
+     "status": "",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "unreadable"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student S4 str wrong type on a real page",
+   "doc": {
+    "id": 9402,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010001",
+     "status": "",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "wrong_type"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "not",
+     "state": "red",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student S4 str not str caps",
+   "doc": {
+    "id": 9403,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010001",
+     "status": "Lulus",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "current"
+    },
+    "authenticity": {
+     "status": "not_str",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.type"
+    },
+    {
+     "key": "recipient",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student S4 str suspect",
+   "doc": {
+    "id": 9404,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010001",
+     "status": "Lulus",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "unconfirmed"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.type"
+    },
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student S4 str name mismatch, ic near",
+   "doc": {
+    "id": 9405,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010001",
+     "status": "Lulus",
+     "year": "2026",
+     "name_status": "mismatch",
+     "nric_status": "check_near",
+     "current_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student S4 str name near",
+   "doc": {
+    "id": 9406,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "700101010001",
+     "status": "Lulus",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "current",
+     "display_name_status": "check_name"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.icNo"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   }

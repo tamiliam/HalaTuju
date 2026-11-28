@@ -25,9 +25,9 @@ A chip is the officer dict plus ``label``:
                   ``match`` (the supporting-document chip) or ``genuineness`` (the amber note)
   status          verified / partial / not / unknown (the officer words, from the colour)
   state           green / amber / red / grey (today's student colour)
-  student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2) and the salary slip /
-                  EPF (Sprint 3): every amber or red chip there carries what the student does next
-                  (reupload / fix_entry / add_doc / we_check)
+  student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2), the salary slip /
+                  EPF (Sprint 3) and the STR (Sprint 4): every amber or red chip there carries what
+                  the student does next (reupload / fix_entry / add_doc / we_check)
   reason          the engine word the badge was drawn from
   kind            fact (a status badge) | plain (a grey "from the document" tag) | note (the amber
                   genuineness note)
@@ -36,7 +36,7 @@ A chip is the officer dict plus ``label``:
 """
 from .doc_chips import (STATES, _address_status, _bill_date_status, _bill_name_status, _check_obj,
                         _coalesce, _genuineness_chip, _get, _trim, _truthy, _word, fact_status,
-                        _income_ic_status, _income_point, _slip_date_status)
+                        _income_ic_status, _income_point, _slip_date_status, _str_rows)
 
 # ICCheckKind -> (status, state). 'unreadable' and 'none' are both grey (two greys on the web).
 _TONE = {'match': 'verified', 'partial': 'partial', 'mismatch': 'not', 'unreadable': 'unknown',
@@ -309,24 +309,36 @@ def _utility_bill(doc, c):
     return chips
 
 
-def _str_checklist(c):
-    """``StrChecklist``: Recipient · IC No · Status · Year. A page of another year (stale / future)
-    draws NO status badge (TD-403)."""
-    chips = [_vs_ic('recipient', _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status')))]
-    if _truthy(_get(c, 'nric')):
-        chips.append(_vs_ic('icNo', _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))))
-    cur = _get(c, 'current_status')
-    s = _D + 'strCheck.'
-    if cur in ('current', 'unconfirmed'):
-        chips.append(_badge('status', 'match', cur, s + 'approved'))
-    elif cur == 'unknown':
-        chips.append(_badge('status', 'none', cur, s + 'unknown'))
-    elif cur not in ('future', 'stale'):
-        chips.append(_badge('status', 'mismatch', cur, s + _tpl(c, 'current_status')))
-    year = {'current': ('match', 'current'), 'unconfirmed': ('partial', 'unconfirmed'),
-            'stale': ('mismatch', 'stale'), 'future': ('partial', 'future')}.get(_word(cur), ('none', 'unknown'))
-    chips.append(_badge('year', year[0], cur, s + year[1]))
-    return chips
+_S = _D + 'strCheck.'
+_STR_STUDENT_KEY = {'name': 'recipient', 'ic': 'icNo', 'status': 'status', 'year': 'year'}
+
+
+def _str_action(key, state, reason, capped):
+    """Sprint 4 (owner 2026-11-29): what the student does about an amber / red STR chip."""
+    if state not in ('amber', 'red'):
+        return 'none'
+    if key == 'type' or (capped and key != 'year'):
+        return 'reupload'                  # upload your MySTR status page
+    if key == 'status':
+        return 'add_doc' if state == 'red' else 'reupload'   # red: show the salary route instead
+    if key == 'year':
+        return 'reupload' if reason == 'unreadable' else 'add_doc'   # this year's (dated) approval page
+    return 'fix_entry' if state == 'red' else 'we_check'
+
+
+def _str_chip(key, status, reason, capped=False):
+    chip = _chip(key, status, reason, _S + key)
+    chip['student_action'] = _str_action(key, chip['state'], chip['reason'], capped)
+    return chip
+
+
+def _str_checklist(doc, c):
+    """Sprint 4: the officer's rules (``doc_chips._str_rows``) on the student screen: Type, Name, IC No
+    (only when a number was read), Status, Year, each the field name only."""
+    gf = _genuineness_chip(doc)
+    cap = gf is not None and gf['status'] == 'not'
+    chips = [] if gf is None else [_str_chip('type', gf['status'], gf['reason'])]
+    return chips + [_str_chip(_STR_STUDENT_KEY[r], st, why, capped=cap) for r, st, why in _str_rows(c, gf, cap)]
 
 
 def _birth_certificate_checklist(c):
@@ -429,7 +441,6 @@ def _listed(doc):
     pairs = (
         (('results_slip',), 'academic_check', _results_slip_checklist),
         (('offer_letter',), 'pathway_check', _offer_letter_checklist),
-        (('str',), 'str_check', _str_checklist),
         (('birth_certificate',), 'bc_check', _birth_certificate_checklist),
         (('guardianship_letter',), 'guardianship_check', _guardianship_checklist),
     )
@@ -439,6 +450,9 @@ def _listed(doc):
     if dt in _INCOME_TYPES and _truthy(_get(doc, 'income_proof_check')):
         c = _check_obj(doc, 'income_proof_check')
         return _income_proof_checklist(doc, c) if c is not None else []
+    if dt == 'str' and _truthy(_get(doc, 'str_check')):
+        c = _check_obj(doc, 'str_check')
+        return _str_checklist(doc, c) if c is not None else []
     if dt == 'parent_ic' and _truthy(_get(doc, 'income_ic_check')):
         c = _check_obj(doc, 'income_ic_check')
         return _income_ic_checklist(doc, c) if c is not None else []
@@ -461,6 +475,8 @@ def chips_for(payload):
         return _listed(payload)                      # Sprint 2: the Type chip replaces the note
     if _get(payload, 'doc_type') in _INCOME_TYPES and _check_obj(payload, 'income_proof_check') is not None:
         return _listed(payload)                      # Sprint 3: the same for the slip and the EPF
+    if _get(payload, 'doc_type') == 'str' and _check_obj(payload, 'str_check') is not None:
+        return _listed(payload)                      # Sprint 4: the same for the STR
     return _listed(payload) + _genuineness_note(payload)
 
 

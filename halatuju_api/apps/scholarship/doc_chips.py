@@ -110,25 +110,36 @@ def fact_status(s):
     return 'unknown'
 
 
-def _str_currency_status(s):
-    """``strCurrencyFactStatus``: the STR Current chip (the cycle date only)."""
-    if s == 'current':
-        return 'verified'
-    if s in ('stale', 'future'):
-        return 'partial'
-    return 'unknown'
+# Chip Sprint 4 (owner 2026-11-29): the STR's Status and Year chips, both from the engine's ONE ladder
+# word (``str_route._str_currency``, read off the served ``current_status``, never worked out again).
+# Status = was an approval read? Year = is it this year's? 'stale' / 'future' are another year's page
+# and the engine says they do NOT imply an approval, so their Status is grey (not a claim either way).
+_STR_STATUS = {'current': 'verified', 'unconfirmed': 'verified', 'rejected': 'not', 'wrong_type': 'not',
+               'not_approved': 'not', 'unreadable': 'partial'}
+_STR_YEAR = {'current': 'verified', 'unconfirmed': 'partial', 'stale': 'partial', 'future': 'partial',
+             'unreadable': 'partial'}   # never red; not an approval (wrong_type / rejected ...) = grey
 
 
 def _str_status_status(s):
-    """``strStatusFactStatus``: the STR approval Status chip. NB 'unreadable' is AMBER here but GREY
-    on the Current chip above (today's code; the standard doc lists it)."""
-    if s in ('current', 'unconfirmed'):
-        return 'verified'
-    if s in ('rejected', 'wrong_type', 'not_approved'):
-        return 'not'
-    if s == 'unreadable':
-        return 'partial'
-    return 'unknown'
+    return _STR_STATUS.get(_word(s), 'unknown')
+
+
+def _str_currency_status(s):
+    return _STR_YEAR.get(_word(s), 'unknown')
+
+
+def _str_rows(c, gf, cap):
+    """The STR's chip rows, ONE rule for both audiences: [(role, status, reason)], role in name / ic /
+    status / year. The IC No row only when a number was read. A wrong type (``not_str``) caps Name, IC
+    No and Status red; the Year keeps its own colour."""
+    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+    nr = _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))
+    cur = _get(c, 'current_status')
+    rows = [('name', fact_status(ns), ns)]
+    if _trim(_get(c, 'nric')):
+        rows.append(('ic', fact_status(nr), nr))
+    rows += [('status', _str_status_status(cur), cur), ('year', _str_currency_status(cur), cur)]
+    return [(r, 'not', gf['reason']) if cap and r != 'year' else (r, st, why) for r, st, why in rows]
 
 
 def _address_status(s):
@@ -247,20 +258,17 @@ def _offer_letter(doc):
     return chips
 
 
+_STR_OFFICER_KEY = {'name': 'recipient', 'ic': 'ic_no', 'status': 'status', 'year': 'current'}
+
+
 def _str(doc, gf, cap):
+    """Sprint 4: Type (the genuineness chip), Name, IC No, Status, Year (keys recipient / ic_no / status
+    / current; the chip text is the field name only)."""
+    tc = None if gf is None else dict(gf, key='type')
     c = _check_obj(doc, 'str_check')
     if c is None:
-        return [gf] if gf else []
-    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
-    nr = _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))
-    cur = _get(c, 'current_status')
-    chips = [
-        _fc('recipient', cap, gf, fact_status(ns), ns),
-        _fc('ic_no', cap, gf, fact_status(nr), nr),
-        _fc('status', cap, gf, _str_status_status(cur), cur),
-        _fc('current', cap, gf, _str_currency_status(cur), cur),
-    ]
-    return chips + ([gf] if gf else [])
+        return [tc] if tc else []
+    return ([tc] if tc else []) + [_chip(_STR_OFFICER_KEY[r], st, why) for r, st, why in _str_rows(c, gf, cap)]
 
 
 def _slip_today():

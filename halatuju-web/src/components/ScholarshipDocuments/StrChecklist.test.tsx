@@ -1,67 +1,137 @@
 /**
  * @jest-environment jsdom
  *
- * TD-403 (owner ruling 2026-10-26) — the student's STR chips by YEAR. An earlier year's STR reads
- * "needs this year's STR" (`stale`); a LATER year's page (`future` — likely next year's application
- * status) asks for this year's STR in neutral words and is never called stale, approved or a
- * mismatch. `t` echoes its key, so the assertions read against i18n keys.
+ * Chip Sprint 4 (owner 2026-11-29): the STR chips. Name, IC No, Status and Year carry the field name
+ * only (colour and symbol carry the state), on both screens. Status: approved green, a clear "no"
+ * red, unreadable amber, another year's page grey (the engine says it claims no approval). Year:
+ * dated this year green, anything else read amber, never red. A wrong type caps Name, IC No and
+ * Status red; the Year keeps its own colour. `t` echoes its key. All values are invented.
  */
-import { render, screen } from '@testing-library/react'
-import { StrChecklist } from './checklists'
+import { render } from '@testing-library/react'
+import en from '@/messages/en.json'
+import ms from '@/messages/ms.json'
+import ta from '@/messages/ta.json'
+import { StrChecklist, strChips } from './checklists'
 import type { ApplicantDocument, StrCheck } from '@/lib/api'
+import type { AdminApplicantDocument } from '@/lib/admin-api'
+import { factStatus, strFact } from '@/lib/cockpitDocFacts'
+import { STR_REASON_WORDS, drawerChips, reasonWordsFor } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 const t = (key: string) => key
+const lookup = (m: unknown, key: string): unknown =>
+  key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), m)
 
-function strDoc(current_status: StrCheck['current_status'], status = 'Lulus'): ApplicantDocument {
-  const str_check: StrCheck = {
-    name: 'DEVARAJ A/L MUNUSAMY', nric: '700707-14-5671', status, year: '2027', member: 'father',
-    name_status: 'match', nric_status: 'match', current_status, ic_present: true,
+function strDoc(current_status: StrCheck['current_status'], extra: Partial<StrCheck> = {}, auth?: string): ApplicantDocument {
+  const str_check = {
+    name: 'SAMPLE EARNER', nric: '700101010001', status: 'Lulus', year: '2099', member: 'father',
+    name_status: 'match', nric_status: 'match', current_status, ic_present: true, ...extra,
   }
-  return { id: 1, doc_type: 'str', str_check } as unknown as ApplicantDocument
+  return { id: 1, doc_type: 'str', str_check, authenticity: auth ? { status: auth, reason: '' } : null } as unknown as ApplicantDocument
 }
+const student = (d: ApplicantDocument) => strChips(d).map((c) => `${c.key}:${c.state}:${c.student_action}`)
+const officer = (d: ApplicantDocument) => drawerChips(d as unknown as AdminApplicantDocument).map((c) => `${c.key}:${c.state}`)
 
-describe('StrChecklist — the year rows (TD-403)', () => {
-  test('an earlier year asks for this year\'s STR on the Year row, and claims no approval', () => {
-    // 'stale' is any earlier year's page, read status or not (review of 0d32b712).
-    render(<StrChecklist doc={strDoc('stale', '')} t={t} />)
-    expect(screen.getAllByText('scholarship.docs.strCheck.stale')).toHaveLength(1)   // Year row only
-    expect(screen.queryByText('scholarship.docs.strCheck.approved')).toBeNull()
-    expect(screen.queryByText('scholarship.docs.strCheck.future')).toBeNull()
+describe('the STR chips, both screens', () => {
+  test('approved and dated this year: all green', () => {
+    expect(student(strDoc('current'))).toEqual(['recipient:green:none', 'icNo:green:none', 'status:green:none', 'year:green:none'])
+    expect(officer(strDoc('current'))).toEqual(['recipient:green', 'ic_no:green', 'status:green', 'current:green'])
   })
 
-  test('a later year\'s page is neutral: no status chip, never stale or approved', () => {
-    render(<StrChecklist doc={strDoc('future', 'berjaya')} t={t} />)
-    expect(screen.getByText('scholarship.docs.strCheck.future')).toBeTruthy()
-    expect(screen.queryByText('scholarship.docs.strCheck.stale')).toBeNull()
-    expect(screen.queryByText('scholarship.docs.strCheck.approved')).toBeNull()
+  test('approved with no date: Year amber, asks for this year\'s dated page', () => {
+    expect(student(strDoc('unconfirmed')).slice(2)).toEqual(['status:green:none', 'year:amber:add_doc'])
+    expect(officer(strDoc('unconfirmed')).slice(2)).toEqual(['status:green', 'current:amber'])
   })
 
-  test('this year still reads Current', () => {
-    render(<StrChecklist doc={strDoc('current')} t={t} />)
-    expect(screen.getByText('scholarship.docs.strCheck.current')).toBeTruthy()
+  test('another year\'s page: Status grey, Year amber, never red', () => {
+    for (const w of ['stale', 'future'] as const) {
+      expect(student(strDoc(w)).slice(2)).toEqual(['status:grey:none', 'year:amber:add_doc'])
+      expect(officer(strDoc(w)).slice(2)).toEqual(['status:grey', 'current:amber'])
+    }
+  })
+
+  test('not an approval: Status red (show a payslip instead), Year grey', () => {
+    for (const w of ['rejected', 'not_approved', 'wrong_type'] as const) {
+      expect(student(strDoc(w)).slice(2)).toEqual(['status:red:add_doc', 'year:grey:none'])
+      expect(officer(strDoc(w)).slice(2)).toEqual(['status:red', 'current:grey'])
+    }
+  })
+
+  test('unreadable: Status and Year amber on both screens, re-upload', () => {
+    expect(student(strDoc('unreadable')).slice(2)).toEqual(['status:amber:reupload', 'year:amber:reupload'])
+    expect(officer(strDoc('unreadable')).slice(2)).toEqual(['status:amber', 'current:amber'])
+  })
+
+  test('a real MySTR page with no approval gets no Type chip; Name and IC No stay matched', () => {
+    expect(officer(strDoc('wrong_type', {}, 'genuine'))).toEqual(['recipient:green', 'ic_no:green', 'status:red', 'current:grey'])
+    expect(student(strDoc('wrong_type', {}, 'genuine'))[0]).toBe('recipient:green:none')
+  })
+
+  test('a wrong type caps Name, IC No and Status red; the Year keeps its colour', () => {
+    expect(officer(strDoc('current', {}, 'not_str'))).toEqual(['type:red', 'recipient:red', 'ic_no:red', 'status:red', 'current:green'])
+    expect(student(strDoc('current', {}, 'not_str')))
+      .toEqual(['type:red:reupload', 'recipient:red:reupload', 'icNo:red:reupload', 'status:red:reupload', 'year:green:none'])
+  })
+
+  test('no number read: no IC No chip', () => {
+    expect(officer(strDoc('current', { nric: '' })).map((c) => c.split(':')[0])).toEqual(['recipient', 'status', 'current'])
+    expect(student(strDoc('current', { nric: ' ' })).map((c) => c.split(':')[0])).toEqual(['recipient', 'status', 'year'])
+  })
+
+  test('the name and IC words: red asks to fix the entry, a near match we check', () => {
+    expect(student(strDoc('current', { display_name_status: 'mismatch', display_nric_status: 'check_near' })).slice(0, 2))
+      .toEqual(['recipient:red:fix_entry', 'icNo:amber:we_check'])
+    expect(student(strDoc('current', { display_name_status: 'not_read' }))[0]).toBe('recipient:grey:none')
   })
 })
 
-describe('StrChecklist — the display words (TD-742, owner ruling 25 Nov 2026)', () => {
-  function displayDoc(extra: Partial<StrCheck>): ApplicantDocument {
-    const doc = strDoc('current')
-    return { ...doc, str_check: { ...doc.str_check, ...extra } } as ApplicantDocument
-  }
-
-  test('a recipient not read shows grey "Not read", never the green IC match', () => {
-    render(<StrChecklist doc={displayDoc({ display_name_status: 'not_read', display_nric_status: 'match' })} t={t} />)
-    expect(screen.getByText('scholarship.docs.incomeProofCheck.notRead')).toBeTruthy()
-    expect(screen.getAllByText('scholarship.docs.incomeProofCheck.matchesIc')).toHaveLength(1)   // IC No row only
+describe('the student STR checklist', () => {
+  test('field names only, an action line under each amber / red chip, values kept', () => {
+    const { container } = render(<StrChecklist doc={strDoc('not_approved', { status: 'Permohonan Diterima' })} t={t} />)
+    const lines = [...container.querySelectorAll('[data-chip-action]')].map((e) => e.textContent)
+    expect(lines).toEqual(['scholarship.docs.strCheck.action.salary'])
+    expect(container.textContent).toContain('Permohonan Diterima')
+    expect(container.textContent).not.toContain('strCheck.not_approved')
   })
 
-  test('a clean disagreement shows red on the STR itself', () => {
-    render(<StrChecklist doc={displayDoc({ display_name_status: 'mismatch', display_nric_status: 'mismatch' })} t={t} />)
-    expect(screen.getAllByText('scholarship.docs.incomeProofCheck.mismatchIc')).toHaveLength(2)
+  test('a wrong type shows no values and asks for the MySTR page', () => {
+    const { container } = render(<StrChecklist doc={strDoc('current', {}, 'not_str')} t={t} />)
+    expect(container.textContent).not.toContain('SAMPLE EARNER')
+    expect(container.textContent).toContain('scholarship.docs.strCheck.action.uploadStr')
   })
 
-  test('an older payload without display fields reads the decision fields', () => {
-    render(<StrChecklist doc={strDoc('current')} t={t} />)
-    expect(screen.getAllByText('scholarship.docs.incomeProofCheck.matchesIc')).toHaveLength(2)
-    expect(screen.queryByText('scholarship.docs.incomeProofCheck.notRead')).toBeNull()
+  test('every STR action line and field name has words in en, ms and ta', () => {
+    const keys = ['reupload', 'uploadStr', 'salary', 'thisYear'].map((k) => `scholarship.docs.strCheck.action.${k}`)
+      .concat(['type', 'recipient', 'icNo', 'status', 'year'].map((k) => `scholarship.docs.strCheck.${k}`))
+    for (const k of keys) for (const m of [en, ms, ta]) expect(typeof lookup(m, k)).toBe('string')
+  })
+})
+
+describe('the officer STR reason words', () => {
+  test.each(Object.entries(STR_REASON_WORDS))('%s has words in en, ms and ta, no B40', (_k, key) => {
+    for (const m of [en, ms, ta]) expect(String(lookup(m, key) ?? '').length).toBeGreaterThan(0)
+    expect(String(lookup(en, key))).not.toMatch(/B40/)
+  })
+
+  test('a reason line for every amber or red STR chip (under a cap, the Type chip carries it)', () => {
+    // The server serves the engine word as each chip's reason (the web fallback serves none).
+    const words = reasonWordsFor('str')
+    for (const w of ['current', 'unconfirmed', 'stale', 'future', 'rejected', 'not_approved', 'wrong_type', 'unreadable', 'unknown']) {
+      for (const [key, table] of [['status', 'status'], ['current', 'year']] as const) {
+        if (['partial', 'not'].includes(strFact(table, w))) expect([key, w, words[`${key}.${w}`]]).toEqual([key, w, expect.any(String)])
+      }
+    }
+    for (const w of ['mismatch', 'check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']) {
+      for (const key of ['recipient', 'ic_no']) {
+        if (['partial', 'not'].includes(factStatus(w)) && !(key === 'ic_no' && w === 'check_name') && !(key === 'ic_no' && w === 'close')) {
+          expect([key, w, words[`${key}.${w}`]]).toEqual([key, w, expect.any(String)])
+        }
+      }
+    }
+    expect(words['type.not_str']).toBeDefined()
+  })
+
+  test('the officer field names read Name and Year', () => {
+    expect(lookup(en, 'admin.scholarship.docsDrawer.fact.recipient')).toBe('Name')
+    expect(lookup(en, 'admin.scholarship.docsDrawer.fact.current')).toBe('Year')
   })
 })

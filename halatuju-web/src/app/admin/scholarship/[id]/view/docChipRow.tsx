@@ -123,9 +123,29 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   'evidence.unread': `${R}incomeEvidenceUnread`,
 }
 
-/** The reason words for one document: an income document's words win over the shared ones (its
- *  Name, IC No and Date say something different from a bill's). Chip Sprint 3. */
+/** Officer reason words for the STR chips (chip Sprint 4, owner lines). Name and IC No near words are
+ *  the income ones. */
+const near = (key: string, words: string[], line: string) => Object.fromEntries(words.map((w) => [`${key}.${w}`, `${R}${line}`]))
+export const STR_REASON_WORDS: Record<string, string> = {
+  'type.not_str': `${R}strNotStr`,
+  'recipient.mismatch': `${R}strNameMismatch`,
+  ...near('recipient', ['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close'], 'incomeNameNear'),
+  'ic_no.mismatch': `${R}strIcMismatch`,
+  ...near('ic_no', ['check', 'check_near', 'check_one', 'check_both'], 'incomeIcNear'),
+  'status.unreadable': `${R}strStatusUnreadable`,
+  'status.not_approved': `${R}strNotApproved`,
+  'status.wrong_type': `${R}strWrongType`,
+  'status.rejected': `${R}strRejected`,
+  'current.unconfirmed': `${R}strYearUnconfirmed`,
+  'current.stale': `${R}strYearStale`,
+  'current.future': `${R}strYearFuture`,
+  'current.unreadable': `${R}strYearUnreadable`,
+}
+
+/** The reason words for one document: an income document's (or the STR's) words win over the shared
+ *  ones (its Name, IC No and Date say something different from a bill's). Chip Sprints 3 and 4. */
 export function reasonWordsFor(docType: string | undefined): Record<string, string> {
+  if (docType === 'str') return { ...REASON_WORDS, ...STR_REASON_WORDS }
   return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
 }
 
