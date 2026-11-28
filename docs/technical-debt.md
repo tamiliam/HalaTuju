@@ -10912,6 +10912,10 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-29 (chip standard S4 review, r3).** When the genuineness score is suspect, the Type chip is amber but the officer drawer shows no reason line under it. This is true for STR pages and salary slips alike. **Fix:** add a `type.suspect` reason word to REASON_WORDS in `docChipRow.tsx` with en/ms/ta words (ms and ta to Sol), and a jest test. *(W-S)*
 
+### [TD-813] A slip or EPF with no kept text can still corroborate a parent IC - medium
+
+**Raised 2026-11-29 (OCR lane, OCR-15 part A, final review should-fix).** The same-image text guard needs the source's kept OCR text. Kept text exists only from S0b (live 19 Nov), and a kept-text write can be lost. So a salary slip or EPF with no kept text skips that guard. A combined IC + payslip scan in the slip slot, with a crop of it in the card slot, can then corroborate the card it was cropped from (the sizes differ, and the slip is genuine on its wage fields). **Fix:** a slip or EPF with no kept text cannot corroborate, but its number still vetoes a different card number. Built and counted on branch ocr-15-partb (PARENT_IC_RULES 1.2.1 + veto); the owner picks which head lands. *(A-S)*
+
 ### [TD-814] A read undeclared higher result shows a Verified pill while its Academic card is held at Unsure - low - **FIXED (2026-12-01, chip TD-814: owner 1 Dec pick a, the Kind chip is amber `kind_undeclared`, we_check, so the pill reads Check)**
 
 **Raised 2026-11-29 (chip standard S5 review, r3). Owner decision: pill rule.** For an undeclared higher-results upload (no kind declared, a kind detected, no CGPA entered, grades not compared), only the Name chip is green and the rest are grey. `pill_for` ignores grey chips, so the pill reads Verified. The engine caps the Academic card at Unsure (`cap_undeclared`). Display only; no verdict moves. **Fix:** the owner picks the pill rule: (a) a grey Kind on an undeclared upload counts as amber `kind_undeclared` (we_check), or (b) keep the pill rule and log it. Then add pytest and a fixture case. *(A-S)*
