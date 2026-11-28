@@ -21,13 +21,18 @@
  * stalled close hides the dead controls, and a funded close keeps its records (the decision trail,
  * the interview) through the record arms — both halves are asserted at the bottom of this file.
  */
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await screen.findByText('Test Student 07')
+  // The org-reject panel is its own chunk (chip S3 bundle trim): let it arrive before the test looks.
+  await act(async () => { await import('./view/OrgRejectPanel') })
+  return student
+}
 
 /** The panel headings, which are the honest signal for "is this whole card on the page". */
 const DECISION = 'admin.scholarship.decision.title'

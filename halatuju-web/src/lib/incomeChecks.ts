@@ -31,11 +31,9 @@ export type IncomeDoc = {
  *  from the engine; this fallback copy must move with it (the server's tests guard the words). */
 export const INCOME_DOC_CURRENT_MONTHS = 3
 
-const MONTHS: [string, number][] = [
-  ['jan', 1], ['feb', 2], ['mac', 3], ['mar', 3], ['apr', 4], ['apl', 4], ['mei', 5], ['may', 5],
-  ['jun', 6], ['jul', 7], ['ogo', 8], ['aug', 8], ['sep', 9], ['okt', 10], ['oct', 10],
-  ['nov', 11], ['dis', 12], ['dec', 12],
-]
+/** Month names in the engine's search order, and the month each means (`mac`/`mar`, `ogo`/`aug`, ...). */
+const MONTH_NAMES = 'jan feb mac mar apr apl mei may jun jul ogo aug sep okt oct nov dis dec'.split(' ')
+const MONTH_NUMS = [1, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 8, 9, 10, 10, 11, 12, 12]
 
 /** `income_engine.utilities._parse_billing_month`, line for line: [year, month] or null. */
 export function parseBillingMonth(period: unknown): [number, number] | null {
@@ -43,7 +41,7 @@ export function parseBillingMonth(period: unknown): [number, number] | null {
   const t = period.toLowerCase()
   const ym = t.match(/(20\d{2})/)
   let year = ym ? Number(ym[1]) : 0
-  let month = MONTHS.find(([name]) => t.includes(name))?.[1] ?? 0
+  let month = MONTH_NUMS[MONTH_NAMES.findIndex((name) => t.includes(name))] ?? 0
   if (!month) {
     const a = t.match(/\b(\d{1,2})[/\-.](20\d{2})\b/)
     const b = a ? null : t.match(/\b(20\d{2})[/\-.](\d{1,2})\b/)

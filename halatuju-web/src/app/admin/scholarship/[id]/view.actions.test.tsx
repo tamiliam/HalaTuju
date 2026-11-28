@@ -24,7 +24,12 @@ import { AdminScholarshipDetailView } from './view'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await screen.findByText('Test Student 07')
+  // The org-reject panel is its own chunk (chip S3 bundle trim): let it arrive before the test looks.
+  await act(async () => { await import('./view/OrgRejectPanel') })
+  return student
+}
 /** Rate the four facts Pass in the ONE Reviewer Assessment box (the reject panel draws none of its own). */
 const rateAllPass = () => {
   for (const f of ['identity', 'academic', 'pathway', 'income']) {
@@ -455,7 +460,8 @@ describe('nothing on the case page carries to the next case (#75 re-check 4, TD-
     expect(screen.getByText('admin.scholarship.orgReject.confirmTitle')).toBeTruthy()
     await toCase8(view, 'shortlisted')
     expect(screen.queryByText('admin.scholarship.orgReject.confirmTitle')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'admin.scholarship.orgReject.start' }))
+    // The case reload remounts the lazy panel: wait for its chunk again.
+    fireEvent.click(await screen.findByRole('button', { name: 'admin.scholarship.orgReject.start' }))
     expect((screen.getByLabelText('admin.scholarship.orgReject.whyLabel') as HTMLTextAreaElement).value).toBe('')
     expect(view.api.orgRejectApplication).not.toHaveBeenCalled()
   })

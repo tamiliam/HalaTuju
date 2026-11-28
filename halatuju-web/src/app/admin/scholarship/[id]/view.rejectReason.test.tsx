@@ -11,13 +11,18 @@
  *    refused before anything is sent), and the record shows the reason and, when the decliner was
  *    not the assigned reviewer, says so.
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await screen.findByText('Test Student 07')
+  // The org-reject panel is its own chunk (chip S3 bundle trim): let it arrive before the test looks.
+  await act(async () => { await import('./view/OrgRejectPanel') })
+  return student
+}
 /** Access S1: a QC writer, as the server serves her (`can_qc` is the QC door's own key). */
 const QC_WRITER = { can_write: true, can_cancel_decline: true, can_tranche: true, can_qc: true }
 const qcPanel = () => screen.queryByText('admin.scholarship.qcDecision.title')

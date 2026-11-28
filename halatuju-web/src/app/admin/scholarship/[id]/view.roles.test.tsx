@@ -17,14 +17,19 @@
  *    stage gate is `ORG_REJECT_FROM` — one status. A card rendered outside either is not a
  *    cosmetic bug: it is a button that looks live and answers 400 or 403.
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit, ASSIGNED_ADMIN_ID } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await screen.findByText('Test Student 07')
+  // The org-reject panel is its own chunk (chip S3 bundle trim): let it arrive before the test looks.
+  await act(async () => { await import('./view/OrgRejectPanel') })
+  return student
+}
 const qcPanel = () => screen.queryByText('admin.scholarship.qcDecision.title')
 const rejectCard = () => screen.queryByRole('button', { name: 'admin.scholarship.orgReject.start' })
 /** Access S1: the panel reads the served `can_qc` (`views_admin.base.may_qc`, the QC door's own key) and the

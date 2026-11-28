@@ -12,7 +12,7 @@ import { documentFacts, documentPill } from '@/lib/officerCockpit'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { STATE_COLOURS, formatReadTime, type ChipPillWord, type ChipState, type DocChipData } from '@/lib/docChips'
 import { DocChip } from '@/components/DocChip'
-import { INCOME_DOC_TYPES, incomePlainChips } from '@/lib/incomeChecks'
+import { INCOME_DOC_TYPES, incomePlainChips, plain } from '@/lib/incomeChecks'
 
 import type { T } from './shared'
 
@@ -33,12 +33,10 @@ export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
   ]
   // Chip Sprint 2: a bill's amount is a plain value after its chips (none when the type is wrong).
   const amount = typeof d.utility_check?.monthly_bill === 'string' ? d.utility_check.monthly_bill.trim() : ''
-  if ((d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && amount
-    && !out.some((c) => c.key === 'type' && c.state === 'red')) {
-    out.push({ key: 'amount', status: 'unknown', state: 'grey', student_action: 'none', reason: 'read', kind: 'plain', value: amount })
-  }
+  const wrongType = out.some((c) => c.key === 'type' && c.state === 'red')
+  if ((d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && amount && !wrongType) out.push(plain('amount', amount))
   // Chip Sprint 3: an income document's amount / contribution / EPF statement date are plain values.
-  out.push(...incomePlainChips(d, out.some((c) => c.key === 'type' && c.state === 'red')))
+  out.push(...incomePlainChips(d, wrongType))
   const hit = y.find((r) => r[0] === d.doc_type && r[3])
   if (hit) {
     out.push({ key: hit[1], status: 'unknown', state: (typeof hit[4] === 'string' && YEAR_STATE[hit[4]]) || 'grey',
@@ -77,12 +75,15 @@ export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
   if (chips.length === 0) return null
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1.5" data-chip-line>
-      {chips.map((c, i) => (
-        <DocChip key={`${c.key}-${i}`} state={c.state} plain={c.kind === 'plain'}>
-          {chipFieldName(c, t) ? <span className="sr-only">{chipFieldName(c, t)}: </span> : null}
-          {chipText(c, t)}
-        </DocChip>
-      ))}
+      {chips.map((c, i) => {
+        const field = chipFieldName(c, t)
+        return (
+          <DocChip key={`${c.key}-${i}`} state={c.state} plain={c.kind === 'plain'}>
+            {field ? <span className="sr-only">{field}: </span> : null}
+            {chipText(c, t)}
+          </DocChip>
+        )
+      })}
     </p>
   )
 }
