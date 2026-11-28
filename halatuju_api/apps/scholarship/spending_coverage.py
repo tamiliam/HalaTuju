@@ -19,12 +19,24 @@ THE RULE, exactly:
   one date that are in the run.
 - A held row (already stored, or arriving in this run) is judged by an export dated STRICTLY LATER
   than the file the row came from, and only when BOTH hold:
-    * its date is STRICTLY INSIDE that export's range. The first and last days are not judged: a
-      week can end partway through a day and the next export start later that same day.
-    * its wallet appears in that export. A second programme's export can sit in the same folder
-      (the file name rule is brand-neutral), and its range says nothing about wallets it lacks.
+    * its date `d` is in that export's JUDGED WINDOW: `first row date < d <= max(last row date,
+      file date) - 1 day`. The first day is not judged: a week can end partway through a day and
+      the next export start later that same day. The file date itself is not judged (the export
+      may have been cut partway through it). But a tail cut short IS judged: an export dated
+      23 Nov whose rows stop on 15 Nov still vouches for 16-22 Nov. (A file name with no date
+      judges nothing at all, so the "no date: last row date" fallback is never reached.)
+    * the export carries a wallet of the row's ORGANISATION (`wallet_orgs`, from the import's one
+      wallet map), or the row's own wallet. So a newer export that drops one of our students
+      completely still judges that student's rows, while a second programme's export in the same
+      folder (the file name rule is brand-neutral), whose wallets are all another organisation's,
+      judges none of ours.
 - A judged row is MISSING when its `txn_id` is in none of the newer exports. A `txn_id` repeated in
   a file is one id.
+- ⚠ KNOWN LIMITS (docs/decisions.md, TD-799): (1) halves of one date whose rows INTERLEAVE dates,
+  or an EARLY half that arrives on a night before its later half, can still false-alarm on that
+  night, before the other half is in Drive; the real split halves of 22 Nov 2026 were split by
+  date with the later half first, and future exports are single files. (2) Weekly files that
+  touch at a single day are not checked across each other on that day.
 
 Prints ids, dates, wallets and file names only: never a merchant, a name or an amount.
 """
@@ -32,7 +44,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 _FILE_DATE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})')
 
@@ -48,10 +60,11 @@ class Evidence:
 
 @dataclass
 class _Export:
-    lo: date
-    hi: date
+    lo: date              # the first row date: NOT judged
+    hi: date              # the LAST day judged (inclusive): max(last row date, file date) - 1
     ids: set
     wallets: set
+    orgs: set
 
 
 def export_file_date(name) -> date | None:
@@ -64,7 +77,7 @@ def export_file_date(name) -> date | None:
         return None
 
 
-def _exports(sources, evidence) -> dict:
+def _exports(sources, evidence, wallet_orgs) -> dict:
     """`{export date: _Export}`, one per DATE: every same-date file in the run and its siblings."""
     pooled: dict = {}
     files = [(name, rows) for name, rows, _unknown in sources] + list(evidence.siblings)
@@ -80,7 +93,8 @@ def _exports(sources, evidence) -> dict:
                 ids.add(row.txn_id)
             if row.wallet_id:
                 wallets.add(row.wallet_id)
-    return {when: _Export(min(d), max(d), ids, wallets)
+    return {when: _Export(min(d), max(max(d), when) - timedelta(days=1), ids, wallets,
+                          set().union(*(wallet_orgs.get(w, ()) for w in wallets)))
             for when, (d, ids, wallets) in pooled.items() if d}
 
 
@@ -103,15 +117,19 @@ def _held_rows(sources, lo, hi) -> dict:
     return held
 
 
-def check_against_newer_exports(sources, evidence=None) -> tuple[list, list]:
+def check_against_newer_exports(sources, evidence=None, wallet_orgs=None) -> tuple[list, list]:
     """`(missing, not_checked)`. Read-only; see the module docstring.
+
+    `wallet_orgs` is `{wallet: set of organisation ids}` from the import's wallet map (no query
+    here). Without it, only a row's own wallet puts it in an export's scope.
 
     `missing` is `[(txn_id, txn_date, wallet, source file)]`, sorted. `not_checked` is
     `[(export date, [file names])]` for every date in the run that judged nothing because one of
     its files could not be read.
     """
     evidence = evidence or Evidence()
-    exports = _exports(sources, evidence)
+    wallet_orgs = wallet_orgs or {}
+    exports = _exports(sources, evidence, wallet_orgs)
     not_checked = sorted((when, sorted(names)) for when, names in evidence.unchecked.items()
                          if when in exports)
     if not exports:
@@ -124,8 +142,9 @@ def check_against_newer_exports(sources, evidence=None) -> tuple[list, list]:
         if held_from is None:
             continue
         newer = {d: e for d, e in exports.items() if d > held_from}
+        orgs = wallet_orgs.get(wallet, set())
         judges = [e for d, e in newer.items() if d not in evidence.unchecked
-                  and e.lo < when < e.hi and wallet in e.wallets]
+                  and e.lo < when <= e.hi and (wallet in e.wallets or orgs & e.orgs)]
         if not judges or any(txn_id in e.ids for e in newer.values()):
             continue
         missing.append((txn_id, when, wallet, source))

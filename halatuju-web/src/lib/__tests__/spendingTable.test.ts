@@ -186,6 +186,20 @@ describe('sorting the students', () => {
       .toEqual(['None', 'Small', 'Big'])
   })
 
+  test('a row WITHOUT duitnow_received sorts as RM0.00, as it is shown (review round 2)', () => {
+    // An older API sends no field; the table and card show RM0.00, so the sort must agree.
+    const missing = student({ name: 'Missing' }) as Partial<SpendingStudentRow>
+    delete missing.duitnow_received
+    const rows = [student({ name: 'Small', duitnow_received: '9.00' }),
+                  missing as SpendingStudentRow,
+                  student({ name: 'Debt', duitnow_received: '-1.00' }),
+                  student({ name: 'Big', duitnow_received: '100.00' })]
+    expect(sortStudents(rows, 'duitnow', 'desc').map((r) => r.name))
+      .toEqual(['Big', 'Small', 'Missing', 'Debt'])
+    expect(sortStudents(rows, 'duitnow', 'asc').map((r) => r.name))
+      .toEqual(['Debt', 'Missing', 'Small', 'Big'])
+  })
+
   test('a student with no name recorded sorts LAST, both directions', () => {
     const rows = [student({ application_id: 1, name: '' }),
                   student({ application_id: 2, name: 'Aisyah' })]

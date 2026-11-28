@@ -28,7 +28,12 @@ PAGE_ROWS = 5000
 #: A grid bigger than this is refused (a FAILED read), never read in part.
 MAX_ROWS = 100_000
 
-_FIELDS = 'sheets.properties(title,hidden,gridProperties.rowCount)'
+#: The `spreadsheets.get` field mask, in the documented form: "multiple different fields are
+#: comma-separated and subfields are dot-separated ... multiple subfields from the same type can
+#: be listed within parentheses", e.g. `sheets.properties(sheetId,title,sheetType,gridProperties)`
+#: (Google, Sheets API v4, "Use field masks", developers.google.com/workspace/sheets/api/guides/
+#: field-masks). Whole `gridProperties` (rowCount and columnCount), no dot inside the brackets.
+_FIELDS = 'sheets.properties(title,hidden,gridProperties)'
 
 
 def _tab_from_meta(meta):

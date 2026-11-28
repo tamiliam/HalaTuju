@@ -495,8 +495,8 @@ def should_nudge(days, quiet_days) -> bool:
                 and days % quiet_days == 0)
 
 
-def _wallet_map() -> tuple[dict[str, int], dict[str, list]]:
-    """`{wallet digits: application id}` plus any wallet claimed by more than one application.
+def _wallet_map() -> tuple[dict[str, int], dict[str, list], dict[str, set]]:
+    """`{wallet: application id}`, wallets claimed twice, `{wallet: org ids}` (missing-row scope).
 
     ⚠ A SHARED WALLET IS NOT AN ERROR TO GUESS PAST. Two siblings on one parent-held account would
     produce it, and picking either application would file one student's spending against the other.
@@ -505,21 +505,21 @@ def _wallet_map() -> tuple[dict[str, int], dict[str, list]]:
     from .models import ScholarshipApplication
 
     owners: dict[str, list] = {}
-    # Deliberately platform-wide: this is the nightly IMPORT, not an admin surface. A
-    # Vircle export carries every tenant's students, and the fence lives on the SCREENS
-    # that read the result. ⚠ The pragma is the LAST line before the query - the guard
-    # looks 200 characters, so an explanation wedged between the two makes it fail.
+    orgs: dict[str, set] = {}
+    # Platform-wide on purpose: the nightly IMPORT (every tenant), fenced on the SCREENS.
+    # ⚠ The pragma stays the LAST line before the query: the guard looks 200 characters back.
     # org-fence: NONE, by design (the nightly import).
     rows = (ScholarshipApplication.objects
             .exclude(vircle_id='')
-            .values_list('id', 'vircle_id'))
-    for app_id, wallet in rows:
+            .values_list('id', 'vircle_id', 'owning_organisation_id'))
+    for app_id, wallet, org_id in rows:
         key = norm_wallet(wallet)
         if key:
             owners.setdefault(key, []).append(app_id)
+            orgs.setdefault(key, set()).update({org_id} - {None})
     unique = {w: ids[0] for w, ids in owners.items() if len(ids) == 1}
     ambiguous = {w: sorted(ids) for w, ids in owners.items() if len(ids) > 1}
-    return unique, ambiguous
+    return unique, ambiguous, orgs
 
 
 def _students_without_wallet() -> list:
@@ -552,7 +552,7 @@ def ingest(sources, *, apply=False, evidence=None) -> IngestReport:
 
     sources = list(sources)               # read twice: here and by the coverage check
     report = IngestReport()
-    wallets, ambiguous_map = _wallet_map()
+    wallets, ambiguous_map, wallet_orgs = _wallet_map()
     existing = {}
     # Deliberately platform-wide: this is the nightly IMPORT, not an admin surface. A
     # Vircle export carries every tenant's students, and the fence lives on the SCREENS
@@ -642,9 +642,9 @@ def ingest(sources, *, apply=False, evidence=None) -> IngestReport:
         report.files.append((name, len(rows), new_here))
 
     report.students_without_wallet = _students_without_wallet()
-    # Read-only, and BEFORE the write, so report mode and --apply name the same rows.
-    # `evidence` = the same-date siblings a Drive run read for ids only (`spending_coverage`).
-    report.missing_from_newer, report.coverage_unchecked =         spending_coverage.check_against_newer_exports(sources, evidence)
+    # Read-only and BEFORE the write (report and --apply agree); `evidence`: spending_coverage.
+    report.missing_from_newer, report.coverage_unchecked = (
+        spending_coverage.check_against_newer_exports(sources, evidence, wallet_orgs))
 
     if apply and to_create:
         with transaction.atomic():

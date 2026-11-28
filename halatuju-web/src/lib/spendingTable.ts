@@ -248,7 +248,9 @@ export function sortStudents(
     // ⚠ A BALANCE CAN BE NEGATIVE, so it must sort as a signed number. `byNumber` does; any
     // string comparison would file '-40.00' beside '4.00' and look almost right.
     balance: (a, b) => byNumber(a.balance, b.balance),
-    duitnow: (a, b) => byNumber(a.duitnow_received, b.duitnow_received),
+    // The same `?? '0.00'` the table and card show: a row from an older API without the field
+    // sorts as RM0.00, the value a person sees, never as a blank.
+    duitnow: (a, b) => byNumber(a.duitnow_received ?? '0.00', b.duitnow_received ?? '0.00'),
   }
   // ⚠ A student with no name recorded sorts LAST in both directions — same reasoning as the date
   // column above. It is a missing record, not a name that begins with nothing.

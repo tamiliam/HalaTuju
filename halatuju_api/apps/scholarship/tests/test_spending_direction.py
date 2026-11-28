@@ -284,25 +284,50 @@ class TestTheGridSizeLookup(SimpleTestCase):
                                   side_effect=RuntimeError('no identity')):
             self.assertIsNone(spending_sheet.first_visible_tab('id'))
 
+    def test_the_field_mask_is_PINNED_to_the_documented_form(self):
+        """Review round 2: the mask was only ever seen by mocks. It is pinned to the form Google's
+        "Use field masks" guide shows (`sheets.properties(sheetId,title,sheetType,gridProperties)`):
+        direct subfields in one bracket, no dot inside it. The answer still names rowCount."""
+        svc = mock.Mock()
+        svc.spreadsheets.return_value.get.return_value.execute.return_value = {'sheets': [
+            {'properties': {'title': 'Export', 'gridProperties': {'rowCount': 7,
+                                                                  'columnCount': 26}}}]}
+        with mock.patch.object(sheets, 'sheets_enabled', return_value=True), \
+                mock.patch.object(spending_sheet.google_dwd, 'dwd_credentials',
+                                  return_value=object()), \
+                mock.patch('googleapiclient.discovery.build', return_value=svc):
+            self.assertEqual(spending_sheet.first_visible_tab('sheet-id'), ('Export', 7))
+        svc.spreadsheets.return_value.get.assert_called_once_with(
+            spreadsheetId='sheet-id', fields='sheets.properties(title,hidden,gridProperties)')
+
+
+
 
 # ── item 4: a stored row a newer export no longer carries ────────────────────
 
 OLDER = '2026-11-16 Test Bursary_Bursary Usage Report_Table'
 NEWER = '2026-11-23 Test Bursary_Bursary Usage Report_Table'
+WALLET_2 = '8000400178888'    # a second student of OUR organisation
 
 
 class TestMissingFromANewerExport(TestCase):
+    """The judged window of an export is `first row date < d <= max(last row date, file date) - 1`,
+    and its scope is every wallet of an organisation it carries (review round 2)."""
 
     def setUp(self):
         org = make_org(code='dir-miss')
-        make_app(make_cohort(org), org, WALLET)
+        cohort = make_cohort(org)
+        make_app(cohort, org, WALLET)
+        make_app(cohort, org, WALLET_2)
+        other = make_org(code='dir-miss-other')       # another programme, another organisation
+        make_app(make_cohort(other), other, OTHER_WALLET)
 
-    def _src(self, name, ids_and_days):
-        return (name, parse([shop_row(t, NEW, when=f'{d} Nov 2026') for t, d in ids_and_days],
-                            name), [])
+    def _src(self, name, ids_and_days, wallet=WALLET):
+        return (name, parse([shop_row(t, NEW, when=f'{d} Nov 2026', wallet=wallet)
+                             for t, d in ids_and_days], name), [])
 
-    def _store(self, name, ids_and_days):
-        si.ingest([self._src(name, ids_and_days)], apply=True)
+    def _store(self, name, ids_and_days, wallet=WALLET):
+        si.ingest([self._src(name, ids_and_days, wallet)], apply=True)
 
     def _missing(self, *sources, apply=False):
         return si.ingest(list(sources), apply=apply)
@@ -316,17 +341,26 @@ class TestMissingFromANewerExport(TestCase):
         self.assertIn('STORED ROWS MISSING FROM A NEWER EXPORT', text)
         self.assertNotIn('TEST CAFE', text)
 
-    def test_rows_ON_the_boundary_dates_are_NOT_judged_and_one_day_outside_is_not(self):
-        """Review round 1: the range's first and last days are not judged (a week can end partway
-        through a day). Only dates STRICTLY inside are."""
-        self._store(OLDER, [('lo', 10), ('mid', 11), ('hi', 12), ('out', 13)])
-        report = self._missing(self._src(NEWER, [('a', 10), ('b', 12)]))
-        self.assertEqual([m[0] for m in report.missing_from_newer], ['mid'])
+    def test_the_first_day_and_the_file_date_are_NOT_judged_the_day_before_IS(self):
+        """The first row day can be shared with the week before; the file's own date may be cut
+        partway. 22 Nov, the day before the 23 Nov export, IS judged."""
+        self._store(OLDER, [('out', 9), ('lo', 10), ('mid', 11), ('eve', 22), ('day', 23)])
+        report = self._missing(self._src(NEWER, [('a', 10), ('b', 23)]))
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['mid', 'eve'])
 
-    def test_a_newer_export_with_a_SHORTER_range_judges_only_its_own_dates(self):
+    def test_a_newer_export_whose_rows_stop_early_still_judges_up_to_the_day_before_its_date(self):
+        """Round 1 judged only up to the last ROW date (12 Nov here, so only t12). Round 2: the
+        export is dated 23 Nov, so it vouches for every day to 22 Nov and t13 is named too."""
         self._store(OLDER, [('t10', 10), ('t11', 11), ('t12', 12), ('t13', 13)])
-        report = self._missing(self._src(NEWER, [('t11', 11), ('x', 13)]))
-        self.assertEqual([m[0] for m in report.missing_from_newer], ['t12'])
+        report = self._missing(self._src(NEWER, [('t11', 11), ('x', 12)]))
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['t12', 't13'])
+
+    def test_a_newer_export_with_a_CUT_SHORT_tail_names_the_rows_after_it(self):
+        """A 23 Nov export whose rows stop on 11 Nov (Vircle cut its tail): the stored rows of
+        12-15 Nov are named. Under the round-1 rule (strictly inside the ROW range) none was."""
+        self._store(OLDER, [('t12', 12), ('t13', 13), ('t15', 15)])
+        report = self._missing(self._src(NEWER, [('a', 9), ('b', 10), ('c', 11)]))
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['t12', 't13', 't15'])
 
     def test_DUPLICATE_rows_are_one_id_and_never_a_false_alarm(self):
         self._store(OLDER, [('t1', 10), ('t1', 10), ('t2', 11)])
@@ -334,20 +368,26 @@ class TestMissingFromANewerExport(TestCase):
         self.assertEqual(report.missing_from_newer, [])
 
     def test_exports_of_the_SAME_date_never_judge_each_other(self):
-        """A full export split into A and B carries one date and disjoint rows."""
-        report = self._missing(self._src(NEWER + ' A', [('a1', 10), ('a2', 12)]),
-                               self._src(NEWER + ' B', [('b1', 10), ('b2', 12)]))
-        self.assertEqual(report.missing_from_newer, [])
+        """Half A of one export date is stored first, with a3 on 11 Nov: strictly inside half B's
+        window (10 < 11 <= 22 Nov), with B's wallet. B alone must still not name it: only an
+        export dated strictly LATER judges a row. (Without that rule a3 and a2 would be named.)"""
+        self._store(NEWER + ' A', [('a1', 10), ('a3', 11), ('a2', 12)])
+        alone = self._missing(self._src(NEWER + ' B', [('b1', 10), ('b2', 12)]))
+        self.assertEqual(alone.missing_from_newer, [])
+        both = self._missing(self._src(NEWER + ' A', [('a1', 10), ('a3', 11), ('a2', 12)]),
+                             self._src(NEWER + ' B', [('b1', 10), ('b2', 12)]))
+        self.assertEqual(both.missing_from_newer, [])
 
     def test_the_halves_of_one_date_in_ONE_local_run_are_pooled(self):
-        self._store(OLDER, [('t1', 11), ('t2', 12)])
-        report = self._missing(self._src(NEWER + ' A', [('e1', 10), ('t1', 11), ('e2', 13)]),
-                               self._src(NEWER + ' B', [('t2', 12)]))
+        """The real shape: split BY DATE, no shared day (B the early days, A the later ones)."""
+        self._store(OLDER, [('t1', 11), ('t2', 14)])
+        report = self._missing(self._src(NEWER + ' A', [('f0', 13), ('t2', 14), ('f1', 22)]),
+                               self._src(NEWER + ' B', [('e1', 1), ('t1', 11), ('e2', 12)]))
         self.assertEqual(report.missing_from_newer, [])
 
     def test_a_file_name_with_no_date_judges_nothing(self):
-        self._store(OLDER, [('t1', 10)])
-        report = self._missing(self._src('export.xlsx', [('x', 10)]))
+        self._store(OLDER, [('t1', 10), ('t2', 11)])
+        report = self._missing(self._src('export.xlsx', [('x', 9), ('y', 12)]))
         self.assertEqual(report.missing_from_newer, [])
 
     def test_report_mode_names_the_same_rows_and_writes_nothing(self):
@@ -356,23 +396,29 @@ class TestMissingFromANewerExport(TestCase):
         self.assertEqual([m[0] for m in report.missing_from_newer], ['t2'])
         self.assertEqual(BursarySpendTxn.objects.count(), 0)
 
-    # review round 1, 2b: a day shared by two weeks
-
     def test_PROBE_a_shared_boundary_day_is_not_a_false_alarm(self):
         """Week 1 ends partway through 16 Nov; week 2 starts later on 16 Nov."""
         self._store(OLDER, [('w1a', 10), ('w1b', 16)])
         report = self._missing(self._src(NEWER, [('w2a', 16), ('w2b', 20), ('w2c', 23)]))
         self.assertEqual(report.missing_from_newer, [])
 
-    # review round 1, 2c: another programme's export in the same folder
+    # review round 2, finding 2: the scope is the ORGANISATION, not the wallet
 
-    def test_PROBE_an_export_of_OTHER_wallets_judges_none_of_ours(self):
+    def test_a_newer_export_that_DROPS_one_of_our_students_completely_names_their_rows(self):
+        self._store(OLDER, [('t1', 11)])
+        self._store(OLDER, [('d1', 12), ('d2', 14)], wallet=WALLET_2)
+        report = self._missing(self._src(NEWER, [('t1', 11), ('t9', 13)]))    # no WALLET_2 row
+        self.assertEqual(report.missing_from_newer,
+                         [('d1', date(2026, 11, 12), WALLET_2, OLDER),
+                          ('d2', date(2026, 11, 14), WALLET_2, OLDER)])
+
+    def test_PROBE_an_export_of_ANOTHER_ORGANISATIONS_wallets_judges_none_of_ours(self):
         self._store(OLDER, [('t1', 11), ('t2', 12)])
-        other = (NEWER, parse([shop_row(t, NEW, when=f'{d} Nov 2026', wallet=OTHER_WALLET)
-                               for t, d in [('o1', 10), ('o2', 11), ('o3', 13)]], NEWER), [])
+        self._store(OLDER, [('d1', 12)], wallet=WALLET_2)
+        other = self._src(NEWER, [('o1', 10), ('o2', 11), ('o3', 13)], wallet=OTHER_WALLET)
         self.assertEqual(self._missing(other).missing_from_newer, [])
 
-    def test_the_wallet_test_still_names_OUR_missing_row(self):
+    def test_the_scope_still_names_OUR_missing_row_beside_another_orgs_rows(self):
         self._store(OLDER, [('t1', 11), ('t2', 12)])
         mixed = (NEWER, parse([shop_row('o1', NEW, when='10 Nov 2026', wallet=OTHER_WALLET),
                                shop_row('t1', NEW, when='11 Nov 2026'),
@@ -380,30 +426,60 @@ class TestMissingFromANewerExport(TestCase):
                               NEWER), [])
         self.assertEqual([m[0] for m in self._missing(mixed).missing_from_newer], ['t2'])
 
+    def test_the_organisation_scope_costs_no_query_per_student(self):
+        """One wallet map, read once: more students, the same number of queries."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self._store(OLDER, [('t1', 11)])
+
+        def queries():
+            with CaptureQueriesContext(connection) as ctx:
+                self._missing(self._src(NEWER, [('t1', 11), ('t9', 13)]))
+            return len(ctx.captured_queries)
+
+        before = queries()
+        org = make_org(code='dir-miss-more')
+        cohort = make_cohort(org)
+        for n in range(4):
+            make_app(cohort, org, f'80004001{n:05d}')
+        self.assertEqual(queries(), before)
+
 
 def days_ago(days):
     return timezone.now() - timedelta(days=days)
 
 
-class TestSplitHalvesOnDifferentNights(TestCase):
-    """Review round 1, 2a. The nightly run reads only NEW files, so half A of one export date can
-    arrive on night 1 and half B on night 2. Judged alone, B named the rows of A as missing."""
+#: The real 2026-11-22 export, as dates only: half B 1-23 Jul, half A 24 Jul-22 Nov (split BY DATE,
+#: no shared day), and part C, 9 person transfers spread across both ranges. All rows MADE UP.
+FULL = '2026-11-22 full {} BrightPath Bursary_Bursary Usage Report_Table'
+WEEK_JUL = '2026-07-20 Test Bursary_Bursary Usage Report_Table'
+WEEK_NOV = '2026-11-16 Test Bursary_Bursary Usage Report_Table'
+HALF_A = [('a1', '24 Jul'), ('a2', '15 Sep'), ('a3', '12 Nov'), ('n1', '10 Nov'), ('a4', '22 Nov')]
+HALF_B = [('b1', '1 Jul'), ('b2', '10 Jul'), ('j1', '15 Jul'), ('b3', '23 Jul')]
+BY_ACCOUNT, CUSTOMER_QR = 'P2P_DUITNOW_BY_ACCOUNT', 'DYNAMIC_CUSTOMER_QR_CODE_DUITNOW_P2P'
+PART_C = [('c1', '3 Jul', BY_ACCOUNT), ('c2', '18 Jul', CUSTOMER_QR),
+          ('c3', '2 Aug', BY_ACCOUNT), ('c4', '30 Aug', CUSTOMER_QR),
+          ('c5', '14 Sep', BY_ACCOUNT), ('c6', '5 Oct', CUSTOMER_QR),
+          ('c7', '20 Oct', BY_ACCOUNT), ('c8', '9 Nov', CUSTOMER_QR), ('c9', '21 Nov', BY_ACCOUNT)]
 
-    A, B = NEWER + ' A', NEWER + ' B'
+
+def export_rows(items):
+    """Value rows: `(id, 'd Mon')` is a shop payment, `(id, 'd Mon', type)` a person transfer."""
+    return [person_row(item[0], NEW, item[2], when=f'{item[1]} 2026') if len(item) == 3
+            else shop_row(item[0], NEW, when=f'{item[1]} 2026') for item in items]
+
+
+class _DriveNights(TestCase):
+    """Helpers: store files as earlier nights did, then run one night against a fake Drive."""
 
     def setUp(self):
         org = make_org(code='dir-split')
         make_app(make_cohort(org), org, WALLET)
-        self.sheets = {'id-a': self._sheet([('e1', 10), ('t1', 11), ('e2', 13)]),
-                       'id-b': self._sheet([('f1', 10), ('t2', 12), ('f2', 13)])}
-        self._store(OLDER, [('t1', 11), ('t2', 12)])
-        self._store(self.A, [('e1', 10), ('t1', 11), ('e2', 13)])          # night 1: half A
+        self.sheets = {}
 
-    def _sheet(self, ids_and_days):
-        return [HEADER_C] + [shop_row(t, NEW, when=f'{d} Nov 2026') for t, d in ids_and_days]
-
-    def _store(self, name, ids_and_days):
-        si.ingest([(name, parse(self._sheet(ids_and_days)[1:], name), [])], apply=True)
+    def _store(self, name, items):
+        si.ingest([(name, parse(export_rows(items), name), [])], apply=True)
 
     def _drive(self, listing, evidence):
         reader = mock.Mock(side_effect=lambda fid: self.sheets[fid])
@@ -413,8 +489,7 @@ class TestSplitHalvesOnDifferentNights(TestCase):
             sources, unreadable, failed = si.drive_sources('any', evidence=evidence)
         return sources, unreadable, failed, reader
 
-    def _night(self, *, use_evidence=True, a_new=False):
-        listing = [('id-a', self.A, days_ago(0 if a_new else 3)), ('id-b', self.B, days_ago(0))]
+    def _night(self, listing, *, use_evidence=True):
         evidence = spending_coverage.Evidence() if use_evidence else None
         sources, unreadable, failed, _reader = self._drive(listing, evidence)
         report = si.ingest(sources, evidence=evidence)
@@ -422,38 +497,124 @@ class TestSplitHalvesOnDifferentNights(TestCase):
         report.unreadable_files.extend(unreadable)
         return sources, report
 
-    def test_PROBE_night_2_reads_half_A_for_ids_and_names_nothing(self):
-        sources, report = self._night()
-        self.assertEqual([name for name, _r, _u in sources], [self.B], 'A is NOT ingested again')
-        self.assertEqual(report.missing_from_newer, [])
-        self.assertEqual(report.coverage_unchecked, [])
-        self.assertEqual(report.rows_stored, 2, 'f1 and f2 are new; t2 is already stored')
 
-    def test_without_the_sibling_the_same_night_WOULD_name_t1(self):
-        """Proves the probe above is a real test: the sibling read is what clears t1."""
-        _sources, report = self._night(use_evidence=False)
-        self.assertEqual([m[0] for m in report.missing_from_newer], ['t1'])
+class TestSplitHalvesOnDifferentNights(_DriveNights):
+    """Review rounds 1 and 2. The nightly run reads only NEW files, so the halves of one export date
+    can arrive on different nights. Fixtures have the REAL shape: split by date, no shared day.
+    Rows b2 and j1 (July) and n1 and a3 (November) were also stored from older weekly files."""
+
+    A, B = FULL.format('A'), FULL.format('B')
+
+    def setUp(self):
+        super().setUp()
+        self.sheets = {'id-a': [HEADER_C] + export_rows(HALF_A),
+                       'id-b': [HEADER_C] + export_rows(HALF_B)}
+        self._store(WEEK_JUL, [('b2', '10 Jul'), ('j1', '15 Jul')])
+        self._store(WEEK_NOV, [('n1', '10 Nov'), ('a3', '12 Nov')])
+
+    def test_PROBE_night_1_only_half_A_in_Drive_names_nothing(self):
+        """A (24 Jul-22 Nov) judges only 25 Jul-21 Nov: B's July rows are outside it."""
+        sources, report = self._night([('id-a', self.A, days_ago(0))])
+        self.assertEqual([name for name, _r, _u in sources], [self.A])
+        self.assertEqual((report.missing_from_newer, report.coverage_unchecked), ([], []))
+
+    def test_PROBE_night_2_reads_half_A_for_ids_and_names_nothing(self):
+        self._store(self.A, HALF_A)                                            # night 1
+        listing = [('id-a', self.A, days_ago(3)), ('id-b', self.B, days_ago(0))]
+        sources, report = self._night(listing)
+        self.assertEqual([name for name, _r, _u in sources], [self.B], 'A is NOT ingested again')
+        self.assertEqual((report.missing_from_newer, report.coverage_unchecked), ([], []))
+        self.assertEqual(report.rows_stored, 2, 'b1 and b3 are new; b2 and j1 already stored')
+
+    def test_LIMIT_without_the_sibling_or_with_the_EARLY_half_first_As_dates_are_named(self):
+        """Proves the sibling read is what clears n1 and a3. It is also the documented limit
+        (docs/decisions.md): B alone, dated 22 Nov, judges to 21 Nov, so if the EARLY half
+        arrived on a night before the later half, that night would name A's rows."""
+        self._store(self.A, HALF_A)
+        listing = [('id-a', self.A, days_ago(3)), ('id-b', self.B, days_ago(0))]
+        _sources, report = self._night(listing, use_evidence=False)
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['n1', 'a3'])
+        _sources, report = self._night([('id-b', self.B, days_ago(0))])
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['n1', 'a3'])
 
     def test_a_sibling_that_cannot_be_read_marks_its_date_NOT_CHECKED(self):
+        self._store(self.A, HALF_A)
         self.sheets['id-a'] = None
-        _sources, report = self._night()
+        listing = [('id-a', self.A, days_ago(3)), ('id-b', self.B, days_ago(0))]
+        _sources, report = self._night(listing)
         self.assertEqual(report.missing_from_newer, [], 'never judged on half an export')
-        self.assertEqual(report.coverage_unchecked, [(date(2026, 11, 23), [self.A])])
+        self.assertEqual(report.coverage_unchecked, [(date(2026, 11, 22), [self.A])])
         self.assertTrue(report.needs_attention)
         self.assertIn('NOT CHECKED FOR MISSING ROWS', '\n'.join(report.lines()))
 
     def test_a_half_whose_OWN_read_failed_in_this_run_marks_its_date_NOT_CHECKED(self):
-        self.sheets['id-b'] = None
-        sources, report = self._night(a_new=True)
-        self.assertEqual([name for name, _r, _u in sources], [self.A])
-        self.assertEqual(report.missing_from_newer, [], 'without B, t2 would be named')
-        self.assertEqual(report.coverage_unchecked, [(date(2026, 11, 23), [self.B])])
-        self.assertEqual(report.failed_reads, [self.B])
+        self.sheets['id-a'] = None
+        listing = [('id-a', self.A, days_ago(0)), ('id-b', self.B, days_ago(0))]
+        sources, report = self._night(listing)
+        self.assertEqual([name for name, _r, _u in sources], [self.B])
+        self.assertEqual(report.missing_from_newer, [], 'without A, n1 and a3 would be named')
+        self.assertEqual(report.coverage_unchecked, [(date(2026, 11, 22), [self.A])])
+        self.assertEqual(report.failed_reads, [self.A])
 
     def test_a_file_of_ANOTHER_date_is_never_read_for_ids(self):
         self.sheets['id-old'] = None        # it would show as "not checked" if it were read
-        listing = [('id-old', OLDER, days_ago(3)), ('id-b', self.B, days_ago(0))]
+        listing = [('id-old', WEEK_NOV, days_ago(3)), ('id-b', self.B, days_ago(0))]
         evidence = spending_coverage.Evidence()
         _s, _u, _f, reader = self._drive(listing, evidence)
         self.assertEqual([c.args[0] for c in reader.call_args_list], ['id-b'])
         self.assertEqual((evidence.siblings, evidence.unchecked), ([], {}))
+
+
+class TestPartCOfTheSameExportDate(_DriveNights):
+    """The lead's real "part C" shape: a THIRD file of the 22 Nov date holding only 9 person
+    transfers (5 by account, 4 by customer QR), spread across A's and B's ranges. Two of them
+    (c2, c8) and one row each of A and B (b2, a3) were also stored from older weekly files, so
+    the 22 Nov export really judges something: each is cleared only by the POOLED date."""
+
+    A, B, C = FULL.format('A'), FULL.format('B'), FULL.format('C')
+
+    def setUp(self):
+        super().setUp()
+        self.sheets = {'id-a': [HEADER_C] + export_rows(HALF_A),
+                       'id-b': [HEADER_C] + export_rows(HALF_B),
+                       'id-c': [HEADER_C] + export_rows(PART_C)}
+        self._store(WEEK_JUL, [('b2', '10 Jul'), PART_C[1]])
+        self._store(WEEK_NOV, [('a3', '12 Nov'), PART_C[7]])
+
+    def _listing(self, new):
+        return [(f'id-{x.lower()}', FULL.format(x), days_ago(0 if x in new else 3)) for x in 'ABC']
+
+    def test_the_fixture_is_the_real_part_C_shape(self):
+        types = [item[2] for item in PART_C]
+        self.assertEqual((len(PART_C), types.count(BY_ACCOUNT), types.count(CUSTOMER_QR)),
+                         (9, 5, 4))
+
+    def test_C_on_its_OWN_night_with_A_and_B_read_as_siblings_names_nothing(self):
+        """(a) C raises no alert against the rows stored from A or B."""
+        self._store(self.A, HALF_A)
+        self._store(self.B, HALF_B)
+        sources, report = self._night(self._listing(new='C'))
+        self.assertEqual([name for name, _r, _u in sources], [self.C])
+        self.assertEqual((report.missing_from_newer, report.coverage_unchecked), ([], []))
+        self.assertEqual(report.rows_stored, 7, 'c2 and c8 were already stored')
+
+    def test_A_and_B_on_a_night_AFTER_C_name_none_of_Cs_rows(self):
+        """(b) A and B raise no alert against C's 9 rows (C read as a sibling)."""
+        self._store(self.C, PART_C)
+        sources, report = self._night(self._listing(new='AB'))
+        self.assertEqual(sorted(name for name, _r, _u in sources), [self.A, self.B])
+        self.assertEqual((report.missing_from_newer, report.coverage_unchecked), ([], []))
+
+    def test_all_THREE_in_one_run_name_nothing_either_way(self):
+        sources, report = self._night(self._listing(new='ABC'))
+        self.assertEqual(len(sources), 3)
+        self.assertEqual((report.missing_from_newer, report.coverage_unchecked), ([], []))
+        local = si.ingest([(n, parse(export_rows(items), n), []) for n, items in
+                           ((self.A, HALF_A), (self.B, HALF_B), (self.C, PART_C))])
+        self.assertEqual(local.missing_from_newer, [], 'the local --dir path pools them too')
+
+    def test_PROBE_without_C_the_weekly_copies_of_c2_and_c8_WOULD_be_named(self):
+        """Proves the tests above have teeth: C's ids are what clear c2 and c8."""
+        report = si.ingest([(n, parse(export_rows(items), n), []) for n, items in
+                            ((self.A, HALF_A), (self.B, HALF_B))])
+        self.assertEqual([m[0] for m in report.missing_from_newer], ['c2', 'c8'])
