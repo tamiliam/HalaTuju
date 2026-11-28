@@ -150,11 +150,13 @@ class LeavingStateTests(SimpleTestCase):
                     self.assertEqual(student(lv(**{status_key: word}))[skey][0], state)
 
     def test_behaviour_keeps_todays_colours(self):
+        # 'unknown' on a blank rating: nothing read, grey (a READ rating no rule classifies is amber since
+        # review r2: test_doc_chips_academic_r2).
         for word, state in {'good': 'green', 'concern': 'amber', 'bad': 'red', 'unknown': 'grey',
                             '': 'grey'}.items():
             with self.subTest(word):
-                self.assertEqual(officer(lv(kelakuan_status=word))['behaviour'], state)
-                self.assertEqual(student(lv(kelakuan_status=word))['behaviour'][0], state)
+                self.assertEqual(officer(lv(kelakuan='', kelakuan_status=word))['behaviour'], state)
+                self.assertEqual(student(lv(kelakuan='', kelakuan_status=word))['behaviour'][0], state)
 
     def test_all_match_order_and_no_type_chip(self):
         self.assertEqual([c['key'] for c in O.chips_for(lv())], ['school', 'name', 'ic_no', 'behaviour'])

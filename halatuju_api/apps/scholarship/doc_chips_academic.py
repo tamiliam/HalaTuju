@@ -22,6 +22,11 @@ pill).
 
 A row is (role, status, reason, capped). The role is the chip key on both screens, except IC No: officer
 ``ic_no``, student ``icNo`` (the keys the other families use).
+
+NOT READ (``read_check``): no check object, or a read our AI service deferred (review r2: the served
+``vision_fields`` holds ``student_verdict`` 'review_manually' and no read fields, as
+``read_errors.deferred_by_us``). Both screens then keep today's not-read path: no officer chips, and the
+student's old path (``doc_chips_student.chips_for``), never an amber "upload again".
 """
 from .doc_chips import _check_obj, _chip, _genuineness_chip, _get, _trim, _truthy, _word
 
@@ -30,10 +35,11 @@ from .doc_chips import _check_obj, _chip, _genuineness_chip, _get, _trim, _truth
 # Review r1: the slip's Subjects / Results 'pending' AFTER a read is amber (``_slip_status``).
 _SLIP = {'match': 'verified', 'partial': 'partial', 'uncertain': 'partial', 'unreadable': 'partial',
          'mismatch': 'not'}
-_KIND = {'match': 'verified', 'different': 'not', 'spm': 'not'}        # '' (cannot tell): grey
+# '': grey, except "cannot tell" after a read (``_kind_row``, review r2).
+_KIND = {'match': 'verified', 'different': 'not', 'spm': 'not'}
 _CGPA = {'match': 'verified', 'mismatch': 'not', 'unreadable': 'partial'}
 # 'pending' is only made AFTER a read (``student_higher_check``: an unrecognised / uncertain / unchecked
-# STPM row), so it is amber (please check), never grey. not_compared: grey.
+# STPM row, or no result row read at all, ``_grades_row``), so it is amber, never grey. not_compared: grey.
 _GRADES = {'match': 'verified', 'mismatch': 'not', 'pending': 'partial'}
 
 # A red Type (a not_* genuineness word) caps these red: every chip read off the wrong document (review r1:
@@ -49,8 +55,16 @@ def _status(table, s):
     return table.get(_word(s), 'unknown')
 
 
+# Review r2: the genuineness word 'final_owed' (``higher_results.final_owed``: not the final result, the
+# engine's Academic card is not clean) is an amber Type on these types only. ``doc_chips._genuineness_chip``
+# is unchanged (grey) for every other type.
+_FINAL_OWED_AMBER = ('results_slip', 'higher_results')
+
+
 def _genuineness(doc):
     gf = _genuineness_chip(doc)
+    if gf is not None and gf['key'] == 'finalOwed' and _get(doc, 'doc_type') in _FINAL_OWED_AMBER:
+        gf = _chip('finalOwed', 'partial', 'final_owed')
     return gf, gf is not None and gf['status'] == 'not'
 
 
@@ -104,15 +118,42 @@ def _cgpa_row(c):
     return _status(_CGPA, s), s
 
 
+def _kind_row(c):
+    """Kind: match green, different / spm red. The engine's '' has three meanings
+    (``higher_results.student_higher_check``): no kind held (nothing to compare) and an undeclared
+    upload (``kind_detected`` set) are grey; READ (``readable`` True), a kind held and NO kind detected is
+    "cannot tell" (the Academic card needs 'match' to be clean): amber, reason 'kind_unknown' (review r2)."""
+    k = _get(c, 'kind_status')
+    if (_word(k) == '' and _get(c, 'readable') is True and _truthy(_get(c, 'kind_held'))
+            and not _truthy(_get(c, 'kind_detected'))):
+        return 'partial', 'kind_unknown'
+    return _status(_KIND, k), k
+
+
+def _items(v):
+    """A served list with at least one entry; a missing or non-list value counts as empty."""
+    return isinstance(v, list) and len(v) > 0
+
+
+def _grades_row(c):
+    """Results: match green, mismatch red, not_compared grey, pending amber. 'pending' with NO
+    unrecognised, uncertain or unchecked row means no result row was read at all (the engine gives
+    'match' on any read results with none of those): amber, reason 'unreadable' (review r2, a clearer
+    copy); with any of those rows the reason stays 'pending' (a person looks)."""
+    g = _get(c, 'grades_status')
+    if _word(g) == 'pending' and not any(_items(_get(c, k)) for k in ('unrecognised', 'uncertain', 'unchecked')):
+        return 'partial', 'unreadable'
+    return _status(_GRADES, g), g
+
+
 def higher_rows(doc, c):
     """The higher results: Type, Name, Kind, CGPA, then Results only when ``grades_status`` is set.
     A red Type caps Name, Kind, CGPA and Results red (new in Sprint 5: there was no cap before)."""
     gf, cap = _genuineness(doc)
-    nm, kind = _get(c, 'name'), _get(c, 'kind_status')
-    rows = [('name', _status(_SLIP, nm), nm), ('kind', _status(_KIND, kind), kind), ('cgpa', *_cgpa_row(c))]
-    grades = _get(c, 'grades_status')
-    if _truthy(grades):
-        rows.append(('results', _status(_GRADES, grades), grades))
+    nm = _get(c, 'name')
+    rows = [('name', _status(_SLIP, nm), nm), ('kind', *_kind_row(c)), ('cgpa', *_cgpa_row(c))]
+    if _truthy(_get(c, 'grades_status')):
+        rows.append(('results', *_grades_row(c)))
     head = [] if gf is None else [('type', gf['status'], gf['reason'], False)]
     return head + _cap(rows, gf, cap, HIGHER_CAPPED)
 
@@ -151,6 +192,16 @@ def _id_row(role, c, status_key, value_key):
     return role, _status(_ID, s), s
 
 
+def _behaviour_row(c):
+    """Behaviour: good green, concern amber, bad red (owner rule 2026-07-15). The engine's 'unknown' with a
+    rating READ (``_value_read``) is a rating no rule could classify: amber, reason 'unclassified' (review
+    r2); 'unknown' on a blank rating (nothing read) and any unlisted word stay grey."""
+    k = _get(c, 'kelakuan_status')
+    if _word(k) == 'unknown' and _value_read(_get(c, 'kelakuan')):
+        return 'behaviour', 'partial', 'unclassified'
+    return 'behaviour', _status(_BEHAVIOUR, k), k
+
+
 def semester_rows(doc, c):
     """The semester result: Name, IC No (no Type chip: the semester result has no genuineness check).
     The CGPA is a plain value (``_plain_rows``), never coloured."""
@@ -163,9 +214,8 @@ def leaving_rows(doc, c):
     ``SCHOOL_LEAVING_TYPE_CHIP``), School, Name, IC No, Behaviour. A red Type caps all four."""
     gf, cap = _genuineness(doc)
     cap = cap and SCHOOL_LEAVING_TYPE_CHIP
-    k = _get(c, 'kelakuan_status')
     rows = [_id_row('school', c, 'school_status', 'school'), _id_row('name', c, 'name_status', 'name'),
-            _id_row('ic', c, 'nric_status', 'nric'), ('behaviour', _status(_BEHAVIOUR, k), k)]
+            _id_row('ic', c, 'nric_status', 'nric'), _behaviour_row(c)]
     head = [('type', 'not', gf['reason'], False)] if cap else []
     return head + _cap(rows, gf, cap, LEAVING_CAPPED)
 
@@ -183,18 +233,32 @@ _OFFICER_KEY = {'ic': 'ic_no'}
 _STUDENT_KEY = {'ic': 'icNo'}
 
 
+def _deferred(doc):
+    """A read our AI service deferred: ``vision_fields.student_verdict`` 'review_manually' and no read
+    fields (missing, null, or an empty object or list), as ``read_errors.deferred_by_us``. The engines
+    still serve a check for it (all 'no_ref' / 'pending', blank values), but nothing was read."""
+    vf = _get(doc, 'vision_fields')
+    return _get(vf, 'student_verdict') == 'review_manually' and not _get(vf, 'fields')
+
+
+def read_check(doc):
+    """The served check of an academic document, or None when it is NOT READ: no check object, or a
+    deferred read (``_deferred``, review r2). None keeps today's not-read path on both screens."""
+    c = _check_obj(doc, _SOURCES[_get(doc, 'doc_type')][0])
+    return None if c is None or _deferred(doc) else c
+
+
 def _doc_rows(doc):
-    """(check, rows) for an academic document, or (None, []) when its check has not run."""
-    field, fn = _SOURCES[_get(doc, 'doc_type')]
-    c = _check_obj(doc, field)
-    return (None, []) if c is None else (c, fn(doc, c))
+    """(check, rows) for an academic document, or (None, []) when it is not read (``read_check``)."""
+    c = read_check(doc)
+    return (None, []) if c is None else (c, _SOURCES[_get(doc, 'doc_type')][1](doc, c))
 
 
 # ── the officer (``doc_chips.fact_chips`` calls these) ──────────────────────────────────────
 
 def officer_chips(doc):
     """The officer's chips; the reason is the engine word (or the cap / 'higher_kind' / 'unknown_label' /
-    'unreadable'), then the plain values."""
+    'unreadable' / 'kind_unknown' / 'final_owed' / 'unclassified'), then the plain values."""
     c, rows = _doc_rows(doc)
     chips = [_chip(_OFFICER_KEY.get(role, role), st, why) for role, st, why, _capped in rows]
     return chips + [_chip(role, 'unknown', 'read', kind='plain', value=v) for role, v in _plain_rows(doc, c)]
@@ -212,9 +276,11 @@ def student_action(role, state, reason, capped):
     """Sprint 5 (owner brief 2026-11-29): what the student does about an amber / red academic chip."""
     if state not in ('amber', 'red'):
         return 'none'
+    if role == 'type' and reason == 'final_owed':
+        return 'add_doc'                       # review r2: upload the final transcript or slip
     if role == 'type' or capped:
         return 'reupload'                      # upload the right, whole document
-    if reason in ('unknown_label', 'pending'):
+    if reason in ('unknown_label', 'pending', 'kind_unknown', 'unclassified'):
         return 'we_check'                      # read, but a person must look (not a clearer copy)
     if role == 'behaviour':
         return 'we_check'                      # the school's rating: the student cannot change it

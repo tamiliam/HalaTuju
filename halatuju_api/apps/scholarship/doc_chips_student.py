@@ -28,9 +28,10 @@ A chip is the officer dict plus ``label``:
   status          verified / partial / not / unknown (the officer words, from the colour)
   state           green / amber / red / grey (today's student colour)
   student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2), the salary slip /
-                  EPF (Sprint 3), the STR (Sprint 4) and the results slip / higher results
-                  (Sprint 5, ``doc_chips_academic``): every amber or red chip there carries what
-                  the student does next (reupload / fix_entry / add_doc / we_check)
+                  EPF (Sprint 3), the STR (Sprint 4) and the results slip / higher results /
+                  semester result / school-leaving certificate (Sprint 5, ``doc_chips_academic``):
+                  every amber or red chip there carries what the student does next (reupload /
+                  fix_entry / add_doc / we_check)
   reason          the engine word the badge was drawn from
   kind            fact (a status badge) | plain (a grey "from the document" tag) | note (the amber
                   genuineness note)
@@ -443,11 +444,11 @@ def chips_for(payload):
         return _listed(payload)                      # Sprint 3: the same for the slip and the EPF
     if _get(payload, 'doc_type') == 'str' and _check_obj(payload, 'str_check') is not None:
         return _listed(payload)                      # Sprint 4: the same for the STR
-    dt = _get(payload, 'doc_type')
-    if dt in _ACADEMIC and _check_obj(payload, _ACADEMIC[dt]) is not None:
+    if _get(payload, 'doc_type') in _ACADEMIC:
         from . import doc_chips_academic             # Sprint 5: the four academic types, once read
-        chips = doc_chips_academic.student_chips(payload)
-        return chips + _academic_note(payload, chips)
+        if doc_chips_academic.read_check(payload) is not None:     # review r2: a deferred read is not read
+            chips = doc_chips_academic.student_chips(payload)
+            return chips + _academic_note(payload, chips)
     return _listed(payload) + _genuineness_note(payload)
 
 

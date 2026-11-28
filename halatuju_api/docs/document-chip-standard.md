@@ -108,7 +108,7 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 
 | Chip | Today (officer / student) | Target |
 |---|---|---|
-| `type` | officer `genuine` / `wrongType` chip; student amber note | the genuineness chip (key `type`): hidden on genuine / likely_genuine, amber on suspect, red on `not_*`, grey on final_owed. Shown first. |
+| `type` | officer `genuine` / `wrongType` chip; student amber note | the genuineness chip (key `type`): hidden on genuine / likely_genuine, amber on suspect, red on `not_*`, amber on final_owed (reason `final_owed`, student add_doc; review r2, was grey). Shown first. |
 | `name`, `subjects`, `results` | pending amber (officer); student unreadable grey, not_compared row dropped, not_spm no badge | match green; partial / uncertain / unreadable amber; mismatch red; not_compared / not_spm grey; pending: Subjects / Results amber (reason `pending`) when `slip_count` is a number above 0 (a short read or an entered subject with no readable grade, "check by eye"), else grey; Name pending always grey (review r1) |
 | cap | name / subjects / results red | the same (`SLIP_CAPPED`); the student's exam tag is dropped under the cap |
 | higher kind on the SPM slot | `name` + red `type` | ONE red `type` (reason `higher_kind`) + `name`; no second genuineness chip; Name capped only by a `not_*` word |
@@ -120,16 +120,16 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 |---|---|---|
 | `type` | genuineness chip, no cap; student: note only | the genuineness chip as for the slip; a red Type caps Name, Kind, CGPA, Results (`HIGHER_CAPPED`; Kind added in review r1) |
 | `name` | as engine word | as for the slip |
-| `kind` (was `type`) | red on any word but match | match green; different / spm red; anything else grey |
+| `kind` (was `type`) | red on any word but match | match green; different / spm red; blank after a read with a kind held and none detected amber `kind_unknown` (cannot tell; review r2); anything else grey |
 | `cgpa` | | match green; mismatch red; unreadable amber; pending: grey when not read (`readable` None) or nothing entered (`cgpa_entered` None), amber `unknown_label` when read with a figure on the page and one entered |
-| `results` | only when `grades_status` set | the same; match green, mismatch red, not_compared grey; pending amber (it is only made after a read; review r1) |
+| `results` | only when `grades_status` set | the same; match green, mismatch red, not_compared grey; pending amber (it is only made after a read; review r1): we_check when a row is named in `unrecognised` / `uncertain` / `unchecked`, else reason `unreadable` (no result row was read; review r2) |
 | student | genuineness note only | the same chips, label `scholarship.docs.slipCheck.<key>` |
 
-**Student actions** (green / grey / plain: `none`): Type and any capped chip reupload; Name red fix_entry, partial we_check, unreadable reupload; Subjects / Results red fix_entry, uncertain we_check, unreadable reupload; Kind different fix_entry, spm reupload; CGPA mismatch fix_entry, unreadable reupload, `unknown_label` we_check (review r1, was reupload); any `pending` amber (Subjects / Results / higher Results) we_check. Officer amber / red chips carry the engine word (or the cap word, `higher_kind`, `unknown_label`) as the reason.
+**Student actions** (green / grey / plain: `none`): Type and any capped chip reupload, except a `final_owed` Type add_doc (review r2); Name red fix_entry, partial we_check, unreadable reupload; Subjects / Results red fix_entry, uncertain we_check, unreadable reupload; Kind different fix_entry, spm reupload, `kind_unknown` we_check (review r2); CGPA mismatch fix_entry, unreadable reupload, `unknown_label` we_check (review r1, was reupload); any `pending` amber (Subjects / Results / higher Results) we_check, except higher Results with no row read (reason `unreadable`) reupload (review r2). Officer amber / red chips carry the engine word (or the cap word, `higher_kind`, `unknown_label`, `kind_unknown`, `final_owed`, `unreadable`) as the reason.
 
 **Genuineness note (open owner question; built on the brief's pick).** On a read results slip or higher results the plain note (`genuineness.note`) is dropped when a Type chip really shows (review r1: a likely-genuine document has no Type chip, so it keeps today's note, as before Sprint 5); the special notes stay (sample copy, ask for the final, not a results paper). Switch: `doc_chips_student.ACADEMIC_NOTE_SPECIAL_ONLY` (False brings every note back). With no check yet the old path is kept.
 
-**Owed to Phase C (web):** the officer fallback (`drawerChips`) and the student `DocChecks` follow the fixture (61 jest cases fail until then); i18n keys `scholarship.docs.slipCheck.type / kind / cgpa`, `admin.scholarship.docsDrawer.fact.kind`, the officer reason lines and the student action lines.
+**Owed to Phase C (web):** the officer fallback (`drawerChips`) and the student `DocChecks` follow the fixture (61 jest cases failed at Phase A, from 0 before Sprint 5; the running total is in the review sections below); i18n keys `scholarship.docs.slipCheck.type / kind / cgpa`, `admin.scholarship.docsDrawer.fact.kind`, the officer reason lines and the student action lines.
 
 ## What Sprint 5 Phase B adds (semester result and school-leaving certificate, server only)
 
@@ -152,12 +152,12 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 |---|---|---|
 | `type` | none | red ONLY on a wrong type (`not_school_leaving_cert`; any `not_*` word, but the serializer serves only that one, AUTH_WRONG_TYPE_ONLY), shown first; otherwise hidden. Behind `doc_chips_academic.SCHOOL_LEAVING_TYPE_CHIP` (True; False = no Type chip, no cap, the student note comes back) |
 | `school`, `name`, `ic_no` | as the engine word | match green; partial amber; mismatch red; no_ref split as above; capped red under a red Type (`LEAVING_CAPPED`) |
-| `behaviour` | good green / concern amber / bad red | the same with no cap (owner rule 2026-07-15); capped red under a red Type (review r1: the rating was read off a document that is not a school-leaving certificate) |
+| `behaviour` | good green / concern amber / bad red | the same with no cap (owner rule 2026-07-15); capped red under a red Type (review r1: the rating was read off a document that is not a school-leaving certificate); `unknown` on a rating read amber `unclassified` (review r2), on a blank rating grey |
 | student | no chips (note only) | the same chips, label `scholarship.docs.schoolLeavingCheck.<key>`; the plain genuineness note is dropped when the Type chip shows (special notes stay) |
 
 **Student actions** (green / grey / plain: `none`): Name and School red fix_entry, partial we_check, blank on the document reupload; IC No red fix_entry, any amber reupload; Type and any capped chip reupload (Behaviour too, under the cap); Behaviour concern / bad we_check with no cap. Officer amber / red chips carry the engine word, `unreadable`, or the cap word as the reason.
 
-**Not read yet** (no check object, or a check that is not an object): today's path, unchanged (no officer chips; the student genuineness note only).
+**Not read yet** (no check object, a check that is not an object, or a deferred read: review r2): today's path, unchanged (no officer chips; the student genuineness note only).
 
 **Owed to Phase C (web):** the officer fallback and the student `DocChecks` follow the fixture (25 more jest cases fail until then: 13 officer, 12 student). i18n keys: `scholarship.docs.semesterCheck.name / icNo / cgpa`; `scholarship.docs.schoolLeavingCheck.type / school / name / icNo / behaviour`; `admin.scholarship.docsDrawer.fact.type` on the school-leaving drawer if missing; the officer reason lines for `unreadable`, `no_ref` (grey: no line) and the `not_school_leaving_cert` cap; the student action lines for these chips.
 
@@ -173,6 +173,20 @@ Six fixes, presenting only (no engine word changed; meanings checked in `academi
 6. The generic academic note is hidden only when a Type chip really appears (`ACADEMIC_NOTE_SPECIAL_ONLY` still switches it).
 
 Fixture: 4 officer and 7 student academic cases changed, 8 officer and 8 student cases added (S5R). Jest parity: 100 of 280 fail until Phase C (was 86 of 264).
+
+## Sprint 5 review round 2 (server only)
+
+Five fixes, presenting only (no engine word changed; meanings checked in `read_errors.deferred_by_us`, `academic_engine.semester_check` / `student_school_leaving_check` / `student_slip_check` and `higher_results.student_higher_check` / `academic_fact`):
+
+1. **A deferred read is not read.** A read our AI service put off (`vision_fields.student_verdict` 'review_manually' with no fields, as `read_errors.deferred_by_us`) still gets a check from the engines, with every value blank; on the semester result and the school-leaving certificate that was an amber "upload again". `doc_chips_academic.read_check` now treats it as not read on all four academic types: no officer chips (pill unread), the student keeps today's path (the grey "being checked" chip on the semester result and the school-leaving certificate, the genuineness note only on the slip and higher results). A read that holds fields, or one marked 'unreadable', is judged as before. Web form of "no fields": `!f || (typeof f === 'object' && Object.keys(f).length === 0)`.
+2. **Higher results Kind "cannot tell".** Kind '' with `readable` True, a `kind_held` and no `kind_detected` is amber, reason `kind_unknown`, student we_check (the Academic card is not clean then either). It stays grey with no kind held, when the kind was detected (an undeclared upload), or when nothing was read.
+3. **Not the final result.** `final_owed` on the results slip and higher results is an amber Type, reason `final_owed`, student add_doc; it caps nothing and the "ask for the final" note stays. `doc_chips._genuineness_chip` is unchanged (grey `finalOwed`) for every other type; the academic module wraps it.
+4. **Higher Results pending with no row read.** `grades_status` 'pending' with nothing in `unrecognised`, `uncertain` or `unchecked` (missing or not a list counts as nothing) means the results could not be read: reason `unreadable`, student reupload. A named row keeps reason `pending`, we_check.
+5. **School-leaving Behaviour unclassified.** `kelakuan_status` 'unknown' on a rating read (a letter or digit, as for no_ref) is amber, reason `unclassified`, student we_check. A blank or punctuation-only rating stays grey; good / concern / bad keep the owner colours; the cap still wins.
+
+**Known gaps (unchanged from before Sprint 5).** A semester result flagged as a sample copy shows no genuineness chip to the officer (there is no semester genuineness check; the student keeps the sample note). A deferred read shows no officer Type chip, as on any not-read document.
+
+Fixture: 1 officer case changed (renamed 'S5 slip final owed is an amber type') and 4 student cases changed (higher results pending, higher final owed, leaving no_ref split, higher CGPA unknown label with grades pending); 15 officer and 15 student cases added (S5R2). Jest parity: 126 of 310 fail until Phase C (was 100 of 280).
 
 ## The standard (target, from the approved mock-up)
 

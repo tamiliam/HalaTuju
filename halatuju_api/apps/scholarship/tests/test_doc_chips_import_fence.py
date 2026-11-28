@@ -1,7 +1,8 @@
 """The chip modules are DISPLAY ONLY: no engine may reach them, directly or through other modules.
 
 The chip modules are ``doc_chips`` (the officer's chips), ``doc_chips_student`` (the student's,
-chip standard S1) and ``doc_chips_academic`` (the results slip and higher results, both audiences, S5). Five locks, because no single one is enough here:
+chip standard S1) and ``doc_chips_academic`` (the results slip, higher results,
+semester result and school-leaving certificate, both audiences, S5). Five locks, because no single one is enough here:
 
 1. DIRECT (static, lazy imports included): no engine file names a chip module at all: imported,
    named as code (N1: a ``doc_chips`` / ``chips_for`` / ``pill_for`` Name or Attribute), or named in

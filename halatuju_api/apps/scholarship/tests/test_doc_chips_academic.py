@@ -199,9 +199,10 @@ class HigherTypeAndCapTests(SimpleTestCase):
                 self.assertEqual(officer(doc)['kind'], 'red')
                 self.assertEqual(student(doc)['kind'], ('red', 'reupload'))
 
-    def test_final_owed_is_a_grey_type(self):
-        self.assertEqual(officer(higher(auth('final_owed')))['type'], 'grey')
-        self.assertEqual(student(higher(auth('final_owed')))['type'], ('grey', 'none'))
+    def test_final_owed_is_an_amber_type(self):
+        # Review r2 (was grey): the engine's Academic card is not clean on a non-final result.
+        self.assertEqual(officer(higher(auth('final_owed')))['type'], 'amber')
+        self.assertEqual(student(higher(auth('final_owed')))['type'], ('amber', 'add_doc'))
 
 
 class StudentActionTests(SimpleTestCase):
@@ -230,7 +231,9 @@ class StudentActionTests(SimpleTestCase):
         self.assertEqual(student(higher(cgpa_status='pending', cgpa_slip=3.2))['cgpa'], ('amber', 'we_check'))
 
     def test_results_pending_we_check(self):
-        self.assertEqual(student(higher(grades_status='pending'))['results'], ('amber', 'we_check'))
+        # An unrecognised / uncertain / unchecked row: a person looks. With none, review r2: reupload.
+        doc = higher(grades_status='pending', unrecognised=['SUBJECT X'])
+        self.assertEqual(student(doc)['results'], ('amber', 'we_check'))
         self.assertEqual(student(slip(results='pending', slip_count=3))['results'], ('amber', 'we_check'))
 
     def test_type(self):
