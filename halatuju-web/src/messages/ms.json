@@ -5477,6 +5477,16 @@
               "partial": "Satu bil sahaja, tidak dapat dinilai",
               "unknown": "Tidak diketahui"
             }
+          },
+          "income": {
+            "docName": "Nama pada dokumen",
+            "icName": "Nama pada IC",
+            "docNric": "No. IC pada dokumen",
+            "icNric": "No. IC pada IC",
+            "payPeriod": "Tempoh gaji",
+            "dateRuleText": "Mesti dalam tempoh {n} bulan yang lepas.",
+            "monthsAveraged": "Bulan dipuratakan",
+            "figureRefused": "Jumlah nampaknya tersalah baca. Semak pada dokumen."
           }
         },
         "pill": {

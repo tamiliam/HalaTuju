@@ -258,6 +258,18 @@ export const REVIEWER_FAQ: QA[] = [
         period as plain values, with the notes when only one of the two bills was given.</>,
     },
     {
+      q: <>What do the chips on a salary slip, EPF statement or support document mean, and where are the names?</>,
+      a: <>A slip or EPF statement shows <strong>Type</strong>, <strong>Name</strong> and <strong>IC No</strong>,
+        checked against the IC on file for the same person; a slip also shows <strong>Date</strong>. Green is a
+        match, amber is a near match or a side that could not be read, and red is a mismatch or the wrong
+        type. A slip&rsquo;s <strong>Date</strong> is green when the pay period is within the last 3 months,
+        amber when it is older or not shown, and never red. An EPF statement date is a plain value, because
+        nothing checks it. The amount and any other copied value have no colour. An amount that looks misread,
+        or a document that could not be read, is amber with a one-line reason. Names are not in the drawer:
+        open the document and the <strong>Checks</strong> panel shows the name and IC No on the document beside
+        the IC on file, the date rule, and the values with their field names.</>,
+    },
+    {
       q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,
       a: <><strong>Not read</strong> (grey) means we could not read one side of that check: either this document
         gave us nothing usable for that row, or the parent&rsquo;s IC it is checked against did not &mdash; a blank,

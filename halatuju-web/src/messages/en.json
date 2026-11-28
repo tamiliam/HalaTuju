@@ -5477,6 +5477,16 @@
               "partial": "Only one bill, cannot judge",
               "unknown": "Not known"
             }
+          },
+          "income": {
+            "docName": "Name on the document",
+            "icName": "Name on the IC",
+            "docNric": "IC No on the document",
+            "icNric": "IC No on the IC",
+            "payPeriod": "Pay period",
+            "dateRuleText": "Must be within the last {n} months.",
+            "monthsAveraged": "Months averaged",
+            "figureRefused": "The amount looks misread. Check it on the document."
           }
         },
         "pill": {

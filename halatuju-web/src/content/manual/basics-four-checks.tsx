@@ -79,7 +79,19 @@ export const basicsFourChecks: ManualChapter = {
         (or when no date shows) and red over 6 months. Under an amber or red chip the drawer gives one short
         reason. The drawer never shows the names or addresses: open the bill and the <strong>Checks</strong>
         panel sets the bill beside the application, shows the date against the rule, and lists the amount,
-        <strong> Reasonable</strong>, <strong>Outstanding</strong> and period as plain values.</>
+        <strong> Reasonable</strong>, <strong>Outstanding</strong> and period as plain values.
+        <br /><br /><strong>Salary slips, EPF statements and support documents</strong> follow the same pattern.
+        A slip or EPF statement shows <strong>Type</strong>, <strong>Name</strong> and <strong>IC No</strong>,
+        read against the IC on file for the same person; a slip adds <strong>Date</strong>. Green means it
+        matches, amber means a near match or one side could not be read, and red means it does not match or the
+        document is the wrong type (which turns Name and IC No red). A slip&rsquo;s <strong>Date</strong> is
+        green when the pay period is within the last 3 months and amber when it is older or no date shows; it
+        is never red. An EPF statement date is shown as a plain value because nothing checks it. The slip
+        amount, the EPF contribution and any copied value have no colour. If the amount looks misread, the
+        amount chip is amber with a one-line reason, and a support document that could not be read is amber.
+        The drawer shows no names: open the document and the <strong>Checks</strong> panel sets the name and
+        IC No on the document beside the IC on file, shows the date rule, and lists the amount or
+        contribution, balance, months averaged, statement date and address with their field names.</>
       ),
       img: '/reviewer-guide/step4-documents.png',
       alt: 'A student document opened for viewing',

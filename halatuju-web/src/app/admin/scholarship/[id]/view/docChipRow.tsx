@@ -67,14 +67,19 @@ export function chipText(c: DocChipData, t: T): string {
     : t(`admin.scholarship.docsDrawer.fact.${c.key}`)
 }
 
+/** The field name a plain chip needs because its value alone says nothing (the EPF statement date), else
+ *  null. The drawer hides it (screen readers only); the Checks panel shows it. One rule for both. */
+export function chipFieldName(c: DocChipData, t: T): string | null {
+  return c.kind === 'plain' && c.key === 'statementDate' ? t('admin.scholarship.docsDrawer.fact.statementDate') : null
+}
+
 export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
   if (chips.length === 0) return null
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1.5" data-chip-line>
       {chips.map((c, i) => (
         <DocChip key={`${c.key}-${i}`} state={c.state} plain={c.kind === 'plain'}>
-          {c.kind === 'plain' && c.key === 'statementDate'
-            ? <span className="sr-only">{t('admin.scholarship.docsDrawer.fact.statementDate')}: </span> : null}
+          {chipFieldName(c, t) ? <span className="sr-only">{chipFieldName(c, t)}: </span> : null}
           {chipText(c, t)}
         </DocChip>
       ))}

@@ -6,8 +6,9 @@
 import { useT } from '@/lib/i18n'
 import { formatReadTime, STATE_COLOURS, type ChipPillWord, type DocChipData } from '@/lib/docChips'
 import type { BillChecks } from '@/lib/billChecks'
+import type { IncomeChecks } from '@/lib/incomePanel'
 import { DocChip, DocPill } from '@/components/DocChip'
-import { REASON_WORDS, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
+import { REASON_WORDS, chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
 
 export interface DocChecks {
   chips: DocChipData[]
@@ -17,6 +18,8 @@ export interface DocChecks {
   uploadedAt?: string | null
   /** A bill only: the bill read beside the application. */
   bill?: BillChecks
+  /** A salary slip, EPF statement or support document only: the document read beside the IC on file. */
+  income?: IncomeChecks
   /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
   words?: Record<string, string>
 }
@@ -69,6 +72,40 @@ function BillBlock({ bill, chips }: { bill: BillChecks; chips: DocChipData[] }) 
   )
 }
 
+function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipData[] }) {
+  const { t } = useT()
+  const none = t(`${P}checks.bill.none`)
+  const dateState = chips.find((c) => c.key === 'date')?.state
+  return (
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks>
+      <dl className="space-y-1.5">
+        <Row label={t(`${P}checks.income.docName`)}>{income.docName || none}</Row>
+        <Row label={t(`${P}checks.income.icName`)}>{income.icName || none}</Row>
+      </dl>
+      {income.docType !== 'income_support_doc' && (
+        <dl className="space-y-1.5">
+          <Row label={t(`${P}checks.income.docNric`)}>{income.docNric || none}</Row>
+          <Row label={t(`${P}checks.income.icNric`)}>{income.icNric || none}</Row>
+        </dl>
+      )}
+      {income.limitMonths !== undefined && (
+        <dl className="space-y-1.5">
+          <Row label={t(`${P}checks.income.payPeriod`)}>
+            <span className={dateState ? STATE_COLOURS[dateState].text : ''}>{income.period || none}</span>
+          </Row>
+          <Row label={t(`${P}checks.bill.dateRule`)}>{t(`${P}checks.income.dateRuleText`, { n: String(income.limitMonths) })}</Row>
+        </dl>
+      )}
+      {income.values.length > 0 && (
+        <dl className="space-y-1.5">
+          {income.values.map((v) => <Row key={v.labelKey} label={t(`${P}${v.labelKey}`)}>{v.value}</Row>)}
+        </dl>
+      )}
+      {income.figureRefused && <p className={`text-xs ${STATE_COLOURS.amber.line}`} data-figure-refused>{t(`${P}checks.income.figureRefused`)}</p>}
+    </div>
+  )
+}
+
 export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
@@ -93,7 +130,9 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
             const word = (c.state === 'amber' || c.state === 'red') ? (checks.words ?? REASON_WORDS)[`${c.key}.${c.reason}`] : undefined
             return (
               <li key={`${c.key}-${i}`} className="rounded-lg border border-ground-100 px-2.5 py-2" data-check={c.state}>
-                <DocChip state={c.state} plain={c.kind === 'plain'}>{chipText(c, t)}</DocChip>
+                <DocChip state={c.state} plain={c.kind === 'plain'}>
+                  {chipFieldName(c, t) ? `${chipFieldName(c, t)}: ` : null}{chipText(c, t)}
+                </DocChip>
                 {word && <p className={`mt-1 text-[11.5px] leading-snug ${STATE_COLOURS[c.state].line}`} data-check-reason>{t(word)}</p>}
               </li>
             )
@@ -101,6 +140,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
         </ul>
       )}
       {checks.bill && <BillBlock bill={checks.bill} chips={checks.chips} />}
+      {checks.income && <IncomeBlock income={checks.income} chips={checks.chips} />}
     </aside>
   )
 }

@@ -9,6 +9,8 @@
  * - the slip's Date follows the engine's limit and is never red;
  * - the student fallback carries the owner's action table. All values are invented.
  */
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { render } from '@testing-library/react'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
@@ -194,5 +196,24 @@ describe('the officer statement date', () => {
     const { container } = render(<ChipLine chips={drawerChips(epf())} t={t} />)
     const hidden = container.querySelector('.sr-only')
     expect(hidden?.textContent).toContain('admin.scholarship.docsDrawer.fact.statementDate')
+  })
+})
+
+describe('the student fallback against the parity fixture (income cases)', () => {
+  type Chip = Record<string, unknown>
+  const file = join(__dirname, '..', '..', '..', '..', 'halatuju_api', 'apps', 'scholarship', 'tests', 'fixtures', 'doc_chip_parity.json')
+  const cases = (JSON.parse(readFileSync(file, 'utf8')).student_cases as { name: string; doc: Record<string, unknown>; chips: Chip[] }[])
+    .filter((c) => c.doc.doc_type === 'salary_slip' || c.doc.doc_type === 'epf')
+  const FIELDS = ['key', 'status', 'state', 'student_action', 'kind', 'label', 'value', 'reason']
+  // The student payload serves no `reason`, so the fixture has none; every other field is compared.
+  const pick = (c: Chip, from: Chip) => Object.fromEntries(FIELDS.filter((k) => k in from).map((k) => [k, c[k]]))
+
+  test('the fixture has income cases', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(5)
+  })
+  test.each(cases.map((c) => [c.name, c] as const))('%s', (_n, c) => {
+    const got = incomeProofChips(c.doc as never, factStatus) as unknown as Chip[]
+    expect(got).toHaveLength(c.chips.length)
+    expect(got.map((g, i) => pick(g, c.chips[i]))).toEqual(c.chips.map((x) => pick(x, x)))
   })
 })
