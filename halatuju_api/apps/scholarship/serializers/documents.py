@@ -153,6 +153,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         (no employer / no pay period — a declaration has neither by design). A copy is shown; the stored
         read is never edited (`income_engine.declaration_name.shown_warnings`). The read's topic codes
         (``warning_topics``) are dropped from the served copy for every audience: display rules read them, no page.
+        So is a parent card's free-check outcome (``parent_ic_rules``, OCR-15): its failed-check code
+        (``name_mismatch``, ...) would tell an applicant how to retype the roster.
 
         Chip standard (display only): this audience's chips + pill (``chip_audience``), worked out from
         THIS payload (no query of its own), and ``read_at`` = the later of the two read stamps (null if neither).
@@ -161,7 +163,9 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         vf = data.get('vision_fields')
         if isinstance(vf, dict):
             from ..vision.warning_topics import KEY as _TOPICS    # case 1048: the topic codes are never served
-            served = {k: v for k, v in vf.items() if k != _TOPICS} if _TOPICS in vf else vf
+            from ..vision.ic import PARENT_IC_RULES    # OCR-15: a failed-check code would coach a retype
+            hidden = {_TOPICS, PARENT_IC_RULES}
+            served = {k: v for k, v in vf.items() if k not in hidden} if hidden & vf.keys() else vf
             if isinstance(served.get('warnings'), list) and served['warnings']:
                 from ..income_engine.declaration_name import shown_warnings
                 kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics

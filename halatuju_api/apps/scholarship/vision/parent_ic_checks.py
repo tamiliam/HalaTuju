@@ -16,7 +16,9 @@ The checks, in order (the first failure is the answer, a short code, never perso
 * ``same_as_student``: the number must not be the student's own.
 * ``no_student_date``: the student's own number must give a real birth date (else age cannot run).
 * ``parent_age``: the holder must be born 15 to 75 years before the student. An elder brother or
-  sister, or a grandparent guardian, fails this and goes to the AI (today's path).
+  sister (usually under 15 years older) fails this and goes to the AI (today's path). A grandparent
+  guardian (typically 40 to 70 years older) is INSIDE the window and does not fail it; only the
+  other checks (name against the roster, sex against the tag) can send that card to the AI.
 * ``sex_vs_marker``: where the card's name carries a parentage marker (A/L, BIN, S/O are male; A/P,
   BINTI, D/O are female), the last digit must agree (odd male, even female).
 * ``sex_vs_member``: a card tagged father or brother must end odd; mother or sister, even.

@@ -120,6 +120,62 @@ class TheStudentsOwnCardIsUnchanged(TestCase):
         g.assert_called_once()
 
 
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=True)
+class ACleanCardDuringAnOutage(TestCase):
+    """Part A review nit 5: a clean card never asks, so an AI outage (402) leaves no deferral mark."""
+
+    def test_a_402_on_a_clean_parent_card_defers_nothing(self):
+        from apps.scholarship.read_errors import (IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL,
+                                                  ic_second_opinion_deferred)
+        doc, g = _read(_doc(_app(), 'parent_ic', 'father'), nric=FATHER_NRIC, name='KUMAR A/L RAJU',
+                       second={'_error': 'gemini 402: prepay credit exhausted'})
+        g.assert_not_called()
+        self.assertFalse(ic_second_opinion_deferred(doc))
+        for key in (IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, 'ic_second_opinion'):
+            self.assertNotIn(key, doc.vision_fields)
+        self.assertEqual(doc.vision_nric, FATHER_NRIC)
+
+
+class TheOutcomeIsNeverServed(TestCase):
+    """Part A review 2: ``parent_ic_rules`` never reaches a page (a failed code would coach a retype);
+    the stored read keeps it."""
+
+    def test_the_served_copy_drops_parent_ic_rules(self):
+        from rest_framework import serializers as drf
+        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        doc = _doc(_app(), 'parent_ic', 'father')
+        doc.vision_fields = {'capture': 'ai', 'parent_ic_rules': {'version': PARENT_IC_RULES_VERSION,
+                                                                  'failed': 'name_mismatch'}}
+        with patch.object(drf.ModelSerializer, 'to_representation',
+                          lambda self, inst: {'id': 1, 'vision_fields': inst.vision_fields}), \
+                patch('apps.scholarship.serializers.documents._served_chips', return_value=([], None)):
+            data = ApplicantDocumentSerializer().to_representation(doc)
+        self.assertEqual(data['vision_fields'], {'capture': 'ai'})
+        self.assertIn('parent_ic_rules', doc.vision_fields)
+
+
+class NothingReadsTheOutcome(TestCase):
+    """Part A review 3: ``failed == ''`` only means "no AI needed" (the reference names are typed by the
+    applicant), never an identity pass. Only the writer (``vision/ic.py``) and the serializer that
+    strips it may name the key; any verdict, gate, chip or relationship reader would fail here."""
+
+    ALLOWED = {'vision/ic.py', 'serializers/documents.py', 'vision/parent_ic_checks.py'}
+
+    def test_no_production_module_reads_parent_ic_rules(self):
+        import pathlib
+        import re
+        root = pathlib.Path(vision_ic.__file__).resolve().parents[1]
+        pattern = re.compile(r"parent_ic_rules|PARENT_IC_RULES\b(?!_VERSION)")
+        readers = set()
+        for path in root.rglob('*.py'):
+            rel = path.relative_to(root).as_posix()
+            if rel.startswith(('tests/', 'eval/', 'migrations/')):
+                continue
+            if pattern.search(path.read_text(encoding='utf-8')):
+                readers.add(rel)
+        self.assertEqual(readers - self.ALLOWED, set())
+
+
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=False)
 class TheFallbackSwitchStillWins(TestCase):
 

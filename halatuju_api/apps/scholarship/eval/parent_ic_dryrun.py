@@ -19,9 +19,12 @@ WHAT IT CANNOT REPLAY
   Both checks can only refuse more, so the accepted count here is an UPPER bound.
 
 WHAT IT COMPARES WITH
-  The stored read (``snapshots/<key>.json``: ``vision_nric`` / ``vision_name``), mostly the AI's
-  second opinion. A WRONG IC number is an accepted card whose 12 digits differ from the stored ones.
-  The gate: ZERO wrong IC numbers among the accepted cards.
+  The AI's OWN stored answer (``vision_fields['ic_second_reading']['nric']``). On a parent card the
+  AI never replaces the number, so the stored ``vision_nric`` IS the free read and proves nothing
+  (part A review 1). A WRONG IC number is an accepted card whose 12 digits differ from the AI's.
+  An accepted card with no stored second reading is counted apart, never as right. The gate: ZERO
+  wrong IC numbers among the accepted cards that have one; with none, it is NOT MEASURABLE.
+  ``vision_name`` is still the name the free name is set beside (information only).
 
 Usage:  python -I apps/scholarship/eval/parent_ic_dryrun.py [--snap-dir DIR] [--json]
 """
@@ -67,7 +70,10 @@ def records(snap_dir):
         own = sorted(glob.glob(os.path.join(snap_dir, f'ic__{app}__*.json'))) if app else []
         own_nrics = (_load_snapshot(p).get('vision_nric') or '' for p in own)
         student = next((n for n in own_nrics if n), '')
+        second = (stored.get('vision_fields') or {}) if isinstance(stored, dict) else {}
+        second = second.get('ic_second_reading') if isinstance(second, dict) else None
         out.append({'text': text, 'stored_nric': stored.get('vision_nric') or '',
+                    'second_nric': (second.get('nric') or '') if isinstance(second, dict) else '',
                     'stored_name': stored.get('vision_name') or '', 'student_nric': student})
     return out
 
@@ -91,9 +97,11 @@ def score_parent_reads(recs, today):
             failures[why] += 1
             continue
         c['accepted'] += 1
-        stored = twelve_digits(r['stored_nric'])
+        # Part A review 1: the stored number on a parent card IS the free read (the AI never
+        # replaces it), so only the AI's own stored answer is an independent truth.
+        stored = twelve_digits(r.get('second_nric', ''))
         if not stored:
-            c['accepted_stored_number_blank'] += 1
+            c['accepted_no_second_reading'] += 1
         elif stored != twelve_digits(nric):
             c['wrong_number'] += 1
         else:
@@ -116,12 +124,14 @@ def print_parent_report(s):
     print('  among the accepted:')
     print(f"    right IC number:          {c.get('right_number', 0)}")
     print(f"    WRONG IC number:          {c.get('wrong_number', 0)}")
-    print(f"    stored number blank:      {c.get('accepted_stored_number_blank', 0)}")
+    print(f"    no AI second reading:     {c.get('accepted_no_second_reading', 0)}   (not compared)")
     print(f"    free name vs stored name: match {c.get('name_match', 0)}, partial {c.get('name_partial', 0)},"
           f" mismatch {c.get('name_mismatch', 0)}, stored blank {c.get('name_stored_blank', 0)}"
           '   (information: the name check needs the roster)')
-    gate = 'MET' if c.get('wrong_number', 0) == 0 else 'NOT MET'
-    print(f'  GATE (zero wrong IC numbers among accepted): {gate}')
+    compared = c.get('right_number', 0) + c.get('wrong_number', 0)
+    gate = ('NOT MEASURABLE (no accepted card has an AI second reading)' if not compared
+            else 'MET' if c.get('wrong_number', 0) == 0 else 'NOT MET')
+    print(f'  GATE (zero wrong IC numbers among accepted, against the AI reading): {gate}')
 
 
 def main(argv=None):

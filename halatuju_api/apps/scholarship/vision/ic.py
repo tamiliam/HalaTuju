@@ -152,6 +152,11 @@ def _merge_ic_reads(det: dict, g: dict, profile, own_card: bool = False) -> dict
 IC_SECOND_READING = 'ic_second_reading'
 
 #: OCR-15 phase 2: where a parent card's free-check outcome is kept (a version and a code, no data).
+#: ⚠ ``failed == ''`` means ONLY "no need to ask the AI for a second read". It is NOT an identity
+#: pass: the reference names come from the applicant-typed roster (and the parent's own income
+#: proof), so an applicant controls both sides. No verdict, gate, chip or relationship check may read
+#: this key as an acceptance (pinned by ``test_ocr15_parent_ic_rules_wiring.NothingReadsTheOutcome``).
+#: It is never served to a page (``serializers.documents``).
 PARENT_IC_RULES = 'parent_ic_rules'
 
 #: OCR-15: the ``reader`` an IC or parent IC read stores its Vision text under (``ocr_keep``).
