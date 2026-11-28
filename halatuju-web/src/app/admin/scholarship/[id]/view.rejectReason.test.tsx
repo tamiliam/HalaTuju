@@ -21,6 +21,7 @@ const loaded = async () => {
   const student = await screen.findByText('Test Student 07')
   // The org-reject panel is its own chunk (chip S3 bundle trim): let it arrive before the test looks.
   await act(async () => { await import('./view/OrgRejectPanel') })
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
   return student
 }
 /** Access S1: a QC writer, as the server serves her (`can_qc` is the QC door's own key). */

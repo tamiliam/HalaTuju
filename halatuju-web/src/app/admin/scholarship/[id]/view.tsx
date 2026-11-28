@@ -56,7 +56,7 @@ import { RefereesPanel, InterviewStage } from './view/InterviewPanels'
 import { DocumentsDrawer } from './view/DocumentsDrawer'
 import { RateAndEstimate } from './view/RateAndEstimate'
 import { BlockersPanel } from './view/BlockersPanel'
-import { QcPanel } from './view/QcPanel'
+import { LazyQcPanel, qcShows } from './view/LazyQcPanel'   // chip S3 bundle trim
 import { ReverifyIcCard } from './view/ReverifyIcCard'   // TD-378
 import { LazyOrgRejectPanel, orgRejectShows } from './view/LazyOrgRejectPanel'   // chip S3 bundle trim
 import { AssignAndWitness } from './view/AssignAndWitness'
@@ -413,14 +413,16 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
 
 
       <ReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} onDone={showReply} />
-      <QcPanel
-        app={app} t={t} busy={busy} canQc={canQc} doQcDecision={doQcDecision}
-        qcReopenOpen={qcReopenOpen} setQcReopenOpen={setQcReopenOpen}
-        qcComments={qcComments} setQcComments={setQcComments}
-        qcRejectMode={qcRejectMode} setQcRejectMode={setQcRejectMode}
-        qcOverrideOpen={qcOverrideOpen} setQcOverrideOpen={setQcOverrideOpen}
-        qcOverrideReason={qcOverrideReason} setQcOverrideReason={setQcOverrideReason}
-      />
+      {qcShows(app, canQc) && (
+        <LazyQcPanel
+          app={app} t={t} busy={busy} canQc={canQc} doQcDecision={doQcDecision}
+          qcReopenOpen={qcReopenOpen} setQcReopenOpen={setQcReopenOpen}
+          qcComments={qcComments} setQcComments={setQcComments}
+          qcRejectMode={qcRejectMode} setQcRejectMode={setQcRejectMode}
+          qcOverrideOpen={qcOverrideOpen} setQcOverrideOpen={setQcOverrideOpen}
+          qcOverrideReason={qcOverrideReason} setQcOverrideReason={setQcOverrideReason}
+        />
+      )}
 
 
       {/* Owner 2026-11-23: a reject before interview shows its record FIRST, the "Rejection

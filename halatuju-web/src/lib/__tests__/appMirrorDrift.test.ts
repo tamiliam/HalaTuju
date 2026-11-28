@@ -183,7 +183,10 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
     expect(view).not.toContain("hasPerm(role, 'qc')")
     expect(view).not.toContain("holdsDoor(role, 'decide')")
     const qc = web('src/app/admin/scholarship/[id]/view/QcPanel.tsx')
-    expect(qc).toContain('return app.qc_refusal || null')
+    // chip S3 bundle trim: the refusal rule moved to its own small file; same two assertions, both files.
+    const refusal = web('src/app/admin/scholarship/[id]/view/qcRefusal.ts')
+    expect(refusal).toContain('return app.qc_refusal || null')
+    expect(refusal).not.toContain('role?.')
     expect(qc).not.toContain('role?.')
     // POST-AWARD-CUT: the old browser copy of the rule is gone, and must not come back.
     expect(view).not.toContain("const canWrite = hasPerm(role, 'qc')")

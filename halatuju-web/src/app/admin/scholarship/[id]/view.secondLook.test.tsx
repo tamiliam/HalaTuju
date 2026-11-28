@@ -8,7 +8,7 @@
  * doubt, or old data with no `second_look` key, the request carries no `fact_checks` key at all,
  * exactly as before. Made-up names only.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import type { SecondLook } from '@/lib/admin-api'
 import en from '@/messages/en.json'
@@ -22,7 +22,11 @@ import type { T } from './view/shared'
 installCockpitConsoleGuard()
 
 const K = 'admin.scholarship.qcDecision.secondLook'
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const name = await screen.findByText('Test Student 07')
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return name
+}
 const block = () => screen.queryByTestId('facts-in-doubt')
 
 const TWO: SecondLook = {

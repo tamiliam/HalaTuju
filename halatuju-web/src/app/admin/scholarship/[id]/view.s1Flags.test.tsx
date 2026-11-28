@@ -12,15 +12,19 @@
  *
  * The case stage (`case_stage`) and the phone's decision bar are pinned in `view.decisionBar.test.tsx`.
  */
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit, ASSIGNED_ADMIN_ID } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
-import { qcRefusalFor } from './view/QcPanel'
+import { qcRefusalFor } from './view/qcRefusal'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const name = await screen.findByText('Test Student 07')
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return name
+}
 const qcPanel = () => screen.queryByText('admin.scholarship.qcDecision.title')
 const closeCard = () => screen.queryByText('admin.closure.title')
 const RULED = { kind: 'state' as const, state: 'selangor', code: '10', name: 'Selangor',

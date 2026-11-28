@@ -12,7 +12,7 @@ import {
 } from '@/lib/admin-api'
 import { isClearAccept, verdictSaveOutcome, verdictSaveErrorText } from '@/lib/officerCockpit'
 import { interviewRefusalText } from '@/lib/interviewCompleteness'
-import { qcRefusalText } from './QcPanel'
+import { qcRefusalText } from './qcRefusal'
 import type { CockpitCtx } from './cockpitCtx'
 import { reasonsToSend } from '@/lib/failReasons'
 import { useT } from '@/lib/i18n'

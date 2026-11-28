@@ -13,13 +13,17 @@
  * screen instead of the server's 400 arriving unexplained. Owner 2026-11-23: the header line no
  * longer turns into a red banner; it reads "Born: <state>" and the served `state` chip says it.
  */
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const name = await screen.findByText('Test Student 07')
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return name
+}
 /** Access S1: a QC writer, as the server serves her (`can_qc` is the QC door's own key). */
 const QC_WRITER = { can_write: true, can_cancel_decline: true, can_tranche: true, can_qc: true }
 
