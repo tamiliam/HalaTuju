@@ -488,26 +488,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -530,26 +534,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_compared"
     },
     {
      "key": "examYear",
      "status": "partial",
      "state": "amber",
      "kind": "year",
-     "value": "2023"
+     "value": "2023",
+     "reason": "off"
     }
    ],
    "pill": "check"
@@ -572,26 +580,30 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "examYear",
      "status": "unknown",
      "state": "grey",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": ""
     }
    ],
    "pill": "check"
@@ -613,13 +625,15 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "higher_kind"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "check"
@@ -647,32 +661,37 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_results_slip"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_results_slip"
     },
     {
      "key": "subjects",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_results_slip"
     },
     {
      "key": "results",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_results_slip"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -698,25 +717,29 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "suspect"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "uncertain"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "check"
@@ -750,32 +773,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -796,19 +824,22 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     }
    ],
    "pill": "verified"
@@ -832,26 +863,30 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unknown"
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_compared"
     },
     {
      "key": "stpmExamYear",
      "status": "partial",
      "state": "amber",
      "kind": "year",
-     "value": "2024"
+     "value": "2024",
+     "reason": "off"
     }
    ],
    "pill": "unread"
@@ -872,19 +907,22 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "cgpa",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     }
    ],
    "pill": "check"
@@ -900,7 +938,7 @@
      "cgpa_status": "match"
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     }
@@ -910,25 +948,29 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "kind",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "cgpa",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     }
    ],
    "pill": "check"
@@ -954,25 +996,29 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "suspect"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "check"
@@ -2327,20 +2373,23 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_found"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.45"
+     "value": "3.45",
+     "reason": "read"
     }
    ],
    "pill": "check"
@@ -2361,13 +2410,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     }
    ],
    "pill": "check"
@@ -2389,25 +2440,29 @@
      "key": "school",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "good"
     }
    ],
    "pill": "verified"
@@ -2429,25 +2484,29 @@
      "key": "school",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "behaviour",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "concern"
     }
    ],
    "pill": "check"
@@ -2469,25 +2528,29 @@
      "key": "school",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "bad"
     }
    ],
    "pill": "check"
@@ -2509,25 +2572,29 @@
      "key": "school",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "behaviour",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
@@ -2873,19 +2940,22 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "subjects",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
@@ -2902,19 +2972,22 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
@@ -3081,13 +3154,15 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
@@ -3104,25 +3179,29 @@
      "key": "school",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "behaviour",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
@@ -3283,26 +3362,30 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "['match']"
     },
     {
      "key": "subjects",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "{'k': 'match'}"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "5"
     },
     {
      "key": "examYear",
      "status": "unknown",
      "state": "grey",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "['current']"
     }
    ],
    "pill": "unread"
@@ -3326,25 +3409,29 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "{}"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "['match']"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "[]"
     }
    ],
    "pill": "verified"
@@ -3474,25 +3561,29 @@
      "key": "school",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "['good']"
     }
    ],
    "pill": "verified"
@@ -3513,13 +3604,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     }
    ],
    "pill": "check"
@@ -4301,26 +4394,30 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "subjects",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "unread"
@@ -4349,26 +4446,30 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "subjects",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4397,26 +4498,30 @@
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "uncertain"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4445,26 +4550,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_compared"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_spm"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -4493,26 +4602,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -4541,32 +4654,37 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "final_owed"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4593,13 +4711,15 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "higher_kind"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_results_slip"
     }
    ],
    "pill": "check"
@@ -4626,13 +4746,15 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "higher_kind"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     }
    ],
    "pill": "check"
@@ -4660,32 +4782,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "different"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4713,26 +4840,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "spm"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4760,32 +4891,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4813,26 +4949,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -4860,32 +5000,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -4913,32 +5058,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unknown_label"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -4966,32 +5116,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_compared"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -5019,32 +5174,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5072,32 +5232,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "results",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5125,32 +5290,37 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5178,32 +5348,37 @@
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5225,7 +5400,7 @@
      "grades_status": "match"
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     }
@@ -5235,38 +5410,44 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "kind",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "cgpa",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "results",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5289,20 +5470,23 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.50"
+     "value": "3.50",
+     "reason": "read"
     }
    ],
    "pill": "verified"
@@ -5325,20 +5509,23 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.50"
+     "value": "3.50",
+     "reason": "read"
     }
    ],
    "pill": "check"
@@ -5361,20 +5548,23 @@
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.50"
+     "value": "3.50",
+     "reason": "read"
     }
    ],
    "pill": "check"
@@ -5397,20 +5587,23 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_ref"
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_ref"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.50"
+     "value": "3.50",
+     "reason": "read"
     }
    ],
    "pill": "unread"
@@ -5433,20 +5626,23 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.50"
+     "value": "3.50",
+     "reason": "read"
     }
    ],
    "pill": "check"
@@ -5469,13 +5665,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -5507,25 +5705,29 @@
      "key": "school",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "good"
     }
    ],
    "pill": "verified"
@@ -5552,25 +5754,29 @@
      "key": "school",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "good"
     }
    ],
    "pill": "check"
@@ -5597,25 +5803,29 @@
      "key": "school",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "behaviour",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "bad"
     }
    ],
    "pill": "check"
@@ -5642,25 +5852,29 @@
      "key": "school",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_ref"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_ref"
     },
     {
      "key": "behaviour",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "good"
     }
    ],
    "pill": "check"
@@ -5692,31 +5906,36 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "school",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "behaviour",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     }
    ],
    "pill": "check"
@@ -5748,25 +5967,29 @@
      "key": "school",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "good"
     }
    ],
    "pill": "verified"
@@ -5801,26 +6024,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5855,26 +6082,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -5909,26 +6140,30 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "subjects",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "unread"
@@ -5950,7 +6185,7 @@
      "grades_status": "match"
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     }
@@ -5960,38 +6195,44 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "kind",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "cgpa",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "results",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6023,32 +6264,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unknown_label"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6080,31 +6326,36 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "school",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "behaviour",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     }
    ],
    "pill": "check"
@@ -6136,25 +6387,29 @@
      "key": "school",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "behaviour",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "good"
     }
    ],
    "pill": "check"
@@ -6177,20 +6432,23 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "cgpa",
      "status": "unknown",
      "state": "grey",
      "kind": "plain",
-     "value": "3.50"
+     "value": "3.50",
+     "reason": "read"
     }
    ],
    "pill": "check"
@@ -6336,13 +6594,15 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     }
    ],
    "pill": "check"
@@ -6379,32 +6639,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "kind_unknown"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6441,32 +6706,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -6503,32 +6773,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_compared"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -6565,38 +6840,44 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "final_owed"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6631,32 +6912,37 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "final_owed"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "subjects",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "examYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6693,32 +6979,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6759,32 +7050,37 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "kind",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "cgpa",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "results",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "stpmExamYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2025"
+     "value": "2025",
+     "reason": "current"
     }
    ],
    "pill": "check"
@@ -6816,25 +7112,29 @@
      "key": "school",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unclassified"
     }
    ],
    "pill": "check"
@@ -6866,25 +7166,29 @@
      "key": "school",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "behaviour",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unknown"
     }
    ],
    "pill": "verified"
@@ -6916,31 +7220,36 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "school",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     },
     {
      "key": "behaviour",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     }
    ],
    "pill": "check"
@@ -6984,7 +7293,8 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_results_slip"
     }
    ],
    "pill": "check"
@@ -7011,7 +7321,7 @@
      "unchecked": []
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     },
@@ -7028,7 +7338,8 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_higher_results"
     }
    ],
    "pill": "check"
@@ -7067,7 +7378,8 @@
      "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_school_leaving_cert"
     }
    ],
    "pill": "check"
@@ -7111,7 +7423,8 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "suspect"
     }
    ],
    "pill": "check"
@@ -7155,7 +7468,8 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "suspect"
     }
    ],
    "pill": "check"
@@ -7199,7 +7513,8 @@
      "key": "type",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "final_owed"
     }
    ],
    "pill": "check"
@@ -12128,7 +12443,7 @@
      "grades_status": "match"
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     }
@@ -13109,7 +13424,7 @@
      "grades_status": "match"
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     }
@@ -14325,7 +14640,7 @@
      "unchecked": []
     },
     "authenticity": {
-     "status": "not_stpm_results",
+     "status": "not_higher_results",
      "reason": "",
      "doc_seen": ""
     },

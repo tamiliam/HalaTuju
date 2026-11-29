@@ -11,7 +11,7 @@ fixture (``tests/fixtures/doc_chip_parity.json`` ``student_cases``):
 
 - ``halatuju-web/src/components/ScholarshipDocuments/checklists.tsx``  ICChecklist, IncomeIcChecklist,
   IncomeProofChecklist, UtilityChecklist, StrChecklist, BcChecklist, GuardianshipChecklist,
-  ResultsSlipChecklist, GenuinenessNote
+  AcademicChecklist (chip S5: draws the served academic chips), GenuinenessNote
 - ``.../checklistsPathway.tsx``  OfferLetterChecklist, SupportingDocChip
 - ``.../cards.tsx``  which checklist a document gets (the dispatch in ``chips_for``)
 

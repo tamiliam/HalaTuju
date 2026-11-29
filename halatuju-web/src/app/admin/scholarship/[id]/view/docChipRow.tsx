@@ -150,7 +150,7 @@ export const STR_REASON_WORDS: Record<string, string> = {
 /** Officer reason words for the four academic documents (chip Sprint 5 Phase C), keyed `<chip key>.<served
  *  reason>`. The content words are shared (the chip label already names the field); a content chip capped
  *  by a wrong-type Type chip carries the cap word, so it reads "Not checked: wrong document". */
-const NOT_TYPE: Record<string, string> = { not_results_slip: 'NotSlip', not_stpm_results: 'NotHigher',
+const NOT_TYPE: Record<string, string> = { not_results_slip: 'NotSlip', not_higher_results: 'NotHigher',
   not_semester_result: 'NotSemester', not_school_leaving_cert: 'NotLeaving' }
 export const ACADEMIC_REASON_WORDS: Record<string, string> = {
   ...Object.fromEntries(['name', 'subjects', 'results', 'kind', 'cgpa', 'ic_no', 'school', 'behaviour'].flatMap((k) => [

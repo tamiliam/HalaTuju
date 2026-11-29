@@ -20,7 +20,7 @@ from apps.scholarship import doc_chips as O, doc_chips_academic as A, doc_chips_
 
 from apps.scholarship.tests.test_doc_chips_academic_r2 import auth, blank_docs, deferred, higher, lv, slip
 
-WRONG = {'results_slip': 'not_results_slip', 'higher_results': 'not_stpm_results',
+WRONG = {'results_slip': 'not_results_slip', 'higher_results': 'not_higher_results',
          'school_leaving_cert': 'not_school_leaving_cert'}
 
 
@@ -95,6 +95,8 @@ class SuspectTests(SimpleTestCase):
         self.assertEqual(A.student_action('type', 'amber', 'suspect', False), 'reupload')
         self.assertEqual(A.student_action('type', 'amber', 'suspect', False, deferred=True), 'we_check')
         self.assertEqual(A.student_action('type', 'red', 'not_results_slip', False, deferred=True), 'reupload')
+        # Web review r1: the same through chips_for, on a read slip (not deferred).
+        self.assertEqual(student(slip(auth('suspect')))[0], ('type', 'amber', 'reupload'))
 
     def test_the_leaving_cert_has_no_type_on_suspect_so_today_path_stays(self):
         d = doc('school_leaving_cert', auth('suspect'))
@@ -170,7 +172,7 @@ class ReadDocumentsUnchangedTests(SimpleTestCase):
     def test_a_read_wrong_type_still_caps(self):
         self.assertEqual([s for _k, s, _r in facts(O.chips_for(slip(auth('not_results_slip'))))],
                          ['red'] * 4)
-        self.assertEqual([s for _k, s, _r in facts(O.chips_for(higher(auth('not_stpm_results'))))],
+        self.assertEqual([s for _k, s, _r in facts(O.chips_for(higher(auth('not_higher_results'))))],
                          ['red'] * 5)
         self.assertEqual([s for _k, s, _r in facts(O.chips_for(lv(auth('not_school_leaving_cert'))))],
                          ['red'] * 5)

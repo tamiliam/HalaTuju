@@ -8,7 +8,8 @@
  *
  *  - `KindLine` — "Type of results: STPM · Change". READ-ONLY (D13: no type picker): the type is the
  *    results page's, and "Change" opens that page, returning here.
- *  - `HigherChecklist` — the read, in one line ("STPM results. CGPA 3.67, as entered …").
+ *  - (The read itself is the served chips, drawn by `AcademicChecklist` in `checklists.tsx`; the old
+ *    one-line `HigherChecklist` went at chip S5 Phase C.)
  *  - `HigherNote` — the ONE note the server chose (`higher_check.note`), in the help-coach style with
  *    one action. Never a block (D13):
  *      (D) an SPM slip in this card → "Move it to SPM results slip" (re-filed, file kept), and for the

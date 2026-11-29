@@ -37,13 +37,28 @@ describe('officer drawer', () => {
   })
 
   test('every amber or red reason the server serves for these documents has a line', () => {
-    const want = ['type.higher_kind', 'type.final_owed', 'type.suspect', 'type.not_results_slip', 'type.not_stpm_results',
-      'type.not_school_leaving_cert', 'name.mismatch', 'name.partial', 'name.unreadable', 'name.not_stpm_results',
+    const want = ['type.higher_kind', 'type.final_owed', 'type.suspect', 'type.not_results_slip', 'type.not_higher_results',
+      'type.not_school_leaving_cert', 'name.mismatch', 'name.partial', 'name.unreadable', 'name.not_higher_results',
       'subjects.pending', 'subjects.uncertain', 'subjects.unreadable', 'results.mismatch', 'results.not_results_slip',
       'kind.different', 'kind.spm', 'kind.kind_unknown', 'cgpa.unknown_label', 'cgpa.unreadable', 'cgpa.mismatch',
       'ic_no.partial', 'ic_no.mismatch', 'school.partial', 'behaviour.bad', 'behaviour.concern', 'behaviour.unclassified',
-      'behaviour.not_school_leaving_cert']
+      'behaviour.not_school_leaving_cert', 'type.not_semester_result']
     for (const dt of ACADEMIC_TYPES) for (const k of want) expect([dt, k, !!reasonWordsFor(dt)[k]]).toEqual([dt, k, true])
+  })
+
+  test('every amber or red fact chip the parity fixture serves has a reason line (web review r1)', () => {
+    type Case = { name: string; doc: { doc_type: string }; chips: DocChipData[] }
+    const cases: Case[] = JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_chip_parity.json')).cases
+    const loud = cases.filter((c) => ACADEMIC_TYPES.includes(c.doc.doc_type))
+      .flatMap((c) => c.chips.filter((ch) => ch.kind === 'fact' && (ch.state === 'amber' || ch.state === 'red'))
+        .map((ch) => [c.name, c.doc.doc_type, `${ch.key}.${ch.reason}`] as const))
+    expect(loud.length).toBeGreaterThan(80)
+    expect(loud.some(([, , k]) => k === 'type.not_higher_results')).toBe(true)
+    for (const [name, dt, k] of loud) {
+      expect([name, k, !!reasonWordsFor(dt)[k]]).toEqual([name, k, true])
+      // The server serves a wrong-type word as not_<doc_type> (bands.canonical_status), never another type's.
+      if (k.split('.')[1].startsWith('not_')) expect([name, k.split('.')[1]]).toEqual([name, `not_${dt}`])
+    }
   })
 
   test('the Kind chip has its label in en, ms and ta', () => {
@@ -112,6 +127,17 @@ describe('student card', () => {
       we_check: 'scholarship.docs.incomeProofCheck.action.weCheck', reupload: 'scholarship.docs.incomeProofCheck.action.reupload' }
     expect(actions(container)).toEqual(served.map((c) => [c.student_action, KEY[c.student_action]]))
     for (const c of served) inAll(c.label)
+  })
+
+  test('an api from before S5 (badge-word labels) still reads Name, Subjects, Results, never a raw key', () => {
+    const enT = (key: string) => { const v = words(en, key); return typeof v === 'string' ? v : key }
+    const old = (key: string, word: string) => chip(key, 'green', 'match', 'none', { label: `scholarship.docs.slipCheck.status.${word}` })
+    const { container } = render(<DocChecks doc={{ id: 4, doc_type: 'results_slip', academic_check: { name: 'match' },
+      chips: [old('name', 'match'), old('subjects', 'match'), old('results', 'match')] } as unknown as ApplicantDocument}
+      t={enT} token={null} lazyHigher={false} />)
+    expect([...container.querySelectorAll('span[data-chip]')].map((el) => el.textContent?.replace(/^[✓!✕]/, '')))
+      .toEqual(['Name', 'Subjects', 'Results'])
+    expect(container.textContent).not.toContain('scholarship.docs')
   })
 
   test('the school-leaving card never prints the name or IC number read off a wrong document', () => {

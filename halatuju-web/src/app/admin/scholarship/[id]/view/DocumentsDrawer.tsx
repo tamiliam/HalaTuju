@@ -191,9 +191,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       {t(`admin.scholarship.docsDrawer.notUsable.reason.${unusable}`)}
                     </p>
                   )}
-                  {/* School-leaving cert values (owner 2026-07-15): the school name, the conduct
-                      rating, and the co-curricular / leadership notes — under the School/Name/IC/
-                      Behaviour chips. */}
+                  {/* School-leaving cert values (owner 2026-07-15): a middling or poor conduct rating and
+                      the co-curricular / leadership notes, under the chips. The school name moved to the
+                      opened Checks panel at chip S5 Phase D. */}
                   {(() => {
                     const vals = schoolLeavingValues(d)
                     return vals.length > 0 ? (

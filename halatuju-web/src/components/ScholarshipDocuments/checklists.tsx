@@ -472,9 +472,11 @@ function academicValues(doc: ApplicantDocument, t: (key: string) => string): Rec
 }
 
 export function AcademicChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
-  const chips = doc.chips ?? []
-  const value = academicValues(doc, t)
   const P = ACADEMIC_LABEL[doc.doc_type] ?? ''
+  // Web review r1: an api from before S5 serves the slip's badge words (`slipCheck.status.*`, deleted in
+  // Phase C) as labels; drop those so chipRows draws the field name (`P + key`), as the new api does.
+  const chips = (doc.chips ?? []).map((c) => (c.label?.includes('status.') ? { ...c, label: undefined } : c))
+  const value = academicValues(doc, t)
   const rows = [...chipRows(chips, t, value, academicActionKey, P),
     ...chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key])).map((c) => (
       <div key={c.key}>{row(t(P + c.key), String(c.value ?? value[c.key]))}</div>))]

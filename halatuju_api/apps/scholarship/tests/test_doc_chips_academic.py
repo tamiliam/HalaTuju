@@ -185,17 +185,17 @@ class HigherTypeAndCapTests(SimpleTestCase):
         self.assertEqual(o, {'type': 'amber', 'name': 'green', 'kind': 'green', 'cgpa': 'green', 'results': 'green'})
 
     def test_a_wrong_type_caps_name_kind_cgpa_results(self):
-        doc = higher(auth('not_stpm_results'))
+        doc = higher(auth('not_higher_results'))
         self.assertEqual(officer(doc), {'type': 'red', 'name': 'red', 'kind': 'red', 'cgpa': 'red',
                                         'results': 'red'})
-        self.assertEqual(reason(doc, 'kind'), 'not_stpm_results')
+        self.assertEqual(reason(doc, 'kind'), 'not_higher_results')
         self.assertEqual(set(student(doc).values()), {('red', 'reupload')})
         self.assertEqual(A.HIGHER_CAPPED, ('name', 'kind', 'cgpa', 'results'))
 
     def test_the_cap_holds_whatever_the_kind_word(self):
         for word in ('match', 'different', 'spm', ''):
             with self.subTest(word):
-                doc = higher(auth('not_stpm_results'), kind_status=word)
+                doc = higher(auth('not_higher_results'), kind_status=word)
                 self.assertEqual(officer(doc)['kind'], 'red')
                 self.assertEqual(student(doc)['kind'], ('red', 'reupload'))
 
@@ -238,7 +238,7 @@ class StudentActionTests(SimpleTestCase):
 
     def test_type(self):
         self.assertEqual(student(slip(auth('suspect')))['type'], ('amber', 'reupload'))
-        self.assertEqual(student(higher(auth('not_stpm_results')))['type'], ('red', 'reupload'))
+        self.assertEqual(student(higher(auth('not_higher_results')))['type'], ('red', 'reupload'))
 
     def test_green_grey_and_plain_carry_none(self):
         chips = (S.chips_for(slip(subjects='pending', exam_year='2025'))

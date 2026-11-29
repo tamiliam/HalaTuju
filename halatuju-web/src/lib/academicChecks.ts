@@ -115,18 +115,18 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
   if (d.doc_type === 'results_slip') {
     const c = d.academic_check
     if (!c) return undefined
-    pair('name', doc(shownName(c.candidate_name)), appName)
+    pair('name', doc(shownName(c.candidate_name)), appName, 'name')
     add([kindRow('checks.academic.onDoc', 'kind', capped ? '' : c.higher_kind, 'type')])
     const count = typeof c.slip_count === 'number' && c.slip_count > 0 && !capped ? String(c.slip_count) : ''
     add([count ? { labelKey: 'checks.academic.subjectsRead', value: count } : null,
       list('checks.academic.notEntered', c.missing), list('checks.academic.notOnDoc', c.extra),
       list('checks.academic.gradesDiffer', c.mismatched), list('checks.academic.checkByEye', c.uncertain)])
-    const year = str(c.exam_year)
+    const year = doc(str(c.exam_year))   // web review r1: no year read off a wrong document
     if (year) add([{ labelKey: 'fact.current', value: year, chipKey: 'examYear' }])
   } else if (d.doc_type === 'higher_results') {
     const c = d.higher_check
     if (!c) return undefined
-    pair('name', doc(shownName(c.candidate_name)), appName)
+    pair('name', doc(shownName(c.candidate_name)), appName, 'name')
     add([kindRow('checks.academic.onDoc', 'kind', capped ? '' : c.kind_detected, 'kind'),
       kindRow('checks.academic.onApp', 'kind', c.kind_held)])
     const cgpa = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '')
@@ -136,22 +136,22 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
     add([list('checks.academic.notEntered', c.missing), list('checks.academic.notOnDoc', more.extra),
       list('checks.academic.gradesDiffer', c.mismatched), list('checks.academic.checkByEye', more.uncertain),
       list('checks.academic.notChecked', more.unchecked), list('checks.academic.notRecognised', c.unrecognised)])
-    const year = str(c.exam_year)
+    const year = doc(str(c.exam_year))   // web review r1: no year read off a wrong document
     if (year) add([{ labelKey: 'fact.current', value: year, chipKey: 'stpmExamYear' }])
   } else if (d.doc_type === 'semester_result') {
     const c = d.semester_check
     if (!c) return undefined
-    pair('name', shownName(c.name), appName)
-    pair('ic_no', nric(c.nric), nric(app.nric))
+    pair('name', shownName(c.name), appName, 'name')
+    pair('ic_no', nric(c.nric), nric(app.nric), 'ic_no')
     // A plain value: the semester CGPA is shown, never compared (no colour).
     const cgpa = str(c.cgpa)
     if (cgpa) add([{ labelKey: 'fact.cgpa', value: cgpa }])
   } else {
     const c = d.school_leaving_check
     if (!c) return undefined
-    pair('school', doc(str(c.school)), str(app.school))
-    pair('name', doc(shownName(c.name)), appName)
-    pair('ic_no', doc(nric(c.nric)), nric(app.nric))
+    pair('school', doc(str(c.school)), str(app.school), 'school')
+    pair('name', doc(shownName(c.name)), appName, 'name')
+    pair('ic_no', doc(nric(c.nric)), nric(app.nric), 'ic_no')
     const rating = doc(str(c.kelakuan))
     if (rating) add([{ labelKey: 'fact.behaviour', value: rating, chipKey: 'behaviour' }])
   }

@@ -160,6 +160,24 @@ describe('the Checks panel for an academic document', () => {
     expect(row(c, 'fact.behaviour')).toBeNull()
   })
 
+  test('web review r1: Name, IC No and School take their chip colour; no year under a red Type', async () => {
+    const colour = (c: HTMLElement, id: string) => row(c, id)!.querySelector('dd span')!.className
+    const l = await panel(leaving([chip('school', 'amber', 'partial'), chip('name', 'red', 'mismatch'), chip('ic_no', 'green'),
+      chip('behaviour', 'green')]))
+    expect(colour(l, 'checks.academic.onDoc.school')).toContain(STATE_COLOURS.amber.text)
+    expect(colour(l, 'checks.academic.onDoc.name')).toContain(STATE_COLOURS.red.text)
+    expect(colour(l, 'checks.academic.onDoc.ic_no')).toContain(STATE_COLOURS.green.text)
+    const s = await panel(semester([chip('name', 'amber', 'partial'), chip('ic_no', 'red', 'mismatch')]))
+    expect(colour(s, 'checks.academic.onDoc.ic_no')).toContain(STATE_COLOURS.red.text)
+    expect(colour(s, 'checks.academic.onDoc.name')).toContain(STATE_COLOURS.amber.text)
+    const wrongSlip = await panel(slip([chip('type', 'red', 'not_results_slip'), chip('name', 'red', 'not_results_slip')]))
+    expect(row(wrongSlip, 'fact.current')).toBeNull()
+    const wrongHigher = await panel(higher([chip('type', 'red', 'not_higher_results')], { exam_year: '2025' }))
+    expect(row(wrongHigher, 'fact.current')).toBeNull()
+    const spmSlot = await panel(slip([chip('type', 'red', 'higher_kind')], { higher_kind: 'stpm', slip_count: 0 }))
+    expect(text(spmSlot, 'fact.current')).toBe('2025')   // higher_kind caps nothing: the year stays
+  })
+
   test('a deferred read draws fine: no chips, no academic block', async () => {
     const doc = { ...semester([]), vision_fields: { fields: {}, student_verdict: 'review_manually' } }
     const c = await panel(doc)

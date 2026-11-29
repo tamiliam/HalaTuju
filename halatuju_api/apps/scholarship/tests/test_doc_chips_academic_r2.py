@@ -165,7 +165,7 @@ class KindUnknownTests(SimpleTestCase):
                 self.assertEqual(student(doc)['kind'], ('grey', 'none'))
 
     def test_the_cap_still_wins(self):
-        doc = higher(auth('not_stpm_results'), kind_status='', kind_detected='')
+        doc = higher(auth('not_higher_results'), kind_status='', kind_detected='')
         self.assertEqual(student(doc)['kind'], ('red', 'reupload'))
 
 

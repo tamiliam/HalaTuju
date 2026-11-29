@@ -293,9 +293,10 @@ export const REVIEWER_FAQ: QA[] = [
     },
     {
       q: <>What do the chips on a results slip or higher result mean, and where did the subject count go?</>,
-      a: <>A results slip shows <strong>Name</strong>, <strong>Subjects</strong>, <strong>Results</strong> and
-        <strong> Year</strong>; a higher result shows <strong>Name</strong>, <strong>Kind</strong>,
-        <strong> CGPA</strong>, <strong>Results</strong> and <strong>Year</strong>. Green is a match, amber needs
+      a: <>A results slip shows <strong>Name</strong>, <strong>Subjects</strong>, <strong>Results</strong> and the
+        exam year (such as <strong>SPM 2025</strong>); a higher result shows <strong>Name</strong>,
+        <strong> Qualification</strong>, <strong>CGPA</strong>, <strong>Results</strong> and the year (such as
+        <strong> STPM 2025</strong>). Green is a match, amber needs
         your eye, red does not match and grey means nothing to compare. A <strong>Type</strong> chip shows only
         when the document may not be genuine; a red one turns the other chips red. The old count of subjects
         (such as &ldquo;(8/9)&rdquo;) has gone from the drawer: the Subjects chip says whether the subjects match.
@@ -305,8 +306,8 @@ export const REVIEWER_FAQ: QA[] = [
     {
       q: <>A higher result on the <strong>SPM slot</strong> shows a red Type chip, but the other chips are not red. Why?</>,
       a: <>The student uploaded an STPM, matriculation, foundation or diploma result where the SPM slip belongs. The
-        red Type chip says so (&ldquo;A higher result was uploaded as the SPM slip.&rdquo;). The document is real, so
-        its name is still checked and nothing else turns red. Ask for the SPM slip. An amber Type that says the final
+        red Type chip says so (&ldquo;A higher result was uploaded as the SPM slip.&rdquo;). It is a results document,
+        so its name is still checked and nothing else turns red. Ask for the SPM slip. An amber Type that says the final
         one is still owed means the page is not the final result: ask for the final transcript.</>,
     },
     {

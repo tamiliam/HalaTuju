@@ -115,13 +115,13 @@ export const basicsFourChecks: ManualChapter = {
         approval is required).
         <br /><br /><strong>Results slips, higher results, semester results and school-leaving certificates</strong>{' '}
         carry the academic chips. A results slip shows <strong>Name</strong>, <strong>Subjects</strong>,{' '}
-        <strong>Results</strong> and the exam <strong>Year</strong>; a higher result (STPM, matriculation,
-        foundation or diploma) shows <strong>Name</strong>, <strong>Kind</strong>, <strong>CGPA</strong>,{' '}
-        <strong>Results</strong> and <strong>Year</strong>. Each is green when it matches the application, amber
+        <strong>Results</strong> and the exam year (such as <strong>SPM 2025</strong>); a higher result (STPM,
+        matriculation, foundation or diploma) shows <strong>Name</strong>, <strong>Qualification</strong>,{' '}
+        <strong>CGPA</strong>, <strong>Results</strong> and the year (such as <strong>STPM 2025</strong>). Each is green when it matches the application, amber
         when it needs your eye (a part match, a grade to check by eye, or a page that could not be read), red when
         it does not match, and grey when there was nothing to compare. A <strong>Type</strong> chip comes first
         only when the document may not be genuine: amber when it looks doubtful, red when it is not a results
-        document at all. A red Type turns the other chips red, because nothing on a wrong document counts. A
+        document at all. A red Type turns the other chips red, because nothing on a wrong document counts; the year keeps its own colour. A
         higher result uploaded on the SPM slot shows one red Type chip with Name beside it; it turns nothing
         else red, so ask for the SPM slip. An amber Type with the line &ldquo;Not the final result. The final one is
         still owed.&rdquo; means a final transcript is owed: ask for it. A semester result shows <strong>Name</strong> and{' '}
