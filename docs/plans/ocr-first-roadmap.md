@@ -295,6 +295,7 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
   - Files: `vision` IC read (`_should_gemini_ic`), `genuineness/ic.py` (unchanged model), and the parent-match code in the verdict.
 - **Gate:** way B capture for the parent ICs (there are none in the corpus). Zero wrong IC numbers among the documents the rules accept. **Identity:** Opus build, Opus adversarial review, owner's phone check.
   - **Note (29 Nov):** the AI second reading is not ground truth for IC numbers. The one "wrong" card in the live census (doc 7110) was the AI's error; the owner checked the card photo against the STR. Part A on head 2: 0 wrong among 94 compared.
+  - **Part B BUILT 29 Nov (branch ocr-15-partB-marker, owner option A, verdict engine 2026-11-29.2):** the student's marker must sit in the right place on the card (the father's own name before A/L, A/P, S/O, D/O, BIN or BINTI; a sibling's after it); marker on the card but out of place moves match to pending (never green, no student ticket), every case that cannot be placed stays as before; the owner accepted that a convert child (BINTI ABDULLAH) goes to pending; local census 0 moves to green.
 - **Stays AI:** the IC genuineness check (S8 moves it off 2.5), and blurred or angled cards.
 - **Complexity:** high.
 

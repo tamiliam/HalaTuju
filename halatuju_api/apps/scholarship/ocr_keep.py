@@ -137,13 +137,16 @@ def ids_with_kept_text_like(doc_ids, *, same_as: str = '', markers=(), or_none: 
     logged or printed. A blank ``same_as`` matches nothing. (OCR-15 part A 1.2.0: a parent card's
     corroborating document must not be the card's own page; the rule is
     ``vision.parent_ic_checks.text_like``.) ``or_none`` (1.2.1): also the ids of ``doc_ids`` with no
-    stored text (or blank text), so a caller that drops every id returned fails closed."""
+    stored text (or blank text, or text that folds to nothing, such as punctuation alone), so a
+    caller that drops every id returned fails closed."""
+    from .genuineness.results_doc import _norm_fold_upper_alnum
     from .vision.parent_ic_checks import text_like
     texts = dict(_kept_rows(doc_ids).values_list('document_id', 'text'))
     out = {doc_id for doc_id, text in texts.items()
            if text_like(text or '', same_as=same_as or '', markers=markers)}
     if or_none:
-        out |= {doc_id for doc_id in doc_ids if not (texts.get(doc_id) or '').strip()}
+        out |= {doc_id for doc_id in doc_ids
+                if not _norm_fold_upper_alnum(texts.get(doc_id) or '').strip()}
     return out
 
 

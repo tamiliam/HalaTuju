@@ -59,7 +59,7 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
     everyone."""
     from .income_engine import (member_relationship_status, relationship_doc_for,
                                 chain_verified_earner, earner_monthly_income,
-                                chain_link_status)
+                                chain_link_status, marker_out_of_place)
     from .income_shown import income_shown
     from .read_errors import ic_second_opinion_deferred
     evidence = []
@@ -103,7 +103,9 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
         # IC-number chain: BC parent number == income-proof number confirms a mother/father earner
         # even when the IC uploaded in their slot is the wrong card or absent (#9). The parent row
         # only: the certificate's child row still decides (#78 review round 2).
-        if rel != 'match' and m in ('mother', 'father') and chain_verified_earner(application, m):
+        # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (no new red).
+        if (rel != 'match' and m in ('mother', 'father') and chain_verified_earner(application, m)
+                and not marker_out_of_place(m, student_name, ic_name)):
             rel = chain_link_status(application)
         if rel == 'match':
             evidence.append(_item('relationship_confirmed', member=m))

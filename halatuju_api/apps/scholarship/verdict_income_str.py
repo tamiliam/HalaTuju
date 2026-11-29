@@ -71,7 +71,7 @@ def _earner_relationship(application, earner, student_name, earner_ic_name, ic_d
     IC number (`link_numbers`, request #78)."""
     from .income_engine import (father_link, mother_relationship,
                                 guardian_link, chain_verified_earner, link_numbers,
-                                chain_link_status)
+                                chain_link_status, marker_out_of_place)
     # A WRONG-TYPE relationship doc (#27: a non-BC in the birth-certificate slot) is UNUSABLE —
     # its fields prove nothing, and the student gets a specific re-upload ticket (gap, like a
     # missing doc) instead of the officer-only generic genuineness caveat.
@@ -110,7 +110,9 @@ def _earner_relationship(application, earner, student_name, earner_ic_name, ic_d
     # IC-number chain: the BC's parent number matching the income proof's number confirms a
     # mother/father earner even when the IC uploaded in their slot is the wrong card (#9). It stands
     # in for the parent row only; the certificate's child row still decides (#78 review round 2).
-    if rel != 'match' and earner in ('mother', 'father') and chain_verified_earner(application, earner):
+    # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (never a new red).
+    if (rel != 'match' and earner in ('mother', 'father') and chain_verified_earner(application, earner)
+            and not marker_out_of_place(earner, student_name, earner_ic_name)):
         rel = chain_link_status(application)
     rel = 'pending' if (rel == 'mismatch' and ic_deferred) else rel   # TD-390: half a read, no clash
     if rel == 'match':

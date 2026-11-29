@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 
 from ..document_snapshot import latest_doc, tagged_members
-from ..name_order import CONNECTOR_RE, first_connector
-from ..vision import relationship_name_match as name_match
+from ..name_order import CONNECTOR_RE, first_connector, split_patronymic
+from ..vision import _split_glued_markers, relationship_name_match as name_match
 
 
 # ── Father's name from the student's IC patronymic ───────────────────────────
@@ -75,7 +75,7 @@ def student_name_for_link(application) -> str:
 # ── Relationship checks (pure; statuses mirror the slip/offer checks) ─────────
 # 'match' | 'mismatch' | 'unknown' (can't derive) | 'pending' (not yet read).
 
-def father_relationship(student_name: str, earner_ic_name: str) -> str:
+def father_relationship(student_name: str, earner_ic_name: str, member: str = 'father') -> str:
     """Does the earner IC belong to the student's father? The father's given name
     from the student IC must appear in the earner's full IC name. A subset match
     (the given name inside the earner's fuller name) COUNTS — only disjoint tokens
@@ -83,15 +83,58 @@ def father_relationship(student_name: str, earner_ic_name: str) -> str:
 
     TD-408: a father name derived only from a bare ANAK / AK or BT / BTE answers 'match' or, as
     before TD-408, 'unknown' (so `father_link` falls back to the birth certificate exactly as it
-    did) — never a new 'mismatch' or 'pending'."""
+    did) — never a new 'mismatch' or 'pending'.
+
+    OCR-15 part B: a 'match' whose marker sits in the WRONG place on the card
+    (`marker_out_of_place`, for ``member``: 'father', 'brother' or 'sister') answers 'pending'."""
     father = father_name_from_ic(student_name)
     if not father:
         return 'unknown'                       # no patronymic → officer reviews
     if not (earner_ic_name or '').strip():
         return 'unknown' if _newly_derived(student_name) else 'pending'   # earner IC not read yet
     if name_match(father, earner_ic_name) != 'mismatch':
-        return 'match'
+        return 'pending' if marker_out_of_place(member, student_name, earner_ic_name) else 'match'
     return 'unknown' if _newly_derived(student_name) else 'mismatch'
+
+
+# ── OCR-15 part B: WHERE the marker sits on the card (owner, option A, 29 Nov 2026) ─────────────
+# "Name in the IC always sits in the same place": on a MyKad the holder's own name comes BEFORE the
+# joiner and the holder's father's name AFTER it. So the student's marker (their father's name) must
+# be the father's OWN name on his card, and the father's name on a brother's or sister's card. Part B
+# only turns a 'match' into 'pending' (a reviewer looks; no student ticket, no reason shown), never
+# anything else. Known cost the owner accepted: a convert child ("BINTI ABDULLAH", father "JOHN BIN
+# ABDULLAH") goes to pending.
+#: The joiners a place can be read from (the owner's list). Any other first connector on the card
+#: (ANAK, AK, BT, BTE), or none, and the place cannot be worked out: today's answer stands.
+_PLACE_JOINER_RE = re.compile(r'(?:a\s*/\s*[lp]|s\s*/\s*o|d\s*/\s*o|bin|binti)', re.IGNORECASE)
+
+
+def card_name_parts(card_name: str):
+    """``(own name, father's name)`` on a card split at its FIRST joiner — the split
+    `name_order.split_patronymic` makes — or None when the place cannot be worked out: no joiner,
+    a first joiner outside ``_PLACE_JOINER_RE``, or a side with no name word (an unreadable name)."""
+    m = first_connector(_split_glued_markers(card_name or ''))
+    if not m or not _PLACE_JOINER_RE.fullmatch(m.group(0)):
+        return None
+    return split_patronymic(card_name)
+
+
+def marker_out_of_place(member: str, student_name: str, earner_ic_name: str) -> bool:
+    """True ONLY when today's check says 'match' (the marker is somewhere on the card) AND the place
+    can be worked out AND the marker is not in ``member``'s place: the card's own name for a father,
+    the card's father's name for a brother or sister. False in every other case, so the caller's
+    answer stands: another member, no marker, a marker only a TD-408 connector gives (that promise:
+    never a new 'pending'), a blank card, today's no-match, or a card whose place cannot be read."""
+    if member not in _PATRONYMIC_MEMBERS or _newly_derived(student_name):
+        return False
+    father = father_name_from_ic(student_name)
+    if not father or not (earner_ic_name or '').strip() or name_match(father, earner_ic_name) == 'mismatch':
+        return False
+    parts = card_name_parts(earner_ic_name)
+    if parts is None:
+        return False
+    own, fathers = parts
+    return name_match(father, own if member == 'father' else fathers) == 'mismatch'
 
 
 def _bc_link(bc_child_name: str, bc_parent_name: str,
@@ -310,7 +353,7 @@ def member_relationship_status(member: str, student_name: str, member_ic_name: s
     if member == 'father':
         return father_link(student_name, member_ic_name, bc_child_name, bc_father_name, nums)
     if member in _PATRONYMIC_MEMBERS:            # brother / sister — patronymic only
-        return father_relationship(student_name, member_ic_name)
+        return father_relationship(student_name, member_ic_name, member)
     if member == 'mother':
         return mother_relationship(bc_child_name, bc_mother_name, student_name, member_ic_name, nums)
     if member == 'guardian':

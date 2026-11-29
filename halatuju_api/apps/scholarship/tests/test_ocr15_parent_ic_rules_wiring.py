@@ -326,6 +326,29 @@ class OnlyASeparateGenuineDocumentCounts(TestCase):
         _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
         self.assertEqual(self._judged(app, _doc(app, 'parent_ic', 'father')), ('no_corroboration', 1))
 
+    def test_text_kept_between_the_two_reads_never_passes_both_guards(self):
+        """Part A review nit (part B): the "no text" read runs FIRST. The card's own face, kept on
+        the slip just after that read, then meets the "same page" read, so the slip never stands."""
+        from django.utils import timezone
+        from apps.scholarship import ocr_keep
+        from apps.scholarship.models import ApplicantDocumentOcrText
+        app = _app()
+        slip = _doc(app, 'salary_slip', 'father', {'nric': FATHER_NRIC})
+        real, calls = ocr_keep.ids_with_kept_text_like, []
+
+        def read_then_keep(doc_ids, **kw):
+            out = real(doc_ids, **kw)
+            calls.append(kw.get('or_none', False))
+            if len(calls) == 1:
+                ApplicantDocumentOcrText.objects.create(document=slip, text=self.CARD_TEXT,
+                                                        source='vision_ocr', reader='test',
+                                                        stored_at=timezone.now())
+            return out
+        with patch.object(ocr_keep, 'ids_with_kept_text_like', side_effect=read_then_keep):
+            judged = self._judged(app, _doc(app, 'parent_ic', 'father'))
+        self.assertEqual(calls[0], True)                 # the or_none read came first
+        self.assertEqual(judged, ('no_corroboration', 1))
+
     def test_a_genuine_epf_with_no_kept_text_goes_to_the_ai(self):
         app = _app()
         _doc(app, 'epf', 'father', {'nric': FATHER_NRIC})

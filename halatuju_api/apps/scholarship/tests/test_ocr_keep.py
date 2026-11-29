@@ -483,6 +483,12 @@ class TestTheReadPath(_Base):
         self.assertNotIn(stranger.pk, ocr_keep.ids_with_kept_text_like(ids, or_none=True))
         self.assertEqual(ocr_keep.ids_with_kept_text_like([], or_none=True), set())
 
+    def test_or_none_counts_text_that_folds_to_nothing_as_no_text(self):
+        """OCR-15 part A review nit: kept text of punctuation alone (folds to nothing) is no text."""
+        dashes, words = self._store('--- / ...'), self._store('MADE UP WORDS')
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([dashes.pk, words.pk], or_none=True),
+                         {dashes.pk})
+
     def test_the_reads_never_log_the_text(self):
         a = self._store('MADE UP SECRET')
         with self.assertNoLogs('apps.scholarship.ocr_keep'):

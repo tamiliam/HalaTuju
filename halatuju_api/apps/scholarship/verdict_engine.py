@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-11-29.1'   # TD-778: a glued connector of the printed sex reads close.
+VERDICT_ENGINE_VERSION = '2026-11-29.2'   # OCR-15 part B: the father's marker must sit in his place.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.
@@ -251,7 +251,7 @@ def _str_precedence_verdict(application, utility=None):
         applied via ``confirmed_members``."""
     from .income_engine import (household_str_status, _member_ic_doc, letter_names,
                                 member_relationship_status, chain_verified_earner, chain_link_status,
-                                student_name_for_link, link_numbers)
+                                student_name_for_link, link_numbers, marker_out_of_place)
     grade, member = household_str_status(application)
     if not grade or not member:
         return None
@@ -271,7 +271,9 @@ def _str_precedence_verdict(application, utility=None):
     rel = member_relationship_status(member, student_name, ic_name, bcf.get('bc_child_name', ''),
                                      bcf.get('bc_mother_name', ''), g_name,
                                      bcf.get('bc_father_name', ''), g_ward, nums)
-    if rel != 'match' and member in ('mother', 'father') and chain_verified_earner(application, member):
+    # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (never a new red).
+    if (rel != 'match' and member in ('mother', 'father') and chain_verified_earner(application, member)
+            and not marker_out_of_place(member, student_name, ic_name)):
         rel = chain_link_status(application)     # the parent row only (#78 review round 2)
     if rel != 'match':
         return None            # recipient not yet an established parent/guardian → route logic runs

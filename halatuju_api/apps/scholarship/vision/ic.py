@@ -55,13 +55,15 @@ def _corroborating_sources(doc, text: str):
     and the caller reads that as a failed check (the AI)."""
     from ..income_engine import parent_ic_sources
     sources = parent_ic_sources(doc)
+    need_text = [s['id'] for s in sources if parent_ic_checks.needs_kept_text(s['type'])]
+    # Blank same_as and no markers match no text, so this is exactly the ids with none kept. Read
+    # FIRST (part A review nit): text kept between the two reads then still meets the "same" read
+    # below, so no source can pass with neither guard having seen its text.
+    no_text = ocr_keep.ids_with_kept_text_like(need_text, or_none=True) if need_text else set()
     same = set()
     for markers in {parent_ic_checks.card_face_markers(s['type']) for s in sources}:
         ids = [s['id'] for s in sources if parent_ic_checks.card_face_markers(s['type']) == markers]
         same |= ocr_keep.ids_with_kept_text_like(ids, same_as=text or '', markers=markers)
-    need_text = [s['id'] for s in sources if parent_ic_checks.needs_kept_text(s['type'])]
-    # Blank same_as and no markers match no text, so this is exactly the ids with none kept.
-    no_text = ocr_keep.ids_with_kept_text_like(need_text, or_none=True) if need_text else set()
     kept = [s for s in sources if s['id'] not in same and s['id'] not in no_text]
     return kept, [s['nric'] for s in sources if s['id'] in no_text and s['id'] not in same]
 

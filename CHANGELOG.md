@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: OCR-15 part B - the parentage marker must sit in the father's place
+
+Owner option A, 29 Nov 2026 (branch ocr-15-partB-marker, not pushed). Identity work. Verdict engine 2026-11-29.2. Migration: none. Services: api.
+- **What changes:** until now the father check asked only whether the student's parentage marker (the name after A/L, A/P, BIN or BINTI on the student's card) appears somewhere on the father's card. It now also asks WHERE: on the father's card the marker must be his own name (before the joiner); on a brother's or sister's card it must be the father's name (after the joiner). When the marker is on the card but in the wrong place, the answer is "pending" instead of a match: a reviewer looks; the student gets no ticket and sees no reason. This closes the gap where a brother's card filed in the father's slot read as the father.
+- **What does not change:** part B can never add a green and only moves a match to pending. A card with no A/L, A/P, S/O, D/O, BIN or BINTI joiner (or only ANAK, AK, BT or BTE), a name with an empty side, a blank card, a marker taken only from a bare ANAK or BT on the student's card, and today's no-match all stay exactly as before. The IC-number chain can no longer turn such a pending into a match or a red. The student payload (TD-802) is unchanged: no new key.
+- **Known cost (accepted by the owner):** a child of a convert (for example SITI BINTI ABDULLAH, whose father's card reads JOHN BIN ABDULLAH) now goes to pending, and a reviewer clears it.
+- **Also (part A review nits):** the parent IC read checks "no kept text" before "same page", so text kept between the two reads cannot slip past both; kept text that is only punctuation counts as no text. Parent IC rules version unchanged.
+- **Local census (counts only):** see the hand-back; 0 moves to green.
+
 ### feat: document chip standard, Sprint 4 (Phase A) - the STR chips (branch chip-std-s4, not pushed)
 
 Owner-approved target 29 Nov. Presenting only: the chips draw the engine's `str_check.current_status`; no engine, ladder, verdict, band, award or MODEL_VERSION change. Migration: none. Services: api, web.

@@ -14,8 +14,8 @@ from ..document_snapshot import latest_doc, live_docs
 from ..read_errors import ic_second_opinion_deferred
 from ..vision import nric_close, relationship_name_match as name_match
 from .buckets import _name_bucket, _nric_bucket
-from .relationships import (member_relationship_status, relationship_inputs_and_numbers,
-                            student_name_for_link)
+from .relationships import (marker_out_of_place, member_relationship_status,
+                            relationship_inputs_and_numbers, student_name_for_link)
 from .salary_figures import _doc_fields
 
 
@@ -140,6 +140,7 @@ def student_income_ic_check(doc):
     readable = bool(getattr(doc, 'vision_run_at', None)) and not getattr(doc, 'vision_error', '') and bool(name)
 
     name_status = 'pending'
+    out_of_place = False      # OCR-15 part B: the marker sits in the wrong place on the card
     if not member or not name:
         name_status = 'unknown' if (readable and not member) else 'pending'
     else:
@@ -151,6 +152,7 @@ def student_income_ic_check(doc):
         name_status = member_relationship_status(member, student_name, name,
                                                  bc_child, bc_mother, letter_name, bc_father,
                                                  letter_ward, nums)
+        out_of_place = marker_out_of_place(member, student_name, name)
 
     # Cross-check against the cluster's income proof (STR / salary slip) — the reason the
     # earner IC is uploaded. Green when the IC's name + number match the proof's recipient.
@@ -178,7 +180,9 @@ def student_income_ic_check(doc):
     wrong_card = False
     if chain_verified:
         wrong_card = 'mismatch' in (name_status, proof_name_status, proof_nric_status)
-        if name_status != 'match':               # a link that already matches stays (the callers' rule)
+        # A link that already matches stays (the callers' rule); OCR-15 part B: so does a marker
+        # out of place ('pending'), or the chain could newly red it.
+        if name_status != 'match' and not out_of_place:
             name_status = chain_link_status(app)     # the parent row only (#78 review round 2)
     # TD-390: the card needed the Gemini second opinion and our outage skipped it — a mismatch read
     # off half a read is not a finding. Pending until the hourly sweep re-reads it; never a match.
