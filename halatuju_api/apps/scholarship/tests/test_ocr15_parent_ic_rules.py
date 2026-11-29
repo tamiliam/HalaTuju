@@ -228,7 +228,7 @@ class TheNumberMustBeCorroborated(SimpleTestCase):
         scorer already rejects a card photo by (never 'KAD PENGENALAN' or 'MYKAD': payslip labels)."""
         from apps.scholarship.genuineness import salary_doc
         self.assertEqual(list(pc.CARD_FACE_MARKERS), list(salary_doc._MYKAD))
-        self.assertEqual(pc.PARENT_IC_RULES_VERSION, '1.2.1')
+        self.assertEqual(pc.PARENT_IC_RULES_VERSION, '1.2.2')   # 1.2.2: punctuation-only kept text = none
 
     def test_a_slip_or_epf_must_have_kept_text(self):
         """1.2.1: only the income proofs need kept text; a BC or STR type check rejects a MyKad."""

@@ -65,7 +65,7 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
     evidence = []
     found = {
         'any_financial': False,   # ≥1 member supplied a payslip/EPF (or an ACCEPTED declared income)
-        'all_confirmed': True,    # every member's relationship is a positive 'match'
+        'all_confirmed': True,    # every member's relationship is a 'match' (a marker-only pending counts)
         'declared_backed': [], 'declared_unproven': [],   # Phase 2A: carried by a declared amount
         'declared_form': [],      # #374: carried by an approved DECLARATION form in the payslip slot
         'ic_missing': [], 'ic_unreadable': [], 'patronymic_mismatch': [], 'ic_deferred': [],
@@ -116,10 +116,12 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
             else:
                 found['patronymic_mismatch'].append(m)
             found['all_confirmed'] = False
+        elif rel == 'pending' and marker_out_of_place(m, student_name, ic_name):
+            # OCR-15 part B review fix 2: a marker-only pending is today's match for every red
+            # (the over-line test runs); it only keeps the green off (`_salary_place_verdict`).
+            found['marker_out_of_place'].append(m)
         else:                       # 'unknown' (no patronymic) / 'pending' (not read) — no claim
             found['all_confirmed'] = False
-            if rel == 'pending' and marker_out_of_place(m, student_name, ic_name):
-                found['marker_out_of_place'].append(m)
 
         # ⚠ SHOWN, NOT PRESENT (TD-262 chunk 3, F10). This asked whether a payslip/EPF ROW exists,
         # so a MyKad photographed into the payslip slot painted the officer's screen with financial
@@ -233,7 +235,7 @@ def _salary_place_verdict(application, members, evidence, found, gap, review):
             # still places the final verdict; circumstances may apply at interview.
             return _fact('income', 'gap', evidence,
                          [_item('income_above_b40_line', amount=pc, ceiling=ceiling)])
-        if found['any_financial'] and band in ('probable', 'unsure'):
+        if found['any_financial'] and band in ('probable', 'unsure') and not found['marker_out_of_place']:
             # Under the (two-test) line — I4 keeps its historical binary green here: the
             # cluster is fully confirmed on this path, so the fall-through's thin-margin
             # 'unsure' demotion deliberately does NOT apply (that grading compensates for
@@ -299,12 +301,18 @@ def with_marker_note(fact, members):
     """OCR-15 part B review: name a parentage marker that sits out of place (a brother's card in the
     father's slot) for the REVIEWER. The item goes LAST, after the band is placed, so it decides no
     band and leads no tile (``unresolved[0]`` is unchanged); it is not in ``CODE_TO_TICKET``, so no
-    student ticket, and the student payload never carries the verdict. An exact repeat is skipped (a
-    raised STR fact already carries the salary reading's items)."""
-    if members:
-        note = _item('father_marker_out_of_place', members=list(members))
-        if note not in fact['unresolved']:
-            fact['unresolved'].append(note)
+    student ticket, and the student payload never carries the verdict. Review fix 2: ONE note per
+    fact — a raised STR fact already carries the salary reading's note, so the members are merged
+    into it (in order, no repeats) even when the two lists differ."""
+    if not members:
+        return fact
+    for i, item in enumerate(fact['unresolved']):
+        if item.get('code') == 'father_marker_out_of_place':     # a new item: never mutate a shared one
+            have = list((item.get('params') or {}).get('members') or [])
+            fact['unresolved'][i] = _item('father_marker_out_of_place',
+                                          members=have + [m for m in dict.fromkeys(members) if m not in have])
+            return fact
+    fact['unresolved'].append(_item('father_marker_out_of_place', members=list(dict.fromkeys(members))))
     return fact
 
 

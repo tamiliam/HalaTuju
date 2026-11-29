@@ -44,6 +44,20 @@ def str_route_income_fact(application, earner, str_doc, student_name, present, e
     return with_marker_note(fact, [earner] if out else [])
 
 
+def marker_only_precedence_fact(application, member, evidence, grade):
+    """OCR-15 part B review fix 2: STR PRECEDENCE when the ONLY doubt is the father's marker out of
+    place. It still settles (the route split never runs, so the student's tickets are today's), with
+    no ``relationship_confirmed`` and the band this module already gives an unconfirmed relationship
+    (`_place_income_verdict`): a not-current STR item → 'review'; else 'recommend' with the open item.
+    Never green, never red; the reviewer-only note says why."""
+    from .verdict_income_salary import with_marker_note
+    if grade == 'current':
+        fact = _fact('income', 'recommend', evidence, [_income_open_item(application)])
+    else:
+        fact = _fact('income', 'review', evidence, [_item('str_not_current', status='unconfirmed')])
+    return with_marker_note(fact, [member])
+
+
 def _earner_ic(application, earner, evidence, gap, review):
     """── Earner IC (the income docs are issued in their name) ── Returns ``(name, deferred,
     nric)``; the IC number scores the earner's relationship row (request #78)."""

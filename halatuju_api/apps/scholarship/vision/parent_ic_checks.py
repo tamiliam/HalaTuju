@@ -42,6 +42,9 @@ The checks, in order (the first failure is the answer, a short code, never perso
   guard could not run on it; a combined IC + payslip scan reads genuine on its wage fields. Its
   number still VETOES (``veto_numbers``): one that differs from the read = they disagree, so
   1.2.1 only ever refuses more than 1.2.0; one that agrees never counts as a source.
+  1.2.2 (OCR-15 part B review): kept text that folds to nothing (punctuation or spaces only)
+  counts as NO kept text (the kept-text store's ``or_none`` reading), so such a slip or
+  EPF is dropped as above. It only ever refuses more than 1.2.1.
 
 Pure: no database, no network, never raises (a fault reads as a failed check)."""
 
@@ -53,7 +56,7 @@ from .names import _canonical_nric, canonical_name_tokens, name_match
 
 #: Recorded with each parent card's outcome (``vision_fields['parent_ic_rules']``) so a decision
 #: can always be traced to the rules that made it. Bump on any change to the checks below.
-PARENT_IC_RULES_VERSION = '1.2.1'
+PARENT_IC_RULES_VERSION = '1.2.2'
 
 #: 1.2.0: words printed on a MyKad's own face (the same list the salary slip, water and electricity
 #: scorers reject a card photo by; 'KAD PENGENALAN' and 'MYKAD' are left out because a real payslip,

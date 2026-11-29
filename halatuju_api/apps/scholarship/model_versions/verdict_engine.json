@@ -159,5 +159,10 @@
     "digest": "37e1558d514fbc6ab786db79e296e3b29d1ab505b718d13232621665a82d5cf2",
     "note": "OCR-15 part B review fix (2026-11-29; 2026-11-29.2 never shipped). The student side is exactly as before part B: income_engine/evidence.member_cluster_complete reads a card whose only fault is a marker out of place as the match it was, so salary_income_satisfied, income_established, the income gate, document_red_blockers and the consent-time route switch give today's answers. The reviewer side keeps the pending (no relationship_confirmed, so never green) and now names it: a new officer-only item father_marker_out_of_place, appended LAST after the band is placed on both routes (verdict_income_salary.with_marker_note), so it moves no band, leads no tile and is not a student ticket (not in CODE_TO_TICKET).",
     "also_ok": []
+  },
+  "2026-11-29.4": {
+    "digest": "f4387d70f4cd23a8d69ed6574161186a8e428aefd74b4d5ad39768d937d8adb6",
+    "note": "OCR-15 part B review fix 2 (2026-11-29; 2026-11-29.3 never shipped). (1) STR PRECEDENCE (verdict_engine._str_precedence_verdict) still settles when the recipient's only doubt is a marker out of place: no relationship_confirmed, the STR route's own band for an unconfirmed relationship (verdict_income_str.marker_only_precedence_fact: a current STR is recommend with the open item, an approved STR with no date stays review with str_not_current), plus father_marker_out_of_place. The route split never runs, so the student's tickets are today's. (2) Salary route: a marker-only pending counts as today's match for the over-B40 test, so income_above_b40_line (red) and profile_engine's emphasis are kept; it only keeps the green and the declared Probable off (recommend with the open item). (3) with_marker_note merges into ONE note per fact, members in order without repeats.",
+    "also_ok": []
   }
 }

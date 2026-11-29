@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-11-29.3'   # OCR-15 part B review: gates as today, a reviewer note.
+VERDICT_ENGINE_VERSION = '2026-11-29.4'   # OCR-15 part B review 2: STR precedence + over-line red kept.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.
@@ -272,17 +272,22 @@ def _str_precedence_verdict(application, utility=None):
                                      bcf.get('bc_mother_name', ''), g_name,
                                      bcf.get('bc_father_name', ''), g_ward, nums)
     # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (never a new red).
+    marker_only = rel == 'pending' and marker_out_of_place(member, student_name, ic_name)
     if (rel != 'match' and member in ('mother', 'father') and chain_verified_earner(application, member)
-            and not marker_out_of_place(member, student_name, ic_name)):
+            and not marker_only):
         rel = chain_link_status(application)     # the parent row only (#78 review round 2)
-    if rel != 'match':
+    if rel != 'match' and not marker_only:
         return None            # recipient not yet an established parent/guardian → route logic runs
     # TD-287 (review F5): the caller's own bills reading, deep-copied; None reads them here.
     evidence = _utility_context(application) if utility is None else copy.deepcopy(utility)
     if ic_name:
         evidence.append(_item('earner_ic_present', member=member, name=ic_name))
-    evidence.append(_item('relationship_confirmed', member=member))
+    if not marker_only:
+        evidence.append(_item('relationship_confirmed', member=member))
     evidence.append(_item('str_verified'))
+    if marker_only:    # review fix 2: still settles; the STR route's own band, never green or red
+        from .verdict_income_str import marker_only_precedence_fact
+        return marker_only_precedence_fact(application, member, evidence, grade)
     if grade == 'current':
         return _fact('income', 'verified', evidence, [])
     # unconfirmed (approved, no date) → Probable (blue); confirm the cycle at interview.

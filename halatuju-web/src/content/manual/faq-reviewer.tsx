@@ -310,10 +310,12 @@ export const REVIEWER_FAQ: QA[] = [
       a: <>The student&rsquo;s name carries their father&rsquo;s name after A/L, A/P, S/O, D/O, BIN or BINTI. On the
         father&rsquo;s own MyKad that name is <em>his own name</em>; on a sibling&rsquo;s card it sits <em>after</em>
         their A/L or BIN. This card has the name in the sibling&rsquo;s place (for example ALI BIN AHMAD, when the
-        student&rsquo;s father is AHMAD). The father link stays <strong>pending</strong>, with no &ldquo;relationship
+        student&rsquo;s father is AHMAD). The same note appears when a brother&rsquo;s or sister&rsquo;s slot holds a
+        card shaped like the father&rsquo;s. The link stays <strong>pending</strong>, with no &ldquo;relationship
         confirmed&rdquo;, and the band does not go green on this card alone. The student sees nothing and gets no
-        ticket. Open the card and compare it with the <strong>birth certificate</strong>. If it is the
-        father&rsquo;s card, carry on. If it is a sibling&rsquo;s, ask for the father&rsquo;s card in the usual way.
+        ticket. Open the card and compare it with the <strong>birth certificate</strong>, or ask for it if it is
+        not on file. If the card belongs to the person in that slot, carry on. If not, ask for the right card in
+        the usual way.
         A child named BINTI ABDULLAH whose father is &ldquo;NAME BIN ABDULLAH&rdquo; can raise the same note, so
         check the birth certificate.</>,
     },

@@ -302,3 +302,143 @@ class TestPendingReachesNoStudentTwoMembersAndStr(_ReviewFixtures, TestCase):
                 self.assertEqual(side['red'], [])
                 self.assertNotIn('father_patronymic_mismatch', side['tickets'])
                 self.assertNotIn('income_relationship_mismatch', side['advice'])
+
+
+#: Review fix 2. The convert child: the father's own name is ABDULLAH only on a convert's card that
+#: carries it AFTER the joiner (JOHN BIN ABDULLAH); ABDULLAH BIN OSMANALI is the control.
+_CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL = (
+    'SITI BINTI ABDULLAH', 'JOHN BIN ABDULLAH', 'ABDULLAH BIN OSMANALI')
+
+
+class TestReviewFix2StrPrecedenceStillSettles(_ReviewFixtures, TestCase):
+    """Review fix 2, must-fix: a current Lulus STR in the card's name and number settles income
+    BEFORE the route split. When the only doubt is a marker out of place it must still settle (no
+    salary-route asks for the mother's papers), at the STR route's band for an unconfirmed
+    relationship: never green, never red, the tickets exactly the control's."""
+
+    def _str_household(self, suffix, student, card, year='2026'):
+        from apps.scholarship.tests.factories import matched_str_pair
+        p = StudentProfile.objects.create(
+            supabase_user_id=f'pbr2-{suffix}', name=student, nric='050505-05-0505',
+            household_income=1500, household_size=5)
+        app = make_application('shortlisted', cohort=self.cohort, student=p, income_route='salary',
+                               income_working_members=['father', 'mother'])
+        ApplicantDocument.objects.create(
+            application=app, doc_type='salary_slip', household_member='father',
+            storage_path=f'x/salary_slip/{suffix}', vision_run_at=timezone.now(), vision_name=card)
+        matched_str_pair(app, name=card, nric='700101-14-5003', member='father', year=year)
+        return app
+
+    def _income(self, app):
+        from apps.scholarship.verdict_engine import build_verdict
+        return next(f for f in build_verdict(app) if f['fact'] == 'income')
+
+    def _pair(self, tag, student, card, control, year='2026'):
+        today = self._str_household(f'{tag}t', student, control, year)
+        now = self._str_household(f'{tag}n', student, card, year)
+        return today, now
+
+    def _assert_settles_like_the_control(self, today, now, band_now):
+        ti, ni = self._income(today), self._income(now)
+        codes = [i['code'] for i in ni['unresolved']]
+        self.assertEqual(ni['status'], band_now)
+        self.assertNotIn('relationship_confirmed', [i['code'] for i in ni['evidence']])
+        self.assertIn('relationship_confirmed', [i['code'] for i in ti['evidence']])
+        # The route split never ran: none of the salary route's asks for the mother's papers.
+        self.assertNotIn('earner_ic_missing', codes)
+        self.assertNotIn('birth_cert_missing', codes)
+        self.assertEqual(codes.count('father_marker_out_of_place'), 1)
+        self.assertEqual(ni['unresolved'][-1],
+                         {'code': 'father_marker_out_of_place', 'params': {'members': ['father']}})
+        side_today, side_now = self._student_side(today), self._student_side(now)
+        self.assertEqual(side_now, side_today)          # gate, clusters, red, tickets, advice
+        self.assertNotIn('birth_cert_missing', side_now['tickets'])
+        self.assertNotIn('earner_ic_missing', side_now['tickets'])
+        return ti, ni
+
+    def test_convert_child_current_str_is_amber_with_the_controls_tickets(self):
+        today, now = self._pair('cv', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
+        ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
+        self.assertEqual([i['code'] for i in ni['unresolved']],
+                         ['income_not_means_tested', 'father_marker_out_of_place'])
+
+    def test_brother_card_current_str_is_amber_with_the_controls_tickets(self):
+        today, now = self._pair('bc', 'KAVIN A/L MURUGESAN', _BROTHER_CARD, _FATHER_CARD)
+        ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
+
+    def test_means_tested_gift_names_the_interview_item(self):
+        from unittest import mock
+        with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True):
+            today, now = self._pair('mt', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
+            ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        self.assertEqual(ti['status'], 'verified')
+        self.assertEqual([i['code'] for i in ni['unresolved']],
+                         ['income_unverified_needs_interview', 'father_marker_out_of_place'])
+
+    def test_the_card_reads_pending_and_the_gate_is_open(self):
+        today, now = self._pair('gt', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
+        ic = ApplicantDocument.objects.get(application=now, doc_type='parent_ic')
+        self.assertEqual(income_engine.student_income_ic_check(ic)['name_status'], 'pending')
+        self.assertEqual(self._student_side(now)['gate'], [])
+        self.assertEqual(self._student_side(now)['red'], [])
+
+
+class TestReviewFix2OverTheLineRedIsKept(_ReviewFixtures, TestCase):
+    """Review fix 2: a marker-only pending is today's match for the over-B40 test, so the salary
+    route's red and profile_engine's extenuating-circumstances emphasis stay."""
+
+    def _over(self, app):
+        from unittest import mock
+        from apps.scholarship.profile_engine import _income_above_line
+        from apps.scholarship.verdict_engine import build_verdict
+        with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True), \
+                mock.patch('apps.scholarship.income_engine.income_headroom',
+                           return_value=('over', {'per_capita': 2500, 'per_capita_ceiling': 1000})):
+            income = next(f for f in build_verdict(app) if f['fact'] == 'income')
+            return income, _income_above_line(app), self._student_side(app)
+
+    def test_red_and_profile_emphasis_kept(self):
+        today = self._over(self._household('ot', _FATHER_CARD, 'salary', members=('father',)))
+        now = self._over(self._household('on', _BROTHER_CARD, 'salary', members=('father',)))
+        self.assertEqual((today[0]['status'], now[0]['status']), ('gap', 'gap'))
+        self.assertEqual([i['code'] for i in today[0]['unresolved']], ['income_above_b40_line'])
+        self.assertEqual([i['code'] for i in now[0]['unresolved']],
+                         ['income_above_b40_line', 'father_marker_out_of_place'])
+        self.assertEqual((today[1], now[1]), (True, True))
+        self.assertEqual(now[2], today[2])
+        self.assertNotIn('relationship_confirmed', [i['code'] for i in now[0]['evidence']])
+
+    def test_an_unread_relationship_still_skips_the_red(self):
+        # Other pending relationships do not change: a blank card (no claim) is not a match today.
+        income, above, _side = self._over(self._household('ob', '', 'salary', members=('father',)))
+        self.assertNotIn('income_above_b40_line', [i['code'] for i in income['unresolved']])
+        self.assertFalse(above)
+
+
+class TestReviewFix2OneMergedNote(SimpleTestCase):
+    """Review fix 2 nit: one fact carries ONE father_marker_out_of_place listing every member,
+    even when a raised STR fact already carries the salary reading's note for other members."""
+
+    def test_the_members_merge_in_order_without_repeats(self):
+        from apps.scholarship.verdict_engine import _fact, _item
+        from apps.scholarship.verdict_income_salary import with_marker_note
+        first = _item('father_marker_out_of_place', members=['brother', 'father'])
+        fact = _fact('income', 'gap', [], [_item('earner_ic_missing', members=['mother']), first])
+        out = with_marker_note(fact, ['father', 'sister', 'sister'])
+        notes = [i for i in out['unresolved'] if i['code'] == 'father_marker_out_of_place']
+        self.assertEqual(notes, [{'code': 'father_marker_out_of_place',
+                                  'params': {'members': ['brother', 'father', 'sister']}}])
+        self.assertEqual(out['unresolved'][0]['code'], 'earner_ic_missing')     # the lead is unchanged
+        self.assertEqual(first['params']['members'], ['brother', 'father'])     # never mutated
+        self.assertEqual(out['status'], 'gap')
+
+    def test_no_members_no_note_and_a_fresh_note_goes_last(self):
+        from apps.scholarship.verdict_engine import _fact, _item
+        from apps.scholarship.verdict_income_salary import with_marker_note
+        fact = _fact('income', 'recommend', [], [_item('income_not_means_tested')])
+        self.assertEqual(with_marker_note(fact, [])['unresolved'], [_item('income_not_means_tested')])
+        out = with_marker_note(fact, ['father'])
+        self.assertEqual(out['unresolved'][-1],
+                         {'code': 'father_marker_out_of_place', 'params': {'members': ['father']}})
