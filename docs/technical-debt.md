@@ -10205,6 +10205,10 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-29 (OCR-15 part A final review, should-fix).** A parent card can stand without the AI when its number equals the STR recipient number. If the STR upload is a page that also holds a photo of the card's front, the STR's first number is the same card read by the same free OCR, so it is not independent evidence. The text guard checks only the back-of-card words on an STR (an STR prints WARGANEGARA itself). Doc 7110 was not this case: the owner checked that its card and STR agree. **Fix:** a card accepted on an STR alone also needs a birth certificate or a salary slip / EPF, or the STR's kept text must not hold the card's printed name line; add a test for a combined STR + MyKad page. *(A-S)*
 
+### [TD-817] Free text in the officer drawer can hold a school or a name - low
+
+**Raised 2026-11-29 (chip standard S5 web review, r1). Owner decision: (a) move to the Checks panel, or (b) keep.** The officer documents drawer still shows the free AI warning text (`vision_fields.warnings`) on higher results, and the school-leaving "Notes" (activities), outside the Checks panel. Both are older than S5. Either can hold a school or a person's name, against the rule that names, IC numbers and schools show only in the Checks panel. Display only; no verdict moves. **Fix (if a):** move both into the academic Checks panel block in a later chip sprint, and add a jest test that the drawer shows neither. *(W-S)*
+
 ### [TD-824] The birth-certificate father row is not position-checked - low
 
 **Raised 2026-11-29 (OCR-15 part B review).** Part B checks only the parent IC card: the student's parentage marker must sit in the father's own place (before A/L or BIN) on the father's card, and after the joiner on a brother's or sister's card. When the father is linked through the birth certificate instead, the certificate's father row is still matched anywhere in the name, as before part B. **Fix:** apply the same place rule to the certificate's father row, with tests for a father row that holds a brother's or grandfather's name shape. *(A-S)*
