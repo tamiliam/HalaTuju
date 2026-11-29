@@ -10207,7 +10207,7 @@ Sol's Malay and Tamil read. *(C - S)*
 
 ### [TD-817] Free text in the officer drawer can hold a school or a name - low
 
-**Raised 2026-11-29 (chip standard S5 web review, r1). Owner decision: (a) move to the Checks panel, or (b) keep.** The officer documents drawer still shows the free AI warning text (`vision_fields.warnings`) on higher results, and the school-leaving "Notes" (activities), outside the Checks panel. Both are older than S5. Either can hold a school or a person's name, against the rule that names, IC numbers and schools show only in the Checks panel. Display only; no verdict moves. **Fix (if a):** move both into the academic Checks panel block in a later chip sprint, and add a jest test that the drawer shows neither. *(W-S)*
+**Raised 2026-11-29 (chip standard S5 web review, r1). Owner decision 2026-11-29: (a) move both to the Checks panel in a later chip sprint (not S5).** The officer documents drawer still shows the free AI warning text (`vision_fields.warnings`) on higher results, and the school-leaving "Notes" (activities), outside the Checks panel. Both are older than S5. Either can hold a school or a person's name, against the rule that names, IC numbers and schools show only in the Checks panel. Display only; no verdict moves. **Fix:** move both into the academic Checks panel block in a later chip sprint, and add a jest test that the drawer shows neither. *(W-S)*
 
 ### [TD-824] The birth-certificate father row is not position-checked - low
 
