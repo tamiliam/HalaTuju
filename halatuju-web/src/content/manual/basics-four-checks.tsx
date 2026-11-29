@@ -121,8 +121,8 @@ export const basicsFourChecks: ManualChapter = {
         when it needs your eye (a part match, a grade to check by eye, or a page that could not be read), red when
         it does not match, and grey when there was nothing to compare. A <strong>Type</strong> chip comes first
         only when the document may not be genuine: amber when it looks doubtful, red when it is not a results
-        document at all. A red Type turns the other chips red, because nothing on a wrong document counts; the year keeps its own colour. A
-        higher result uploaded on the SPM slot shows one red Type chip with Name beside it; it turns nothing
+        document at all. A red Type turns the other chips red, because nothing on a wrong document counts; the year keeps its own colour in the drawer, and the Checks panel does not show it. A
+        higher result uploaded on the SPM slot shows one red Type chip with Name and the year beside it; it turns nothing
         else red, so ask for the SPM slip. An amber Type with the line &ldquo;Not the final result. The final one is
         still owed.&rdquo; means a final transcript is owed: ask for it. A semester result shows <strong>Name</strong> and{' '}
         <strong>IC No</strong>; its CGPA is a plain value with no colour, because nothing checks it. A
