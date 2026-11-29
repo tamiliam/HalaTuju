@@ -127,11 +127,11 @@ export const roleReviewer: ManualChapter = {
       perm: 'review',
       title: 'A card in the father’s slot may be a sibling’s',
       body: (
-        <>A student&rsquo;s name carries her father&rsquo;s name after <strong>A/L, A/P, S/O, D/O, BIN or
+        <>A student&rsquo;s name carries their father&rsquo;s name after <strong>A/L, A/P, S/O, D/O, BIN or
         BINTI</strong>. On the father&rsquo;s own MyKad that name is <em>his own name</em>, before his A/L or BIN.
         On a brother&rsquo;s or sister&rsquo;s card it sits <em>after</em> their A/L or BIN. If the card in the
-        father&rsquo;s slot has his name in the sibling&rsquo;s place (for example ALI BIN AHMAD, when her father
-        is AHMAD), you will see a note that the card may be a brother&rsquo;s or sister&rsquo;s.
+        father&rsquo;s slot has his name in the sibling&rsquo;s place (for example ALI BIN AHMAD, when the student&rsquo;s
+        father is AHMAD), you will see a note that the card may be a brother&rsquo;s or sister&rsquo;s.
         <br /><br />
         The father link stays <strong>pending</strong>: it does not say &ldquo;relationship confirmed&rdquo;, and
         the band does not go green on this card alone. The student sees nothing new and gets no ticket. Open the
