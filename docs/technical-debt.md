@@ -10172,3 +10172,7 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-807] A two-month period such as Dis 2025 - Jan 2026 reads as Jan 2025 - medium
 
 **Raised 2026-11-29 (NRIC lane, chip work).** The date parser takes the second month name with the first year. So Dis 2025 - Jan 2026 becomes Jan 2025, and the document looks older than it is. **Fix:** parse each month with its own year, use the later end of the range, and add tests for Malay and English month names across a year end. *(A-S)*
+
+### [TD-816] An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
+
+**Raised 2026-11-29 (OCR-15 part A final review, should-fix).** A parent card can stand without the AI when its number equals the STR recipient number. If the STR upload is a page that also holds a photo of the card's front, the STR's first number is the same card read by the same free OCR, so it is not independent evidence. The text guard checks only the back-of-card words on an STR (an STR prints WARGANEGARA itself). Doc 7110 was not this case: the owner checked that its card and STR agree. **Fix:** a card accepted on an STR alone also needs a birth certificate or a salary slip / EPF, or the STR's kept text must not hold the card's printed name line; add a test for a combined STR + MyKad page. *(A-S)*
