@@ -306,6 +306,18 @@ export const REVIEWER_FAQ: QA[] = [
         verdict are worked out exactly as before.</>,
     },
     {
+      q: <>A note says the card in the <strong>father&rsquo;s slot</strong> may be a brother&rsquo;s or sister&rsquo;s. What do I do?</>,
+      a: <>The student&rsquo;s name carries her father&rsquo;s name after A/L, A/P, S/O, D/O, BIN or BINTI. On the
+        father&rsquo;s own MyKad that name is <em>his own name</em>; on a sibling&rsquo;s card it sits <em>after</em>
+        their A/L or BIN. This card has the name in the sibling&rsquo;s place (for example ALI BIN AHMAD, when her
+        father is AHMAD). The father link stays <strong>pending</strong>, with no &ldquo;relationship
+        confirmed&rdquo;, and the band does not go green on this card alone. The student sees nothing and gets no
+        ticket. Open the card and compare it with the <strong>birth certificate</strong>. If it is the
+        father&rsquo;s card, carry on. If it is a sibling&rsquo;s, ask for the father&rsquo;s card in the usual way.
+        A child named BINTI ABDULLAH whose father is &ldquo;NAME BIN ABDULLAH&rdquo; can raise the same note, so
+        check the birth certificate.</>,
+    },
+    {
       q: <>How do I ask the student a question?</>,
       a: <>Use <strong>Raise a query</strong> or <strong>Request a document</strong>. They get an email; their
         reply shows in the <strong>Outstanding</strong> box. While the student is still completing their

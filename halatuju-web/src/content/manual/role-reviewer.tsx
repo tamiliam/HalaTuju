@@ -123,6 +123,26 @@ export const roleReviewer: ManualChapter = {
       alt: 'The applicant review screen and details',
     },
     {
+      anchor: 'reviewer-father-name-out-of-place',
+      perm: 'review',
+      title: 'A card in the father’s slot may be a sibling’s',
+      body: (
+        <>A student&rsquo;s name carries her father&rsquo;s name after <strong>A/L, A/P, S/O, D/O, BIN or
+        BINTI</strong>. On the father&rsquo;s own MyKad that name is <em>his own name</em>, before his A/L or BIN.
+        On a brother&rsquo;s or sister&rsquo;s card it sits <em>after</em> their A/L or BIN. If the card in the
+        father&rsquo;s slot has his name in the sibling&rsquo;s place (for example ALI BIN AHMAD, when her father
+        is AHMAD), you will see a note that the card may be a brother&rsquo;s or sister&rsquo;s.
+        <br /><br />
+        The father link stays <strong>pending</strong>: it does not say &ldquo;relationship confirmed&rdquo;, and
+        the band does not go green on this card alone. The student sees nothing new and gets no ticket. Open the
+        card and compare it with the <strong>birth certificate</strong>, which names the father. If it is his
+        card, carry on. If it is a sibling&rsquo;s card, ask for the father&rsquo;s card in the usual way.
+        <br /><br />
+        A child named BINTI ABDULLAH whose father is &ldquo;NAME BIN ABDULLAH&rdquo; can raise the same note.
+        Check the birth certificate.</>
+      ),
+    },
+    {
       anchor: 'reviewer-notes-from-admin',
       perm: 'review',
       title: 'Notes with your org admin',
