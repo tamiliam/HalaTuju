@@ -51,7 +51,7 @@ DOUBT_CODES = frozenset({
     'birth_cert_mismatch', 'birth_cert_missing', 'birth_cert_not_genuine', 'birth_cert_unreadable',
     'document_not_genuine',
     'earner_ic_missing', 'earner_ic_present', 'earner_ic_unreadable',
-    'father_patronymic_mismatch',
+    'father_marker_out_of_place', 'father_patronymic_mismatch',
     'grades_unverified', 'grades_verified',
     'guardianship_letter_missing', 'guardianship_letter_not_genuine', 'guardianship_letter_unreadable',
     'higher_results_cgpa_mismatch', 'higher_results_cgpa_ok', 'higher_results_cgpa_unread',

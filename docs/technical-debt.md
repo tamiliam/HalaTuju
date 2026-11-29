@@ -10176,3 +10176,11 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-816] An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
 
 **Raised 2026-11-29 (OCR-15 part A final review, should-fix).** A parent card can stand without the AI when its number equals the STR recipient number. If the STR upload is a page that also holds a photo of the card's front, the STR's first number is the same card read by the same free OCR, so it is not independent evidence. The text guard checks only the back-of-card words on an STR (an STR prints WARGANEGARA itself). Doc 7110 was not this case: the owner checked that its card and STR agree. **Fix:** a card accepted on an STR alone also needs a birth certificate or a salary slip / EPF, or the STR's kept text must not hold the card's printed name line; add a test for a combined STR + MyKad page. *(A-S)*
+
+### [TD-824] The birth-certificate father row is not position-checked - low
+
+**Raised 2026-11-29 (OCR-15 part B review).** Part B checks only the parent IC card: the student's parentage marker must sit in the father's own place (before A/L or BIN) on the father's card, and after the joiner on a brother's or sister's card. When the father is linked through the birth certificate instead, the certificate's father row is still matched anywhere in the name, as before part B. **Fix:** apply the same place rule to the certificate's father row, with tests for a father row that holds a brother's or grandfather's name shape. *(A-S)*
+
+### [TD-825] BT / BTE on a card is treated as "cannot place" - low
+
+**Raised 2026-11-29 (OCR-15 part B review).** The place check reads only the joiners A/L, A/P, S/O, D/O, BIN and BINTI. A card printed with BT or BTE has no joiner the check knows, so a sister's card printed with BT or BTE in the father's slot stays as it was before part B (a match). Adding BT / BTE to the place check is the owner's call. **Fix (if the owner says yes):** add BT and BTE to the place-check joiners, keep the TD-408 newly derived marker untouched, and add tests. *(A-S)*

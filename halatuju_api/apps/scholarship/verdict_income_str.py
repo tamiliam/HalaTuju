@@ -35,8 +35,13 @@ def str_route_income_fact(application, earner, str_doc, student_name, present, e
     rel = _earner_relationship(application, earner, student_name, earner_ic_name, ic_deferred,
                                present, evidence, gap, review, ic_nric=ic_nric)
     reading = _str_reading(str_doc, earner, evidence, gap, review)
-    return _place_income_verdict(application, earner, str_doc, student_name, present, utility,
+    fact = _place_income_verdict(application, earner, str_doc, student_name, present, utility,
                                  rel, reading, evidence, gap, review)
+    # OCR-15 part B review: the reviewer-only note, after the band is placed (it moves none).
+    from .income_engine import marker_out_of_place
+    from .verdict_income_salary import with_marker_note
+    out = rel == 'pending' and marker_out_of_place(earner, student_name, earner_ic_name)
+    return with_marker_note(fact, [earner] if out else [])
 
 
 def _earner_ic(application, earner, evidence, gap, review):

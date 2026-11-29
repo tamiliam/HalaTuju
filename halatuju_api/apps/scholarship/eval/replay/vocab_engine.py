@@ -164,6 +164,7 @@ scrub.register_codes((
     'exclude_reason',
     'expires_at',
     'family_roster',
+    'father_marker_out_of_place',
     'father_name',
     'father_occupation',
     'father_occupation_other',

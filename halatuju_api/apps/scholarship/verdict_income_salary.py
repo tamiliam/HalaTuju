@@ -69,6 +69,7 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
         'declared_backed': [], 'declared_unproven': [],   # Phase 2A: carried by a declared amount
         'declared_form': [],      # #374: carried by an approved DECLARATION form in the payslip slot
         'ic_missing': [], 'ic_unreadable': [], 'patronymic_mismatch': [], 'ic_deferred': [],
+        'marker_out_of_place': [],   # OCR-15 part B: reviewer-only note; it decides no band
         'bc_missing': False, 'bc_mismatch': False, 'letter_missing': False,
     }
     for m in members:
@@ -117,6 +118,8 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
             found['all_confirmed'] = False
         else:                       # 'unknown' (no patronymic) / 'pending' (not read) — no claim
             found['all_confirmed'] = False
+            if rel == 'pending' and marker_out_of_place(m, student_name, ic_name):
+                found['marker_out_of_place'].append(m)
 
         # ⚠ SHOWN, NOT PRESENT (TD-262 chunk 3, F10). This asked whether a payslip/EPF ROW exists,
         # so a MyKad photographed into the payslip slot painted the officer's screen with financial
@@ -288,7 +291,21 @@ def verdict_income_salary(application, student_name, present, any_route=False, u
     if found['any_financial']:
         evidence.append(_item('income_proof_present'))
     gap, review = _salary_unresolved(members, rel_docs, found)
-    return _salary_place_verdict(application, members, evidence, found, gap, review)
+    return with_marker_note(_salary_place_verdict(application, members, evidence, found, gap, review),
+                            found['marker_out_of_place'])
+
+
+def with_marker_note(fact, members):
+    """OCR-15 part B review: name a parentage marker that sits out of place (a brother's card in the
+    father's slot) for the REVIEWER. The item goes LAST, after the band is placed, so it decides no
+    band and leads no tile (``unresolved[0]`` is unchanged); it is not in ``CODE_TO_TICKET``, so no
+    student ticket, and the student payload never carries the verdict. An exact repeat is skipped (a
+    raised STR fact already carries the salary reading's items)."""
+    if members:
+        note = _item('father_marker_out_of_place', members=list(members))
+        if note not in fact['unresolved']:
+            fact['unresolved'].append(note)
+    return fact
 
 
 def salary_evidence_stands_without_the_str(application) -> bool:

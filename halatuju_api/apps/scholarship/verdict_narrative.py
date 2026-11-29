@@ -72,6 +72,7 @@ _CODE_GLOSS = {
     'earner_ic_unreadable': "the earner's IC could not be read ({members})",
     'relationship_confirmed': "the earner is confirmed as the student's parent/guardian",
     'father_patronymic_mismatch': "the earner IC name does not match the father's name in the student's IC ({members})",
+    'father_marker_out_of_place': "the IC for {members} carries the student's father's name, but not where it should sit for that family member",
     'birth_cert_missing': 'a working member is the mother but no birth certificate links her to the student',
     'birth_cert_mismatch': 'the birth certificate does not link the named mother to the student',
     'guardianship_letter_missing': "income shown is a guardian's, but no guardianship letter was uploaded",

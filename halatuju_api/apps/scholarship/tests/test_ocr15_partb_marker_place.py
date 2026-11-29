@@ -12,7 +12,8 @@ from django.utils import timezone
 from apps.courses.models import StudentProfile
 from apps.scholarship import income_engine
 from apps.scholarship.income_engine import relationships as rel
-from apps.scholarship.models import ApplicantDocument, ScholarshipApplication, ScholarshipCohort
+from apps.scholarship.models import ApplicantDocument, ScholarshipCohort
+from apps.scholarship.tests.factories import make_application
 from apps.scholarship.vision import relationship_name_match
 
 
@@ -111,9 +112,8 @@ class TestPendingReachesNoStudent(TestCase):
         p = StudentProfile.objects.create(
             supabase_user_id=f'pb-{suffix}', name='KAVIN A/L MURUGESAN', nric='050505-05-0505',
             household_income=1500, household_size=5)
-        app = ScholarshipApplication.objects.create(
-            cohort=self.cohort, profile=p, status='shortlisted',
-            income_route='salary', income_working_members=['father'])
+        app = make_application('shortlisted', cohort=self.cohort, student=p,
+                               income_route='salary', income_working_members=['father'])
         ic = ApplicantDocument.objects.create(
             application=app, doc_type='parent_ic', household_member='father',
             storage_path=f'x/pic/{suffix}', vision_run_at=timezone.now(), vision_name=card_name)
@@ -134,13 +134,171 @@ class TestPendingReachesNoStudent(TestCase):
         self.assertEqual(document_red_blockers(app), document_red_blockers(green_app))
         self.assertNotEqual(income_engine.income_cluster_advice(app, 'father'),
                             'income_relationship_mismatch')
-        self.assertFalse(income_engine.member_cluster_complete(app, 'father'))   # never green
+        # Review fix: the student-side gate reads the cluster exactly as before part B (a match).
+        self.assertTrue(income_engine.member_cluster_complete(app, 'father'))
+        self.assertEqual(income_engine.member_cluster_complete(app, 'father'),
+                         income_engine.member_cluster_complete(green_app, 'father'))
         codes = [i['code'] for f in build_verdict(app) for k in ('evidence', 'unresolved')
                  for i in f.get(k) or []]
         self.assertNotIn('father_patronymic_mismatch', codes)
-        self.assertNotIn('relationship_confirmed', codes)
+        self.assertNotIn('relationship_confirmed', codes)     # never green: the reviewer still looks
+        self.assertIn('father_marker_out_of_place', codes)
 
         data, green = (ApplicantDocumentSerializer(d).data for d in (ic, green_ic))
         self.assertEqual(set(data), set(green))
         self.assertEqual(set(data['income_ic_check']), set(green['income_ic_check']))
         self.assertEqual(data['chips'], green['chips'])
+
+
+#: The real father's card (the marker is his own name) and a brother's card in the father's slot.
+_FATHER_CARD, _BROTHER_CARD = 'MURUGESAN A/L SAMYNATHAN', 'RAVIN A/L MURUGESAN'
+
+
+class _ReviewFixtures:
+    """The two households of the OCR-15 part B review, each built twice: with the real father's
+    card ('today': part B leaves it green) and with a brother's card in the father's slot."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.cohort = ScholarshipCohort.objects.create(code=f'pbr-{cls.__name__}', name='B40', year=2026)
+
+    def _household(self, suffix, card_name, route, members=(), earner=''):
+        p = StudentProfile.objects.create(
+            supabase_user_id=f'pbr-{suffix}', name='KAVIN A/L MURUGESAN', nric='050505-05-0505',
+            household_income=1500, household_size=5)
+        app = make_application('shortlisted', cohort=self.cohort, student=p, income_route=route,
+                               income_working_members=list(members), income_earner=earner)
+        for dt in ('parent_ic', 'salary_slip'):
+            ApplicantDocument.objects.create(
+                application=app, doc_type=dt, household_member='father',
+                storage_path=f'x/{dt}/{suffix}', vision_run_at=timezone.now(), vision_name=card_name)
+        return app
+
+    def _scenario_1(self, suffix, card):
+        # STR route, no STR letter, the father's card + a matching payslip.
+        return self._household(suffix, card, 'str', earner='father')
+
+    def _scenario_2(self, suffix, card):
+        # Salary route, father AND mother ticked; the father documented, the mother's papers missing.
+        return self._household(suffix, card, 'salary', members=('father', 'mother'))
+
+    def _student_side(self, app):
+        """Every student-side answer the review named: the gate, the clusters, the red blockers,
+        the tickets the verdict would raise. (The route switch is compared apart: it writes.)"""
+        from apps.scholarship.resolution import _ticketable_unresolved
+        from apps.scholarship.services.blockers import document_red_blockers, income_doc_blockers
+        return {
+            'gate': income_doc_blockers(app),
+            'salary_satisfied': income_engine.salary_income_satisfied(app),
+            'salary_satisfied_str_must_match': income_engine.salary_income_satisfied(
+                app, str_must_match=True),
+            'established': income_engine.income_established(app),
+            'father_cluster': income_engine.member_cluster_complete(app, 'father'),
+            'red': document_red_blockers(app),
+            'tickets': sorted(_ticketable_unresolved(app)),
+            'advice': [income_engine.income_cluster_advice(app, m) for m in ('father', 'mother')],
+        }
+
+
+class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
+    """OCR-15 part B review (two must-fix findings, one cause): a 'pending' read off a marker that
+    is only out of place must leave every STUDENT-side answer exactly as today, while the
+    REVIEWER's verdict keeps the pending (no relationship_confirmed, so never green) and names it."""
+
+    def _income(self, app):
+        from apps.scholarship.verdict_engine import build_verdict
+        return next(f for f in build_verdict(app) if f['fact'] == 'income')
+
+    def _route_switch(self, app):
+        from apps.scholarship.services.assignment import reconcile_income_route
+        route = reconcile_income_route(app)
+        app.refresh_from_db()
+        return route, app.income_route, list(app.income_working_members or [])
+
+    def _assert_reviewer_side(self, today, now, band):
+        self.assertEqual((today['status'], now['status']), (band, band))
+        self.assertIn('relationship_confirmed', [i['code'] for i in today['evidence']])
+        self.assertNotIn('relationship_confirmed', [i['code'] for i in now['evidence']])
+        # The same asks in the same order (unresolved[0] still leads), the note LAST, once.
+        self.assertEqual(now['unresolved'][:-1], today['unresolved'])
+        self.assertEqual(now['unresolved'][-1],
+                         {'code': 'father_marker_out_of_place', 'params': {'members': ['father']}})
+
+    def test_scenario_1_str_route_no_str_letter_gates_as_today(self):
+        today, now = self._scenario_1('1t', _FATHER_CARD), self._scenario_1('1n', _BROTHER_CARD)
+        self.assertEqual(self._student_side(now), self._student_side(today))
+        self.assertEqual(self._student_side(now)['gate'], [])
+        self.assertTrue(self._student_side(now)['established'])
+        self.assertEqual(self._route_switch(now), self._route_switch(today))
+        self.assertEqual(self._route_switch(now), ('salary', 'salary', ['father']))
+
+    def test_scenario_1_band_where_the_gift_tests_no_income(self):
+        today = self._income(self._scenario_1('1ct', _FATHER_CARD))
+        now = self._income(self._scenario_1('1cn', _BROTHER_CARD))
+        self._assert_reviewer_side(today, now, 'recommend')
+
+    def test_scenario_1_today_green_becomes_amber_never_green(self):
+        from unittest import mock
+        # A means-tested gift with the household under the line: today's card is green.
+        with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True), \
+                mock.patch('apps.scholarship.income_engine.income_headroom',
+                           return_value=('probable', {'per_capita': 300, 'per_capita_ceiling': 1000})):
+            today = self._income(self._scenario_1('1bt', _FATHER_CARD))
+            now = self._income(self._scenario_1('1bn', _BROTHER_CARD))
+        self.assertEqual(today['status'], 'verified')
+        self.assertEqual(now['status'], 'recommend')          # an existing band rule: a human places it
+        self.assertEqual([i['code'] for i in now['unresolved']],
+                         ['income_unverified_needs_interview', 'father_marker_out_of_place'])
+        self.assertNotIn('relationship_confirmed', [i['code'] for i in now['evidence']])
+
+    def test_scenario_2_two_members_gates_as_today(self):
+        today, now = self._scenario_2('2t', _FATHER_CARD), self._scenario_2('2n', _BROTHER_CARD)
+        self.assertEqual(self._student_side(now), self._student_side(today))
+        self.assertEqual(self._student_side(now)['gate'], [])
+        self.assertTrue(self._student_side(now)['established'])
+        self.assertEqual(self._route_switch(now), self._route_switch(today))
+        self.assertEqual(self._route_switch(now)[:2], ('salary', 'salary'))
+
+    def test_scenario_2_band_as_today_and_the_note_is_last(self):
+        today = self._income(self._scenario_2('2bt', _FATHER_CARD))
+        now = self._income(self._scenario_2('2bn', _BROTHER_CARD))
+        self._assert_reviewer_side(today, now, 'gap')
+
+    def test_the_note_is_never_a_student_ticket(self):
+        from apps.scholarship.resolution import CODE_TO_TICKET
+        self.assertNotIn('father_marker_out_of_place', CODE_TO_TICKET)
+
+    def test_student_payload_carries_no_new_key_or_reason(self):
+        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        for build in (self._scenario_1, self._scenario_2):
+            green_app = build(f'{build.__name__}g', _FATHER_CARD)
+            app = build(f'{build.__name__}p', _BROTHER_CARD)
+            for dt in ('parent_ic', 'salary_slip'):
+                with self.subTest(scenario=build.__name__, doc=dt):
+                    doc = ApplicantDocument.objects.get(application=app, doc_type=dt)
+                    green = ApplicantDocument.objects.get(application=green_app, doc_type=dt)
+                    data, gdata = (ApplicantDocumentSerializer(d).data for d in (doc, green))
+                    self.assertEqual(set(data), set(gdata))
+                    self.assertEqual(data['chips'], gdata['chips'])
+                    if gdata.get('income_ic_check') is not None:
+                        self.assertEqual(set(data['income_ic_check']), set(gdata['income_ic_check']))
+                    self.assertNotIn('father_marker_out_of_place', str(data))
+
+
+class TestPendingReachesNoStudentTwoMembersAndStr(_ReviewFixtures, TestCase):
+    """`TestPendingReachesNoStudent`, extended to two members (scenario 2) and the STR route
+    (scenario 1): the card reads pending, yet no red, no ticket and the same coach advice as the
+    real father's card."""
+
+    def test_no_red_no_ticket_no_coach_line(self):
+        for build in (self._scenario_1, self._scenario_2):
+            with self.subTest(scenario=build.__name__):
+                green_app = build(f'{build.__name__}cg', _FATHER_CARD)
+                app = build(f'{build.__name__}cp', _BROTHER_CARD)
+                ic = ApplicantDocument.objects.get(application=app, doc_type='parent_ic')
+                self.assertEqual(income_engine.student_income_ic_check(ic)['name_status'], 'pending')
+                side = self._student_side(app)
+                self.assertEqual(side, self._student_side(green_app))
+                self.assertEqual(side['red'], [])
+                self.assertNotIn('father_patronymic_mismatch', side['tickets'])
+                self.assertNotIn('income_relationship_mismatch', side['advice'])

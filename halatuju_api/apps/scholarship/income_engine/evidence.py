@@ -22,7 +22,8 @@ from ..genuineness.bands import stored_status
 from ..document_snapshot import has_live_doc, latest_doc
 from ..income_str_ownership import str_check_names_a_stranger
 from .identity_checks import _cluster_docs, _member_ic_doc, student_income_ic_check, student_income_proof_check
-from .relationships import effective_working_members, relationship_doc_for
+from .relationships import (effective_working_members, marker_out_of_place, relationship_doc_for,
+                            student_name_for_link)
 from .salary_figures import _doc_fields, _epf_monthly_salary
 from .str_route import STR_FAILED_STATES, STR_NOT_THIS_YEAR_STATES, student_str_check
 
@@ -247,6 +248,18 @@ def cluster_income_matched(application, member):
     return income_shown(application, member).shown or str_recipient_matched(application)
 
 
+def _cluster_link_status(application, icc):
+    """The card's link to the student AS THE STUDENT-SIDE GATES READ IT. OCR-15 part B review: a
+    parentage marker only out of place (the card's ``name_status`` 'pending' for that reason alone)
+    was 'match' before part B, so every gate built on this cluster stays exactly as today; only the
+    reviewer's verdict sees the 'pending' (part B never adds a red, a block or a ticket)."""
+    st = icc.get('name_status')
+    if st == 'pending' and marker_out_of_place(
+            icc.get('member') or '', student_name_for_link(application), (icc.get('name') or '').strip()):
+        return 'match'
+    return st
+
+
 def member_cluster_complete(application, member):
     """True when this working member's salary-route income cluster is COMPLETE and COHERENT on its
     own — the unit behind the "one complete, clean earner cluster is enough to submit" gate (owner
@@ -268,7 +281,7 @@ def member_cluster_complete(application, member):
     if ic is None:
         return False
     icc = student_income_ic_check(ic)
-    if not icc or not icc.get('readable') or icc.get('name_status') != 'match':
+    if not icc or not icc.get('readable') or _cluster_link_status(application, icc) != 'match':
         return False
     if not member_income_evidenced(application, member):
         return False
