@@ -610,7 +610,9 @@ class TestEpfParser(SimpleTestCase):
                   'JUMLAH SIMPANAN: RM1 234.56',
                   'JUMLAH SIMPANAN: RM1, 234.56',
                   'JUMLAH SIMPANAN\n2026',
-                  'JUMLAH SIMPANAN: RM1,2,3']
+                  'JUMLAH SIMPANAN: RM1,2,3',
+                  'JUMLAH SIMPANAN: ٣٤٥.00',     # non-ASCII digits (review r2 nit)
+                  'JUMLAH SIMPANAN\nRM1,234.56 (nota)']          # next-line form takes no note
         for line in probes:
             with self.subTest(line=line):
                 text = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00', line)
@@ -628,11 +630,25 @@ class TestEpfParser(SimpleTestCase):
                  'JUMLAH SIMPANAN: RM0': 'RM0',
                  'JUMLAH SIMPANAN: RM1,234.5\nJUMLAH SIMPANAN: 1,234.50': 'RM1234.5',
                  'JUMLAH SIMPANAN: RM1,234.56\nJUMLAH SIMPANAN: RM1,234.56': 'RM1234.56',
-                 'JUMLAH SIMPANAN: RM1,234.56\nJUMLAH SIMPANAN: RM2,234.56': ''}
+                 'JUMLAH SIMPANAN: RM1,234.56\nJUMLAH SIMPANAN: RM2,234.56': '',
+                 # review round 2: a leading minus is the figure's sign, not a separator
+                 'JUMLAH SIMPANAN -5,000.00': 'RM-5000.00',
+                 'JUMLAH SIMPANAN: -5,000.00': 'RM-5000.00',
+                 'JUMLAH SIMPANAN - RM5,000.00': 'RM5000.00',
+                 'JUMLAH \t SIMPANAN  :   RM  1,234.56': 'RM1234.56'}
         for line, want in cases.items():
             with self.subTest(line=line):
                 text = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00', line)
                 self.assertEqual(parse_by_labels('epf', text)['latest_balance'], want)
+
+    def test_balance_padded_label_line_is_fast(self):
+        # Review round 2: adjacent optional spaces backtracked cubically (1600 spaces took ~30 s).
+        import time
+        from apps.scholarship.doc_parse_epf import _epf_balance
+        start = time.perf_counter()
+        self.assertEqual(_epf_balance('JUMLAH SIMPANAN' + ' ' * 5000 + 'x'), '')
+        self.assertEqual(_epf_balance('JUMLAH SIMPANAN' + ' \t' * 3000 + 'RM1,234.56'), 'RM1234.56')
+        self.assertLess(time.perf_counter() - start, 1.0)
 
     def test_good_layouts_read_as_before(self):
         from apps.scholarship.tests.fixtures_epf import SYNTHETIC
