@@ -526,12 +526,13 @@ describe('documentFacts', () => {
   // BrightPath #23. An unreadable certificate buckets EVERY row to `no_ref`, which renders as
   // three grey chips — indistinguishable from a document that checked out, which is exactly the
   // owner's complaint ("we could not read it scores the same as it checked out"). One amber row.
-  it('a certificate nothing could be read from is ONE amber row, not three greys', () => {
+  it('a certificate nothing could be read from shows every name chip amber, not three greys', () => {
     const rows = documentFacts(doc({
       doc_type: 'birth_certificate',
       bc_check: { child_name: '', child_status: 'no_ref', mother_name: '', mother_nric: '', mother_status: 'no_ref', father_name: '', father_status: 'no_ref', bc_number: '', link: 'grey', unreadable: true },
     }))
-    expect(rows).toEqual([{ key: 'unreadable', status: 'partial' }])
+    // Chip S6: each name chip is amber (no single 'unreadable' chip, no grey).
+    expect(rows).toEqual([{ key: 'child', status: 'partial' }, { key: 'mother', status: 'partial' }, { key: 'father', status: 'partial' }])
     // Without the flag the same three `no_ref` rows still render as they always did.
     expect(documentFacts(doc({
       doc_type: 'birth_certificate',
@@ -548,23 +549,23 @@ describe('documentFacts', () => {
       ...(status ? { authenticity: { status, reason: 'x' } } : {}) }))
     const rows = (f: ReturnType<typeof documentFacts>) => f.filter((x) => ['child', 'mother', 'father'].includes(x.key))
 
-    it('a WRONG-TYPE upload (not_birth_certificate) shows no green tick, and the Wrong type chip', () => {
+    it('a WRONG-TYPE upload (not_birth_certificate) shows no green tick: a red Type chip and every name chip red', () => {
       const f = bc('not_birth_certificate')
       expect(rows(f).every((x) => x.status === 'not')).toBe(true)
       expect(f.some((x) => x.status === 'verified')).toBe(false)
-      expect(f).toContainEqual({ key: 'wrongType', status: 'not' })
+      expect(f[0]).toEqual({ key: 'type', status: 'not' })
     })
-    it('a SUSPECT one is never an unqualified green: the amber Genuine chip sits beside the reads', () => {
+    it('a SUSPECT one is never an unqualified green: the amber Type chip sits beside the reads', () => {
       // The house rule (owner 2026-07-07): suspect does NOT cap the reads — it adds the amber chip.
       const f = bc('suspect')
-      expect(f).toContainEqual({ key: 'genuine', status: 'partial' })
+      expect(f).toContainEqual({ key: 'type', status: 'partial' })
       expect(rows(f).map((x) => x.status)).toEqual(['verified', 'verified', 'verified'])
     })
-    it('review F1: unreadable AND wrong-type (a selfie in the BC slot) shows the red Wrong type chip too', () => {
+    it('review F1: unreadable AND wrong-type (a selfie in the BC slot) shows the red Type chip and every name chip red', () => {
       const f = documentFacts(doc({ doc_type: 'birth_certificate',
         bc_check: { ...MATCHED, child_status: 'no_ref', mother_status: 'no_ref', father_status: 'no_ref', unreadable: true },
         authenticity: { status: 'not_birth_certificate', reason: 'a selfie' } }))
-      expect(f).toEqual([{ key: 'unreadable', status: 'partial' }, { key: 'wrongType', status: 'not' }])
+      expect(f).toEqual([{ key: 'type', status: 'not' }, { key: 'child', status: 'not' }, { key: 'mother', status: 'not' }, { key: 'father', status: 'not' }])
     })
     it('a genuine (or unscored) certificate is exactly as before', () => {
       for (const status of [undefined, 'genuine', 'likely_genuine'] as const) {
@@ -575,11 +576,11 @@ describe('documentFacts', () => {
     })
   })
 
-  it('an unreadable guardianship letter is ONE amber row too', () => {
+  it('an unreadable guardianship letter shows Guardian and Ward amber', () => {
     expect(documentFacts(doc({
       doc_type: 'guardianship_letter',
       guardianship_check: { guardian_name: '', guardian_nric: '', guardian_status: 'no_ref', ward_name: '', ward_status: 'no_ref', link: 'grey', doc_kind: '', unreadable: true },
-    }))).toEqual([{ key: 'unreadable', status: 'partial' }])
+    }))).toEqual([{ key: 'guardian', status: 'partial' }, { key: 'ward', status: 'partial' }])
   })
 
   it('utility bill → Name, Address, Date (chip Sprint 2; Reasonable / Outstanding are not chips)', () => {

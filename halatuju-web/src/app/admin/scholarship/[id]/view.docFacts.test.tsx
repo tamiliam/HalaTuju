@@ -75,7 +75,7 @@ describe('TD-220 — the payslip IC chip is one key', () => {
 })
 
 describe('TD-158 — a wrong-type birth certificate shows no green row', () => {
-  it('its Child / Mother / Father chips are red, beside a Wrong type chip', async () => {
+  it('its Child / Mother / Father chips are red, beside a red Type chip', async () => {
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: { documents: [
       buildDocument('birth_certificate', { id: 405,
         authenticity: { status: 'not_birth_certificate', reason: 'x' },
@@ -83,9 +83,9 @@ describe('TD-158 — a wrong-type birth certificate shows no green row', () => {
           mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: 'green' } }),
     ] } })
     await loaded()
-    for (const k of ['child', 'mother', 'father', 'wrongType']) {
+    for (const k of ['child', 'mother', 'father', 'type']) {
       expect(screen.getByText(FACT(k)).className).not.toMatch(/positive/)
     }
-    expect(screen.getByText(FACT('child')).className).toBe(screen.getByText(FACT('wrongType')).className)
+    expect(screen.getByText(FACT('child')).className).toBe(screen.getByText(FACT('type')).className)
   })
 })
