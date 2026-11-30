@@ -208,12 +208,13 @@ export function ReadTime({ readAt, t, now, locale }: {
   )
 }
 
-/** The grey speech-bubble with a count. Hidden unless the payload has an AI-notes count (none does yet). */
+/** The grey speech-bubble with a count. Hidden unless the document has AI warnings (TD-817: the row's count; the text is read in the Checks panel). */
 export function NotesIcon({ count, t }: { count: number | undefined; t: T }) {
   if (!count || count < 1) return null
   return (
     <span className="inline-flex cursor-help items-center gap-0.5 text-[10px] text-ground-400" data-notes-icon
-      title={t('admin.scholarship.docsDrawer.notesHint', { count: String(count) })}>
+      title={t('admin.scholarship.docsDrawer.notesHint', { count: String(count) })}
+      aria-label={t('admin.scholarship.docsDrawer.notesHint', { count: String(count) })}>
       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
         <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
       </svg>

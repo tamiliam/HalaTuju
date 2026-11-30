@@ -27,6 +27,7 @@ Owner rule: names, IC numbers and schools show only in the opened document's Che
 - **Checks panel:** a new "AI notes" section lists each warning on its own line, for any document type. The school-leaving notes show in the academic block.
 - **Words:** new `checks.aiNotes` (en / ms / ta). The "Notes" label reuses `certValue.notes`.
 - **Guide and FAQ:** `basics-four-checks` and `faq-reviewer` say AI notes and school-leaving notes are read in the Checks panel, with the icon on the row.
+- **Known cost:** a row with no file link cannot be opened, so its AI notes show nowhere (rare; a signing failure; a reload fixes it). A slip recognised as a higher result keeps its SPM warnings hidden, as before.
 - **Tests:** drawer pins (academic, higher results and a bill carry warnings, none shown; icon count; conduct kept); panel pins (each warning on its own line, school-leaving notes).
 
 ### feat: chip S5b - reviewer drawer chips only (branch chip-std-s5b, not pushed)

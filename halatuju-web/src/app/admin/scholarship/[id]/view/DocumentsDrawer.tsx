@@ -29,7 +29,8 @@ import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, readTimeShows, drawe
 
 /** The AI's free-text warnings for a document (any type), blanks dropped. Counted on the row, read in the Checks panel (TD-817). */
 const warningsOf = (d: AdminApplicantDocument): string[] =>
-  (Array.isArray(d.vision_fields?.warnings) ? d.vision_fields!.warnings! : []).filter((w) => typeof w === 'string' && w.trim())
+  // A slip recognised as a higher result: its SPM read warnings stay hidden (fe48cd362, #388).
+  d.academic_check?.higher_kind ? [] : (Array.isArray(d.vision_fields?.warnings) ? d.vision_fields!.warnings! : []).filter((w) => typeof w === 'string' && w.trim())
 
 export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
@@ -139,7 +140,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       </span>
                     )}
                     <DocPill pill={p} className={PHONE_PILL_SM}>{t(`admin.scholarship.docsDrawer.pill.${p}`)}</DocPill>
-                    <NotesIcon count={warningsOf(d).length} t={t} />
+                    {/* No file link = the row cannot be opened, so the notes could not be read: no icon. */}
+                    <NotesIcon count={d.download_url ? warningsOf(d).length : undefined} t={t} />
                     {/* Capture confidence: read deterministically (fixed labels) or by AI? Shown on
                         every read doc — field-extracted docs AND the identity ICs (read via the MyKad
                         OCR path). The stored `capture` tag wins; when absent (older extractions) the
