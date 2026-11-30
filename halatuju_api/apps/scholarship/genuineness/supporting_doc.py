@@ -42,7 +42,11 @@ from .ai_model import DEFECT_CODE_PROMPT, DEFECT_CODE_SCHEMA, defect_code
 #                        image too unclear to judge ('unreadable'), never on generic doubt; the STR type names the
 #                        Semakan Status / Dashboard page and the Kementerian Kewangan letter, says a SALINAN
 #                        (application copy) or an applicant-details page with no status line is still STR (not wrong_type, and no approval is not a reason for
-#                        'suspect': approval is the STATUS field's job), and keeps SARA/MyKasih wrong_type; a closed
+#                        'suspect': approval is the STATUS field's job), and keeps SARA/MyKasih wrong_type; a
+#                        document issued by a bank (statement, bank app payment/transfer screenshot, receipt) is
+#                        wrong_type too, while a MySTR page or STR letter that mentions a bank account is still STR
+#                        (owner rule 22 Jul 2026); the 3.8 type question no longer gives "the wrong form" as an
+#                        example (a SALINAN is a copy of the application form and is STR); a closed
 #                        `defect_code` is asked and returned beside `reason` (the holistic EPF / birth certificate
 #                        read stores it; the STR read stores only status, reason, doc_seen and the version, as
 #                        `vision/authenticity._assessed_auth` always has). The default (setting unset) path sends the
@@ -93,8 +97,9 @@ OFFICIAL_COPY_RULE = (
     "A typed or hand-written imitation is still not official. ")
 #: The STR type rule. Named pages; a SALINAN (application copy) or an applicant-details page (Maklumat Pemohon, no
 #: status line) is still STR, never wrong_type and never suspect for showing no approval (owner rule, 25 Nov 2026: approval is judged by the STATUS field, not here); another aid
-#: scheme is wrong_type, and so is a bank statement, payment/transfer screenshot or receipt (owner rule, 22 Jul: a
-#: bank receipt is not STR proof).
+#: scheme is wrong_type, and so is a document issued by a bank (statement, bank app payment/transfer screenshot or
+#: receipt; owner rule, 22 Jul 2026: a bank receipt is not STR proof). An STR page or letter that mentions a bank
+#: account is still STR.
 STR_TYPE_RULE = (
     "For STR: a MySTR app or portal page that shows the person's STR status (a Semakan Status page or a "
     "Dashboard page) IS the expected type, and so is a Kementerian Kewangan STR letter. An STR application "
@@ -103,9 +108,10 @@ STR_TYPE_RULE = (
     "the expected type: it is NOT 'wrong_type', and showing no status or approval is NOT a reason for "
     "'suspect'. Judge only whether it is genuine; "
     "approval is checked elsewhere, not here. A page "
-    "of a different aid scheme (for example SARA or MyKasih) is NOT STR: that is 'wrong_type'. A bank "
-    "statement, a bank payment or transfer screenshot, or a bank receipt is NOT STR proof: that is "
-    "'wrong_type'. ")
+    "of a different aid scheme (for example SARA or MyKasih) is NOT STR: that is 'wrong_type'. A document "
+    "issued by a bank (a bank statement, a bank app's payment or transfer screenshot, or a bank receipt) is "
+    "NOT STR proof: that is 'wrong_type'. A MySTR page or Kementerian Kewangan STR letter that mentions a bank "
+    "account is still STR. ")
 #: What 'genuine' and 'suspect' mean on the 3.8 path. 'genuine' keeps "clearly"; an unclear image is 'suspect'.
 VERDICT_RULE_38 = (
     "verdict — 'genuine' (clearly a real official document of the expected type), 'suspect' (the right type, "
@@ -146,7 +152,7 @@ def genuineness_prompt(doc_type: str, *, on38: bool = False) -> str:
     return (f"This image was uploaded as {cfg['desc']}. {type_rule}{rule}Decide: is_official — is it a genuine "
             "official document of that kind (proper letterhead/format/seal/structure of the issuing "
             "authority)? is_expected_type — is it ACTUALLY that kind of document, or a DIFFERENT "
-            "document (e.g. an identity card / MyKad, a payslip, or a different agency's letter)? doc_seen — "
+            "document (e.g. an identity card / MyKad, a payslip, or a letter about a different matter)? doc_seen — "
             "what the document actually appears to be (short). " + VERDICT_RULE_38 + DEFECT_CODE_PROMPT
             + " reason — one sentence.")
 

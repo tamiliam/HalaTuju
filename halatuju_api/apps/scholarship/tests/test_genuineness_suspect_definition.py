@@ -230,15 +230,27 @@ class TestTheSupportingDocPrompt38(SimpleTestCase):
             self.assertNotIn('salinan', _doc38(other))
 
     def test_a_bank_document_is_not_str_proof_round_3_should_fix(self):
-        """Owner rule 22 Jul: a bank receipt is not STR proof. 3.8 STR only."""
-        self.assertIn("a bank statement, a bank payment or transfer screenshot, or a bank receipt is not str "
-                      "proof: that is 'wrong_type'.", _doc38('str'))
+        """Owner rule 22 Jul 2026: a bank receipt is not STR proof. 3.8 STR only."""
+        self.assertIn("a document issued by a bank (a bank statement, a bank app's payment or transfer screenshot, "
+                      "or a bank receipt) is not str proof: that is 'wrong_type'.", _doc38('str'))
         for other in ('birth_certificate', 'epf'):
             with self.subTest(doc_type=other):
                 self.assertNotIn('bank', _doc38(other))
         for doc_type in OLD_DESC:                       # the default path has no bank wording
             with self.subTest(default=doc_type):
                 self.assertNotIn('bank', _norm(supporting_doc.genuineness_prompt(doc_type)))
+
+    def test_an_str_document_that_mentions_a_bank_account_is_still_str_r4(self):
+        """The bank exclusion must not turn a real MySTR page or STR letter that names a bank account into
+        wrong_type. The sentence is on the 3.8 STR prompt only."""
+        still = ('a mystr page or kementerian kewangan str letter that mentions a bank account is still str.')
+        self.assertIn(still, _doc38('str'))
+        for other in ('birth_certificate', 'epf'):
+            with self.subTest(doc_type=other):
+                self.assertNotIn(still, _doc38(other))
+        for doc_type in OLD_DESC:
+            with self.subTest(default=doc_type):
+                self.assertNotIn(still, _norm(supporting_doc.genuineness_prompt(doc_type)))
 
     def test_the_wrong_form_example_is_gone_on_38_only_round_3_should_fix(self):
         """A SALINAN is a copy of the application FORM and IS STR, so the 3.8 type question must not offer
@@ -248,7 +260,8 @@ class TestTheSupportingDocPrompt38(SimpleTestCase):
                 p38 = supporting_doc.genuineness_prompt(doc_type, on38=True)
                 self.assertNotIn('the wrong form', p38)
                 self.assertNotIn('wrong form', _norm(p38))
-                self.assertIn("(e.g. an identity card / MyKad, a payslip, or a different agency's letter)", p38)
+                self.assertIn("(e.g. an identity card / MyKad, a payslip, or a letter about a different matter)", p38)
+                self.assertNotIn("a different agency's letter", p38)
                 old = supporting_doc.genuineness_prompt(doc_type)
                 self.assertIn('document (e.g. an identity card / MyKad, a payslip, the wrong form)? doc_seen', old)
                 self.assertEqual(old, _old_doc_prompt(doc_type))
