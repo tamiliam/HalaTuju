@@ -642,13 +642,13 @@ class TestEpfParser(SimpleTestCase):
                 self.assertEqual(parse_by_labels('epf', text)['latest_balance'], want)
 
     def test_balance_padded_label_line_is_fast(self):
-        # Review round 2: adjacent optional spaces backtracked cubically (1600 spaces took ~30 s).
-        import time
+        # Review round 2: adjacent optional spaces backtracked cubically (1600 spaces took ~30 s, so
+        # 5000 would take far past the backstop). TD-693: time is only the hang backstop.
         from apps.scholarship.doc_parse_epf import _epf_balance
-        start = time.perf_counter()
-        self.assertEqual(_epf_balance('JUMLAH SIMPANAN' + ' ' * 5000 + 'x'), '')
-        self.assertEqual(_epf_balance('JUMLAH SIMPANAN' + ' \t' * 3000 + 'RM1,234.56'), 'RM1234.56')
-        self.assertLess(time.perf_counter() - start, 1.0)
+        from apps.scholarship.tests._timing import wall_backstop
+        with wall_backstop(self):
+            self.assertEqual(_epf_balance('JUMLAH SIMPANAN' + ' ' * 5000 + 'x'), '')
+            self.assertEqual(_epf_balance('JUMLAH SIMPANAN' + ' \t' * 3000 + 'RM1,234.56'), 'RM1234.56')
 
     def test_good_layouts_read_as_before(self):
         from apps.scholarship.tests.fixtures_epf import SYNTHETIC

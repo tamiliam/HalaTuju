@@ -280,7 +280,7 @@ def _caruman_split(text: str) -> Optional[tuple]:
 #: alone on its line with the figure alone on the next. A label followed by words is a sentence.
 #: The figure: plain ASCII digits, or a thousands comma in valid groups of 3 only; 0-2 decimals.
 #: Review round 2: lines are matched with every whitespace run collapsed to ONE space
-#: (`_one_space`), so the optional spaces below cannot backtrack on a padded line; a '-' is a
+#: (``' '.join(line.split())`` in `_epf_balance`), so the optional spaces below cannot backtrack on a padded line; a '-' is a
 #: separator only when a space follows it, so "JUMLAH SIMPANAN -5,000.00" keeps its minus sign.
 _BALANCE_FIG = r'(?P<fig>-?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)'
 _BALANCE_SEP = r'(?: ?(?:[:=]|-(?= )))?'
@@ -290,11 +290,6 @@ _BALANCE_LINE_RE = re.compile(r'^jumlah simpanan' + _BALANCE_SEP + _BALANCE_PRE 
 _BALANCE_LABEL_ALONE_RE = re.compile(r'^jumlah simpanan' + _BALANCE_SEP + r'$', re.IGNORECASE)
 _BALANCE_NEXT_RE = re.compile(r'^' + _BALANCE_SEP + _BALANCE_PRE + r' ?' + _BALANCE_FIG + r'$',
                               re.IGNORECASE)
-
-
-def _one_space(line: str) -> str:
-    """The line with every whitespace run collapsed to one space and the ends trimmed."""
-    return re.sub(r'\s+', ' ', line).strip()
 
 
 def _balance_figure(m) -> Optional[str]:
@@ -321,7 +316,7 @@ def _epf_balance(text: str) -> str:
       * label alone on its line → the next non-empty line must be the figure alone;
       * the figure needs RM, a thousands comma or two decimals; "1 234.56" / "1,2,3" refuse.
     Exactly one distinct figure (compared as numbers) → it; none, or two that differ → ''."""
-    lines = [_one_space(x) for x in _lines(text)]
+    lines = [' '.join(x.split()) for x in _lines(text)]     # every whitespace run → one space, ends trimmed
     found = {}
     for i, ln in enumerate(lines):
         if _BALANCE_LABEL_ALONE_RE.match(ln):
