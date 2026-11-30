@@ -93,7 +93,8 @@ OFFICIAL_COPY_RULE = (
     "A typed or hand-written imitation is still not official. ")
 #: The STR type rule. Named pages; a SALINAN (application copy) or an applicant-details page (Maklumat Pemohon, no
 #: status line) is still STR, never wrong_type and never suspect for showing no approval (owner rule, 25 Nov 2026: approval is judged by the STATUS field, not here); another aid
-#: scheme is wrong_type.
+#: scheme is wrong_type, and so is a bank statement, payment/transfer screenshot or receipt (owner rule, 22 Jul: a
+#: bank receipt is not STR proof).
 STR_TYPE_RULE = (
     "For STR: a MySTR app or portal page that shows the person's STR status (a Semakan Status page or a "
     "Dashboard page) IS the expected type, and so is a Kementerian Kewangan STR letter. An STR application "
@@ -102,7 +103,9 @@ STR_TYPE_RULE = (
     "the expected type: it is NOT 'wrong_type', and showing no status or approval is NOT a reason for "
     "'suspect'. Judge only whether it is genuine; "
     "approval is checked elsewhere, not here. A page "
-    "of a different aid scheme (for example SARA or MyKasih) is NOT STR: that is 'wrong_type'. ")
+    "of a different aid scheme (for example SARA or MyKasih) is NOT STR: that is 'wrong_type'. A bank "
+    "statement, a bank payment or transfer screenshot, or a bank receipt is NOT STR proof: that is "
+    "'wrong_type'. ")
 #: What 'genuine' and 'suspect' mean on the 3.8 path. 'genuine' keeps "clearly"; an unclear image is 'suspect'.
 VERDICT_RULE_38 = (
     "verdict — 'genuine' (clearly a real official document of the expected type), 'suspect' (the right type, "
@@ -139,11 +142,12 @@ def genuineness_prompt(doc_type: str, *, on38: bool = False) -> str:
                 "copy), or 'wrong_type' (a different document than expected). reason — one sentence.")
     rule = OFFICIAL_COPY_RULE if cfg['official_rule_38'] == 'portal' else _old_official_rule(cfg)
     type_rule = STR_TYPE_RULE if doc_type == 'str' else ''
+    # Round 3 should-fix: no "the wrong form" example here (a SALINAN is a copy of the application FORM and IS STR).
     return (f"This image was uploaded as {cfg['desc']}. {type_rule}{rule}Decide: is_official — is it a genuine "
             "official document of that kind (proper letterhead/format/seal/structure of the issuing "
             "authority)? is_expected_type — is it ACTUALLY that kind of document, or a DIFFERENT "
-            "document (e.g. an identity card / MyKad, a payslip, the wrong form)? doc_seen — what the "
-            "document actually appears to be (short). " + VERDICT_RULE_38 + DEFECT_CODE_PROMPT
+            "document (e.g. an identity card / MyKad, a payslip, or a different agency's letter)? doc_seen — "
+            "what the document actually appears to be (short). " + VERDICT_RULE_38 + DEFECT_CODE_PROMPT
             + " reason — one sentence.")
 
 

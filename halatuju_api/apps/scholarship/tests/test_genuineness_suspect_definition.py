@@ -225,10 +225,33 @@ class TestTheSupportingDocPrompt38(SimpleTestCase):
         self.assertIn("a page of a different aid scheme (for example sara or mykasih) is not str: that is "
                       "'wrong_type'", p)
         self.assertNotIn('another status page', p)
-        self.assertNotIn('bank', p)                     # the type is not widened
         for other in ('birth_certificate', 'epf'):
             self.assertNotIn('mystr', _doc38(other))
             self.assertNotIn('salinan', _doc38(other))
+
+    def test_a_bank_document_is_not_str_proof_round_3_should_fix(self):
+        """Owner rule 22 Jul: a bank receipt is not STR proof. 3.8 STR only."""
+        self.assertIn("a bank statement, a bank payment or transfer screenshot, or a bank receipt is not str "
+                      "proof: that is 'wrong_type'.", _doc38('str'))
+        for other in ('birth_certificate', 'epf'):
+            with self.subTest(doc_type=other):
+                self.assertNotIn('bank', _doc38(other))
+        for doc_type in OLD_DESC:                       # the default path has no bank wording
+            with self.subTest(default=doc_type):
+                self.assertNotIn('bank', _norm(supporting_doc.genuineness_prompt(doc_type)))
+
+    def test_the_wrong_form_example_is_gone_on_38_only_round_3_should_fix(self):
+        """A SALINAN is a copy of the application FORM and IS STR, so the 3.8 type question must not offer
+        'the wrong form' as an example of a different document. The default path keeps it exactly."""
+        for doc_type in ('str', 'epf', 'birth_certificate'):
+            with self.subTest(doc_type=doc_type):
+                p38 = supporting_doc.genuineness_prompt(doc_type, on38=True)
+                self.assertNotIn('the wrong form', p38)
+                self.assertNotIn('wrong form', _norm(p38))
+                self.assertIn("(e.g. an identity card / MyKad, a payslip, or a different agency's letter)", p38)
+                old = supporting_doc.genuineness_prompt(doc_type)
+                self.assertIn('document (e.g. an identity card / MyKad, a payslip, the wrong form)? doc_seen', old)
+                self.assertEqual(old, _old_doc_prompt(doc_type))
 
     def test_a_salinan_is_still_an_str_document_round_3(self):
         """Owner rule 25 Nov 2026: a real SALINAN shows no approval, but it is STR - never wrong_type (not_str),
