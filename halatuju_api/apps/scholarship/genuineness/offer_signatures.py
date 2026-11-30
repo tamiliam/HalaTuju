@@ -173,8 +173,9 @@ UA_OFFER_SIGNATURES = [
 # campuses; a "Sdn Bhd" anywhere is the private-arm veto's);
 # a candidate addressed at a residential college ("Kolej Kediaman …") keeps the 1.25.0 call; one template
 # sentence anchors the reading (a second IIUM template needs adding here). 1.38.0 residual: on a page with no
-# office line, a private signatory more than `_AFTER_OFFICE` lines below a decoy bare "Director" line, with no
-# closing near it, is outside the block (the office path has the same window); a private "CAMPUS" signing
+# office line, a private signatory 3 or more lines BELOW the Director line (with or without a decoy), or 6 or
+# more lines ABOVE it (even with a closing just below), is outside the block and still reads genuine 0.70 (the
+# office path has the same windows); a private "CAMPUS" signing
 # line is not in `_SIGNS_FOR` (as on the office path); a genuine programme named "Institute …" inside a
 # closing window reads not_offer_letter (errs on refusing).
 # Every other page, and every other UA letter, is scored by `UA_OFFER_SIGNATURES` exactly as under 1.25.0.
