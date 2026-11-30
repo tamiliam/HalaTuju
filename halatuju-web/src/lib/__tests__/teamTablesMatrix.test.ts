@@ -243,11 +243,21 @@ const R75_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
 const LL2B_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
   ['role-qc', 'qc-accept-reopen', 'qc-facts-in-doubt'],
 ]
+/**
+ * OCR-15 part B (2026-11-30): one more Guide SECTION in the reviewer chapter, "Father's name in the wrong place",
+ * after "reviewer-working-a-case". Same rule as #55: only a shape that already sees the reviewer chapter sees it;
+ * no chapter, menu row, page or landing moves.
+ */
+const OCR15B_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
+  ['role-reviewer', 'reviewer-working-a-case', 'reviewer-father-name-out-of-place'],
+]
 function r55GuideMoves(cells: Record<string, unknown>): Record<string, unknown> {
   const guide = (cells.guide as string[]).map((row) => {
     const [slug, list] = [row.slice(0, row.indexOf(':')), row.slice(row.indexOf(':') + 1)]
     let anchors = list ? list.split(',') : []
-    for (const [chapter, after, added] of [...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS]) {
+    for (const [chapter, after, added] of [
+      ...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS,
+    ]) {
       const at = anchors.indexOf(after)
       if (slug === chapter && at >= 0) anchors = [...anchors.slice(0, at + 1), added, ...anchors.slice(at + 1)]
     }
