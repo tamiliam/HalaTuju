@@ -50,6 +50,12 @@ describe('BcChecklist (chip S6)', () => {
     expect(screen.getAllByText('scholarship.docs.relCheck.action.reuploadBc').length).toBeGreaterThan(0)
   })
 
+  test('an older wrong-type word on a served capped chip still asks for the birth certificate', () => {
+    const chips = [{ key: 'child', status: 'not', state: 'red', student_action: 'reupload', reason: 'not_document', kind: 'fact' }]
+    render(<BcChecklist doc={bcDoc('match', { chips })} t={t} />)
+    expect(screen.getAllByText('scholarship.docs.relCheck.action.reuploadBc').length).toBeGreaterThan(0)
+  })
+
   test('the guardianship letter has no Type chip', () => {
     const doc = { id: 2, doc_type: 'guardianship_letter', authenticity: { status: 'suspect', reason: '' },
       guardianship_check: { guardian_name: 'G', guardian_nric: '', guardian_status: 'match', ward_name: 'W', ward_status: 'check', link: 'amber' } } as unknown as ApplicantDocument

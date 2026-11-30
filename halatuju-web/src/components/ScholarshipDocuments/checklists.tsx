@@ -377,7 +377,7 @@ function relActionKey(c: DocChipData): string {
   if (a === 'fix_entry') return R + 'action.fixEntry'
   if (a === 'we_check') return I + 'weCheck'
   // a wrong type (the Type chip and the name chips it caps) asks for the birth certificate itself; unreadable stays generic
-  return c.key === 'type' || c.reason === 'not_birth_certificate' ? R + 'action.reuploadBc' : R + 'action.reupload'
+  return c.key === 'type' || c.reason?.startsWith('not_') ? R + 'action.reuploadBc' : R + 'action.reupload'
 }
 
 function relBox(rows: ReactNode[]): ReactNode {

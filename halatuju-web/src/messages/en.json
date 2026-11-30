@@ -5499,6 +5499,7 @@
             "comparedWith": "{field} compared with",
             "theIc": "the IC uploaded for them",
             "theStudentName": "the student's name",
+            "theStudentNameIc": "the student's name and IC number",
             "subjectsRead": "Subjects read",
             "notEntered": "On the document, not entered",
             "notOnDoc": "Entered, not on the document",

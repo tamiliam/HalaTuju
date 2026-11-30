@@ -120,8 +120,10 @@ export const basicsFourChecks: ManualChapter = {
         at all shows every name chip amber, with no single &ldquo;Could not read&rdquo; chip. A red Type turns Child,
         Mother and Father red, because nothing on a wrong document counts. A <strong>guardianship letter</strong> shows{' '}
         <strong>Guardian</strong> and <strong>Ward</strong> the same way, with no Type chip. The drawer shows no names:
-        open the document and the <strong>Checks</strong> panel sets each name on the document beside the name on the
-        application, and gives the reason under each amber or red chip.
+        open the document and the <strong>Checks</strong> panel shows each name read off the document and what it was
+        compared with: Mother and Guardian with the IC uploaded for them, Child with the student&rsquo;s name and IC
+        number, Ward with the student&rsquo;s name, and Father with the student&rsquo;s name. It gives the reason under
+        each amber or red chip.
         <br /><br /><strong>Results slips, higher results, semester results and school-leaving certificates</strong>{' '}
         carry the academic chips. A results slip shows <strong>Name</strong>, <strong>Subjects</strong>,{' '}
         <strong>Results</strong> and the exam year (such as <strong>SPM 2025</strong>); a higher result (STPM,

@@ -55,7 +55,7 @@ describe('Checks panel rows and the drawer row', () => {
   test('a birth certificate reads each name and says what it was compared with, with no typed value', () => {
     const rel = relationshipChecksFor(bc(), [])
     const flat = rel!.groups.flat().map((r) => `${r.field}:${r.labelKey.split('.').pop()}:${r.valueKey ?? r.value}`)
-    expect(flat).toEqual(expect.arrayContaining(['child:onDoc:DOC CHILD', 'child:comparedWith:checks.academic.theStudentName',
+    expect(flat).toEqual(expect.arrayContaining(['child:onDoc:DOC CHILD', 'child:comparedWith:checks.academic.theStudentNameIc',
       'mother:comparedWith:checks.academic.theIc', 'father:onDoc:DOC FATHER', 'father:comparedWith:checks.academic.theStudentName']))
     expect(JSON.stringify(rel)).not.toContain('APP ')
   })

@@ -328,7 +328,9 @@ export const REVIEWER_FAQ: QA[] = [
         read&rdquo; chip is gone), so ask for a clearer copy. <strong>A red Type</strong>: the page is not a birth
         certificate, so Child, Mother and Father are red too; nothing read off a wrong document counts. A guardianship
         letter has no Type chip. The names are not in the drawer: open the document and the <strong>Checks</strong> panel
-        shows each name on the document beside the name on the application, with the reason under each amber or red chip.</>,
+        shows each name read off the document and what it was compared with (Mother and Guardian with the IC uploaded for
+        them, Child with the student&rsquo;s name and IC number, Ward with the student&rsquo;s name, Father with the
+        student&rsquo;s name), with the reason under each amber or red chip.</>,
     },
     {
       q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,

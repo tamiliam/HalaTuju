@@ -21,6 +21,7 @@ export const RELATIONSHIP_DOC_TYPES = ['birth_certificate', 'guardianship_letter
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const IC = 'checks.academic.theIc'
 const STUDENT = 'checks.academic.theStudentName'
+const STUDENT_IC = 'checks.academic.theStudentNameIc'
 
 /** `chips` = what the drawer row draws for `d`. */
 export function relationshipChecksFor(d: AdminApplicantDocument,
@@ -36,7 +37,7 @@ export function relationshipChecksFor(d: AdminApplicantDocument,
   if (d.doc_type === 'birth_certificate') {
     const c = d.bc_check
     if (!c) return undefined
-    pair('child', doc(c.child_name), STUDENT)
+    pair('child', doc(c.child_name), STUDENT_IC)
     pair('mother', doc(c.mother_name), IC)
     pair('father', doc(c.father_name), STUDENT)
   } else {
