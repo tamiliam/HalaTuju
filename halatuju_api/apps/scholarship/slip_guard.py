@@ -28,6 +28,18 @@ A grade legend, a "LULUS" stamp, a split oral line or a subject named in a foote
 never trips them (review r1). A footer word between graded rows ("DISAHKAN SALINAN YANG BENAR", a
 "PENULISAN SKRIP" row) never cuts the table short, so an orphan under it is still seen (review r2).
 
+Round 3 (spm_slip 1.5.0), each only sends MORE slips to the AI read:
+- Bahasa Melayu counts toward the compulsory set only when the first graded row on the slip is a real
+  BM row (SPM prints BM first). A split BM row ("BAHASA" / "MELAYU B ...") left a split or glued oral
+  line ("BAHASA MELAYU : KEPUJIAN", "UJIANLISAN ...") standing in for BM with the oral grade. An
+  oral-shaped line (a band straight after a colon, as the oral line prints it) never counts as a subject.
+- ``band_split`` — the band's modifier did not read cleanly, so the band (the authoritative grade) is
+  wrong: a line in the table holding only band words or modifiers ("TERTINGGI )", the tail of a
+  wrapped "A + ( CEMERLANG"), or a kept row with a modifier-shaped word after its band that the parser
+  did not take ("CEMERLANG TINGG !" read as A-, not A).
+- An orphan grade with a quote or dash hung on it ("C ( KEPUJIAN ) '") is still an orphan grade; a
+  split total printed both ways reads as the LARGER count ("SEMBILAN ( 10 )" reads 10).
+
 No row is RECOVERED (owner: no joining a subject line to a neighbouring grade) and no name matching is
 loosened; the guards only decide whether the local read stands. Pure, no live calls.
 """
@@ -41,10 +53,10 @@ from .academic_engine import (_BAND_HEADS, _BAND_MODS, _GRADE_TOKENS, _MALAY_NUM
 
 #: A line that is the subject total alone, its JUMLAH word split away: "MATA PELAJARAN : SEMBILAN",
 #: also with the other form in brackets or end punctuation ("MATA PELAJARAN SEMBILAN (9)",
-#: "MATA PELAJARAN : 9 ( SEMBILAN )", "...: SEMBILAN."). The first form is the one read.
+#: "MATA PELAJARAN : 9 ( SEMBILAN )", "...: SEMBILAN."). The larger of the two forms is read (round 3).
 _COUNT = r'DUA\s+BELAS|[A-Z]+|\d{1,2}'
 _SPLIT_TOTAL = re.compile(rf'^\s*MATA\s+PELAJARAN\s*:?\s*({_COUNT})'
-                          rf'\s*(?:\(\s*(?:{_COUNT})\s*\))?\s*[.:;,]*\s*$')
+                          rf'\s*(?:\(\s*({_COUNT})\s*\))?\s*[.:;,]*\s*$')
 #: Band words by their first four letters, so OCR noise still reads as the word ("TINGG" for TINGGI).
 _HEAD_STEMS = frozenset(w[:4] for w in _BAND_HEADS | {'tidak'})
 _GRADE_STEMS = frozenset(w[:4] for w in _BAND_HEADS | _BAND_MODS | {'tidak', 'hadir'})
@@ -52,36 +64,50 @@ _GRADE_STEMS = frozenset(w[:4] for w in _BAND_HEADS | _BAND_MODS | {'tidak', 'ha
 #: words only (review r2): "PENULISAN SKRIP" is a subject and "DISAHKAN" a stamp inside the table.
 _ORAL = re.compile(r'\bLISAN\b|\bCEFR\b')
 _FOOTER = re.compile(r'\bLISAN\b|\bCEFR\b|MLAH\b|\bSAHKAN\b')
+#: An oral-test line the OCR glued, misread or split ("UJIANLISAN BAHASA MELAYU : KEPUJIAN", "UJIAN LlSAN
+#: ...", "BAHASA MELAYU : KEPUJIAN" under "UJIAN LISAN"): a band straight after a colon, as the oral
+#: line prints it, with no letter grade. Like a LISAN line, it never counts as a subject (round 3).
+_ORAL_SHAPED = re.compile(r':\s*[(\[]?\s*(?:CEMERLANG|KEPUJIAN|LULUS|GAGAL|TIDAK)\b')
+#: Stripped from each word of a line: end marks (r2), and the quotes and dashes OCR hangs on a closing
+#: bracket ("C ( KEPUJIAN ) '", "C ( KEPUJIAN ) —"; round 3). The r2 set is still tried as well, so a
+#: line that was an orphan grade before stays one.
+_R2_JUNK = '.:;,!|'
+_WORD_JUNK = _R2_JUNK + '\'"‘’“”—–'
+#: The modifier words by their stems: a word starting so after the band is a modifier, read or not.
+_MOD_STEMS = ('TING', 'TERT', 'ATAS')
 
 
 def _row_upper(row) -> str:
     return ' '.join(w['text'] for w in row).upper()
 
 
+def _slip_total_value(word: str | None) -> int | None:
+    word = ' '.join((word or '').split())
+    if word.isdigit():
+        return int(word) if 1 <= int(word) <= 15 else None   # a stray "MATA PELAJARAN 0" is no total
+    return 12 if word == 'DUA BELAS' else _MALAY_NUM.get(word)
+
+
 def split_line_total(lines) -> int | None:
-    """The subject total from a line that holds only "MATA PELAJARAN <count>", or None."""
-    for line in lines:
-        m = _SPLIT_TOTAL.match(line.upper())
-        if not m:
-            continue
-        word = ' '.join(m.group(1).split())
-        if word.isdigit():
-            if 1 <= int(word) <= 15:
-                return int(word)
-            continue                  # a stray "MATA PELAJARAN 0" never hides a later real total
-        if word == 'DUA BELAS':
-            return 12
-        if word in _MALAY_NUM:
-            return _MALAY_NUM[word]
-    return None
+    """The subject total from a line that holds only "MATA PELAJARAN <count>", or None. Both printed
+    forms are read and the LARGEST count on any such line wins (round 3: "SEMBILAN ( 10 )" is 10), so
+    a disagreement only ever asks for more rows."""
+    counts = [n for m in (_SPLIT_TOTAL.match(line.upper()) for line in lines) if m
+              for n in map(_slip_total_value, m.groups()) if n]
+    return max(counts, default=None)
 
 
-def _is_grade_only(row) -> bool:
+def _line_tokens(row, junk: str) -> list[str]:
+    """A line's words, upper-cased, brackets split off and ``junk`` stripped; empty words dropped."""
+    text = re.sub(r'[()\[\]]', ' ', ' '.join(w['text'] for w in row))
+    return [t for t in (t.strip(junk).upper() for t in text.split()) if t]
+
+
+def _is_grade_only(row, junk: str = _WORD_JUNK) -> bool:
     """Only a grade: exactly one band head, every word a grade letter, band word, sign or code, and
     a grade letter or a whole band head to anchor it. Inner brackets split ("C(KEPUJIAN)"); a band
     word matches on its first four letters ("A ( CEMERLANG TINGG ! )"; review r2)."""
-    text = re.sub(r'[()\[\]]', ' ', ' '.join(w['text'] for w in row))
-    toks = [t for t in (t.strip('.:;,!|').upper() for t in text.split()) if t]
+    toks = _line_tokens(row, junk)
     stem = [t.lower()[:4] if len(t) >= 4 else '' for t in toks]
     if sum(1 for s in stem if s in _HEAD_STEMS) != 1:
         return False
@@ -108,17 +134,74 @@ def under_read(rows, results, declared) -> list[str]:
     if total and len(results) < total:
         reasons.append('declared_short')
     graded = [(i, _parse_grade_row(row)) for i, row in enumerate(rows)]
-    real = {_norm_lower_alnum(gr['subject']) for i, gr in graded if gr and not _ORAL.search(_row_upper(rows[i]))}
-    if not _COMPULSORY <= real:
+    if not _COMPULSORY <= _compulsory_rows_held(rows, graded):
         reasons.append('compulsory_missing')
     kept = {_norm_lower_alnum(r['subject']) for r in results}
     span = _table_span(rows, graded)
     loose = [rows[i] for i, gr in graded if not gr and i in span]
-    if any(_is_grade_only(row) for row in loose):
+    if any(_is_grade_only(row) or _is_grade_only(row, _R2_JUNK) for row in loose):
         reasons.append('orphan_grade')
     if any(_orphan_subject(row, kept) for row in loose):
         reasons.append('orphan_subject')
+    if (any(_band_words_only(row) for row in loose)
+            or any(_noisy_band_tail(rows[i]) for i in _kept_row_indexes(graded))):
+        reasons.append('band_split')
     return reasons
+
+
+def _is_oral_line(text_upper: str) -> bool:
+    return bool(_ORAL.search(text_upper) or _ORAL_SHAPED.search(text_upper))
+
+
+def _compulsory_rows_held(rows, graded) -> set[str]:
+    """The subjects held by real subject rows: never an oral line (LISAN, CEFR, or oral-shaped), and
+    Bahasa Melayu only when the FIRST graded row is a real BM row (round 3). SPM prints BM first; the
+    parser keeps the first row per subject, so when BM is not first its kept grade is a split piece or
+    the oral line's, never the BM row's own."""
+    hits = [(i, gr) for i, gr in graded if gr]
+    held = {_norm_lower_alnum(gr['subject']) for i, gr in hits if not _is_oral_line(_row_upper(rows[i]))}
+    bm = _norm_lower_alnum('Bahasa Melayu')
+    first = hits[0] if hits else None
+    if not (first and _norm_lower_alnum(first[1]['subject']) == bm
+            and not _is_oral_line(_row_upper(rows[first[0]]))):
+        held.discard(bm)
+    return held
+
+
+def _kept_row_indexes(graded) -> list[int]:
+    """The rows the parser keeps: the first graded row per subject, as `parse_spm_slip` does."""
+    seen, out = set(), []
+    for i, gr in graded:
+        if gr and _norm_lower_alnum(gr['subject']) not in seen:
+            seen.add(_norm_lower_alnum(gr['subject']))
+            out.append(i)
+    return out
+
+
+def _is_mod_shaped(tok: str) -> bool:
+    return tok.startswith(_MOD_STEMS)
+
+
+def _band_words_only(row) -> bool:
+    """A line of band words alone, at least one a modifier ("TERTINGGI )", "TINGGI", "ATAS", "( TINGG"):
+    the tail of a band wrapped off its row, so that row read the bare head (A- for A+). Exact heads
+    with no modifier are `_is_grade_only`'s; a header word like KEPUTUSAN is neither."""
+    toks = [t for t in _line_tokens(row, _WORD_JUNK) if t not in ('+', '-')]
+    return (any(_is_mod_shaped(t) for t in toks)
+            and all(_is_mod_shaped(t) or t.lower() in _BAND_HEADS or t in ('TIDAK', 'HADIR') for t in toks))
+
+
+def _noisy_band_tail(row) -> bool:
+    """A kept row with a modifier-shaped word after its band head that the parser did not take as the
+    modifier: "CEMERLANG TINGG !" ("tingg" is no modifier, so the band read CEMERLANG = A-), "TINGGI,",
+    or "CEMERLANG ) TINGGI". The parser's own word cleaning is mirrored, so an exact row never trips."""
+    norm = [w['text'].strip('()[].').strip().upper() for w in row]
+    head = next((i for i, t in enumerate(norm) if t.lower() in _BAND_HEADS or t == 'TIDAK'), None)
+    if head is None:
+        return False
+    return any(_is_mod_shaped(t.strip(_WORD_JUNK + '()[]'))
+               and not (j == head + 1 and t.lower() in _BAND_MODS)
+               for j, t in enumerate(norm[head + 1:], head + 1))
 
 
 def _table_span(rows, graded) -> range:

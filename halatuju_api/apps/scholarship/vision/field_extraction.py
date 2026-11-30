@@ -31,7 +31,9 @@ logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name 
 #: 1.4.0 (spm-slip-guard, 2026-12-01, doc 6921): the parser also hands a SHORT read to the AI read — a
 #: subject total on a line split from its JUMLAH, a missing compulsory subject, an orphan subject or
 #: grade line (`slip_guard.under_read`). No row is recovered; a read that stands is unchanged.
-SLIP_READER_VERSION = 'spm_slip 1.4.0'
+#: 1.5.0 (spm-slip-guard round 3): BM counts only as the first graded row; a split or noisy band
+#: modifier, a quote-hung orphan grade, the larger of two printed totals all send the slip to the AI.
+SLIP_READER_VERSION = 'spm_slip 1.5.0'
 
 #: Results that are NOT SPM, by the title the page prints, beside the higher kinds `results_kind`
 #: already recognises (STPM / Matriculation / Asasi / Diploma). Whole words only. A vocational
