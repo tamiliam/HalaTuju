@@ -185,8 +185,24 @@ def _guard_reason(d: dict) -> str:
     return 'portal' if d.get('portal') else 'no_title'
 
 
+#: UMS C2 (2026-11-30): the rules lanes whose lock is refused when the name read only PARTLY matches the
+#: profile name. UMS only: its name rule now reads the line under the name as the address, so a wrapped
+#: name (none seen yet) would lock cut short. Every other lane is unchanged (an open question for the owner).
+NAME_PARTIAL_REFUSES = frozenset({'ua:UMS'})
+
+
+def name_cut_verdict(lane, candidate_name, profile_name) -> bool:
+    """True when a deterministic lock on ``lane`` must be refused because its name is a 'partial' match of the
+    profile name (`pathway_engine._name_status`: one name's parts a strict subset of the other's) — the amber
+    chip that would still LOCK. Only lanes in `NAME_PARTIAL_REFUSES`; no profile name ('pending') never refuses."""
+    if lane not in NAME_PARTIAL_REFUSES:
+        return False
+    from .pathway_engine import _name_status
+    return _name_status(candidate_name or '', profile_name or '', True) == 'partial'
+
+
 def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profile_nric='',
-               page1_layout='', why=None, page_texts=None, blank_page2=False) -> dict | None:
+               page1_layout='', why=None, page_texts=None, blank_page2=False, profile_name='') -> dict | None:
     """The Exact read from what production derived: ``from_text_layer`` — ``text`` is a digital PDF's own
     text layer — and that PDF's ``page1_layer`` (and its LAYOUT text, ``page1_layout``, which only the UMS
     family reads — OCR-first S1). ``prior`` is the stored ``vision_fields``. A university lock names its
@@ -194,7 +210,9 @@ def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profi
     UMS letter does not lock, ``why`` (a dict, if given) gets the lane and the reason (`_note_ums_refusal`),
     and the missing owner phrases' NUMBERS (``owner_words_missing``; never text). ``page_texts``: that PDF's
     drawn text per page (render-mode visible; `pdf_pages.pdf_page_texts`), read by the UMS family only (S1c
-    owner words). ``blank_page2``: `blank_page2_excused` proved page 2 fully blank (OCR-14b-3, UniMAP only)."""
+    owner words). ``blank_page2``: `blank_page2_excused` proved page 2 fully blank (OCR-14b-3, UniMAP only).
+    ``profile_name``: the applicant's profile name; a UMS lock whose name only partly matches it refuses
+    (`name_cut_verdict`, reason 'read_name_partial'; UMS C2)."""
     from .offer_ic import guard_nric
     from .offer_parse import diagnose
     if from_text_layer and not (page1_layer or '').strip():
@@ -219,6 +237,9 @@ def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profi
         return None
     if no_ic:
         govt['candidate_nric'], govt['candidate_nric_source'] = '', 'none'   # as the AI read stores it
+    if name_cut_verdict(lane, govt.get('candidate_name'), profile_name):
+        _note_ums_refusal(why, text, 'name_partial')   # UMS C2: a name that may be cut is the AI's to read
+        return None
     prior_fields = prior.get('fields') if isinstance(prior, dict) else None
     inputs = {'reader': 'deterministic', 'nric_check': check, **({'rules_lane': lane} if lane else {}),
               **({'nric_not_printed': True} if no_ic else {})}
@@ -277,11 +298,12 @@ def rules_lane_open(ex) -> bool:
 
 
 def exact_offer_read(text, *, prior=None, image=None, content_type='', profile_nric='',
-                     page1_ocr='', why=None) -> dict | None:
+                     page1_ocr='', why=None, profile_name='') -> dict | None:
     """Production's Exact read → ``{fields, warnings, error, capture, offer_reader_inputs}``, or None (→ AI).
     ``text`` came from the PDF's text layer exactly when it IS that layer (`vision.ocr_document_full`'s
     rule); ``page1_ocr`` is accepted for `vision._offer_context`'s shape and not read. ``why``: see
-    `exact_read` (a UMS letter's refusal, for ``offer_reader_inputs['rules_fallback']``)."""
+    `exact_read` (a UMS letter's refusal, for ``offer_reader_inputs['rules_fallback']``); ``profile_name``
+    too (the 'partial' net, UMS C2)."""
     if image is None and 'pdf' in (content_type or '').lower():
         _note_ums_refusal(why, text, 'no_pdf_bytes')
         return None                              # a PDF whose bytes are not here: no page 1 to read (H2)
@@ -300,7 +322,8 @@ def exact_offer_read(text, *, prior=None, image=None, content_type='', profile_n
         layout, page_texts = pdf_page1_layout(image), pdf_rules_page_texts(image, MAX_LAYER_PAGES)
         blank2 = blank_page2_excused(mod, image, page_texts)
     ex = exact_read(text, from_text_layer=from_layer, page1_layer=page1, prior=prior, profile_nric=profile_nric,
-                    page1_layout=layout, why=why, page_texts=page_texts, blank_page2=blank2)
+                    page1_layout=layout, why=why, page_texts=page_texts, blank_page2=blank2,
+                    profile_name=profile_name)
     lane = (ex or {}).get('rules_lane') or ''
     if lane and lane in ocr_first_lanes() and from_layer:
         missing = _not_inked(ex, image, layout, lane)

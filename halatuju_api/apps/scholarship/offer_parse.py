@@ -362,7 +362,9 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # note excused (owner, 27 Nov). 2.7.0 (OCR-14b-2/3; 2.6.0 was live): 'unimap', `diagnose_unimap`
 # (`offer_parse_unimap`), its unlabelled IC corroborate-only (source 'other').
 # 2.8.0 (OCR-19): 'pismp', `diagnose_pismp` (`offer_parse_pismp`), the IPG teacher-training offer, the IC guard as usual.
-PARSER_VERSION = '2.8.0'
+# 2.9.0 (UMS C2): a one-column name-like line under a UMS name is the first address line, not a wrapped
+# tail; a UMS lock whose name only partly matches the profile name is refused (`offer_exact.name_cut_verdict`).
+PARSER_VERSION = '2.9.0'
 # A bare ringgit amount ("RM499.00") — the matriculation letter's "Yuran Pendaftaran" value, and a
 # tell that the positional block pairing has shifted if it turns up in a text slot.
 _MONEY_RE = re.compile(r'^RM\s*[\d,]+(?:\.\d{2})?$', re.IGNORECASE)

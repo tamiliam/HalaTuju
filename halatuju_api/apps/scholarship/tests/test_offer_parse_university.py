@@ -336,11 +336,13 @@ class TestReviewRoundOne(SimpleTestCase):
         self.assertEqual((f['candidate_name'], f['offer_date']), ('', ''))
         self.assertIn('candidate_name', reason)
 
-    def test_a_wrapped_name_refuses_but_an_address_line_does_not(self):
-        f, _r = read_ums(ums(name=f'{NAME}\nQUELLAN ZORB'))
-        self.assertEqual(f['candidate_name'], '')
-        f, reason = read_ums(ums(name=f'{NAME}\nKG ZANTHARION'))
-        self.assertEqual((reason, f['candidate_name']), ('', NAME))
+    def test_a_one_column_name_like_line_is_the_address_and_a_street_line_too(self):
+        """UMS C2 (2026-11-30): the default flipped — a one-column name-like line under the name is the first
+        address line, not a wrapped tail (no wrapped name seen; the 'partial' net in `offer_exact` backs it)."""
+        for nxt in ('QUELLAN ZORB', 'KG ZANTHARION'):
+            with self.subTest(nxt=nxt):
+                f, reason = read_ums(ums(name=f'{NAME}\n{nxt}'))
+                self.assertEqual((reason, f['candidate_name']), ('', NAME))
 
     def test_the_upu_code_needs_a_left_boundary(self):
         glued = read_ums(ums(code='Fakulti:UH6481001Bayaran'))[0]
@@ -371,7 +373,8 @@ class TestReviewRoundTwo(SimpleTestCase):
                 self.assertEqual((reason, f['reporting_date']), ('', '28 Sep 2031'))
 
     def test_a_cut_name_refuses_when_the_next_line_may_be_its_tail(self):
-        """MED-2: a name connector, or a name-like first column (state and town words no longer clear it)."""
+        """MED-2: a name connector, or a name-like first column BESIDE another column (UMS C2: a one-column
+        name-like line is the address now)."""
         for nxt in ('HAKIM BIN BANDAR', 'SABAH BINTI ABDULLAH', 'HAKIM BIN ABDULLAH        KOTA KINABALU',
                     'HAKIM ABDULLAH      JALAN ZANTHARION', 'QUELLAN A/P ZORB'):
             with self.subTest(nxt=nxt):

@@ -41,6 +41,16 @@ Owner decision 29 Nov (principle: every item on the reviewer page must help the 
 - **Tests:** drawer and panel tests updated; new tests pin no reason line in the drawer, no Rule line in any panel, and the Period rule.
 - **Known cost (accepted under the owner's chips-only rule):** a drawer row with no file link (the server could not sign the file) can no longer be opened, so its reasons are not shown anywhere. Rare (a mis-filed or unsignable file).
 
+### fix: UMS C2 - a short first address line under a UMS name no longer blanks the name (offer_parse 2.9.0, offer reader 2.15.0, 2026-11-30)
+
+Branch ums-c2-name-line, not pushed. Migration: none. Services: api. The UMS lane is still off by default.
+- **What was wrong:** the UMS rules read left the name empty whenever the line under it was one column of name-like words with no street word (a town, a village, a house name), in case it was the name's wrapped tail. That hit live docs 9003 and 8907 and corpus letters 3444 and 4264. No wrapped name has ever been seen.
+- **What changed (`offer_parse_university._may_wrap`):** for UMS a one-column name-like line is now the first address line. A connector or '@', a name-like column beside another column, and name-like words before a street word, a postcode or a colon still refuse.
+- **Safety net (`offer_exact.name_cut_verdict`, UMS only):** a UMS lock whose name only partly matches the profile name (the amber 'partial' chip) is refused (`read_name_partial`) and the AI reads the letter, so a real wrapped name cannot lock cut short. The profile name now reaches the Exact read from `vision/field_extraction` and from the Gate 1 dry run. How 'partial' is shown elsewhere is unchanged.
+- **Gate 1 corpus:** UMS locks 44 to 46 (3444 and 4264, both the full name, equal to the truth answer); no other lock changed; held-out locks 22, unchanged.
+- **Versions:** `offer_parse` 2.9.0 (`pathway_engine._name_status` and what it reaches now pinned); offer reader 2.15.0 (version line only, digest unchanged).
+- **Tests:** new `test_offer_ums_c2.py` (the one-word first address line, the refusals that stay, the 'partial' net both ways, fail closed on a wrapped name, UMS only, the vision branch); two wrap tests in `test_offer_parse_university.py` updated.
+
 ### feat: OCR-15 part B - the parentage marker must sit in the father's place
 
 Owner option A, 29 Nov 2026 (branch ocr-15-partB-marker, not pushed). Identity work. Verdict engine 2026-11-29.4 after review fix 2. Migration: none. Services: api, web (the review fix adds one officer message in en / ms / ta).

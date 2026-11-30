@@ -27,8 +27,9 @@ every field has ONE source, and any doubt returns no lock, so the letter goes to
 * name — the line straight after the ONE offer-date line ("Tarikh : 15 Ogos 2026"; two such lines
   above the title — a stamp's date — read no name), by the strict shared name rules; a certifier's or
   officer's line (PENDAFTAR, CANSELOR, NAIB, TIMBALAN, PEJABAT ...) is never a name, and a next line
-  that may be a wrapped name (a name connector or '@', a name-like column beside another, name-like with
-  no street word, or name-like words before a comma or KG / KAMPUNG) reads no name.
+  that may be a wrapped name (a name connector or '@', a name-like column beside another, or name-like
+  words before a street word or a postcode) reads no name. UMS C2: a one-column name-like line with no
+  street word is the first address line, so the name above it is read (no wrapped name was ever seen).
 * programme — from the label block between the title and the sentence: the "Program : ..." line (or,
   in a scan, the degree line after a bare "Program" label; a value may wrap onto ONE next line). It
   must AGREE, letter for letter, with the sentence "... untuk mendapat <programme> dan sebanyak ...";
@@ -211,11 +212,17 @@ def _may_wrap(raw: str) -> bool:
     a dash, at ANY street word (JALAN, LORONG, TAMAN, LOT, PETI ...), or at a postcode (five digits):
     name-like words before a street word or a postcode may be the name's tail (a house word ending them,
     "NO", "UNIT", is the address's own). A cut at ANY digit (a house number: "HAKIM 12 JALAN 5") was
-    measured and dropped: one genuine scanned letter's address line starts with a word and a house number."""
+    measured and dropped: one genuine scanned letter's address line starts with a word and a house number.
+    UMS C2 (2026-11-30): the default flips — a ONE-column line that is name-like with no street word is the
+    first ADDRESS line (a town, a village, a house name), not the name's tail. Measured: no wrapped name in
+    the corpus (35/35 one-line names, 7/7 live, the longest 42 characters), while this shape blanked the
+    name on four genuine letters. A name-like first column BESIDE another column still refuses; a wrapped
+    name the flip now cuts is caught by the 'partial' net in ``offer_exact`` (profile name, AI read)."""
     if _CONNECTOR.search(raw or ''):
         return True
-    first = _one_space(_COLUMNS.split((raw or '').strip())[0])
-    if _name_ok(first) and not _STREET_WORD.search(first):
+    columns = _COLUMNS.split((raw or '').strip())
+    first = _one_space(columns[0])
+    if len(columns) > 1 and _name_ok(first) and not _STREET_WORD.search(first):
         return True
     word, whole = re.match(r"([A-Za-z][A-Za-z'.]*)(?=[\s/(,;]|$)", first), _one_space(raw)
     if word and len(word.group(1).strip('.')) >= 2 and not _ADDRESS_START.match(word.group(1)):

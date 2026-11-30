@@ -48,5 +48,10 @@
     "digest": "ecb69ef66abc977a2acc60de22ac364e267a2cc038f3ff84bb6cc1d9e444dff0",
     "note": "2026-11-28: OCR-17: the fallback tail of profile_engine.MODEL_CASCADE is now 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite (no 2.5 model); the cascade is pinned, so the digest moved. Prompt, schema, inputs and clean-up unchanged. Digest taken on top of OCR-16 (f5fc303fc).",
     "also_ok": []
+  },
+  "2.15.0": {
+    "digest": "ecb69ef66abc977a2acc60de22ac364e267a2cc038f3ff84bb6cc1d9e444dff0",
+    "note": "UMS C2 (2026-11-30): offer_parse 2.9.0 (the UMS name keeps a one-column first address line under it; a UMS lock whose name only partly matches the profile name refuses and comes to this reader). Version line and docstring only, so the digest is unchanged; prompt, schema, inputs and clean-up unchanged.",
+    "also_ok": []
   }
 }

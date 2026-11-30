@@ -265,8 +265,10 @@ def _read_offer_letter(doc, ocr, _o, image_fn):
     _otext = (_o.get('text') if _o.get('text') is not None else (_r or {}).get('text', '')) or ''
     _ctx = _offer_context(doc, _otext)
     refused = {}
+    _profile = getattr(getattr(doc, 'application', None), 'profile', None)   # UMS C2: the 'partial' net
     ex = exact_offer_read(_otext, prior=getattr(doc, 'vision_fields', None), image=image,
-                          content_type=doc.content_type, why=refused, **_ctx)
+                          content_type=doc.content_type, why=refused,
+                          profile_name=getattr(_profile, 'name', '') or '', **_ctx)
     why = rules_lane_verdict(ex) if ex is not None else ''
     fallback = {'lane': ex.get('rules_lane'), 'reason': why} if why else (refused if ex is None and refused else None)
     if fallback:

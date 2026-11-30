@@ -165,7 +165,8 @@ def offer_record(eval_dir, key, context, heldout, matcher):
     ex = exact_read(text, from_text_layer=route == 'text_layer', page1_layer=rp.page1_of(eval_dir, key, route),
                     page1_layout=rp.page1_layout_of(eval_dir, key, route), page_texts=page_texts,
                     blank_page2=rp.blank_page2_of(eval_dir, key, page_texts),
-                    profile_nric=(context.get(key) or {}).get('profile_nric') or '')
+                    profile_nric=(context.get(key) or {}).get('profile_nric') or '',
+                    profile_name=(context.get(key) or {}).get('profile_name') or '')   # UMS C2: as production
     fields = ex['fields'] if ex else None
     rec = {'lane': offer_lane(family, answer), 'family': family, 'split': 'heldout' if key in heldout else 'dev',
            'has_truth': answer is not None, 'real_offer': bool(answer) and answer.get('is_offer_letter') in REAL_OFFER,
