@@ -527,8 +527,10 @@ class TestParseSpmSlip(SimpleTestCase):
         # #66/doc912: the slip declares SEPULUH (10) subjects but only 4 rows pair
         # positionally (a 2-column slip whose GRED column the OCR detached). A partial,
         # possibly-mis-graded read must NOT be emitted — return None → Gemini image read.
+        # 1.4.0: the 5 rows hold all four compulsory subjects, so only the total check can refuse it.
         header = self.HEADER + [('JUMLAH MATA PELAJARAN : SEPULUH', 350)]
-        self.assertIsNone(self._parse(rows=self.SHARMILA[:4], header=header))
+        self.assertIsNone(self._parse(rows=self.SHARMILA[:5], header=header))
+        self.assertIsNotNone(self._parse(rows=self.SHARMILA[:5]))
 
     def test_recovered_meets_declared_total_parses(self):
         # Declared total met (9 of 9) → trust the positional read, no needless fallback.

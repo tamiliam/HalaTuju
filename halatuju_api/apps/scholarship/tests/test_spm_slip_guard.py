@@ -14,10 +14,23 @@ from apps.scholarship.slip_guard import split_line_total, under_read
 from apps.scholarship.tests import test_academic_engine as slip_fixtures
 from apps.scholarship.vision.field_extraction import SLIP_READER_VERSION
 
-# Plain lists, never the TestCase class itself at module level (pytest would collect it twice).
+# The word-box helpers only (never the TestCase class at module level: pytest would collect it twice).
 _slip_words, _word = slip_fixtures._slip_words, slip_fixtures._word
-_HEADER = list(slip_fixtures.TestParseSpmSlip.HEADER)
-_ROWS = list(slip_fixtures.TestParseSpmSlip.SHARMILA)   # 9 graded rows, all four compulsory subjects
+# A neutral synthetic slip of this file's own (no person's data): 9 graded rows, all four compulsory.
+_HEADER = [('LEMBAGA PEPERIKSAAN', 150), ('SIJIL PELAJARAN MALAYSIA', 200), ('NAMA CALON', 250)]
+_ROWS = [
+    ('BAHASA MELAYU', 'B', 'KEPUJIAN TINGGI'),
+    ('BAHASA INGGERIS', 'C+', 'KEPUJIAN ATAS'),
+    ('PENDIDIKAN MORAL', 'A', 'CEMERLANG TINGGI'),
+    ('SEJARAH', 'C', 'KEPUJIAN'),
+    ('MATEMATIK', 'A-', 'CEMERLANG'),
+    ('SAINS', 'B+', 'KEPUJIAN TERTINGGI'),
+    ('PERTANIAN', 'A', 'CEMERLANG TINGGI'),
+    ('PERNIAGAAN', 'B', 'KEPUJIAN TINGGI'),
+    ('BAHASA TAMIL', 'D', 'LULUS ATAS'),
+]
+_ORAL_BM = 'UJIAN LISAN BAHASA MELAYU : KEPUJIAN'
+_FOOT = ['KESELURUHAN CEFR BAHASA INGGERIS : B2', _ORAL_BM, 'JUMLAH MATA PELAJARAN : SEMBILAN']
 
 DOC_6921_LINES = [
     'KEMENTERIAN PENDIDIKAN MALAYSIA',
@@ -105,9 +118,15 @@ class SplitTotalTest(SimpleTestCase):
     def test_a_total_on_its_own_line_reads(self):
         for line, n in (('MATA PELAJARAN SEMBILAN', 9), ('MATA PELAJARAN : SEPULUH', 10),
                         ('Mata Pelajaran Lapan', 8), ('MATA PELAJARAN DUA BELAS', 12),
-                        ('MATA PELAJARAN 9', 9)):
+                        ('MATA PELAJARAN 9', 9), ('MATA PELAJARAN: SEMBILAN.', 9),
+                        ('MATA PELAJARAN SEMBILAN (9)', 9), ('MATA PELAJARAN : SEPULUH ( 10 ) .', 10)):
             with self.subTest(line=line):
                 self.assertEqual(split_line_total([line]), n)
+
+    def test_a_stray_out_of_range_figure_never_hides_a_later_total(self):
+        for stray in ('MATA PELAJARAN 0', 'MATA PELAJARAN 20'):
+            with self.subTest(stray=stray):
+                self.assertEqual(split_line_total([stray, 'MATA PELAJARAN SEMBILAN']), 9)
 
     def test_headers_and_other_text_never_read_as_a_total(self):
         for line in ('KOD MATA PELAJARAN', 'Mata Pelajaran Gred', 'SENARAI MATA PELAJARAN : SEPULUH',
@@ -140,32 +159,99 @@ class CompulsoryTest(SimpleTestCase):
 
     def test_the_set_is_the_officer_screens_own(self):
         from apps.scholarship.academic_compare import _COMPULSORY
-        rows = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
-        self.assertEqual({r['subject'].lower() for r in rows}, set(_COMPULSORY))
-        self.assertNotIn('compulsory_missing', under_read([], rows, None))
+        lines = ['BAHASA MELAYU B KEPUJIAN', 'BAHASA INGGERIS C KEPUJIAN', 'SEJARAH C KEPUJIAN',
+                 'MATEMATIK A CEMERLANG']
+        kept = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
+        self.assertEqual({r['subject'].lower() for r in kept}, set(_COMPULSORY))
+        self.assertNotIn('compulsory_missing', under_read(_rows_of(lines), kept, None))
+
+
+class OralLineTest(SimpleTestCase):
+    """Review r1 blocker: the oral-test line parses as a Bahasa Melayu row, so with the real row split
+    away it stood in for BM with the ORAL grade and the read was kept with a wrong BM grade."""
+
+    def _split(self, subject, first, rest, oral):
+        rows = [r for r in _ROWS if r[0] != subject]
+        # The printed total (9) is MET: the oral row makes up the count, so only this guard catches it.
+        return _parse(rows=rows, extra=[first, rest, oral, 'JUMLAH MATA PELAJARAN : SEMBILAN'])
+
+    def test_the_oral_line_parses_as_bm_so_the_guard_is_needed(self):
+        from apps.scholarship.academic_engine import _parse_grade_row
+        gr = _parse_grade_row([{'text': t} for t in _ORAL_BM.split()])
+        self.assertIsNotNone(gr)
+        self.assertEqual(gr['subject'], 'Bahasa Melayu')
+
+    def test_the_oral_line_never_stands_in_for_bahasa_melayu(self):
+        self.assertIsNone(self._split('BAHASA MELAYU', 'BAHASA', 'MELAYU B ( KEPUJIAN TINGGI )', _ORAL_BM))
+
+    def test_nor_for_bahasa_inggeris(self):
+        self.assertIsNone(self._split('BAHASA INGGERIS', 'BAHASA', 'INGGERIS C + ( KEPUJIAN ATAS )',
+                                      'UJIAN LISAN BAHASA INGGERIS : KEPUJIAN'))
+
+    def test_a_full_slip_with_its_oral_and_cefr_lines_stands_with_the_real_bm_grade(self):
+        out = _parse(extra=_FOOT)
+        self.assertIsNotNone(out)
+        self.assertEqual(len(out['results']), 9)
+        self.assertEqual(out['results'][0]['grade'], 'B')
 
 
 class OrphanLineTest(SimpleTestCase):
     def test_a_grade_with_no_subject_sends_the_slip_to_the_ai(self):
-        for line in ('C ( KEPUJIAN )', 'E ( LULUS )', 'A + CEMERLANG TERTINGGI', 'TH TIDAK HADIR'):
+        for line in ('C ( KEPUJIAN )', 'E ( LULUS )', 'A + CEMERLANG TERTINGGI', 'TH TIDAK HADIR',
+                     '4531 E ( LULUS )', 'LULUS'):
             with self.subTest(line=line):
                 self.assertIsNone(_parse(extra=[line]))
 
     def test_a_subject_with_no_grade_sends_the_slip_to_the_ai(self):
-        for line in ('FIZIK', '4541 KIMIA', 'BIOLOGI'):
+        for line in ('FIZIK', '4541 KIMIA', 'BIOLOGI', 'PENDIDIKAN ISLAM'):
             with self.subTest(line=line):
                 self.assertIsNone(_parse(extra=[line]))
 
-    def test_header_footer_and_legend_lines_do_not_trip_it(self):
-        lines = ['Mata Pelajaran Gred', 'KESELURUHAN CEFR BAHASA INGGERIS : B2',
-                 'UJIAN LISAN BAHASA MELAYU : KEPUJIAN',
+    def test_in_table_lines_that_are_not_orphans_do_not_trip_it(self):
+        lines = ['Mata Pelajaran Gred',
                  'A+ CEMERLANG TERTINGGI A CEMERLANG TINGGI A- CEMERLANG',   # a legend: several bands
                  'SEJARAH',                                                  # a subject the read kept
-                 'BAHASA', 'FIZIK A',                                        # a fragment / no band
-                 'TAHAP Saya sahkan bahawa', 'PEPERIKSAAN TAHUN 2022']
-        out = _parse(extra=lines)
+                 'BAHASA', 'FIZIK A']                                        # a fragment / no band
+        out = _parse(extra=lines + _FOOT)
         self.assertIsNotNone(out)
         self.assertEqual(len(out['results']), 9)
+
+
+class TableSpanTest(SimpleTestCase):
+    """Review r1 should-fix: orphans are looked for only inside the results table, from the first graded
+    row down to the first footer line (LISAN, CEFR, MLAH, SAHKAN)."""
+    BELOW = {
+        'a vertical grade legend': ['A+ CEMERLANG TERTINGGI', 'A CEMERLANG TINGGI', 'B KEPUJIAN TINGGI',
+                                    'E LULUS', 'G GAGAL'],
+        'a lone LULUS stamp': ['LULUS'],
+        'a split oral line': ['UJIAN LISAN BAHASA MELAYU', ': KEPUJIAN'],
+        'a subject named in a footer': ['PENDIDIKAN ISLAM'],
+    }
+
+    def test_lines_below_the_footer_do_not_trip_it(self):
+        for name, lines in self.BELOW.items():
+            with self.subTest(name):
+                out = _parse(extra=['KESELURUHAN CEFR BAHASA INGGERIS : B2'] + lines
+                             + ['JUMLAH MATA PELAJARAN : SEMBILAN'])
+                self.assertIsNotNone(out)
+                self.assertEqual(len(out['results']), 9)
+
+    def test_the_same_lines_inside_the_table_do(self):
+        for name, lines in self.BELOW.items():
+            if name == 'a split oral line':
+                continue                       # its first half is a footer line itself
+            with self.subTest(name):
+                self.assertIsNone(_parse(extra=lines + _FOOT))
+
+    def test_each_footer_word_closes_the_table(self):
+        for foot in ('UJIAN LISAN BAHASA MELAYU : KEPUJIAN', 'KESELURUHAN CEFR BAHASA INGGERIS : B2',
+                     'JUMLAH MATA PELAJARAN : SEMBILAN', 'Saya sahkan bahawa'):
+            with self.subTest(foot=foot):
+                self.assertIsNotNone(_parse(extra=[foot, 'C ( KEPUJIAN )', 'FIZIK']))
+
+    def test_lines_above_the_first_graded_row_do_not_trip_it(self):
+        words = _slip_words(_HEADER + [('LULUS', 300), ('FIZIK', 330)], _ROWS)
+        self.assertIsNotNone(parse_spm_slip(words))
 
 
 class VersionTest(SimpleTestCase):
