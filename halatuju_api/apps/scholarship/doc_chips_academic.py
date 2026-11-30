@@ -20,7 +20,7 @@ reason line the web draws later) and the student's (``student_chips``, with the 
 the student does next). The year chip stays the officer's ``doc_chips.year_chip`` (unchanged, never in the
 pill).
 
-A row is (role, status, reason, capped). The role is the chip key on both screens, except IC No: officer
+A row is (field, status, reason, capped). The field is the chip key on both screens, except IC No: officer
 ``ic_no``, student ``icNo`` (the keys the other families use).
 
 NOT READ (``read_check``): no check object, or a read our AI service deferred (review r2: the served
@@ -92,8 +92,8 @@ def _slip_status(c, key):
 
 
 def _cap(rows, gf, cap, capped_roles):
-    return [(role, 'not', gf['reason'], True) if cap and role in capped_roles else (role, st, why, False)
-            for role, st, why in rows]
+    return [(field, 'not', gf['reason'], True) if cap and field in capped_roles else (field, st, why, False)
+            for field, st, why in rows]
 
 
 def slip_rows(doc, c):
@@ -182,7 +182,7 @@ def _value_read(v):
     return any(ch.isalnum() for ch in _trim(v))
 
 
-def _id_row(role, c, status_key, value_key):
+def _id_row(field, c, status_key, value_key):
     """match green, partial amber, mismatch red. The engine's 'no_ref' means EITHER side was blank, so it
     is told apart by the value the document served beside it: a value read (``_value_read``: the
     reference is missing, nothing to compare) is grey, reason 'no_ref'; nothing read (blank, or only
@@ -190,8 +190,8 @@ def _id_row(role, c, status_key, value_key):
     check only (``name`` / ``nric`` / ``school``), no engine change."""
     s = _get(c, status_key)
     if _word(s) == 'no_ref':
-        return (role, 'unknown', s) if _value_read(_get(c, value_key)) else (role, 'partial', 'unreadable')
-    return role, _status(_ID, s), s
+        return (field, 'unknown', s) if _value_read(_get(c, value_key)) else (field, 'partial', 'unreadable')
+    return field, _status(_ID, s), s
 
 
 def _behaviour_row(c):
@@ -222,7 +222,7 @@ def leaving_rows(doc, c):
 
 
 def _plain_rows(doc, c):
-    """(role, value) of the values copied from the document: the semester result's CGPA, when not blank.
+    """(field, value) of the values copied from the document: the semester result's CGPA, when not blank.
     None (a deferred read, review r4): no values."""
     if c is None:
         return []
@@ -291,8 +291,8 @@ def officer_chips(doc):
     """The officer's chips; the reason is the engine word (or the cap / 'higher_kind' / 'unknown_label' /
     'unreadable' / 'kind_unknown' / 'final_owed' / 'unclassified'), then the plain values."""
     c, rows = _doc_rows(doc)
-    chips = [_chip(_OFFICER_KEY.get(role, role), st, why) for role, st, why, _capped in rows]
-    return chips + [_chip(role, 'unknown', 'read', kind='plain', value=v) for role, v in _plain_rows(doc, c)]
+    chips = [_chip(_OFFICER_KEY.get(field, field), st, why) for field, st, why, _capped in rows]
+    return chips + [_chip(field, 'unknown', 'read', kind='plain', value=v) for field, v in _plain_rows(doc, c)]
 
 
 # ── the student (``doc_chips_student.chips_for`` calls this) ────────────────────────────────
@@ -303,27 +303,27 @@ _LABELS = {'results_slip': _L, 'higher_results': _L, 'semester_result': 'scholar
            'school_leaving_cert': 'scholarship.docs.schoolLeavingCheck.'}
 
 
-def student_action(role, state, reason, capped, deferred=False):
+def student_action(field, state, reason, capped, deferred=False):
     """Sprint 5 (owner brief 2026-11-29): what the student does about an amber / red academic chip.
     ``deferred`` (review r4, owner Q3 a): the Type row of a deferred read; amber (not final_owed) is
     we_check, never "upload again" (nothing was read yet), red stays reupload."""
     if state not in ('amber', 'red'):
         return 'none'
-    if role == 'type' and reason == 'final_owed':
+    if field == 'type' and reason == 'final_owed':
         return 'add_doc'                       # review r2: upload the final transcript or slip
-    if deferred and role == 'type' and state == 'amber':
+    if deferred and field == 'type' and state == 'amber':
         return 'we_check'                      # review r4: a suspect page on a read we put off
-    if role == 'type' or capped:
+    if field == 'type' or capped:
         return 'reupload'                      # upload the right, whole document
     if reason in ('unknown_label', 'pending', 'kind_unknown', 'unclassified'):
         return 'we_check'                      # read, but a person must look (not a clearer copy)
-    if role == 'behaviour':
+    if field == 'behaviour':
         return 'we_check'                      # the school's rating: the student cannot change it
-    if role == 'kind':
+    if field == 'kind':
         return 'fix_entry' if reason == 'different' else 'reupload'   # spm: upload the higher results
     if state == 'red':
         return 'fix_entry'                     # check what you entered against the document
-    if role in ('cgpa', 'ic') or reason == 'unreadable':
+    if field in ('cgpa', 'ic') or reason == 'unreadable':
         return 'reupload'                      # a clearer copy
     return 'we_check'                          # a near match / please check: we look by hand
 
@@ -335,13 +335,13 @@ def student_chips(doc):
     c, rows = _doc_rows(doc)
     label = _LABELS[_get(doc, 'doc_type')]
     chips = []
-    for role, st, why, capped in rows:
-        key = _STUDENT_KEY.get(role, role)
+    for field, st, why, capped in rows:
+        key = _STUDENT_KEY.get(field, field)
         chip = dict(_chip(key, st, why), label=label + key)
-        chip['student_action'] = student_action(role, chip['state'], chip['reason'], capped, deferred=c is None)
+        chip['student_action'] = student_action(field, chip['state'], chip['reason'], capped, deferred=c is None)
         chips.append(chip)
-    chips += [dict(_chip(role, 'unknown', '', kind='plain', value=v), label=label + role)   # reason '' (web)
-              for role, v in _plain_rows(doc, c)]
+    chips += [dict(_chip(field, 'unknown', '', kind='plain', value=v), label=label + field)   # reason '' (web)
+              for field, v in _plain_rows(doc, c)]
     slip = _get(doc, 'doc_type') == 'results_slip'
     plain_ok = c is not None and slip and not _truthy(_get(c, 'higher_kind')) and not any(r[3] for r in rows)
     if plain_ok and (_truthy(_get(c, 'exam_year')) or _truthy(_get(c, 'exam'))):
