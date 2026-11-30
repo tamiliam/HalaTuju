@@ -16,14 +16,17 @@ no read, so each guard here sends the slip to the AI read instead (the parser re
   Only a SUBJECT row counts: the oral-test line "UJIAN LISAN BAHASA MELAYU : KEPUJIAN" parses as a
   Bahasa Melayu row, so when the real BM row is split away it would stand in with the oral grade
   (review r1). A row naming LISAN or CEFR never counts toward the set.
-- ``orphan_grade`` — a line that is ONLY a grade ("C ( KEPUJIAN )": one band, at most a subject code)
-  with no subject beside it. A legend line prints several bands, so it is not one.
+- ``orphan_grade`` — a line that is ONLY a grade ("C ( KEPUJIAN )", "C(KEPUJIAN)", the OCR-noisy
+  "A ( CEMERLANG TINGG ! )": one band, at most a subject code) with no subject beside it. A legend
+  line prints several bands, so it is not one.
 - ``orphan_subject`` — a line that is ONLY a known subject (with at most its numeric code) and no grade,
   for a subject the read did not keep ("FIZIK", "4541 KIMIA").
 
 The two orphan checks look only INSIDE the results table: from the first graded subject row down to
-the first footer line (LISAN, CEFR, MLAH, SAHKAN). A grade legend, a "LULUS" stamp, a split oral line
-or a subject named in a footer sits outside it and never trips them (review r1).
+the first footer line under the LAST graded subject row (LISAN, CEFR, MLAH, SAHKAN, as whole words).
+A grade legend, a "LULUS" stamp, a split oral line or a subject named in a footer sits outside it and
+never trips them (review r1). A footer word between graded rows ("DISAHKAN SALINAN YANG BENAR", a
+"PENULISAN SKRIP" row) never cuts the table short, so an orphan under it is still seen (review r2).
 
 No row is RECOVERED (owner: no joining a subject line to a neighbouring grade) and no name matching is
 loosened; the guards only decide whether the local read stands. Pure, no live calls.
@@ -37,13 +40,18 @@ from .academic_engine import (_BAND_HEADS, _BAND_MODS, _GRADE_TOKENS, _MALAY_NUM
                               _norm_lower_alnum, _parse_grade_row)
 
 #: A line that is the subject total alone, its JUMLAH word split away: "MATA PELAJARAN : SEMBILAN",
-#: also with a bracketed figure or end punctuation ("MATA PELAJARAN SEMBILAN (9)", "...: SEMBILAN.").
-_SPLIT_TOTAL = re.compile(r'^\s*MATA\s+PELAJARAN\s*:?\s*(DUA\s+BELAS|[A-Z]+|\d{1,2})'
-                          r'\s*(?:\(\s*\d{1,2}\s*\))?\s*[.:;,]*\s*$')
-_GRADE_ONLY_WORDS = _BAND_HEADS | _BAND_MODS | {'tidak', 'hadir'}
-#: An oral-test / CEFR line: never a subject row, and the first footer line under the table.
-_ORAL = re.compile(r'LISAN|CEFR')
-_FOOTER = re.compile(r'LISAN|CEFR|MLAH|SAHKAN')
+#: also with the other form in brackets or end punctuation ("MATA PELAJARAN SEMBILAN (9)",
+#: "MATA PELAJARAN : 9 ( SEMBILAN )", "...: SEMBILAN."). The first form is the one read.
+_COUNT = r'DUA\s+BELAS|[A-Z]+|\d{1,2}'
+_SPLIT_TOTAL = re.compile(rf'^\s*MATA\s+PELAJARAN\s*:?\s*({_COUNT})'
+                          rf'\s*(?:\(\s*(?:{_COUNT})\s*\))?\s*[.:;,]*\s*$')
+#: Band words by their first four letters, so OCR noise still reads as the word ("TINGG" for TINGGI).
+_HEAD_STEMS = frozenset(w[:4] for w in _BAND_HEADS | {'tidak'})
+_GRADE_STEMS = frozenset(w[:4] for w in _BAND_HEADS | _BAND_MODS | {'tidak', 'hadir'})
+#: An oral-test / CEFR line: never a subject row, and the first footer line under the table. Whole
+#: words only (review r2): "PENULISAN SKRIP" is a subject and "DISAHKAN" a stamp inside the table.
+_ORAL = re.compile(r'\bLISAN\b|\bCEFR\b')
+_FOOTER = re.compile(r'\bLISAN\b|\bCEFR\b|MLAH\b|\bSAHKAN\b')
 
 
 def _row_upper(row) -> str:
@@ -69,10 +77,18 @@ def split_line_total(lines) -> int | None:
 
 
 def _is_grade_only(row) -> bool:
-    toks = [t for t in (w['text'].strip('()[].:;,!|').strip().upper() for w in row) if t]
-    heads = sum(1 for t in toks if t.lower() in _BAND_HEADS) + sum(1 for t in toks if t == 'TIDAK')
-    return heads == 1 and all(t in _GRADE_TOKENS or t in ('+', '-') or t.isdigit()
-                              or t.lower() in _GRADE_ONLY_WORDS for t in toks)
+    """Only a grade: exactly one band head, every word a grade letter, band word, sign or code, and
+    a grade letter or a whole band head to anchor it. Inner brackets split ("C(KEPUJIAN)"); a band
+    word matches on its first four letters ("A ( CEMERLANG TINGG ! )"; review r2)."""
+    text = re.sub(r'[()\[\]]', ' ', ' '.join(w['text'] for w in row))
+    toks = [t for t in (t.strip('.:;,!|').upper() for t in text.split()) if t]
+    stem = [t.lower()[:4] if len(t) >= 4 else '' for t in toks]
+    if sum(1 for s in stem if s in _HEAD_STEMS) != 1:
+        return False
+    if not any(t in _GRADE_TOKENS or t.lower() in _BAND_HEADS or t == 'TIDAK' for t in toks):
+        return False
+    return all(t in _GRADE_TOKENS or t in ('+', '-') or t.isdigit() or s in _GRADE_STEMS
+               for t, s in zip(toks, stem))
 
 
 def _orphan_subject(row, kept) -> bool:
@@ -107,7 +123,11 @@ def under_read(rows, results, declared) -> list[str]:
 
 def _table_span(rows, graded) -> range:
     """The row indexes of the results table: the first graded subject row down to (not including)
-    the first footer line under it (LISAN, CEFR, MLAH, SAHKAN); to the page end when none."""
-    first = next((i for i, gr in graded if gr and not _ORAL.search(_row_upper(rows[i]))), len(rows))
-    end = next((i for i in range(first + 1, len(rows)) if _FOOTER.search(_row_upper(rows[i]))), len(rows))
-    return range(first, end)
+    the first footer line under the LAST one (LISAN, CEFR, MLAH, SAHKAN as whole words); to the page
+    end when none. A footer word between graded rows never cuts the table short (review r2)."""
+    real = [i for i, gr in graded if gr and not _ORAL.search(_row_upper(rows[i]))]
+    if not real:
+        return range(0)
+    end = next((i for i in range(real[-1] + 1, len(rows)) if _FOOTER.search(_row_upper(rows[i]))),
+               len(rows))
+    return range(real[0], end)

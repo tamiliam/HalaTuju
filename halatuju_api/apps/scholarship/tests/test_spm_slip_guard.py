@@ -92,7 +92,7 @@ def _rows_of(lines):
 
 
 def _parse(rows=None, extra=()):
-    """The Sharmila slip, plus ``extra`` lines (text) under its table."""
+    """The synthetic slip, plus ``extra`` lines (text) under its table."""
     words = _slip_words(_HEADER, rows or _ROWS)
     y = 400 + 40 * len(rows or _ROWS) + 40
     for i, line in enumerate(extra):
@@ -119,7 +119,8 @@ class SplitTotalTest(SimpleTestCase):
         for line, n in (('MATA PELAJARAN SEMBILAN', 9), ('MATA PELAJARAN : SEPULUH', 10),
                         ('Mata Pelajaran Lapan', 8), ('MATA PELAJARAN DUA BELAS', 12),
                         ('MATA PELAJARAN 9', 9), ('MATA PELAJARAN: SEMBILAN.', 9),
-                        ('MATA PELAJARAN SEMBILAN (9)', 9), ('MATA PELAJARAN : SEPULUH ( 10 ) .', 10)):
+                        ('MATA PELAJARAN SEMBILAN (9)', 9), ('MATA PELAJARAN : SEPULUH ( 10 ) .', 10),
+                        ('MATA PELAJARAN : 9 ( SEMBILAN )', 9), ('MATA PELAJARAN 12 (DUA BELAS)', 12)):
             with self.subTest(line=line):
                 self.assertEqual(split_line_total([line]), n)
 
@@ -131,7 +132,8 @@ class SplitTotalTest(SimpleTestCase):
     def test_headers_and_other_text_never_read_as_a_total(self):
         for line in ('KOD MATA PELAJARAN', 'Mata Pelajaran Gred', 'SENARAI MATA PELAJARAN : SEPULUH',
                      'KOD NAMA MATA PELAJARAN SEBELAS GRED', 'MATA PELAJARAN SEMBILAN GRED',
-                     'MATA PELAJARAN', 'MATA PELAJARAN TAMBAHAN', 'MATA PELAJARAN 0'):
+                     'MATA PELAJARAN', 'MATA PELAJARAN TAMBAHAN', 'MATA PELAJARAN 0',
+                     'MATA PELAJARAN (TAMBAHAN)', 'MATA PELAJARAN 9 ( SEMBILAN ) GRED'):
             with self.subTest(line=line):
                 self.assertIsNone(split_line_total([line]))
 
@@ -252,6 +254,81 @@ class TableSpanTest(SimpleTestCase):
     def test_lines_above_the_first_graded_row_do_not_trip_it(self):
         words = _slip_words(_HEADER + [('LULUS', 300), ('FIZIK', 330)], _ROWS)
         self.assertIsNotNone(parse_spm_slip(words))
+
+
+_TOP = [h for h, _ in _HEADER]
+_FOUR = ['BAHASA MELAYU B ( KEPUJIAN TINGGI )', 'BAHASA INGGERIS C + ( KEPUJIAN ATAS )',
+         'SEJARAH C ( KEPUJIAN )', 'MATEMATIK A ( CEMERLANG TINGGI )']
+
+
+def _slip(lines):
+    """The parse of a slip given line by line: the synthetic header, then ``lines``."""
+    return parse_spm_slip(_line_words(_TOP + lines))
+
+
+class FooterInsideTheTableTest(SimpleTestCase):
+    """Review r2 should-fix: a footer word INSIDE the table cut the window short, so an orphan under it
+    was never seen and the read stood with a wrong grade (Kimia read with Fizik's E). Footer words
+    match as whole words, and the footer is looked for only under the LAST graded subject row."""
+
+    def test_a_stamp_line_between_rows_does_not_hide_the_orphans_under_it(self):
+        tail = ['FIZIK', 'KIMIA E ( LULUS )', 'BIOLOGI B ( KEPUJIAN TINGGI )', 'C ( KEPUJIAN )']
+        for stamp in (['DISAHKAN SALINAN YANG BENAR'], ['Saya sahkan bahawa'], []):
+            with self.subTest(stamp=stamp):
+                self.assertIsNone(_slip(_FOUR + ['PENDIDIKAN MORAL A ( CEMERLANG TINGGI )'] + stamp + tail))
+
+    def test_a_penulisan_skrip_row_is_a_subject_not_an_oral_line(self):
+        lines = (_FOUR[:2] + ['PENULISAN SKRIP A ( CEMERLANG )', 'FIZIK', 'KIMIA E ( LULUS )']
+                 + _FOUR[2:] + ['C ( KEPUJIAN )'])
+        self.assertIsNone(_slip(lines))
+        out = _slip(_FOUR[:2] + ['PENULISAN SKRIP A ( CEMERLANG )'] + _FOUR[2:])
+        self.assertIsNotNone(out)
+        self.assertIn('Penulisan Skrip', [r['subject'] for r in out['results']])
+
+    def test_a_stamp_merged_into_a_row_does_not_hide_the_orphans_under_it(self):
+        lines = (_FOUR[:2] + ['SAINS B ( KEPUJIAN TINGGI ) DISAHKAN', 'FIZIK', 'KIMIA E ( LULUS )']
+                 + _FOUR[2:] + ['C ( KEPUJIAN )'])
+        self.assertIsNone(_slip(lines))
+
+    def test_the_same_slips_with_whole_rows_stand_with_the_right_grades(self):
+        for stamp in ('DISAHKAN SALINAN YANG BENAR', 'SAINS B ( KEPUJIAN TINGGI ) DISAHKAN'):
+            with self.subTest(stamp=stamp):
+                out = _slip(_FOUR + [stamp, 'FIZIK C ( KEPUJIAN )', 'KIMIA E ( LULUS )'])
+                self.assertIsNotNone(out)
+                grades = {r['subject']: r['grade'] for r in out['results']}
+                self.assertEqual((grades['Fizik'], grades['Kimia']), ('C', 'E'))
+
+    def test_a_full_good_slip_with_oral_cefr_stamp_and_legend_below_stands(self):
+        below = _FOOT + ['DISAHKAN SALINAN YANG BENAR', 'Saya sahkan bahawa', 'A+ CEMERLANG TERTINGGI',
+                         'C KEPUJIAN', 'E LULUS', 'LULUS', 'PENDIDIKAN ISLAM']
+        out = _parse(extra=below)
+        self.assertIsNotNone(out)
+        self.assertEqual(len(out['results']), 9)
+        self.assertEqual(out['results'][0]['grade'], 'B')
+
+    def test_the_oral_line_still_never_counts_as_bahasa_melayu(self):
+        rows = _rows_of([_ORAL_BM] + _FOUR[1:])
+        kept = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
+        self.assertIn('compulsory_missing', under_read(rows, kept, None))
+        self.assertNotIn('compulsory_missing', under_read(_rows_of(_FOUR + [_ORAL_BM]), kept, None))
+
+
+class NoisyOrphanGradeTest(SimpleTestCase):
+    """Review r2 nit: an OCR-noisy band and a bracket with no spaces are orphan grades too."""
+
+    def test_a_noisy_or_unspaced_grade_line_sends_the_slip_to_the_ai(self):
+        for line in ('A ( CEMERLANG TINGG ! )', 'C(KEPUJIAN)', 'C (KEPUJIAN)', 'B+(KEPUJIAN TERTINGGI)'):
+            with self.subTest(line=line):
+                self.assertIsNone(_parse(extra=[line] + _FOOT))
+
+    def test_kept_rows_with_noisy_bands_and_in_table_legends_do_not_trip_it(self):
+        rows = [r if r[0] != 'SAINS' else ('SAINS', 'B+', 'KEPUJIAN TERTINGG !') for r in _ROWS]
+        for extra in ([], ['A+ CEMERLANG TERTINGG A CEMERLANG TINGG A- CEMERLANG'],
+                      ['C(KEPUJIAN) D(LULUS ATAS)'], ['KEPUTUSAN'], ['TINGGI']):
+            with self.subTest(extra=extra):
+                out = _parse(rows=rows, extra=extra + _FOOT)
+                self.assertIsNotNone(out)
+                self.assertEqual(len(out['results']), 9)
 
 
 class VersionTest(SimpleTestCase):
