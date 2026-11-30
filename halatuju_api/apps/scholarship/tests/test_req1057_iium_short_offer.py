@@ -5,10 +5,11 @@ the page. This layout has none: it signs with a name over a bare "Director" line
 Wassalam.", and it has none of "This offer is valid for", "Registration Date" or the programme labels. So the
 English reading stayed shut, the Malay UA list scored 0.0 and the letter read not_offer_letter.
 
-1.38.0: rule 2 holds on the office OR a sign-off AFTER the offer sentence (a bare Director line, or a closing);
-with no office line, rule 5 reads the signature block from that sign-off, and a page with neither stays shut. The
-terms sentence ("This offer has to be read together with the Terms and Conditions") is the English finality twin,
-counted only inside the English reading.
+1.38.0: rule 2 holds on the office OR a bare Director line AFTER the offer sentence; with no office line, rule 5
+reads the signature block from that sign-off (the Director line and every closing, five lines above each), and a
+page with neither office nor Director line stays shut. Review fix 1: a closing ("Wassalam") alone no longer opens
+the reading; it only widens the block. The terms sentence ("This offer has to be read together with the Terms and
+Conditions") is the English finality twin, counted only inside the English reading.
 
 `IIUM_SHORT_1057` is the app's own free text-layer read (`pdf_pages.pdf_text_layer`) of the real letter, REDACTED:
 every personal field (name, NRIC, matric number, address, the signatory's name, programme) is a fake value in the
@@ -156,9 +157,11 @@ class TheSignOffRuleStaysFailClosed(SimpleTestCase):
             with self.subTest(name):
                 _closed(self, _lines(at={_DIRECTOR_AT: director, _CLOSING_AT: 'Thank you.'}))
 
-    def test_director_alone_or_closing_alone_opens_it(self):
+    def test_director_alone_opens_it_a_closing_alone_does_not(self):
+        """Review fix 1: with no office line, only a bare Director line after the sentence opens the reading."""
         self.assertTrue(_opened(_lines(at={_CLOSING_AT: 'Thank you.'})))
-        self.assertTrue(_opened(_lines(at={_DIRECTOR_AT: 'Registrar'})))
+        _closed(self, _lines(at={_DIRECTOR_AT: 'Registrar'}))
+        _closed(self, _lines(at={_DIRECTOR_AT: None}))
 
     def test_a_sign_off_before_the_sentence_does_not_open_it(self):
         """(d) Director and Wassalam moved ABOVE the offer sentence."""
@@ -171,9 +174,14 @@ class TheSignOffRuleStaysFailClosed(SimpleTestCase):
     def test_director_with_no_closing_and_a_private_name_under_it(self):
         """(c)"""
         for name, under in (('college', 'MERCU UNIVERSITY COLLEGE'), ('group', 'MERCU EDUCATION GROUP'),
-                            ('for', 'for MERCU COLLEGE'), ('two lines down', '\nMERCU UNIVERSITY COLLEGE')):
+                            ('for', 'for MERCU COLLEGE'), ('two lines down', '(BC000)\nMERCU UNIVERSITY COLLEGE')):
             with self.subTest(name):
-                _closed(self, _lines(at={_DIRECTOR_AT: 'Director\n' + under, _CLOSING_AT: 'Thank you.'}))
+                text = _lines(at={_DIRECTOR_AT: 'Director\n' + under, _CLOSING_AT: 'Thank you.'})
+                lines = _folded_lines(text)
+                at = lines.index(sigs._DIRECTOR)
+                down = 2 if name == 'two lines down' else 1                # folded lines: blanks are dropped
+                self.assertIn(' MERCU ', lines[at + down])
+                _closed(self, text)
 
     def test_a_private_name_above_the_director_line(self):
         _closed(self, _lines(at={_DIRECTOR_AT: 'MERCU UNIVERSITY COLLEGE\nDirector'}))
@@ -224,6 +232,63 @@ class TheSignOffRuleStaysFailClosed(SimpleTestCase):
         for word in ('CONDITIONAL OFFER OF ADMISSION', 'PROVISIONAL OFFER OF ADMISSION', 'NOTIFICATION OF ADMISSION'):
             with self.subTest(word):
                 _closed(self, _lines(at={_SENTENCE_AT - 1: word + '\n' + _SHORT_LINES[_SENTENCE_AT - 1]}))
+
+
+_SENTENCE_EN = ('We are pleased to inform you that the International Islamic University Malaysia (IIUM) has\n'
+                'accepted and approved your application for the following programme in Semester 1, 2025/2026 :')
+_TERMS_EN = _TERMS + '\nGuidelines attached with this letter.'
+
+
+class ReviewFix1PrivateSignatoriesNearTheClosing(SimpleTestCase):
+    """Review fix 1 (adversarial review of 1.38.0): each of these read genuine 0.70 before the fix."""
+
+    def test_m1_real_director_kept_for_a_college_just_above_the_closing(self):
+        _closed(self, _lines(at={_CLOSING_AT: 'for MERCU UNIVERSITY COLLEGE\n' + _SHORT_LINES[_CLOSING_AT]}))
+
+    def test_m2_real_director_kept_registrar_and_college_above_the_closing(self):
+        _closed(self, _lines(at={_CLOSING_AT - 1: _SHORT_LINES[_CLOSING_AT - 1] +
+                                 '\nRegistrar\nMERCU UNIVERSITY COLLEGE'}))
+
+    def test_a1_registrar_and_college_in_the_directors_place(self):
+        text = _lines(at={_DIRECTOR_AT: 'Registrar\nMERCU UNIVERSITY COLLEGE'})
+        self.assertGreater(_folded_lines(text).index(' THANK YOU WASSALAM ')
+                           - _folded_lines(text).index(' MERCU UNIVERSITY COLLEGE '), sigs._BEFORE_OFFICE)
+        _closed(self, text)
+
+    def test_a3_for_a_college_one_line_above_the_closing_no_director(self):
+        _closed(self, _lines(at={_DIRECTOR_AT: None,
+                                 _CLOSING_AT: 'for MERCU UNIVERSITY COLLEGE\n' + _SHORT_LINES[_CLOSING_AT]}))
+
+    def test_g2_a_short_private_letter_signed_above_the_closing(self):
+        _closed(self, 'Dear X,\n' + _SENTENCE_EN + '\n' + _TERMS_EN +
+                '\nDR CONTOH\nPrincipal\nMERCU COLLEGE\nThank you. Wassalam.\n')
+
+    def test_a_minimal_page_with_only_a_closing(self):
+        _closed(self, 'Dear X,\n' + _SENTENCE_EN + '\n' + _TERMS_EN + '\nWassalam\n')
+
+    def test_e1_a_decoy_closing_early_and_a_private_signatory_far_below(self):
+        _closed(self, _lines(at={_SENTENCE_AT + 2: 'Wassalam ' + _SHORT_LINES[_SENTENCE_AT + 2],
+                                 _DIRECTOR_AT: 'Registrar', _CLOSING_AT: 'Thank you.\nMERCU UNIVERSITY COLLEGE'}))
+
+    def test_a_decoy_closing_early_does_not_hide_the_real_closing(self):
+        """Every closing after the sentence anchors a window, not only the first one."""
+        _closed(self, _lines(at={_SENTENCE_AT + 2: 'Wassalam ' + _SHORT_LINES[_SENTENCE_AT + 2],
+                                 _CLOSING_AT: 'for MERCU UNIVERSITY COLLEGE\n' + _SHORT_LINES[_CLOSING_AT]}))
+
+    def test_the_closing_window_reads_five_lines_above_never_above_the_sentence(self):
+        lines = _folded_lines(IIUM_SHORT_1057)
+        sentence = _sentence_line(lines)
+        closing = next(i for i, ln in enumerate(lines) if ' WASSALAM ' in ln)
+        block = sigs._signature_block(lines, sentence)
+        for i in range(closing - sigs._BEFORE_OFFICE, closing + 1):
+            self.assertIn(lines[i], block)
+        self.assertEqual(sigs._signoff_block(lines, sentence + 1)[0], lines[sentence + 1])
+        self.assertNotIn(lines[sentence], sigs._signoff_block(lines, sentence + 1))
+
+    def test_h1_office_only_on_the_letterhead_and_a_private_signatory_under_the_closing(self):
+        """Kept from 1.38.0: with the office on the page, a closing still anchors the block (1.37.0 read none)."""
+        _closed(self, _OFFICE + '\nDear X,\n' + _SENTENCE_EN + '\n' + _TERMS_EN +
+                '\nWassalam\nRegistrar\nMERCU UNIVERSITY COLLEGE\n')
 
 
 class The66PagesWithTheOfficeStripped(SimpleTestCase):

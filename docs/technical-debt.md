@@ -10187,8 +10187,22 @@ Sol's Malay and Tamil read. *(C - S)*
 
 ### [TD-IIUM-CERT] An IIUM certification letter or CFS higher-results document gets no authenticity by design - medium
 
-**Raised 2026-11-30 (OCR lane, app 1057, placeholder number: the lead gives the real TD at push).** An IIUM certification letter, or a Centre for Foundation Studies results document filed as higher results, stores no authenticity at all. `authenticity.py` (about lines 95-97) sends it to `stpm_slot_genuineness` (`stpm_doc.py` about line 129) and `matric_poly_higher_genuineness` (`matric_poly_doc.py` about lines 309-324), and both return `{}` for it. Nothing is stored, so every chip on it reads amber. Docs seen: 8734, 8735, 8790, 8916, and a deleted doc on app 1057. **Fix:** give the IIUM certification / CFS results page its own recognised reading (or a plain "not checked" result the chips can show), with tests. Not fixed here. *(A-S)*
+**Raised 2026-11-30 (OCR lane, app 1057, placeholder number: the lead gives the real TD at push).** An IIUM certification letter, or a Centre for Foundation Studies results document filed as higher results, stores no authenticity at all. `apps/scholarship/vision/authenticity.py` (about lines 95-97) sends it to `stpm_slot_genuineness` (`stpm_doc.py` about line 129) and `matric_poly_higher_genuineness` (`matric_poly_doc.py` about lines 309-324), and both return `{}` for it. Nothing is stored, so every chip on it reads amber. Docs seen: 8734, 8735, 8790, 8916, and a deleted doc on app 1057. **Fix:** give the IIUM certification / CFS results page its own recognised reading (or a plain "not checked" result the chips can show), with tests. Not fixed here. *(A-S)*
 
 ### [TD-BOM] A text PDF that starts with a stray byte-order mark fails the visibility check and goes the paid Vision route - low
 
 **Raised 2026-11-30 (OCR lane, app 1057, placeholder number: the lead gives the real TD at push).** A text PDF with a stray byte-order mark before `%PDF` fails the visibility check (`pdf_pages.py` about line 331). Its free text layer is refused, so the page is read by the paid Vision route instead. **Fix:** decide whether a leading byte-order mark may be skipped safely before the check (and how pdfium treats it), then add a test. Not fixed here. *(A-S)*
+
+### [TD-IIUM-CAMPUS] A private "CAMPUS" line in IIUM's signature block passes - low
+
+**Raised 2026-11-30 (#1057 review 1, placeholder number: the lead gives the real TD at push).** In the IIUM English reading, a private line such as "for MERCU CAMPUS" under the closing, or "MERCU CAMPUS" under the Director line, still reads genuine. CAMPUS is not in `_SIGNS_FOR` (`offer_signatures.py`), so rule 5 does not see it. The office path (#66) has the same gap. **Fix:** add CAMPUS to the signing nouns, after a check that no genuine IIUM page has a campus line in its signature block, with tests for both paths. Not fixed here. *(A-S)*
+
+### [TD-IIUM-INSTITUTE] A genuine IIUM "Institute ..." programme near the closing reads not_offer_letter - low
+
+**Raised 2026-11-30 (#1057 review 1, placeholder number: the lead gives the real TD at push).** On IIUM's short layout the programme lines sit under "Thank you. Wassalam.", inside the closing window. A genuine programme owned by an IIUM institute (for example a postgraduate institute, "INSTITUTE OF ...") names INSTITUTE, which `_SIGNS_FOR` reads as another signatory, so the letter reads not_offer_letter. It errs on refusing. **Fix:** allow the known IIUM institute names in rule 5 (a fixed list, not the bare word), with tests. Not fixed here. *(A-S)*
+
+### [TD-IIUM-LETTERHEAD] IIUM office line only on the letterhead, no sign-off: a private signatory passes - low
+
+**Raised 2026-11-30 (#1057 review 1, placeholder number: the lead gives the real TD at push).** When IIUM's office line is only on the letterhead ABOVE the offer sentence, and the page has no Director line and no closing after it, the signature block is empty. A private signatory ("Registrar / MERCU UNIVERSITY COLLEGE") then scores genuine 0.80. The same holds in 1.37.0 (not a regression). With a closing after the sentence, 1.38.0 reads the block from the closing and refuses it. **Fix:** with no office line after the sentence and no sign-off, read a fixed number of lines at the end of the page as the block, with tests. Not fixed here. *(A-S)*
+
+Residual (documented, not fixed): on a page with no office line, a private name three or more lines below a fake bare "Director" line, with no closing near it, still reads genuine 0.70. This matches the office path's two-lines-below window.

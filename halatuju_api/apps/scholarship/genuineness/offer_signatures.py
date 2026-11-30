@@ -148,8 +148,9 @@ UA_OFFER_SIGNATURES = [
 #      ACCEPTED AND APPROVED …"): "Mercu Academy, a partner of the International Islamic University Malaysia
 #      (IIUM), has accepted …" is not it;
 #   2. the office anywhere on the page — or (1.38.0, #1057: IIUM's short Sept 2025 layout has no office line) a
-#      SIGN-OFF after the sentence: a bare "Director" line or a closing ("Wassalam", "Yours …"). A sign-off
-#      above the sentence does not count; with neither, the reading stays shut;
+#      bare "Director" line AFTER the sentence. A closing ("Wassalam", "Yours …") alone does NOT open the
+#      reading (review fix 1); it only widens the signature block. A Director line above the sentence does not
+#      count; with no office and no Director line after the sentence, the reading stays shut;
 #   3. NOTHING before the sentence names another organisation — no organisation noun at all outside IIUM's
 #      name and office (`offer_reading._outside_orgs`; a company is one; a CAMPUS too, "MERCU CAMPUS"): a
 #      private college's own letterhead, an "affiliated college", "IIUM Holdings Berhad" sit above it; and
@@ -164,14 +165,18 @@ UA_OFFER_SIGNATURES = [
 #      below, and from a closing ("Wassalam", "Yours …") down to it — names no other organisation:
 #      "Registrar / MERCU UNIVERSITY COLLEGE" signing above IIUM's office, "for MERCU UNIVERSITY COLLEGE" below.
 #      With no office line after the sentence (1.38.0) the block is read from the sign-off instead
-#      (`_signoff_block`); it is never empty then, so rule 5 is never skipped on a page without the office.
+#      (`_signoff_block`): five lines above the Director line and two below, and five lines above EVERY closing,
+#      the closing and seven below (never above the sentence). It is never empty on a page without the office.
+#      On a page whose office line is only above the sentence (a letterhead), a closing still anchors the block.
 # Accepted residuals (final review): a private body named only by an acronym; a private name only in a
 # FOOTER further below, with no company suffix (no safe rule: a genuine letter's lower pages name banks and
 # campuses; a "Sdn Bhd" anywhere is the private-arm veto's);
 # a candidate addressed at a residential college ("Kolej Kediaman …") keeps the 1.25.0 call; one template
 # sentence anchors the reading (a second IIUM template needs adding here). 1.38.0 residual: on a page with no
 # office line, a private signatory more than `_AFTER_OFFICE` lines below a decoy bare "Director" line, with no
-# closing word near it, is outside the block (the office path has the same window).
+# closing near it, is outside the block (the office path has the same window); a private "CAMPUS" signing
+# line is not in `_SIGNS_FOR` (as on the office path); a genuine programme named "Institute …" inside a
+# closing window reads not_offer_letter (errs on refusing).
 # Every other page, and every other UA letter, is scored by `UA_OFFER_SIGNATURES` exactly as under 1.25.0.
 # The acronyms "IIUM" / "UIAM" are never an anchor (`offer_issuers._UA_SHORT` keeps them for its reason).
 # `_UA_NAMES` (and so every block and reason that reads it) is untouched: adding the English name to the
@@ -231,9 +236,9 @@ def _issued_by_iium(ocr_text: str, has_office: bool = False) -> bool:
         if _names_another(f' {page[pos:min(pos + len(ln.strip()), at)].strip()} ', campus=True):
             return False                                      # rule 3: another organisation named first
     sentence_line = next(i for i, (pos, ln) in enumerate(_starts(lines)) if pos + len(ln.strip()) > at)
+    if not has_office and _director_line(lines, sentence_line + 1) is None:
+        return False                                          # rule 2: no office, no Director line after the sentence
     block = _signature_block(lines, sentence_line)
-    if not has_office and not block:
-        return False                                          # rule 2: no office, no sign-off after the sentence
     return not any(_signs_for_another(ln) for ln in block)    # rule 5
 
 
@@ -273,7 +278,7 @@ _BEFORE_OFFICE, _AFTER_OFFICE = 5, 2
 def _signature_block(lines, sentence_line):
     """The signature block (above) — never the sentence's own line or anything above it. With no office line after
     the sentence it is the SIGN-OFF block (`_signoff_block`, 1.38.0); none when there is no sign-off either (then
-    rule 2 holds only through an office line ABOVE the sentence, on a letterhead)."""
+    rule 2 holds only through an office line ABOVE the sentence, on a letterhead, with no closing after it)."""
     first = sentence_line + 1
     office = next((i for i in range(first, len(lines)) if f' {_IIUM_OFFICE} ' in lines[i]), None)
     if office is None:
@@ -289,22 +294,29 @@ def _signature_block(lines, sentence_line):
 _DIRECTOR = ' DIRECTOR '
 
 
+def _director_line(lines, first):
+    """The first bare Director line from `first` on (rule 2 on a page with no office line), or None."""
+    return next((i for i in range(first, len(lines)) if lines[i] == _DIRECTOR), None)
+
+
 def _signoff_block(lines, first):
-    """Rule 2 + 5 with no office line after the sentence: the lines read for another signatory. Only anchors
-    AFTER the sentence count (`first` on). Around a bare Director line: `_BEFORE_OFFICE` lines above it (from a
-    closing above it, when one is), `_AFTER_OFFICE` below. From a closing: that line and the next
-    `_BEFORE_OFFICE + _AFTER_OFFICE`. Both, when both are there. [] when neither is (rule 2 then fails, unless
-    the office is on the page)."""
-    director = next((i for i in range(first, len(lines)) if lines[i] == _DIRECTOR), None)
-    closing = next((i for i in range(first, len(lines)) if any(c in lines[i] for c in _CLOSINGS)), None)
+    """Rule 5 with no office line after the sentence: the lines read for another signatory. Only lines AFTER the
+    sentence count (`first` on). Around the bare Director line: `_BEFORE_OFFICE` lines above it (from a closing
+    above it, when one is), `_AFTER_OFFICE` below. Around EVERY closing: `_BEFORE_OFFICE` lines above it, that
+    line and the next `_BEFORE_OFFICE + _AFTER_OFFICE`. [] when there is neither. Review fix 1: a closing only
+    WIDENS the block; it never opens the reading (rule 2 needs the Director line, `_issued_by_iium`), except on
+    a page whose office line is only above the sentence, where the closing still anchors the block."""
+    director = _director_line(lines, first)
+    closings = [i for i in range(first, len(lines)) if any(c in lines[i] for c in _CLOSINGS)]
     picked = set()
     if director is not None:
         start = director - _BEFORE_OFFICE
-        if closing is not None and closing < director:
-            start = min(start, closing)
+        if closings and closings[0] < director:
+            start = min(start, closings[0])
         picked.update(range(max(first, start), min(len(lines), director + _AFTER_OFFICE + 1)))
-    if closing is not None:
-        picked.update(range(closing, min(len(lines), closing + _BEFORE_OFFICE + _AFTER_OFFICE + 1)))
+    for closing in closings:
+        picked.update(range(max(first, closing - _BEFORE_OFFICE),
+                            min(len(lines), closing + _BEFORE_OFFICE + _AFTER_OFFICE + 1)))
     return [lines[i] for i in sorted(picked)]
 
 
