@@ -152,7 +152,10 @@ class TestRunFieldExtraction(TestCase):
 
     @staticmethod
     def _spm_words():
-        rows = [('BAHASA MELAYU', 'A-', 'CEMERLANG'), ('SEJARAH', 'B', 'KEPUJIAN TINGGI'),
+        # All four compulsory subjects (BM, BI, Sejarah, Matematik): since spm_slip 1.4.0 a read
+        # without them goes to the AI read.
+        rows = [('BAHASA MELAYU', 'A-', 'CEMERLANG'), ('BAHASA INGGERIS', 'B+', 'KEPUJIAN TERTINGGI'),
+                ('SEJARAH', 'B', 'KEPUJIAN TINGGI'), ('MATEMATIK', 'A', 'CEMERLANG TINGGI'),
                 ('PERTANIAN', 'A', 'CEMERLANG TINGGI'), ('PERNIAGAAN', 'B', 'KEPUJIAN TINGGI')]
         words = [{'text': t, 'cx': 100 + i * 40, 'cy': 100, 'h': 20}
                  for i, t in enumerate('SIJIL PELAJARAN MALAYSIA'.split())]
