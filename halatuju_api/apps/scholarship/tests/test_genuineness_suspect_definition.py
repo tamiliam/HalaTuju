@@ -234,9 +234,12 @@ class TestTheSupportingDocPrompt38(SimpleTestCase):
         """Owner rule 25 Nov 2026: a real SALINAN shows no approval, but it is STR - never wrong_type (not_str),
         never suspect for lacking approval. Approval is the STATUS field's job."""
         p = _doc38('str')
-        self.assertIn('an str application copy (salinan, a copy of the application form) is still an str document '
-                      "of the expected type: it is not 'wrong_type', and showing no approval is not a reason for "
-                      "'suspect'. judge only whether it is genuine; approval is checked elsewhere, not here.", p)
+        self.assertIn("an str application copy (salinan, a copy of the application form), or a mystr page that shows "
+                      "only the applicant's details (maklumat pemohon: name, ic, age, address and the like) with no "
+                      "status line, is still an str document of the expected type: it is not 'wrong_type', and "
+                      "showing no status or approval is not a reason for 'suspect'. judge only whether it is "
+                      "genuine; approval is checked elsewhere, not here.", p)
+        self.assertNotIn('maklumat pemohon', _norm(supporting_doc.genuineness_prompt('str')))   # 3.8 path only
         for old in ('is not a status page', 'does not show approval'):     # the round-2 sentence is gone
             self.assertNotIn(old, p)
         # SARA / MyKasih are still wrong_type, and the named pages are still the expected type
