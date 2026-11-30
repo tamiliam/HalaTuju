@@ -222,8 +222,6 @@ class TestTheSupportingDocPrompt38(SimpleTestCase):
         self.assertIn("for str: a mystr app or portal page that shows the person's str status (a semakan status "
                       "page or a dashboard page) is the expected type, and so is a kementerian kewangan str letter",
                       p)
-        self.assertIn('an str application copy (salinan, a copy of the application form) is not a status page '
-                      'and does not show approval', p)
         self.assertIn("a page of a different aid scheme (for example sara or mykasih) is not str: that is "
                       "'wrong_type'", p)
         self.assertNotIn('another status page', p)
@@ -231,6 +229,30 @@ class TestTheSupportingDocPrompt38(SimpleTestCase):
         for other in ('birth_certificate', 'epf'):
             self.assertNotIn('mystr', _doc38(other))
             self.assertNotIn('salinan', _doc38(other))
+
+    def test_a_salinan_is_still_an_str_document_round_3(self):
+        """Owner rule 25 Nov 2026: a real SALINAN shows no approval, but it is STR - never wrong_type (not_str),
+        never suspect for lacking approval. Approval is the STATUS field's job."""
+        p = _doc38('str')
+        self.assertIn('an str application copy (salinan, a copy of the application form) is still an str document '
+                      "of the expected type: it is not 'wrong_type', and showing no approval is not a reason for "
+                      "'suspect'. judge only whether it is genuine; approval is checked elsewhere, not here.", p)
+        for old in ('is not a status page', 'does not show approval'):     # the round-2 sentence is gone
+            self.assertNotIn(old, p)
+        # SARA / MyKasih are still wrong_type, and the named pages are still the expected type
+        self.assertIn("(for example sara or mykasih) is not str: that is 'wrong_type'", p)
+        self.assertIn('a semakan status page or a dashboard page) is the expected type', p)
+        # 3.8 path only: the default STR prompt is the f14b3835a one, with no SALINAN wording
+        self.assertEqual(supporting_doc.genuineness_prompt('str'), _old_doc_prompt('str'))
+        self.assertNotIn('salinan', _norm(supporting_doc.genuineness_prompt('str')))
+
+    def test_generic_doubt_is_narrowed_to_a_clearly_real_document_round_3(self):
+        for doc_type in ('str', 'birth_certificate', 'epf'):
+            with self.subTest(doc_type=doc_type):
+                self.assertIn("generic doubt with no concrete sign (for example 'it cannot be verified' or 'it may "
+                              "not be authentic') on a clear image of what is clearly a real document of the "
+                              "expected type is not a reason for 'suspect'", _doc38(doc_type))
+                self.assertNotIn("on a clear image is not a reason", _doc38(doc_type))
 
     def test_the_defect_code_is_asked_on_38_only(self):
         for doc_type in ('str', 'birth_certificate', 'epf'):
@@ -284,6 +306,27 @@ class TestTheDefectCodeIsCarried(SimpleTestCase):
             with self.subTest(model=model):
                 self.assertEqual(_doc({'_error': 'CASCADE_FAILED: x'}, model=model)[0], {})
                 self.assertEqual(_ic({'_error': 'CASCADE_FAILED: x'}, model=model)[0], {})
+
+    def test_not_official_copy_is_listed_asked_and_read_round_3(self):
+        self.assertIn('not_official_copy', ai_model.DEFECT_CODES)
+        self.assertIn('not_official_copy', ai_model.DEFECT_CODE_SCHEMA['enum'])
+        self.assertIn("'not_official_copy' (the right type, but not official under the rule above)",
+                      ai_model.DEFECT_CODE_PROMPT)
+        for doc_type in ('str', 'epf'):
+            self.assertIn('not_official_copy', supporting_doc.genuineness_prompt(doc_type, on38=True))
+            self.assertNotIn('not_official_copy', supporting_doc.genuineness_prompt(doc_type))   # default path
+        self.assertEqual(ai_model.defect_code({'defect_code': ' Not_Official_Copy '}), 'not_official_copy')
+        r, _m = _doc({**DOC_ANSWER, 'verdict': 'suspect', 'is_official': False, 'defect_code': 'not_official_copy'},
+                     'epf', model=M38)
+        self.assertEqual((r['status'], r['defect_code']), ('suspect', 'not_official_copy'))
+
+    def test_the_stored_str_read_does_not_carry_it_round_3(self):
+        """Item 4, the safer option: the STR read's stored shape (`_assessed_auth`) keeps no defect_code, so it
+        cannot reach any payload through the STR path."""
+        from apps.scholarship.vision.authenticity import _assessed_auth
+        auth = {'status': 'suspect', 'reason': 'r', 'doc_seen': 'STR', 'model_version': '1.2.0',
+                'defect_code': 'edited_values'}
+        self.assertNotIn('defect_code', _assessed_auth(auth, 'suspect'))
 
     def test_the_reader(self):
         self.assertEqual(ai_model.defect_code({'defect_code': ' NONE '}), 'none')

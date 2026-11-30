@@ -74,6 +74,12 @@ class TestTheCodesOption(TestCase):
         self.assertEqual(len(codes), 3)
         self.assertTrue(set(codes) <= allowed, codes)
 
+    def test_not_official_copy_is_shown_round_3(self):
+        a_str = self.doc('str')
+        text = self.run_cmd(*RUN, '--codes', '--ids', str(a_str.pk), seam=_seam(str_code='not_official_copy'))
+        self.assertIn(f'[supporting] {a_str.pk}: genuine -> suspect defect_code not_official_copy', text)
+        self.assertEqual(ev.code_of({'defect_code': 'not_official_copy'}), 'not_official_copy')
+
     def test_without_the_option_the_lines_are_as_before(self):
         d = self.doc('ic')
         text = self.run_cmd(*RUN, '--ids', str(d.pk), seam=_seam())

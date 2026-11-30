@@ -15,8 +15,9 @@ counts as official" rule is doc-type-specific (validated on our real files):
     screenshot) as official; the birth certificate keeps the rule above. 'genuine' = CLEARLY a real
     official document; 'suspect' needs a concrete sign, or the type's official rule failed, or the
     image is too unclear to judge ('unreadable'); generic doubt on a clear image is not a reason. A
-    closed, PII-free `defect_code` (`ai_model.DEFECT_CODES`) is asked and stored; it never moves the
-    status. The default path (setting unset) sends the 1.1.0 prompt and schema byte for byte.
+    closed, PII-free `defect_code` (`ai_model.DEFECT_CODES`) is asked and returned (the STR read does
+    not store it); it never moves the status. The default path (setting unset) sends the 1.1.0 prompt
+    and schema byte for byte.
 Wrong-type (e.g. an IC uploaded as an STR, a KWSP withdrawal form instead of a statement) →
 status 'wrong_type'. Soft throughout; the reviewer is the authority.
 
@@ -40,9 +41,12 @@ from .ai_model import DEFECT_CODE_PROMPT, DEFECT_CODE_SCHEMA, defect_code
 #                        rule; 'genuine' = clearly real; 'suspect' on a concrete sign, a failed official rule or an
 #                        image too unclear to judge ('unreadable'), never on generic doubt; the STR type names the
 #                        Semakan Status / Dashboard page and the Kementerian Kewangan letter, says a SALINAN
-#                        (application copy) is not a status page and shows no approval, and keeps SARA/MyKasih
-#                        wrong_type; a closed `defect_code` asked and stored beside `reason`. The default (setting
-#                        unset) path sends the 1.1.0 prompt and schema byte for byte and stores no `defect_code`.
+#                        (application copy) is still STR (not wrong_type, and no approval is not a reason for
+#                        'suspect': approval is the STATUS field's job), and keeps SARA/MyKasih wrong_type; a closed
+#                        `defect_code` is asked and returned beside `reason` (the holistic EPF / birth certificate
+#                        read stores it; the STR read stores only status, reason, doc_seen and the version, as
+#                        `vision/authenticity._assessed_auth` always has). The default (setting unset) path sends the
+#                        1.1.0 prompt and schema byte for byte and returns no `defect_code`.
 #                        Status map unchanged. The stamp moves with the code, not with the setting.
 # Guarded by `tests/test_model_versions.py`: a logic change here needs a bump + a
 # `model_versions/supporting_doc.json` entry.
@@ -87,11 +91,15 @@ OFFICIAL_COPY_RULE = (
     "system-generated PDF letter, or a screenshot of the issuer's official app or portal. For this document, "
     "being printed, digital, a screenshot, or without a wet stamp or signature is NOT a sign of fabrication. "
     "A typed or hand-written imitation is still not official. ")
-#: The STR type rule. Named pages only; an application copy is no status page; another aid scheme is wrong_type.
+#: The STR type rule. Named pages; a SALINAN (application copy) is still STR, never wrong_type and never suspect for
+#: showing no approval (owner rule, 25 Nov 2026: approval is judged by the STATUS field, not here); another aid
+#: scheme is wrong_type.
 STR_TYPE_RULE = (
     "For STR: a MySTR app or portal page that shows the person's STR status (a Semakan Status page or a "
     "Dashboard page) IS the expected type, and so is a Kementerian Kewangan STR letter. An STR application "
-    "copy (SALINAN, a copy of the application form) is NOT a status page and does not show approval. A page "
+    "copy (SALINAN, a copy of the application form) IS still an STR document of the expected type: it is NOT "
+    "'wrong_type', and showing no approval is NOT a reason for 'suspect'. Judge only whether it is genuine; "
+    "approval is checked elsewhere, not here. A page "
     "of a different aid scheme (for example SARA or MyKasih) is NOT STR: that is 'wrong_type'. ")
 #: What 'genuine' and 'suspect' mean on the 3.8 path. 'genuine' keeps "clearly"; an unclear image is 'suspect'.
 VERDICT_RULE_38 = (
@@ -101,7 +109,8 @@ VERDICT_RULE_38 = (
     "document (typed or hand-written) imitating the issuer), or 'wrong_type' (a different document than "
     "expected). If the image is too unclear, blurred or low-resolution to judge, the verdict is 'suspect' "
     "with defect_code 'unreadable'. Generic doubt with no concrete sign (for example 'it cannot be verified' "
-    "or 'it may not be authentic') on a clear image is NOT a reason for 'suspect'. ")
+    "or 'it may not be authentic') on a clear image of what is clearly a real document of the expected type is "
+    "NOT a reason for 'suspect'. ")
 
 
 def _old_official_rule(cfg) -> str:

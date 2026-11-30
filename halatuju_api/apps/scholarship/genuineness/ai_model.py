@@ -52,14 +52,17 @@ SOFT_KEYS = ('reason', 'defect_code')
 #: supporting-document reads beside the free-text `reason` ON THE 3.8 PATH ONLY (the default 2.5 path asks
 #: none). It never moves a verdict; it is stored and counted (`eval_genuineness_38 --codes`) so a run can say
 #: which kind of sign drove each change. It is never served on a page (`serializers/documents.py`).
+#: Round 3: `not_official_copy` = the right type, but not official under the prompt's copy rule (for STR and EPF,
+#: the official-copy rule).
 DEFECT_CODES = ('none', 'edited_values', 'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer',
-                'wrong_document', 'unreadable', 'other')
+                'wrong_document', 'not_official_copy', 'unreadable', 'other')
 #: What is stored when the model gave no code, or one outside `DEFECT_CODES` (never asked of the model).
 DEFECT_UNSPECIFIED = 'unspecified'
 DEFECT_CODE_SCHEMA = {'type': 'string', 'enum': list(DEFECT_CODES)}
 DEFECT_CODE_PROMPT = (
     "defect_code — exactly one of: 'none' (genuine), 'wrong_document' (a different document), 'edited_values', "
-    "'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer', 'unreadable' (too unclear, "
+    "'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer', 'not_official_copy' (the right "
+    "type, but not official under the rule above), 'unreadable' (too unclear, "
     "blurred or low-resolution to judge; the verdict is then 'suspect'), 'other' (a concrete sign none of "
     "these names).")
 
