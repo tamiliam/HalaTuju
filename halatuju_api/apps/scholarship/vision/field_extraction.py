@@ -28,7 +28,10 @@ logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name 
 #: 1.3.0 (OCR-first S5, 2026-11-20): the AI fallback reads on 3.8 Flash only (`slip_read.py`) — a
 #: closed grade enum, every answer checked, one 3.8 retry, a malformed answer a failed read; the
 #: diag's ``ai_calls`` says 2 when the retry answered.
-SLIP_READER_VERSION = 'spm_slip 1.3.0'
+#: 1.4.0 (spm-slip-guard, 2026-12-01, doc 6921): the parser also hands a SHORT read to the AI read — a
+#: subject total on a line split from its JUMLAH, a missing compulsory subject, an orphan subject or
+#: grade line (`slip_guard.under_read`). No row is recovered; a read that stands is unchanged.
+SLIP_READER_VERSION = 'spm_slip 1.4.0'
 
 #: Results that are NOT SPM, by the title the page prints, beside the higher kinds `results_kind`
 #: already recognises (STPM / Matriculation / Asasi / Diploma). Whole words only. A vocational

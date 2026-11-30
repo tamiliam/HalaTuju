@@ -471,6 +471,8 @@ class TestParseSpmSlip(SimpleTestCase):
             ('1119 BAHASA INGGERIS', 'A', 'CEMERLANG TINGGI'),
             ('4541 KIMIA Malaysia', 'B', 'KEPUJIAN TINGGI'),
             ('3472 MATEMATIK TAMBAHAN', 'C+', 'KEPUJIAN ATAS'),
+            ('1249 SEJARAH', 'B', 'KEPUJIAN TINGGI'),        # 1.4.0: the four compulsory
+            ('1449 MATEMATIK', 'A', 'CEMERLANG TINGGI'),
             ('UJIAN LISAN BAHASA MELAYU', '', 'KEPUJIAN'),
         ]
         out = self._parse(rows)
@@ -485,7 +487,7 @@ class TestParseSpmSlip(SimpleTestCase):
         # The Theepicaa case: OCR read the letter as "A" but the band "Cemerlang
         # Tertinggi" = A+. The BAND wins — so a student who typed A+ matches the slip,
         # rather than being wrongly told "our read shows A".
-        rows = [('BAHASA MELAYU', 'A', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:4]
+        rows = [('BAHASA MELAYU', 'A', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
         bm = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Bahasa Melayu')
         self.assertEqual(bm['grade'], 'A+')   # band-derived, not the letter "A"
         self.assertEqual(bm['band'], 'cemerlang tertinggi')
@@ -493,18 +495,18 @@ class TestParseSpmSlip(SimpleTestCase):
     def test_split_plus_letter_reassembled(self):
         # The OCR splits "A+" into "A" "+" — the letter is reassembled (and the band
         # agrees), so the grade is A+, not A.
-        rows = [('BAHASA MELAYU', 'A +', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:4]
+        rows = [('BAHASA MELAYU', 'A +', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
         bm = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Bahasa Melayu')
         self.assertEqual(bm['grade'], 'A+')
 
     def test_band_only_row_uses_band_grade(self):
         # Letter unreadable, band present → grade derived from the band.
-        rows = [('BAHASA MELAYU', '', 'CEMERLANG')] + self.SHARMILA[1:4]
+        rows = [('BAHASA MELAYU', '', 'CEMERLANG')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
         bm = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Bahasa Melayu')
         self.assertEqual(bm['grade'], 'A-')
 
     def test_tidak_hadir_is_th(self):
-        rows = self.SHARMILA[:3] + [('SAINS', '', 'TIDAK HADIR')]
+        rows = self.SHARMILA[:5] + [('SAINS', '', 'TIDAK HADIR')]   # 1.4.0: the four compulsory
         sains = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Sains')
         self.assertEqual(sains['grade'], 'TH')
 

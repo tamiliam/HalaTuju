@@ -449,8 +449,8 @@ def _declared_subject_count(full_upper: str):
 def parse_spm_slip(words):
     """Deterministic positional parse of SPM-slip OCR words →
     ``{candidate_name, exam, results: [{subject, grade, band}]}``, or **None** to fall
-    back to Gemini (not an SPM slip, fewer than 3 subject rows recognised, or fewer rows
-    than the slip's own declared subject total — an under-read)."""
+    back to Gemini (not an SPM slip, fewer than 3 subject rows recognised, or an under-read:
+    `slip_guard.under_read` — short of the printed total, a compulsory subject, an orphan line)."""
     rows = _group_rows(words)
     if not rows:
         return None
@@ -474,9 +474,10 @@ def parse_spm_slip(words):
     # so flattened OCR splits each grade from its subject (dropping subjects AND mis-pairing
     # the ones it keeps with a neighbour's grade). A partial/mis-aligned read is worse than no
     # read, so discard it → the Gemini IMAGE reader handles the 2-D table. (#66/doc912:
-    # declared SEPULUH=10, positional parse recovered only 4, 3 of them mis-graded.)
-    declared = _declared_subject_count(full)
-    if declared and len(results) < declared:
+    # declared SEPULUH=10, positional parse recovered only 4, 3 of them mis-graded.) Since spm_slip
+    # 1.4.0 also a total split from its JUMLAH, a missing compulsory subject, an orphan line (doc 6921).
+    from .slip_guard import under_read
+    if under_read(rows, results, _declared_subject_count(full)):
         return None
     # The slip's measured tilt (0.0 when upright; ~±90 for a sideways photo). Surfaced so the
     # help coach can give POINTED advice — "your slip was at an angle, retake it flat" — but
