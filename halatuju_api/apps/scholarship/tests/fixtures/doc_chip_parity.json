@@ -15451,6 +15451,124 @@
      "label": "scholarship.docs.relCheck.ward"
     }
    ]
+  },
+  {
+   "name": "student bc likely genuine keeps note",
+   "doc": {
+    "id": 9654,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_name": "SAMPLE CHILD",
+     "child_status": "match",
+     "mother_name": "SAMPLE MOTHER",
+     "mother_nric": "",
+     "mother_status": "match",
+     "father_name": "SAMPLE FATHER",
+     "father_status": "match"
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "child",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.child"
+    },
+    {
+     "key": "mother",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.father"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.note"
+    }
+   ]
+  },
+  {
+   "name": "student bc sample document",
+   "doc": {
+    "id": 9655,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_name": "SAMPLE CHILD",
+     "child_status": "match",
+     "mother_name": "SAMPLE MOTHER",
+     "mother_nric": "",
+     "mother_status": "match",
+     "father_name": "SAMPLE FATHER",
+     "father_status": "match"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.type"
+    },
+    {
+     "key": "child",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.child"
+    },
+    {
+     "key": "mother",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.father"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
+    }
+   ]
   }
  ]
 }

@@ -11,6 +11,8 @@ import { useState, type ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 import { INCOME_PROOF_TYPES, docFileLayout, formatFileSize } from '@/lib/scholarship'
 import { replaceLimitKey, replacesLeft } from '@/lib/documentReplace'
+import { factStatus } from '@/lib/cockpitDocFacts'
+import { relationshipChips } from '@/lib/relationshipChips'
 import DocumentHelpCoach from '../DocumentHelpCoach'
 
 import {
@@ -279,6 +281,7 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
         || (d.doc_type === 'str' && d.str_check)
         // chip S6: the birth certificate's Type chip carries the plain note; a special one (a sample copy) stays (server `_type_note`)
         || (d.doc_type === 'birth_certificate' && d.bc_check
+          && relationshipChips(d, factStatus).some((c) => c.key === 'type')
           && genuinenessNoteKey(d.authenticity?.doc_seen, d.doc_type, d.authenticity?.status ?? '') === 'scholarship.docs.genuineness.note')
         ? null : <GenuinenessNote doc={d} t={t} />}
     </>

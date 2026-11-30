@@ -19,7 +19,7 @@ A row is ``(key, status, reason, capped)``; ``doc_chips`` and ``doc_chips_studen
 from .doc_chips import _genuineness_chip, _get, _trim, _truthy, _coalesce, fact_status
 
 # Lead decision (a), owner yes/no at hand-back: a certificate that names no father shows Father GREY on
-# both screens (nothing to compare), student_action 'none'. THE ONE PLACE TO FLIP: None hides the Father
+# both screens (nothing to compare), student_action 'none'. TO FLIP, change BOTH this file and the web fallback `halatuju-web/src/lib/relationshipChips.ts` (it hard-codes the grey `no_father` row), then regenerate the parity fixture. None hides the Father
 # chip on both screens when no father is named (the student screen before S6); 'partial' makes it amber
 # (a person must look; the student then reads "we will check this").
 NO_FATHER_STATUS = 'unknown'

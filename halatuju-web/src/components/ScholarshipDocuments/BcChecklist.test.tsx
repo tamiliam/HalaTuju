@@ -47,6 +47,7 @@ describe('BcChecklist (chip S6)', () => {
     expect(container.querySelectorAll('[data-chip="red"]').length).toBe(4)
     expect(container.textContent).not.toContain('A MOTHER')
     expect(container.querySelector('[data-chip-action="reupload"]')).toBeTruthy()
+    expect(screen.getAllByText('scholarship.docs.relCheck.action.reuploadBc').length).toBeGreaterThan(0)
   })
 
   test('the guardianship letter has no Type chip', () => {

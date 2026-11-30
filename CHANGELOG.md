@@ -28,7 +28,7 @@ Part 2 of 2 (part 1 = the server rules, b1bdfae58). Display only: no engine, lad
 - **Checks panel:** a new block for these two documents (`lib/relationshipChecks.ts`), names on the document beside the application. Names never appear in the drawer row (test).
 - **Words:** student `relCheck.type`, `relCheck.action.*` (en / ms / ta); removed the unused `relCheck.confirmed`, `mismatch`, `checkNumber`, `checkNumberOneDigit`, `reviewing`, `checkName`, `checkBoth`.
 - **Guide and FAQ:** `basics-four-checks`, `faq-reviewer`, `document-chip-standard.md`.
-- **Known costs:** a wrong type that also read nothing is all red; students no longer see the mother's IC number-specific wording (they see the chip and one action line).
+- **Known costs:** a wrong type that also read nothing is all red; the old status words are gone (the value stays beside the chip, plus one action line).
 
 ### fix: chip TD-817 - AI notes and school-leaving notes leave the drawer (branch chip-td817, not pushed)
 

@@ -1743,7 +1743,7 @@
         "guardian": "Guardian",
         "ward": "Child in their care (you)",
         "type": "Type",
-        "action": { "fixEntry": "Check the name and IC number you entered", "reupload": "Upload a clear copy of the whole document" }
+        "action": { "fixEntry": "Check the name and IC number you entered", "reupload": "Upload a clear copy of the whole document", "reuploadBc": "Upload your birth certificate" }
       },
       "strCheck": {
         "recipient": "Name",
@@ -5496,6 +5496,9 @@
           "academic": {
             "onDoc": "{field} on the document",
             "onApp": "{field} on the application",
+            "comparedWith": "{field} compared with",
+            "theIc": "the IC uploaded for them",
+            "theStudentName": "the student's name",
             "subjectsRead": "Subjects read",
             "notEntered": "On the document, not entered",
             "notOnDoc": "Entered, not on the document",

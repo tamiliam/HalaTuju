@@ -181,6 +181,10 @@ export const REL_REASON_WORDS: Record<string, string> = {
   ...Object.fromEntries(REL_KEYS.flatMap((k) => REL_WORDS.map(([w, v]) => [`${k}.${w}`, `${R}${v}`]))),
   'type.not_birth_certificate': `${R}relNotBc`,
   'type.suspect': `${R}acadSuspect`,
+  // legacy Type words an older payload may still carry
+  'type.wrong_type': `${R}relNotBc`,
+  'type.not_an_ic': `${R}relNotBc`,
+  'type.low_confidence': `${R}acadSuspect`,
 }
 
 /** The reason words for one document: an income document's (or the STR's) words win over the shared

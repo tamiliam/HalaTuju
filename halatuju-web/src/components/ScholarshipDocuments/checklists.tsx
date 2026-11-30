@@ -374,7 +374,10 @@ const R = 'scholarship.docs.relCheck.'
 /** The i18n key for a student action line on a relationship chip. */
 function relActionKey(c: DocChipData): string {
   const a = c.student_action
-  return a === 'fix_entry' ? R + 'action.fixEntry' : a === 'we_check' ? I + 'weCheck' : R + 'action.reupload'
+  if (a === 'fix_entry') return R + 'action.fixEntry'
+  if (a === 'we_check') return I + 'weCheck'
+  // a wrong type (the Type chip and the name chips it caps) asks for the birth certificate itself; unreadable stays generic
+  return c.key === 'type' || c.reason === 'not_birth_certificate' ? R + 'action.reuploadBc' : R + 'action.reupload'
 }
 
 function relBox(rows: ReactNode[]): ReactNode {

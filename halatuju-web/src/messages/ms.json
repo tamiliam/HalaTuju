@@ -1743,7 +1743,7 @@
         "guardian": "Penjaga",
         "ward": "Anak dalam jagaan mereka (anda)",
         "type": "Jenis",
-        "action": { "fixEntry": "Semak nama dan nombor KP yang anda masukkan", "reupload": "Muat naik salinan penuh dokumen yang jelas" }
+        "action": { "fixEntry": "Semak nama dan nombor KP yang anda masukkan", "reupload": "Muat naik salinan penuh dokumen yang jelas", "reuploadBc": "Muat naik sijil kelahiran anda" }
       },
       "strCheck": {
         "recipient": "Nama",
@@ -5496,6 +5496,9 @@
           "academic": {
             "onDoc": "{field} pada dokumen",
             "onApp": "{field} dalam permohonan",
+            "comparedWith": "{field} dibandingkan dengan",
+            "theIc": "KP yang dimuat naik untuk mereka",
+            "theStudentName": "nama pelajar",
             "subjectsRead": "Subjek dibaca",
             "notEntered": "Pada dokumen, tidak dimasukkan",
             "notOnDoc": "Dimasukkan, tiada pada dokumen",

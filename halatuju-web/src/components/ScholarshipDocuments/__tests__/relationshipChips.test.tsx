@@ -5,7 +5,7 @@
  * name appears in the panel only, never in the drawer row.
  */
 import { render } from '@testing-library/react'
-import type { AdminApplicantDocument, AdminScholarshipDetail } from '@/lib/admin-api'
+import type { AdminApplicantDocument } from '@/lib/admin-api'
 import type { DocChipData } from '@/lib/docChips'
 import { relationshipChecksFor } from '@/lib/relationshipChecks'
 import { relationshipChips } from '@/lib/relationshipChips'
@@ -20,8 +20,6 @@ const t = (key: string) => key
 const words = (m: unknown, key: string) =>
   key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], m)
 
-const app = { name: 'APP STUDENT', mother_name: 'APP MOTHER', father_name: 'APP FATHER',
-  other_family_members: [{ role: 'guardian', name: 'APP GUARDIAN' }] } as unknown as AdminScholarshipDetail
 const bc = (extra: object = {}) => ({ id: 1, doc_type: 'birth_certificate',
   bc_check: { child_name: 'DOC CHILD', child_status: 'match', mother_name: 'DOC MOTHER', mother_status: 'match',
     father_name: 'DOC FATHER', father_status: 'match' }, ...extra }) as unknown as AdminApplicantDocument
@@ -48,26 +46,31 @@ describe('officer reason words (chip S6)', () => {
   })
 })
 
+test('legacy Type words map to a reason line', () => {
+  const w = reasonWordsFor('birth_certificate')
+  expect(['type.wrong_type', 'type.not_an_ic', 'type.low_confidence'].map((k) => !!w[k])).toEqual([true, true, true])
+})
+
 describe('Checks panel rows and the drawer row', () => {
-  test('a birth certificate reads each name beside the application', () => {
-    const rel = relationshipChecksFor(bc(), app, [])
-    const flat = rel!.groups.flat().map((r) => `${r.field}:${r.labelKey.split('.').pop()}:${r.value}`)
-    expect(flat).toEqual(expect.arrayContaining(['child:onDoc:DOC CHILD', 'child:onApp:APP STUDENT',
-      'mother:onApp:APP MOTHER', 'father:onDoc:DOC FATHER']))
+  test('a birth certificate reads each name and says what it was compared with, with no typed value', () => {
+    const rel = relationshipChecksFor(bc(), [])
+    const flat = rel!.groups.flat().map((r) => `${r.field}:${r.labelKey.split('.').pop()}:${r.valueKey ?? r.value}`)
+    expect(flat).toEqual(expect.arrayContaining(['child:onDoc:DOC CHILD', 'child:comparedWith:checks.academic.theStudentName',
+      'mother:comparedWith:checks.academic.theIc', 'father:onDoc:DOC FATHER', 'father:comparedWith:checks.academic.theStudentName']))
+    expect(JSON.stringify(rel)).not.toContain('APP ')
   })
 
-  test('the guardian is the family member with that role; the ward is the student', () => {
+  test('the guardian is compared with the IC; the ward with the student name', () => {
     const doc = { id: 2, doc_type: 'guardianship_letter',
       guardianship_check: { guardian_name: 'DOC G', ward_name: 'DOC W' } } as unknown as AdminApplicantDocument
-    const flat = relationshipChecksFor(doc, app, [])!.groups.flat().map((r) => `${r.field}:${r.value}`)
-    expect(flat).toEqual(expect.arrayContaining(['guardian:DOC G', 'guardian:APP GUARDIAN', 'ward:DOC W', 'ward:APP STUDENT']))
+    const flat = relationshipChecksFor(doc, [])!.groups.flat().map((r) => `${r.field}:${r.valueKey ?? r.value}`)
+    expect(flat).toEqual(expect.arrayContaining(['guardian:DOC G', 'guardian:checks.academic.theIc', 'ward:DOC W', 'ward:checks.academic.theStudentName']))
   })
 
-  test('a red Type drops the document reads; the application side stays', () => {
+  test('a red Type drops the document reads', () => {
     const chips = [{ key: 'type', status: 'not', state: 'red', student_action: 'none', reason: 'not_birth_certificate', kind: 'fact' }] as DocChipData[]
-    const vals = relationshipChecksFor(bc(), app, chips)!.groups.flat().map((r) => r.value)
+    const vals = relationshipChecksFor(bc(), chips)!.groups.flat().map((r) => r.value)
     expect(vals).not.toContain('DOC CHILD')
-    expect(vals).toContain('APP STUDENT')
   })
 
   test('no name in the drawer row', () => {
@@ -78,6 +81,6 @@ describe('Checks panel rows and the drawer row', () => {
   })
 
   test('other documents have no relationship block', () => {
-    expect(relationshipChecksFor({ id: 3, doc_type: 'str' } as unknown as AdminApplicantDocument, app, [])).toBeUndefined()
+    expect(relationshipChecksFor({ id: 3, doc_type: 'str' } as unknown as AdminApplicantDocument, [])).toBeUndefined()
   })
 })

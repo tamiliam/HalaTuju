@@ -158,7 +158,7 @@ function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | unde
 }
 
 function RelationshipSection({ source, chips }: { source: AcademicSource; chips: DocChipData[] }) {
-  const rel = useMemo(() => relationshipChecksFor(source.doc, source.app, chips), [source, chips])
+  const rel = useMemo(() => relationshipChecksFor(source.doc, chips), [source, chips])
   return rel ? <AcademicBlock academic={rel} chips={chips} /> : null
 }
 
