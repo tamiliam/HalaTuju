@@ -137,12 +137,13 @@ export const roleReviewer: ManualChapter = {
         <br /><br />
         The link stays <strong>pending</strong>: it does not say &ldquo;relationship confirmed&rdquo;, and
         the band does not go green on this card alone. The student sees nothing new and gets no ticket. Open the
-        card and compare it with the <strong>birth certificate</strong>, which names the father, or ask for the
-        birth certificate if it is not on file. If the card belongs to the person in that slot, carry on. If it
-        does not, ask for the right card in the usual way.
+        card and decide <strong>by eye</strong> whose card it is. If a birth certificate is on file, it names the
+        father, so you can compare the names. A birth certificate <strong>does not clear this note</strong>: the
+        link stays pending, and the decision is yours. If the card belongs to the person in that slot, carry on.
+        If it does not, ask for the right card in the usual way.
         <br /><br />
         A child named BINTI ABDULLAH whose father is &ldquo;NAME BIN ABDULLAH&rdquo; can raise the same note.
-        Check the birth certificate.</>
+        Compare the names by eye and decide.</>
       ),
     },
     {

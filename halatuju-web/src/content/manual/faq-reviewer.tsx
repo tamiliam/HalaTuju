@@ -313,11 +313,12 @@ export const REVIEWER_FAQ: QA[] = [
         student&rsquo;s father is AHMAD). The same note appears when a brother&rsquo;s or sister&rsquo;s slot holds a
         card shaped like the father&rsquo;s. The link stays <strong>pending</strong>, with no &ldquo;relationship
         confirmed&rdquo;, and the band does not go green on this card alone. The student sees nothing and gets no
-        ticket. Open the card and compare it with the <strong>birth certificate</strong>, or ask for it if it is
-        not on file. If the card belongs to the person in that slot, carry on. If not, ask for the right card in
-        the usual way.
+        ticket. Open the card and decide <strong>by eye</strong> whose card it is. If a birth certificate is on
+        file, it names the father, so you can compare the names. A birth certificate <strong>does not clear this
+        note</strong>: the link stays pending, and the decision is yours. If the card belongs to the person in
+        that slot, carry on. If not, ask for the right card in the usual way.
         A child named BINTI ABDULLAH whose father is &ldquo;NAME BIN ABDULLAH&rdquo; can raise the same note, so
-        check the birth certificate.</>,
+        compare the names by eye and decide.</>,
     },
     {
       q: <>How do I ask the student a question?</>,
