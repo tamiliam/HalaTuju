@@ -212,7 +212,7 @@ export function ReadTime({ readAt, t, now, locale }: {
 export function NotesIcon({ count, t }: { count: number | undefined; t: T }) {
   if (!count || count < 1) return null
   return (
-    <span className="inline-flex cursor-help items-center gap-0.5 text-[10px] text-ground-400" data-notes-icon
+    <span role="img" className="inline-flex cursor-help items-center gap-0.5 text-[10px] text-ground-400" data-notes-icon
       title={t('admin.scholarship.docsDrawer.notesHint', { count: String(count) })}
       aria-label={t('admin.scholarship.docsDrawer.notesHint', { count: String(count) })}>
       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

@@ -59,8 +59,8 @@ describe('TD-817: AI notes leave the drawer row', () => {
       expect(drawer.textContent).not.toContain('Sekolah Contoh')
       expect(drawer.textContent).not.toContain('Ali Contoh')
       expect(drawer.querySelector('[data-notes-icon]')!.textContent).toBe('2')
-      expect(drawer.querySelector('[data-notes-icon]')!.getAttribute('title')).toBe('2 AI notes - open the document')
-      expect(drawer.querySelector('[data-notes-icon]')!.getAttribute('aria-label')).toBe('2 AI notes - open the document')
+      expect(drawer.querySelector('[data-notes-icon]')!.getAttribute('title')).toBe('AI notes: 2 - open the document')
+      expect(drawer.querySelector('[data-notes-icon]')!.getAttribute('aria-label')).toBe('AI notes: 2 - open the document')
       const c = render(<DocChecksPanel checks={viewer.checks!} />).container
       const lines = Array.from(c.querySelectorAll('[data-ai-notes] li')).map((l) => l.textContent)
       expect(lines).toEqual([W1, W2])
@@ -96,7 +96,7 @@ describe('TD-817: school-leaving notes', () => {
 describe('TD-817 review fixes', () => {
   test('a slip recognised as a higher result: no icon, no AI notes section', () => {
     const d = slip()
-    ;(d.academic_check as Record<string, unknown>).higher_kind = 'stpm'
+    ;((d as Record<string, unknown>).academic_check as Record<string, unknown>).higher_kind = 'stpm'
     const { drawer, viewer } = open(d)
     expect(drawer.querySelector('[data-notes-icon]')).toBeNull()
     expect(render(<DocChecksPanel checks={viewer.checks!} />).container.querySelector('[data-ai-notes]')).toBeNull()
@@ -114,6 +114,7 @@ describe('TD-817 review fixes', () => {
     d.chips = [{ key: 'type', status: 'x', state: 'red', student_action: 'none', reason: 'wrong_type', kind: 'fact' }] as never
     const { viewer } = open(d)
     const c = render(<DocChecksPanel checks={viewer.checks!} />).container
+    expect(c.querySelector('[data-academic-checks]')).not.toBeNull()
     expect(c.querySelector('[data-academic-row="certValue.notes"]')).toBeNull()
   })
 })
