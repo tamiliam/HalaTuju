@@ -515,6 +515,50 @@ class TestEpfParser(SimpleTestCase):
     def test_non_kwsp_text_returns_none(self):
         self.assertIsNone(parse_by_labels('epf', 'just some random text with no kwsp markers'))
 
+    # ── TD-EPF (reader 1.3.0): the statement date and the balance, as live PDFs print them ────
+    def test_label_alone_statement_date_drops_the_leading_colon(self):
+        # "Tarikh Penyata" alone on its line, the value on the next as ': dd/mm/yyyy' (the real
+        # layout the synthetic twins copy). It was stored as ': 31/05/2026'.
+        from apps.scholarship.tests.fixtures_epf import FLAT_FIVE
+        self.assertIn('Tarikh Penyata\n: 31/05/2026\n', FLAT_FIVE)
+        self.assertEqual(parse_by_labels('epf', FLAT_FIVE)['statement_date'], '31/05/2026')
+        tight = self._edit(FLAT_FIVE, ': 31/05/2026\n', ':31/05/2026\n')
+        self.assertEqual(parse_by_labels('epf', tight)['statement_date'], '31/05/2026')
+
+    def test_a_colon_alone_statement_date_falls_back_to_the_year(self):
+        from apps.scholarship.tests.fixtures_epf import FLAT_FIVE
+        r = parse_by_labels('epf', self._edit(FLAT_FIVE, ': 31/05/2026\n', ':\n'))
+        self.assertEqual((r['statement_date'], r['year']), ('2026', '2026'))
+
+    def test_a_balance_with_a_comma_and_no_digit_is_blank_not_rm(self):
+        r = parse_by_labels('epf', self._edit(_KWSP, 'JUMLAH SIMPANAN: RM150,000.50',
+                                              'JUMLAH SIMPANAN: RM ,'))
+        self.assertEqual(r['latest_balance'], '')
+        self.assertEqual(r['name'], 'AHMAD BIN TESTABU')            # the rest still reads
+
+    def test_a_digitless_balance_keeps_the_read_or_refuse_gate(self):
+        # No name, no NRIC and a balance cell of ',' : still a rules read (as before 1.3.0), only
+        # its balance blank. The blank must not send the statement to the AI on its own.
+        bare = 'PENYATA AHLI TAHUN 2026\nAhli KWSP\nJUMLAH SIMPANAN: ,\n'
+        r = parse_by_labels('epf', bare)
+        self.assertIsNotNone(r)
+        self.assertEqual((r['name'], r['nric'], r['latest_balance']), ('', '', ''))
+        self.assertIsNone(parse_by_labels('epf', 'PENYATA AHLI TAHUN 2026\nAhli KWSP\n'))
+
+    def test_good_layouts_read_as_before(self):
+        from apps.scholarship.tests.fixtures_epf import SYNTHETIC
+        r = parse_by_labels('epf', _KWSP)                          # inline 'Tarikh Penyata : ...'
+        self.assertEqual((r['statement_date'], r['latest_balance']), ('10/06/2026', 'RM150000.50'))
+        expect = {'flat_five': ('31/05/2026', 'RM31250.40'),
+                  'year_twelve': ('31/12/2025', 'RM182004.15'),
+                  'varying_six': ('30/06/2026', 'RM64880.00'),
+                  'tiada': ('31/05/2026', 'RM31250.40'),
+                  'truncated': ('31/12/2025', 'RM12000.00')}
+        for key, (text, *_rest) in SYNTHETIC.items():
+            with self.subTest(statement=key):
+                r = parse_by_labels('epf', text)
+                self.assertEqual((r['statement_date'], r['latest_balance']), expect[key])
+
     # ── TD-317: the employer-share and member-share TOTALS, as the Gemini read carries them ──
     def test_rows_with_both_shares_emit_both_totals(self):
         r = parse_by_labels('epf', _KWSP)

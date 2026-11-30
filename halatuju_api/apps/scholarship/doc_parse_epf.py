@@ -152,7 +152,9 @@ def _shares_doubtful(rows: list) -> bool:
 
 # ── OCR-first S6 (2026-11-19): the RELAXED cell read, behind its lane switch ──────────────────
 #: The reader's version, stored as ``parser_version`` beside a rules read.
-EPF_PARSER_VERSION = '1.2.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
+EPF_PARSER_VERSION = '1.3.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
+#                                1.3.0 (TD-EPF): statement_date drops a leading ':'; a balance with
+#                                no digit is blank, never 'RM'
 #: The settings switch (env ``OCR_FIRST_EPF_RELAXED_ENABLED=1``); off until Gate 1 passes.
 RELAXED_SWITCH = 'OCR_FIRST_EPF_RELAXED_ENABLED'
 _SECTION_START_RE = re.compile(r'caruman\s*semasa', re.IGNORECASE)
@@ -303,11 +305,18 @@ def _parse_epf(text: str) -> Optional[dict]:
     # adjacency broken by image OCR yields '' rather than junk ("RINGKASAN", ":").
     em = re.search(r'\d{6,}', find_value(text, r'no\.?\s*majikan'))
     employer = em.group(0) if em else ''
-    balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
+    found_balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
+    # TD-EPF (1.3.0): `_first_rm_figure` matches a comma with no digit, so a balance cell read as
+    # ',' gave the bare 'RM' (live PDF text layers). A balance holding no digit is blank. The
+    # read-or-refuse gate below still sees the old value, so this changes no read's lane.
+    balance = found_balance if re.search(r'\d', found_balance) else ''
     ym = re.search(r'penyata\s+ahli\s+tahun\s+(20\d{2})', text, re.IGNORECASE)
     year = ym.group(1) if ym else ''
-    statement_date = find_value(text, r'tarikh\s+penyata') or year
-    if not (name or nric or balance):
+    # TD-EPF (1.3.0): "Tarikh Penyata" alone on its line makes `find_value` return the NEXT line,
+    # which it does not strip, so ': dd/mm/yyyy' (or ':' alone) was stored. Strip it here, not in
+    # the shared `find_value`; nothing left after the strip falls back to the year, as before.
+    statement_date = find_value(text, r'tarikh\s+penyata').lstrip(' \t:=-').strip() or year
+    if not (name or nric or found_balance):
         return None
     # The CONTRIBUTION signal: average the months shown (steadier than one row), and
     # distinguish a GENUINE zero ("Tiada Transaksi" / no current contributions — a real
