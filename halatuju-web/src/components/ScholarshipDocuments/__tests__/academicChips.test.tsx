@@ -16,7 +16,7 @@ import { readApi } from '@/test/apiSource'
 import { DocChecks } from '../cards'
 import { ACADEMIC_TYPES } from '../checklists'
 import {
-  ACADEMIC_REASON_WORDS, ChipLine, ReasonLines, chipFieldName, reasonWordsFor,
+  ACADEMIC_REASON_WORDS, ChipLine, chipFieldName, reasonWordsFor,
 } from '../../../app/admin/scholarship/[id]/view/docChipRow'
 
 const t = (key: string) => key
@@ -75,24 +75,26 @@ describe('officer drawer', () => {
     expect(container.textContent).toContain('3.51')
   })
 
-  test('one short line per amber or red chip, and no name or IC number in the drawer', () => {
+  test('no reason line in the drawer, and no name or IC number', () => {
     const chips = [chip('name', 'red', 'mismatch'), chip('ic_no', 'amber', 'partial'), chip('cgpa', 'green', 'match'),
       chip('cgpa', 'grey', 'read', 'none', { kind: 'plain', value: '3.10' })]
-    const { container } = render(<><ChipLine chips={chips} t={t} /><ReasonLines chips={chips} t={t} words={reasonWordsFor('semester_result')} /></>)
-    const lines = [...container.querySelectorAll('[data-reason-lines] li')].map((li) => li.textContent)
-    expect(lines).toEqual([
-      'admin.scholarship.docsDrawer.fact.name: admin.scholarship.docsDrawer.reason.acadMismatch',
-      'admin.scholarship.docsDrawer.fact.ic_no: admin.scholarship.docsDrawer.reason.acadPartial'])
+    const { container } = render(<ChipLine chips={chips} t={t} />)
+    expect(container.querySelector('[data-reason-lines]')).toBeNull()
+    expect(container.textContent).not.toContain('docsDrawer.reason.')
+    const w = reasonWordsFor('semester_result')   // the reasons live in the Checks panel's words now
+    expect([w['name.mismatch'], w['ic_no.partial']]).toEqual([
+      'admin.scholarship.docsDrawer.reason.acadMismatch', 'admin.scholarship.docsDrawer.reason.acadPartial'])
     expect(container.textContent).not.toMatch(/\d{6}-?\d{2}-?\d{4}/)
     expect(container.textContent).not.toContain('PELAJAR')
   })
 
   test.each([['red', 'not_results_slip', 'acadNotSlip'], ['amber', 'suspect', 'acadSuspect']] as const)(
-    'a lone %s Type chip draws on its own with its reason line', (state, reason, line) => {
+    'a lone %s Type chip draws on its own, its reason in the Checks panel words', (state, reason, line) => {
       const chips = [chip('type', state, reason)]
-      const { container } = render(<><ChipLine chips={chips} t={t} /><ReasonLines chips={chips} t={t} words={reasonWordsFor('results_slip')} /></>)
+      const { container } = render(<ChipLine chips={chips} t={t} />)
       expect([...container.querySelectorAll('span[data-chip]')].map((el) => el.getAttribute('data-chip'))).toEqual([state])
-      expect(container.querySelector('[data-reason-lines]')?.textContent).toContain(`admin.scholarship.docsDrawer.reason.${line}`)
+      expect(container.querySelector('[data-reason-lines]')).toBeNull()
+      expect(reasonWordsFor('results_slip')[`type.${reason}`]).toBe(`admin.scholarship.docsDrawer.reason.${line}`)
     })
 })
 

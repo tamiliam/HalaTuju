@@ -12,7 +12,7 @@ import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
-import { ChipLine, REASON_WORDS, ReasonLines, drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { ChipLine, REASON_WORDS, drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 function lookup(messages: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), messages)
@@ -54,7 +54,7 @@ describe('the bill chip line in the drawer', () => {
     for (const d of [bill(), bill({ name_note: 'unrelated', address_status: 'mismatch', current_status: 'stale' }),
       bill({}, 'not_water_bill'), bill({}, 'suspect')]) {
       const chips = drawerChips(d)
-      const { container } = render(<><ChipLine chips={chips} t={t} /><ReasonLines chips={chips} t={t} /></>)
+      const { container } = render(<ChipLine chips={chips} t={t} />)
       expect(container.textContent).not.toContain('SAMPLE HOLDER')
       expect(container.textContent).not.toContain('SAMPLE ADDRESS')
     }
@@ -65,9 +65,14 @@ describe('the bill chip line in the drawer', () => {
     expect(chips.map((c) => [c.key, c.state])).toEqual([['type', 'red'], ['name', 'red'], ['address', 'red'], ['date', 'red']])
   })
 
-  test('a served reason draws its fixed words', () => {
-    const served = [{ key: 'date', status: 'not' as const, state: 'red' as const, student_action: 'none', reason: 'stale', kind: 'fact' as const }]
-    const { container } = render(<ReasonLines chips={served} t={t} />)
-    expect(container.textContent).toContain('admin.scholarship.docsDrawer.reason.billDateStale')
+  test('a served reason keeps its fixed words (shown in the Checks panel only)', () => {
+    expect(REASON_WORDS['date.stale']).toBe('admin.scholarship.docsDrawer.reason.billDateStale')
+  })
+  test('the drawer chip line draws no reason line for a red or amber chip', () => {
+    const served = [{ key: 'date', status: 'not' as const, state: 'red' as const, student_action: 'none', reason: 'stale', kind: 'fact' as const },
+      { key: 'address', status: 'partial' as const, state: 'amber' as const, student_action: 'none', reason: 'unconfirmed', kind: 'fact' as const }]
+    const { container } = render(<ChipLine chips={served} t={t} />)
+    expect(container.querySelector('[data-reason-lines]')).toBeNull()
+    expect(container.textContent).not.toContain('docsDrawer.reason.')
   })
 })

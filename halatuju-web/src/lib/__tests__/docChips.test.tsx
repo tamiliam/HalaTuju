@@ -7,7 +7,7 @@ import { CHIP_SYMBOL, PILL_COLOURS, STATE_COLOURS, formatReadTime, kindToState, 
 import { DocChip, DocPill } from '@/components/DocChip'
 import DocChecksPanel from '@/components/DocChecksPanel'
 import {
-  ChipLine, NotesIcon, REASON_WORDS, ReadTime, ReasonLines, drawerChips, drawerPill, readTimeShows,
+  ChipLine, NotesIcon, REASON_WORDS, ReadTime, drawerChips, drawerPill, readTimeShows,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
 import { OfferLetterChecklist } from '@/components/ScholarshipDocuments/checklistsPathway'
 
@@ -127,8 +127,8 @@ describe('the drawer draws the served chips and falls back without them', () => 
 describe('the shells', () => {
   test('no reason line for a chip with no fixed words', () => {
     expect(REASON_WORDS['name.mismatch']).toBeUndefined()      // chip Sprint 2 fills the bill words only
-    const { container } = render(<ReasonLines chips={[chip('name', 'red', { reason: 'mismatch' })]} t={t} />)
-    expect(container.innerHTML).toBe('')
+    render(<DocChecksPanel checks={{ chips: [chip('name', 'red', { reason: 'mismatch' })], pill: 'problem', readAt: null }} />)
+    expect(document.querySelector('[data-check-reason]')).toBeNull()
   })
   test('the notes icon is hidden without a count', () => {
     const { container } = render(<NotesIcon count={undefined} t={t} />)

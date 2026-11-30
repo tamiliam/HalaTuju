@@ -5479,15 +5479,7 @@
             "appNames": "Nama dalam permohonan",
             "billAddress": "Alamat pada bil",
             "appAddress": "Alamat dalam permohonan",
-            "billDate": "Tarikh bil",
-            "dateRule": "Peraturan",
-            "dateRuleText": "Sehingga 3 bulan ialah terkini; 3 hingga 6 bulan agak lama; lebih 6 bulan sudah lapuk.",
-            "reasonableValue": {
-              "reasonable": "Munasabah",
-              "high": "Tinggi untuk saiz isi rumah",
-              "partial": "Satu bil sahaja, tidak dapat dinilai",
-              "unknown": "Tidak diketahui"
-            }
+            "billDate": "Tarikh bil"
           },
           "income": {
             "docName": "Nama pada dokumen",
@@ -5495,12 +5487,8 @@
             "docNric": "No. IC pada dokumen",
             "icNric": "No. IC pada IC",
             "payPeriod": "Tempoh gaji",
-            "dateRuleText": "Mesti dalam tempoh {n} bulan yang lepas.",
             "monthsAveraged": "Bulan dipuratakan",
             "figureRefused": "Jumlah nampaknya tersalah baca. Semak pada dokumen."
-          },
-          "str": {
-            "yearRule": "Kelulusan tahun ini diperlukan. Tahun yang dibaca ditunjukkan di atas."
           },
           "academic": {
             "onDoc": "{field} pada dokumen",

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * THE DRAWER'S CHIP LINE, PILL, READ TIME AND REASON LINES — drawn from what the API serves.
+ * THE DRAWER'S CHIP LINE, PILL AND READ TIME (reasons live in the Checks panel only) — drawn from what the API serves.
  *
  * A payload with no `chips` (an old cache, a server that has not shipped) keeps today's drawing as a
  * FALLBACK: `documentFacts` / `documentPill` and the year rule below. The fallback is deleted in
@@ -10,7 +10,7 @@
 import { useT } from '@/lib/i18n'
 import { documentFacts, documentPill } from '@/lib/officerCockpit'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
-import { STATE_COLOURS, formatReadTime, type ChipPillWord, type ChipState, type DocChipData } from '@/lib/docChips'
+import { formatReadTime, type ChipPillWord, type ChipState, type DocChipData } from '@/lib/docChips'
 import { DocChip } from '@/components/DocChip'
 import { INCOME_DOC_TYPES, incomePlainChips, plain } from '@/lib/incomeChecks'
 
@@ -175,23 +175,6 @@ export function reasonWordsFor(docType: string | undefined): Record<string, stri
   if (docType === 'str') return { ...REASON_WORDS, ...STR_REASON_WORDS }
   if (docType && ACADEMIC_DOC_TYPES.includes(docType)) return { ...REASON_WORDS, ...ACADEMIC_REASON_WORDS }
   return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
-}
-
-/** One short line per amber or red chip that has a fixed-word reason. Nothing when none does. */
-export function ReasonLines({ chips, t, words = REASON_WORDS }: {
-  chips: DocChipData[]; t: T; words?: Record<string, string>
-}) {
-  const lines = chips.filter((c) => (c.state === 'amber' || c.state === 'red') && words[`${c.key}.${c.reason}`])
-  if (lines.length === 0) return null
-  return (
-    <ul className="mt-1 space-y-0.5" data-reason-lines>
-      {lines.map((c) => (
-        <li key={c.key} className={`text-[11.5px] leading-snug ${STATE_COLOURS[c.state].line}`}>
-          <b>{chipText(c, t)}:</b> {t(words[`${c.key}.${c.reason}`])}
-        </li>
-      ))}
-    </ul>
-  )
 }
 
 /** The active language for dates. `useT` throws outside the provider (a bare render in a unit test);

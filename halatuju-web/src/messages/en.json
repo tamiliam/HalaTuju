@@ -5479,15 +5479,7 @@
             "appNames": "Names on the application",
             "billAddress": "Address on the bill",
             "appAddress": "Address on the application",
-            "billDate": "Bill date",
-            "dateRule": "Rule",
-            "dateRuleText": "Up to 3 months old is current; 3 to 6 months is older; over 6 months is out of date.",
-            "reasonableValue": {
-              "reasonable": "Reasonable",
-              "high": "High for the household size",
-              "partial": "Only one bill, cannot judge",
-              "unknown": "Not known"
-            }
+            "billDate": "Bill date"
           },
           "income": {
             "docName": "Name on the document",
@@ -5495,12 +5487,8 @@
             "docNric": "IC No on the document",
             "icNric": "IC No on the IC",
             "payPeriod": "Pay period",
-            "dateRuleText": "Must be within the last {n} months.",
             "monthsAveraged": "Months averaged",
             "figureRefused": "The amount looks misread. Check it on the document."
-          },
-          "str": {
-            "yearRule": "This year's approval is required. The year read is shown above."
           },
           "academic": {
             "onDoc": "{field} on the document",

@@ -60,20 +60,50 @@ describe('the drawer row for a bill', () => {
     expect(text).not.toContain('Water bill only')
     expect(text.split('84.20').length - 1).toBe(1)
   })
+
+  it('draws no reason line under the chips, even for an amber and a red chip', () => {
+    const { r } = open(bill())
+    expect(r.container.querySelector('[data-reason-lines]')).toBeNull()
+    expect(r.container.textContent).not.toContain('Bill is older than 3 months')
+  })
+
+  it('still shows each reason it used to, in the Checks panel', () => {
+    const { click } = open(bill())
+    const { container } = render(<DocChecksPanel checks={click()!.checks!} />)
+    expect(container.querySelectorAll('[data-check-reason]').length).toBeGreaterThanOrEqual(2)
+  })
 })
 
 describe('the Checks panel for a bill', () => {
-  it('shows the bill beside the application, the date rule and the plain values', () => {
+  it('shows the bill beside the application and the plain values, with no Rule line', () => {
     const { click } = open(bill())
     const doc = click()
     expect(doc?.checks?.bill).toBeTruthy()
     const { container } = render(<DocChecksPanel checks={doc!.checks!} />)
     const text = container.textContent || ''
     for (const s of ['SAMPLE HOLDER', 'SAMPLE STUDENT', 'SAMPLE FATHER', 'SAMPLE GUARDIAN', 'SAMPLE PARENT', '1 JALAN CONTOH',
-      '2 JALAN LAIN, 00000, KOTA UJIAN', 'Aug 2026', 'Up to 3 months old is current', '84.20', 'Reasonable', 'Outstanding',
+      '2 JALAN LAIN, 00000, KOTA UJIAN', 'Aug 2026', '84.20',
       'Bill is in another name: SAMPLE HOLDER', 'Water bill only', 'Bill is older than 3 months.']) {
       expect(text).toContain(s)
     }
+  })
+
+  it('drops the Rule line, the Reasonable and Outstanding rows, and a Period that repeats the bill date', () => {
+    const { click } = open(bill())
+    const { container } = render(<DocChecksPanel checks={click()!.checks!} />)
+    const labels = [...container.querySelectorAll('[data-bill-checks] dt')].map((e) => e.textContent)
+    for (const gone of ['Rule', 'Reasonable', 'Outstanding', 'Period']) expect(labels).not.toContain(gone)
+    expect(container.textContent).not.toContain('Up to 3 months old is current')
+    expect(labels).toContain('Bill date')
+  })
+
+  it('keeps Period when it differs from the bill date', () => {
+    const { click } = open(bill())
+    const checks = click()!.checks!
+    const { container } = render(<DocChecksPanel checks={{ ...checks, bill: { ...checks.bill!, billMonth: 'Aug 2026', period: 'Jul 2026 - Aug 2026' } }} />)
+    const labels = [...container.querySelectorAll('[data-bill-checks] dt')].map((e) => e.textContent)
+    expect(labels).toContain('Period')
+    expect(container.textContent).toContain('Jul 2026 - Aug 2026')
   })
 
   it('lists the father, the roster and the live parent ICs as the application names, not a replaced IC', () => {

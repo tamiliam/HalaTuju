@@ -48,7 +48,7 @@ export const basicsFourChecks: ManualChapter = {
           match found only through the birth certificate) holds
           no such place: the usual order decides (a dated page first, then the newest). A MySTR
           application details page (<em>Maklumat Pemohon</em> with age and address, and no status) fails too:
-          it has no Type chip, and its Status chip is red with the reason &ldquo;Not an STR approval page (no
+          it has no Type chip, and its Status chip is red, and the Checks panel gives the reason &ldquo;Not an STR approval page (no
           approval shown)&rdquo;. An amber
           <em> Academic</em> means a results document needs your eye: open it, and the Checks panel shows what
           the document says beside what the student entered.</span></>
@@ -79,10 +79,10 @@ export const basicsFourChecks: ManualChapter = {
         family, grey when the bill shows no name, and red when it is in an unrelated person&rsquo;s name.
         <strong> Address</strong> is green when it matches the application, red when it does not, and amber when
         it could not be checked. <strong>Date</strong> is green up to 3 months old, amber from 3 to 6 months
-        (or when no date shows) and red over 6 months. Under an amber or red chip the drawer gives one short
-        reason. The drawer never shows the names or addresses: open the bill and the <strong>Checks</strong>
-        panel sets the bill beside the application, shows the date against the rule, and lists the amount,
-        <strong> Reasonable</strong>, <strong>Outstanding</strong> and period as plain values.
+        (or when no date shows) and red over 6 months. The drawer shows the chips only, with no reason line:
+        open the bill to see why. The <strong>Checks</strong> panel gives the reason under each amber or red
+        chip, sets the bill beside the application (names and addresses appear only there), and lists the
+        amount as a plain value, with the period only when it differs from the bill date.
         <br /><br /><strong>Salary slips, EPF statements and support documents</strong> follow the same pattern.
         A slip or EPF statement shows <strong>Type</strong>, <strong>Name</strong> and <strong>IC No</strong>,
         read against the IC on file for the same person; a slip adds <strong>Date</strong>. Name and IC No
@@ -94,9 +94,9 @@ export const basicsFourChecks: ManualChapter = {
         was read. A slip&rsquo;s <strong>Date</strong> is green when the pay period is within the last{' '}
         {INCOME_DOC_CURRENT_MONTHS} months and amber when it is older or no date shows; it is never red. An EPF statement date is shown as a plain value because nothing checks it. The slip
         amount, the EPF contribution and any copied value have no colour. If the amount looks misread, the
-        amount chip is amber with a one-line reason, and a support document that could not be read is amber.
-        The drawer shows no names: open the document and the <strong>Checks</strong> panel sets the name and
-        IC No on the document beside the IC on file, shows the date rule, and lists the amount or
+        amount chip is amber, and a support document that could not be read is amber.
+        The drawer shows the chips only: open the document and the <strong>Checks</strong> panel gives the reason
+        under each amber or red chip, sets the name and IC No on the document beside the IC on file, and lists the amount or
         contribution, balance, months averaged, statement date and address with their field names.
         <br /><br /><strong>An STR page</strong> shows up to five chips: <strong>Type</strong>,
         <strong> Name</strong>, <strong>IC No</strong>, <strong>Status</strong> and <strong>Year</strong>.
@@ -108,11 +108,10 @@ export const basicsFourChecks: ManualChapter = {
         another year&rsquo;s. <strong>Year</strong> is green for this year&rsquo;s approval and amber when the
         page is older, is for a later year, does not prove this year (an approval with no date, or a
         dashboard) or its status could not be read; it is never red, and grey when there is no approval. A document
-        that is not an STR page at all shows a red Type chip, with Name, IC No and Status red. Under an amber or
-        red chip the drawer usually gives one short reason; when the Type chip is red, its line explains the chips it turns red. The drawer shows no names: open the page and the
-        <strong> Checks</strong> panel sets the name and IC No on the page beside the IC on file for the family member it was
-        checked against, and shows the status word and the year read against the rule (this year&rsquo;s
-        approval is required).
+        that is not an STR page at all shows a red Type chip, with Name, IC No and Status red. The drawer shows
+        the chips only: open the page and the <strong> Checks</strong> panel gives the reason under each amber or red chip (when
+        the Type chip is red, its reason explains the chips it turns red), and sets the name and IC No on the page beside the IC on file for
+        the family member it was checked against, with the status word and the year read.
         <br /><br /><strong>Results slips, higher results, semester results and school-leaving certificates</strong>{' '}
         carry the academic chips. A results slip shows <strong>Name</strong>, <strong>Subjects</strong>,{' '}
         <strong>Results</strong> and the exam year (such as <strong>SPM 2025</strong>); a higher result (STPM,
@@ -123,7 +122,7 @@ export const basicsFourChecks: ManualChapter = {
         only when the document may not be genuine: amber when it looks doubtful, red when it is not a results
         document at all. A red Type turns the other chips red, because nothing on a wrong document counts; the year keeps its own colour in the drawer, and the Checks panel does not show it. A
         higher result uploaded on the SPM slot shows one red Type chip with Name and the year beside it; it turns nothing
-        else red, so ask for the SPM slip. An amber Type with the line &ldquo;Not the final result. The final one is
+        else red, so ask for the SPM slip. An amber Type whose Checks panel says &ldquo;Not the final result. The final one is
         still owed.&rdquo; means a final transcript is owed: ask for it. A semester result shows <strong>Name</strong> and{' '}
         <strong>IC No</strong>; its CGPA is a plain value with no colour, because nothing checks it. A
         school-leaving certificate shows <strong>School</strong>, <strong>Name</strong>, <strong>IC No</strong>{' '}

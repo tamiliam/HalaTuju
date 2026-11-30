@@ -61,13 +61,15 @@ describe('the Checks panel for an STR page', () => {
     for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '700101010001', '700101010009']) expect(text).not.toContain(s)
   })
 
-  test('the page name and IC No beside the checked member live IC card, the status, the year and the rule', async () => {
+  test('the page name and IC No beside the checked member live IC card, the status and the year, with no Rule line', async () => {
     const text = (await panel(str('current', CURRENT))).textContent || ''
     for (const s of ['Name on the document', 'SAMPLE EARNER PAGE', 'Name on the IC', 'SAMPLE FATHER IC',
       'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009',
-      'Status', 'Lulus', 'Year', '2026', 'approval is required']) {
+      'Status', 'Lulus', 'Year', '2026']) {
       expect(text).toContain(s)
     }
+    expect(text).not.toContain('approval is required')
+    expect(text).not.toContain('Rule')
     expect(text).not.toContain('SAMPLE OLD IC')
     expect(text).not.toContain('SAMPLE MOTHER IC')   // another member's card is never listed
   })

@@ -19,6 +19,16 @@ All notable changes to this project will be documented in this file.
 - **Review round 3 should-fixes (3.8 path only; supporting_doc stays 1.2.0, digest re-seeded):** bank exclusion on the STR 3.8 rule (a document issued by a bank - a bank statement, a bank app's payment or transfer screenshot, or a bank receipt - is not STR proof: wrong_type; owner rule 22 Jul 2026), and a MySTR page or Kementerian Kewangan STR letter that mentions a bank account is still STR; 'the wrong form' example removed from the 3.8 type question (a SALINAN is a copy of the application form and is STR), now "a letter about a different matter". The default path keeps "the wrong form" byte for byte. Review r4 nits: the wording above, the 1.2.0 version-history comment, and the year on the owner rule.
 - **Next:** the owner's paid 3.8 eval re-run (`--codes`) to confirm the suspect classes clear; not run here (no paid calls).
 
+### feat: chip S5b - reviewer drawer chips only (branch chip-std-s5b, not pushed)
+
+Owner decision 29 Nov (principle: every item on the reviewer page must help the reviewer decide). Web display only: no engine, ladder, verdict, band, award, MODEL_VERSION, digest or API change. Migration: none. Services: web.
+- **Drawer:** the officer documents drawer shows chips only. The reason line under the chips (`ReasonLines`) is gone; each amber or red chip's reason shows in the opened document's Checks panel (already served from the same reason words, per document type).
+- **Checks panels:** the "Rule" line is gone from the bill, income (slip, EPF, support) and STR panels (the academic panel never had one).
+- **Bill panel:** the "Reasonable" and "Outstanding" rows are gone; "Period" shows only when it differs from the Bill date.
+- **Words:** deleted `checks.bill.dateRule`, `checks.bill.dateRuleText`, `checks.bill.reasonableValue.*`, `checks.income.dateRuleText`, `checks.str.yearRule` (en / ms / ta). The student screen and the notes icon are untouched.
+- **Guide and FAQ:** `basics-four-checks` and `faq-reviewer` say the drawer shows chips only and the Checks panel gives the reason.
+- **Tests:** drawer and panel tests updated; new tests pin no reason line in the drawer, no Rule line in any panel, and the Period rule.
+
 ### feat: OCR-15 part B - the parentage marker must sit in the father's place
 
 Owner option A, 29 Nov 2026 (branch ocr-15-partB-marker, not pushed). Identity work. Verdict engine 2026-11-29.4 after review fix 2. Migration: none. Services: api, web (the review fix adds one officer message in en / ms / ta).

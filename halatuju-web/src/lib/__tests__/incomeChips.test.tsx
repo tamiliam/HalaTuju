@@ -22,7 +22,7 @@ import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
 import { IncomeProofChecklist } from '@/components/ScholarshipDocuments/checklists'
 import type { ApplicantDocument } from '@/lib/api'
 import {
-  ChipLine, INCOME_REASON_WORDS, ReasonLines, drawerChips, reasonWordsFor, REASON_WORDS,
+  ChipLine, INCOME_REASON_WORDS, drawerChips, reasonWordsFor, REASON_WORDS,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 function lookup(messages: unknown, key: string): unknown {
@@ -77,10 +77,12 @@ describe('income reason words', () => {
     expect(reasonWordsFor('ic')['name.mismatch']).toBeUndefined()
   })
 
-  test('a served refused figure draws its reason line (the fallback serves no reasons)', () => {
+  test('a served refused figure has its reason words (shown in the Checks panel), and the drawer row draws none', () => {
     const chips = [{ key: 'amount', status: 'partial', state: 'amber', student_action: 'none', reason: 'figure_refused', kind: 'fact' }] as never
-    const { container } = render(<ReasonLines chips={chips} t={t} words={reasonWordsFor('salary_slip')} />)
-    expect(container.textContent).toContain('incomeAmountMisread')
+    expect(reasonWordsFor('salary_slip')['amount.figure_refused']).toContain('incomeAmountMisread')
+    const { container } = render(<ChipLine chips={chips} t={t} />)
+    expect(container.querySelector('[data-reason-lines]')).toBeNull()
+    expect(container.textContent).not.toContain('incomeAmountMisread')
   })
 })
 

@@ -109,6 +109,12 @@ describe('the Checks panel for an academic document', () => {
     expect(c.querySelectorAll('[data-check]').length).toBe(SLIP.length)
   })
 
+  test('no Rule line in the academic panel', async () => {
+    const c = await panel(slip(SLIP))
+    expect(c.textContent).not.toMatch(/Rule/)
+    expect(row(c, 'checks.bill.dateRule')).toBeNull()
+  })
+
   test('higher results: Name, Kind declared vs detected, CGPA entered vs read, the Results rows', async () => {
     const c = await panel(higher([chip('type', 'amber', 'suspect'), ...HIGHER], { exam_year: '2025', }))
     expect(text(c, 'checks.academic.onDoc.name')).toBe('SAMPLE HIGHER NAME')

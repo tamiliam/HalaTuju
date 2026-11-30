@@ -114,22 +114,21 @@ describe('the drawer row for an income document', () => {
 })
 
 describe('the Checks panel for a salary slip', () => {
-  test('names and IC numbers side by side, the date rule with the engine limit, the values with field names', async () => {
+  test('names and IC numbers side by side, no Rule line, the values with field names', async () => {
     const text = await panel(slip())
     for (const s of ['Name on the document', 'SAMPLE EARNER SLIP', 'Name on the IC', 'SAMPLE FATHER IC',
       'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009',
-      'Pay period', 'Jan 2001', `Must be within the last ${INCOME_DOC_CURRENT_MONTHS} months.`,
+      'Pay period', 'Jan 2001',
       'Amount', 'RM 1500']) {
       expect(text).toContain(s)
     }
     expect(text).not.toContain('SAMPLE OLD IC')
+    expect(text).not.toContain('Must be within')
+    expect(text).not.toContain(`within the last ${INCOME_DOC_CURRENT_MONTHS} months`)
   })
   test('the pay period is not repeated as a plain value', () => {
     const doc = slip() as unknown as AdminApplicantDocument
     expect(incomeChecksFor(doc, app(doc))!.values.map((v) => v.labelKey)).toEqual(['fact.amount'])
-  })
-  test('the limit comes from the engine constant, not the words', () => {
-    expect(en.admin.scholarship.docsDrawer.checks.income.dateRuleText).toContain('{n}')
   })
   test('a misread amount draws the officer line beside the amount; an ordinary slip does not', async () => {
     const v = open(slip({ figure_refused: true })).click()

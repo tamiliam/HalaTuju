@@ -34,7 +34,6 @@ export function strChecksFor(d: AdminApplicantDocument, app: AdminScholarshipDet
     values: [
       { labelKey: 'fact.status', value: capped ? '' : String(c.status || '').trim(), chipKey: 'status' },
       { labelKey: 'fact.current', value: String(c.year || '').trim(), chipKey: 'current' },
-      { labelKey: 'checks.bill.dateRule', value: '', valueKey: 'checks.str.yearRule' },
     ],
     figureRefused: false,
   }

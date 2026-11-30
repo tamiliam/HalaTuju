@@ -254,10 +254,10 @@ export const REVIEWER_FAQ: QA[] = [
         the bill shows no name, and red when it is in an unrelated person&rsquo;s name.
         <strong> Address</strong> is green on a match, red on a mismatch and amber when it could not be
         checked. <strong>Date</strong> is green up to 3 months, amber from 3 to 6 months or when no date shows,
-        and red over 6 months. Amber and red chips carry a one-line reason. Names and addresses are not in the
-        drawer: open the bill and the <strong>Checks</strong> panel shows the bill beside the application, the
-        date against the rule, and the amount, <strong>Reasonable</strong>, <strong>Outstanding</strong> and
-        period as plain values, with the notes when only one of the two bills was given.</>,
+        and red over 6 months. The drawer shows the chips only, with no reason line. Open the bill to see why:
+        the <strong>Checks</strong> panel gives the reason under each amber or red chip and shows the bill beside
+        the application (names and addresses are only there), with the amount, and the period only when it differs from
+        the bill date, and the notes when only one of the two bills was given.</>,
     },
     {
       q: <>What do the chips on a salary slip, EPF statement or support document mean, and where are the names?</>,
@@ -271,9 +271,9 @@ export const REVIEWER_FAQ: QA[] = [
         pay period is within the last {INCOME_DOC_CURRENT_MONTHS} months, amber when it is older or not shown,
         and never red. An EPF statement date is a plain value, because
         nothing checks it. The amount and any other copied value have no colour. An amount that looks misread,
-        or a document that could not be read, is amber with a one-line reason. Names are not in the drawer:
-        open the document and the <strong>Checks</strong> panel shows the name and IC No on the document beside
-        the IC on file, the date rule, and the values with their field names.</>,
+        or a document that could not be read, is amber. The drawer shows the chips only:
+        open the document and the <strong>Checks</strong> panel gives the reason under each amber or red chip and shows the name and IC No on the document beside
+        the IC on file, and the values with their field names.</>,
     },
     {
       q: <>What do the chips on an STR page mean, and where are the names?</>,
@@ -287,9 +287,9 @@ export const REVIEWER_FAQ: QA[] = [
         year&rsquo;s proof, and the Year chip says so. <strong>Year</strong> is green for this year&rsquo;s
         approval and amber when the page is older, for a later year, not proven, or its status could not be read; it is never
         red. An approved page with no date shows Year amber and reads <strong>Check</strong>, not Verified:
-        the approval is there but the page does not prove this year. Under an amber or red chip the drawer usually gives one short reason; when the Type chip is red, its line
-        explains the chips it turns red. Names are not in the drawer: open the page and the <strong>Checks</strong> panel shows the name
-        and IC No on the page beside the IC on file for the family member it was checked against, the status, and the year against the rule.</>,
+        the approval is there but the page does not prove this year. The drawer shows the chips only: open the page and the <strong>Checks</strong> panel gives the reason under each amber or red chip (when the Type
+        chip is red, its reason explains the chips it turns red) and shows the name
+        and IC No on the page beside the IC on file for the family member it was checked against, the status, and the year.</>,
     },
     {
       q: <>What do the chips on a results slip or higher result mean, and where did the subject count go?</>,

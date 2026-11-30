@@ -48,7 +48,6 @@ function BillBlock({ bill, chips }: { bill: BillChecks; chips: DocChipData[] }) 
   const { t } = useT()
   const dateState = chips.find((c) => c.key === 'date')?.state
   const none = t(`${P}checks.bill.none`)
-  const reasonableWord = bill.reasonable ? t(`${P}checks.bill.reasonableValue.${bill.reasonable}`) : none
   return (
     <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-bill-checks>
       <dl className="space-y-1.5">
@@ -63,13 +62,10 @@ function BillBlock({ bill, chips }: { bill: BillChecks; chips: DocChipData[] }) 
         <Row label={t(`${P}checks.bill.billDate`)}>
           <span className={dateState ? STATE_COLOURS[dateState].text : ''}>{bill.billMonth || none}</span>
         </Row>
-        <Row label={t(`${P}checks.bill.dateRule`)}>{t(`${P}checks.bill.dateRuleText`)}</Row>
       </dl>
       <dl className="space-y-1.5">
         <Row label={t(`${P}billValue.amount`)}>{bill.amount || none}</Row>
-        <Row label={t(`${P}billValue.period`)}>{bill.period || none}</Row>
-        <Row label={t(`${P}fact.reasonable`)}>{reasonableWord}</Row>
-        <Row label={t(`${P}fact.outstanding`)}>{bill.arrears || (bill.amount ? t(`${P}billValue.none`) : none)}</Row>
+        {bill.period !== bill.billMonth && <Row label={t(`${P}billValue.period`)}>{bill.period || none}</Row>}
       </dl>
       {bill.nameNote === 'unrelated' && (
         <p className="text-xs text-critical-600">{t(`${P}utilityNote.unrelated`, { name: bill.holder })}</p>
@@ -104,7 +100,6 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
           <Row label={t(`${P}checks.income.payPeriod`)}>
             <span className={dateState ? STATE_COLOURS[dateState].text : ''}>{income.period || none}</span>
           </Row>
-          <Row label={t(`${P}checks.bill.dateRule`)}>{t(`${P}checks.income.dateRuleText`, { n: String(income.limitMonths) })}</Row>
         </dl>
       )}
       {income.values.length > 0 && (
