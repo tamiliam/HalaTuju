@@ -30,6 +30,7 @@ import { DocChecks } from '../cards'
 type Chip = { key: string; status: string; state: string; student_action: string; kind: string; label: string; value?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[] }
 
+const RELATIONSHIP = ['birth_certificate', 'guardianship_letter']
 const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
 
 /** The doc as the card gets it: an academic one carries its served chips (Phase C), the rest do not. */
@@ -95,6 +96,12 @@ describe("student chip parity (today's student checklists vs the shared fixture)
 
   test.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const { container } = render(<>{checks(served(c))}</>)
+    // Chip S6: the birth certificate and the guardianship letter are drawn BOTH ways, from the fallback rules
+    // (no chips on the payload, above) and from the served chips (below); the two must agree with the server.
+    if (RELATIONSHIP.includes((c.doc as { doc_type: string }).doc_type)) {
+      const servedToo = render(<>{checks({ ...(c.doc as unknown as ApplicantDocument), chips: c.chips } as ApplicantDocument)}</>)
+      expect(drawn(servedToo.container)).toEqual(c.chips.filter((x) => x.kind !== 'plain'))
+    }
     // The approved look draws a plain copied value as the value only (no "from the document" tag), so the
     // plain chips are not drawn: every OTHER served chip is, in the same order, state and word.
     expect(drawn(container)).toEqual(c.chips.filter((x) => x.kind !== 'plain'))

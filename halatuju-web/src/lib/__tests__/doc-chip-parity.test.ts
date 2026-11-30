@@ -19,7 +19,8 @@
  */
 import { createElement } from 'react'
 import { render } from '@testing-library/react'
-import { documentPill } from '@/lib/cockpitDocFacts'
+import { documentPill, factStatus } from '@/lib/cockpitDocFacts'
+import { relationshipChips } from '@/lib/relationshipChips'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import type { ChipPillWord, DocChipData } from '@/lib/docChips'
 import en from '@/messages/en.json'
@@ -27,9 +28,10 @@ import { readApi } from '@/test/apiSource'
 // The drawer's FALLBACK drawing (today's functions, for a payload with no `chips`): deleted in Sprint 9.
 import { ChipLine, drawerChips, drawerPill } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
-type Chip = { key: string; status?: string; state: string; kind: string; value?: string }
+type Chip = { key: string; status?: string; state: string; kind: string; value?: string; reason?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[]; pill: string }
 const cases: Case[] = JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_chip_parity.json')).cases
+const RELATIONSHIP = ['birth_certificate', 'guardianship_letter']
 const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
 
 /** English for a key, or a throw: a served chip with no English words must fail here. */
@@ -65,6 +67,16 @@ describe('document chip parity (today\'s web vs the shared fixture)', () => {
       })))
       const served = { ...doc, chips: c.chips as DocChipData[], chip_pill: c.pill as ChipPillWord }
       expect(drawerPill(served)).toBe(c.pill)
+      return
+    }
+    if (RELATIONSHIP.includes(doc.doc_type)) {
+      // Chip S6: the fallback (`relationshipChips`) must reproduce the served chips, reasons included; the
+      // drawer's own fallback drawing carries no reason, so it is compared on key, status and state.
+      expect(relationshipChips(doc, factStatus).map(({ key, status, state, kind, reason }) => ({ key, status, state, kind, reason })))
+        .toEqual(c.chips)
+      expect(drawerChips(doc).map(({ key, status, state, kind }) => ({ key, status, state, kind })))
+        .toEqual(c.chips.map(({ reason: _r, ...rest }) => rest))
+      expect(documentPill(doc)).toBe(c.pill)
       return
     }
     const web: Chip[] = drawerChips(doc).map((c) => (c.kind === 'year'

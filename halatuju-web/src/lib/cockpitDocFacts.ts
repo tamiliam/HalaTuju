@@ -8,6 +8,7 @@
 
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
 import { offerFacts } from '@/lib/offerFacts'
+import { relationshipChips } from '@/lib/relationshipChips'
 import { incomeFacts, supportFacts } from '@/lib/incomeChecks'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
@@ -227,32 +228,11 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     // Name and IC No red. The rules live in `@/lib/incomeChecks`.
     return incomeFacts(doc, gf, cap, factStatus)
   }
-  if (dt === 'birth_certificate') {
-    const c = doc.bc_check
-    if (!c) return []
-    // ⚠ NOTHING READ IS NOT NOTHING WRONG (#23). Every row of an unreadable certificate buckets
-    // to `no_ref`, and three GREY chips read like an absent optional document — the same as one
-    // that checked out. One AMBER chip instead, so the officer sees a document to chase.
-    // Review F1: a wrong-type upload that also read nothing (a selfie) still carries its red chip.
-    if (c.unreadable) return gf ? [{ key: 'unreadable', status: 'partial' }, gf] : [{ key: 'unreadable', status: 'partial' }]
-    // TD-158: the same cap and Genuine chip every other scored type carries. A `not_birth_certificate`
-    // (red) discredits the reads, so no green tick; a merely SUSPECT one keeps them beside an amber chip.
-    const facts: DocumentFactLabel[] = [
-      { key: 'child', status: cap ? 'not' : factStatus(c.child_status) },
-      { key: 'mother', status: cap ? 'not' : factStatus(c.display_mother_status ?? c.mother_status) },   // TD-742
-      { key: 'father', status: cap ? 'not' : factStatus(c.father_status) },
-    ]
-    if (gf) facts.push(gf)
-    return facts
-  }
-  if (dt === 'guardianship_letter') {
-    const c = doc.guardianship_check
-    if (!c) return []
-    if (c.unreadable) return [{ key: 'unreadable', status: 'partial' }]
-    return [
-      { key: 'guardian', status: factStatus(c.guardian_status) },
-      { key: 'ward', status: factStatus(c.ward_status) },
-    ]
+  if (dt === 'birth_certificate' || dt === 'guardianship_letter') {
+    // Chip S6 (rules: `@/lib/relationshipChips`, twin of `doc_chips_relationship.py`): Type first (birth
+    // certificate only), then the name chips, each the field name only. Nothing read = every name chip
+    // amber; a wrong type caps Child, Mother and Father red (TD-158); no father named = Father grey.
+    return relationshipChips(doc, factStatus).map((c) => ({ key: c.key, status: c.status }))
   }
   if (dt === 'semester_result') {
     // Owner 2026-07-05: read a semester slip for exactly three things — Name + IC No (matched

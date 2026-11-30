@@ -1742,13 +1742,8 @@
         "father": "Bapa",
         "guardian": "Penjaga",
         "ward": "Anak dalam jagaan mereka (anda)",
-        "confirmed": "Disahkan",
-        "mismatch": "Tidak sepadan — semak semula",
-        "checkNumber": "Nama sepadan — semak nombor KP",
-        "checkNumberOneDigit": "Nama sepadan — nombor KP berbeza satu digit (mungkin salah baca imbasan)",
-        "reviewing": "Kami akan semak ini",
-        "checkName": "Ejaan berbeza — nombor KP yang sama",
-        "checkBoth": "Ejaan berbeza — nombor KP berbeza satu digit"
+        "type": "Jenis",
+        "action": { "fixEntry": "Semak nama dan nombor KP yang anda masukkan", "reupload": "Muat naik salinan penuh dokumen yang jelas" }
       },
       "strCheck": {
         "recipient": "Nama",
@@ -5420,7 +5415,14 @@
           "acadCgpaLabel": "Angka tidak jelas ditanda sebagai PNGK.",
           "acadBehaviourBad": "Penilaian kelakuan lemah.",
           "acadBehaviourConcern": "Penilaian kelakuan perlu dilihat.",
-          "acadBehaviourUnclassified": "Penilaian dibaca, tetapi tidak dikenali."
+          "acadBehaviourUnclassified": "Penilaian dibaca, tetapi tidak dikenali.",
+          "relMismatch": "Tidak sepadan.",
+          "relCheckNumber": "Nama sepadan. Semak No. IC.",
+          "relCheckNear": "Nama sepadan. No. IC berbeza satu digit.",
+          "relCheckName": "Ejaan berbeza. No. IC sama.",
+          "relCheckBoth": "Ejaan berbeza. No. IC berbeza satu digit.",
+          "relCheckOne": "Hanya nama atau No. IC dapat dibandingkan. Semak dengan mata.",
+          "relNotBc": "Bukan sijil kelahiran."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",

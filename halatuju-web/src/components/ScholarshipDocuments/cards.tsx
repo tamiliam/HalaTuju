@@ -19,6 +19,7 @@ import {
   IncomeProofChecklist,
   UtilityChecklist,
   GenuinenessNote,
+  genuinenessNoteKey,
   StrChecklist,
   BcChecklist,
   GuardianshipChecklist,
@@ -275,7 +276,11 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
           an academic document draws the served note */}
       {served || ((d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && d.utility_check)
         || ((d.doc_type === 'salary_slip' || d.doc_type === 'epf') && d.income_proof_check)
-        || (d.doc_type === 'str' && d.str_check) ? null : <GenuinenessNote doc={d} t={t} />}
+        || (d.doc_type === 'str' && d.str_check)
+        // chip S6: the birth certificate's Type chip carries the plain note; a special one (a sample copy) stays (server `_type_note`)
+        || (d.doc_type === 'birth_certificate' && d.bc_check
+          && genuinenessNoteKey(d.authenticity?.doc_seen, d.doc_type, d.authenticity?.status ?? '') === 'scholarship.docs.genuineness.note')
+        ? null : <GenuinenessNote doc={d} t={t} />}
     </>
   )
 }

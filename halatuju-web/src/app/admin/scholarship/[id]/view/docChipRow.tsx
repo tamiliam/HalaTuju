@@ -169,10 +169,25 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
   'behaviour.unclassified': `${R}acadBehaviourUnclassified`,
 }
 
+/** Officer reason words for the birth certificate and the guardianship letter (chip S6), keyed `<chip key>.<served
+ *  reason>`. The chip label names the field, so a word never repeats it. A name chip capped by a wrong-type
+ *  Type chip carries the cap word; nothing read = amber "could not be read" on every name chip. */
+const REL_KEYS = ['child', 'mother', 'father', 'guardian', 'ward']
+const REL_WORDS: [string, string][] = [['mismatch', 'relMismatch'], ['check', 'relCheckNumber'], ['check_near', 'relCheckNear'],
+  ['check_name', 'relCheckName'], ['check_both', 'relCheckBoth'], ['check_one', 'relCheckOne'],
+  ['partial', 'acadPartial'], ['close', 'acadPartial'], ['uncertain', 'acadUncertain'], ['pending', 'acadPending'],
+  ['unreadable', 'acadUnreadable'], ['not_birth_certificate', 'acadCapped']]
+export const REL_REASON_WORDS: Record<string, string> = {
+  ...Object.fromEntries(REL_KEYS.flatMap((k) => REL_WORDS.map(([w, v]) => [`${k}.${w}`, `${R}${v}`]))),
+  'type.not_birth_certificate': `${R}relNotBc`,
+  'type.suspect': `${R}acadSuspect`,
+}
+
 /** The reason words for one document: an income document's (or the STR's) words win over the shared
  *  ones (its Name, IC No and Date say something different from a bill's). Chip Sprints 3 and 4. */
 export function reasonWordsFor(docType: string | undefined): Record<string, string> {
   if (docType === 'str') return { ...REASON_WORDS, ...STR_REASON_WORDS }
+  if (docType === 'birth_certificate' || docType === 'guardianship_letter') return { ...REASON_WORDS, ...REL_REASON_WORDS }
   if (docType && ACADEMIC_DOC_TYPES.includes(docType)) return { ...REASON_WORDS, ...ACADEMIC_REASON_WORDS }
   return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
 }

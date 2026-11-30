@@ -112,6 +112,16 @@ export const basicsFourChecks: ManualChapter = {
         the chips only: open the page and the <strong> Checks</strong> panel gives the reason under each amber or red chip (when
         the Type chip is red, its reason explains the chips it turns red), and sets the name and IC No on the page beside the IC on file for
         the family member it was checked against, with the status word and the year read.
+        <br /><br /><strong>A birth certificate</strong> shows <strong>Type</strong> (only when the page may not be a
+        genuine birth certificate: amber when doubtful, red when it is another document), <strong>Child</strong>,{' '}
+        <strong>Mother</strong> and <strong>Father</strong>. Each is green for a match, amber when it needs your eye
+        (a spelling that differs, or an IC number one digit off), red for a mismatch and grey when there was nothing to
+        compare: <strong>Father</strong> is grey when the certificate names no father. A certificate we could not read
+        at all shows every name chip amber, with no single &ldquo;Could not read&rdquo; chip. A red Type turns Child,
+        Mother and Father red, because nothing on a wrong document counts. A <strong>guardianship letter</strong> shows{' '}
+        <strong>Guardian</strong> and <strong>Ward</strong> the same way, with no Type chip. The drawer shows no names:
+        open the document and the <strong>Checks</strong> panel sets each name on the document beside the name on the
+        application, and gives the reason under each amber or red chip.
         <br /><br /><strong>Results slips, higher results, semester results and school-leaving certificates</strong>{' '}
         carry the academic chips. A results slip shows <strong>Name</strong>, <strong>Subjects</strong>,{' '}
         <strong>Results</strong> and the exam year (such as <strong>SPM 2025</strong>); a higher result (STPM,

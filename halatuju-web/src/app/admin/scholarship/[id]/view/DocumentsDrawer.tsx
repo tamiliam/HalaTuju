@@ -98,10 +98,11 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
             // The academic block (chip S5) is built inside the viewer's lazy chunk (no chunk of its own: a new
             // chunk grows every route's runtime): a results slip, higher results, semester result or school-leaving certificate.
             const academic = ACADEMIC_DOC_TYPES.includes(d.doc_type) ? { doc: d, app } : undefined
+            const relationship = d.doc_type === 'birth_certificate' || d.doc_type === 'guardianship_letter' ? { doc: d, app } : undefined
             setViewerDoc({
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
-              checks: { chips, loadIncome, academic, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
+              checks: { chips, loadIncome, academic, relationship, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
                 bill: billChecksFor(d, app), notes: warningsOf(d), words: reasonWordsFor(d.doc_type) },
             })
           }

@@ -4,13 +4,14 @@
  *  A water or electricity bill also shows what the bill says beside what the application says (chip Sprint 2):
  *  the only place a name or an address appears. An income or STR document's block is built on demand;
  *  an academic document's block is built in this (lazy) chunk. */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useT } from '@/lib/i18n'
 import { formatReadTime, STATE_COLOURS, type ChipPillWord, type DocChipData } from '@/lib/docChips'
 import type { BillChecks } from '@/lib/billChecks'
 import type { IncomeChecks } from '@/lib/incomePanel'
 import type { AcademicSource } from '@/lib/academicChecks'
-import { AcademicSection } from '@/components/AcademicChecksBlock'
+import { AcademicBlock, AcademicSection } from '@/components/AcademicChecksBlock'
+import { relationshipChecksFor } from '@/lib/relationshipChecks'
 import { DocChip, DocPill } from '@/components/DocChip'
 import { REASON_WORDS, chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
 
@@ -29,6 +30,8 @@ export interface DocChecks {
   /** A results slip, higher results, semester result or school-leaving certificate (chip Sprint 5): the
    *  document read beside the application, built here in the viewer's lazy chunk (`lib/academicChecks.ts`). */
   academic?: AcademicSource
+  /** A birth certificate or guardianship letter (chip S6): the names read beside the application's, built here (`lib/relationshipChecks.ts`). */
+  relationship?: AcademicSource
   /** The AI's free-text warnings for this document (any type), one per line (TD-817): read only here, never in the drawer row. */
   notes?: string[]
   /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
@@ -154,6 +157,11 @@ function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | unde
   )
 }
 
+function RelationshipSection({ source, chips }: { source: AcademicSource; chips: DocChipData[] }) {
+  const rel = useMemo(() => relationshipChecksFor(source.doc, source.app, chips), [source, chips])
+  return rel ? <AcademicBlock academic={rel} chips={chips} /> : null
+}
+
 export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
@@ -191,6 +199,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       {checks.income && <IncomeBlock income={checks.income} chips={checks.chips} />}
       {!checks.income && checks.loadIncome && <IncomeLoader load={checks.loadIncome} chips={checks.chips} />}
       {checks.academic && <AcademicSection source={checks.academic} chips={checks.chips} />}
+      {checks.relationship && <RelationshipSection source={checks.relationship} chips={checks.chips} />}
       {checks.notes && checks.notes.length > 0 && (
         <div className="mt-4 border-t border-ground-100 pt-3" data-ai-notes>
           <h4 className="text-[11px] font-semibold uppercase tracking-widest text-ground-400">{t(`${p}checks.aiNotes`)}</h4>

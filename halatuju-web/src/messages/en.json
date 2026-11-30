@@ -1742,13 +1742,8 @@
         "father": "Father",
         "guardian": "Guardian",
         "ward": "Child in their care (you)",
-        "confirmed": "Confirmed",
-        "mismatch": "Doesn't match — re-check",
-        "checkNumber": "Name matches — check the IC number",
-        "checkNumberOneDigit": "Name matches — IC number differs by one digit (likely a scan misread)",
-        "reviewing": "We'll review this",
-        "checkName": "Spelt differently — same IC number",
-        "checkBoth": "Spelt differently — IC number differs by one digit"
+        "type": "Type",
+        "action": { "fixEntry": "Check the name and IC number you entered", "reupload": "Upload a clear copy of the whole document" }
       },
       "strCheck": {
         "recipient": "Name",
@@ -5420,7 +5415,14 @@
           "acadCgpaLabel": "Figure not clearly marked as the CGPA.",
           "acadBehaviourBad": "Poor behaviour rating.",
           "acadBehaviourConcern": "Behaviour rating needs a look.",
-          "acadBehaviourUnclassified": "Rating read, but not one we know."
+          "acadBehaviourUnclassified": "Rating read, but not one we know.",
+          "relMismatch": "Does not match.",
+          "relCheckNumber": "Name matches. Check the IC No.",
+          "relCheckNear": "Name matches. IC No is one digit off.",
+          "relCheckName": "Spelt differently. Same IC No.",
+          "relCheckBoth": "Spelt differently. IC No is one digit off.",
+          "relCheckOne": "Only the name or the IC No could be compared. Check it by eye.",
+          "relNotBc": "Not a birth certificate."
         },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",

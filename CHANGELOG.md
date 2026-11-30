@@ -19,6 +19,17 @@ All notable changes to this project will be documented in this file.
 - **Review round 3 should-fixes (3.8 path only; supporting_doc stays 1.2.0, digest re-seeded):** bank exclusion on the STR 3.8 rule (a document issued by a bank - a bank statement, a bank app's payment or transfer screenshot, or a bank receipt - is not STR proof: wrong_type; owner rule 22 Jul 2026), and a MySTR page or Kementerian Kewangan STR letter that mentions a bank account is still STR; 'the wrong form' example removed from the 3.8 type question (a SALINAN is a copy of the application form and is STR), now "a letter about a different matter". The default path keeps "the wrong form" byte for byte. Review r4 nits: the wording above, the 1.2.0 version-history comment, and the year on the owner rule.
 - **Next:** the owner's paid 3.8 eval re-run (`--codes`) to confirm the suspect classes clear; not run here (no paid calls).
 
+### feat: chip S6 Relationship - web chips, reason words, Checks panel (branch chip-std-s5b-s6rel: chip-std-s6rel, not pushed)
+
+Part 2 of 2 (part 1 = the server rules, b1bdfae58). Display only: no engine, ladder, verdict, band, award, MODEL_VERSION, digest or API change. Migration: none. Services: api, web.
+- **Chips (both screens):** the birth certificate shows Type (only when not genuine), Child, Mother, Father; the guardianship letter shows Guardian, Ward (no Type chip). Chip text is the field name only. Web fallback `lib/relationshipChips.ts` mirrors the server rule (parity fixture, both screens).
+- **Visible changes:** the single "Could not read" chip is gone (every name chip is amber); Father now shows for students too (grey when the certificate names no father); a wrong type is a red Type chip with Child, Mother and Father red; a suspect type is an amber Type chip. The student screen draws an action line under every amber or red chip (check what you entered, we will check this, upload a clear copy). The plain genuineness note under a read birth certificate gives way to the Type chip (a sample-copy note stays).
+- **Officer reasons:** new `reason.relMismatch`, `relCheckNumber`, `relCheckNear`, `relCheckName`, `relCheckBoth`, `relCheckOne`, `relNotBc`; unreadable, capped, suspect and near-match reuse the academic words.
+- **Checks panel:** a new block for these two documents (`lib/relationshipChecks.ts`), names on the document beside the application. Names never appear in the drawer row (test).
+- **Words:** student `relCheck.type`, `relCheck.action.*` (en / ms / ta); removed the unused `relCheck.confirmed`, `mismatch`, `checkNumber`, `checkNumberOneDigit`, `reviewing`, `checkName`, `checkBoth`.
+- **Guide and FAQ:** `basics-four-checks`, `faq-reviewer`, `document-chip-standard.md`.
+- **Known costs:** a wrong type that also read nothing is all red; students no longer see the mother's IC number-specific wording (they see the chip and one action line).
+
 ### fix: chip TD-817 - AI notes and school-leaving notes leave the drawer (branch chip-td817, not pushed)
 
 Owner rule: names, IC numbers and schools show only in the opened document's Checks panel; the drawer row shows chips only. Web display only: no engine, ladder, verdict, band, award, MODEL_VERSION, digest or API change. Migration: none. Services: web.

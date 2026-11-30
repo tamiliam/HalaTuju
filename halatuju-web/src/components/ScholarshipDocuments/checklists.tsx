@@ -16,6 +16,7 @@ import { DocChip } from '@/components/DocChip'
 import { kindToState, servedChip, type ChipState, type DocChipData } from '@/lib/docChips'
 import { factStatus, strFact } from '@/lib/cockpitDocFacts'
 import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
+import { relationshipChips } from '@/lib/relationshipChips'
 
 // ── Vision OCR chip (S13 — soft signal under the IC upload) ──────────────
 
@@ -368,66 +369,38 @@ export function StrChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: stri
 // ── Relationship-proof checklists (Check-1 Income): birth cert + guardianship ──
 
 
-function relPill(status: string, t: (k: string) => string): ReactNode {
-  const kind: ICCheckKind =
-    status === 'match' ? 'match'
-      : status === 'mismatch' ? 'mismatch'
-        : status === 'check' || status === 'check_near' || status === 'check_name' || status === 'check_both' ? 'partial'
-          : 'none'
-  const label =
-    status === 'match' ? t('scholarship.docs.relCheck.confirmed')
-      : status === 'mismatch' ? t('scholarship.docs.relCheck.mismatch')
-        : status === 'check_near' ? t('scholarship.docs.relCheck.checkNumberOneDigit')
-          : status === 'check' ? t('scholarship.docs.relCheck.checkNumber')
-            // #19: spelt differently, same IC number. The student must NOT be told to correct a
-            // certificate — the document is right and the spelling difference is real.
-            : status === 'check_name' ? t('scholarship.docs.relCheck.checkName')
-              : status === 'check_both' ? t('scholarship.docs.relCheck.checkBoth')   // #78: both read, both slightly off
-                : status === 'not_read' ? t('scholarship.docs.incomeProofCheck.notRead')   // TD-742: grey
-                  : t('scholarship.docs.relCheck.reviewing')
-  return <DocChip spoken={false} state={kindToState(kind)}>{label}</DocChip>
+const R = 'scholarship.docs.relCheck.'
+
+/** The i18n key for a student action line on a relationship chip. */
+function relActionKey(c: DocChipData): string {
+  const a = c.student_action
+  return a === 'fix_entry' ? R + 'action.fixEntry' : a === 'we_check' ? I + 'weCheck' : R + 'action.reupload'
 }
 
-function relRow(label: string, value: string, right: ReactNode): ReactNode {
-  return (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
+function relBox(rows: ReactNode[]): ReactNode {
+  return <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">{rows}</div>
 }
 
-/** Birth-certificate checklist — links the student to their mother (the income earner):
- *  Child (vs you) · Mother (vs Mother's IC) · Father (vs your IC's family name). */
+/** Birth-certificate checklist (chip S6): Type (only when the page is not genuine), Child, Mother, Father,
+ *  the field name only, each amber / red chip with the line saying what the student does next. Child is
+ *  checked against you, Mother against her IC, Father against your IC's family name (grey when none is named). */
 export function BcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.bc_check
   if (!chk) return null
-  return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {relRow(t('scholarship.docs.relCheck.child'), chk.child_name, relPill(chk.child_status, t))}
-      {relRow(t('scholarship.docs.relCheck.mother'),
-              [chk.mother_name, chk.mother_nric].filter(Boolean).join(' · '),
-              relPill(chk.display_mother_status ?? chk.mother_status, t))}
-      {chk.father_name ? relRow(t('scholarship.docs.relCheck.father'), chk.father_name, relPill(chk.father_status, t)) : null}
-    </div>
-  )
+  const value: Record<string, string | undefined> = {
+    child: chk.child_name, mother: [chk.mother_name, chk.mother_nric].filter(Boolean).join(' · '), father: chk.father_name,
+  }
+  return relBox(chipRows(relationshipChips(doc, factStatus, R), t, value, relActionKey, R))
 }
 
-/** Guardianship-letter checklist — ties the guardian to the student (the ward):
- *  Guardian (vs Guardian's IC) · Ward (vs you). */
+/** Guardianship-letter checklist (chip S6): Guardian (vs the guardian's IC) and Ward (vs you); no Type chip. */
 export function GuardianshipChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.guardianship_check
   if (!chk) return null
-  return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {relRow(t('scholarship.docs.relCheck.guardian'),
-              [chk.guardian_name, chk.guardian_nric].filter(Boolean).join(' · '), relPill(chk.guardian_status, t))}
-      {relRow(t('scholarship.docs.relCheck.ward'), chk.ward_name, relPill(chk.ward_status, t))}
-    </div>
-  )
+  const value: Record<string, string | undefined> = {
+    guardian: [chk.guardian_name, chk.guardian_nric].filter(Boolean).join(' · '), ward: chk.ward_name,
+  }
+  return relBox(chipRows(relationshipChips(doc, factStatus, R), t, value, relActionKey, R))
 }
 
 // ── The four academic documents (chip Sprint 5): the SERVED chips only ──────

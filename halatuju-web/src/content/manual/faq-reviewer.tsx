@@ -322,6 +322,15 @@ export const REVIEWER_FAQ: QA[] = [
         icon with a count shows instead, and you open the document to read them under <strong>AI notes</strong>.</>,
     },
     {
+      q: <>A birth certificate shows <strong>Father</strong> grey, or every name amber, or a red <strong>Type</strong>. What does each mean?</>,
+      a: <><strong>Father grey</strong>: the certificate names no father, so there was nothing to compare; it is not
+        a fault. <strong>Every name amber</strong>: nothing could be read off the page (the old single &ldquo;Could not
+        read&rdquo; chip is gone), so ask for a clearer copy. <strong>A red Type</strong>: the page is not a birth
+        certificate, so Child, Mother and Father are red too; nothing read off a wrong document counts. A guardianship
+        letter has no Type chip. The names are not in the drawer: open the document and the <strong>Checks</strong> panel
+        shows each name on the document beside the name on the application, with the reason under each amber or red chip.</>,
+    },
+    {
       q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,
       a: <><strong>Not read</strong> (grey) means we could not read one side of that check: either this document
         gave us nothing usable for that row, or the parent&rsquo;s IC it is checked against did not &mdash; a blank,
