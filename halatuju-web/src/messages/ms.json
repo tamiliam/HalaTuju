@@ -5473,6 +5473,7 @@
           "readAt": "Dibaca {datetime}",
           "uploadedAt": "Dimuat naik {datetime}",
           "empty": "Belum ada semakan pada dokumen ini",
+          "aiNotes": "Nota AI",
           "bill": {
             "none": "Tidak dipaparkan",
             "holder": "Nama pada bil",

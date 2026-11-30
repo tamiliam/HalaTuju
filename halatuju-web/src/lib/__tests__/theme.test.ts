@@ -1098,7 +1098,7 @@ describe('the F5 semantic corrections the codemod could not make', () => {
     // Chip Sprint 2: the unrelated-name note moved from the drawer to the opened Checks panel, same tone.
     const src = cockpit() + ' ' + read('src/components/DocChecksPanel.tsx')
     expect(src).toMatch(/text-critical-600[^]{0,400}utilityNote\.unrelated/)
-    expect(src).toMatch(/text-caution-700[^]{0,120}vision_fields\.warnings/)
+    expect(src).toMatch(/data-ai-notes[^]{0,400}text-caution-700/)   // TD-817: the warnings moved to the Checks panel
   })
 
   it('treats "how was this value produced" as a CATEGORY, and the AI briefing as INFO', () => {

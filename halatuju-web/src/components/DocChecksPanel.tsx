@@ -29,6 +29,8 @@ export interface DocChecks {
   /** A results slip, higher results, semester result or school-leaving certificate (chip Sprint 5): the
    *  document read beside the application, built here in the viewer's lazy chunk (`lib/academicChecks.ts`). */
   academic?: AcademicSource
+  /** The AI's free-text warnings for this document (any type), one per line (TD-817): read only here, never in the drawer row. */
+  notes?: string[]
   /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
   words?: Record<string, string>
 }
@@ -189,6 +191,14 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       {checks.income && <IncomeBlock income={checks.income} chips={checks.chips} />}
       {!checks.income && checks.loadIncome && <IncomeLoader load={checks.loadIncome} chips={checks.chips} />}
       {checks.academic && <AcademicSection source={checks.academic} chips={checks.chips} />}
+      {checks.notes && checks.notes.length > 0 && (
+        <div className="mt-4 border-t border-ground-100 pt-3" data-ai-notes>
+          <h4 className="text-[11px] font-semibold uppercase tracking-widest text-ground-400">{t(`${p}checks.aiNotes`)}</h4>
+          <ul className="mt-1.5 space-y-1">
+            {checks.notes.map((n, i) => <li key={i} className="text-xs text-caution-700 break-words">{n}</li>)}
+          </ul>
+        </div>
+      )}
     </aside>
   )
 }

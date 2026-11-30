@@ -129,7 +129,10 @@ export const basicsFourChecks: ManualChapter = {
         and <strong>Behaviour</strong>: good is green, a concern is amber, bad is red, and a rating the system
         could not place is amber. The drawer shows no names: open the document and the{' '}
         <strong>Checks</strong> panel sets the name, IC No and school on the document beside the application,
-        and lists the subjects not entered, the subjects not on the document and the grades that differ.</>
+        and lists the subjects not entered, the subjects not on the document and the grades that differ.
+        The school-leaving notes (activities) are read there too. The AI&rsquo;s notes on any document are not
+        written on the drawer row: a small grey note icon with a count shows instead. Open the document to read
+        them under <strong>AI notes</strong> in the Checks panel.</>
       ),
       img: '/reviewer-guide/step4-documents.png',
       alt: 'A student document opened for viewing',

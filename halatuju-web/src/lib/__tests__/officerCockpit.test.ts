@@ -399,9 +399,9 @@ describe('documentFacts', () => {
       { key: 'ic_no', status: 'not' },           // NRIC mismatch → red
       { key: 'behaviour', status: 'verified' },  // good conduct → green
     ])
-    // clean case: the school + conduct VALUES are hidden (redundant with the green chips); only notes.
-    expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['notes'])
-    expect(schoolLeavingValues(d).find((v) => v.labelKey === 'notes')!.value).toContain('Pengawas')
+    // clean case: the school + conduct VALUES are hidden (redundant with the green chips); the notes
+    // (activities) are no longer a drawer value at all (TD-817: they show in the Checks panel only).
+    expect(schoolLeavingValues(d)).toEqual([])
   })
 
   it('school-leaving cert discrepancies → red chips + the value surfaces for the officer', () => {
@@ -411,7 +411,7 @@ describe('documentFacts', () => {
       activities: '' } })
     expect(documentFacts(d).find((f) => f.key === 'school')!.status).toBe('not')     // mismatch → red
     expect(documentFacts(d).find((f) => f.key === 'behaviour')!.status).toBe('not')  // poor conduct → red
-    // poor conduct → its value surfaces (no leadership notes on this one); the mismatched school
+    // poor conduct → its value surfaces (the notes never show in the drawer, TD-817); the mismatched school
     // shows only in the opened document's Checks panel (chip S5 Phase D: no school in the drawer)
     expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['behaviour'])
   })

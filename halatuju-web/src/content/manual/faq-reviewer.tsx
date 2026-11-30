@@ -317,7 +317,9 @@ export const REVIEWER_FAQ: QA[] = [
         <strong> IC No</strong> are checked. A school-leaving certificate shows <strong>School</strong>,
         <strong> Name</strong>, <strong>IC No</strong> and <strong>Behaviour</strong>: good is green, a concern is
         amber, bad is red, and a rating the system could not place is amber. Names, IC numbers and schools are not
-        in the drawer: the <strong>Checks</strong> panel shows them beside the application.</>,
+        in the drawer: the <strong>Checks</strong> panel shows them beside the application. The
+        school-leaving notes are read there too. AI notes are not shown on the drawer row either: a small grey note
+        icon with a count shows instead, and you open the document to read them under <strong>AI notes</strong>.</>,
     },
     {
       q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,

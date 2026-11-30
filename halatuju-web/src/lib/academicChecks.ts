@@ -154,6 +154,9 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
     pair('ic_no', doc(nric(c.nric)), nric(app.nric), 'ic_no')
     const rating = doc(str(c.kelakuan))
     if (rating) add([{ labelKey: 'fact.behaviour', value: rating, chipKey: 'behaviour' }])
+    // TD-817: the co-curricular / leadership notes read only here, never in the drawer row (free text can hold a name or school).
+    const notes = str(c.activities)
+    if (notes) add([{ labelKey: 'certValue.notes', value: notes }])
   }
   return { docType: d.doc_type, groups }
 }

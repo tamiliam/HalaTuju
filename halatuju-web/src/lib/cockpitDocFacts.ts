@@ -446,8 +446,9 @@ export function utilityBillValues(doc: AdminApplicantDocument): UtilityValue[] {
 
 /**
  * The school-leaving certificate's VALUES to show inline under its chips (owner 2026-07-15):
- * the conduct rating (kelakuan) and the co-curricular / leadership notes (activities). labelKey maps
- * to admin.scholarship.docsDrawer.certValue.*. Empty ones are omitted. The school name left the drawer
+ * the conduct rating (kelakuan) only. The co-curricular / leadership notes (activities) moved to the
+ * opened Checks panel (TD-817: free text can hold a school or a name). labelKey maps
+ * to admin.scholarship.docsDrawer.certValue.*. An empty one is omitted. The school name left the drawer
  * at chip S5 Phase D: the opened document's Checks panel shows it beside the application's school
  * (the drawer row shows no names, IC numbers or schools).
  */
@@ -456,12 +457,10 @@ export function schoolLeavingValues(doc: AdminApplicantDocument): UtilityValue[]
   if (!c) return []
   const out: UtilityValue[] = []
   // Owner 2026-07-15: the conduct VALUE is redundant with its (green) chip in the clean case — show it
-  // ONLY when it is worth the officer's eye: a middling/poor conduct. The leadership notes always show
-  // (they're not on any chip).
+  // ONLY when it is worth the officer's eye: a middling/poor conduct.
   if ((c.kelakuan || '').trim() && (c.kelakuan_status === 'concern' || c.kelakuan_status === 'bad')) {
     out.push({ labelKey: 'behaviour', value: c.kelakuan.trim() })
   }
-  if ((c.activities || '').trim()) out.push({ labelKey: 'notes', value: c.activities.trim() })
   return out
 }
 

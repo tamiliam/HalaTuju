@@ -27,6 +27,10 @@ import { missingHigherKind, type T } from './shared'
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, readTimeShows, drawerChips, drawerPill, reasonWordsFor } from './docChipRow'
 
+/** The AI's free-text warnings for a document (any type), blanks dropped. Counted on the row, read in the Checks panel (TD-817). */
+const warningsOf = (d: AdminApplicantDocument): string[] =>
+  (Array.isArray(d.vision_fields?.warnings) ? d.vision_fields!.warnings! : []).filter((w) => typeof w === 'string' && w.trim())
+
 export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
   t: T
@@ -97,7 +101,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
               checks: { chips, loadIncome, academic, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
-                bill: billChecksFor(d, app), words: reasonWordsFor(d.doc_type) },
+                bill: billChecksFor(d, app), notes: warningsOf(d), words: reasonWordsFor(d.doc_type) },
             })
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'
@@ -135,7 +139,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       </span>
                     )}
                     <DocPill pill={p} className={PHONE_PILL_SM}>{t(`admin.scholarship.docsDrawer.pill.${p}`)}</DocPill>
-                    <NotesIcon count={undefined} t={t} />
+                    <NotesIcon count={warningsOf(d).length} t={t} />
                     {/* Capture confidence: read deterministically (fixed labels) or by AI? Shown on
                         every read doc — field-extracted docs AND the identity ICs (read via the MyKad
                         OCR path). The stored `capture` tag wins; when absent (older extractions) the
@@ -190,8 +194,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       {t(`admin.scholarship.docsDrawer.notUsable.reason.${unusable}`)}
                     </p>
                   )}
-                  {/* School-leaving cert values (owner 2026-07-15): a middling or poor conduct rating and
-                      the co-curricular / leadership notes, under the chips. The school name moved to the
+                  {/* School-leaving cert values (owner 2026-07-15): a middling or poor conduct rating
+                      under the chips (the notes moved to the Checks panel, TD-817). The school name moved to the
                       opened Checks panel at chip S5 Phase D. */}
                   {(() => {
                     const vals = schoolLeavingValues(d)
@@ -210,9 +214,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                   {/* Chip Sprint 2: a bill's holder name, the unrelated-name note, the water/electricity-only note
                       and its amount values moved to the opened Checks panel (`DocChecksPanel`); the drawer shows no
                       name or address. */}
-                  {d.vision_fields?.warnings && d.vision_fields.warnings.length > 0 && !d.academic_check?.higher_kind && (
-                    <p className="text-xs md:text-[11px] text-caution-700 mt-0.5">{d.vision_fields.warnings.join('; ')}</p>
-                  )}
+                  {/* TD-817: the AI's free-text warnings and the school-leaving notes show only in the opened
+                      document's Checks panel (a grey note icon with a count marks them here). */}
                 </div>
                 {canWrite && (
                   <div className="shrink-0 flex flex-col items-end gap-0.5 mt-0.5">
