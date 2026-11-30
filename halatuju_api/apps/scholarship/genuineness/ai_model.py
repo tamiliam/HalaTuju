@@ -22,6 +22,12 @@ Gemini through `ask` here, behind ONE setting:
     warning; a refused Django setting falls back to the env var, then to the 2.5 cascade — never an
     unvetted model on a document verdict.
 
+`ask` only picks the model; it sends the prompt and schema it is given. The OCR-16 fix wording (the
+IC and supporting-document prompts, with `defect_code`) is chosen by those two CALLERS, and only on
+the 3.8 path (`resolved_model` + `on_38`, the same resolution `ask` makes). With the setting unset
+they send the f14b3835a prompt and schema byte for byte (pinned by
+`test_genuineness_suspect_definition.TestTheDefaultPathIsByteForByte`).
+
 The paid eval (`manage.py eval_genuineness_38`) forces the 3.8 path per call with `model=`.
 """
 import logging
@@ -43,8 +49,9 @@ MALFORMED = 'MALFORMED_GENUINENESS_ANSWER'
 SOFT_KEYS = ('reason', 'defect_code')
 
 #: OCR-16 fix: the closed, PII-free list of WHY a document read as not genuine, asked of the IC and the
-#: supporting-document reads beside the free-text `reason`. It never moves a verdict; it is stored and
-#: counted (`eval_genuineness_38 --codes`) so a run can say which kind of sign drove each change.
+#: supporting-document reads beside the free-text `reason` ON THE 3.8 PATH ONLY (the default 2.5 path asks
+#: none). It never moves a verdict; it is stored and counted (`eval_genuineness_38 --codes`) so a run can say
+#: which kind of sign drove each change. It is never served on a page (`serializers/documents.py`).
 DEFECT_CODES = ('none', 'edited_values', 'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer',
                 'wrong_document', 'unreadable', 'other')
 #: What is stored when the model gave no code, or one outside `DEFECT_CODES` (never asked of the model).
@@ -52,8 +59,9 @@ DEFECT_UNSPECIFIED = 'unspecified'
 DEFECT_CODE_SCHEMA = {'type': 'string', 'enum': list(DEFECT_CODES)}
 DEFECT_CODE_PROMPT = (
     "defect_code — exactly one of: 'none' (genuine), 'wrong_document' (a different document), 'edited_values', "
-    "'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer', 'unreadable' (too unclear to "
-    "judge), 'other' (a concrete sign none of these names).")
+    "'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer', 'unreadable' (too unclear, "
+    "blurred or low-resolution to judge; the verdict is then 'suspect'), 'other' (a concrete sign none of "
+    "these names).")
 
 
 def defect_code(answer) -> str:
@@ -80,6 +88,21 @@ def chosen_model() -> str:
             return model
         logger.warning('%s (%s) refused: only a 3.8 Flash name may read genuineness', SETTING, where)
     return ''
+
+
+def resolved_model(model=None):
+    """The model `ask` uses for this `model` argument: None reads the setting (`chosen_model`), a text
+    name is stripped and lower-cased ('' = the 2.5 cascade); any other value is passed on (`ask` refuses it)."""
+    if model is None:
+        return chosen_model()
+    return model.strip().lower() if isinstance(model, str) else model
+
+
+def on_38(model) -> bool:
+    """True when a RESOLVED model (`resolved_model`) is a 3.8 Flash name: the only path whose callers send
+    the OCR-16 fix wording. False for '' (the default 2.5 cascade) and for anything `ask` refuses."""
+    from ..vision.slip_read import is_slip_model
+    return isinstance(model, str) and bool(model) and bool(is_slip_model(model))
 
 
 def genuineness_models() -> list:
@@ -132,11 +155,8 @@ def ask(prompt, schema, *, image, mime_type, model=None, verdicts=None) -> dict:
     from apps.scholarship import vision   # lazy: the callers' patch seam stays vision._call_gemini_json
     from ..profile_engine import FLASH_25_CASCADE
     from ..vision.slip_read import is_slip_model
-    if model is None:
-        model = chosen_model()
-    elif isinstance(model, str):                            # a forced name, sent as the setting is
-        model = model.strip().lower()
-    if not model:                                           # today's call, byte for byte
+    model = resolved_model(model)                           # a forced name is sent as the setting is
+    if not model:                                          # today's call, byte for byte
         return vision._call_gemini_json(prompt, schema, image=image, mime_type=mime_type,
                                         models=FLASH_25_CASCADE)
     if not is_slip_model(model):                            # a forced model must be 3.8 Flash too

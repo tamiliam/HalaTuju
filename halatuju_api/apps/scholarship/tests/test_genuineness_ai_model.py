@@ -45,8 +45,7 @@ class TestTheSettingDefaultKeepsToday(SimpleTestCase):
                 self.assertTrue(ok(call()))
                 self.assertEqual(m.call_count, 1)
                 self.assertEqual(m.call_args.kwargs['models'], FLASH_25_CASCADE)
-                # the verdict as today (no enum); the OCR-16-fix defect_code is a closed list on every path
-                self.assertNotIn('enum', m.call_args.args[1]['properties'].get('verdict', {}))
+                self.assertNotIn('enum', json.dumps(m.call_args.args[1]))   # the schema as today
 
     def test_unset_does_not_retry_a_malformed_answer(self):
         for name, call, good, _ok, _fail in SITES:

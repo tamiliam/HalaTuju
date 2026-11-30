@@ -8,6 +8,9 @@ from ..models import ApplicantDocument, ResolutionItem
 
 logger = logging.getLogger(__name__)
 _READ_AT = serializers.DateTimeField()   # one instance, unbound: only its to_representation is used
+#: Keys of the stored genuineness read (``vision_fields['authenticity']``) never served to any audience.
+#: OCR-16 fix: the 3.8 path's closed ``defect_code`` names the sign that read as a fake; it is for the eval only.
+AUTHENTICITY_HIDDEN = frozenset({'defect_code'})
 # Chip standard S1 (N6): a chip fallback is LOUD. Each failure bumps this counter; the FIRST failure of
 # each exception type in a process logs one error (document id + exception type name only).
 CHIP_FALLBACKS = {'count': 0}
@@ -154,7 +157,9 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         read is never edited (`income_engine.declaration_name.shown_warnings`). The read's topic codes
         (``warning_topics``) are dropped from the served copy for every audience: display rules read them, no page.
         So is a parent card's free-check outcome (``parent_ic_rules``, OCR-15): its failed-check code
-        (``name_mismatch``, ...) would tell an applicant how to retype the roster.
+        (``name_mismatch``, ...) would tell an applicant how to retype the roster. And the genuineness read's
+        ``authenticity.defect_code`` (OCR-16 fix, `AUTHENTICITY_HIDDEN`): a closed code that says which sign
+        read as a fake (``edited_values``, ...) would coach a forger; it is for the eval count only.
 
         Chip standard (display only): this audience's chips + pill (``chip_audience``), worked out from
         THIS payload (no query of its own), and ``read_at`` = the later of the two read stamps (null if neither).
@@ -166,6 +171,9 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             from ..vision.ic import PARENT_IC_RULES    # OCR-15: a failed-check code would coach a retype
             hidden = {_TOPICS, PARENT_IC_RULES}
             served = {k: v for k, v in vf.items() if k not in hidden} if hidden & vf.keys() else vf
+            auth = served.get('authenticity')
+            if isinstance(auth, dict) and AUTHENTICITY_HIDDEN & auth.keys():    # OCR-16 fix: never served
+                served = {**served, 'authenticity': {k: v for k, v in auth.items() if k not in AUTHENTICITY_HIDDEN}}
             if isinstance(served.get('warnings'), list) and served['warnings']:
                 from ..income_engine.declaration_name import shown_warnings
                 kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics

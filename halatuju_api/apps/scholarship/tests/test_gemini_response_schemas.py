@@ -30,6 +30,9 @@ def _all_schemas():
         'genuineness.results_doc._VISUAL_SCHEMA': results_doc._VISUAL_SCHEMA,
         'genuineness.sample_stamp._SCHEMA': sample_stamp._SCHEMA,
         'genuineness.supporting_doc._DOC_GENUINENESS_SCHEMA': supporting_doc._DOC_GENUINENESS_SCHEMA,
+        # OCR-16 fix: the 3.8-path pairs (the defect_code enum) the IC and supporting callers choose
+        'genuineness.ic._IC_GENUINENESS_SCHEMA_38': ic._IC_GENUINENESS_SCHEMA_38,
+        'genuineness.supporting_doc._DOC_GENUINENESS_SCHEMA_38': supporting_doc._DOC_GENUINENESS_SCHEMA_38,
         'income_declaration._APPROVAL_SCHEMA': income_declaration._APPROVAL_SCHEMA,
         'help_engine._RELEVANCE_SCHEMA': help_engine._RELEVANCE_SCHEMA,
         'gap_engine.GAP_SCHEMA': gap_engine.GAP_SCHEMA,
@@ -83,10 +86,10 @@ _CALL_SITES = {
     'scholarship/income_declaration.py': {'_APPROVAL_SCHEMA'},
     'scholarship/spend_category.py': {'_AI_SCHEMA'},
     'scholarship/offer_reader.py': {'schema'},
-    'scholarship/genuineness/ic.py': {'_IC_GENUINENESS_SCHEMA'},
+    'scholarship/genuineness/ic.py': {'schema'},              # OCR-16 fix: `prompt_and_schema` picks the pair
     'scholarship/genuineness/results_doc.py': {'_VISUAL_SCHEMA'},
     'scholarship/genuineness/sample_stamp.py': {'_SCHEMA'},
-    'scholarship/genuineness/supporting_doc.py': {'_DOC_GENUINENESS_SCHEMA'},
+    'scholarship/genuineness/supporting_doc.py': {'schema'},  # (both pairs are in `_all_schemas`)
     'scholarship/vision/gemini_read.py': {'_IC_GEMINI_SCHEMA', 'schema'},
 }
 

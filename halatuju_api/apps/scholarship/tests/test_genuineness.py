@@ -233,7 +233,6 @@ class TestModelVersionStamp(_Base):
                                  'is_expected_type': False, 'doc_seen': 'MyKad', 'reason': 'r'}):
             r = vision.doc_genuineness(b'img', 'image/png', 'str')
         self.assertEqual(r, {'status': 'not_str', 'doc_seen': 'MyKad', 'reason': 'r',
-                             'defect_code': 'unspecified',      # the 2.5 answer here gives no code
                              'model_version': supporting_doc.MODEL_VERSION})
 
     def test_no_signal_stays_empty_and_unversioned(self):
