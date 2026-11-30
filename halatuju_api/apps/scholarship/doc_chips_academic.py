@@ -88,7 +88,17 @@ def _slip_status(c, key):
     s = _get(c, key)
     if key != 'name' and _word(s) == 'pending' and _was_read(c):
         return 'partial'
+    if _short_unchecked(c, key):
+        return 'partial'
     return _status(_SLIP, s)
+
+
+def _short_unchecked(c, key):
+    """#807 (owner 1 Dec 2026, chip colour only): the tertiary route keeps Subjects 'match' on a short
+    read (the verdict and the doc match read that word). The chip turns it amber, with the SPM route's
+    'pending' reason, when the read was short AND a typed subject went unchecked (``subjects_short``)."""
+    return (key == 'subjects' and _word(_get(c, key)) == 'match' and _get(c, 'subjects_short') is True
+            and _was_read(c))
 
 
 def _cap(rows, gf, cap, capped_roles):
@@ -105,7 +115,8 @@ def slip_rows(doc, c):
     if _truthy(_get(c, 'higher_kind')):
         return [('type', 'not', 'higher_kind', False)] + _cap([('name', _status(_SLIP, nm), nm)], gf, cap,
                                                                SLIP_CAPPED)
-    rows = [(k, _slip_status(c, k), _get(c, k)) for k in ('name', 'subjects', 'results')]
+    rows = [(k, _slip_status(c, k), 'pending' if _short_unchecked(c, k) else _get(c, k))
+            for k in ('name', 'subjects', 'results')]
     return type_rows(doc) + _cap(rows, gf, cap, SLIP_CAPPED)
 
 

@@ -687,6 +687,9 @@ def student_slip_check(doc) -> dict:
         'exam_year_status': exam_year_status, 'was_skewed': was_skewed,
         'missing': cmp['missing'], 'mismatched': cmp['mismatched'],
         'uncertain': cmp['uncertain'], 'slip_count': cmp['slip_count'], 'extra': cmp['extra'],
+        # #807 (owner 1 Dec): CHIP ONLY. A short read that left a typed subject unchecked. Only
+        # ``doc_chips_academic`` reads it (Subjects amber); 'subjects' above and every verdict stay.
+        'subjects_short': bool(cmp.get('short_read')) and bool(cmp.get('unchecked')),
     }
 
 

@@ -166,6 +166,7 @@ Owner brief 2026-11-29. Presenting only: the chips draw the engine words of `aca
 Six fixes, presenting only (no engine word changed; meanings checked in `academic_engine.student_slip_check`, `academic_compare.spm_slip_compare` and `higher_results.student_higher_check`):
 
 1. Results slip Subjects / Results `pending` with `slip_count` a number above 0 is amber (reason `pending`, student we_check); `slip_count` 0, missing or not a number stays grey. Higher results `grades_status` `pending` is always amber (we_check). Name `pending` stays grey.
+   #807 (owner 1 Dec 2026, chip colour only): on the tertiary route a short read keeps the engine word Subjects `match` (the verdict, the doc match and the promotion read that word, and they do not move). The slip check also serves `subjects_short` (the read is short AND a typed subject went unchecked). When it is exactly `true`, the read found rows and the word is `match`, the Subjects chip is amber with reason `pending`, the same as the SPM route's short read. Only `doc_chips_academic` reads it.
 2. Higher results Kind is capped under a red Type (student reupload).
 3. School-leaving Behaviour is capped under a red Type (cap reason, student reupload); no cap keeps the owner colours.
 4. no_ref "value read" needs a letter or digit, on School, Name and IC No (the engine's own blank test is a plain trim, so '-' reaches no_ref only when the other side is blank; counting it as nothing read gives the same amber as a blank value).

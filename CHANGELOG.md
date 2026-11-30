@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: #807 - a short SPM slip read for a tertiary holder shows the Subjects chip amber, not green (chip colour only, 2026-12-01)
+
+- **What went wrong:** a Diploma holder's optional SPM slip read caught four graded rows and missed English. The tertiary route keeps Subjects `match` on a short read, so the Subjects chip was GREEN beside an amber Results.
+- **Fix (owner 1 Dec, chip colour only):** `academic_engine.student_slip_check` also serves `subjects_short` (the read is short AND a typed subject went unchecked). `doc_chips_academic` turns a `match` Subjects chip amber (reason `pending`, student we_check, as the SPM route's short read) when that key is exactly true and the read found rows. Both screens draw the served chip.
+- **Not changed:** the `subjects` / `results` words, `academic_compare`, the Academic verdict, `doc_match_verdict` (`resolution_doc_match.py`), the promotion `usable` flag, the ladder, the help verdict, the web fallback. No MODEL_VERSION or digest move (`academic_engine` and `academic_compare` are not in the verdict-engine digest).
+- **Tests:** `test_slip_check_807.py` (the 807 shape: word `match`, chip amber on both screens, pill Check; every reader the same with the key stripped; a short read that caught every typed subject stays green; a full read green; nothing checked grey; the chip rule on invented payloads; the red cap still wins). Standard doc updated.
+
 ### fix: OCR-16 - on 3.8 Flash, 'suspect' needs a concrete sign; STR and EPF portal copies are official (IC and supporting_doc 1.2.0, 3.8 path only, 2026-11-30)
 
 - **What went wrong:** with `GENUINENESS_MODEL` on 3.8 Flash, whole classes of real documents read "suspect" in the eval: 12 EPF statements, 6 Kementerian Kewangan STR letters, 5 STR portal pages or MySTR screenshots and 8 ICs. The old wording ("typed/printed/fabricated, not an official copy"; for the IC "likely typed/printed/screenshot") let 3.8 read a downloaded e-statement, a portal printout or a clear photo of a real card as fake on generic doubt.
