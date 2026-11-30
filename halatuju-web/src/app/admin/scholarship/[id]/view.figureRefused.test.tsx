@@ -15,7 +15,7 @@
  */
 import { screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildDocument } from '@/test/adminApplicationDetail'
 import type { IncomeProofCheck } from '@/lib/api'
 import enMessages from '@/messages/en.json'
@@ -24,7 +24,7 @@ import taMessages from '@/messages/ta.json'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const FACT = (k: string) => `admin.scholarship.docsDrawer.fact.${k}`
 const proof = (points: IncomeProofCheck['points']): IncomeProofCheck => ({
   name: 'RAVI', nric: '', name_status: 'match', nric_status: 'no_ref', member: 'father',

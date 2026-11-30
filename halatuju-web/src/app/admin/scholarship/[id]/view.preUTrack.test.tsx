@@ -23,11 +23,11 @@
 import { screen } from '@testing-library/react'
 
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 /** An STPM applicant whose stream the api has resolved — the shape the cockpit now receives. */
 const stpm = (label: string | null) => ({

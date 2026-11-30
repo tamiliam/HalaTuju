@@ -13,12 +13,12 @@
  */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
 const loaded = async () => {
-  const student = await screen.findByText('Test Student 07')
+  const student = await cockpitLoaded()
   await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
   return student
 }

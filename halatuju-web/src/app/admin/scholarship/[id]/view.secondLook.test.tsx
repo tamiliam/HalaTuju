@@ -14,7 +14,7 @@ import type { SecondLook } from '@/lib/admin-api'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 import { QcPanel } from './view/QcPanel'
 import type { T } from './view/shared'
@@ -23,7 +23,7 @@ installCockpitConsoleGuard()
 
 const K = 'admin.scholarship.qcDecision.secondLook'
 const loaded = async () => {
-  const name = await screen.findByText('Test Student 07')
+  const name = await cockpitLoaded()
   await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
   return name
 }

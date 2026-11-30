@@ -19,14 +19,14 @@
  */
 import { screen, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildDocument } from '@/test/adminApplicationDetail'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import type { IncomeShownAnswer, IncomeShownMap } from '@/lib/incomeShown'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 const MISSING = 'admin.scholarship.docsDrawer.pill.missing'
 const NOT_USABLE = 'admin.scholarship.docsDrawer.notUsable.label'

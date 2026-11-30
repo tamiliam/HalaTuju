@@ -17,11 +17,11 @@
  */
 import { act, fireEvent, screen, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 /** Access S1: the served flags of a writer the close door lets close BEFORE the award (`can_close_pre_award`,
  *  the server's `may_write_case` and `surface_gates.may_decide`) — stated, never worked out from the role. */
 const CLOSER = { can_write: true, can_cancel_decline: true, can_tranche: true, can_close_pre_award: true }

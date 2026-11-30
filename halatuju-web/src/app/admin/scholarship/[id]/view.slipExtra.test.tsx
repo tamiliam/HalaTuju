@@ -11,13 +11,13 @@
  */
 import { screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildDocument, buildVerdict } from '@/test/adminApplicationDetail'
 import type { AcademicCheck } from '@/lib/api'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const SUBJECTS_CHIP = 'admin.scholarship.docsDrawer.fact.subjects'
 
 const check = (over: Partial<AcademicCheck>): AcademicCheck => ({

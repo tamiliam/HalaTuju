@@ -14,14 +14,14 @@
  */
 import { act, screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit, ASSIGNED_ADMIN_ID } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded, ASSIGNED_ADMIN_ID } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 import { qcRefusalFor } from './view/qcRefusal'
 
 installCockpitConsoleGuard()
 
 const loaded = async () => {
-  const name = await screen.findByText('Test Student 07')
+  const name = await cockpitLoaded()
   await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
   return name
 }

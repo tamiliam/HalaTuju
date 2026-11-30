@@ -14,11 +14,11 @@
  */
 import { fireEvent, screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const raiseBox = () => screen.queryByPlaceholderText('admin.scholarship.raiseQueryPlaceholder')
 const docTitle = () => screen.queryByText('admin.scholarship.requestDocTitle')
 

@@ -8,12 +8,12 @@
  */
 import { screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const HOLD = { name: 'admin.scholarship.cooloff.holdAward' }
 const CANCEL = { name: 'admin.scholarship.cooloff.cancelDecline' }
 const AWARD_DUE = { award_due_at: '2026-12-01T00:00:00Z' }

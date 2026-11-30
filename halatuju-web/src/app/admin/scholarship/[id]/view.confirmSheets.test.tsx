@@ -13,11 +13,11 @@
  */
 import { act, fireEvent, screen, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const NAME = (k: string) => ({ name: `admin.scholarship.${k}` })
 const NUDGE_ON = { applicable: true, sent_at: null, available: true, available_at: null }
 

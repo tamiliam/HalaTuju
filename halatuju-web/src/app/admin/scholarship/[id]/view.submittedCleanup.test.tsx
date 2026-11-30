@@ -8,11 +8,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 describe.each(['submitted', 'shortlisted'] as const)('at %s', (stage) => {
   it('hides the dead cards: rate, projection, assign a reviewer, notes', async () => {

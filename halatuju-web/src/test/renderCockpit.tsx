@@ -24,7 +24,7 @@
  * `renderCockpit` installs a spy and `expectNoConsoleErrors()` — wired into an `afterEach` by
  * `installCockpitConsoleGuard()` — fails the test that produced one.
  */
-import { act, render, type RenderResult } from '@testing-library/react'
+import { act, render, screen, type RenderResult } from '@testing-library/react'
 import type { JSXElementConstructor, ReactNode } from 'react'
 
 import { AdminScholarshipDetailView } from '@/app/admin/scholarship/[id]/view'
@@ -260,6 +260,21 @@ export async function settleCockpit(): Promise<void> {
   await settleTick()
   await settleTick()
   await settleTick()
+}
+
+/**
+ * The shared "page is loaded AND settled" wait: the student's name, then `settleCockpit()`.
+ *
+ * The name showing is NOT settled. The load's passive effects are still queued when it appears
+ * (DecisionCard resets its alert in one effect and attaches the phone-bar alert listener in
+ * another), so a press made straight after the name can lose its result on a slow machine. Every
+ * cockpit test that presses something waits through this, never on the bare name. Returns the
+ * name element, as `findByText` would.
+ */
+export async function cockpitLoaded(name = 'Test Student 07'): Promise<HTMLElement> {
+  const element = await screen.findByText(name)
+  await settleCockpit()
+  return element
 }
 
 /** One macrotask turn inside act. Three in a row, not a loop, so no lint suppression is needed. */

@@ -18,14 +18,14 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit, OTHER_ADMIN_ID } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded, OTHER_ADMIN_ID } from '@/test/renderCockpit'
 import { buildApplicationDetail, buildDocument } from '@/test/adminApplicationDetail'
 import { AdminScholarshipDetailView } from './view'
 
 installCockpitConsoleGuard()
 
 const loaded = async () => {
-  const student = await screen.findByText('Test Student 07')
+  const student = await cockpitLoaded()
   await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
   return student
 }

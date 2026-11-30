@@ -17,12 +17,12 @@
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail, buildDocument } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 const GROUP = (key: string) => `admin.scholarship.docsDrawer.group.${key}`
 const DRAWER_TYPE = (docType: string) => `admin.scholarship.docsDrawer.type.${docType}`

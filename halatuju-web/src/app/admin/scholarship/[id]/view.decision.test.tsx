@@ -24,14 +24,14 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail, buildInterviewSession } from '@/test/adminApplicationDetail'
 import { AdminScholarshipDetailView } from './view'
 
 installCockpitConsoleGuard()
 
 /** The case has arrived — the first paint is the loading line, the payload comes by promise. */
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 const button = (key: string) =>
   screen.getByRole('button', { name: `admin.scholarship.${key}` }) as HTMLButtonElement

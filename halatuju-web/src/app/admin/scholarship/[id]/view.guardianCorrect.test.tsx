@@ -7,11 +7,11 @@
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const correct = () => screen.queryByRole('button', { name: 'profile.edit' })
 
 describe('the Correct action on the parent/guardian phone', () => {

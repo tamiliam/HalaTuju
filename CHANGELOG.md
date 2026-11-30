@@ -81,6 +81,10 @@ Branch ums-c2-name-line, not pushed. Migration: none. Services: api. The UMS lan
 - **Versions:** `offer_parse` 2.9.0 (`pathway_engine._name_status` and what it reaches now pinned); offer reader 2.15.0 (version line only, digest unchanged).
 - **Tests:** new `test_offer_ums_c2.py` (the one-word first address line, the refusals that stay, the 'partial' net both ways, fail closed on a wrapped name, UMS only, the vision branch); two wrap tests in `test_offer_parse_university.py` updated.
 
+### test: one shared settled-load helper for the cockpit tests
+
+Test only (TD-NEW-cockpit-settle, branch misc-cockpit-settle, not pushed). Migration: none. Services: web. Waiting for the student's name is not "settled": the load's passive effects are still queued, so a press straight after it can lose its result on a slow machine. `cockpitLoaded()` in `src/test/renderCockpit.tsx` awaits the name and then `settleCockpit()`. 27 cockpit test files now wait through it (their local `loaded` keeps its name, and the QC-panel files keep their extra lazy-chunk wait); `view.decisionMissing` and `view.failReasons` dropped their own copies. Left alone (9): view.cardOrder, view.referral, view.notFound, view.gift and view.strIc never press after the name; view.loadOnce counts api calls at an exact moment; view.docViewerLazy only reads source text and never renders; view.reviewerNotes and view.witness wait on their own element and then press, so they still carry the same theoretical race (possible follow-up). No product code changed.
+
 ### test: the decisionMissing greyed-press test no longer flakes on a slow machine
 
 Test only (TD-NEW-flaky-decisionmissing, branch misc-flaky-decisionmissing, not pushed). Migration: none. Services: web. The page's load leaves a passive effect queued (DecisionCard resets its alert when the missing list changes); a press made before it runs has its alert wiped, which Cloud Build hit on 24, 26 and 30 Nov. The test's `loaded()` now flushes those effects in act before any press. No product code changed.
