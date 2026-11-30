@@ -137,7 +137,7 @@ class TestTheDiagnoseHook(SimpleTestCase):
         self.assertEqual(diagnose(glued, page1_text=glued, page1_layout=ums(), page_texts=[ums()])['locked']['candidate_name'], NAME)
 
     def test_the_exact_read_names_the_lane(self):
-        ex = exact_read(ums())
+        ex = exact_read(ums(), profile_name=NAME)
         self.assertEqual(ex['rules_lane'], LANE)
         self.assertEqual(ex['offer_reader_inputs']['rules_lane'], LANE)
         self.assertNotIn('rules_lane', ex['fields'])
@@ -155,11 +155,11 @@ class TestGateTwo(SimpleTestCase):
 
     @override_settings(OCR_FIRST_LANES=())
     def test_a_lane_switched_off_goes_to_the_ai(self):
-        self.assertFalse(rules_lane_open(exact_read(ums())))
+        self.assertFalse(rules_lane_open(exact_read(ums(), profile_name=NAME)))
 
     @override_settings(OCR_FIRST_LANES=(LANE,))
     def test_a_lane_switched_on_needs_one_pinned_course(self):
-        ex = exact_read(ums())
+        ex = exact_read(ums(), profile_name=NAME)
         with mock.patch(PINNED, return_value=('unresolved', None)):
             self.assertEqual(rules_lane_verdict(ex), 'match_unresolved')
         with mock.patch(PINNED, return_value=ONE) as pinned:
@@ -169,20 +169,20 @@ class TestGateTwo(SimpleTestCase):
     @override_settings(OCR_FIRST_LANES=(LANE,))
     def test_a_course_with_no_pinned_campus_goes_to_the_ai(self):
         """Review round 1 #4: one catalogue course is not enough; it must be pinned to one campus."""
-        ex = exact_read(ums())
+        ex = exact_read(ums(), profile_name=NAME)
         with mock.patch(MATCH, return_value={'course_id': 'uh6481001', 'institution': ''}),                 mock.patch(LEVEL, return_value=letter_level(PROG)):
             self.assertEqual(rules_lane_verdict(ex), 'match_campus_unpinned')
 
     @override_settings(OCR_FIRST_LANES=(LANE,))
     def test_a_course_of_another_level_goes_to_the_ai(self):
-        ex = exact_read(ums())
+        ex = exact_read(ums(), profile_name=NAME)
         with mock.patch(MATCH, return_value={'course_id': 'dip-x', 'institution': 'Universiti Malaysia Sabah'}),                 mock.patch(LEVEL, return_value='diploma'):
             self.assertEqual(rules_lane_verdict(ex), 'match_unresolved')
 
     @override_settings(OCR_FIRST_LANES=(LANE,))
     def test_a_match_that_raises_goes_to_the_ai_and_is_logged(self):
         """Review round 1 #10."""
-        ex = exact_read(ums())
+        ex = exact_read(ums(), profile_name=NAME)
         with mock.patch(MATCH, side_effect=RuntimeError('catalogue down')),                 self.assertLogs('apps.scholarship.offer_exact', level='ERROR'):
             self.assertEqual(rules_lane_verdict(ex), 'match_error')
             self.assertFalse(rules_lane_open(ex))
@@ -418,7 +418,7 @@ class TestReviewRoundTwo(SimpleTestCase):
         self.assertIsNone(exact_read('SURAT BIASA\nTiada apa-apa\n', why=why))
         self.assertEqual(why, {})
         why = {}
-        self.assertIsNotNone(exact_read(ums(), why=why))
+        self.assertIsNotNone(exact_read(ums(), why=why, profile_name=NAME))
         self.assertEqual(why, {})
 
     def test_a_blanked_ic_and_a_pdf_without_bytes_are_recorded(self):
@@ -429,7 +429,7 @@ class TestReviewRoundTwo(SimpleTestCase):
             return {}
         why = {}
         with mock.patch('apps.scholarship.offer_ic.guard_nric', side_effect=blank):
-            self.assertIsNone(exact_read(ums(), why=why))
+            self.assertIsNone(exact_read(ums(), why=why, profile_name=NAME))
         self.assertEqual(why, {'lane': LANE, 'reason': 'read_nric_guard'})
         why = {}
         self.assertIsNone(exact_offer_read(ums(), image=None, content_type='application/pdf', why=why))
@@ -448,7 +448,8 @@ class TestReviewRoundThree(SimpleTestCase):
                 mock.patch(PAGE_TEXTS, return_value=[layout_text or ums()]), \
                 mock.patch(READ_UMS, wraps=read_ums) as rules, \
                 mock.patch('apps.scholarship.offer_exact._not_inked', return_value=[]):   # S-visible 2: fake bytes
-            ex = exact_offer_read(text, image=b'%PDF-1.4 x', content_type='application/pdf', why=why)
+            ex = exact_offer_read(text, image=b'%PDF-1.4 x', content_type='application/pdf', why=why,
+                                  profile_name=NAME)
         return ex, why, layout, rules
 
     @override_settings(OCR_FIRST_LANES=())

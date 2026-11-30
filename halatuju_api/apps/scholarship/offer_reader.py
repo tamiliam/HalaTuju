@@ -97,15 +97,9 @@ confidence threshold (the owner's long-term direction) can slot in front of them
 INVISIBLE (a scanner app's OCR overlay on a photo, render mode 3 / 7) has no text layer
 (`pdf_pages.pdf_page_texts`, per page): its text is never shown, and the second read of such a page 1
 is the page-1 image, as for a scanned PDF. Drawn text is shown as before. Prompt and schema unchanged.
-2.8.0 — OCR-FIRST S1 (2026-11-19). A UMS offer letter can be read by fixed rules first
-(`offer_parse_university`, lane 'ua:UMS'); the AI reader is the fallback whenever the rules do not lock,
-the lane switch (env `OCR_FIRST_LANES`) is off, or the catalogue match is not unique. Prompt and
-schema unchanged.
-
-2.9.0 - OCR-FIRST S1c (2026-11-19). The UMS rules read refuses more (TD-699), so more UMS letters may
-reach this reader: a reporting range wrapped across lines, more withdrawal words, any programme label
-line, an '@' or "NAME, KG ..." line under the name, text longer than a page 1. Prompt and schema
-unchanged; the lane stays off by default.
+2.8.0 — OCR-FIRST S1 (2026-11-19): a UMS letter can be read by fixed rules first (`offer_parse_university`, lane
+'ua:UMS'); this reader is the fallback when the rules refuse, the lane (`OCR_FIRST_LANES`) is off or the match is
+not unique. 2.9.0 - S1c (2026-11-19): the UMS rules refuse more (TD-699). Prompt and schema unchanged.
 
 2.10.0 — NOTHING READ IS A FAILED READ (OCR-11, owner 2026-11-21). An answer with EVERY field of `_FIELDS`
 blank after the second read (a white or blank page image; `candidate_nric_source` and the warnings say
@@ -129,7 +123,10 @@ phase 8 the UniSZA one ('ua:UniSZA'); all off, degree letters only. This reader 
 (UMPSA, UniMAP, UPM) come here. Prompt and schema unchanged.
 2.13.0 - OCR-14b-1 (2026-11-27). offer_parse 2.6.0: the UMPSA rules reader (`offer_parse_umpsa`, 'ua:UMPSA', off;
 2026/27 degree letters only, IC read); the UniSZA withdrawal note excused (owner, 27 Nov). Prompt and schema unchanged.
-OCR-14b-2 (same version): the UniMAP rules reader (`offer_parse_unimap`, 'ua:UniMAP', off; degree letters). 2.14.0 - OCR-17 (2026-11-28): MODEL_CASCADE 3.8, 3.6, 3.5-Lite (no 2.5); prompt, schema unchanged. 2.15.0 - UMS C2 (2026-11-30): offer_parse 2.9.0 (UMS name rule; a 'partial' UMS name comes here); prompt, schema unchanged.
+OCR-14b-2 (same version): the UniMAP rules reader (`offer_parse_unimap`, 'ua:UniMAP', off; degree letters).
+2.14.0 - OCR-17 (2026-11-28): MODEL_CASCADE 3.8, 3.6, 3.5-Lite (no 2.5); prompt, schema unchanged.
+2.15.0 - UMS C2 (2026-11-30): offer_parse 2.9.0, the UMS name rule; a UMS name that may be cut short (no profile
+name, the line read as the address shares a word with it, a 'partial' match) comes here. Prompt, schema unchanged.
 
 VERSIONING (memory: feedback_doc_recognition_versioning). `OFFER_READER_VERSION` is semantic and is
 stored on every AI offer read as `vision_fields['offer_reader_version']`, with what was shown in

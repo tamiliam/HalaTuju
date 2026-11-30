@@ -9,7 +9,7 @@ from unittest import mock
 from apps.scholarship import pdf_pages, pdf_rules_pages, pdfium_run
 from apps.scholarship.offer_exact import exact_offer_read
 from apps.scholarship.offer_parse_university import LANE
-from apps.scholarship.tests.test_offer_parse_university import ums
+from apps.scholarship.tests.test_offer_parse_university import NAME, ums
 
 LINES = [ln for ln in ums().splitlines() if ln.strip()]
 TARGET = next(ln for ln in LINES if ln.startswith('Sekiranya'))
@@ -112,7 +112,8 @@ OFF_THE_PAGE = ('offpage', 'cropbox')
 
 def _read(data):
     why = {}
-    ex = exact_offer_read(pdf_pages.pdf_text_layer(data), image=data, content_type='application/pdf', why=why)
+    ex = exact_offer_read(pdf_pages.pdf_text_layer(data), image=data, content_type='application/pdf', why=why,
+                          profile_name=NAME)   # UMS C2 r1: no profile name never locks
     return ex, why
 
 

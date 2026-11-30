@@ -425,7 +425,7 @@ def _diagnose_ums(out: dict, text: str, page1_text: str, page1_layout: str, page
     (``foreign_letters``, owner words review rounds 2-3; never on a scan); last, a later page showing a second
     offer refuses (``second_offer``, MED 3)."""
     from .offer_owner_words import missing
-    from .offer_parse_university import LANE, MAX_LETTER_CHARS, name_in_plain, read_ums
+    from .offer_parse_university import LANE, MAX_LETTER_CHARS, NAME_TAIL, name_in_plain, read_ums
     from .offer_ums_refusal import (anchor_refusal, foreign_letters, later_pages_refusal, letter_refusal,
                                     page_texts_refusal)
     if out['portal']:
@@ -439,6 +439,7 @@ def _diagnose_ums(out: dict, text: str, page1_text: str, page1_layout: str, page
     digital = bool(page1_layout.strip())
     pages = [_SPACES.sub(' ', _ZERO_WIDTH.sub('', t or '')) for t in (page_texts or ())]
     fields, reason = read_ums(page1_layout if digital else text)
+    out['name_tail'] = (fields or {}).pop(NAME_TAIL, '')   # C2 r1: off the fields, for `offer_exact` only
     out['fields'], out['titled'] = fields, fields is not None
     shown = page1_layout if digital else text    # page 1 only: no phrase across a page break (review round 1)
     early = page_texts_refusal(pages) if digital else ''

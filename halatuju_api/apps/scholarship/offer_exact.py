@@ -30,6 +30,7 @@ would derive. Each returns the stored-read dict, or None (→ the AI reader, `of
 from __future__ import annotations
 
 import logging
+import re
 
 from . import offer_parse_uitm, offer_parse_umk, offer_parse_unimas
 
@@ -185,20 +186,31 @@ def _guard_reason(d: dict) -> str:
     return 'portal' if d.get('portal') else 'no_title'
 
 
-#: UMS C2 (2026-11-30): the rules lanes whose lock is refused when the name read only PARTLY matches the
-#: profile name. UMS only: its name rule now reads the line under the name as the address, so a wrapped
-#: name (none seen yet) would lock cut short. Every other lane is unchanged (an open question for the owner).
+#: UMS C2 (2026-11-30): the rules lanes whose lock is refused when the name may be cut short (`name_cut_verdict`).
+#: UMS only: its name rule now reads the line under the name as the address, so a wrapped name (none seen yet)
+#: could lock cut short. Every other lane is unchanged (an open question for the owner).
 NAME_PARTIAL_REFUSES = frozenset({'ua:UMS'})
 
 
-def name_cut_verdict(lane, candidate_name, profile_name) -> bool:
-    """True when a deterministic lock on ``lane`` must be refused because its name is a 'partial' match of the
-    profile name (`pathway_engine._name_status`: one name's parts a strict subset of the other's) — the amber
-    chip that would still LOCK. Only lanes in `NAME_PARTIAL_REFUSES`; no profile name ('pending') never refuses."""
+def _name_word_set(s) -> set:
+    return set(re.findall(r"[A-Z0-9']+", (s or '').upper()))
+
+
+def name_cut_verdict(lane, candidate_name, profile_name, name_tail='') -> str:
+    """The refusal reason when a deterministic lock on ``lane`` must not stand because its name may be cut
+    short, else ''. Only lanes in `NAME_PARTIAL_REFUSES`; fail closed (review r1): 'no_profile_name' — no
+    profile name to judge against; 'name_tail_in_profile' — the line the C2 default read as the address
+    (``name_tail``, `offer_parse_university._read_as_address`) shares a word with the profile name (the
+    matcher compares word SETS, so a cut name can still read 'match'); 'name_partial' — the name is a
+    'partial' match (`pathway_engine._name_status`: one name's parts a strict subset of the other's)."""
     if lane not in NAME_PARTIAL_REFUSES:
-        return False
+        return ''
+    if not (profile_name or '').strip():
+        return 'no_profile_name'
+    if _name_word_set(name_tail) & _name_word_set(profile_name):
+        return 'name_tail_in_profile'
     from .pathway_engine import _name_status
-    return _name_status(candidate_name or '', profile_name or '', True) == 'partial'
+    return 'name_partial' if _name_status(candidate_name or '', profile_name, True) == 'partial' else ''
 
 
 def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profile_nric='',
@@ -211,8 +223,8 @@ def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profi
     and the missing owner phrases' NUMBERS (``owner_words_missing``; never text). ``page_texts``: that PDF's
     drawn text per page (render-mode visible; `pdf_pages.pdf_page_texts`), read by the UMS family only (S1c
     owner words). ``blank_page2``: `blank_page2_excused` proved page 2 fully blank (OCR-14b-3, UniMAP only).
-    ``profile_name``: the applicant's profile name; a UMS lock whose name only partly matches it refuses
-    (`name_cut_verdict`, reason 'read_name_partial'; UMS C2)."""
+    ``profile_name``: the applicant's profile name; a UMS lock refuses when it is blank, when the line read
+    as the address shares a word with it, or when the name only partly matches it (`name_cut_verdict`; C2)."""
     from .offer_ic import guard_nric
     from .offer_parse import diagnose
     if from_text_layer and not (page1_layer or '').strip():
@@ -237,8 +249,9 @@ def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profi
         return None
     if no_ic:
         govt['candidate_nric'], govt['candidate_nric_source'] = '', 'none'   # as the AI read stores it
-    if name_cut_verdict(lane, govt.get('candidate_name'), profile_name):
-        _note_ums_refusal(why, text, 'name_partial')   # UMS C2: a name that may be cut is the AI's to read
+    cut = name_cut_verdict(lane, govt.get('candidate_name'), profile_name, d.get('name_tail') or '')
+    if cut:
+        _note_ums_refusal(why, text, cut)        # UMS C2: a name that may be cut is the AI's to read
         return None
     prior_fields = prior.get('fields') if isinstance(prior, dict) else None
     inputs = {'reader': 'deterministic', 'nric_check': check, **({'rules_lane': lane} if lane else {}),

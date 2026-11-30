@@ -45,34 +45,69 @@ class TestTheAddressDefault(SimpleTestCase):
 
 
 class TestThePartialNet(SimpleTestCase):
-    """(2): UMS only; a 'partial' name refuses the lock (either direction); match, pending and mismatch do not."""
+    """(2): UMS only, fail closed: no profile name, a line read as the address that shares a word with the
+    profile name, or a 'partial' name (either direction) refuses the lock; a whole name and a mismatch lock."""
 
     def test_a_wrapped_name_cut_short_never_locks(self):
         """Fail closed: the letter wraps the name (its tail reads as the address); the profile holds it whole."""
         why = {}
         self.assertIsNone(exact_read(ums(name=f'{NAME}\nQUELLAN ZORB'), profile_name=WHOLE, why=why))
-        self.assertEqual(why, {'lane': LANE, 'reason': 'read_name_partial'})
+        self.assertEqual(why, {'lane': LANE, 'reason': 'read_name_tail_in_profile'})
+
+    def test_a_cut_name_the_word_sets_call_a_match_never_locks(self):
+        """Review r1: the matcher compares word SETS, so a cut "ZORB QUELL BIN ZORB" over "QUELL" reads 'match'
+        against "ZORB QUELL BIN ZORB QUELL" — the line read as the address shares a word with the profile."""
+        why = {}
+        self.assertIsNone(exact_read(ums(name='ZORB QUELL BIN ZORB\nQUELL'),
+                                     profile_name='ZORB QUELL BIN ZORB QUELL', why=why))
+        self.assertEqual(why['reason'], 'read_name_tail_in_profile')
+
+    def test_a_cut_name_equal_to_the_profile_still_locks_a_known_gap(self):
+        """Pins today's behaviour (TD-UMS-C2): "A B C" over "D" against a profile of "A B C" — the cut name IS
+        the profile name and the next line shares no word with it, so the lock stands (a green chip)."""
+        ex = exact_read(ums(name='QUELLAN ZORB WREXAM\nKUDATOR'), profile_name='QUELLAN ZORB WREXAM')
+        self.assertEqual(ex['fields']['candidate_name'], 'QUELLAN ZORB WREXAM')
 
     def test_a_letter_name_longer_than_the_profile_refuses_too(self):
         why = {}
         self.assertIsNone(exact_read(ums(name=WHOLE), profile_name=NAME, why=why))
         self.assertEqual(why['reason'], 'read_name_partial')
 
-    def test_a_whole_name_a_missing_profile_name_or_a_mismatch_still_locks(self):
-        for profile in (NAME, '', 'XYLO BIN WREN'):
+    def test_no_profile_name_never_locks(self):
+        """Review r1: blank, spaces or not passed at all — nothing to judge the name against: the AI reads it."""
+        for kwargs in ({'profile_name': ''}, {'profile_name': '   '}, {}):
+            with self.subTest(kwargs=kwargs):
+                why = {}
+                self.assertIsNone(exact_read(ums(name=f'{NAME}\nQUELLAN ZORB'), why=why, **kwargs))
+                self.assertEqual(why, {'lane': LANE, 'reason': 'read_no_profile_name'})
+
+    def test_a_whole_name_or_a_mismatch_still_locks(self):
+        """A mismatch locks with its red chip and the IC check (TD-UMS-C2: before C2 this letter read no name)."""
+        for profile in (NAME, 'XYLO BIN WREN'):
             with self.subTest(profile=profile):
                 ex = exact_read(ums(name=f'{NAME}\nQUELLAN ZORB'), profile_name=profile)
                 self.assertEqual(ex['fields']['candidate_name'], NAME)
 
-    def test_the_default_is_no_profile_name(self):
-        self.assertEqual(exact_read(ums())['fields']['candidate_name'], NAME)
+    def test_only_the_line_read_as_the_address_is_compared(self):
+        """The IC label line under the name is no tail: a profile sharing a word with it still locks."""
+        self.assertEqual(exact_read(ums(), profile_name=NAME)['fields']['candidate_name'], NAME)
+        self.assertEqual(read_ums(ums(name=f'{NAME}\nQUELLAN ZORB'))[0]['_name_tail'], 'QUELLAN ZORB')
+        self.assertNotIn('_name_tail', read_ums(ums())[0])
+
+    def test_the_tail_never_reaches_the_stored_fields(self):
+        ex = exact_read(ums(name=f'{NAME}\nQUELLAN ZORB'), profile_name=NAME)
+        self.assertNotIn('_name_tail', ex['fields'])
+        self.assertNotIn('QUELLAN', repr(ex))
 
     def test_only_the_ums_lane_has_the_net(self):
         self.assertEqual(NAME_PARTIAL_REFUSES, frozenset({LANE}))
-        self.assertTrue(name_cut_verdict(LANE, NAME, WHOLE))
+        self.assertEqual(name_cut_verdict(LANE, NAME, WHOLE), 'name_partial')
+        self.assertEqual(name_cut_verdict(LANE, NAME, ''), 'no_profile_name')
+        self.assertEqual(name_cut_verdict(LANE, NAME, WHOLE, 'QUELLAN ZORB'), 'name_tail_in_profile')
         for lane in ('', 'ua:UUM', 'ua:UiTM', 'ua:UMK'):
             with self.subTest(lane=lane):
-                self.assertFalse(name_cut_verdict(lane, NAME, WHOLE))
+                self.assertEqual(name_cut_verdict(lane, NAME, WHOLE, 'QUELLAN ZORB'), '')
+                self.assertEqual(name_cut_verdict(lane, NAME, ''), '')
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, OCR_FIRST_LANES=(LANE,))
@@ -97,7 +132,7 @@ class TestTheVisionBranchSendsTheProfileName(TestCase):
         ai.assert_called_once()
         self.assertEqual(doc.vision_fields['capture'], 'ai')
         self.assertEqual(doc.vision_fields['offer_reader_inputs']['rules_fallback'],
-                         {'lane': LANE, 'reason': 'read_name_partial'})
+                         {'lane': LANE, 'reason': 'read_name_tail_in_profile'})
 
     def test_a_whole_name_is_the_rules_read(self):
         with mock.patch(PINNED, return_value=ONE), mock.patch.object(vision, '_call_gemini_json') as gemini:

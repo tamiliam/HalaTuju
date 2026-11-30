@@ -10,25 +10,23 @@ This module is the half that DESCRIBES each model:
 
 * where its version constant lives;
 * the source files that can change its answers (`files`, globs allowed);
-* `pins`: single top-level definitions in OTHER files whose text the model depends on. The Gemini
-  cascades are the main case. `halatuju/ai_registry.py` stores no model names (it reads the
-  cascades live), so listing it alone would let a model switch ship with no bump; pinning
-  `profile_engine.FLASH_25_CASCADE` closes that. A pin also takes in every same-module top-level
-  name its definition uses, so a pinned list built from another list follows it. The guard walks
-  a pin's imports like a listed file's (`pin_imports`), drops the pinned module's own version
-  line, and refuses a module that changes a pinned name after defining it.
+* `pins`: single top-level definitions in OTHER files whose text the model depends on. The Gemini cascades
+  are the main case. `halatuju/ai_registry.py` stores no model names (it reads the cascades live), so
+  listing it alone would let a model switch ship with no bump; pinning `profile_engine.FLASH_25_CASCADE`
+  closes that. A pin also takes in every same-module top-level name its definition uses, so a pinned list
+  built from another list follows it. The guard walks a pin's imports like a listed file's (`pin_imports`),
+  drops the pinned module's own version line, and refuses a module that changes a pinned name once defined.
 
 `model_versions/<model>.json` is the append-only log of the versions, each with the digest of the
 source it was recorded against. `tests/test_model_versions.py` is the guard that fails when the
 source moves and the version does not.
 
-THE DIGEST does not depend on the Python version (production runs 3.11, a laptop may run 3.13),
-so it is NOT an `ast.dump`, whose output changes between releases. For each file it reads the
-text, makes line endings irrelevant, then removes comments, docstrings and the statement that sets
-the model's own version constant (which must be one plain string on lines of its own, see
-`version_assignment`), strips trailing spaces and drops blank lines. Lines INSIDE a
-multi-line string (a prompt) are kept exactly, blank lines and trailing spaces included, because
-there they are part of what the model is sent. Line numbers never enter the digest.
+THE DIGEST does not depend on the Python version (production runs 3.11, a laptop may run 3.13), so it is
+NOT an `ast.dump`, whose output changes between releases. For each file it reads the text, makes line
+endings irrelevant, then removes comments, docstrings and the statement that sets the model's own version
+constant (which must be one plain string on lines of its own, see `version_assignment`), strips trailing
+spaces and drops blank lines. Lines INSIDE a multi-line string (a prompt) are kept exactly, blank lines
+and trailing spaces included, as there they are part of what the model is sent. No line number enters it.
 
 Pure standard library: no Django, so `python apps/scholarship/model_registry.py` (run from
 `halatuju_api/`) prints every model's current version and digest without a database.
@@ -143,9 +141,11 @@ MODELS = {
         'constant': (f'{_APP}/offer_parse.py', 'PARSER_VERSION'),
         'files': [f'{_APP}/{m}.py' for m in 'offer_parse* offer_ums_refusal offer_owner_words offer_exact pdf*'.split()],
         'pins': [(f'{_APP}/{f}.py', n) for f, n in (row.split(':') for row in (
-            'vision/sanitize:_normalise_reporting_date card_display:looks_like_date card_display:looks_like_clause_number pathway_engine:parse_reporting_date '
-            'offer_ic:guard_nric vision/names:nric_close vision/names:nric_match offer_course_match:letter_institution offer_course_match:programme_line pathway_match:distinctive_tokens '
-            'pathway_engine:_name_status vision/names:name_match vision/names:relationship_name_match name_order:patronymic_reversed vision/names:_split_glued_markers vision/names:canonical_name_tokens').split())],  # UMS C2
+            'vision/sanitize:_normalise_reporting_date card_display:looks_like_date card_display:looks_like_clause_number '
+            'pathway_engine:parse_reporting_date offer_ic:guard_nric vision/names:nric_close vision/names:nric_match '
+            'offer_course_match:letter_institution offer_course_match:programme_line pathway_match:distinctive_tokens '
+            'pathway_engine:_name_status vision/names:name_match vision/names:relationship_name_match '   # UMS C2
+            'name_order:patronymic_reversed vision/names:_split_glued_markers vision/names:canonical_name_tokens').split())],
     },
     'stpm_parse': {
         'constant': (f'{_APP}/stpm_parse.py', 'PARSER_VERSION'),

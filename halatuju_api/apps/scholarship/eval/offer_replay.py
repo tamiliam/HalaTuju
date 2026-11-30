@@ -176,7 +176,7 @@ def blank_page2_of(eval_dir, key, page_texts) -> bool:
 
 
 def parser_diagnosis(text, route='vision', page1_layer='', profile_nric='', page1_layout='', page_texts=None,
-                     blank_page2=False):
+                     blank_page2=False, profile_name=''):
     """Why the Exact read locks or not — {detected, titled, empty_required, guard, locked, fields}.
     The parser's own walk (`offer_parse.diagnose`), then `offer_exact.exact_read` as production derives
     its inputs (a text-layer ``route`` reads the identity from ``page1_layer``): guard `no_page1_layer`
@@ -185,7 +185,8 @@ def parser_diagnosis(text, route='vision', page1_layer='', profile_nric='', page
     d = offer_parse.diagnose(text, page1_layer if from_layer else None, page1_layout if from_layer else '',
                              page_texts if from_layer else None, blank_page2=bool(blank_page2) and from_layer)
     ex = exact_read(text, from_text_layer=from_layer, page1_layer=page1_layer, profile_nric=profile_nric,
-                    page1_layout=page1_layout, page_texts=page_texts, blank_page2=blank_page2)
+                    page1_layout=page1_layout, page_texts=page_texts, blank_page2=blank_page2,
+                    profile_name=profile_name)               # UMS C2: as production
     guard = ('no_page1_layer' if from_layer and not (page1_layer or '').strip() and d['locked'] else
              d['guard'] or ('ic_guard' if d['locked'] and ex is None else None))
     return {'detected': d['family'], 'titled': d['titled'], 'empty_required': d['empty_required'],
@@ -194,11 +195,11 @@ def parser_diagnosis(text, route='vision', page1_layer='', profile_nric='', page
 
 
 def replay_letter(text, route, stored_fields, profile_nric='', page1_layer='', page1_layout='', page_texts=None,
-                  blank_page2=False):
+                  blank_page2=False, profile_name=''):
     """The replay record for one letter (see the module docstring)."""
     stored_fields = stored_fields if isinstance(stored_fields, dict) else {}
     usable = len((text or '').strip()) >= MIN_TEXT
-    diag = (parser_diagnosis(text, route, page1_layer, profile_nric, page1_layout, page_texts, blank_page2)
+    diag = (parser_diagnosis(text, route, page1_layer, profile_nric, page1_layout, page_texts, blank_page2, profile_name)
             if usable else
             {'detected': '', 'titled': False, 'empty_required': [], 'guard': None, 'locked': False,
              'fields': None})
@@ -270,6 +271,7 @@ def replay_corpus(eval_dir, write=False):
         page_texts = page_texts_of(eval_dir, key, route)
         record = replay_letter(text, route, vf.get('fields'),
                                profile_nric=(context.get(key) or {}).get('profile_nric') or '',
+                               profile_name=(context.get(key) or {}).get('profile_name') or '',
                                page1_layer=page1_of(eval_dir, key, route),
                                page1_layout=page1_layout_of(eval_dir, key, route),
                                page_texts=page_texts, blank_page2=blank_page2_of(eval_dir, key, page_texts))
