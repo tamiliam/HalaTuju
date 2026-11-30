@@ -545,6 +545,63 @@ class TestEpfParser(SimpleTestCase):
         self.assertEqual((r['name'], r['nric'], r['latest_balance']), ('', '', ''))
         self.assertIsNone(parse_by_labels('epf', 'PENYATA AHLI TAHUN 2026\nAhli KWSP\n'))
 
+    # ── TD-EPF part 2: the real balance off the PDF text layer (synthetic twin of its layout) ──
+    def test_text_layer_note_above_the_label_reads_the_real_balance(self):
+        from apps.scholarship.doc_parse_text import find_value
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER, TEXT_LAYER_NOTE
+        # The cause: the first "jumlah simpanan" is inside the note's sentence, before the label.
+        self.assertTrue(TEXT_LAYER_NOTE.endswith(find_value(TEXT_LAYER, r'jumlah\s+simpanan')))
+        r = parse_by_labels('epf', TEXT_LAYER)
+        self.assertEqual(r['latest_balance'], 'RM8150.00')
+        self.assertEqual((r['name'], r['nric'], r['statement_date']),
+                         ('RAVI A/L CONTOHSAMY', '820202-02-5252', '31/10/2026'))
+        self.assertEqual((r['months_counted'], r['monthly_contribution']), ('2', 'RM550.00'))
+
+    def test_a_figure_inside_the_note_is_never_the_balance(self):
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER, TEXT_LAYER_NOTE
+        # The same note worded with no comma before its age figure: the old first-match read
+        # would have stored 'RM55'. With the real label line it still reads the real balance...
+        no_comma = self._edit(TEXT_LAYER, TEXT_LAYER_NOTE,
+                              'Akaun 55 ialah jumlah simpanan ahli berumur 55')
+        self.assertEqual(parse_by_labels('epf', no_comma)['latest_balance'], 'RM8150.00')
+        # ...and without it, nothing — never the sentence's figure.
+        no_label = self._edit(no_comma, 'JUMLAH SIMPANAN: RM8,150.00\n', '')
+        self.assertEqual(parse_by_labels('epf', no_label)['latest_balance'], '')
+        self.assertEqual(parse_by_labels('epf', self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00\n',
+                                                           ''))['latest_balance'], '')
+
+    def test_a_note_ending_on_the_label_does_not_take_the_next_line(self):
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER, TEXT_LAYER_NOTE
+        # The sentence wrapped so the label ends its line and the next line opens with the age.
+        wrapped = self._edit(TEXT_LAYER, TEXT_LAYER_NOTE + '\ntahun.',
+                             'Akaun 55 merujuk kepada jumlah simpanan\n55 tahun ke atas.')
+        self.assertEqual(parse_by_labels('epf', wrapped)['latest_balance'], 'RM8150.00')
+        alone = self._edit(wrapped, 'JUMLAH SIMPANAN: RM8,150.00\n', '')
+        self.assertEqual(parse_by_labels('epf', alone)['latest_balance'], '')
+
+    def test_two_different_balances_are_blank(self):
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER
+        two = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00\n',
+                         'JUMLAH SIMPANAN: RM8,150.00\nJUMLAH SIMPANAN: RM9,150.00\n')
+        self.assertEqual(parse_by_labels('epf', two)['latest_balance'], '')
+        same = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00\n',
+                          'JUMLAH SIMPANAN: RM8,150.00\nJUMLAH SIMPANAN : RM 8,150.00\n')
+        self.assertEqual(parse_by_labels('epf', same)['latest_balance'], 'RM8150.00')
+
+    def test_balance_label_shapes_that_read(self):
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER
+        cases = {'JUMLAH SIMPANAN: RM8,150.00 (sehingga 31/10/2026)': 'RM8150.00',
+                 'JUMLAH SIMPANAN (RM) 8,150.00': 'RM8150.00',
+                 'JUMLAH SIMPANAN\n: RM 8,150.00': 'RM8150.00',
+                 'JUMLAH SIMPANAN\nRM8,150.5': 'RM8150.5',
+                 'JUMLAH SIMPANAN: RM8,150.005': '',          # a figure that runs on is not read
+                 'JUMLAH SIMPANAN\nRM8,150.00 Akaun Emas': '',  # label alone: the next line IS it
+                 'JUMLAH SIMPANAN: Rujuk Ringkasan': ''}
+        for line, want in cases.items():
+            with self.subTest(line=line):
+                text = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00', line)
+                self.assertEqual(parse_by_labels('epf', text)['latest_balance'], want)
+
     def test_good_layouts_read_as_before(self):
         from apps.scholarship.tests.fixtures_epf import SYNTHETIC
         r = parse_by_labels('epf', _KWSP)                          # inline 'Tarikh Penyata : ...'

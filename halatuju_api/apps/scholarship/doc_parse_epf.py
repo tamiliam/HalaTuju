@@ -153,8 +153,8 @@ def _shares_doubtful(rows: list) -> bool:
 # ── OCR-first S6 (2026-11-19): the RELAXED cell read, behind its lane switch ──────────────────
 #: The reader's version, stored as ``parser_version`` beside a rules read.
 EPF_PARSER_VERSION = '1.3.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
-#                                1.3.0 (TD-EPF): statement_date drops a leading ':'; a balance with
-#                                no digit is blank, never 'RM'
+#                                1.3.0 (TD-EPF): statement_date drops a leading ':'; the balance is
+#                                the figure right after "JUMLAH SIMPANAN", '' if not certain
 #: The settings switch (env ``OCR_FIRST_EPF_RELAXED_ENABLED=1``); off until Gate 1 passes.
 RELAXED_SWITCH = 'OCR_FIRST_EPF_RELAXED_ENABLED'
 _SECTION_START_RE = re.compile(r'caruman\s*semasa', re.IGNORECASE)
@@ -274,6 +274,42 @@ def _caruman_split(text: str) -> Optional[tuple]:
     return (f'RM{er:.2f}', f'RM{ee:.2f}') if seen else None
 
 
+#: TD-EPF part 2: "JUMLAH SIMPANAN" must be followed DIRECTLY by its figure (an optional "RM" /
+#: "(RM)" / ":" before it); words first means a sentence that only mentions the label.
+_BALANCE_LABEL_RE = re.compile(r'jumlah\s+simpanan', re.IGNORECASE)
+_BALANCE_FIGURE = r'(?:\(?\s*RM\s*\)?\s*:?\s*)?(-?\d[\d,]*(?:\.\d{1,2})?)'
+_BALANCE_INLINE_RE = re.compile(_BALANCE_FIGURE + r'(?!\.?\d|,\d)', re.IGNORECASE)   # the WHOLE figure
+_BALANCE_ALONE_RE = re.compile(_BALANCE_FIGURE + r'\s*$', re.IGNORECASE)
+
+
+def _epf_balance(text: str) -> str:
+    """The "JUMLAH SIMPANAN" balance → ``RM<n>`` (commas stripped), or '' when it is not certain.
+
+    TD-EPF part 2 (1.3.0): the myEPF PDF text layer prints a note ABOVE the label whose sentence
+    holds the words "jumlah simpanan" too. `find_value` took that sentence (the first match), and
+    the first figure in it was a comma ('RM', part 1 blanked it) — or, worded with no comma before
+    its age figure, a number that is not the balance. Every line holding the label is read here:
+
+      * label then text on its line → a candidate only when that text OPENS with the figure;
+      * label alone on its line → a candidate only when the next non-empty line IS the figure.
+    Exactly one distinct figure → it; none, or two that differ → '' (never a guess)."""
+    lines = _lines(text)
+    found = set()
+    for i, ln in enumerate(lines):
+        m = _BALANCE_LABEL_RE.search(ln)
+        if not m:
+            continue
+        rest = ln[m.end():].lstrip(' \t:=-').strip()
+        if rest:
+            fig = _BALANCE_INLINE_RE.match(rest)
+        else:
+            nxt = next((x for x in lines[i + 1:] if x), '')
+            fig = _BALANCE_ALONE_RE.match(nxt.lstrip(' \t:=-'))
+        if fig:
+            found.add(fig.group(1).replace(',', ''))
+    return f'RM{found.pop()}' if len(found) == 1 else ''
+
+
 def _tiada_in_section(text: str) -> bool:
     """A GENUINE "no contributions": "Tiada Transaksi" printed INSIDE the CARUMAN SEMASA section —
     after its header, before its end marker (PENGELUARAN / PELARASAN), with no date or figure in
@@ -306,10 +342,11 @@ def _parse_epf(text: str) -> Optional[dict]:
     em = re.search(r'\d{6,}', find_value(text, r'no\.?\s*majikan'))
     employer = em.group(0) if em else ''
     found_balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
-    # TD-EPF (1.3.0): `_first_rm_figure` matches a comma with no digit, so a balance cell read as
-    # ',' gave the bare 'RM' (live PDF text layers). A balance holding no digit is blank. The
-    # read-or-refuse gate below still sees the old value, so this changes no read's lane.
-    balance = found_balance if re.search(r'\d', found_balance) else ''
+    # TD-EPF (1.3.0): the stored balance is `_epf_balance` — the figure printed right after the
+    # label, '' when it is not certain (part 1: never the bare 'RM'; part 2: not the note's
+    # sentence above the label, which `find_value` took first on live PDF text layers). The
+    # read-or-refuse gate below still sees the old `found_balance`, so this changes no read's lane.
+    balance = _epf_balance(text)
     ym = re.search(r'penyata\s+ahli\s+tahun\s+(20\d{2})', text, re.IGNORECASE)
     year = ym.group(1) if ym else ''
     # TD-EPF (1.3.0): "Tarikh Penyata" alone on its line makes `find_value` return the NEXT line,
