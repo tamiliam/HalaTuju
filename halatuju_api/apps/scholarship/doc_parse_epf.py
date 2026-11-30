@@ -13,6 +13,7 @@ one, and importing this module first in a fresh interpreter succeeds.
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from typing import Optional
 
 from .doc_parse_text import _first_rm_figure, _lines, find_value, first_nric, has
@@ -274,12 +275,27 @@ def _caruman_split(text: str) -> Optional[tuple]:
     return (f'RM{er:.2f}', f'RM{ee:.2f}') if seen else None
 
 
-#: TD-EPF part 2: "JUMLAH SIMPANAN" must be followed DIRECTLY by its figure (an optional "RM" /
-#: "(RM)" / ":" before it); words first means a sentence that only mentions the label.
-_BALANCE_LABEL_RE = re.compile(r'jumlah\s+simpanan', re.IGNORECASE)
-_BALANCE_FIGURE = r'(?:\(?\s*RM\s*\)?\s*:?\s*)?(-?\d[\d,]*(?:\.\d{1,2})?)'
-_BALANCE_INLINE_RE = re.compile(_BALANCE_FIGURE + r'(?!\.?\d|,\d)', re.IGNORECASE)   # the WHOLE figure
-_BALANCE_ALONE_RE = re.compile(_BALANCE_FIGURE + r'\s*$', re.IGNORECASE)
+#: TD-EPF part 2 (fail closed): a balance line is the label STARTING its line, then only an optional
+#: "RM" / "(RM)" / ":" and the figure, then nothing (a trailing "(note)" is allowed); or the label
+#: alone on its line with the figure alone on the next. A label followed by words is a sentence.
+#: The figure: plain digits, or a thousands comma in valid groups of 3 only; 0-2 decimals.
+_BALANCE_FIG = r'(?P<fig>-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)'
+_BALANCE_PRE = r'(?P<rm>\(?\s*RM\s*\)?\s*:?\s*)?'
+_BALANCE_LINE_RE = re.compile(r'^\s*jumlah\s+simpanan\s*[:=-]?\s*' + _BALANCE_PRE + _BALANCE_FIG
+                              + r'\s*(?:\([^()]*\)\s*)?$', re.IGNORECASE)
+_BALANCE_LABEL_ALONE_RE = re.compile(r'^\s*jumlah\s+simpanan\s*[:=-]?\s*$', re.IGNORECASE)
+_BALANCE_NEXT_RE = re.compile(r'^\s*[:=-]?\s*' + _BALANCE_PRE + _BALANCE_FIG + r'\s*$', re.IGNORECASE)
+
+
+def _balance_figure(m) -> Optional[str]:
+    """The figure of a match, only when it carries RM, a thousands comma or two decimals (a bare
+    integer such as a year or an age is not a balance); else None."""
+    fig = m.group('fig')
+    if m.group('rm') and 'RM' in m.group('rm').upper():
+        return fig
+    if ',' in fig or re.search(r'\.\d{2}$', fig):
+        return fig
+    return None
 
 
 def _epf_balance(text: str) -> str:
@@ -288,26 +304,25 @@ def _epf_balance(text: str) -> str:
     TD-EPF part 2 (1.3.0): the myEPF PDF text layer prints a note ABOVE the label whose sentence
     holds the words "jumlah simpanan" too. `find_value` took that sentence (the first match), and
     the first figure in it was a comma ('RM', part 1 blanked it) — or, worded with no comma before
-    its age figure, a number that is not the balance. Every line holding the label is read here:
+    its age figure, a number that is not the balance. Every line holding the label is read here,
+    fail closed:
 
-      * label then text on its line → a candidate only when that text OPENS with the figure;
-      * label alone on its line → a candidate only when the next non-empty line IS the figure.
-    Exactly one distinct figure → it; none, or two that differ → '' (never a guess)."""
+      * the label must START its line and be followed only by the figure (nothing after it);
+      * label alone on its line → the next non-empty line must be the figure alone;
+      * the figure needs RM, a thousands comma or two decimals; "1 234.56" / "1,2,3" refuse.
+    Exactly one distinct figure (compared as numbers) → it; none, or two that differ → ''."""
     lines = _lines(text)
-    found = set()
+    found = {}
     for i, ln in enumerate(lines):
-        m = _BALANCE_LABEL_RE.search(ln)
-        if not m:
-            continue
-        rest = ln[m.end():].lstrip(' \t:=-').strip()
-        if rest:
-            fig = _BALANCE_INLINE_RE.match(rest)
-        else:
+        if _BALANCE_LABEL_ALONE_RE.match(ln):
             nxt = next((x for x in lines[i + 1:] if x), '')
-            fig = _BALANCE_ALONE_RE.match(nxt.lstrip(' \t:=-'))
+            m = _BALANCE_NEXT_RE.match(nxt)
+        else:
+            m = _BALANCE_LINE_RE.match(ln)
+        fig = _balance_figure(m) if m else None
         if fig:
-            found.add(fig.group(1).replace(',', ''))
-    return f'RM{found.pop()}' if len(found) == 1 else ''
+            found.setdefault(Decimal(fig.replace(',', '')), fig.replace(',', ''))
+    return f'RM{next(iter(found.values()))}' if len(found) == 1 else ''
 
 
 def _tiada_in_section(text: str) -> bool:

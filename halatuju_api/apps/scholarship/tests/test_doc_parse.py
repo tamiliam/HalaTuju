@@ -602,6 +602,38 @@ class TestEpfParser(SimpleTestCase):
                 text = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00', line)
                 self.assertEqual(parse_by_labels('epf', text)['latest_balance'], want)
 
+    def test_balance_wrong_number_probes_refuse(self):
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER
+        probes = ['jumlah simpanan 55 tahun ke atas RM 1,000',
+                  'Nota jumlah simpanan: 2025 dividen',
+                  'Jumlah simpanan RM 10,000 akan dikreditkan',
+                  'JUMLAH SIMPANAN: RM1 234.56',
+                  'JUMLAH SIMPANAN: RM1, 234.56',
+                  'JUMLAH SIMPANAN\n2026',
+                  'JUMLAH SIMPANAN: RM1,2,3']
+        for line in probes:
+            with self.subTest(line=line):
+                text = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00', line)
+                self.assertEqual(parse_by_labels('epf', text)['latest_balance'], '')
+
+    def test_balance_keep_cases_and_numeric_equality(self):
+        from apps.scholarship.tests.fixtures_epf import TEXT_LAYER
+        cases = {'JUMLAH SIMPANAN: RM 1,234.56': 'RM1234.56',
+                 'JUMLAH SIMPANAN RM1234.56': 'RM1234.56',
+                 'JUMLAH SIMPANAN (RM) 1,234.56': 'RM1234.56',
+                 'jumlah simpanan: RM1,234.56': 'RM1234.56',
+                 '  JUMLAH SIMPANAN\n  RM1,234.56': 'RM1234.56',
+                 'JUMLAH SIMPANAN\n1,234.56': 'RM1234.56',
+                 'JUMLAH SIMPANAN: RM0.00': 'RM0.00',
+                 'JUMLAH SIMPANAN: RM0': 'RM0',
+                 'JUMLAH SIMPANAN: RM1,234.5\nJUMLAH SIMPANAN: 1,234.50': 'RM1234.5',
+                 'JUMLAH SIMPANAN: RM1,234.56\nJUMLAH SIMPANAN: RM1,234.56': 'RM1234.56',
+                 'JUMLAH SIMPANAN: RM1,234.56\nJUMLAH SIMPANAN: RM2,234.56': ''}
+        for line, want in cases.items():
+            with self.subTest(line=line):
+                text = self._edit(TEXT_LAYER, 'JUMLAH SIMPANAN: RM8,150.00', line)
+                self.assertEqual(parse_by_labels('epf', text)['latest_balance'], want)
+
     def test_good_layouts_read_as_before(self):
         from apps.scholarship.tests.fixtures_epf import SYNTHETIC
         r = parse_by_labels('epf', _KWSP)                          # inline 'Tarikh Penyata : ...'
