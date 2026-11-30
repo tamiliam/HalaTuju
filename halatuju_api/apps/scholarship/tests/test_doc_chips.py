@@ -25,6 +25,7 @@ from apps.scholarship.tests.factories import (
 FIXTURE = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'doc_chip_parity.json'
 CHIP_KEYS = {'key', 'status', 'state', 'student_action', 'reason', 'kind'}
 _ACADEMIC = ('results_slip', 'higher_results', 'semester_result', 'school_leaving_cert')
+_PINNED_REASON = _ACADEMIC + ('birth_certificate', 'guardianship_letter')   # S6: the relationship reasons too
 
 
 def _cases():
@@ -49,7 +50,7 @@ class ParityFixtureTests(SimpleTestCase):
                 # S5 web review r1: an academic case also pins the served reason (the web checks each
                 # amber / red one has a reason line), so a wrong reason word goes red on both sides.
                 keep = ('key', 'status', 'state', 'kind', 'value') + (
-                    ('reason',) if case['doc']['doc_type'] in _ACADEMIC else ())
+                    ('reason',) if case['doc']['doc_type'] in _PINNED_REASON else ())
                 trimmed = [{k: c[k] for k in keep if k in c} for c in got]
                 self.assertEqual(trimmed, case['chips'])
                 # The fixture pill is TODAY's web (no Problem). The one change: a red fact chip is 'problem'.

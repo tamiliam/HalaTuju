@@ -99,23 +99,6 @@ def _note(label, reason):
 
 # ── the shared badge words ──────────────────────────────────────────────────────────────────
 
-_REL_LABEL = {'match': 'relCheck.confirmed', 'mismatch': 'relCheck.mismatch',
-              'check_near': 'relCheck.checkNumberOneDigit', 'check': 'relCheck.checkNumber',
-              'check_name': 'relCheck.checkName', 'check_both': 'relCheck.checkBoth',
-              'not_read': 'incomeProofCheck.notRead'}
-
-
-def _rel(key, status):
-    """``relPill`` (birth certificate, guardianship letter)."""
-    if status in ('match', 'mismatch'):
-        tone = status
-    elif status in ('check', 'check_near', 'check_name', 'check_both'):
-        tone = 'partial'
-    else:
-        tone = 'none'
-    return _badge(key, tone, status, _D + _REL_LABEL.get(_word(status), 'relCheck.reviewing'))
-
-
 def genuineness_note_key(doc_seen, doc_type='', status=''):
     """``genuinenessNoteKey``."""
     if doc_seen == 'sample_document':
@@ -324,17 +307,17 @@ def _str_checklist(doc, c):
     return chips + [_str_chip(_STR_STUDENT_KEY[r], st, why, capped=cap) for r, st, why in _str_rows(c, gf, cap)]
 
 
-def _birth_certificate_checklist(c):
-    """``BcChecklist``. No 'unreadable' row of its own (the officer drawer has one)."""
-    chips = [_rel('child', _get(c, 'child_status')),
-             _rel('mother', _coalesce(_get(c, 'display_mother_status'), _get(c, 'mother_status')))]
-    if _truthy(_get(c, 'father_name')):
-        chips.append(_rel('father', _get(c, 'father_status')))
-    return chips
-
-
-def _guardianship_checklist(c):
-    return [_rel('guardian', _get(c, 'guardian_status')), _rel('ward', _get(c, 'ward_status'))]
+def _relationship_checklist(doc):
+    """Chip S6: the officer's rules (``doc_chips_relationship``) on the student screen, each chip the field
+    name only (``relCheck.<key>``) with what the student does next on an amber / red one. The Father chip
+    shows on both screens (grey when the certificate names no father); nothing read = each name chip amber."""
+    from . import doc_chips_relationship as R
+    out = []
+    for key, status, reason, capped in R.rows_for(doc) or []:
+        chip = _chip(key, status, reason, _D + 'relCheck.' + key)
+        chip['student_action'] = R.student_action(key, chip['state'], chip['reason'], capped)
+        out.append(chip)
+    return out
 
 
 def _path_kind(s):
@@ -396,8 +379,8 @@ def _listed(doc):
         return []                                     # a check that is not an object (a dict is served first)
     pairs = (
         (('offer_letter',), 'pathway_check', _offer_letter_checklist),
-        (('birth_certificate',), 'bc_check', _birth_certificate_checklist),
-        (('guardianship_letter',), 'guardianship_check', _guardianship_checklist),
+        (('birth_certificate',), 'bc_check', lambda c: _relationship_checklist(doc)),
+        (('guardianship_letter',), 'guardianship_check', lambda c: _relationship_checklist(doc)),
     )
     if dt in _BILL_TYPES and _truthy(_get(doc, 'utility_check')):
         c = _check_obj(doc, 'utility_check')
@@ -419,6 +402,15 @@ def _listed(doc):
 
 
 # ── the public face ─────────────────────────────────────────────────────────────────────────
+
+def _type_note(doc, chips):
+    """The genuineness note beside a Type chip: the plain note gives way to a Type chip that really shows;
+    a special note (a sample copy) stays, and with no Type chip shown (likely genuine) today's note is kept."""
+    note = _genuineness_note(doc)
+    if any(c['key'] == 'type' for c in chips) and note and note[0]['label'] == _D + 'genuineness.note':
+        return []
+    return note
+
 
 def _academic_note(doc, chips):
     """Sprint 5: the genuineness note beside the academic Type chip, only for its special cases. With no
@@ -444,6 +436,9 @@ def chips_for(payload):
         return _listed(payload)                      # Sprint 3: the same for the slip and the EPF
     if _get(payload, 'doc_type') == 'str' and _check_obj(payload, 'str_check') is not None:
         return _listed(payload)                      # Sprint 4: the same for the STR
+    if _get(payload, 'doc_type') == 'birth_certificate' and _check_obj(payload, 'bc_check') is not None:
+        chips = _listed(payload)                     # S6: the Type chip replaces the plain note (special notes stay)
+        return chips + _type_note(payload, chips)
     if _get(payload, 'doc_type') in _ACADEMIC:
         from . import doc_chips_academic             # Sprint 5: the four academic types, once read
         if doc_chips_academic.serves_chips(payload):     # r2: a deferred read is not read; r4: but keeps its Type

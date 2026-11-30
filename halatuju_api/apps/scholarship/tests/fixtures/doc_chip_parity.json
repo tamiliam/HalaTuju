@@ -2167,19 +2167,22 @@
      "key": "child",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "mother",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "father",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -2201,19 +2204,22 @@
      "key": "child",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_one"
     },
     {
      "key": "mother",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_read"
     },
     {
      "key": "father",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_father"
     }
    ],
    "pill": "check"
@@ -2230,10 +2236,25 @@
    },
    "chips": [
     {
-     "key": "unreadable",
+     "key": "child",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "father",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
     }
    ],
    "pill": "check"
@@ -2254,16 +2275,32 @@
    },
    "chips": [
     {
-     "key": "unreadable",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
+     "key": "type",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_birth_certificate"
+    },
+    {
+     "key": "child",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_birth_certificate"
+    },
+    {
+     "key": "mother",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_birth_certificate"
+    },
+    {
+     "key": "father",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_birth_certificate"
     }
    ],
    "pill": "check"
@@ -2286,28 +2323,32 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_birth_certificate"
+    },
+    {
      "key": "child",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_birth_certificate"
     },
     {
      "key": "mother",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_birth_certificate"
     },
     {
      "key": "father",
      "status": "not",
      "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_birth_certificate"
     }
    ],
    "pill": "check"
@@ -2327,13 +2368,15 @@
      "key": "guardian",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ward",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     }
    ],
    "pill": "check"
@@ -2349,10 +2392,18 @@
    },
    "chips": [
     {
-     "key": "unreadable",
+     "key": "guardian",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "ward",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
     }
    ],
    "pill": "check"
@@ -3102,19 +3153,22 @@
      "key": "child",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "mother",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "father",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_father"
     }
    ],
    "pill": "unread"
@@ -3131,13 +3185,15 @@
      "key": "guardian",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ward",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
@@ -3534,10 +3590,25 @@
    },
    "chips": [
     {
-     "key": "unreadable",
+     "key": "child",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "father",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
     }
    ],
    "pill": "check"
@@ -7615,6 +7686,161 @@
    },
    "chips": [],
    "pill": "unread"
+  },
+  {
+   "name": "bc suspect type",
+   "doc": {
+    "id": 7649,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_status": "match",
+     "mother_status": "check",
+     "father_status": "match",
+     "father_name": "SAMPLE FATHER"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
+     "key": "child",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "check"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "bc no father named",
+   "doc": {
+    "id": 7650,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_status": "match",
+     "mother_status": "check_both",
+     "father_name": "",
+     "father_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "child",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "check_both"
+    },
+    {
+     "key": "father",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "no_father"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "bc mismatch check_near check_name",
+   "doc": {
+    "id": 7651,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_status": "mismatch",
+     "mother_status": "check_near",
+     "father_name": "SAMPLE FATHER",
+     "father_status": "mismatch"
+    }
+   },
+   "chips": [
+    {
+     "key": "child",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "check_near"
+    },
+    {
+     "key": "father",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "guardian unreadable wrong type",
+   "doc": {
+    "id": 7652,
+    "doc_type": "guardianship_letter",
+    "guardianship_check": {
+     "unreadable": true
+    },
+    "authenticity": {
+     "status": "not_guardianship_letter",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "guardian",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "ward",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -9029,7 +9255,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.confirmed"
+     "label": "scholarship.docs.relCheck.child"
     },
     {
      "key": "mother",
@@ -9037,7 +9263,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.confirmed"
+     "label": "scholarship.docs.relCheck.mother"
     },
     {
      "key": "father",
@@ -9045,7 +9271,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.confirmed"
+     "label": "scholarship.docs.relCheck.father"
     }
    ]
   },
@@ -9074,17 +9300,25 @@
      "key": "child",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.mismatch"
+     "label": "scholarship.docs.relCheck.child"
     },
     {
      "key": "mother",
      "status": "partial",
      "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkNumberOneDigit"
+     "label": "scholarship.docs.relCheck.father"
     }
    ]
   },
@@ -9113,25 +9347,25 @@
      "key": "child",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkNumber"
+     "label": "scholarship.docs.relCheck.child"
     },
     {
      "key": "mother",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkName"
+     "label": "scholarship.docs.relCheck.mother"
     },
     {
      "key": "father",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkBoth"
+     "label": "scholarship.docs.relCheck.father"
     }
    ]
   },
@@ -9162,15 +9396,23 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeProofCheck.notRead"
+     "label": "scholarship.docs.relCheck.child"
     },
     {
      "key": "mother",
-     "status": "unknown",
-     "state": "grey",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.reviewing"
+     "label": "scholarship.docs.relCheck.father"
     }
    ]
   },
@@ -9202,7 +9444,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.confirmed"
+     "label": "scholarship.docs.relCheck.child"
     },
     {
      "key": "mother",
@@ -9210,7 +9452,15 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.confirmed"
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.father"
     }
    ]
   },
@@ -9239,15 +9489,15 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.confirmed"
+     "label": "scholarship.docs.relCheck.guardian"
     },
     {
      "key": "ward",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.relCheck.checkNumber"
+     "label": "scholarship.docs.relCheck.ward"
     }
    ]
   },
@@ -14971,6 +15221,234 @@
      "student_action": "none",
      "kind": "note",
      "label": "scholarship.docs.genuineness.note"
+    }
+   ]
+  },
+  {
+   "name": "student bc unreadable",
+   "doc": {
+    "id": 9649,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_name": "SAMPLE CHILD",
+     "child_status": "no_ref",
+     "mother_name": "SAMPLE MOTHER",
+     "mother_nric": "",
+     "mother_status": "no_ref",
+     "father_name": "",
+     "father_status": "match",
+     "unreadable": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "child",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.child"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.father"
+    }
+   ]
+  },
+  {
+   "name": "student bc wrong type caps",
+   "doc": {
+    "id": 9650,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_name": "SAMPLE CHILD",
+     "child_status": "match",
+     "mother_name": "SAMPLE MOTHER",
+     "mother_nric": "",
+     "mother_status": "match",
+     "father_name": "SAMPLE FATHER",
+     "father_status": "match"
+    },
+    "authenticity": {
+     "status": "not_birth_certificate",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.type"
+    },
+    {
+     "key": "child",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.child"
+    },
+    {
+     "key": "mother",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.father"
+    }
+   ]
+  },
+  {
+   "name": "student bc suspect type",
+   "doc": {
+    "id": 9651,
+    "doc_type": "birth_certificate",
+    "bc_check": {
+     "child_name": "SAMPLE CHILD",
+     "child_status": "match",
+     "mother_name": "SAMPLE MOTHER",
+     "mother_nric": "",
+     "mother_status": "check_one",
+     "father_name": "SAMPLE FATHER",
+     "father_status": "match"
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.type"
+    },
+    {
+     "key": "child",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.child"
+    },
+    {
+     "key": "mother",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.mother"
+    },
+    {
+     "key": "father",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.father"
+    }
+   ]
+  },
+  {
+   "name": "student guardianship unreadable",
+   "doc": {
+    "id": 9652,
+    "doc_type": "guardianship_letter",
+    "guardianship_check": {
+     "unreadable": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "guardian",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.guardian"
+    },
+    {
+     "key": "ward",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.ward"
+    }
+   ]
+  },
+  {
+   "name": "student guardianship mismatch",
+   "doc": {
+    "id": 9653,
+    "doc_type": "guardianship_letter",
+    "guardianship_check": {
+     "guardian_name": "SAMPLE GUARDIAN",
+     "guardian_nric": "",
+     "guardian_status": "mismatch",
+     "ward_name": "SAMPLE NAME A",
+     "ward_status": "check_name"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "guardian",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.guardian"
+    },
+    {
+     "key": "ward",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.relCheck.ward"
     }
    ]
   }

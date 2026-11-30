@@ -327,28 +327,12 @@ def _income_proof(doc, gf, cap):
     return chips
 
 
-def _birth_certificate(doc, gf, cap):
-    c = _check_obj(doc, 'bc_check')
-    if c is None:
-        return []
-    if _truthy(_get(c, 'unreadable')):
-        return [_chip('unreadable', 'partial', 'unreadable')] + ([gf] if gf else [])
-    ms = _coalesce(_get(c, 'display_mother_status'), _get(c, 'mother_status'))
-    chips = [
-        _fc('child', cap, gf, fact_status(_get(c, 'child_status')), _get(c, 'child_status')),
-        _fc('mother', cap, gf, fact_status(ms), ms),
-        _fc('father', cap, gf, fact_status(_get(c, 'father_status')), _get(c, 'father_status')),
-    ]
-    return chips + ([gf] if gf else [])
-
-
-def _guardianship(doc):
-    c = _check_obj(doc, 'guardianship_check')
-    if c is None:
-        return []
-    if _truthy(_get(c, 'unreadable')):
-        return [_chip('unreadable', 'partial', 'unreadable')]
-    return [_chip(k, fact_status(_get(c, f'{k}_status')), _get(c, f'{k}_status')) for k in ('guardian', 'ward')]
+def _relationship(doc):
+    """Chip S6: the birth certificate (Type, Child, Mother, Father) and the guardianship letter (Guardian,
+    Ward); the rule lives in ``doc_chips_relationship`` (one rule for both audiences)."""
+    from . import doc_chips_relationship
+    rows = doc_chips_relationship.rows_for(doc)
+    return [] if rows is None else [_chip(k, st, why) for k, st, why, _ in rows]
 
 
 def _support_doc(doc):
@@ -431,10 +415,8 @@ def fact_chips(doc):
         return _str(doc, gf, cap)
     if dt in ('salary_slip', 'epf'):
         return _income_proof(doc, gf, cap)
-    if dt == 'birth_certificate':
-        return _birth_certificate(doc, gf, cap)
-    if dt == 'guardianship_letter':
-        return _guardianship(doc)
+    if dt in ('birth_certificate', 'guardianship_letter'):   # chip S6: the relationship rules
+        return _relationship(doc)
     if dt == 'income_support_doc':
         return _support_doc(doc)
     if dt in ('water_bill', 'electricity_bill'):

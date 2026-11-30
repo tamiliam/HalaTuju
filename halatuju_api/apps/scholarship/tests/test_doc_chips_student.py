@@ -57,11 +57,11 @@ class StudentParityFixtureTests(SimpleTestCase):
                         self.assertEqual(chip['value'], chip['value'].strip())
                     if chip['kind'] == 'plain':
                         self.assertEqual(chip['reason'], '')      # the web fallback serves the same
-                    # Sprint 2 / 3 / 4 / 5: the bills, slips, EPF, STR and academic documents ask the student
+                    # Sprint 2 / 3 / 4 / 5 / S6: the bills, slips, EPF, STR, academic and relationship documents ask the student
                     # to act on an amber / red chip.
                     if case['doc'].get('doc_type') in ('water_bill', 'electricity_bill', 'salary_slip', 'epf', 'str',
                                                        'results_slip', 'higher_results', 'semester_result',
-                                                       'school_leaving_cert'):
+                                                       'school_leaving_cert', 'birth_certificate', 'guardianship_letter'):
                         self.assertIn(chip['student_action'], doc_chips.STUDENT_ACTIONS)
                     else:
                         self.assertEqual(chip['student_action'], 'none')

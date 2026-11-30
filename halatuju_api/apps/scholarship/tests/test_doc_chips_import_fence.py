@@ -51,7 +51,7 @@ _ENGINE = re.compile(
     r'|eligibility.*|pool|payments|.*_gift|gift_.*|.*_gifts)$')
 _NOT_ENGINES = {'tests', 'migrations', 'management', 'views', 'views_admin', 'emails', 'eval'}
 ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py'}
-_CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic'}   # Sprint 5: + academic
+_CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship'}   # Sprint 5: + academic; S6: + relationship
 # The chip family itself (the student module imports the officer one), by FULL path: a file elsewhere
 # that merely shares the name is still scanned.
 _CHIP_PATHS = {f'apps/scholarship/{m}.py' for m in _CHIP_MODULES}
@@ -332,7 +332,8 @@ class DocChipsImportFenceTests(SimpleTestCase):
 
     def test_the_importer_scan_skips_the_chip_files_by_full_path_only(self):
         for rel in ('apps/scholarship/doc_chips.py', 'apps/scholarship/doc_chips_student.py',
-                    'apps/scholarship/doc_chips_academic.py', 'apps/scholarship/tests/test_x.py', 'apps/courses/migrations/0001_x.py'):
+                    'apps/scholarship/doc_chips_academic.py', 'apps/scholarship/doc_chips_relationship.py',
+                    'apps/scholarship/tests/test_x.py', 'apps/courses/migrations/0001_x.py'):
             with self.subTest(rel):
                 self.assertTrue(_skipped_by_the_importer_scan(pathlib.PurePosixPath(rel)))
         for rel in ('apps/courses/doc_chips.py', 'apps/scholarship/views/doc_chips_student.py',
@@ -348,7 +349,7 @@ class DocChipsImportFenceTests(SimpleTestCase):
             f'for m in {modules!r}:\n'
             '    importlib.import_module(m)\n'
             "    if {'apps.scholarship.doc_chips', 'apps.scholarship.doc_chips_student',\n"
-            "        'apps.scholarship.doc_chips_academic'} & set(sys.modules):\n"
+            "        'apps.scholarship.doc_chips_academic', 'apps.scholarship.doc_chips_relationship'} & set(sys.modules):\n"
             "        print('LOADED_BY ' + m); sys.exit(3)\n"
             "print('CLEAN')\n"
         )
