@@ -235,4 +235,4 @@ class TestTheVersionBumps(SimpleTestCase):
                 self.assertEqual(list(log)[-1], version)
                 self.assertNotEqual(version, old)
         self.assertEqual((ic.MODEL_VERSION, supporting_doc.MODEL_VERSION, sample_stamp.SAMPLE_CHECK_VERSION,
-                          results_doc.MODEL_VERSION), ('1.1.0', '1.1.0', '1.1.0', '1.37.0'))
+                          results_doc.MODEL_VERSION), ('1.1.0', '1.1.0', '1.1.0', '1.38.0'))

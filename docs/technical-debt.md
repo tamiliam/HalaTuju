@@ -10184,3 +10184,11 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-825] BT / BTE on a card is treated as "cannot place" - low
 
 **Raised 2026-11-29 (OCR-15 part B review).** The place check reads only the joiners A/L, A/P, S/O, D/O, BIN and BINTI. A card printed with BT or BTE has no joiner the check knows, so a sister's card printed with BT or BTE in the father's slot stays as it was before part B (a match). Adding BT / BTE to the place check is the owner's call. **Fix (if the owner says yes):** add BT and BTE to the place-check joiners, keep the TD-408 newly derived marker untouched, and add tests. *(A-S)*
+
+### [TD-IIUM-CERT] An IIUM certification letter or CFS higher-results document gets no authenticity by design - medium
+
+**Raised 2026-11-30 (OCR lane, app 1057, placeholder number: the lead gives the real TD at push).** An IIUM certification letter, or a Centre for Foundation Studies results document filed as higher results, stores no authenticity at all. `authenticity.py` (about lines 95-97) sends it to `stpm_slot_genuineness` (`stpm_doc.py` about line 129) and `matric_poly_higher_genuineness` (`matric_poly_doc.py` about lines 309-324), and both return `{}` for it. Nothing is stored, so every chip on it reads amber. Docs seen: 8734, 8735, 8790, 8916, and a deleted doc on app 1057. **Fix:** give the IIUM certification / CFS results page its own recognised reading (or a plain "not checked" result the chips can show), with tests. Not fixed here. *(A-S)*
+
+### [TD-BOM] A text PDF that starts with a stray byte-order mark fails the visibility check and goes the paid Vision route - low
+
+**Raised 2026-11-30 (OCR lane, app 1057, placeholder number: the lead gives the real TD at push).** A text PDF with a stray byte-order mark before `%PDF` fails the visibility check (`pdf_pages.py` about line 331). Its free text layer is refused, so the page is read by the paid Vision route instead. **Fix:** decide whether a leading byte-order mark may be skipped safely before the check (and how pdfium treats it), then add a test. Not fixed here. *(A-S)*

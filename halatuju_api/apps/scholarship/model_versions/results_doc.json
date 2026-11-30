@@ -40,5 +40,10 @@
     "also_ok": [
       {"digest": "68868c949fb7a180059e4c7c147e18aa0a2f848362125d958b5d11939ebfa284", "note": "Review r1 of OCR-16 (2026-11-28): genuineness/ai_model.py only. The default (setting unset) 2.5 path is unchanged byte for byte, so the default path cannot change an answer (the 3.8 path is off and unreleased). The 3.8 path, never run live (the setting is unset and the eval writes nothing), now sends the stripped lower-case name, falls back from a junk Django setting to the env var, reads a missing or null reason as empty text, and keeps two refusals labelled refused."}
     ]
+  },
+  "1.38.0": {
+    "digest": "bd6fb0d760eb5f1c6691d77ceec6052f21130c120246aeb098eb0d52f34be858",
+    "note": "2026-11-30: #1057. IIUM's short English offer layout (Sept 2025) prints no office line (Academic Management and Admission Division), so the 1.26.0 English reading never opened and the letter read not_offer_letter. offer_signatures.english_ua_lists rule 2 now holds on the office OR a sign-off after the offer sentence (a bare Director line, or a closing: Wassalam / Yours ...); with no office line after the sentence, rule 5 reads the signature block from that sign-off (_signoff_block), and a page with no office and no sign-off stays shut. The English finality row gains the terms sentence (THIS OFFER HAS TO BE READ TOGETHER WITH THE TERMS AND CONDITIONS), read only inside the English reading. No band, weight or threshold change; a page with an office line after the sentence is read exactly as under 1.37.0.",
+    "also_ok": []
   }
 }
