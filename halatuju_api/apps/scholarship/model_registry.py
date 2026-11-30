@@ -144,7 +144,7 @@ MODELS = {
             'vision/sanitize:_normalise_reporting_date card_display:looks_like_date card_display:looks_like_clause_number '
             'pathway_engine:parse_reporting_date offer_ic:guard_nric vision/names:nric_close vision/names:nric_match '
             'offer_course_match:letter_institution offer_course_match:programme_line pathway_match:distinctive_tokens '
-            'pathway_engine:_name_status vision/names:name_match vision/names:relationship_name_match '   # UMS C2
+            'pathway_engine:_name_status vision/names:name_match vision/names:relationship_name_match vision/names:_tokens_close '  # C2
             'name_order:patronymic_reversed vision/names:_split_glued_markers vision/names:canonical_name_tokens').split())],
     },
     'stpm_parse': {

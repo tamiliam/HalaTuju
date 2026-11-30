@@ -196,18 +196,29 @@ def _name_word_set(s) -> set:
     return set(re.findall(r"[A-Z0-9']+", (s or '').upper()))
 
 
+def _tail_close_to_profile(name_tail, profile_name) -> bool:
+    """True when a name word of ``name_tail`` equals, or is close to (`vision.names._tokens_close`, called as
+    it is: the slip the name matcher forgives, e.g. a trailing H), a name word of ``profile_name`` (C2 r2)."""
+    from .vision.names import _tokens_close, canonical_name_tokens
+    prof = canonical_name_tokens(profile_name or '')
+    return any(_tokens_close(t, p) for t in canonical_name_tokens(name_tail or '') for p in prof)
+
+
 def name_cut_verdict(lane, candidate_name, profile_name, name_tail='') -> str:
     """The refusal reason when a deterministic lock on ``lane`` must not stand because its name may be cut
     short, else ''. Only lanes in `NAME_PARTIAL_REFUSES`; fail closed (review r1): 'no_profile_name' — no
-    profile name to judge against; 'name_tail_in_profile' — the line the C2 default read as the address
-    (``name_tail``, `offer_parse_university._read_as_address`) shares a word with the profile name (the
-    matcher compares word SETS, so a cut name can still read 'match'); 'name_partial' — the name is a
+    profile name to judge against (blank, or no name word once `canonical_name_tokens` drops BIN, A/L, '-',
+    ...; r2); 'name_tail_in_profile' — a word of the line the C2 default read as the address (``name_tail``,
+    `offer_parse_university._read_as_address`) is in the profile name, or close to one of its words (r2: the
+    matcher forgives a slip, so a cut name can still read 'match'); 'name_partial' — the name is a
     'partial' match (`pathway_engine._name_status`: one name's parts a strict subset of the other's)."""
+    from .vision.names import canonical_name_tokens
     if lane not in NAME_PARTIAL_REFUSES:
         return ''
-    if not (profile_name or '').strip():
+    if not (profile_name or '').strip() or not canonical_name_tokens(profile_name):
         return 'no_profile_name'
-    if _name_word_set(name_tail) & _name_word_set(profile_name):
+    if (_name_word_set(name_tail) & _name_word_set(profile_name)
+            or _tail_close_to_profile(name_tail, profile_name)):
         return 'name_tail_in_profile'
     from .pathway_engine import _name_status
     return 'name_partial' if _name_status(candidate_name or '', profile_name, True) == 'partial' else ''

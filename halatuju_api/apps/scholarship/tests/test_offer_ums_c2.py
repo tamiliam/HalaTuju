@@ -110,6 +110,48 @@ class TestThePartialNet(SimpleTestCase):
                 self.assertEqual(name_cut_verdict(lane, NAME, ''), '')
 
 
+class TestTheNetReviewR2(SimpleTestCase):
+    """Review r2: the tail check forgives the slips the name matcher forgives (`vision.names._tokens_close`),
+    and a profile name with no name word refuses like a blank one. Both only refuse more; never lock more."""
+
+    def test_a_cut_name_with_a_close_tail_word_never_locks(self):
+        """Both directions of a trailing H: the tail word is not in the profile's word set, yet the matcher
+        reads the cut name as 'match' — so the line read as the address must be compared close, not exact."""
+        from apps.scholarship.pathway_engine import _name_status
+        for letter, profile in (('ZORB QUELLH BIN ZORB\nQUELLH', 'ZORB QUELL BIN ZORB QUELL'),
+                                ('ZORB QUELL BIN ZORB\nQUELL', 'ZORB QUELLH BIN ZORB QUELLH')):
+            with self.subTest(letter=letter):
+                cut = letter.split('\n')[0]
+                self.assertEqual(_name_status(cut, profile, True), 'match')       # why the exact check missed it
+                self.assertEqual(read_ums(ums(name=letter))[0]['candidate_name'], cut)
+                why = {}
+                self.assertIsNone(exact_read(ums(name=letter), profile_name=profile, why=why))
+                self.assertEqual(why, {'lane': LANE, 'reason': 'read_name_tail_in_profile'})
+
+    def test_a_profile_name_with_no_name_word_never_locks(self):
+        for profile in ('-', '.', 'BIN', ' BIN '):
+            with self.subTest(profile=profile):
+                why = {}
+                self.assertIsNone(exact_read(ums(), profile_name=profile, why=why))
+                self.assertEqual(why, {'lane': LANE, 'reason': 'read_no_profile_name'})
+                self.assertEqual(name_cut_verdict(LANE, NAME, profile), 'no_profile_name')
+
+    def test_the_normal_full_name_lock_still_locks(self):
+        """The guard: the whole name on one line, and a far tail word (no close word in the profile), lock."""
+        self.assertEqual(exact_read(ums(), profile_name=NAME)['fields']['candidate_name'], NAME)
+        ex = exact_read(ums(name=f'{NAME}\nQUELLAN ZORB'), profile_name=NAME)
+        self.assertEqual(ex['fields']['candidate_name'], NAME)
+        self.assertEqual(name_cut_verdict(LANE, NAME, NAME, 'KUDATOR'), '')
+
+    def test_other_lanes_are_unaffected(self):
+        for lane in ('', 'ua:UUM', 'ua:UiTM', 'ua:UMK', 'ua:UPSI'):
+            with self.subTest(lane=lane):
+                self.assertEqual(name_cut_verdict(lane, 'ZORB QUELLH BIN ZORB', 'ZORB QUELL BIN ZORB QUELL',
+                                                  'QUELLH'), '')
+                for profile in ('-', '.', 'BIN'):
+                    self.assertEqual(name_cut_verdict(lane, NAME, profile), '')
+
+
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, OCR_FIRST_LANES=(LANE,))
 class TestTheVisionBranchSendsTheProfileName(TestCase):
     def _run(self, profile_name):
