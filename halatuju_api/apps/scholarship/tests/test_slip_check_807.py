@@ -14,9 +14,12 @@ from apps.scholarship import academic_engine, doc_chips as O, doc_chips_student 
 from apps.scholarship.academic_engine import student_slip_check
 from apps.scholarship.help_engine import verdict_for_document
 from apps.scholarship.resolution import doc_match_verdict
+from apps.scholarship.services.blockers import document_red_blockers, document_unreadable_blockers
+from apps.scholarship.slip_coach import coach_detail
 from apps.scholarship.verdict_ladder import _academic_red_chips
 from apps.scholarship.tests.test_slip_check_matrix import (
-    CORE_ROWS, CORE_TYPED, DEGREE, DIPLOMA_HELD, GENUINE, PROBABLE, _academic, _app, _doc, cgpa_read, spm_read)
+    CORE_ROWS, CORE_TYPED, DEGREE, DIPLOMA_HELD, GENUINE, POST_SPM, PROBABLE, SHORT_ROWS, SPM_HELD, _academic, _app,
+    _doc, cgpa_read, spm_read)
 
 HELD = {**DIPLOMA_HELD, 'spm_prereq_grades': CORE_TYPED}
 #: The 807 shape: four graded rows, English not among them.
@@ -72,7 +75,9 @@ class TertiaryShortRead807(TestCase):
         app, slip = self._case(READ_807)
 
         def readers():
-            return (_academic(app), doc_match_verdict(slip), verdict_for_document(slip), _academic_red_chips(app))
+            return (_academic(app), doc_match_verdict(slip), verdict_for_document(slip), _academic_red_chips(app),
+                    document_red_blockers(app), document_unreadable_blockers(app),
+                    coach_detail(slip, 'slip_grade_mismatch'))
 
         before = readers()
         with mock.patch.object(academic_engine, 'student_slip_check', _without_flag):
@@ -100,6 +105,18 @@ class TertiaryShortRead807(TestCase):
         chk = student_slip_check(slip)
         self.assertEqual(chk['subjects'], 'not_compared')
         self.assertEqual(_officer(_payload(chk))['subjects'][0], 'grey')
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
+class SpmRouteShortReadUnchanged(TestCase):
+    def test_the_spm_route_short_read_chip_is_as_before(self):
+        # The SPM route already says 'pending' on a short read: the flag adds nothing there.
+        app = _app(SPM_HELD, POST_SPM)
+        slip = _doc(app, 'results_slip', spm_read(SHORT_ROWS), GENUINE)
+        chk = student_slip_check(slip)
+        self.assertEqual((chk['subjects'], chk['subjects_short']), ('pending', True))
+        self.assertEqual(_officer(_payload(chk)), _officer(_payload(_without_flag(slip))))
+        self.assertEqual(_officer(_payload(chk))['subjects'], ('amber', 'pending'))
 
 
 class SubjectsShortChipRule(SimpleTestCase):

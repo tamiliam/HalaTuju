@@ -500,6 +500,7 @@ scrub.register_codes((
     'student_verdict',
     'study_months',
     'subjects_open',
+    'subjects_short',          # #807 (2026-12-01): chip-only slip-check key
     'superseded_at',
     'superseded_by',
     'tanaman_makanan',
