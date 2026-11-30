@@ -108,7 +108,7 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
             const st = v.chipKey ? chips.find((c) => c.key === v.chipKey)?.state : undefined
             return (
               <Row key={v.labelKey} label={t(`${P}${v.labelKey}`)}>
-                <span className={st ? STATE_COLOURS[st].text : ''}>{v.valueKey ? t(`${P}${v.valueKey}`) : v.value || none}</span>
+                <span className={st ? STATE_COLOURS[st].text : ''}>{v.value || none}</span>
               </Row>
             )
           })}

@@ -112,7 +112,6 @@ describe('the Checks panel for an academic document', () => {
   test('no Rule line in the academic panel', async () => {
     const c = await panel(slip(SLIP))
     expect(c.textContent).not.toMatch(/Rule/)
-    expect(row(c, 'checks.bill.dateRule')).toBeNull()
   })
 
   test('higher results: Name, Kind declared vs detected, CGPA entered vs read, the Results rows', async () => {

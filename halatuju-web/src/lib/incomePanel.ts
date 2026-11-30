@@ -22,8 +22,6 @@ export interface IncomeValue {
   value: string
   /** The row's colour follows this chip's state (the STR Status and Year rows). */
   chipKey?: string
-  /** An i18n key for the value (a fixed rule line); drawn instead of `value`. */
-  valueKey?: string
 }
 
 export interface IncomeChecks {

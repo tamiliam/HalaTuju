@@ -28,6 +28,7 @@ Owner decision 29 Nov (principle: every item on the reviewer page must help the 
 - **Words:** deleted `checks.bill.dateRule`, `checks.bill.dateRuleText`, `checks.bill.reasonableValue.*`, `checks.income.dateRuleText`, `checks.str.yearRule` (en / ms / ta). The student screen and the notes icon are untouched.
 - **Guide and FAQ:** `basics-four-checks` and `faq-reviewer` say the drawer shows chips only and the Checks panel gives the reason.
 - **Tests:** drawer and panel tests updated; new tests pin no reason line in the drawer, no Rule line in any panel, and the Period rule.
+- **Known cost (accepted under the owner's chips-only rule):** a drawer row with no file link (the server could not sign the file) can no longer be opened, so its reasons are not shown anywhere. Rare (a mis-filed or unsignable file).
 
 ### feat: OCR-15 part B - the parentage marker must sit in the father's place
 

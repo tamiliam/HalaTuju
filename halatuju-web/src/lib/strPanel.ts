@@ -1,6 +1,6 @@
 /**
  * THE OPENED STR PAGE'S "CHECKS" PANEL DATA (chip Sprint 4, Phase B) — the Name and IC No on the page
- * beside the IC on file for the family member it was checked against, the Status word, and the Year against the rule.
+ * beside the IC on file for the family member it was checked against, the Status word, and the Year.
  *
  * PRESENTING ONLY: built from fields the API already serves on the application detail the cockpit has
  * loaded (no new request, no new rule). Names and IC numbers live here and in the panel, never in the

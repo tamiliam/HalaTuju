@@ -97,11 +97,12 @@ describe('the Checks panel for a bill', () => {
     expect(labels).toContain('Bill date')
   })
 
-  it('keeps Period when it differs from the bill date', () => {
+  it('keeps Period when the bill date reads Not shown but a raw period was read', () => {
     const { click } = open(bill())
     const checks = click()!.checks!
-    const { container } = render(<DocChecksPanel checks={{ ...checks, bill: { ...checks.bill!, billMonth: 'Aug 2026', period: 'Jul 2026 - Aug 2026' } }} />)
+    const { container } = render(<DocChecksPanel checks={{ ...checks, bill: { ...checks.bill!, billMonth: '', period: 'Jul 2026 - Aug 2026' } }} />)
     const labels = [...container.querySelectorAll('[data-bill-checks] dt')].map((e) => e.textContent)
+    expect(labels).toContain('Bill date')
     expect(labels).toContain('Period')
     expect(container.textContent).toContain('Jul 2026 - Aug 2026')
   })

@@ -306,9 +306,10 @@ export const REVIEWER_FAQ: QA[] = [
     {
       q: <>A higher result on the <strong>SPM slot</strong> shows a red Type chip, but the other chips are not red. Why?</>,
       a: <>The student uploaded an STPM, matriculation, foundation or diploma result where the SPM slip belongs. The
-        red Type chip says so (&ldquo;A higher result was uploaded as the SPM slip.&rdquo;). It is a results document,
-        so its name is still checked and nothing else turns red. Ask for the SPM slip. An amber Type that says the final
-        one is still owed means the page is not the final result: ask for the final transcript.</>,
+        red Type chip is the sign: open it and the Checks panel says so (&ldquo;A higher result was uploaded as the SPM
+        slip.&rdquo;). It is a results document, so its name is still checked and nothing else turns red. Ask for the
+        SPM slip. An amber Type whose Checks panel says the final one is still owed means the page is not the final
+        result: ask for the final transcript.</>,
     },
     {
       q: <>Why is a semester result&rsquo;s <strong>CGPA</strong> not coloured, and what do the school-leaving chips mean?</>,

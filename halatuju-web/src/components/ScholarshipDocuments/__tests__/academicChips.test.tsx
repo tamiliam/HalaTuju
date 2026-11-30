@@ -3,7 +3,7 @@
  *
  * Chip Sprint 5 Phase C: the four academic documents (results slip, higher results, semester result,
  * school-leaving certificate) on the web. Both screens draw the SERVED chips only: the officer drawer's
- * `ChipLine` + `ReasonLines`, and the student card's `AcademicChecklist` (through the real `DocChecks`).
+ * `ChipLine` (chips only, no reason lines), and the student card's `AcademicChecklist` (through the real `DocChecks`).
  * `t` echoes its key; every key the screens ask for must exist in en, ms and ta.
  */
 import { render } from '@testing-library/react'

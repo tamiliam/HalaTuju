@@ -15,11 +15,9 @@ export interface BillChecks {
   appAddress: string
   /** 'MMM YYYY' read off the bill; '' when undated. */
   billMonth: string
-  /** Plain values: amount, period, arrears (already formatted), Reasonable word key. */
+  /** Plain values shown in the panel: amount and period (already formatted). */
   amount: string
   period: string
-  arrears: string
-  reasonable: string
   nameNote: string
   reasonableDetail: string
 }
@@ -55,8 +53,6 @@ export function billChecksFor(d: AdminApplicantDocument, app: AdminScholarshipDe
     billMonth: (c.bill_month || '').trim(),
     amount: pick('amount')?.value ?? '',
     period: pick('period')?.value ?? '',
-    arrears: pick('arrears')?.value ?? '',
-    reasonable: c.reasonable_status || '',
     nameNote: c.name_note || '',
     reasonableDetail: c.reasonable_detail || '',
   }
