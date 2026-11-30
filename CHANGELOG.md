@@ -63,6 +63,10 @@ Branch ums-c2-name-line, not pushed. Migration: none. Services: api. The UMS lan
 - **Versions:** `offer_parse` 2.9.0 (`pathway_engine._name_status` and what it reaches now pinned); offer reader 2.15.0 (version line only, digest unchanged).
 - **Tests:** new `test_offer_ums_c2.py` (the one-word first address line, the refusals that stay, the 'partial' net both ways, fail closed on a wrapped name, UMS only, the vision branch); two wrap tests in `test_offer_parse_university.py` updated.
 
+### test: the decisionMissing greyed-press test no longer flakes on a slow machine
+
+Test only (TD-NEW-flaky-decisionmissing, branch misc-flaky-decisionmissing, not pushed). Migration: none. Services: web. The page's load leaves a passive effect queued (DecisionCard resets its alert when the missing list changes); a press made before it runs has its alert wiped, which Cloud Build hit on 24, 26 and 30 Nov. The test's `loaded()` now flushes those effects in act before any press. No product code changed.
+
 ### feat: OCR-15 part B - the parentage marker must sit in the father's place
 
 Owner option A, 29 Nov 2026 (branch ocr-15-partB-marker, not pushed). Identity work. Verdict engine 2026-11-29.4 after review fix 2. Migration: none. Services: api, web (the review fix adds one officer message in en / ms / ta).
