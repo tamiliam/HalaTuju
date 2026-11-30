@@ -45,7 +45,8 @@ class TestTheSettingDefaultKeepsToday(SimpleTestCase):
                 self.assertTrue(ok(call()))
                 self.assertEqual(m.call_count, 1)
                 self.assertEqual(m.call_args.kwargs['models'], FLASH_25_CASCADE)
-                self.assertNotIn('enum', json.dumps(m.call_args.args[1]))   # the schema as today
+                # the verdict as today (no enum); the OCR-16-fix defect_code is a closed list on every path
+                self.assertNotIn('enum', m.call_args.args[1]['properties'].get('verdict', {}))
 
     def test_unset_does_not_retry_a_malformed_answer(self):
         for name, call, good, _ok, _fail in SITES:
@@ -225,8 +226,8 @@ class TestTheSchemas(SimpleTestCase):
 
 class TestTheVersionBumps(SimpleTestCase):
     def test_each_check_moved_to_a_new_logged_version(self):
-        for key, version, old in (('ic', ic.MODEL_VERSION, '1.0.0'),
-                                  ('supporting_doc', supporting_doc.MODEL_VERSION, '1.0.0'),
+        for key, version, old in (('ic', ic.MODEL_VERSION, '1.1.0'),
+                                  ('supporting_doc', supporting_doc.MODEL_VERSION, '1.1.0'),
                                   ('sample_stamp', sample_stamp.SAMPLE_CHECK_VERSION, '1.0.0'),
                                   ('results_doc', results_doc.MODEL_VERSION, '1.36.0')):
             with self.subTest(model=key):
@@ -235,4 +236,4 @@ class TestTheVersionBumps(SimpleTestCase):
                 self.assertEqual(list(log)[-1], version)
                 self.assertNotEqual(version, old)
         self.assertEqual((ic.MODEL_VERSION, supporting_doc.MODEL_VERSION, sample_stamp.SAMPLE_CHECK_VERSION,
-                          results_doc.MODEL_VERSION), ('1.1.0', '1.1.0', '1.1.0', '1.38.0'))
+                          results_doc.MODEL_VERSION), ('1.2.0', '1.2.0', '1.1.0', '1.38.0'))

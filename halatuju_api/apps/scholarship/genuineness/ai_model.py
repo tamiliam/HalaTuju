@@ -15,8 +15,9 @@ Gemini through `ask` here, behind ONE setting:
     malformed answer or a document refusal (DOCUMENT_FAILED), no retry on a service error (our
     side). Still malformed after the retry → a DOCUMENT_FAILED error marked MALFORMED; refused twice
     → the refusal itself. Every caller already turns either into "no signal" (never a penalty).
-    The free-text `reason` alone is soft (review r1): missing, null or not text, it reads '' and
-    the verdict stands — a fake must not slip to no signal because the model gave no reason.
+    The free-text `reason` is soft (review r1): missing, null or not text, it reads '' and the
+    verdict stands — a fake must not slip to no signal because the model gave no reason. The
+    OCR-16-fix `defect_code` is soft the same way (the caller then stores `DEFECT_UNSPECIFIED`).
   * any other value (a 2.5 name, a typo, a Lite variant, a non-text value) is refused with a
     warning; a refused Django setting falls back to the env var, then to the 2.5 cascade — never an
     unvetted model on a document verdict.
@@ -37,8 +38,31 @@ MAX_CALLS = 2
 #: The reason stored with a 3.8 answer that failed the check (the retry's too).
 MALFORMED = 'MALFORMED_GENUINENESS_ANSWER'
 
-#: Free-text keys a 3.8 answer may leave out, null or mistype: read as '' and the verdict stands.
-SOFT_KEYS = ('reason',)
+#: Keys a 3.8 answer may leave out, null or mistype: read as '' and the verdict stands. `defect_code`
+#: (OCR-16 fix) is a diagnostic, never a verdict input, so a missing one must not turn a fake into no signal.
+SOFT_KEYS = ('reason', 'defect_code')
+
+#: OCR-16 fix: the closed, PII-free list of WHY a document read as not genuine, asked of the IC and the
+#: supporting-document reads beside the free-text `reason`. It never moves a verdict; it is stored and
+#: counted (`eval_genuineness_38 --codes`) so a run can say which kind of sign drove each change.
+DEFECT_CODES = ('none', 'edited_values', 'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer',
+                'wrong_document', 'unreadable', 'other')
+#: What is stored when the model gave no code, or one outside `DEFECT_CODES` (never asked of the model).
+DEFECT_UNSPECIFIED = 'unspecified'
+DEFECT_CODE_SCHEMA = {'type': 'string', 'enum': list(DEFECT_CODES)}
+DEFECT_CODE_PROMPT = (
+    "defect_code — exactly one of: 'none' (genuine), 'wrong_document' (a different document), 'edited_values', "
+    "'font_or_layout_mismatch', 'pasted_or_overlaid', 'imitation_of_issuer', 'unreadable' (too unclear to "
+    "judge), 'other' (a concrete sign none of these names).")
+
+
+def defect_code(answer) -> str:
+    """The answer's `defect_code` if it is one of `DEFECT_CODES` (any case, spaces stripped), else
+    `DEFECT_UNSPECIFIED`. Never free text, never raises."""
+    raw = answer.get('defect_code') if isinstance(answer, dict) else None
+    code = raw.strip().lower() if isinstance(raw, str) else ''
+    return code if code in DEFECT_CODES else DEFECT_UNSPECIFIED
+
 
 _JSON_TYPES = {'boolean': bool, 'string': str}
 

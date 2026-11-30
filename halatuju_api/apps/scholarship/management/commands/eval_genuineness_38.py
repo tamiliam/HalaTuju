@@ -34,6 +34,8 @@ then reads `GATES MET (untested: ...)`, never a plain GATES MET. An answer that 
 Malformed answers on known fakes and on reviewer-rejected rows are shown beside the gates.
 Per check it also prints the DIRECTION of each disagreement with the stored verdict: counts per `stored -> new`
 and one `id: stored -> new` line per differing document (canonical statuses and ids only).
+`--codes` (OCR-16 fix) adds to each of those per-id lines the closed `defect_code` the new read gave (`ai_model.DEFECT_CODES`,
+`unspecified` when none or one outside the list, `-` for a check that asks none: the slip and the sample check).
 `--ids 1,2,3` runs only those documents, each through the check of its own type (`--limit` then defaults to the
 id count); ids of a type no check reads, and ids that are not live documents, are listed and skipped.
 
@@ -50,10 +52,12 @@ row. COST: 3.8 Flash has no price row, so each call is charged at an ASSUMED upp
 (`USD_PER_CALL_38`). When a Gemini response reports its token counts the call is charged at those tokens at the
 assumed 3.8 prices (`PRICE_38_ASSUMED`) when that is higher; the flat US$0.008 is the floor.
 
-PRIVATE: prints counts and document ids only; never a name, an IC number, document text, model free text or a key.
+PRIVATE: prints counts, document ids, canonical statuses and closed-list codes only; never a name, an IC number,
+document text, model free text (the reason, doc_seen) or a key.
 
     python manage.py eval_genuineness_38                                                   # dry run
     python manage.py eval_genuineness_38 --run --ids 12,34,56 --max-cost-usd 0.60                # only these ids
+    python manage.py eval_genuineness_38 --run --ids 12,34,56 --max-cost-usd 0.60 --codes        # + defect codes
     python manage.py eval_genuineness_38 --run --limit 240 --max-cost-usd 2.00 --fake-ids 12,34 --sample-fake-ids 56
 """
 import logging
@@ -113,6 +117,8 @@ GATE_KEYS = {c: ('new_not_genuine_on_accepted', 'genuine_on_known_fake')
              + ('unanswered_known_fake', 'unanswered_accepted') for c in CHECKS}
 #: The gate counts whose ids go on the GATES line.
 GATE_IDS = ('unanswered_known_fake', 'unanswered_accepted')
+#: `--codes`: shown for a check whose read asks no defect code (the slip's markers, the sample check).
+NO_CODE = '-'
 
 
 def _live(types):
@@ -234,25 +240,32 @@ def call_cost(tokens):
     return max(USD_PER_CALL_38, metered)
 
 
+def code_of(result):
+    """The closed defect code of one ic / supporting result, re-checked against the list (never free text)."""
+    code = result.get('defect_code') if isinstance(result, dict) else None
+    return code if code in ai_model.DEFECT_CODES else ai_model.DEFECT_UNSPECIFIED
+
+
 def _new_value(check, doc, image, model, text):
-    """One forced 3.8 read → (canonical new verdict or '', {marker: bool} for the slip)."""
+    """One forced 3.8 read → (canonical new verdict or '', {marker: bool} for the slip, defect code or NO_CODE)."""
     from apps.scholarship.genuineness import ic, results_doc, sample_stamp, supporting_doc
     ct = doc.content_type or ''
     if check == 'ic':
-        return canonical_status(ic.ic_genuineness(image, ct, model=model).get('status'), doc.doc_type), {}
+        r = ic.ic_genuineness(image, ct, model=model)
+        return canonical_status(r.get('status'), doc.doc_type), {}, code_of(r)
     if check == 'supporting':
         r = supporting_doc.doc_genuineness(image, ct, doc.doc_type, model=model)
-        return canonical_status(r.get('status'), doc.doc_type), {}
+        return canonical_status(r.get('status'), doc.doc_type), {}, code_of(r)
     if check == 'sample':
         v = sample_stamp._ask_model(image, ct, model=model)
-        return ('' if v is None else 'sample' if v else 'genuine'), {}
+        return ('' if v is None else 'sample' if v else 'genuine'), {}, NO_CODE
     markers = results_doc.results_visual_markers(image, ct, model=model)
     if not (text or '').strip():
-        return '', markers           # live gives no verdict without OCR text: not gated (counted apart)
+        return '', markers, NO_CODE  # live gives no verdict without OCR text: not gated (counted apart)
     # As live (`_auth_results_slip`): no markers from the model reads as both absent, never as no verdict.
     sg = results_doc.signature_genuineness(text, has_qr=markers.get('has_qr', False),
                                            has_crest=markers.get('has_crest', False))
-    return canonical_status(sg.get('status'), doc.doc_type), markers
+    return canonical_status(sg.get('status'), doc.doc_type), markers, NO_CODE
 
 
 @contextmanager
@@ -355,8 +368,12 @@ class Command(BaseCommand):
                             help='Comma list of document ids: run ONLY these, each through the check of its own '
                                  'type (--limit then defaults to the id count).')
         parser.add_argument('--model', default=DEFAULT_MODEL, help='A 3.8 Flash name (the slip allow-list).')
+        parser.add_argument('--codes', action='store_true',
+                            help='Add the closed defect_code of the new read to each per-id disagreement line '
+                                 '(codes only; never the reason or doc_seen).')
 
     def handle(self, *args, **opts):
+        self.codes = bool(opts.get('codes'))
         limit, cap, checks, fakes, sample_fakes, model, ids = self._checked(opts)
         unknown, unread = [], []
         if ids:
@@ -424,7 +441,7 @@ class Command(BaseCommand):
 
     def _run(self, todo, cap, model, known, by_check, missed):
         tally = {c: {'n': dict.fromkeys(COUNTERS, 0), 'ids': {k: [] for k in ID_LISTS}, 'fakes_answered': set(),
-                     'settled': set(), 'changes': [], 'accepted_tested': set()} for c in by_check}
+                     'settled': set(), 'changes': [], 'accepted_tested': set(), 'codes': {}} for c in by_check}
         trace = {'calls': 0, 'outcome': '', 'usd': Decimal('0'), 'peak': USD_PER_CALL_38, 'tokens': None}
         texts = ocr_keep.kept_texts([pk for c, pk in todo if c == 'results_slip'])
         accepted = set(ApplicantDocument.objects.filter(pk__in={pk for _c, pk in todo}, verification_status='verified')
@@ -467,7 +484,7 @@ class Command(BaseCommand):
             vs = doc.verification_status
             text = texts.get(pk) or ''
             with usage.usage_context(source=USAGE_SOURCE):     # a PLATFORM meter row
-                new, markers = _new_value(check, doc, image, model, text)
+                new, markers, tally[check]['codes'][pk] = _new_value(check, doc, image, model, text)
             stored = stored_value(check, doc.doc_type, doc.vision_fields)
             if check == 'results_slip':
                 _add(tally, check, 'rescored_from_text' if text.strip() else 'not_gated_no_text', pk)
@@ -510,7 +527,7 @@ class Command(BaseCommand):
                     out(f'[{check}] {key} ids: {",".join(map(str, ids[:IDS_SHOWN]))}'
                         + (f' (+{len(ids) - IDS_SHOWN} more)' if len(ids) > IDS_SHOWN else ''))
         for check, row in tally.items():
-            self._direction(check, row['changes'])
+            self._direction(check, row['changes'], row['codes'])
         lines = [self._gate_line(c, r['n'], r['ids']) for c, r in tally.items()]
         untested = []
         if not any(r['accepted_tested'] for r in tally.values()):
@@ -532,15 +549,17 @@ class Command(BaseCommand):
         else:
             out('GATES MET')
 
-    def _direction(self, check, changes):
-        """Which way each disagreement went: counts per `stored -> new`, then one line per id (statuses, ids only)."""
+    def _direction(self, check, changes, codes=None):
+        """Which way each disagreement went: counts per `stored -> new`, then one line per id (statuses, ids only;
+        with `--codes` also the closed defect code of the new read)."""
         if not changes:
             return
         out = self.stdout.write
         counts = Counter((s, n) for _pk, s, n in changes)
         out(f'[{check}] transitions: ' + ', '.join(f'{s} -> {n}: {c}' for (s, n), c in sorted(counts.items())))
         for pk, s, n in changes[:CHANGES_SHOWN]:
-            out(f'[{check}] {pk}: {s} -> {n}')
+            code = f' defect_code {(codes or {}).get(pk, NO_CODE)}' if getattr(self, 'codes', False) else ''
+            out(f'[{check}] {pk}: {s} -> {n}{code}')
 
     @staticmethod
     def _gate_line(check, n, ids):

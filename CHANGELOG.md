@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: OCR-16 - 'suspect' needs a concrete sign; issuer-system copies are official (IC and supporting_doc 1.2.0, 2026-11-30)
+
+- **What went wrong:** with `GENUINENESS_MODEL` on 3.8 Flash, whole classes of real documents read "suspect" in the eval: 12 EPF statements, 6 Kementerian Kewangan STR letters, 5 STR portal pages or MySTR screenshots and 8 ICs. The old wording ("typed/printed/fabricated, not an official copy"; for the IC "likely typed/printed/screenshot") let the model read a downloaded e-statement, a portal printout or a copy of a real card as fake. The fix is in the prompt, so it holds for any model (from 1 Dec the 2.5 path falls back to 3.5 Flash-Lite).
+- **Supporting documents (`genuineness/supporting_doc.py`, 1.2.0):** for every type, a document downloaded, printed or captured from the issuer's own system (an e-statement, a portal printout, a downloaded or system-generated PDF letter, a screenshot of the official app or portal) IS an official copy. "Suspect" only on a concrete sign: edited values, mismatched fonts or layout inside one field, a pasted or overlaid block, or a home-made imitation of the issuer. Generic doubt is not a reason. "wrong_type" stays for a different document. STR type rule: a MySTR app or portal status or dashboard page showing the person's STR status IS STR, and so is a Kementerian Kewangan STR letter; another aid scheme (SARA, MyKasih) is wrong_type. A bank payment screenshot is not mentioned, so it is read as before (the type is not widened).
+- **IC (`genuineness/ic.py`, 1.2.0):** a photo, scan, photocopy or printed or black-and-white copy of a real card is not a sign of fabrication. "Suspect" only on a concrete sign (typed text with no card, edited values, mismatched fonts or layout, a pasted photo or block, a home-made imitation). The 8 markers and the status map are unchanged.
+- **New `defect_code` (PII-free, closed list):** none, edited_values, font_or_layout_mismatch, pasted_or_overlaid, imitation_of_issuer, wrong_document, unreadable, other. Asked of both reads and stored beside `reason` (kept). It is soft: missing, null or outside the list stores "unspecified", and the verdict stands (a missing code never turns a fake into no signal). It never moves the status.
+- **Eval (`eval_genuineness_38 --codes`):** each per-id disagreement line also shows the closed defect code (`[check] id: stored -> new defect_code X`). It never prints the reason, doc_seen, names, IC numbers or document text, and still writes nothing.
+- **Not changed:** no band or threshold (`bands.py` untouched), the status maps, the fail-closed paths (an AI failure is still no signal).
+- **Versions:** ic 1.1.0 to 1.2.0, supporting_doc 1.1.0 to 1.2.0 (logged). `ai_model.py` changed, so results_doc 1.38.0 and sample_stamp 1.1.0 get an also_ok digest: their schemas have no defect_code, so no answer can move.
+- **Tests:** new `test_genuineness_suspect_definition.py` (prompt phrases, STR type rule, defect_code carried and defaulted on both paths, wrong_type for STR gives not_str) and `test_eval_genuineness_38_codes.py` (ids and closed codes only; no reason or doc_seen; writes nothing). Version pins and result key sets moved in three test files.
+- **Next:** the owner's paid 3.8 eval re-run (`--codes`) to confirm the suspect classes clear; not run here (no paid calls).
+
 ### feat: OCR-15 part B - the parentage marker must sit in the father's place
 
 Owner option A, 29 Nov 2026 (branch ocr-15-partB-marker, not pushed). Identity work. Verdict engine 2026-11-29.4 after review fix 2. Migration: none. Services: api, web (the review fix adds one officer message in en / ms / ta).

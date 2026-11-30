@@ -10,5 +10,10 @@
     "also_ok": [
       {"digest": "cbfd869284e29786f2ba0c7690162df0d7afb36abb9b16c52c5594786105a3db", "note": "Review r1 of OCR-16 (2026-11-28): genuineness/ai_model.py only. The default (setting unset) 2.5 path is unchanged byte for byte, so the default path cannot change an answer (the 3.8 path is off and unreleased). The 3.8 path, never run live (the setting is unset and the eval writes nothing), now sends the stripped lower-case name, falls back from a junk Django setting to the env var, reads a missing or null reason as empty text, and keeps two refusals labelled refused."}
     ]
+  },
+  "1.2.0": {
+    "digest": "572fa4462772002223876a265eab00be887bd242541c9f2346ef6d1be0fa54dd",
+    "note": "2026-11-30: OCR-16 fix. On 3.8 Flash EPF e-statements, Kementerian Kewangan STR letters and MySTR pages read 'suspect' under the old wording (typed/printed/fabricated, not an official copy). The prompt now says an issuer-system copy (e-statement, portal printout, downloaded or system-generated PDF letter, screenshot of the official app or portal) IS official, and 'suspect' needs a concrete sign of tampering or fabrication; generic doubt is not one. STR type: a MySTR app or portal status or dashboard page showing the person's STR status is STR; another aid scheme (SARA, MyKasih) is wrong_type; bank screenshots not mentioned (type not widened). Status map unchanged. A closed, PII-free defect_code (none, edited_values, font_or_layout_mismatch, pasted_or_overlaid, imitation_of_issuer, wrong_document, unreadable, other) is asked and stored beside reason; it is soft (missing or outside the list stores 'unspecified') and never moves the status. No band or threshold change.",
+    "also_ok": []
   }
 }
