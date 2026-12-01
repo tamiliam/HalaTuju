@@ -60,7 +60,7 @@ def _sync_pathway_confirm(application, existing, now):
     return raised
 
 
-def _sync_household_size_confirm(application, existing, now):
+def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
     """Reconcile the ``household_size_confirm`` STUDENT query (a one-tap 'confirm', like
     ``pathway_confirm``). Raised when the itemised roster OUTNUMBERS the stated household size
     (``household_size_shortfall`` — the per-capita denominator may be too small, so income looks
@@ -71,13 +71,39 @@ def _sync_household_size_confirm(application, existing, now):
     we NEVER rewrite the stated size. Because confirming does not change the size, the over-count
     persists — so once the student has confirmed we must NOT re-ask (guard on the student-resolved
     item). If the over-count later disappears (the student edited their size/roster), an unanswered
-    query auto-closes."""
+    query auto-closes.
+
+    Request #913: the student page prints N and M from ``params``, so an OPEN query follows the live
+    numbers (a quiet update, no new notice). A query the SYSTEM closed re-opens if the over-count
+    comes back — gated like every other machine re-open (``may_ask``; when the caller does not pass
+    it we work it out, so a concluded or locked case is never re-asked). Only 'system' closures
+    re-open: a student, officer or waived closure stays closed."""
     from .income_engine import household_size_shortfall
     hs = household_size_shortfall(application)
     item = existing.get('household_size_confirm')
     # Already answered by the student → settled; never re-ask (the over-count still exists by design).
     if item is not None and getattr(item, 'resolved_by', '') == 'student':
         return False
+    live = {'described': hs['described'], 'size': hs['size']} if hs else None
+    if hs and item is not None and item.status == 'open':
+        # Still asking → keep the printed numbers true to the live roster and size. No write when
+        # they already match; never a re-notify (the student was already told about this query).
+        params = item.params or {}
+        if any(params.get(k) != v for k, v in live.items()):
+            item.params = {**params, **live}
+            item.save(update_fields=['params'])
+        return False
+    if hs and item is not None and item.status == 'resolved' and item.resolved_by == 'system':
+        if may_ask is None:
+            from .services import auto_queries_allowed
+            may_ask = auto_queries_allowed(application)
+        if not may_ask:
+            return False   # past the Completed stage the machine asks nothing new
+        # The over-count came back after it had cleared → ask again with today's numbers.
+        item.status, item.resolved_by, item.resolved_at = 'open', '', None
+        item.params = {**(item.params or {}), **live}
+        item.save(update_fields=['status', 'resolved_by', 'resolved_at', 'params'])
+        return True    # the caller re-notifies, like the doc-kind and STPM re-opens
     if hs and item is None:
         try:
             ResolutionItem.objects.create(

@@ -587,7 +587,7 @@ def sync_check2_queries(application):
 
     # The one-tap household-size confirmation (the roster describes more people than the stated
     # size) — also a 'confirm' outside the clarify cap. C4: + the two STPM results asks (`stpm_asks`).
-    if _sync_household_size_confirm(application, existing, now) | stpm_asks.sync(application, existing, now, may_ask):
+    if _sync_household_size_confirm(application, existing, now, may_ask=may_ask) | stpm_asks.sync(application, existing, now, may_ask):
         raised_student_visible = True
 
     if raised_student_visible:
