@@ -177,8 +177,8 @@ doc as (select application_id, sum(amt) docinc, count(*) nmem from slips where a
   tick is saved; the officer page WARNS. **Nothing owed and no verdict logic changes** ("blockers and the verdict do not
   read the rule", no version bump). It merged to main on 26 Nov (the first main commit holding it is dated 26 Nov); the
   exact publish hour was not confirmed.
-- **#117**: I found NO request #117 in the November log, CHANGELOG or decisions. `#117` in the repo is applicant #117 of
-  July (pension ask for a retired STR earner, CHANGELOG 2026-07-16; decisions "The pension is ask-and-evidence, NOT
+- **#117**: I found NO request #117 in the November log, CHANGELOG or decisions. `#117` in the repo is a July case
+  (pension ask for a retired STR earner, CHANGELOG 2026-07-16; decisions "The pension is ask-and-evidence, NOT
   re-band", 14 Jul). That fix has been live since July, so it cannot be compared before/after 25 Nov. The nearest
   25 Nov income change is **#85** ("a payslip with two statutory deductions counts as a payslip", 25 Nov, `5a7228599`).
   Please confirm which request you mean; I report on #84 and note #85.
