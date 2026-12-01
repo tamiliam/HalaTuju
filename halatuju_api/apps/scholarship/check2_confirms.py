@@ -60,6 +60,28 @@ def shown_params_changed(item, shown):
     return any(_shown_value(shown.get(k)) != _shown_value(params.get(k)) for k in keys)
 
 
+#: The pathway one-tap confirms: a Yes runs ``confirm_pathway``, which writes the LIVE offer letter.
+PATHWAY_CONFIRM_CODES = ('pathway_confirm', 'pathway_type_switch')
+
+
+def offer_moved_from_ask(item):
+    """True when the offer ``confirm_pathway`` would write for a pathway one-tap confirm names
+    another programme or institution than the ask (``item.params``): a new offer the sync has not
+    yet mirrored, so a Yes would store an offer the student never saw. No offer (or a confirmation
+    of studies, which it never writes) is not a move: nothing would be written."""
+    if item.code not in PATHWAY_CONFIRM_CODES:
+        return False
+    from .pathway_engine import is_confirmation_letter, student_offer_check
+    from .services.confirmation import confirmable_offer
+    offer = confirmable_offer(item.application)
+    if offer is None or is_confirmation_letter(offer):
+        return False
+    chk = student_offer_check(offer)
+    params = item.params if isinstance(item.params, dict) else {}
+    return any(_shown_value(chk.get(k)) != _shown_value(params.get(k))
+               for k in ('programme', 'institution'))
+
+
 def _machine_may_ask(application, may_ask):
     """``may_ask`` as the caller passed it, else worked out here (``auto_queries_allowed``): the
     machine raises or re-opens a Check 2 confirm only at the Completed stage."""
@@ -73,12 +95,29 @@ def _follow_live(item, live, *, whole=False):
     """An OPEN ask keeps what its card prints true to the live values (request #913): a quiet update,
     never a re-notify, no write when they already match. Not stage-gated: it changes no ask, only
     its wording. ``whole``: ``live`` is ALL the item's params (the pathway asks mirror the verdict),
-    so a key the verdict dropped goes too; otherwise the item's other keys are kept."""
+    so a key the verdict dropped goes too; otherwise the item's other keys are kept.
+
+    The sync read ``item`` earlier, so the write holds only while the ROW is still open: a student
+    may have confirmed it on another request since (the params she confirmed must stay as she saw
+    them). Returns False when the row was no longer open (nothing written, ``item`` left as it was),
+    else True."""
     params = item.params if isinstance(item.params, dict) else {}
     new = dict(live) if whole else {**params, **live}
-    if new != params:
-        item.params = new
-        item.save(update_fields=['params'])
+    if new == params:
+        return True
+    if not ResolutionItem.objects.filter(pk=item.pk, status='open').update(params=new):
+        return False
+    item.params = new
+    return True
+
+
+def _close_if_still_open(item, now):
+    """The machine closes an ask it no longer raises ('system'), only while the ROW is still open:
+    the sync read ``item`` earlier, and a student or officer answer since must keep its stamp.
+    ``item`` follows only when the row changed."""
+    if ResolutionItem.objects.filter(pk=item.pk, status='open').update(
+            status='resolved', resolved_by='system', resolved_at=now):
+        item.status, item.resolved_by, item.resolved_at = 'resolved', 'system', now
 
 
 def _sync_pathway_confirm(application, existing, now, *, may_ask=None):
@@ -123,10 +162,7 @@ def _sync_pathway_confirm(application, existing, now, *, may_ask=None):
                 pass  # created concurrently — fine
         elif params is None and item is not None and item.status == 'open':
             # No longer raised (confirmed / course picked / offer replaced) → close the question.
-            item.status = 'resolved'
-            item.resolved_by = 'system'
-            item.resolved_at = now
-            item.save(update_fields=['status', 'resolved_by', 'resolved_at'])
+            _close_if_still_open(item, now)
     return raised
 
 
@@ -205,8 +241,13 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
     if hs and item is not None and item.status == 'open':
         # Still asking → keep the printed numbers true to the live roster and size (the student
         # was already told about this query, so never a re-notify).
-        _follow_live(item, live)
-        return False
+        if _follow_live(item, live):
+            return False
+        # The row closed after ``existing`` was read (a student confirm on another request): judge
+        # the row as it is now, exactly as a sync that started after the confirm would.
+        fresh = ResolutionItem.objects.filter(pk=item.pk).first()
+        return _sync_household_size_confirm(
+            application, {**existing, 'household_size_confirm': fresh}, now, may_ask=may_ask)
     if hs and item is not None and (by_student or (item.status == 'resolved'
                                                    and item.resolved_by == 'system')):
         if not _machine_may_ask(application, may_ask):
@@ -243,8 +284,5 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
         except IntegrityError:
             pass  # created concurrently — fine
     elif not hs and item is not None and item.status == 'open':
-        item.status = 'resolved'
-        item.resolved_by = 'system'
-        item.resolved_at = now
-        item.save(update_fields=['status', 'resolved_by', 'resolved_at'])
+        _close_if_still_open(item, now)
     return False

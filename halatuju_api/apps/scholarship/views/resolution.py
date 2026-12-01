@@ -92,17 +92,19 @@ def _resolve_as_shown(item, shown, text):
     shown, and save from that FRESH row, so no stale field is written back. The lock is released when
     the block commits. Returns ``(saved item, None)``, or ``(None, refusal)`` with nothing changed."""
     from django.db import transaction
-    from ..check2_confirms import shown_params_changed
+    from ..check2_confirms import offer_moved_from_ask, shown_params_changed
     from ..models import ResolutionItem
     from ..resolution import resolve_item
     with transaction.atomic():
         fresh = ResolutionItem.objects.select_for_update().filter(pk=item.pk, status='open').first()
         if fresh is None:
             return None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-        if shown_params_changed(fresh, shown):
+        fresh.application = item.application   # the same row; keeps what the view already set on it
+        # A pathway Yes writes the LIVE offer (confirm_pathway, below), so that offer must be the
+        # one on the ask too: a newer offer the sync has not yet mirrored is refused the same way.
+        if shown_params_changed(fresh, shown) or offer_moved_from_ask(fresh):
             return None, Response({'error': 'params_changed', 'code': 'params_changed',
                                    'params': fresh.params}, status=status.HTTP_409_CONFLICT)
-        fresh.application = item.application   # the same row; keeps what the view already set on it
         return resolve_item(fresh, text=text, by='student'), None
 
 
