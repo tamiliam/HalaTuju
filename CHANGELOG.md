@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: fake test set wave 1 (TD-FAKE-SET) - invented documents with known edits for the free rule checks (2026-12-01)
+
+- Eval and test files only; no live code, no paid call. `eval/make_fake_set.py` makes 24 invented PDFs (and PNGs for the clean and pasted copies) in `eval/fixtures/fake_set/`: SPM slip, EPF statement, TNB bill, offer letter (no crest), STR page, each with one clean copy and 3-4 edits (text-layer edit or pasted patch). `eval/fake_set_check.py` runs the free checks and prints PASS/FAIL per file; the manifest records caught / missed per edit (a miss is a finding, not a fix). `tests/test_fake_set.py` runs it in CI. `.gitignore` re-includes only the `fake_set/` folder.
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
