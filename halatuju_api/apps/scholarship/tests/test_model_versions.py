@@ -101,6 +101,15 @@ _FIELD_READER = (
     'per-doc-type prompts, _FIELD_SCHEMAS and _DOC_HINTS, so a prompt or schema change there can move '
     "what the empty-read check sees without a bump. The OCR-11 pin holds only the reader's own check.")
 
+_SEMESTER_FILE_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_semester_file_read'
+_VERDICT_PIN = 'pin:apps/scholarship/vision/judge.py:doc_student_verdict'
+_SEMESTER_SEAM = (
+    'KNOWN GAP. The package seam the semester file read calls. For a semester_result with a file it '
+    'returns the pinned gemini_read.semester_hand_off answer; the rest of the function reads other '
+    'document types. Deleting the hand-off call there would not move this digest.')
+_NO_ADDRESS_CHECK = (
+    'Reached only when check_address is true, which every caller sets for the two bill types alone '
+    '(BILL_DOC_TYPES), never for a semester_result. It cannot move a semester verdict.')
 _RESULTS_FILING = (
     'KNOWN GAP. results_route is listed since criteria Sprint 2 (it holds gift_asks_higher, the document '
     'rule). These are its document-FILING helpers (which slot an upload lands in, which copy is kept): '
@@ -167,7 +176,12 @@ _KNOWN_GAPS = {
         f'{_VISION}:_call_gemini_json': _TRANSPORT,
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf': _TRANSPORT,
-        'apps/scholarship/pdf_pages.py:*': _TRANSPORT,
+        # review round 1: usable_text_layer (what text goes into the prompt) is a pin now; these only
+        # count, render and lift the raw text of the pages
+        **{f'apps/scholarship/pdf_pages.py:{n}': _TRANSPORT for n in (
+            'pdf_page_count', 'pdf_page_pngs', 'pdf_page_texts')},
+        f'{_VISION}:extract_document_fields via {_SEMESTER_FILE_PIN}': _SEMESTER_SEAM,
+        f'apps/scholarship/vision/match.py:address_match via {_VERDICT_PIN}': _NO_ADDRESS_CHECK,
     },
     'offer_parse': {
         f'{_VISION}:_is_pdf via apps/scholarship/offer_exact.py': _TRANSPORT,

@@ -76,6 +76,17 @@ class ReadBranchTests(TestCase):
         _, stored, _ = self.read(full(name=NAME, semester_doc_kind='registration_slip'))
         self.assertEqual(stored['student_verdict'], 'ok')
 
+    def test_a_junk_cgpa_on_a_wrong_kind_is_still_wrong_doc(self):   # review round 1
+        for kind, cgpa in (('exam_slip', '-'), ('offer_letter', 'N/A')):
+            _, stored, _ = self.read(blank(semester_doc_kind=kind, cgpa=cgpa, semester_cgpa_state='not_printed'))
+            self.assertEqual((stored['error'], stored['student_verdict']), ('', 'wrong_doc'), kind)
+            self.assertEqual((stored['fields']['cgpa'], stored['fields']['semester_cgpa_state']), ('', 'not_legible'))
+
+    def test_a_junk_cgpa_on_a_semester_result_is_not_wrong_doc(self):
+        _, stored, _ = self.read(full(name=NAME, cgpa='-'))
+        self.assertEqual(stored['student_verdict'], 'ok')
+        self.assertEqual((stored['fields']['cgpa'], stored['fields']['semester_cgpa_state']), ('', 'not_legible'))
+
     def test_our_outage_is_review_manually_not_the_students_fault(self):
         _, stored, _ = self.read({'_error': 'All AI models failed: test'})
         self.assertEqual(stored['student_verdict'], 'review_manually')

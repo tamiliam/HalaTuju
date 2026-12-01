@@ -112,7 +112,18 @@ MODELS = {
         'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'),
                  (f'{_APP}/vision/gemini_read.py', 'semester_ask'),
                  (f'{_APP}/vision/gemini_read.py', '_WARNING_VOICE'),
-                 (f'{_APP}/vision/sanitize.py', '_drop_expected_warnings')]
+                 (f'{_APP}/vision/sanitize.py', '_drop_expected_warnings'),
+                 # review round 1: every piece outside semester_read.py that changes its answer
+                 (f'{_APP}/vision/gemini_read.py', 'semester_hand_off'),         # which uploads it reads
+                 (f'{_APP}/vision/field_extraction.py', '_semester_file_read'),   # kept or emptied
+                 (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'),                      # the error an empty read stores
+                 (f'{_APP}/vision/judge.py', 'doc_student_verdict'),              # the stored verdict
+                 (f'{_APP}/vision/judge.py', '_any_field_filled'),                # what counts as filled
+                 (f'{_APP}/vision/schemas.py', '_NAME_FIELD'),
+                 (f'{_APP}/name_order.py', 'patronymic_reversed'),
+                 (f'{_APP}/pdf_pages.py', 'usable_text_layer')]                   # the text in the prompt
+        + [(f'{_APP}/vision/names.py', name) for name in (   # what the verdict's name check reaches
+            'name_match', '_split_glued_markers', 'canonical_name_tokens')]
         + [(f'{_APP}/vision/schemas.py', name) for name in (
             'SEMESTER_SCHEMA', 'SEMESTER_LATER_SCHEMA', 'SEMESTER_HINT', 'SEMESTER_LATER_HINT', 'SEMESTER_STATES',
             'SEMESTER_INSTITUTION_STATES', 'SEMESTER_RIGHT_KINDS', 'SEMESTER_WRONG_KINDS', 'SEMESTER_CAPTURES',

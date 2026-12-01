@@ -221,6 +221,80 @@ class GuardTests(SimpleTestCase):
         self.assertEqual(set(fields), set(schemas.SEMESTER_SCHEMA['properties']) - {'warnings'})
 
 
+class CgpaShapeTests(SimpleTestCase):
+    """Review round 1: a CGPA counts as read only when it has a number's shape on the 4-point scale."""
+    JUNK = ('-', 'N/A', 'nil', 'NIL', 'TIDAK BERKENAAN', '3.45/4.00', '3.4.5', '.5', '3.', '1e0', 'nan', ' - ')
+
+    def test_good_forms_still_read_as_given(self):
+        for cgpa in ('3.45', '3,45', '4.00', '0.00', '2', '3.5000'):
+            fields = sr.guard_fields(full(cgpa=cgpa))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), (cgpa, 'read'), cgpa)
+            self.assertEqual(fields['semester_cgpa_label'], 'CGPA', cgpa)
+
+    def test_junk_on_a_right_kind_is_blank_not_legible_and_not_wrong_doc(self):
+        for cgpa in self.JUNK:
+            fields = sr.guard_fields(full(cgpa=cgpa, semester_cgpa_state='read'))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('', 'not_legible'), cgpa)
+            self.assertEqual((fields['semester_cgpa_label'], fields['semester_cgpa_term']), ('', ''), cgpa)
+            self.assertFalse(sr.wrong_document(fields), cgpa)
+
+    def test_junk_on_a_wrong_kind_is_wrong_doc(self):
+        for kind in ('exam_slip', 'offer_letter'):
+            for cgpa in self.JUNK:
+                fields = sr.guard_fields(full(cgpa=cgpa, semester_doc_kind=kind, semester_cgpa_state='not_printed'))
+                self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('', 'not_legible'), (kind, cgpa))
+                self.assertTrue(sr.wrong_document(fields), (kind, cgpa))
+
+    def test_just_outside_the_scale_is_no_cgpa(self):
+        for cgpa in ('4.01', '4,01', '5.00', '75'):
+            self.assertEqual(sr.guard_fields(full(cgpa=cgpa))['semester_cgpa_state'], 'not_legible', cgpa)
+        self.assertEqual(sr.guard_fields(full(cgpa='4.00'))['semester_cgpa_state'], 'read')
+
+    def test_wrong_document_reads_the_shape_too(self):
+        self.assertTrue(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': '-'}))
+        self.assertTrue(sr.wrong_document({'semester_doc_kind': 'offer_letter', 'cgpa': 'N/A'}))
+        self.assertFalse(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': '3,10'}))
+
+    def test_a_junk_cgpa_on_page_1_asks_the_later_pages(self):
+        self.assertTrue(sr.needs_later_pages(sr.guard_fields(full(cgpa='-'))))
+
+
+class OddValueTests(SimpleTestCase):
+    """Review round 1: non-ASCII IC digits, and numbers (or lists) where the schema asks for text."""
+
+    def test_an_ic_with_non_ascii_digits_is_blank_not_legible(self):
+        full_width = ''.join(chr(0xFF10) for _ in range(12))            # FULLWIDTH DIGIT ZERO
+        arabic_indic = ''.join(chr(0x0660) for _ in range(6)) + '-00-0000'  # ARABIC-INDIC DIGIT ZERO
+        for nric in (full_width, arabic_indic):
+            fields = sr.guard_fields(full(nric=nric, semester_nric_state='read'))
+            self.assertEqual((fields['nric'], fields['semester_nric_state']), ('', 'not_legible'))
+
+    def test_a_number_ic_is_read_like_its_string(self):
+        fields = sr.guard_fields(full(nric=100000000000, semester_nric_state='read'))
+        self.assertEqual((fields['nric'], fields['semester_nric_state']), ('100000-00-0000', 'read'))
+        for nric in (12345, 10000000000.0):       # too short; a float is never 12 clean digits
+            fields = sr.guard_fields(full(nric=nric))
+            self.assertEqual((fields['nric'], fields['semester_nric_state']), ('', 'not_legible'), nric)
+
+    def test_numbers_for_the_other_number_keys_are_kept(self):
+        fields = sr.guard_fields(full(cgpa=3.45, student_no=1234567, semester=2, semester_cgpa_term=2025))
+        self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('3.45', 'read'))
+        self.assertEqual((fields['student_no'], fields['semester_student_no_state']), ('1234567', 'read'))
+        self.assertEqual((fields['semester'], fields['semester_cgpa_term']), ('2', '2025'))
+        self.assertEqual(sr.guard_fields(full(cgpa=4.5))['semester_cgpa_state'], 'not_legible')
+
+    def test_a_list_a_dict_a_bool_or_a_number_for_text_is_blank_not_legible(self):
+        for odd in (['3.45'], {'value': '3.45'}, True):
+            fields = sr.guard_fields(full(cgpa=odd, semester_cgpa_state='not_printed'))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('', 'not_legible'), odd)
+        fields = sr.guard_fields(full(name=12345, semester_name_state='not_printed', institution=7))
+        self.assertEqual((fields['name'], fields['semester_name_state']), ('', 'not_legible'))
+        self.assertEqual((fields['institution'], fields['semester_institution_state']), ('', 'not_legible'))
+        self.assertEqual(sr.guard_fields(full(programme=99))['programme'], '')
+        fields = sr.guard_fields(full(student_no=1234567.0))                # only a CGPA may be a fraction
+        self.assertEqual((fields['student_no'], fields['semester_student_no_state']), ('', 'not_legible'))
+
+
 class MergeTests(SimpleTestCase):
     def test_cgpa_blank_in_both_prefers_not_legible_then_not_printed(self):
         first = sr.guard_fields(full(cgpa='', semester_cgpa_state='not_printed'))

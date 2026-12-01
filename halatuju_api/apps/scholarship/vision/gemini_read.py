@@ -168,6 +168,15 @@ def semester_ask(prompt: str, schema: dict, images, media_resolution=None) -> di
                                 with_model=True)
 
 
+def semester_hand_off(doc_type: str, image, content_type: str):
+    """The semester reader's answer when this read is its own (a ``semester_result`` with a file to
+    show), else None. Its own function so the ``semester_reader`` model can pin which uploads it reads."""
+    if doc_type != 'semester_result' or image is None:
+        return None
+    from .semester_read import read_semester
+    return read_semester(image, content_type)
+
+
 def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[bytes] = None,
                             content_type: str = '', **offer_context) -> dict:
     """Gemini extracts the per-doc-type fields. Pass ``image`` to read the document
@@ -179,9 +188,9 @@ def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[byt
     if doc_type == 'offer_letter':
         from ..offer_reader import read_offer
         return read_offer(ocr_text, image=image, content_type=content_type, **offer_context)
-    if doc_type == 'semester_result' and image is not None:   # semester method Phase 1: page 1 first
-        from .semester_read import read_semester
-        return read_semester(image, content_type)
+    semester = semester_hand_off(doc_type, image, content_type)   # semester method Phase 1: page 1 first
+    if semester is not None:
+        return semester
     schema = _FIELD_SCHEMAS.get(doc_type)
     if schema is None:
         return {'fields': {}, 'warnings': [], 'error': f'no extractor for {doc_type}'}

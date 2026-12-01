@@ -23,7 +23,7 @@ def _all_schemas():
     from apps.scholarship.genuineness import ic, results_doc, sample_stamp, supporting_doc
     from apps.scholarship.vision import gemini_read
     from apps.scholarship.vision.schemas import _FIELD_SCHEMAS, SEMESTER_LATER_SCHEMA
-    out ={f'_FIELD_SCHEMAS[{k}]': v for k, v in _FIELD_SCHEMAS.items()}
+    out = {f'_FIELD_SCHEMAS[{k}]': v for k, v in _FIELD_SCHEMAS.items()}
     out.update({
         'gemini_read._IC_GEMINI_SCHEMA': gemini_read._IC_GEMINI_SCHEMA,
         'genuineness.ic._IC_GENUINENESS_SCHEMA': ic._IC_GENUINENESS_SCHEMA,

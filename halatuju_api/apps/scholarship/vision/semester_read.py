@@ -8,7 +8,11 @@ Each key detail comes back with HOW it was read (``schemas.SEMESTER_STATE_OF``),
 never stored as "could not read". The guards below run on every answer before it is stored:
 - a state of "read" (or "text" / "logo_only") with a blank value becomes "not_legible";
 - a value with any other state (or none) becomes "read" ("text" for the institution);
-- an IC that is not 12 digits is blanked and becomes "not_legible";
+- an IC that is not 12 ASCII digits is blanked and becomes "not_legible";
+- a CGPA without a CGPA's shape (`cgpa_is_read`: "-", "N/A", words, above 4.00) is blanked and becomes
+  "not_legible", and its label and term go with it;
+- a number is read as its string form for a number key (`_NUMBER_KEYS`); any other non-string value
+  is blanked and becomes "not_legible";
 - a state, kind, capture or cut-off outside its list is blanked.
 None of the ``semester_*`` keys counts as a filled field (``judge.BOOKKEEPING_FIELDS``), so an all-blank
 answer is still a failed read, unless the page was read as another kind of document (`keeps_wrong_kind`).
@@ -107,8 +111,39 @@ def later_prompt(last_page: int, text_layer: str = '') -> str:
             f'{_WARNING_VOICE}{SEMESTER_LATER_HINT}' + _fenced(text_layer))
 
 
+#: Keys whose value may come back as a JSON whole number (review round 1): it is read as its string
+#: form, never dropped silently. Only the CGPA may also be a fraction (a float such as 3.45; a float
+#: IC or student number would carry a stray ".0"). Any other non-string (a list, a dict, a true/false,
+#: a number for a name, institution, programme or label) is no usable value: blanked, and
+#: "not_legible" where the key has a state.
+_NUMBER_KEYS = ('nric', 'student_no', 'semester', 'cgpa', 'semester_cgpa_term')
+_FRACTION_KEYS = ('cgpa',)
+
+#: The shape a CGPA must have to count as read (review round 1): ASCII digits with an optional decimal
+#: part, a dot or a comma as the decimal mark ("3.45", "3,45", "2"), worth 0 to 4.00. Every CGPA this
+#: project reads or checks is on the 4-point scale (`criteria_write.PNGK_MAX`, `higher_results._as_cgpa`,
+#: `in_programme._clean_cgpa`; study Part 3 names no other scale). Anything else ("-", "N/A", "nil",
+#: words, 4.01) is no CGPA: blank and "not_legible". A good CGPA is stored as the reader gave it.
+_CGPA_SHAPE = re.compile(r'[0-9]+(?:[.,][0-9]+)?')
+CGPA_MAX = 4.0
+
+
+def cgpa_is_read(value) -> bool:
+    """True when ``value`` has a CGPA's shape and sits on the 4-point scale (see `_CGPA_SHAPE`)."""
+    text = _one_line(value)
+    return bool(_CGPA_SHAPE.fullmatch(text)) and float(text.replace(',', '.')) <= CGPA_MAX
+
+
 def _one_line(value) -> str:
     return ' '.join(value.split()) if isinstance(value, str) else ''
+
+
+def _answer_text(key: str, value) -> str:
+    """One value key's text: a string on one line, or a number's string form (see `_NUMBER_KEYS`)."""
+    number = (int, float) if key in _FRACTION_KEYS else (int,)
+    if key in _NUMBER_KEYS and isinstance(value, number) and not isinstance(value, bool):
+        value = str(value)
+    return _one_line(value)
 
 
 def _one_of(value, allowed) -> str:
@@ -129,14 +164,19 @@ def _state(key: str, value: str, said) -> str:
 def guard_fields(answer) -> dict:
     """One answer, guarded: every value key and every ``semester_*`` key, each a string."""
     answer = answer if isinstance(answer, dict) else {}
-    out = {key: _one_line(answer.get(key)) for key in _VALUE_KEYS}
+    out = {key: _answer_text(key, answer.get(key)) for key in _VALUE_KEYS}
     said = {key: answer.get(state_key) for key, state_key in SEMESTER_STATE_OF.items()}
+    for key in said:   # something came back that is no usable value (a list, a dict, a number for a name)
+        if answer.get(key) is not None and not isinstance(answer.get(key), str) and not out[key]:
+            said[key] = 'not_legible'
     if out['nric']:
         digits = re.sub(r'\D', '', out['nric'])
-        if len(digits) == 12:
+        if len(digits) == 12 and digits.isascii():
             out['nric'] = f'{digits[:6]}-{digits[6:8]}-{digits[8:]}'
-        else:   # never store a half IC: a wrong digit count is a number we could not read
+        else:   # never store a half IC: a wrong digit count, or a non-ASCII digit, is a number we could not read
             out['nric'], said['nric'] = '', 'not_legible'
+    if out['cgpa'] and not cgpa_is_read(out['cgpa']):   # "-", "N/A", words: no CGPA (and so no label or term)
+        out['cgpa'], said['cgpa'] = '', 'not_legible'
     for key, state_key in SEMESTER_STATE_OF.items():
         out[state_key] = _state(key, out[key], said[key])
     if not out['cgpa']:   # a label or a term belongs to a CGPA; none without one
@@ -224,6 +264,7 @@ def keeps_wrong_kind(ex: dict) -> bool:
 
 
 def wrong_document(fields: dict) -> bool:
-    """Rule 2 (study 3.4, choice 5a): read as another kind of document AND no CGPA read."""
+    """Rule 2 (study 3.4, choice 5a): read as another kind of document AND no CGPA read (a stored
+    value without a CGPA's shape is no CGPA, `cgpa_is_read`)."""
     return (isinstance(fields, dict) and fields.get('semester_doc_kind') in SEMESTER_WRONG_KINDS
-            and not _one_line(fields.get('cgpa')))
+            and not cgpa_is_read(fields.get('cgpa')))

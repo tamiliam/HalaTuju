@@ -342,13 +342,19 @@ def _read_semester_result(doc, ocr, image_fn):
     read (`_empty_answer_failed`), unless the page was read as another kind of document: that keeps its
     kind, so the verdict can say "wrong document". With no file to show, the text read stands as before
     (the old shape: no `semester_*` keys, no stamp)."""
-    from .semester_read import keeps_wrong_kind
     image = image_fn()
     if image is None:
         ex = _read_labelled_doc(doc, ocr, image_fn)
         if isinstance(ex.get('fields'), dict):
             ex['fields'] = {k: v for k, v in ex['fields'].items() if not k.startswith('semester_')}
         return ex
+    return _semester_file_read(doc, image)
+
+
+def _semester_file_read(doc, image):
+    """The semester reader on the file, and whether its answer is kept or emptied (pinned by the
+    ``semester_reader`` model; the text read above is not that model's read)."""
+    from .semester_read import keeps_wrong_kind
     ex = _v.extract_document_fields('', doc.doc_type, image=image, content_type=doc.content_type)
     ex['capture'] = 'ai'
     return ex if keeps_wrong_kind(ex) else _empty_answer_failed(ex)
