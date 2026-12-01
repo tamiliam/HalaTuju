@@ -725,8 +725,10 @@ def semester_check(doc) -> dict:
         nric_status = 'no_ref'
     else:
         nric_status = 'match' if vision.nric_match(nric, snric) else 'mismatch'
-    return {'name': name, 'nric': nric, 'cgpa': cgpa,
-            'name_status': name_status, 'nric_status': nric_status}
+    # Semester method Phase 2a: a semester-reader read also serves its statuses; an old read is unchanged.
+    from .semester_status import semester_statuses
+    return semester_statuses(vf, f, {'name': name, 'nric': nric, 'cgpa': cgpa,
+                                     'name_status': name_status, 'nric_status': nric_status})
 
 
 # Conduct rating → quality (owner 2026-07-15): a good rating chips green, a poor one RED (a reviewer

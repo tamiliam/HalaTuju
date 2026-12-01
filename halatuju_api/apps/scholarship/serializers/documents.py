@@ -371,7 +371,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         return student_guardianship_check(obj)
 
     def get_semester_check(self, obj):
-        """{name, nric, cgpa, name_status, nric_status} for a semester-result slip — null otherwise."""
+        """{name, nric, cgpa, name_status, nric_status} for a semester-result slip — null otherwise. A
+        semester-reader read also carries institution, institution_status, kind_status, cgpa_status."""
         if obj.doc_type != 'semester_result':
             return None
         from ..academic_engine import semester_check

@@ -1,0 +1,270 @@
+"""Semester method Phase 2a: the statuses of a semester-reader read (``semester_status``, through
+``academic_engine.semester_check``) and the chips drawn from them (``doc_chips_academic``). Study 3.3 to 3.5.
+
+Pure: no database, no AI. Every stored read is built the way the reader stores it (``guard_fields`` of an
+invented answer). Every value is invented."""
+from types import SimpleNamespace
+
+from django.test import SimpleTestCase
+
+from apps.scholarship import doc_chips as O, doc_chips_academic as A, doc_chips_student as S
+from apps.scholarship.academic_engine import semester_check
+from apps.scholarship.semester_status import semester_statuses
+from apps.scholarship.tests.test_semester_read import FAKE_IC, full
+from apps.scholarship.vision.schemas import SEMESTER_RIGHT_KINDS, SEMESTER_WRONG_KINDS
+from apps.scholarship.vision.semester_read import SEMESTER_READER_VERSION, guard_fields
+
+NAME = 'TEST STUDENT ONE'
+UMPSA = 'UNIVERSITI MALAYSIA PAHANG AL SULTAN ABDULLAH'
+OLD_KEYS = {'name', 'nric', 'cgpa', 'name_status', 'nric_status'}
+NEW_KEYS = OLD_KEYS | {'institution', 'institution_status', 'kind_status', 'cgpa_status'}
+
+
+def stored(**over):
+    """The fields the semester reader stores for an invented answer."""
+    return guard_fields(full(**over))
+
+
+def new_vf(fields, verdict='ok'):
+    return {'student_verdict': verdict, 'error': '', 'fields': fields, 'capture': 'ai',
+            'semester_reader_version': SEMESTER_READER_VERSION}
+
+
+def doc_of(vf, name=NAME, nric=FAKE_IC):
+    profile = SimpleNamespace(name=name, nric=nric)
+    return SimpleNamespace(vision_fields=vf, application=SimpleNamespace(profile=profile))
+
+
+def check(vf, **profile):
+    return semester_check(doc_of(vf, **profile))
+
+
+def payload(vf, **profile):
+    """What the serializer serves to both chip builders."""
+    return {'doc_type': 'semester_result', 'vision_fields': vf, 'semester_check': check(vf, **profile)}
+
+
+def facts(chips):
+    return [(c['key'], c['state'], c['reason']) for c in chips if c['kind'] == 'fact']
+
+
+def student_facts(doc):
+    return [(c['key'], c['state'], c['reason'], c['student_action']) for c in S.chips_for(doc)
+            if c['kind'] == 'fact']
+
+
+class EngineStatusTests(SimpleTestCase):
+    def test_a_good_read(self):
+        c = check(new_vf(stored()))
+        self.assertEqual(set(c), NEW_KEYS)
+        self.assertEqual((c['name_status'], c['nric_status']), ('match', 'match'))
+        self.assertEqual((c['institution'], c['institution_status']), ('TEST UNIVERSITY', 'shown'))
+        self.assertEqual((c['kind_status'], c['cgpa_status'], c['cgpa']), ('match', 'read', '3.50'))
+
+    def test_ic_not_printed_by_a_listed_issuer_is_not_printed(self):
+        for issuer in (UMPSA, 'Universiti Malaysia Terengganu', 'UMT', 'UMP'):
+            with self.subTest(issuer):
+                c = check(new_vf(stored(nric='', semester_nric_state='not_printed', institution=issuer)))
+                self.assertEqual(c['nric_status'], 'not_printed')
+                self.assertEqual(c['institution_status'], 'shown')
+
+    def test_ic_not_printed_by_any_other_issuer_is_not_on_page(self):
+        for issuer in ('TEST UNIVERSITY', 'UMPTEST COLLEGE', 'KOLEJ UMTX'):   # whole words only
+            with self.subTest(issuer):
+                c = check(new_vf(stored(nric='', semester_nric_state='not_printed', institution=issuer)))
+                self.assertEqual(c['nric_status'], 'not_on_page')
+
+    def test_a_name_not_printed_is_never_grey(self):
+        c = check(new_vf(stored(name='', semester_name_state='not_printed', institution=UMPSA)))
+        self.assertEqual(c['name_status'], 'not_on_page')
+
+    def test_not_legible(self):
+        c = check(new_vf(stored(name='', semester_name_state='not_legible', nric='1234')))   # a half IC
+        self.assertEqual((c['name_status'], c['nric_status']), ('not_legible', 'not_legible'))
+
+    def test_a_value_read_beside_a_blank_profile_stays_no_ref(self):
+        c = check(new_vf(stored()), name='', nric='')
+        self.assertEqual((c['name_status'], c['nric_status']), ('no_ref', 'no_ref'))
+
+    def test_the_engine_words_on_a_read_value_do_not_move(self):
+        c = check(new_vf(stored(name='ANOTHER PERSON ENTIRELY', nric='111111-11-1111')))
+        self.assertEqual((c['name_status'], c['nric_status']), ('mismatch', 'mismatch'))
+
+    def test_rule_1_institution_not_shown_name_and_ic_read(self):
+        c = check(new_vf(stored(institution='', semester_institution_state='not_printed')))
+        self.assertEqual((c['institution'], c['institution_status']), ('', 'not_shown'))
+
+    def test_rule_1_untied_when_the_name_or_ic_is_not_on_the_page(self):
+        for over in ({'nric': '', 'semester_nric_state': 'not_printed'},
+                     {'name': '', 'semester_name_state': 'not_printed'}):
+            with self.subTest(over):
+                c = check(new_vf(stored(institution='', semester_institution_state='not_printed', **over)))
+                self.assertEqual(c['institution_status'], 'untied')
+
+    def test_rule_1_with_a_blurred_name_is_still_not_shown(self):   # the literal rule (flagged to the lead)
+        c = check(new_vf(stored(institution='', semester_institution_state='not_printed', name='',
+                                semester_name_state='not_legible')))
+        self.assertEqual(c['institution_status'], 'not_shown')
+
+    def test_institution_from_a_logo_or_blurred(self):
+        self.assertEqual(check(new_vf(stored(semester_institution_state='logo_only')))['institution_status'],
+                         'shown')
+        c = check(new_vf(stored(institution='', semester_institution_state='not_legible')))
+        self.assertEqual(c['institution_status'], 'not_legible')
+
+    def test_rule_2_wrong_kind_and_no_cgpa(self):
+        for kind in SEMESTER_WRONG_KINDS:
+            with self.subTest(kind):
+                c = check(new_vf(stored(semester_doc_kind=kind, cgpa='', semester_cgpa_state='not_printed'),
+                                 verdict='wrong_doc'))
+                self.assertEqual(c['kind_status'], 'not_semester_result')
+
+    def test_rule_2_needs_no_cgpa(self):
+        c = check(new_vf(stored(semester_doc_kind='registration_slip', cgpa='3.10')))
+        self.assertEqual(c['kind_status'], '')
+
+    def test_every_right_kind_matches(self):
+        for kind in SEMESTER_RIGHT_KINDS:
+            with self.subTest(kind):
+                self.assertEqual(check(new_vf(stored(semester_doc_kind=kind)))['kind_status'], 'match')
+
+    def test_cgpa_states(self):
+        self.assertEqual(check(new_vf(stored(cgpa='', semester_cgpa_state='not_printed')))['cgpa_status'],
+                         'not_printed')
+        self.assertEqual(check(new_vf(stored(cgpa='', semester_cgpa_state='not_legible')))['cgpa_status'],
+                         'not_legible')
+        self.assertEqual(check(new_vf(stored(cgpa='N/A')))['cgpa_status'], 'not_legible')   # guarded junk
+
+    def test_a_failed_new_read_keeps_todays_words(self):
+        c = check(new_vf({}, verdict='unreadable'))
+        self.assertEqual({k: c[k] for k in OLD_KEYS},
+                         {'name': '', 'nric': '', 'cgpa': '', 'name_status': 'no_ref', 'nric_status': 'no_ref'})
+        self.assertEqual((c['institution_status'], c['kind_status'], c['cgpa_status']), ('', '', ''))
+
+
+class OldReadTests(SimpleTestCase):
+    """An old read (no reader stamp) is served exactly as before Phase 2a: the same five keys, same words."""
+
+    def test_an_old_read_is_unchanged(self):
+        vf = {'student_verdict': 'ok', 'error': '', 'fields': {'name': NAME, 'nric': FAKE_IC, 'cgpa': ' 3.20 '}}
+        self.assertEqual(check(vf), {'name': NAME, 'nric': FAKE_IC, 'cgpa': '3.20', 'name_status': 'match',
+                                     'nric_status': 'match'})
+        vf['fields'] = {'name': '', 'nric': '', 'cgpa': ''}
+        self.assertEqual(check(vf), {'name': '', 'nric': '', 'cgpa': '', 'name_status': 'no_ref',
+                                     'nric_status': 'no_ref'})
+
+    def test_state_keys_without_the_stamp_are_ignored(self):
+        fields = stored(nric='', semester_nric_state='not_printed', institution=UMPSA)
+        c = check({'student_verdict': 'ok', 'fields': fields})
+        self.assertEqual(set(c), OLD_KEYS)
+        self.assertEqual(c['nric_status'], 'no_ref')
+
+    def test_the_old_check_object_is_returned_as_is(self):
+        before = {'name': '', 'nric': '', 'cgpa': '', 'name_status': 'no_ref', 'nric_status': 'no_ref'}
+        self.assertIs(semester_statuses({'student_verdict': 'ok'}, {}, before), before)
+        self.assertIs(semester_statuses(None, None, before), before)
+
+    def test_an_unread_slip_is_still_none(self):
+        self.assertIsNone(check({}))
+        self.assertIsNone(check({'fields': {'name': NAME}, 'semester_reader_version': SEMESTER_READER_VERSION}))
+
+    def test_old_read_chips_are_todays(self):
+        vf = {'student_verdict': 'ok', 'error': '', 'fields': {'name': NAME, 'nric': FAKE_IC, 'cgpa': '3.20'}}
+        doc = payload(vf)
+        self.assertEqual([(c['key'], c['state'], c['kind']) for c in O.chips_for(doc)],
+                         [('name', 'green', 'fact'), ('ic_no', 'green', 'fact'), ('cgpa', 'grey', 'plain')])
+        vf['fields'] = {'name': '', 'nric': '', 'cgpa': ''}
+        self.assertEqual(facts(O.chips_for(payload(vf))),
+                         [('name', 'amber', 'unreadable'), ('ic_no', 'amber', 'unreadable')])
+
+
+class ChipTests(SimpleTestCase):
+    def test_a_good_read(self):
+        doc = payload(new_vf(stored()))
+        chips = O.chips_for(doc)
+        self.assertEqual(facts(chips), [('name', 'green', 'match'), ('ic_no', 'green', 'match')])
+        plain = {c['key']: c['value'] for c in chips if c['kind'] == 'plain'}
+        self.assertEqual(plain, {'cgpa': '3.50', 'institution': 'TEST UNIVERSITY'})
+        self.assertEqual(O.pill_for(chips), 'verified')
+        self.assertNotIn('institution', [c['key'] for c in S.chips_for(doc)])
+        self.assertIn('cgpa', [c['key'] for c in S.chips_for(doc) if c['kind'] == 'plain'])
+
+    def test_ic_not_printed_listed_issuer_is_grey_and_asks_nothing(self):
+        doc = payload(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT')))
+        self.assertIn(('ic_no', 'grey', 'not_printed'), facts(O.chips_for(doc)))
+        self.assertIn(('icNo', 'grey', 'not_printed', 'none'), student_facts(doc))
+        self.assertEqual(O.pill_for(O.chips_for(doc)), 'verified')
+
+    def test_not_on_the_page_is_amber_and_asks_for_the_full_slip(self):
+        doc = payload(new_vf(stored(name='', semester_name_state='not_printed', nric='',
+                                    semester_nric_state='not_printed')))
+        self.assertEqual(facts(O.chips_for(doc)), [('name', 'amber', 'not_on_page'), ('ic_no', 'amber', 'not_on_page')])
+        self.assertEqual(student_facts(doc), [('name', 'amber', 'not_on_page', 'reupload'),
+                                              ('icNo', 'amber', 'not_on_page', 'reupload')])
+
+    def test_not_legible_is_amber_unreadable(self):
+        doc = payload(new_vf(stored(name='', semester_name_state='not_legible', nric='',
+                                    semester_nric_state='not_legible')))
+        self.assertEqual(facts(O.chips_for(doc)), [('name', 'amber', 'unreadable'), ('ic_no', 'amber', 'unreadable')])
+        self.assertEqual([c[3] for c in student_facts(doc)], ['reupload', 'reupload'])
+
+    def test_rule_1_not_shown_is_an_officer_note_only(self):
+        doc = payload(new_vf(stored(institution='', semester_institution_state='not_printed')))
+        self.assertIn(('institution', 'amber', 'not_shown'), facts(O.chips_for(doc)))
+        self.assertEqual(student_facts(doc), [('name', 'green', 'match', 'none'), ('icNo', 'green', 'match', 'none')])
+
+    def test_rule_1_untied_asks_the_student_for_the_full_slip(self):
+        doc = payload(new_vf(stored(institution='', semester_institution_state='not_printed', nric='',
+                                    semester_nric_state='not_printed')))
+        self.assertEqual(facts(O.chips_for(doc)), [('name', 'green', 'match'), ('ic_no', 'amber', 'not_on_page'),
+                                                   ('institution', 'amber', 'untied')])
+        self.assertEqual(student_facts(doc), [('name', 'green', 'match', 'none'),
+                                              ('icNo', 'amber', 'not_on_page', 'reupload')])
+
+    def test_a_blurred_institution_is_grey_for_the_officer(self):
+        doc = payload(new_vf(stored(institution='', semester_institution_state='not_legible')))
+        self.assertIn(('institution', 'grey', 'unreadable'), facts(O.chips_for(doc)))
+        self.assertNotIn('institution', [c['key'] for c in S.chips_for(doc)])
+
+    def test_rule_2_red_type_caps_name_and_ic(self):
+        fields = stored(semester_doc_kind='exam_slip', cgpa='', semester_cgpa_state='not_printed')
+        doc = payload(new_vf(fields, verdict='wrong_doc'))
+        chips = O.chips_for(doc)
+        self.assertEqual(facts(chips), [('type', 'red', 'not_semester_result'), ('name', 'red', 'not_semester_result'),
+                                        ('ic_no', 'red', 'not_semester_result')])
+        self.assertEqual(O.pill_for(chips), 'problem')
+        self.assertEqual(student_facts(doc), [('type', 'red', 'not_semester_result', 'reupload'),
+                                              ('name', 'red', 'not_semester_result', 'reupload'),
+                                              ('icNo', 'red', 'not_semester_result', 'reupload')])
+        self.assertEqual(A.type_rows(doc), [('type', 'not', 'not_semester_result', False)])
+
+    def test_a_wrong_kind_with_a_cgpa_has_no_type_row(self):
+        doc = payload(new_vf(stored(semester_doc_kind='registration_slip')))
+        self.assertEqual(A.type_rows(doc), [])
+        self.assertNotIn('type', [c['key'] for c in O.chips_for(doc)])
+
+    def test_cgpa_not_printed_is_grey_on_both_screens(self):
+        doc = payload(new_vf(stored(cgpa='', semester_cgpa_state='not_printed',
+                                    semester_doc_kind='stage_or_year_result')))
+        self.assertIn(('cgpa', 'grey', 'not_printed'), facts(O.chips_for(doc)))
+        self.assertIn(('cgpa', 'grey', 'not_printed', 'none'), student_facts(doc))
+        self.assertEqual(O.pill_for(O.chips_for(doc)), 'verified')
+
+    def test_cgpa_printed_not_read_is_an_officer_grey_only(self):
+        doc = payload(new_vf(stored(cgpa='', semester_cgpa_state='not_legible')))
+        self.assertIn(('cgpa', 'grey', 'unreadable'), facts(O.chips_for(doc)))
+        self.assertNotIn('cgpa', [c['key'] for c in S.chips_for(doc)])
+
+    def test_the_officer_only_rule_is_the_semester_results_alone(self):   # regression: higher CGPA kept
+        self.assertTrue(A._officer_only({'doc_type': 'semester_result'}, 'cgpa', 'unreadable'))
+        self.assertTrue(A._officer_only({'doc_type': 'semester_result'}, 'institution', 'not_shown'))
+        self.assertFalse(A._officer_only({'doc_type': 'higher_results'}, 'cgpa', 'unreadable'))
+
+    def test_a_deferred_new_read_has_no_chips(self):
+        doc = payload(new_vf({}, verdict='review_manually'))
+        self.assertEqual(O.chips_for(doc), [])
+        self.assertFalse(A.serves_chips(doc))
+
+    def test_student_action_not_on_page(self):
+        self.assertEqual(A.student_action('name', 'amber', 'not_on_page', False), 'reupload')
+        self.assertEqual(A.student_action('name', 'amber', 'partial', False), 'we_check')   # unchanged

@@ -1,0 +1,120 @@
+"""Semester method Phase 2a: the doors a semester read passes through, with the new statuses in place.
+
+- the serializer serves the new keys on a semester-reader read, and the old five on an old read;
+- ``reread_academic_ocr`` never picks up a semester result, new shape or old (``_NOT_READ`` unchanged);
+- choice 5a: a wrong document (``wrong_doc``) does NOT clear the "semester result missing" ask
+  (``occupation._has_read_doc`` -> ``epf_evidence.semester_result_gap`` -> ``check2_queries``); a good read does;
+- ``promotion._slip_completeness`` still counts the name, IC and CGPA values, not their states.
+
+Every value is invented. No AI call, no live database."""
+from types import SimpleNamespace
+
+from django.test import SimpleTestCase, TestCase
+
+from apps.scholarship.check2_queries import sync_check2_queries
+from apps.scholarship.income_engine import semester_result_gap
+from apps.scholarship.income_engine.occupation import _has_read_doc
+from apps.scholarship.management.commands.reread_academic_ocr import _NOT_READ, _acad_reread_kind
+from apps.scholarship.models import ResolutionItem
+from apps.scholarship.promotion import _slip_completeness
+from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+from apps.scholarship.tests.factories import create_document, make_application, make_student
+from apps.scholarship.tests.test_semester_read import FAKE_IC
+from apps.scholarship.tests.test_semester_status import NAME, NEW_KEYS, OLD_KEYS, new_vf, stored
+from apps.scholarship.tests.test_third_route_higher_owed import FORM_SIX, _submitted
+from apps.scholarship.tests.test_third_route_s4 import POLY, _fresh
+from apps.scholarship.vision.judge import doc_student_verdict
+
+WRONG = stored(semester_doc_kind='exam_slip', cgpa='', semester_cgpa_state='not_printed')
+OLD = {'student_verdict': 'ok', 'error': '', 'fields': {'name': NAME, 'nric': FAKE_IC, 'cgpa': '3.20'}}
+
+
+def sem_doc(app, vf, path):
+    return create_document(application=app, doc_type='semester_result', storage_path=path,
+                           content_type='image/jpeg', vision_fields=vf)
+
+
+class SerializerTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.app = make_application(student=make_student(name=NAME, nric=FAKE_IC))
+
+    def served(self, vf, path):
+        return ApplicantDocumentSerializer().get_semester_check(sem_doc(self.app, vf, path))
+
+    def test_a_new_read_serves_the_new_keys(self):
+        c = self.served(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT')), 'sem-new')
+        self.assertEqual(set(c), NEW_KEYS)
+        self.assertEqual((c['nric_status'], c['institution_status'], c['kind_status'], c['cgpa_status']),
+                         ('not_printed', 'shown', 'match', 'read'))
+
+    def test_an_old_read_serves_the_old_five(self):
+        c = self.served(OLD, 'sem-old')
+        self.assertEqual(c, {'name': NAME, 'nric': FAKE_IC, 'cgpa': '3.20', 'name_status': 'match',
+                             'nric_status': 'match'})
+        self.assertEqual(set(c), OLD_KEYS)
+
+
+class RereadTests(SimpleTestCase):
+    """Decision: ``_NOT_READ`` stays as it is. The command reads only the results slip and the higher
+    results, so a semester result (a ``wrong_doc`` new read included) never reaches it."""
+
+    def kind(self, vf):
+        return _acad_reread_kind(SimpleNamespace(doc_type='semester_result', vision_fields=vf, application=None))
+
+    def test_not_read_is_unchanged(self):
+        self.assertEqual(_NOT_READ, ('', 'review_manually', 'unreadable', 'wrong_doc'))
+
+    def test_no_semester_read_is_picked_up(self):
+        for vf in (new_vf(stored()), new_vf(WRONG, verdict='wrong_doc'), new_vf({}, verdict='unreadable'), OLD):
+            with self.subTest(vf['student_verdict']):
+                self.assertIsNone(self.kind(vf))
+
+
+class SemesterAskTests(TestCase):
+    """Choice 5a, pinned: a wrong document is stored ``wrong_doc`` and the ask stays (or comes back)."""
+
+    def asked(self, app):
+        return ResolutionItem.objects.filter(application=app, source='check2', code='semester_result_missing',
+                                             status='open').exists()
+
+    def test_the_wrong_document_is_judged_wrong_doc(self):
+        self.assertEqual(doc_student_verdict('semester_result', WRONG, names=[NAME]), 'wrong_doc')
+
+    def test_a_wrong_document_does_not_clear_the_ask(self):
+        app = _submitted(profile=FORM_SIX, plan=POLY)
+        sem_doc(app, new_vf(WRONG, verdict='wrong_doc'), 'sem-wrong')
+        self.assertFalse(_has_read_doc(_fresh(app), 'semester_result'))
+        self.assertTrue(semester_result_gap(_fresh(app)))
+        sync_check2_queries(_fresh(app))
+        self.assertTrue(self.asked(app))
+
+    def test_a_good_new_read_still_clears_it(self):
+        app = _submitted(profile=FORM_SIX, plan=POLY)
+        sem_doc(app, new_vf(stored(name='PRIYA')), 'sem-good')
+        self.assertTrue(_has_read_doc(_fresh(app), 'semester_result'))
+        self.assertFalse(semester_result_gap(_fresh(app)))
+        sync_check2_queries(_fresh(app))
+        self.assertFalse(self.asked(app))
+
+    def test_a_grey_ic_read_clears_it(self):   # UMPSA / UMT: nothing asked
+        app = _submitted(profile=FORM_SIX, plan=POLY)
+        sem_doc(app, new_vf(stored(name='PRIYA', nric='', semester_nric_state='not_printed', institution='UMT')),
+                'sem-umt')
+        self.assertFalse(semester_result_gap(_fresh(app)))
+
+
+class CompletenessTests(SimpleTestCase):
+    """``_slip_completeness`` counts values, never states: unchanged by the new keys."""
+
+    def count(self, vf):
+        profile = SimpleNamespace(name=NAME, nric=FAKE_IC)
+        return _slip_completeness(SimpleNamespace(doc_type='semester_result', vision_fields=vf,
+                                                  application=SimpleNamespace(profile=profile)))
+
+    def test_counts(self):
+        self.assertEqual(self.count(new_vf(stored())), (3,))
+        self.assertEqual(self.count(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT'))),
+                         (2,))
+        self.assertEqual(self.count(new_vf(WRONG, verdict='wrong_doc')), (2,))
+        self.assertEqual(self.count(OLD), (3,))

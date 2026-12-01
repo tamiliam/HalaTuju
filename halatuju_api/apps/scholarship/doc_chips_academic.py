@@ -10,7 +10,8 @@ worked out again:
 - ``academic_engine.student_slip_check`` (and ``_slip_name_status``): the slip's Name / Subjects / Results;
 - ``wrong_slip.slip_check``: a higher result on the SPM slot (``higher_kind``; Subjects / Results 'not_spm');
 - ``higher_results.student_higher_check``: Name, ``kind_status``, ``cgpa_status``, ``grades_status``;
-- ``academic_engine.semester_check``: ``name_status`` / ``nric_status`` and the CGPA (Phase B);
+- ``academic_engine.semester_check``: ``name_status`` / ``nric_status`` and the CGPA (Phase B); on a
+  semester-reader read also ``institution_status``, ``kind_status``, ``cgpa_status`` (``semester_status``);
 - ``academic_engine.student_school_leaving_check``: ``school_status`` / ``name_status`` / ``nric_status``
   and ``kelakuan_status`` (Phase B).
 
@@ -176,6 +177,12 @@ def higher_rows(doc, c):
 # Name / School / IC No of both (the engine words of ``semester_check`` / ``student_school_leaving_check``).
 # 'no_ref' is split by ``_id_row``; anything unlisted (a missing word) is grey.
 _ID = {'match': 'verified', 'partial': 'partial', 'mismatch': 'not'}
+# Semester method Phase 2a (study 3.3): a semester-reader read says why a name / IC is blank. Old reads
+# never serve these words, so they keep the 'no_ref' split below.
+_ID_WHY = {'not_legible': ('partial', 'unreadable'), 'not_on_page': ('partial', 'not_on_page'),
+           'not_printed': ('unknown', 'not_printed')}
+# Rule 2 (study 3.4): a wrong document caps these red, "Not checked: wrong document."
+SEMESTER_CAPPED = ('name', 'ic')
 _BEHAVIOUR = {'good': 'verified', 'concern': 'partial', 'bad': 'not'}   # owner rule 2026-07-15, unchanged
 
 # Open owner question (Sprint 5, the brief's pick (a)): a red Type chip on the school-leaving certificate,
@@ -200,6 +207,8 @@ def _id_row(field, c, status_key, value_key):
     punctuation such as '-' or '.') is amber, reason 'unreadable' (couldn't read). Read off the served
     check only (``name`` / ``nric`` / ``school``), no engine change."""
     s = _get(c, status_key)
+    if _word(s) in _ID_WHY:
+        return (field, *_ID_WHY[s])
     if _word(s) == 'no_ref':
         return (field, 'unknown', s) if _value_read(_get(c, value_key)) else (field, 'partial', 'unreadable')
     return field, _status(_ID, s), s
@@ -216,10 +225,39 @@ def _behaviour_row(c):
 
 
 def semester_rows(doc, c):
-    """The semester result: Name, IC No (no Type chip: the semester result has no genuineness check).
-    The CGPA is a plain value (``_plain_rows``), never coloured."""
-    return [(*_id_row('name', c, 'name_status', 'name'), False),
-            (*_id_row('ic', c, 'nric_status', 'nric'), False)]
+    """The semester result: Name, IC No (no genuineness check). A read CGPA is a plain value
+    (``_plain_rows``), never coloured. Semester method Phase 2a: a wrong document (``type_rows``, Rule 2)
+    is a red Type and caps Name and IC No red; otherwise a semester-reader read adds its Institution and
+    CGPA rows (``_semester_detail_rows``). An old read serves neither, so it shows as before."""
+    rows = [_id_row('name', c, 'name_status', 'name'), _id_row('ic', c, 'nric_status', 'nric')]
+    types = type_rows(doc)
+    if types:
+        return types + _cap(rows, {'reason': types[0][2]}, True, SEMESTER_CAPPED)
+    return _cap(rows, None, False, ()) + _semester_detail_rows(c)
+
+
+def _semester_detail_rows(c):
+    """Study 3.4 / 3.5. Institution (officer only): Rule 1 'not_shown' / 'untied' amber, 'not_legible' grey
+    (reason 'unreadable'). CGPA with no value: 'not_printed' grey (both screens), 'not_legible' grey (reason
+    'unreadable', officer only: the CGPA stays optional)."""
+    rows = []
+    inst = _word(_get(c, 'institution_status'))
+    if inst in ('not_shown', 'untied'):
+        rows.append(('institution', 'partial', inst, False))
+    elif inst == 'not_legible':
+        rows.append(('institution', 'unknown', 'unreadable', False))
+    cgpa = _word(_get(c, 'cgpa_status'))
+    if cgpa in ('not_printed', 'not_legible') and not _trim(_get(c, 'cgpa')):
+        rows.append(('cgpa', 'unknown', 'not_printed' if cgpa == 'not_printed' else 'unreadable', False))
+    return rows
+
+
+def _officer_only(doc, field, reason):
+    """Semester result rows the student never sees (study 3.5): the Institution, and a CGPA printed but
+    not read. Other types keep every row (the higher results' amber CGPA 'unreadable' is the student's)."""
+    if _get(doc, 'doc_type') != 'semester_result':
+        return False
+    return field == 'institution' or (field == 'cgpa' and reason == 'unreadable')
 
 
 def leaving_rows(doc, c):
@@ -233,12 +271,13 @@ def leaving_rows(doc, c):
 
 
 def _plain_rows(doc, c):
-    """(field, value) of the values copied from the document: the semester result's CGPA, when not blank.
+    """(field, value) of the values copied from the document: the semester result's CGPA, when not blank,
+    and (semester method Phase 2a, officer only) the institution read, when served and not blank.
     None (a deferred read, review r4): no values."""
-    if c is None:
+    if c is None or _get(doc, 'doc_type') != 'semester_result':
         return []
-    cgpa = _trim(_get(c, 'cgpa'))
-    return [('cgpa', cgpa)] if _get(doc, 'doc_type') == 'semester_result' and cgpa else []
+    values = (('cgpa', _trim(_get(c, 'cgpa'))), ('institution', _trim(_get(c, 'institution'))))
+    return [(field, v) for field, v in values if v]
 
 
 _SOURCES = {'results_slip': ('academic_check', slip_rows), 'higher_results': ('higher_check', higher_rows),
@@ -266,8 +305,12 @@ def read_check(doc):
 def type_rows(doc):
     """Review r4 (owner Q3 a): the Type row alone, by the same rule as the full rows. Results slip and
     higher results: any genuineness chip (red not_*, amber suspect, amber final_owed); school-leaving
-    certificate: red on a wrong type only, behind ``SCHOOL_LEAVING_TYPE_CHIP``; semester result: none."""
+    certificate: red on a wrong type only, behind ``SCHOOL_LEAVING_TYPE_CHIP``; semester result: red
+    'not_semester_result' on Rule 2 only (``semester_check.kind_status``, semester method Phase 2a)."""
     dt = _get(doc, 'doc_type')
+    if dt == 'semester_result':
+        kind = _get(_check_obj(doc, 'semester_check'), 'kind_status')
+        return [('type', 'not', kind, False)] if _word(kind) == 'not_semester_result' else []
     gf, cap = _genuineness(doc)
     if dt == 'school_leaving_cert':
         return [('type', 'not', gf['reason'], False)] if cap and SCHOOL_LEAVING_TYPE_CHIP else []
@@ -334,8 +377,8 @@ def student_action(field, state, reason, capped, deferred=False):
         return 'fix_entry' if reason == 'different' else 'reupload'   # spm: upload the higher results
     if state == 'red':
         return 'fix_entry'                     # check what you entered against the document
-    if field in ('cgpa', 'ic') or reason == 'unreadable':
-        return 'reupload'                      # a clearer copy
+    if field in ('cgpa', 'ic') or reason in ('unreadable', 'not_on_page'):
+        return 'reupload'                      # a clearer copy, or the whole slip (not_on_page)
     return 'we_check'                          # a near match / please check: we look by hand
 
 
@@ -347,12 +390,14 @@ def student_chips(doc):
     label = _LABELS[_get(doc, 'doc_type')]
     chips = []
     for field, st, why, capped in rows:
+        if _officer_only(doc, field, why):
+            continue
         key = _STUDENT_KEY.get(field, field)
         chip = dict(_chip(key, st, why), label=label + key)
         chip['student_action'] = student_action(field, chip['state'], chip['reason'], capped, deferred=c is None)
         chips.append(chip)
     chips += [dict(_chip(field, 'unknown', '', kind='plain', value=v), label=label + field)   # reason '' (web)
-              for field, v in _plain_rows(doc, c)]
+              for field, v in _plain_rows(doc, c) if field != 'institution']
     slip = _get(doc, 'doc_type') == 'results_slip'
     plain_ok = c is not None and slip and not _truthy(_get(c, 'higher_kind')) and not any(r[3] for r in rows)
     if plain_ok and (_truthy(_get(c, 'exam_year')) or _truthy(_get(c, 'exam'))):
