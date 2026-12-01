@@ -68,13 +68,17 @@ def _assigner_reply_to(event, reviewer):
 
 def send_assignment_emails(event):
     """The two emails for one assignment. MOVED VERBATIM from ``assign_reviewer`` (A2.3); only the
-    reviewer, the case and the assignment time now come from ``event``."""
+    reviewer, the case and the assignment time now come from ``event``.
+
+    Returns False when the REVIEWER's mail failed to send (the student's mail is still tried), else
+    True, so ``send_one`` can record the event as failed instead of sent. Nothing re-sends it."""
     from django.conf import settings as _settings
     from . import usage as _usage
     application = event.application
     reviewer = event.to_admin
     if reviewer is None:
-        return
+        return True
+    reviewer_ok = True
     assigned_at = (application.assigned_at if application.assigned_to_id == reviewer.id
                    and application.assigned_at else event.created_at)
     # Notify the reviewer they have a new applicant to review. Only on an actual
@@ -94,7 +98,7 @@ def send_assignment_emails(event):
         review_by = review_sla.review_due(assigned_at, application.owning_organisation).date()
         try:   # each email on its own: a failed one never re-sends the other on a retry
             with _usage.usage_context(application=application):
-                send_reviewer_assigned_email(
+                result = send_reviewer_assigned_email(
                     to_email=reviewer.email,
                     reviewer_name=getattr(reviewer, 'name', ''),
                     ref=pool_ref(application.id),
@@ -102,8 +106,15 @@ def send_assignment_emails(event):
                     review_by=review_by.strftime('%d %b %Y'),
                     reply_to=_assigner_reply_to(event, reviewer),
                 )
-        except Exception:
-            logger.warning('reviewer assigned email failed event=%s', event.id, exc_info=True)
+            # Only an explicit False is a failed send: None is "switched off, nothing to send".
+            if result is False:
+                reviewer_ok = False
+                logger.warning('reviewer assigned email failed event=%s app=%s',
+                               event.id, event.application_id)
+        except Exception as exc:   # ids and the class name only: no address, no name, no raw text
+            reviewer_ok = False
+            logger.warning('reviewer assigned email failed event=%s app=%s error=%s',
+                           event.id, event.application_id, type(exc).__name__)
 
     # F7: advance notice to the STUDENT — who will interview them + how, so they expect the
     # call and pick up. Gated by STUDENT_ASSIGNMENT_EMAIL_ENABLED (OFF until reviewers give
@@ -129,6 +140,7 @@ def send_assignment_emails(event):
                 )
         except Exception:
             logger.warning('student assigned email failed event=%s', event.id, exc_info=True)
+    return reviewer_ok
 
 
 # ── The queue ────────────────────────────────────────────────────────────────
@@ -150,7 +162,8 @@ def _finish_notify(event_id, token, state=''):
 
 def send_one(event_id):
     """Claim and send one event. Returns 'sent', 'stale' (the case has another reviewer or none
-    now: closed unsent), 'retry', 'failed' or 'not_claimed'."""
+    now: closed unsent), 'retry', 'failed' (out of attempts, or the reviewer's mail failed to send:
+    both end 'failed' and are never claimed again) or 'not_claimed'."""
     now = timezone.now()
     if not _claim_notify(event_id, now):
         return 'not_claimed'
@@ -176,7 +189,7 @@ def send_one(event_id):
         logger.info('AUDIT assign_email_stale event=%s app=%s', event_id, event.application_id)
         return 'stale'
     try:
-        send_assignment_emails(event)
+        reviewer_ok = send_assignment_emails(event)
     except Exception:  # never raise into the cron: one failed attempt
         logger.warning('assignment emails failed event=%s attempt=%s', event_id,
                        event.notify_attempts, exc_info=True)
@@ -186,6 +199,12 @@ def send_one(event_id):
         AssignmentEvent.objects.filter(pk=event_id, notify_claimed_at=now).update(
             notify_claimed_at=None)
         return 'retry'
+    if reviewer_ok is False:
+        # The reviewer's mail failed to send. Not recorded as sent, and NOT retried either (no retry is
+        # built here): 'failed' is never picked up again, so the student's mail is not sent twice.
+        logger.warning('AUDIT assign_email_failed event=%s app=%s', event_id, event.application_id)
+        _finish_notify(event_id, now, FAILED)
+        return 'failed'
     _finish_notify(event_id, now)
     return 'sent'
 
