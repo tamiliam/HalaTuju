@@ -128,10 +128,24 @@ _CGPA_SHAPE = re.compile(r'[0-9]+(?:[.,][0-9]+)?')
 CGPA_MAX = 4.0
 
 
-def cgpa_is_read(value) -> bool:
-    """True when ``value`` has a CGPA's shape and sits on the 4-point scale (see `_CGPA_SHAPE`)."""
+_CGPA_OUT_OF = re.compile(r'4(?:\.00?)?')   # the scale a printed fraction may name: 4, 4.0 or 4.00
+
+
+def cgpa_text(value) -> str:
+    """The CGPA ``value`` holds, as text, or '' when it holds none. The one rule every place shares: a
+    CGPA's shape on the 4-point scale (see `_CGPA_SHAPE`), or exactly one ASCII "/" with such a CGPA before
+    it and 4 / 4.0 / 4.00 after it ("3.50/4.00" is 3.50); spaces around the parts are allowed."""
     text = _one_line(value)
-    return bool(_CGPA_SHAPE.fullmatch(text)) and float(text.replace(',', '.')) <= CGPA_MAX
+    if text.count('/') == 1:
+        text, scale = (part.strip() for part in text.split('/'))
+        if not _CGPA_OUT_OF.fullmatch(scale):
+            return ''
+    return text if _CGPA_SHAPE.fullmatch(text) and float(text.replace(',', '.')) <= CGPA_MAX else ''
+
+
+def cgpa_is_read(value) -> bool:
+    """True when ``value`` is a CGPA (see `cgpa_text`)."""
+    return bool(cgpa_text(value))
 
 
 def _one_line(value) -> str:
@@ -175,8 +189,9 @@ def guard_fields(answer) -> dict:
             out['nric'] = f'{digits[:6]}-{digits[6:8]}-{digits[8:]}'
         else:   # never store a half IC: a wrong digit count, or a non-ASCII digit, is a number we could not read
             out['nric'], said['nric'] = '', 'not_legible'
-    if out['cgpa'] and not cgpa_is_read(out['cgpa']):   # "-", "N/A", words: no CGPA (and so no label or term)
-        out['cgpa'], said['cgpa'] = '', 'not_legible'
+    if out['cgpa']:   # "-", "N/A", words: no CGPA (and so no label or term); "3.50/4.00" is 3.50
+        text = cgpa_text(out['cgpa'])
+        out['cgpa'], said['cgpa'] = (text, said['cgpa']) if text else ('', 'not_legible')
     for key, state_key in SEMESTER_STATE_OF.items():
         out[state_key] = _state(key, out[key], said[key])
     if not out['cgpa']:   # a label or a term belongs to a CGPA; none without one

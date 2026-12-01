@@ -1,7 +1,7 @@
 {
   "1.0.0": {
-    "digest": "c13814b347d6f867dc465da06c6a0f00970f905a76e34bd0e814dd010cdd160b",
-    "note": "Semester method Phase 1 (2026-12-01): the semester result read. Page 1 alone at high detail with its own text layer; pages 2 to 4 at default detail only when page 1 left the CGPA, programme or semester blank (page 1 always wins). Stores the student number and, for each key detail, how it was read (read / not_legible / not_printed; the institution text / logo_only), the kind of document, the capture and whether the page is cut off, after the guards.",
+    "digest": "e61033dc0a66c74ad5aad5a3d6ab0e418498c4a301d7381b178477a40bd730fb",
+    "note": "Semester method Phase 1 (2026-12-01; re-pinned 2026-12-02 before go-live: a CGPA printed over the scale, such as 3.50/4.00, is read as 3.50): the semester result read. Page 1 alone at high detail with its own text layer; pages 2 to 4 at default detail only when page 1 left the CGPA, programme or semester blank (page 1 always wins). Stores the student number and, for each key detail, how it was read (read / not_legible / not_printed; the institution text / logo_only), the kind of document, the capture and whether the page is cut off, after the guards.",
     "also_ok": []
   }
 }

@@ -150,8 +150,9 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
     const cgpa = str(c.cgpa)
     if (cgpa) add([{ labelKey: 'fact.cgpa', value: cgpa }])
     // Officer only: the institution the reader found (a plain value; its colour follows the Institution chip).
+    // Read off a wrong document it is blanked ("Not shown"), as the name and IC are.
     const inst = str(c.institution)
-    if (inst) add([{ labelKey: 'fact.institution', value: inst, chipKey: 'institution' }])
+    if (inst) add([{ labelKey: 'fact.institution', value: wrong(inst), chipKey: 'institution' }])
   } else {
     const c = d.school_leaving_check
     if (!c) return undefined

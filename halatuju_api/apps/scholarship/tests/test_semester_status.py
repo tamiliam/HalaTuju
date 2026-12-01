@@ -139,6 +139,13 @@ class EngineStatusTests(SimpleTestCase):
                          'not_legible')
         self.assertEqual(check(new_vf(stored(cgpa='N/A')))['cgpa_status'], 'not_legible')   # guarded junk
 
+    def test_a_cgpa_printed_over_the_scale_reads_on_a_right_kind_and_is_not_a_wrong_doc(self):
+        c = check(new_vf(stored(cgpa='3.50/4.00')))
+        self.assertEqual((c['cgpa'], c['cgpa_status'], c['kind_status']), ('3.50', 'read', 'match'))
+        c = check(new_vf(stored(cgpa='3.50/4.00', semester_doc_kind='exam_slip'), verdict='ok'))
+        self.assertEqual((c['cgpa'], c['cgpa_status'], c['kind_status']), ('3.50', 'read', ''))
+        self.assertEqual(check(new_vf(stored(cgpa='3.50/5.00')))['cgpa_status'], 'not_legible')
+
     def test_a_failed_new_read_keeps_todays_words(self):
         c = check(new_vf({}, verdict='unreadable'))
         self.assertEqual({k: c[k] for k in OLD_KEYS},

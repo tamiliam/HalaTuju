@@ -223,7 +223,7 @@ class GuardTests(SimpleTestCase):
 
 class CgpaShapeTests(SimpleTestCase):
     """Review round 1: a CGPA counts as read only when it has a number's shape on the 4-point scale."""
-    JUNK = ('-', 'N/A', 'nil', 'NIL', 'TIDAK BERKENAAN', '3.45/4.00', '3.4.5', '.5', '3.', '1e0', 'nan', ' - ')
+    JUNK = ('-', 'N/A', 'nil', 'NIL', 'TIDAK BERKENAAN', '3.4.5', '.5', '3.', '1e0', 'nan', ' - ')
 
     def test_good_forms_still_read_as_given(self):
         for cgpa in ('3.45', '3,45', '4.00', '0.00', '2', '3.5000'):
@@ -249,6 +249,26 @@ class CgpaShapeTests(SimpleTestCase):
         for cgpa in ('4.01', '4,01', '5.00', '75'):
             self.assertEqual(sr.guard_fields(full(cgpa=cgpa))['semester_cgpa_state'], 'not_legible', cgpa)
         self.assertEqual(sr.guard_fields(full(cgpa='4.00'))['semester_cgpa_state'], 'read')
+
+    def test_a_cgpa_printed_over_the_scale_is_the_cgpa(self):
+        for printed, kept in (('3.50/4.00', '3.50'), ('3.50 / 4.00', '3.50'), ('3.5/4', '3.5'),
+                              ('3,50/4.0', '3,50'), ('4.00/4.00', '4.00')):
+            fields = sr.guard_fields(full(cgpa=printed, semester_cgpa_state='read'))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), (kept, 'read'), printed)
+            self.assertTrue(sr.cgpa_is_read(printed), printed)
+
+    def test_other_fractions_stay_not_legible(self):
+        slashes = ('⁄', '／')                        # FRACTION SLASH, FULLWIDTH SOLIDUS
+        for printed in ('3.50/5.00', '4.50/4.00', '/4.00', '3.50/', '3.50/4.00/4.00', '3.50//4.00',
+                        '3,50/4,00', '-1/4', '3.50/4.01', '3.50/40', '3.50/4.000', '3.50/ 4 .00',
+                        *(f'3.50{s}4.00' for s in slashes)):
+            fields = sr.guard_fields(full(cgpa=printed, semester_cgpa_state='read'))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('', 'not_legible'), printed)
+            self.assertFalse(sr.cgpa_is_read(printed), printed)
+
+    def test_a_fraction_on_a_wrong_kind_is_a_cgpa_so_not_wrong_doc(self):
+        self.assertFalse(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': '3.50/4.00'}))
+        self.assertTrue(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': '3.50/5.00'}))
 
     def test_wrong_document_reads_the_shape_too(self):
         self.assertTrue(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': '-'}))
