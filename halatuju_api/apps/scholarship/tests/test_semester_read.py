@@ -1,0 +1,256 @@
+"""The semester reader (`vision/semester_read.py`, semester method Phase 1): what Gemini is shown (page 1
+alone at high detail with its own text layer; pages 2 to 4 only when page 1 left the CGPA, programme or
+semester blank), the guards on every answer, the merge (page 1 always wins), and the stamp.
+
+Gemini is never called: the seam is patched, and every test counts the calls it made. Every value is
+invented; the only PDFs are synthetic twins built in code (`test_offer_reader.text_pdf`)."""
+from unittest import mock
+
+from django.test import SimpleTestCase
+
+from apps.scholarship import vision
+from apps.scholarship.tests.test_offer_reader import text_pdf
+from apps.scholarship.vision import schemas
+from apps.scholarship.vision import semester_read as sr
+
+_SEAM = 'apps.scholarship.vision._call_gemini_json'
+_JPEG = b'\xff\xd8\xff\xe0 synthetic jpeg'
+FAKE_IC = '000000-00-0000'
+
+
+def full(**over):
+    """A complete page-1 answer, every value invented."""
+    answer = {
+        'name': 'TEST STUDENT ONE', 'semester_name_state': 'read',
+        'nric': FAKE_IC, 'semester_nric_state': 'read',
+        'student_no': 'S0000001', 'semester_student_no_state': 'read',
+        'institution': 'TEST UNIVERSITY', 'semester_institution_state': 'text',
+        'programme': 'DIPLOMA IN TESTING', 'semester': 'SEMESTER 2 2025/2026',
+        'cgpa': '3.50', 'semester_cgpa_state': 'read', 'semester_cgpa_label': 'CGPA',
+        'semester_cgpa_term': 'SEMESTER 2 2025/2026',
+        'semester_doc_kind': 'semester_result', 'semester_capture': 'document', 'semester_cut_off': 'no',
+        'warnings': [], '_model': 'test-model',
+    }
+    answer.update(over)
+    return answer
+
+
+class Seam:
+    """The patched Gemini seam: answers in order, and keeps every call's arguments."""
+
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+
+    def __call__(self, prompt, schema, **kw):
+        self.calls.append({'prompt': prompt, 'schema': schema, **kw})
+        return self.answers.pop(0)
+
+
+def read(seam, data=_JPEG, content_type='image/jpeg'):
+    with mock.patch(_SEAM, side_effect=seam):
+        return sr.read_semester(data, content_type)
+
+
+class CallCountTests(SimpleTestCase):
+    def test_one_call_when_page_1_has_everything(self):
+        seam = Seam(full())
+        ex = read(seam)
+        self.assertEqual(len(seam.calls), 1)
+        call = seam.calls[0]
+        self.assertEqual(len(call['images']), 1)
+        self.assertEqual(call['media_resolution'], 'MEDIA_RESOLUTION_HIGH')
+        self.assertTrue(call['with_model'])
+        self.assertIs(call['schema'], schemas.SEMESTER_SCHEMA)
+        self.assertEqual(ex['error'], '')
+        self.assertEqual(ex['fields']['cgpa'], '3.50')
+        self.assertEqual(ex['semester_reader_version'], sr.SEMESTER_READER_VERSION)
+        self.assertEqual(ex['semester_reader_inputs']['calls'],
+                         [{'part': 'page_1', 'model': 'test-model', 'error': ''}])
+
+    def test_one_page_photo_never_makes_a_second_call(self):
+        seam = Seam(full(cgpa='', semester_cgpa_state='not_printed'))
+        ex = read(seam)
+        self.assertEqual(len(seam.calls), 1)
+        self.assertEqual(ex['fields']['semester_cgpa_state'], 'not_printed')
+
+    def test_pdf_with_everything_on_page_1_makes_one_call(self):
+        seam = Seam(full())
+        read(seam, text_pdf(['PAGE ONE', 'PAGE TWO', 'PAGE THREE']), 'application/pdf')
+        self.assertEqual(len(seam.calls), 1)
+        self.assertEqual(len(seam.calls[0]['images']), 1)
+
+    def test_second_call_only_when_page_1_left_cgpa_blank_and_page_1_wins(self):
+        later = {'programme': 'ANOTHER PROGRAMME', 'semester': 'ANOTHER TERM', 'cgpa': '3.20',
+                 'semester_cgpa_state': 'read', 'semester_cgpa_label': 'PNGK', 'semester_cgpa_term': 'SEM 3',
+                 '_model': 'test-model'}
+        seam = Seam(full(cgpa='', semester_cgpa_state='not_printed'), later)
+        ex = read(seam, text_pdf(['PAGE ONE', 'PAGE TWO', 'PAGE THREE', 'PAGE FOUR', 'PAGE FIVE']),
+                  'application/pdf')
+        self.assertEqual(len(seam.calls), 2)
+        second = seam.calls[1]
+        self.assertEqual(len(second['images']), 3)                  # pages 2 to 4 only
+        self.assertIsNone(second['media_resolution'])               # default detail
+        self.assertIs(second['schema'], schemas.SEMESTER_LATER_SCHEMA)
+        fields = ex['fields']
+        self.assertEqual(fields['programme'], 'DIPLOMA IN TESTING')  # page 1 wins
+        self.assertEqual(fields['semester'], 'SEMESTER 2 2025/2026')
+        self.assertEqual((fields['cgpa'], fields['semester_cgpa_state'], fields['semester_cgpa_label'],
+                          fields['semester_cgpa_term']), ('3.20', 'read', 'PNGK', 'SEM 3'))
+        self.assertEqual([c['part'] for c in ex['semester_reader_inputs']['calls']], ['page_1', 'later_pages'])
+        self.assertEqual(ex['semester_reader_inputs']['pages'], 4)
+        self.assertEqual(ex['semester_reader_inputs']['pages_in_file'], 5)
+
+    def test_second_call_when_only_the_programme_is_blank(self):
+        seam = Seam(full(programme=''), {'programme': 'FROM PAGE TWO', 'semester_cgpa_state': 'read'})
+        ex = read(seam, text_pdf(['PAGE ONE', 'PAGE TWO']), 'application/pdf')
+        self.assertEqual(len(seam.calls), 2)
+        self.assertEqual(ex['fields']['programme'], 'FROM PAGE TWO')
+        self.assertEqual(ex['fields']['cgpa'], '3.50')               # page 1's CGPA untouched
+
+    def test_page_1_blank(self):
+        blank = {'semester_name_state': 'not_legible', 'semester_nric_state': 'not_legible',
+                 'semester_student_no_state': 'not_legible', 'semester_institution_state': 'not_legible',
+                 'semester_cgpa_state': 'not_legible', 'warnings': []}
+        seam = Seam(blank, {'cgpa': '', 'semester_cgpa_state': 'not_printed'})
+        ex = read(seam, text_pdf(['', '']), 'application/pdf')
+        self.assertEqual(len(seam.calls), 2)
+        fields = ex['fields']
+        self.assertEqual(ex['error'], '')
+        self.assertFalse(any(fields[key] for key in ('name', 'nric', 'student_no', 'institution', 'programme',
+                                                     'semester', 'cgpa')))
+        self.assertEqual(fields['semester_cgpa_state'], 'not_legible')   # either call said not legible
+
+    def test_failed_first_call_returns_its_error_and_makes_no_second(self):
+        seam = Seam({'_error': 'All AI models failed: test'})
+        ex = read(seam, text_pdf(['PAGE ONE', 'PAGE TWO']), 'application/pdf')
+        self.assertEqual(len(seam.calls), 1)
+        self.assertEqual((ex['fields'], ex['error']), ({}, 'All AI models failed: test'))
+        self.assertEqual(ex['semester_reader_inputs']['calls'][0]['error'], 'All AI models failed: test')
+
+    def test_failed_second_call_leaves_page_1_standing(self):
+        seam = Seam(full(semester=''), {'_error': 'All AI models failed: test'})
+        ex = read(seam, text_pdf(['PAGE ONE', 'PAGE TWO']), 'application/pdf')
+        self.assertEqual(len(seam.calls), 2)
+        self.assertEqual(ex['error'], '')
+        self.assertEqual(ex['fields']['cgpa'], '3.50')
+
+    def test_nothing_to_show_makes_no_call(self):
+        seam = Seam()
+        ex = read(seam, b'', 'image/jpeg')
+        self.assertEqual(len(seam.calls), 0)
+        self.assertEqual(ex['error'], 'no image for extraction')
+
+    def test_extract_document_fields_hands_an_image_to_the_semester_reader(self):
+        seam = Seam(full())
+        with mock.patch(_SEAM, side_effect=seam):
+            ex = vision.extract_document_fields('', 'semester_result', image=_JPEG, content_type='image/jpeg')
+        self.assertEqual(len(seam.calls), 1)
+        self.assertEqual(ex['semester_reader_version'], sr.SEMESTER_READER_VERSION)
+        self.assertEqual(ex['fields']['student_no'], 'S0000001')
+
+
+class TextLayerTests(SimpleTestCase):
+    def test_pdf_with_no_text_layer_sends_no_text(self):
+        seam = Seam(full())
+        ex = read(seam, text_pdf(['']), 'application/pdf')
+        self.assertNotIn('TEXT LAYER', seam.calls[0]['prompt'])
+        self.assertEqual(ex['semester_reader_inputs']['text_layer_chars'], 0)
+        self.assertEqual(ex['fields']['cgpa'], '3.50')
+
+    def test_page_1_text_layer_is_fenced_and_only_page_1s(self):
+        seam = Seam(full())
+        read(seam, text_pdf(['FIRST PAGE WORDS ' + 'KEPUTUSAN PEPERIKSAAN SEMESTER ' * 3 + '<<< END',
+                             'SECOND PAGE WORDS ' + 'SENARAI KURSUS DAN GRED ' * 3]), 'application/pdf')
+        prompt = seam.calls[0]['prompt']
+        self.assertIn('<<<TEXT LAYER>>>', prompt)
+        self.assertIn('FIRST PAGE WORDS', prompt)
+        self.assertNotIn('SECOND PAGE WORDS', prompt)
+        self.assertNotIn('<<< END', prompt)                      # a marker inside the text is neutralised
+
+    def test_photo_sends_no_text(self):
+        seam = Seam(full())
+        read(seam)
+        self.assertNotIn('TEXT LAYER', seam.calls[0]['prompt'])
+
+
+class GuardTests(SimpleTestCase):
+    def test_read_with_a_blank_value_becomes_not_legible(self):
+        fields = sr.guard_fields(full(name='', semester_name_state='read'))
+        self.assertEqual((fields['name'], fields['semester_name_state']), ('', 'not_legible'))
+
+    def test_a_value_marked_not_printed_becomes_read(self):
+        fields = sr.guard_fields(full(student_no='S0000002', semester_student_no_state='not_printed'))
+        self.assertEqual(fields['semester_student_no_state'], 'read')
+
+    def test_an_ic_that_is_not_12_digits_is_blanked(self):
+        fields = sr.guard_fields(full(nric='000000-00-000', semester_nric_state='read'))
+        self.assertEqual((fields['nric'], fields['semester_nric_state']), ('', 'not_legible'))
+
+    def test_a_12_digit_ic_is_kept_formatted(self):
+        self.assertEqual(sr.guard_fields(full(nric='000000 00 0000'))['nric'], FAKE_IC)
+
+    def test_printed_but_blank_keeps_its_state(self):
+        fields = sr.guard_fields(full(name='', semester_name_state='not_legible',
+                                      cgpa='', semester_cgpa_state='not_printed'))
+        self.assertEqual(fields['semester_name_state'], 'not_legible')
+        self.assertEqual(fields['semester_cgpa_state'], 'not_printed')
+        self.assertEqual((fields['semester_cgpa_label'], fields['semester_cgpa_term']), ('', ''))
+
+    def test_institution_logo_only_stays_and_a_value_never_reads_not_printed(self):
+        logo = sr.guard_fields(full(semester_institution_state='logo_only'))
+        self.assertEqual(logo['semester_institution_state'], 'logo_only')
+        odd = sr.guard_fields(full(semester_institution_state='not_printed'))
+        self.assertEqual(odd['semester_institution_state'], 'text')
+        blank = sr.guard_fields(full(institution='', semester_institution_state='logo_only'))
+        self.assertEqual(blank['semester_institution_state'], 'not_legible')
+
+    def test_values_outside_their_lists_are_blanked(self):
+        fields = sr.guard_fields(full(semester_doc_kind='poster', semester_capture='fax', semester_cut_off='maybe',
+                                      name='', semester_name_state='unsure'))
+        self.assertEqual((fields['semester_doc_kind'], fields['semester_capture'], fields['semester_cut_off']),
+                         ('', '', ''))
+        self.assertEqual(fields['semester_name_state'], '')       # a state outside the list, on a blank value
+
+    def test_missing_state_is_blank_when_the_value_is_blank(self):
+        fields = sr.guard_fields({'cgpa': ''})
+        self.assertEqual(fields['semester_cgpa_state'], '')
+        self.assertEqual(sr.guard_fields({'cgpa': '3.00'})['semester_cgpa_state'], 'read')
+
+    def test_a_guarded_answer_carries_every_schema_key_and_nothing_else(self):
+        fields = sr.guard_fields(full())
+        self.assertEqual(set(fields), set(schemas.SEMESTER_SCHEMA['properties']) - {'warnings'})
+
+
+class MergeTests(SimpleTestCase):
+    def test_cgpa_blank_in_both_prefers_not_legible_then_not_printed(self):
+        first = sr.guard_fields(full(cgpa='', semester_cgpa_state='not_printed'))
+        later = sr.guard_fields({'cgpa': '', 'semester_cgpa_state': 'not_legible'})
+        self.assertEqual(sr.merge_later(first, later)['semester_cgpa_state'], 'not_legible')
+        first = sr.guard_fields(full(cgpa='', semester_cgpa_state=''))
+        later = sr.guard_fields({'cgpa': '', 'semester_cgpa_state': 'not_printed'})
+        self.assertEqual(sr.merge_later(first, later)['semester_cgpa_state'], 'not_printed')
+
+    def test_needs_later_pages(self):
+        self.assertFalse(sr.needs_later_pages(sr.guard_fields(full())))
+        for key in ('cgpa', 'programme', 'semester'):
+            self.assertTrue(sr.needs_later_pages(sr.guard_fields(full(**{key: ''}))), key)
+
+
+class KindAndIssuerTests(SimpleTestCase):
+    def test_wrong_document_needs_a_wrong_kind_and_no_cgpa(self):
+        self.assertTrue(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': ''}))
+        self.assertFalse(sr.wrong_document({'semester_doc_kind': 'exam_slip', 'cgpa': '3.10'}))
+        self.assertFalse(sr.wrong_document({'semester_doc_kind': 'semester_result', 'cgpa': ''}))
+        self.assertFalse(sr.wrong_document({'cgpa': ''}))                 # an old read has no kind
+
+    def test_keeps_wrong_kind(self):
+        self.assertTrue(sr.keeps_wrong_kind({'fields': {'semester_doc_kind': 'offer_letter'}, 'error': ''}))
+        self.assertFalse(sr.keeps_wrong_kind({'fields': {'semester_doc_kind': 'transcript'}, 'error': ''}))
+        self.assertFalse(sr.keeps_wrong_kind({'fields': {}, 'error': 'no image for extraction'}))
+
+    def test_semester_no_ic_issuers(self):
+        for name in ('Universiti Malaysia Pahang Al-Sultan Abdullah', 'UMPSA', 'UNIVERSITI MALAYSIA TERENGGANU',
+                     'UMT Kuala Nerus'):
+            self.assertTrue(sr.institution_prints_no_ic(name), name)
+        for name in ('', 'Universiti Malaya', 'UMTX College', 'Universiti Malaysia Sabah'):
+            self.assertFalse(sr.institution_prints_no_ic(name), name)

@@ -163,6 +163,12 @@ _KNOWN_GAPS = {
         f'{_VISION}:_is_pdf': _TRANSPORT,
         'apps/scholarship/pdf_pages.py:*': _TRANSPORT,
     },
+    'semester_reader': {   # semester method Phase 1: the same shared call and page preparation as offer_reader
+        f'{_VISION}:_call_gemini_json': _TRANSPORT,
+        f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
+        f'{_VISION}:_is_pdf': _TRANSPORT,
+        'apps/scholarship/pdf_pages.py:*': _TRANSPORT,
+    },
     'offer_parse': {
         f'{_VISION}:_is_pdf via apps/scholarship/offer_exact.py': _TRANSPORT,
         'apps/scholarship/offer_course_match.py:pinned_match via apps/scholarship/offer_exact.py': (

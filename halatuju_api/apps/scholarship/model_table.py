@@ -105,6 +105,19 @@ MODELS = {
             'name_match', 'nric_close', 'nric_dob_agrees', 'nric_match', '_split_glued_markers',
             'canonical_name_tokens')],
     },
+    # Semester method Phase 1: the semester result read (page 1 at high detail; pages 2 to 4 only to fill blanks).
+    'semester_reader': {
+        'constant': (f'{_APP}/vision/semester_read.py', 'SEMESTER_READER_VERSION'),
+        'files': [f'{_APP}/vision/semester_read.py'],
+        'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'),
+                 (f'{_APP}/vision/gemini_read.py', 'semester_ask'),
+                 (f'{_APP}/vision/gemini_read.py', '_WARNING_VOICE'),
+                 (f'{_APP}/vision/sanitize.py', '_drop_expected_warnings')]
+        + [(f'{_APP}/vision/schemas.py', name) for name in (
+            'SEMESTER_SCHEMA', 'SEMESTER_LATER_SCHEMA', 'SEMESTER_HINT', 'SEMESTER_LATER_HINT', 'SEMESTER_STATES',
+            'SEMESTER_INSTITUTION_STATES', 'SEMESTER_RIGHT_KINDS', 'SEMESTER_WRONG_KINDS', 'SEMESTER_CAPTURES',
+            'SEMESTER_CUT_OFF', 'SEMESTER_STATE_OF')],
+    },
     'offer_parse': {
         'constant': (f'{_APP}/offer_parse.py', 'PARSER_VERSION'),
         'files': [f'{_APP}/{m}.py' for m in 'offer_parse* offer_ums_refusal offer_owner_words offer_exact pdf*'.split()],

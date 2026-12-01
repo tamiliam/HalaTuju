@@ -22,8 +22,8 @@ def _all_schemas():
     from apps.scholarship import spend_category
     from apps.scholarship.genuineness import ic, results_doc, sample_stamp, supporting_doc
     from apps.scholarship.vision import gemini_read
-    from apps.scholarship.vision.schemas import _FIELD_SCHEMAS
-    out = {f'_FIELD_SCHEMAS[{k}]': v for k, v in _FIELD_SCHEMAS.items()}
+    from apps.scholarship.vision.schemas import _FIELD_SCHEMAS, SEMESTER_LATER_SCHEMA
+    out ={f'_FIELD_SCHEMAS[{k}]': v for k, v in _FIELD_SCHEMAS.items()}
     out.update({
         'gemini_read._IC_GEMINI_SCHEMA': gemini_read._IC_GEMINI_SCHEMA,
         'genuineness.ic._IC_GENUINENESS_SCHEMA': ic._IC_GENUINENESS_SCHEMA,
@@ -40,6 +40,8 @@ def _all_schemas():
         'offer_reader.OFFER_SCHEMA': offer_reader.OFFER_SCHEMA,
         'offer_reader.LATER_SCHEMA': offer_reader.LATER_SCHEMA,
         'higher_results.SCHEMA': higher_results.SCHEMA,
+        # semester method Phase 1: `gemini_read.semester_ask`'s 'schema' (SEMESTER_SCHEMA is _FIELD_SCHEMAS[semester_result])
+        'schemas.SEMESTER_LATER_SCHEMA': SEMESTER_LATER_SCHEMA,
     })
     out.update({f'ai_model.ask[3.8]({k})': v for k, v in _schemas_sent_on_38().items()})
     return out
