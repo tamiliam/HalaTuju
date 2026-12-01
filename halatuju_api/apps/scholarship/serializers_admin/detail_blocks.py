@@ -106,12 +106,16 @@ class ServesTheDetailBlocks:
         (2026-07-15). Non-mutating: reports what the documents/roster say and whether they
         corroborate the student's stated figures — the reviewer reconciles a mismatch."""
         from .. import income_engine
+        from ..check2_confirms import household_size_confirmed_now
         size = income_engine.household_size_accounted(obj)
         # `confirmed`: the student answered the household_size_confirm Check-2 query (Yes, the roster
-        # count is right). The cockpit then shows the roster count with a tick + "Declared: M" and
-        # uses it for per-capita — a non-mutating display switch, never a rewrite of the stated size.
-        size = {**size, 'confirmed': obj.resolution_items.filter(
-            code='household_size_confirm', resolved_by='student').exists()}
+        # count is right) AND today's roster count and stated size are the numbers they confirmed
+        # (request #913, A3: a confirmation of other numbers, or with no over-count left, is no tick).
+        # The cockpit then shows the roster count with a tick + "Declared: M" and uses it for
+        # per-capita — a non-mutating display switch, never a rewrite of the stated size.
+        live = ({'described': size['described'], 'size': size['stated']}
+                if size['overcount'] else None)   # = household_size_shortfall, already computed
+        size = {**size, 'confirmed': household_size_confirmed_now(obj, shortfall=live)}
         return {
             'income': income_engine.household_income_reconciliation(obj),
             'size': size,

@@ -60,31 +60,75 @@ def _sync_pathway_confirm(application, existing, now):
     return raised
 
 
+_UNSET = object()
+
+
+def _confirmed_numbers(item):
+    """The ``(described, size)`` the student saw on the card when they tapped Yes (the item's
+    ``params``), as integers; None when either is missing or not a whole number (a legacy or broken
+    item — the safe side: nothing counts as confirmed)."""
+    params = getattr(item, 'params', None)
+    if not isinstance(params, dict):
+        return None
+    try:
+        return int(params['described']), int(params['size'])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def household_size_confirmed_now(application, *, item=_UNSET, shortfall=_UNSET):
+    """Is the household size confirmed NOW? (Request #913, A3.) True only when the student answered
+    the ``household_size_confirm`` ask (resolved, ``resolved_by='student'``), an over-count exists
+    today, AND today's ``(described, size)`` equal the numbers the student confirmed (the item's
+    ``params``). A confirmation of other numbers, or with no over-count left, counts for nothing:
+    the cockpit then falls back to its normal ``accounted`` / over-count display.
+
+    ``item`` / ``shortfall`` may be passed when the caller already holds them (``item=None`` means
+    "no item"); otherwise they are read here. Display and sync only — never a need/eligibility rule."""
+    if item is _UNSET:
+        item = application.resolution_items.filter(
+            code='household_size_confirm', source='check2').first()
+    if item is None or item.status != 'resolved' or item.resolved_by != 'student':
+        return False
+    if shortfall is _UNSET:
+        from .income_engine import household_size_shortfall
+        shortfall = household_size_shortfall(application)
+    confirmed = _confirmed_numbers(item)
+    if not shortfall or confirmed is None:
+        return False
+    return confirmed == (int(shortfall['described']), int(shortfall['size']))
+
+
 def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
     """Reconcile the ``household_size_confirm`` STUDENT query (a one-tap 'confirm', like
     ``pathway_confirm``). Raised when the itemised roster OUTNUMBERS the stated household size
     (``household_size_shortfall`` — the per-capita denominator may be too small, so income looks
     overstated): we ask the student "you listed N people but entered a size of M — is N right?".
 
-    Non-mutating: a student 'Yes' resolves the query (``resolved_by='student'``) and the cockpit then
-    shows the roster count with a tick + "Declared: M" (per the household_check ``confirmed`` flag);
-    we NEVER rewrite the stated size. Because confirming does not change the size, the over-count
-    persists — so once the student has confirmed we must NOT re-ask (guard on the student-resolved
-    item). If the over-count later disappears (the student edited their size/roster), an unanswered
-    query auto-closes.
+    Non-mutating: a student 'Yes' resolves the query (``resolved_by='student'``); we NEVER rewrite
+    the stated size. The student confirmed the NUMBERS on the card (the item's ``params``), so the
+    confirmation holds only while the live numbers are the same (``household_size_confirmed_now``,
+    which also drives the cockpit tick). Because confirming does not change the size, the over-count
+    persists — with the same numbers the matter is settled and we do NOT re-ask. If the over-count
+    later disappears (the student edited their size/roster), an unanswered query auto-closes; a
+    student-confirmed one is left as it is.
 
     Request #913: the student page prints N and M from ``params``, so an OPEN query follows the live
     numbers (a quiet update, no new notice). A query the SYSTEM closed re-opens if the over-count
-    comes back — gated like every other machine re-open (``may_ask``; when the caller does not pass
-    it we work it out, so a concluded or locked case is never re-asked). Only 'system' closures
-    re-open: a student, officer or waived closure stays closed."""
+    comes back, and (A3) a query the STUDENT confirmed re-opens when the over-count is still there
+    but with DIFFERENT numbers — the earlier answer is kept in ``params`` as ``last_confirmed_*``.
+    Both re-opens are gated like every other machine re-open (``may_ask``; when the caller does not
+    pass it we work it out, so a concluded or locked case is never re-asked) and return True so the
+    caller re-notifies. An officer or waived closure stays closed."""
     from .income_engine import household_size_shortfall
     hs = household_size_shortfall(application)
     item = existing.get('household_size_confirm')
-    # Already answered by the student → settled; never re-ask (the over-count still exists by design).
-    if item is not None and getattr(item, 'resolved_by', '') == 'student':
-        return False
     live = {'described': hs['described'], 'size': hs['size']} if hs else None
+    by_student = item is not None and item.status == 'resolved' and item.resolved_by == 'student'
+    # Confirmed and the numbers are the same (the over-count persists by design), or no over-count
+    # is left → settled; the student's answer stays as it is.
+    if by_student and (not hs or household_size_confirmed_now(application, item=item, shortfall=hs)):
+        return False
     if hs and item is not None and item.status == 'open':
         # Still asking → keep the printed numbers true to the live roster and size. No write when
         # they already match; never a re-notify (the student was already told about this query).
@@ -93,15 +137,27 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
             item.params = {**params, **live}
             item.save(update_fields=['params'])
         return False
-    if hs and item is not None and item.status == 'resolved' and item.resolved_by == 'system':
+    if hs and item is not None and (by_student or (item.status == 'resolved'
+                                                   and item.resolved_by == 'system')):
         if may_ask is None:
             from .services import auto_queries_allowed
             may_ask = auto_queries_allowed(application)
         if not may_ask:
-            return False   # past the Completed stage the machine asks nothing new
-        # The over-count came back after it had cleared → ask again with today's numbers.
+            # Past the Completed stage the machine asks nothing new. A student-confirmed item stays
+            # as it is; its cockpit tick still goes off (household_size_confirmed_now).
+            return False
+        # The over-count came back after it had cleared, or the roster/size changed since the
+        # student said Yes → ask again with today's numbers. For a student answer keep a trace of
+        # what they confirmed before (flat keys: the card reads only {described} and {size}).
+        trace = {}
+        if by_student:
+            old = _confirmed_numbers(item)
+            trace = {'last_confirmed_described': old[0] if old else None,
+                     'last_confirmed_size': old[1] if old else None,
+                     'last_confirmed_at': item.resolved_at.isoformat() if item.resolved_at else None}
+        params = item.params if isinstance(item.params, dict) else {}
         item.status, item.resolved_by, item.resolved_at = 'open', '', None
-        item.params = {**(item.params or {}), **live}
+        item.params = {**params, **live, **trace}
         item.save(update_fields=['status', 'resolved_by', 'resolved_at', 'params'])
         return True    # the caller re-notifies, like the doc-kind and STPM re-opens
     if hs and item is None:

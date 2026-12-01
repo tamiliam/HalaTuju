@@ -1,6 +1,7 @@
 """The household-size confirmation STUDENT query (a one-tap 'confirm', like pathway_confirm):
-raised when the itemised roster outnumbers the stated size; never re-asked once the student has
-confirmed (the over-count persists by design — we don't rewrite the stated size)."""
+raised when the itemised roster outnumbers the stated size; not re-asked once the student has
+confirmed the SAME numbers (the over-count persists by design — we don't rewrite the stated size).
+Request #913 A3: the confirmation holds only for the numbers the student saw."""
 from django.test import TestCase
 from django.utils import timezone
 
@@ -18,9 +19,9 @@ class _Base(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
 
-    def _app(self, *, size, siblings_school=2):
+    def _app(self, *, size, siblings_school=2, uid=''):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'hsc-{self.id()}', name='X', nric='080101-05-1234',
+            supabase_user_id=f'hsc-{self.id()}{uid}', name='X', nric='080101-05-1234',
             household_income=2000, household_size=size, receives_str=False, receives_jkm=False,
         )
         # described = student(1) + father + mother (both in-household) + siblings_in_school
@@ -132,17 +133,19 @@ class TestHouseholdSizeConfirmFollowsLiveNumbers(_Base):
         self.assertEqual((item.params['described'], item.params['size']), (7, 2))
         self.assertEqual(app.resolution_items.filter(code='household_size_confirm').count(), 1)
 
-    def test_student_resolved_item_is_untouched_when_the_numbers_change(self):
+    def test_student_resolved_item_reopens_when_the_numbers_change(self):
+        # A3 (owner): a student confirmation holds only for the numbers they saw. Before A3 this
+        # test pinned the opposite (a student-resolved item was never touched).
         item = self._raise(self._app(size=2))
         self._close(item, 'student')
         app = item.application
         app.siblings_in_school = 3
         app.save(update_fields=['siblings_in_school'])
-        self.assertFalse(_sync_household_size_confirm(
+        self.assertTrue(_sync_household_size_confirm(
             app, _existing(app), timezone.now(), may_ask=True))
         after = app.resolution_items.get(code='household_size_confirm')
-        self.assertEqual((after.status, after.resolved_by), ('resolved', 'student'))
-        self.assertEqual(after.params, item.params)
+        self.assertEqual((after.status, after.resolved_by), ('open', ''))
+        self.assertEqual((after.params['described'], after.params['size']), (6, 2))
 
     def test_item_closed_by_an_officer_or_waived_is_not_reopened(self):
         item = self._raise(self._app(size=2))
@@ -182,3 +185,154 @@ class TestHouseholdSizeConfirmFollowsLiveNumbers(_Base):
         self.assertTrue(_sync_household_size_confirm(app, _existing(app), timezone.now()))
         item.refresh_from_db()
         self.assertEqual(item.status, 'open')
+
+
+class TestConfirmationFollowsTheConfirmedNumbers(_Base):
+    """Request #913, A3 (owner): the student confirmed specific numbers — the item's params. The
+    confirmation (the cockpit tick, and "settled" for the sync) counts only while today's numbers are
+    the same; when they change the ask re-opens with the live numbers (gated by may_ask)."""
+
+    def _confirmed(self, app):
+        from apps.scholarship.resolution import resolve_item
+        _sync_household_size_confirm(app, _existing(app), timezone.now())
+        item = app.resolution_items.get(code='household_size_confirm')
+        return resolve_item(item, text='confirmed', by='student')
+
+    def _sync(self, app, may_ask=True):
+        return _sync_household_size_confirm(app, _existing(app), timezone.now(), may_ask=may_ask)
+
+    @staticmethod
+    def _tick(app):
+        from apps.scholarship.serializers_admin.detail_blocks import ServesTheDetailBlocks
+        app = ScholarshipApplication.objects.get(pk=app.pk)   # fresh, as the cockpit reads it
+        return ServesTheDetailBlocks().get_household_check(app)['size']['confirmed']
+
+    def _grow_roster(self, app):
+        app.siblings_in_school = 3                          # described 6, size 2: still over
+        app.save(update_fields=['siblings_in_school'])
+
+    def _set_size(self, app, size):
+        app.profile.household_size = size
+        app.profile.save(update_fields=['household_size'])
+
+    def test_same_numbers_is_settled_and_ticked(self):
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        self.assertFalse(self._sync(app))
+        after = app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual((after.status, after.resolved_by), ('resolved', 'student'))
+        self.assertEqual(after.params, {'described': 5, 'size': 2})
+        self.assertTrue(self._tick(app))
+
+    def test_roster_grows_after_the_confirm_reopens_with_the_live_numbers(self):
+        item = self._confirmed(self._app(size=2))
+        confirmed_at = item.resolved_at
+        app = item.application
+        self._grow_roster(app)
+        self.assertFalse(self._tick(app))                   # off at once, before any sync
+        self.assertTrue(self._sync(app))                    # True → the caller re-notifies
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+        self.assertEqual(item.params, {
+            'described': 6, 'size': 2, 'last_confirmed_described': 5, 'last_confirmed_size': 2,
+            'last_confirmed_at': confirmed_at.isoformat()})
+        self.assertFalse(self._tick(app))
+        self.assertEqual(app.resolution_items.filter(code='household_size_confirm').count(), 1)
+
+    def test_stated_size_changes_after_the_confirm_reopens_with_the_live_numbers(self):
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        self._set_size(app, 3)                              # described 5, size 3: still over
+        self.assertFalse(self._tick(app))
+        self.assertTrue(self._sync(app))
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'open')
+        self.assertEqual((item.params['described'], item.params['size']), (5, 3))
+        self.assertEqual((item.params['last_confirmed_described'],
+                          item.params['last_confirmed_size']), (5, 2))
+        self.assertFalse(self._tick(app))
+
+    def test_numbers_differ_but_the_machine_may_not_ask(self):
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        self._grow_roster(app)
+        self.assertFalse(self._sync(app, may_ask=False))
+        after = app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual((after.status, after.resolved_by), ('resolved', 'student'))
+        self.assertEqual(after.params, {'described': 5, 'size': 2})
+        self.assertFalse(self._tick(app))
+
+    def test_without_may_ask_a_concluded_case_keeps_the_student_answer(self):
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        app.profile_completed_at = timezone.now()
+        app.status = 'interviewed'
+        app.save(update_fields=['profile_completed_at', 'status'])
+        self._grow_roster(app)
+        self.assertFalse(_sync_household_size_confirm(app, _existing(app), timezone.now()))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+
+    def test_overcount_gone_leaves_the_answer_and_drops_the_tick(self):
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        self._set_size(app, 5)                              # described 5 == size 5: no over-count
+        self.assertFalse(self._sync(app))
+        after = app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual((after.status, after.resolved_by), ('resolved', 'student'))
+        self.assertEqual(after.params, {'described': 5, 'size': 2})
+        self.assertFalse(self._tick(app))
+
+    def test_legacy_item_with_empty_or_broken_params(self):
+        for n, broken in enumerate(({}, {'described': 'five', 'size': 2}, {'size': 2},
+                                    {'described': None, 'size': 2})):
+            with self.subTest(params=broken):
+                item = self._confirmed(self._app(size=2, uid=f'-{n}'))
+                item.params = broken
+                item.save(update_fields=['params'])
+                app = item.application
+                self.assertFalse(self._tick(app))            # the safe side: no tick
+                self.assertFalse(self._sync(app, may_ask=False))
+                item.refresh_from_db()
+                self.assertEqual((item.status, item.resolved_by, item.params),
+                                 ('resolved', 'student', broken))
+                self.assertTrue(self._sync(app, may_ask=True))
+                item.refresh_from_db()
+                self.assertEqual(item.status, 'open')
+                self.assertEqual((item.params['described'], item.params['size']), (5, 2))
+                self.assertIsNone(item.params['last_confirmed_described'])
+
+    def test_numbers_compare_as_integers(self):
+        item = self._confirmed(self._app(size=2))
+        item.params = {'described': '5', 'size': 2.0}
+        item.save(update_fields=['params'])
+        self.assertTrue(self._tick(item.application))
+
+    def test_confirming_again_after_a_reopen_ticks_the_new_numbers(self):
+        from apps.scholarship.resolution import resolve_item
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        self._grow_roster(app)
+        self.assertTrue(self._sync(app))
+        item.refresh_from_db()
+        resolve_item(item, text='confirmed', by='student')
+        self.assertTrue(self._tick(app))
+        self.assertFalse(self._sync(app))                   # settled again on (6, 2)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+
+    def test_the_student_page_still_reads_described_and_size(self):
+        from apps.scholarship.serializers import ResolutionItemSerializer
+        item = self._confirmed(self._app(size=2))
+        app = item.application
+        self._grow_roster(app)
+        self._sync(app)
+        item.refresh_from_db()
+        params = ResolutionItemSerializer(item).data['params']
+        self.assertEqual((params['described'], params['size']), (6, 2))
+        # The trace is flat (no nested object for the card's message values to stringify).
+        self.assertTrue(all(not isinstance(v, (dict, list)) for v in params.values()))
+
+    def test_no_item_means_no_tick(self):
+        app = self._app(size=2)
+        self.assertFalse(self._tick(app))
