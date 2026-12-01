@@ -35,7 +35,7 @@ from pypdf.generic import IndirectObject, NameObject, NullObject
 
 from .pdf_metered_io import _PARSE_CALL_WORK, _PARSING, _bytes_io, _MeteredData
 from .pdf_object_identity import NAME_READ_WORK, Identity, name_disagrees
-from .pdf_xref_rows import without_bom
+from .pdf_xref_rows import bom_frame
 
 #: Fixed operand counts (ISO 32000 operator summary), for EVERY such operator — not one of the 533 corpus
 #: PDFs breaks one. ``sc``/``scn`` (variable) and inline images are not here.
@@ -259,7 +259,8 @@ class GateReader(PdfReader):
         install()                                   # OCR-20 r1: a dictionary key named twice refuses the file
         self._headers = self._identity = None
         self._objstm_done = set()
-        self._counted = _CountedBytes(without_bom(data))     # TD-827: the bytes `pdfium_run.ask` hands pdfium
+        data, self.pdfium_rebuilds = bom_frame(data)   # TD-827: pypdf's frame of a byte-order-mark file (r2)
+        self._counted = _CountedBytes(data)
         outer = getattr(_PARSING, 'meter', None)
         _PARSING.meter = self._counted              # gap 2: pypdf's open-time BytesIO copies are metered too
         try:

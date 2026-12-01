@@ -39,7 +39,7 @@ from collections import OrderedDict
 from typing import Optional
 
 from . import pdfium_worker
-from .pdf_xref_rows import without_bom
+from .pdf_xref_rows import cut_bom
 
 logger = logging.getLogger(__name__)
 
@@ -136,10 +136,11 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[lis
     child timed out, crashed, exited non-zero or wrote anything that does not parse, or the document has spent its
     budget, or no slot came free within its wait budget. ``account``: the upload whose budget pays when ``data`` is
     pdfium's own copy of it (TD-REBUILD-HIDDEN, `pdf_rebuild_text`); the memo stays keyed on ``data``.
-    TD-827: pdfium is handed the bytes `GateReader` reads."""
-    data = without_bom(data)
+    TD-827 r2: one byte-order mark before '%PDF-' is cut (`cut_bom`), nothing moved, so pdfium reads the bytes as a
+    viewer reads the stored file. ``account`` is cut the same way, so the upload and its copy share ONE budget."""
+    data = cut_bom(data)
     own = hashlib.sha256(data).digest()
-    digest = own if account is None else hashlib.sha256(without_bom(account)).digest()
+    digest = own if account is None else hashlib.sha256(cut_bom(account)).digest()
     keys = [_memo_key(own, op) for op in ops]
     with _MEMO_LOCK:
         while True:

@@ -4,10 +4,12 @@ Probe (pypdf 6.21.4, pypdfium2 4.30): pypdf counts every offset from byte 0, pdf
 with a mark ONE reader always rebuilds its table. A mark put in front of a finished file ("R"): pdfium reads the
 chain, pypdf rebuilds, and the gate passed it. A mark the writer counted in its offsets ("A", the TD-827 upload):
 pypdf reads the chain, pdfium rebuilds, and the gate refused it ('a cross-reference link to where no section
-starts'), so the text PDF went the paid Vision route. `pdf_xref_rows.without_bom` now hands EVERY reader the same
-bytes, header at byte 0, and those bytes pass every check as any other file. Exactly one mark directly before
-'%PDF-' is the only prefix touched. Synthetic PDFs only, fictional words only.
+starts'), so the text PDF went the paid Vision route. pdfium is now handed the mark cut (`cut_bom`), as a viewer
+reads the stored file; pypdf reads the cut too, or its own frame (`bom_frame`: the header moved to byte 0) where
+only that frame's startxref lands on a section, and the walk then takes pdfium as rebuilding (review r2). Exactly
+one mark directly before '%PDF-' is the only prefix touched. Synthetic PDFs only, fictional words only.
 """
+import hashlib
 import re
 
 from django.test import SimpleTestCase
@@ -170,6 +172,75 @@ class TheFrameChoiceUsesPdfiumsOwnWhiteSpace(SimpleTestCase):
         pdf = build('table', BOM, second=b'%/Linearized\n')
         self.assertEqual(without_bom(pdf), pdf[3:])
         self.assertNotEqual(without_bom(build('table', BOM)), build('table', BOM)[3:])   # control: moved
+
+
+def hide_attack(wrap, prefix=BOM):
+    """Review r2 attack: ``prefix`` + a file whose writer counted it (pypdf's frame is chosen). The text object 5
+    sits where pdfium's REBUILD scan never looks: inside a top-level string ('string'), or inside the data of an
+    unreferenced stream object 6 ('stream'); the chain's row points straight at it. ``wrap`` None: no hiding."""
+    out, pos = bytearray(prefix + b'%PDF-1.4\n'), {}
+    for n, body in OBJS.items():
+        pos[n] = len(out)
+        out += b'%d 0 obj\n' % n + body + b'\nendobj\n'
+    obj5 = b'5 0 obj\n' + gen.gen_stream(TEXT) + b'\nendobj\n'
+    if wrap == 'string':
+        out += b'(\n'
+        pos[5] = len(out)
+        out += obj5 + b')\n'
+    elif wrap == 'stream':
+        out += b'6 0 obj\n<< /Length %d >>\nstream\n' % (len(obj5) + 1)
+        pos[5] = len(out) + 1
+        out += b'\n' + obj5 + b'\nendstream\nendobj\n'
+    else:
+        pos[5] = len(out)
+        out += obj5
+    v = len(out)
+    out += b'xref\n0 6\n0000000000 65535 f \n' + b''.join(b'%010d 00000 n \n' % pos[n] for n in range(1, 6))
+    return bytes(out + b'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % v)
+
+
+class PdfiumIsNeverHandedTheMovedFrame(SimpleTestCase):
+    """Review r2, must-fix: pdfium on the MOVED bytes followed the chain to an object a viewer of the stored file
+    (pdfium rebuilding from the cut bytes) never finds, so the gate kept text the viewer shows blank. pdfium now
+    always reads the cut bytes; with pypdf's frame chosen the walk takes pdfium as rebuilding (round 3 path)."""
+
+    def test_regression_r2_text_hidden_from_pdfiums_rebuild(self):
+        for wrap in ('string', 'stream'):
+            with self.subTest(wrap=wrap):
+                pdf = hide_attack(wrap)
+                self.assertTrue(without_bom(pdf).startswith(b'%PDF-1.4   \n'))       # pypdf's frame chosen
+                self.assertFalse(_keeps_text(pdf))
+                pdf_pages._layer_memo_clear()
+                self.assertNotIn('SIJIL', pdf_pages.pdf_text_layer(pdf))
+                pdf_pages._layer_memo_clear()
+                self.assertFalse(pdf_pages.first_page_drawn(pdf))
+
+    def test_controls_the_same_shapes_without_hiding_or_without_the_mark_keep_their_text(self):
+        self.assertTrue(_keeps_text(hide_attack(None)))
+        for wrap in ('string', 'stream'):
+            with self.subTest(wrap=wrap):
+                self.assertTrue(_keeps_text(hide_attack(wrap, prefix=b'')))
+
+    def test_pdfium_gets_the_cut_and_the_walk_rebuilds_only_for_pypdfs_frame(self):
+        from apps.scholarship.pdf_layer_guards import GateReader
+        counted_pdf, front = build('table', BOM), BOM + build('table')
+        self.assertEqual(pdf_xref_rows.cut_bom(counted_pdf), counted_pdf[3:])
+        self.assertEqual(pdf_xref_rows.cut_bom(front), front[3:])
+        for name, prefix in OTHER_PREFIXES.items():
+            with self.subTest(name):
+                pdf = prefix + build('table')
+                self.assertIs(pdf_xref_rows.cut_bom(pdf), pdf)
+        self.assertEqual(pdf_xref_rows.bom_frame(counted_pdf)[1], True)
+        self.assertEqual(pdf_xref_rows.bom_frame(front), (front[3:], False))
+        for pdf, rebuilt in ((counted_pdf, True), (front, False), (build('table'), False)):
+            reader = GateReader(pdf)
+            reader.get_object(5)
+            self.assertIs(reader._identity.walk.rebuilt, rebuilt)
+        pdfium_run.memo_clear()
+        op = {'op': 'words'}
+        pdfium_run.ask(counted_pdf, [op])                                   # the child is handed the cut bytes
+        self.assertIn(pdfium_run._memo_key(hashlib.sha256(counted_pdf[3:]).digest(), op), pdfium_run._MEMO)
+        pdfium_run.memo_clear()
 
 
 class EveryOtherPrefixKeepsTodaysVerdict(SimpleTestCase):
