@@ -595,7 +595,8 @@ class LetterBandTest(SimpleTestCase):
         lines = [self.BM_CUT, self.BI_MERGED] + _FOUR[2:]
         self.assertIsNone(_slip(lines))
         kept = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
-        self.assertEqual(under_read(_rows_of(lines), kept, None), ['letter_band'])
+        # Review r2: the cut BM row opens a bracket it never closes, so band_split fires too.
+        self.assertEqual(under_read(_rows_of(lines), kept, None), ['band_split', 'letter_band'])
         self.assertIsNone(_maths_at('MATEMATIK A ( CEMERLANG', ['SAINS C ( KEPUJIAN TINGGI )']))
 
     def test_a_letter_its_band_does_not_imply_goes_to_the_ai(self):
@@ -641,6 +642,100 @@ class LetterBandTest(SimpleTestCase):
         self.assertEqual(len(_parse(extra=_FOOT)['results']), 9)
         out = _slip(['BAHASA MELAYU B ( KEPUJIAN TINGGI )', 'BAHASA INGGERIS C ( KEPUJIAN )'] + _FOUR[2:])
         self.assertEqual([r['grade'] for r in out['results']], ['B', 'C', 'C', 'A'])
+
+
+# ── Review r2 of the follow-up: a bare band head whose band is not shown to end there ──────────
+_KEPT4 = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
+
+
+class BareHeadLeftOpenTest(SimpleTestCase):
+    """Review r2 of the follow-up. (1) A smudged modifier scrap after a bare head ("CEMERLANG TIN )") is
+    no modifier to the parser, so a true A was kept as A-. (2) A band cut after its head, its tail
+    wrapped into the next row ("MATEMATIK A ( CEMERLANG" / "SAINS ( CEMERLANG TINGGI )"), kept both rows
+    with the wrong grade. Both now refuse as ``band_split``; only kept rows the parser read as a bare
+    CEMERLANG, KEPUJIAN or LULUS are looked at."""
+
+    SCRAPS = ('TIN', 'TI', 'T', 'I', 'GI', 'GGI', 'TlN', 'TER')
+
+    def test_the_parser_alone_reads_the_bare_head(self):
+        from apps.scholarship.academic_engine import _parse_grade_row
+        for row in ('MATEMATIK A ( CEMERLANG TIN )', 'MATEMATIK ( CEMERLANG TIN )'):
+            with self.subTest(row=row):
+                self.assertEqual(_parse_grade_row([{'text': t} for t in row.split()])['grade'], 'A-')
+
+    def test_a_modifier_scrap_after_a_bare_head_goes_to_the_ai(self):
+        for scrap in self.SCRAPS:
+            for row in (f'MATEMATIK A ( CEMERLANG {scrap} )', f'MATEMATIK ( CEMERLANG {scrap} )',
+                        f'MATEMATIK A ( CEMERLANG {scrap}', f'MATEMATIK A CEMERLANG {scrap}',
+                        f'MATEMATIK B ( KEPUJIAN {scrap} )', f'MATEMATIK C ( KEPUJIAN {scrap} )',
+                        f'MATEMATIK D ( LULUS {scrap} )', f'matematik a ( cemerlang {scrap.lower()} )'):
+                with self.subTest(row=row):
+                    self.assertIsNone(_maths_at(row))
+                    reasons = under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None)
+                    self.assertIn('band_split', reasons)
+
+    def test_a_scrap_on_the_first_or_last_row_goes_to_the_ai(self):
+        # A letter that agrees with the bare head (C beside KEPUJIAN) and no printed total (_FOOT[:2]),
+        # so no other guard fires.
+        self.assertIsNone(_slip(['BAHASA MELAYU C ( KEPUJIAN TI )'] + _FOUR[1:]))
+        self.assertIsNone(_slip(_FOUR[:3] + ['MATEMATIK A ( CEMERLANG GGI )'] + _FOOT[:2]))
+        self.assertEqual(under_read(_rows_of(_FOUR[:3] + ['MATEMATIK A ( CEMERLANG TIN )']), _KEPT4[3:], None),
+                         ['band_split'])
+
+    def test_a_wrapped_tail_merged_into_the_next_row_goes_to_the_ai(self):
+        for cut, nxt in (('MATEMATIK A ( CEMERLANG', 'SAINS ( CEMERLANG TINGGI )'),
+                         ('MATEMATIK A ( CEMERLANG', 'SAINS A ( CEMERLANG TINGGI )'),
+                         ('MATEMATIK A ( CEMERLANG', 'SAINS CEMERLANG TINGGI A-'),
+                         ('MATEMATIK ( CEMERLANG', 'SAINS ( CEMERLANG TINGGI )'),
+                         ('MATEMATIK C ( KEPUJIAN', 'SAINS C ( KEPUJIAN ATAS )'),
+                         ('MATEMATIK C ( KEPUJIAN', 'SAINS ( KEPUJIAN ATAS )'),
+                         ('MATEMATIK E [ LULUS', 'SAINS D ( LULUS ATAS )'),
+                         ('MATEMATIK A (CEMERLANG', 'SAINS (CEMERLANG TINGGI)')):
+            with self.subTest(cut=cut, nxt=nxt):
+                self.assertIsNone(_maths_at(cut, [nxt]))
+                rows = _rows_of(_FOUR[:3] + [cut, nxt])
+                kept = _KEPT4[3:] + [{'subject': 'Sains'}]
+                self.assertEqual(under_read(rows, kept, None)[0], 'band_split')
+
+    def test_the_cut_last_row_goes_to_the_ai(self):
+        self.assertIsNone(_slip(_FOUR[:3] + ['MATEMATIK A ( CEMERLANG'] + _FOOT[:2]))
+        self.assertIsNotNone(_slip(_FOUR[:3] + ['MATEMATIK A ( CEMERLANG )'] + _FOOT[:2]))
+
+    def test_every_clean_band_stands_with_its_grade(self):
+        for grade, band in _BANDS:
+            for row in (f'MATEMATIK {grade} ( {band} )', f'Matematik {grade} ( {band.title()} )',
+                        f'matematik {grade.lower()} ( {band.lower()} )', f'MATEMATIK {grade} ({band})',
+                        f'MATEMATIK {grade} {band}', f'matematik {grade.lower()} {band.lower()}',
+                        f'Matematik {grade} {band.title()}', f'MATEMATIK {grade} [ {band} ]',
+                        f'MATEMATIK {grade} {band} )', f'MATEMATIK {grade} ( {band} ) .'):
+                with self.subTest(row=row):
+                    self.assertEqual(_maths_grade(row), grade)
+
+    def test_a_clean_band_then_a_bracket_then_a_footer_or_date_stands(self):
+        for grade, band in _BANDS:
+            for tail in ('DISAHKAN', '12/04/2026', '2022', "'", ') 2022', 'SALINAN 2022'):
+                row = f'MATEMATIK {grade} ( {band} ) {tail}'
+                with self.subTest(row=row):
+                    self.assertEqual(_maths_grade(row), grade)
+                    self.assertEqual(under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None),
+                                     [])
+
+    def test_a_closing_bracket_wrapped_alone_onto_the_next_line_stands(self):
+        for row, grade in (('MATEMATIK A- ( CEMERLANG', 'A-'), ('MATEMATIK C ( KEPUJIAN', 'C'),
+                           ('MATEMATIK E ( LULUS', 'E')):
+            with self.subTest(row=row):
+                self.assertEqual(_maths_grade(row + ' )'), grade)
+                rows = _rows_of(_FOUR[:3] + [row, ')'])
+                self.assertEqual(under_read(rows, [{'subject': 'Matematik'}], None), [])
+
+    def test_gagal_and_tidak_hadir_take_no_modifier_so_are_not_looked_at(self):
+        for row in ('MATEMATIK G ( GAGAL', 'MATEMATIK TH ( TIDAK HADIR', 'MATEMATIK G ( GAGAL X )'):
+            with self.subTest(row=row):
+                self.assertEqual(under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None), [])
+
+    def test_the_clean_slips_still_stand(self):
+        self.assertEqual(len(_parse(extra=_FOOT)['results']), 9)
+        self.assertEqual([r['grade'] for r in _slip(_FOUR)['results']], ['B', 'C+', 'C', 'A'])
 
 
 class VersionTest(SimpleTestCase):

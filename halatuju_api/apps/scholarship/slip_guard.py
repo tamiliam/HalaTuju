@@ -63,6 +63,12 @@ Item 13 of 1.5.0 (still spm_slip 1.5.0, unshipped), again only MORE refusals:
   unread letter, so the band decides there too, as the parser always did; a printed sign that
   disagrees ("A- ( CEMERLANG TINGGI )", "A+ ( CEMERLANG )") refuses.
 
+Review r2 of the follow-up (still spm_slip 1.5.0, unshipped), again only MORE refusals, as ``band_split``:
+a kept row read as a bare CEMERLANG, KEPUJIAN or LULUS whose band is not shown to end there. A scrap of
+the modifier ("CEMERLANG TIN )", "TI", "GGI") before the closing bracket, or an opening bracket with no
+closing one after the head ("MATEMATIK A ( CEMERLANG" whose "TINGGI )" merged into the next row, so
+both rows read the wrong grade), unless the next line is a lone ")".
+
 No row is RECOVERED (owner: no joining a subject line to a neighbouring grade) and no name matching is
 loosened; the guards only decide whether the local read stands. Pure, no live calls.
 """
@@ -103,6 +109,10 @@ _MOD_STEMS = ('TING', 'TERT', 'ATAS')
 _MOD_WORDS = ('TINGGI', 'TERTINGGI', 'ATAS')
 _LOOKALIKE = str.maketrans({'l': 'I', '1': 'I', '!': 'I', '|': 'I', '5': 'S', '0': 'O'})
 _WORD_EDGE = _WORD_JUNK + '()[]'
+#: The band heads that take a modifier (GAGAL and TIDAK HADIR never do), and the first closing bracket
+#: or letter / digit in a word (review r2 of the follow-up).
+_MOD_TAKING_HEADS = frozenset({'cemerlang', 'kepujian', 'lulus'})
+_CLOSE_OR_ALNUM = re.compile(r'[)\]]|[^\W_]')
 
 
 def _row_upper(row) -> str:
@@ -172,7 +182,8 @@ def under_read(rows, results, declared) -> list[str]:
     if any(_orphan_subject(row, kept) for row in loose):
         reasons.append('orphan_subject')
     if (any(_band_words_only(row) for row in loose)
-            or any(_noisy_band_tail(rows[i]) for i in _kept_row_indexes(graded))):
+            or any(_noisy_band_tail(rows[i]) or _bare_head_left_open(rows, i)
+                   for i in _kept_row_indexes(graded))):
         reasons.append('band_split')
     if any(_letter_band_clash(rows[i], graded[i][1]) for i in _kept_row_indexes(graded)):
         reasons.append('letter_band')
@@ -274,6 +285,33 @@ def _noisy_band_tail(row) -> bool:
                for j in range(start, len(toks)))
 
 
+def _bare_head_left_open(rows, i) -> bool:
+    """Kept row ``rows[i]`` read as a bare CEMERLANG, KEPUJIAN or LULUS (the parser took no modifier),
+    but the band is not shown to end there (review r2 of the follow-up):
+    - the first word after the head with a letter or digit comes before any closing bracket: a smudged
+      modifier scrap ("CEMERLANG TIN )", "TI", "GGI", "TER"), so a true A read A-;
+    - or no closing bracket follows the head, though the last bracket before it opens one
+      ("MATEMATIK A ( CEMERLANG" whose "TINGGI )" wrapped into the next row, which then read A for its
+      own A-), unless the next line is a lone closing bracket (the ")" wrapped alone).
+    The parser's own word cleaning is mirrored; an unbracketed row with nothing after its head stands."""
+    toks = [w['text'] for w in rows[i]]
+    low = [t.strip('()[].').strip().lower() for t in toks]
+    head = next((j for j, t in enumerate(low) if t in _BAND_HEADS or t == 'tidak'), None)
+    if (head is None or low[head] not in _MOD_TAKING_HEADS
+            or (head + 1 < len(low) and low[head + 1] in _BAND_MODS)
+            or re.search(r'[)\]]\W*$', toks[head])):     # "CEMERLANG)": the band ends on the head
+        return False
+    for tok in toks[head + 1:]:
+        m = _CLOSE_OR_ALNUM.search(tok)
+        if m:
+            return m.group() not in ')]'          # a closing bracket first: the band ends there
+    before = ' '.join(toks[:head + 1])
+    if max(before.rfind('('), before.rfind('[')) <= max(before.rfind(')'), before.rfind(']')):
+        return False                              # no bracket open at the head (or none at all)
+    nxt = ' '.join(w['text'] for w in rows[i + 1]) if i + 1 < len(rows) else ''
+    return not (re.search(r'[)\]]', nxt) and not re.search(r'[^\W_]', nxt))
+
+
 def _row_letter(row) -> str:
     """The letter grade the parser reads on ``row``: the first grade letter, only when it sits LEFT of
     the band head, with a split "+" / "-" straight after it joined on ("C + ( KEPUJIAN ATAS )" is C+).
@@ -302,7 +340,6 @@ def _letter_band_clash(row, parsed) -> bool:
 
 
 def _table_span(rows, graded) -> range:
-
     """The row indexes of the results table: the first graded subject row down to (not including)
     the first footer line under the LAST one (LISAN, CEFR, MLAH, SAHKAN as whole words); to the page
     end when none. A footer word between graded rows never cuts the table short (review r2)."""
