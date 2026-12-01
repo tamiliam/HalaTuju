@@ -338,11 +338,18 @@ class AdminAssignableAdminsView(_AdminBase):
     fence) or that does not exist is ignored, so the parameter never says whether a case exists.
 
     2026-12-01 (owner): the ONE exception to "every row stays listed" is a never-signed-in invitee —
-    not listed at all (`staff_permissions.signed_in`); a case they hold is named from `assigned_to_name`."""
+    not listed at all (`staff_permissions.signed_in`); a case they hold is named from `assigned_to_name`.
+
+    Reviewer Fix B (2026-12-02): `?for=filter[&programme=<gift code>]` serves the Applications list's
+    "Assigned to" FILTER instead — its own two groups (`assignee_filter`). Same door; the plain reply
+    (the assign and QC pickers) is untouched. An unknown `for` is 400; an unknown or other-tenant gift 404."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
+        purpose = request.query_params.get('for')
+        if purpose is not None:
+            return self._filter_reply(request, admin, purpose)
         from django.db.models import Q
         from apps.courses import public as courses_public, staff_permissions
         from ..services import may_assign_to
@@ -428,3 +435,18 @@ class AdminAssignableAdminsView(_AdminBase):
              'corrections': corrections.get(a.id, 0)}
             for a in admins
         ], 'past_assignees': [{'id': p.id, 'name': p.name} for p in past]})
+
+    def _filter_reply(self, request, admin, purpose):
+        """`?for=filter`: the list filter's two groups. The gift is resolved INSIDE the caller's own
+        organisation (`_gift_narrowing`: unknown or another tenant's code = 404); the cases behind
+        "Past reviewers" are fenced by `_org_scoped`, exactly as the Applications list is."""
+        from .. import assignee_filter
+        if purpose != 'filter':
+            return Response({'error': 'unknown_purpose', 'code': 'unknown_purpose'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        programme, refusal = self._gift_narrowing(request, admin)
+        if refusal is not None:
+            return refusal
+        cases = self._org_scoped(ScholarshipApplication.objects.all(), admin)
+        return Response(assignee_filter.filter_payload(
+            admin, programme, cases, every_org=self.has_role(admin, 'super')))
