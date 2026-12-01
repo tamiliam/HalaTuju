@@ -26,7 +26,7 @@ class _Base(TestCase):
         )
         # described = student(1) + father + mother (both in-household) + siblings_in_school
         return ScholarshipApplication.objects.create(
-            cohort=self.cohort, profile=p, status='profile_complete',
+            cohort=self.cohort, profile=p, status='profile_complete', profile_completed_at=timezone.now(),
             father_occupation='driver', mother_occupation='homemaker',
             siblings_in_school=siblings_school, siblings_in_tertiary=0, other_family_members=[],
         )
@@ -336,3 +336,49 @@ class TestConfirmationFollowsTheConfirmedNumbers(_Base):
     def test_no_item_means_no_tick(self):
         app = self._app(size=2)
         self.assertFalse(self._tick(app))
+
+
+def _staged(stage, **kw):
+    """An over-counted case at ``stage`` (described 1 + 2 parents + 2 siblings = 5 > stated 2)."""
+    from apps.scholarship.tests.factories import make_application, make_student
+    student = make_student(household_income=2000, household_size=2, receives_str=False,
+                           receives_jkm=False)
+    return make_application(stage, student=student, father_occupation='driver',
+                            mother_occupation='homemaker', siblings_in_school=2,
+                            siblings_in_tertiary=0, other_family_members=[], **kw)
+
+
+class TestANewAskObeysTheStageGate(TestCase):
+    """A NEW household-size ask is raised only while the machine may ask (the Completed stage), as
+    the re-opens already were. Before the fix a case past that stage still got a fresh ask."""
+
+    def test_completed_case_gets_the_ask(self):
+        app = _staged('profile_complete')
+        self.assertTrue(_sync_household_size_confirm(app, _existing(app), timezone.now()))
+        self.assertTrue(app.resolution_items.filter(code='household_size_confirm').exists())
+
+    def test_a_case_past_the_completed_stage_gets_no_new_ask(self):
+        for stage, outcome in (('interviewing', None), ('awaiting_qc', 'recommend'),
+                               ('recommended', None)):
+            with self.subTest(stage=stage):
+                app = _staged(stage, outcome=outcome) if outcome else _staged(stage)
+                self.assertFalse(_sync_household_size_confirm(app, _existing(app), timezone.now()))
+                self.assertFalse(app.resolution_items.filter(code='household_size_confirm').exists())
+
+    def test_may_ask_false_creates_nothing(self):
+        app = _staged('profile_complete')
+        self.assertFalse(_sync_household_size_confirm(app, _existing(app), timezone.now(),
+                                                      may_ask=False))
+        self.assertFalse(app.resolution_items.filter(code='household_size_confirm').exists())
+
+    def test_an_ask_open_when_the_case_concludes_stays_open_and_follows_the_numbers(self):
+        # Owner 2026-07-13: an ask already open when the case moves on stays open and answerable.
+        app = _staged('profile_complete')
+        _sync_household_size_confirm(app, _existing(app), timezone.now())
+        app.status = 'interviewed'
+        app.siblings_in_school = 3                          # described 6, size 2
+        app.save(update_fields=['status', 'siblings_in_school'])
+        self.assertFalse(_sync_household_size_confirm(app, _existing(app), timezone.now()))
+        item = app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual(item.status, 'open')
+        self.assertEqual((item.params['described'], item.params['size']), (6, 2))

@@ -20,13 +20,38 @@ _PATHWAY_QUERY_KINDS = {'pathway_confirm': 'confirm', 'pathway_undeclared': 'exp
                         'pathway_type_switch': 'confirm'}
 
 
-def _sync_pathway_confirm(application, existing, now):
+def _machine_may_ask(application, may_ask):
+    """``may_ask`` as the caller passed it, else worked out here (``auto_queries_allowed``): the
+    machine raises or re-opens a Check 2 confirm only at the Completed stage."""
+    if may_ask is None:
+        from .services import auto_queries_allowed
+        may_ask = auto_queries_allowed(application)
+    return may_ask
+
+
+def _follow_live(item, live, *, whole=False):
+    """An OPEN ask keeps what its card prints true to the live values (request #913): a quiet update,
+    never a re-notify, no write when they already match. Not stage-gated: it changes no ask, only
+    its wording. ``whole``: ``live`` is ALL the item's params (the pathway asks mirror the verdict),
+    so a key the verdict dropped goes too; otherwise the item's other keys are kept."""
+    params = item.params if isinstance(item.params, dict) else {}
+    new = dict(live) if whole else {**params, **live}
+    if new != params:
+        item.params = new
+        item.save(update_fields=['params'])
+
+
+def _sync_pathway_confirm(application, existing, now, *, may_ask=None):
     """Reconcile the Check-2 pathway student queries (``pathway_confirm`` + ``pathway_undeclared``)
     from the live verdict. Routed through Check 2 (``source='check2'``) so the flag governs
     visibility + the email; the student answers in place (Yes → ``confirm_pathway`` writes their final
     pathway for the confirm; picking a course on the profile page clears the undeclared one). The
     verdict engine detects the state; here we only mirror it into the student queue + auto-resolve
-    each once the verdict no longer raises it. The verdict raises AT MOST ONE of the two at a time."""
+    each once the verdict no longer raises it. The verdict raises AT MOST ONE of the two at a time.
+
+    A NEW query is raised only while the machine may ask (``may_ask``, the Completed stage); an
+    OPEN one follows the live verdict's params at every stage (``_follow_live``), and one already
+    open when the case moves on stays open and answerable (owner, 2026-07-13)."""
     from .models import ApplicantDocument
     raised = False
     # Both queries require an offer letter — skip the verdict compute (and its cost) otherwise; a
@@ -43,7 +68,12 @@ def _sync_pathway_confirm(application, existing, now):
                     verdict_params[it['code']] = it.get('params', {})
     for code, kind in _PATHWAY_QUERY_KINDS.items():
         params, item = verdict_params[code], existing.get(code)
-        if params is not None and item is None:
+        if params is not None and item is not None and item.status == 'open':
+            _follow_live(item, params, whole=True)
+        elif params is not None and item is None:
+            may_ask = _machine_may_ask(application, may_ask)
+            if not may_ask:
+                continue    # past the Completed stage the machine asks nothing new
             try:
                 ResolutionItem.objects.create(
                     application=application, source='check2', code=code,
@@ -117,9 +147,10 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
     numbers (a quiet update, no new notice). A query the SYSTEM closed re-opens if the over-count
     comes back, and (A3) a query the STUDENT confirmed re-opens when the over-count is still there
     but with DIFFERENT numbers — the earlier answer is kept in ``params`` as ``last_confirmed_*``.
-    Both re-opens are gated like every other machine re-open (``may_ask``; when the caller does not
-    pass it we work it out, so a concluded or locked case is never re-asked) and return True so the
-    caller re-notifies. An officer or waived closure stays closed."""
+    Both re-opens, and a NEW query, are gated like every other machine ask (``may_ask``; when the
+    caller does not pass it we work it out, so a case past the Completed stage is never asked or
+    re-asked) and return True so the caller re-notifies. A query already open when the case moves on
+    stays open and keeps following the numbers. An officer or waived closure stays closed."""
     from .income_engine import household_size_shortfall
     hs = household_size_shortfall(application)
     item = existing.get('household_size_confirm')
@@ -130,19 +161,13 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
     if by_student and (not hs or household_size_confirmed_now(application, item=item, shortfall=hs)):
         return False
     if hs and item is not None and item.status == 'open':
-        # Still asking → keep the printed numbers true to the live roster and size. No write when
-        # they already match; never a re-notify (the student was already told about this query).
-        params = item.params or {}
-        if any(params.get(k) != v for k, v in live.items()):
-            item.params = {**params, **live}
-            item.save(update_fields=['params'])
+        # Still asking → keep the printed numbers true to the live roster and size (the student
+        # was already told about this query, so never a re-notify).
+        _follow_live(item, live)
         return False
     if hs and item is not None and (by_student or (item.status == 'resolved'
                                                    and item.resolved_by == 'system')):
-        if may_ask is None:
-            from .services import auto_queries_allowed
-            may_ask = auto_queries_allowed(application)
-        if not may_ask:
+        if not _machine_may_ask(application, may_ask):
             # Past the Completed stage the machine asks nothing new. A student-confirmed item stays
             # as it is; its cockpit tick still goes off (household_size_confirmed_now).
             return False
@@ -161,6 +186,8 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
         item.save(update_fields=['status', 'resolved_by', 'resolved_at', 'params'])
         return True    # the caller re-notifies, like the doc-kind and STPM re-opens
     if hs and item is None:
+        if not _machine_may_ask(application, may_ask):
+            return False    # past the Completed stage the machine asks nothing new
         try:
             ResolutionItem.objects.create(
                 application=application, source='check2', code='household_size_confirm',
