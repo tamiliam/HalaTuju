@@ -27,7 +27,7 @@ def _check2(app, code, **kw):
         doc_type=spec['doc_type'], params=params, **kw)
 
 
-def _item(app, source, code, kind='doc', doc_type='', fact='other'):
+def _ask(app, source, code, kind='doc', doc_type='', fact='other'):
     return ResolutionItem.objects.create(application=app, source=source, code=code, fact=fact,
                                          kind=kind, doc_type=doc_type, params={})
 
@@ -51,12 +51,12 @@ class TestEveryDocumentAskDeclines(TestCase):
         return item
 
     def test_a_system_document_ticket(self):
-        item = self._declined(_item(self.app, 'system', 'offer_letter_missing', doc_type='offer_letter',
+        item = self._declined(_ask(self.app, 'system', 'offer_letter_missing', doc_type='offer_letter',
                                     fact='pathway'), 'cannot_get_now')
         self.assertEqual((item.params['declined_reason'], item.params['declined_list']), ('cannot_get_now', 'general'))
 
     def test_an_officers_document_request(self):
-        item = self._declined(_item(self.app, 'officer', 'officer_1', doc_type='payslip', fact='income'),
+        item = self._declined(_ask(self.app, 'officer', 'officer_1', doc_type='payslip', fact='income'),
                               'other', 'My father is paid in cash.')
         self.assertEqual(item.params['declined_note'], 'My father is paid in cash.')
 
@@ -75,8 +75,8 @@ class TestEveryDocumentAskDeclines(TestCase):
     def test_the_post_award_tasks_are_named_and_refuse(self):
         self.assertEqual(optional_asks.POST_AWARD_CODES, {'bank_details_missing', 'vircle_setup_pending'})
         with override_settings(BANK_DETAILS_CAPTURE_ENABLED=True, VIRCLE_SETUP_ENABLED=True):
-            bank = _item(self.app, 'system', BANK_DETAILS_CODE, doc_type='bank_statement')
-            vircle = _item(self.app, 'system', VIRCLE_CODE, kind='confirm')
+            bank = _ask(self.app, 'system', BANK_DETAILS_CODE, doc_type='bank_statement')
+            vircle = _ask(self.app, 'system', VIRCLE_CODE, kind='confirm')
             for item in (bank, vircle):
                 self.assertEqual(ResolutionItemSerializer(item).data['decline_reasons'], [])
                 self.assertEqual(optional_asks.decline(item, 'not_have'), 'reason_not_allowed')
@@ -86,14 +86,14 @@ class TestEveryDocumentAskDeclines(TestCase):
             self.assertEqual(bank.status, 'open')
 
     def test_a_question_is_not_a_document_and_refuses(self):
-        item = _item(self.app, 'check2', 'utility_holder_unknown', kind='clarify', fact='income')
+        item = _ask(self.app, 'check2', 'utility_holder_unknown', kind='clarify', fact='income')
         resp = self._post(item, reason='not_have')
         self.assertEqual((resp.status_code, resp.json()['error']), (400, 'reason_not_allowed'))
 
     def test_an_ask_the_student_cannot_see_refuses(self):
-        system = _item(self.app, 'system', 'offer_letter_missing', doc_type='offer_letter', fact='pathway')
+        system = _ask(self.app, 'system', 'offer_letter_missing', doc_type='offer_letter', fact='pathway')
         check2 = _check2(self.app, 'father_income_proof_missing')
-        officer = _item(self.app, 'officer', 'officer_1', doc_type='payslip', fact='income')
+        officer = _ask(self.app, 'officer', 'officer_1', doc_type='payslip', fact='income')
         with override_settings(CHECK2_STUDENT_QUERIES_ENABLED=False):
             self.assertEqual(optional_asks.decline(system, 'not_have'), 'reason_not_allowed')
             self.assertEqual(optional_asks.decline(check2, 'not_have'), 'reason_not_allowed')
@@ -170,6 +170,6 @@ class TestADeclineMovesNothingElse(TestCase):
         from apps.scholarship.services import application_completeness
         app = make_application('shortlisted', student=make_student())
         self.assertFalse(application_completeness(app)['documents_done'])
-        ic = _item(app, 'system', 'ic_missing', doc_type='ic', fact='identity')
+        ic = _ask(app, 'system', 'ic_missing', doc_type='ic', fact='identity')
         optional_asks.decline(ic, 'not_have')
         self.assertFalse(application_completeness(app)['documents_done'])
