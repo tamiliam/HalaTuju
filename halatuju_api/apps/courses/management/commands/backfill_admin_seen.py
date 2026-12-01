@@ -53,11 +53,11 @@ class Command(BaseCommand):
                 r = http.get(f'{url}/auth/v1/admin/users/{a.supabase_user_id}',
                              headers=headers, timeout=30)
             except Exception as e:                      # noqa: BLE001
-                self.stdout.write(f'  ! {a.email}: {e}')
+                self.stdout.write(f'  ! partner admin #{a.id}: {type(e).__name__}')
                 failed += 1
                 continue
             if r.status_code != 200:
-                self.stdout.write(f'  ! {a.email}: HTTP {r.status_code}')
+                self.stdout.write(f'  ! partner admin #{a.id}: HTTP {r.status_code}')
                 failed += 1
                 continue
             stamp = parse_datetime(((r.json() or {}).get('last_sign_in_at') or '') or '')
@@ -66,7 +66,7 @@ class Command(BaseCommand):
                 skipped_no_signin += 1
                 continue
             seeded += 1
-            self.stdout.write(f'  {a.email}: {stamp.isoformat()}')
+            self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()}')
             if o['apply']:
                 # Conditional on still being NULL, so a real visit recorded while this ran always
                 # wins over the approximation.

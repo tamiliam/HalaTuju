@@ -67,11 +67,11 @@ class Command(BaseCommand):
         self.stdout.write(f'Version {terms.version} ({terms.status}).')
         self.stdout.write(f'  Would grandfather : {len(exempt)}')
         for s in exempt:
-            self.stdout.write(f'      {s.id:>4}  {s.email}  {s.name}')
+            self.stdout.write(f'      sponsor #{s.id}')
         self.stdout.write(self.style.WARNING(
             f'  WILL BE ASKED     : {len(pilot)}   <- the pilot'))
         for s in pilot:
-            self.stdout.write(f'      {s.id:>4}  {s.email}  {s.name}')
+            self.stdout.write(f'      sponsor #{s.id}')
         if skipped:
             self.stdout.write(f'  Already has a row : {len(skipped)}')
 

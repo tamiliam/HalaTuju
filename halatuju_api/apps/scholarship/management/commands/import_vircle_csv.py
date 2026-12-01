@@ -116,8 +116,8 @@ class Command(BaseCommand):
             if p['batch'] and p['monthly'] > 0:
                 batches.setdefault(p['batch'], []).append(p)
         self.stdout.write(f'Rows: {len(rows)} · matched: {len(parsed)} · unmatched: {len(unmatched)}')
-        for no, nr in unmatched:
-            self.stdout.write(self.style.WARNING(f'  UNMATCHED row {no}: NRIC {nr}'))
+        for no, _nr in unmatched:
+            self.stdout.write(self.style.WARNING(f'  UNMATCHED row {no}: no application matches the NRIC'))
         for bd in sorted(batches):
             group = batches[bd]
             total = sum((p['monthly'] for p in group), Decimal('0'))

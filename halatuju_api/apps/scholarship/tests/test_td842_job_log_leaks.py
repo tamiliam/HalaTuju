@@ -1,0 +1,125 @@
+"""TD-842 step 1: management commands run as Cloud Run jobs, so what they print lands in the job
+log. That log holds ids, counts and exception class names only: never a name, e-mail, phone or
+NRIC. Fake data throughout."""
+import os
+import tempfile
+from datetime import timedelta
+from io import StringIO
+from unittest import mock
+
+from django.core.management import call_command
+from django.test import TestCase
+from django.utils import timezone
+
+from apps.scholarship import sponsor_terms
+from apps.scholarship.models import Consent, Sponsor
+from apps.scholarship.tests.factories import make_admin, make_application, make_cohort, make_student
+
+NAME = 'ZZ Test Person'
+EMAIL = 'zz.person@example.test'
+PHONE = '+60-000-000-0000'
+IC = '000000-00-0000'
+IC_DIGITS = '000000000000'
+
+
+def run(*args, **opts):
+    out, err = StringIO(), StringIO()
+    call_command(*args, stdout=out, stderr=err, **opts)
+    return out.getvalue() + err.getvalue()
+
+
+class _Leak:
+    def assertClean(self, text):
+        for secret in (NAME, 'ZZ', EMAIL, 'example.test', PHONE, IC, IC_DIGITS):
+            self.assertNotIn(secret, text)
+
+
+class _AppBase(_Leak, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.cohort = make_cohort(code='td842', name='B40', year=2026)
+
+    def _app(self, **kw):
+        s = make_student(name=NAME, nric=IC)
+        return make_application('shortlisted', cohort=self.cohort, student=s,
+                                notify_email=EMAIL, locale='en', **kw)
+
+
+class TestStuckReport(_AppBase):
+    def test_prints_the_id_not_the_name(self):
+        app = self._app()
+        text = run('stuck_report')
+        self.assertIn(str(app.id), text)
+        self.assertClean(text)
+
+    def test_ready_row_prints_the_id_not_the_name(self):
+        app = self._app()
+        with mock.patch('apps.scholarship.management.commands.stuck_report.consent_blockers',
+                        return_value=[]):
+            text = run('stuck_report')
+        self.assertIn(f'{app.id}\tREADY', text)
+        self.assertClean(text)
+
+
+class TestNudgeDryRun(_AppBase):
+    def test_prints_the_id_not_the_email(self):
+        app = self._app()
+        c = Consent.objects.create(application=app, version='t', granted_by='guardian',
+                                   guardian_name='Parent', is_active=True)
+        Consent.objects.filter(pk=c.pk).update(granted_at=timezone.now() - timedelta(hours=5))
+        text = run('send_application_nudges', '--dry-run')
+        self.assertIn(f'would nudge app #{app.pk}', text)
+        self.assertClean(text)
+
+
+class TestReminderDryRun(_AppBase):
+    def test_remind_row_prints_the_id_not_the_email(self):
+        app = self._app(reminder_anchor_at=timezone.now() - timedelta(days=10), reminder_stage=0)
+        text = run('send_application_reminders', '--dry-run')
+        self.assertIn(f'to app #{app.pk}', text)
+        self.assertClean(text)
+
+    def test_close_row_prints_the_id_not_the_email(self):
+        app = self._app(reminder_anchor_at=timezone.now() - timedelta(days=10), reminder_stage=0)
+        with mock.patch('apps.scholarship.management.commands.send_application_reminders.reminder_due',
+                        return_value=('close', None)):
+            text = run('send_application_reminders', '--dry-run')
+        self.assertIn(f'would CLOSE app #{app.pk}', text)
+        self.assertClean(text)
+
+
+class TestBackfillInvitations(_Leak, TestCase):
+    def test_report_prints_the_id_not_the_email(self):
+        admin = make_admin('reviewer', email=EMAIL, name=NAME)
+        text = run('backfill_invitations')
+        self.assertIn(f'#{admin.id}', text)
+        self.assertClean(text)
+
+
+class TestGrandfatherSponsorTerms(_Leak, TestCase):
+    def test_lists_sponsor_ids_not_names_or_emails(self):
+        sponsor_terms.create_version(version='zz-v1', by_email='ops@example.test')
+        a = Sponsor.objects.create(supabase_user_id='zz-a', name=NAME, email=EMAIL, phone=PHONE)
+        b = Sponsor.objects.create(supabase_user_id='zz-b', name=NAME, email='pilot@example.test')
+        text = run('grandfather_sponsor_terms', '--terms-version', 'zz-v1', '--except', 'pilot@example.test')
+        self.assertIn(f'sponsor #{a.id}', text)
+        self.assertIn(f'sponsor #{b.id}', text)
+        self.assertNotIn(NAME, text)
+        self.assertNotIn(EMAIL, text)
+        self.assertNotIn(PHONE, text)
+
+
+class TestVircleImportUnmatched(_Leak, TestCase):
+    def test_unmatched_row_names_the_row_not_the_nric(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False,
+                                         encoding='utf-8', newline='') as fh:
+            fh.write('No,Student NRIC,Vircle ID,Monthly,Batch\n')
+            fh.write(f'7,{IC},8000400175001,200.00,01/08/2026\n')
+            path = fh.name
+        try:
+            text = run('import_vircle_csv', path, '--dry-run')
+        finally:
+            os.unlink(path)
+        self.assertIn('UNMATCHED row 7', text)
+        self.assertNotIn(IC, text)
+        self.assertNotIn(IC_DIGITS, text)
