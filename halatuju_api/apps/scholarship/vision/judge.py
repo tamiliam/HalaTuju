@@ -13,9 +13,14 @@ from .match import address_match
 #: `offer_ic.guard_nric` writes 'none' on every read with no IC) made an all-empty offer read 'ok'.
 #: `_slip_ocr_diag` (why a results slip fell back to the AI read, always a non-empty dict) did the same to
 #: an all-empty slip read. `results_kind_detected` / `results_kind_markers` / `results_kind_issuer` (the
-#: routing detection `higher_results.extract` stores beside a higher-results read) are ours too.
+#: routing detection `higher_results.extract` stores beside a higher-results read) are ours too. So is
+#: every `semester_*` key of the semester reader (semester method Phase 1: how each detail was read, the
+#: kind of page, the capture, the cut-off, the CGPA's label and term); a test holds the list to the schema.
 BOOKKEEPING_FIELDS = frozenset({'candidate_nric_source', '_slip_ocr_diag', 'results_kind_detected',
-                                'results_kind_markers', 'results_kind_issuer'})
+                                'results_kind_markers', 'results_kind_issuer',
+                                'semester_name_state', 'semester_nric_state', 'semester_student_no_state',
+                                'semester_institution_state', 'semester_cgpa_state', 'semester_cgpa_label',
+                                'semester_cgpa_term', 'semester_doc_kind', 'semester_capture', 'semester_cut_off'})
 
 
 def _any_field_filled(fields: dict) -> bool:
@@ -77,6 +82,12 @@ def doc_student_verdict(doc_type, fields, *, names, postcode='', city='', street
         # reads nothing → 'wrong_doc', which does NOT clear the declared-income gap. Whether
         # the named person is the right earner is an officer/interview judgement, not a red.
         return 'ok' if _any_field_filled(fields) else 'wrong_doc'
+    if doc_type == 'semester_result':
+        # Semester method Rule 2 (choice 5a): read as another kind of document AND no CGPA read. An
+        # old read has no kind, so it is judged as before.
+        from .semester_read import wrong_document
+        if wrong_document(fields):
+            return 'wrong_doc'
     if not _any_field_filled(fields):
         return 'wrong_doc'   # nothing of the expected shape was found
     # Two doc kinds are held in a PARENT's name and must NEVER be name-checked against the student
