@@ -8061,7 +8061,7 @@
         "optionWaiting": "{name} ({code}) — invited, waiting: resend or cancel below",
         "refused": {
           "already_joined": "{name} has already signed in.",
-          "not_active": "{name} is switched off. To bring them back, invite them again. If that is refused, ask the platform team."
+          "not_active": "{name} is switched off. To bring them back, invite them again."
         }
       },
       "loadFailed": "We could not load the invitations. Reload the page to try again.",
