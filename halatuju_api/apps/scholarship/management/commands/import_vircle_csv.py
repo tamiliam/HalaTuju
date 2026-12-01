@@ -91,20 +91,21 @@ class Command(BaseCommand):
                 by_nric.setdefault(nric, app)
 
         parsed, unmatched = [], []
-        for r in rows:
+        for pos, r in enumerate(rows, start=1):   # pos = Nth data row after the header
             nric = digits_only(r.get('Student NRIC'))
             app = by_nric.get(nric)
             if app is None:
-                unmatched.append((r.get('No'), r.get('Student NRIC')))
+                unmatched.append(pos)
                 continue
             # TD-261: say WHICH row. A whole-file refusal that names only the offending value
             # leaves the owner grepping a PII spreadsheet for it.
-            # The messages never carry the cell itself: shifted columns can put a name there.
+            # CSV row N = the Nth non-blank data row after the header. Messages never carry a cell
+            # (shifted columns can put a name there).
             try:
                 monthly = _monthly_amount(r.get('Monthly'))
                 batch = _parse_batch_date(r.get('Batch'))
             except CommandError as exc:
-                raise CommandError(f'Row {r.get("No") or "?"}: {exc}')
+                raise CommandError(f'CSV row {pos}: {exc}')
             parsed.append({
                 'app': app,
                 'vircle_id': digits_only(r.get('Vircle ID')),
@@ -118,8 +119,8 @@ class Command(BaseCommand):
             if p['batch'] and p['monthly'] > 0:
                 batches.setdefault(p['batch'], []).append(p)
         self.stdout.write(f'Rows: {len(rows)} · matched: {len(parsed)} · unmatched: {len(unmatched)}')
-        for no, _nr in unmatched:
-            self.stdout.write(self.style.WARNING(f'  UNMATCHED row {no}: no application matches the NRIC'))
+        for no in unmatched:
+            self.stdout.write(self.style.WARNING(f'  UNMATCHED CSV row {no}: no application matches the NRIC'))
         for bd in sorted(batches):
             group = batches[bd]
             total = sum((p['monthly'] for p in group), Decimal('0'))

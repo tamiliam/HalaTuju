@@ -132,7 +132,7 @@ class TestVircleImportUnmatched(_Leak, TestCase):
             text = run('import_vircle_csv', path, '--dry-run')
         finally:
             os.unlink(path)
-        self.assertIn('UNMATCHED row 7', text)
+        self.assertIn('UNMATCHED CSV row 1', text)
         self.assertNotIn(IC, text)
         self.assertNotIn(IC_DIGITS, text)
 
@@ -140,18 +140,18 @@ class TestVircleImportUnmatched(_Leak, TestCase):
 class TestVircleImportErrors(_Leak, TestCase):
     HEADER = 'No,Student NRIC,Vircle ID,Monthly,Batch\n'
 
-    def _csv(self, monthly, batch):
+    def _csv(self, monthly, batch, no='7'):
         s = make_student(name=NAME, nric=IC)
         make_application('shortlisted', cohort=make_cohort(code='td842v', name='B40', year=2026),
                          student=s)
         with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False,
                                          encoding='utf-8', newline='') as fh:
             fh.write(self.HEADER)
-            fh.write(f'7,{IC},8000400175001,{monthly},{batch}\n')
+            fh.write(f'{no},{IC},8000400175001,{monthly},{batch}\n')
             return fh.name
 
-    def _error(self, monthly, batch):
-        path = self._csv(monthly, batch)
+    def _error(self, monthly, batch, no='7'):
+        path = self._csv(monthly, batch, no)
         try:
             with self.assertRaises(CommandError) as caught:
                 run('import_vircle_csv', path, '--dry-run')
@@ -168,10 +168,34 @@ class TestVircleImportErrors(_Leak, TestCase):
 
     def test_bad_amount_names_row_and_column_not_the_cell(self):
         msg = self._error('ZZ Fake Name', '01/08/2026')
-        self.assertEqual(msg, 'Row 7: Unrecognised Monthly amount (column Monthly)')
+        self.assertEqual(msg, 'CSV row 1: Unrecognised Monthly amount (column Monthly)')
         self.assertNotIn('ZZ', msg)
 
     def test_bad_batch_date_names_row_and_column_not_the_cell(self):
         msg = self._error('200.00', 'ZZ Fake Name')
-        self.assertEqual(msg, 'Row 7: Unrecognised Batch date (column Batch)')
+        self.assertEqual(msg, 'CSV row 1: Unrecognised Batch date (column Batch)')
         self.assertNotIn('ZZ', msg)
+
+    def test_a_name_in_the_no_cell_is_not_printed_for_a_bad_amount(self):
+        msg = self._error('ZZ bad', '01/08/2026', no='ZZ Fake Name')
+        self.assertEqual(msg, 'CSV row 1: Unrecognised Monthly amount (column Monthly)')
+        self.assertNotIn('ZZ Fake Name', msg)
+
+    def test_a_name_in_the_no_cell_is_not_printed_for_a_bad_batch_date(self):
+        msg = self._error('200.00', 'ZZ bad', no='ZZ Fake Name')
+        self.assertEqual(msg, 'CSV row 1: Unrecognised Batch date (column Batch)')
+        self.assertNotIn('ZZ Fake Name', msg)
+
+    def test_a_name_in_the_no_cell_is_not_printed_for_an_unmatched_row(self):
+        fake = 'ZZ Fake Name'
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False,
+                                         encoding='utf-8', newline='') as fh:
+            fh.write(self.HEADER)
+            fh.write(f'{fake},{IC},8000400175001,200.00,01/08/2026\n')
+            path = fh.name
+        try:
+            text = run('import_vircle_csv', path, '--dry-run')
+        finally:
+            os.unlink(path)
+        self.assertIn('UNMATCHED CSV row 1', text)
+        self.assertNotIn(fake, text)
