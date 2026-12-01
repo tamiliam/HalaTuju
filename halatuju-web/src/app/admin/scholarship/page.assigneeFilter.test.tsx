@@ -6,12 +6,12 @@
  * `b40_scope` 'all') or assigns (the `assign` door) — never the role label. The keys are what `GET admin/role/`
  * serves each preset (`test/staffPresets.servedPageKeys`).
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import AdminScholarshipList from './page'
 import * as api from '@/lib/admin-api'
 import { GiftScope, TWO_GIFTS } from '@/test/giftScope'
-import { openAt, switchCrumbTo } from '@/test/giftUrl'
+import { deferred, openAt, switchCrumbTo } from '@/test/giftUrl'
 import { servedPageKeys } from '@/test/staffPresets'
 
 let mockRole: Record<string, unknown> = { role: 'admin' }
@@ -124,5 +124,80 @@ describe('Reviewer Fix B: the filter has its own list, per gift', () => {
     expect(optionsOf(filter, 'admin.scholarship.pastReviewers'))
       .toEqual(['ZZ Revoked', 'admin.scholarship.pastNotSignedIn:ZZ Pending'])
     expect(filter.querySelector('option[value="9"]')).not.toBeNull()   // still findable
+  })
+})
+
+describe('Fix B review L2: the person filter and the names always agree', () => {
+  type Reply = { reviewers: { id: number; name: string }[]; past_assignees: { id: number; name: string; signed_in: boolean }[] }
+  const SEVEN: Reply = { reviewers: [{ id: 7, name: 'ZZ Seven' }], past_assignees: [] }
+  const OTHER: Reply = { reviewers: [{ id: 8, name: 'ZZ Eight' }], past_assignees: [] }
+  const select = () => screen.getByLabelText('admin.scholarship.allAssignees') as HTMLSelectElement
+  const names = () => Array.from(select().querySelectorAll('option')).map((o) => o.textContent)
+  const lastListAssigned = () => {
+    const calls = mockApi.getScholarshipApplications.mock.calls
+    return calls[calls.length - 1]?.[0]?.assigned
+  }
+
+  const renderAt = (url: string) => {
+    mockRole = { role: 'org_admin', page_keys: servedPageKeys('org_admin') }
+    openAt(url)
+    render(<GiftScope choices={TWO_GIFTS} settled><AdminScholarshipList /></GiftScope>)
+  }
+
+  it('a person from the URL is kept, never shown as Anyone, while the first names load', async () => {
+    const first = deferred<Reply>()
+    mockApi.getAssigneeFilter.mockReturnValue(first.promise)
+    renderAt('/admin/scholarship?programme=bpb-sabah-2026&assigned=7')
+    await waitFor(() => expect(lastListAssigned()).toBe('7'))
+    expect(select().value).toBe('7')                                  // the "Loading" option, not Anyone
+    expect(names()).toContain('common.loading')
+    await act(async () => { first.resolve(SEVEN) })
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    expect(select().value).toBe('7')
+    expect(names()).not.toContain('common.loading')
+    expect(lastListAssigned()).toBe('7')
+  })
+
+  it('a gift change drops the old names at once, and a person the new gift lacks', async () => {
+    mockApi.getAssigneeFilter.mockResolvedValueOnce(SEVEN)
+    renderAt('/admin/scholarship?programme=bpb-sabah-2026')
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    fireEvent.change(select(), { target: { value: '7' } })
+    await waitFor(() => expect(lastListAssigned()).toBe('7'))
+    const second = deferred<Reply>()
+    mockApi.getAssigneeFilter.mockReturnValueOnce(second.promise)
+    switchCrumbTo('Flagship')
+    await waitFor(() => expect(mockApi.getAssigneeFilter).toHaveBeenLastCalledWith('brightpath-flagship', { token: 'tok' }))
+    expect(names()).not.toContain('ZZ Seven')                         // the old gift's person is gone at once
+    expect(select().value).toBe('7')                                  // still filtered, so never "Anyone"
+    await act(async () => { second.resolve(OTHER) })
+    await waitFor(() => expect(select().value).toBe(''))
+    expect(names()).toContain('ZZ Eight')
+    await waitFor(() => expect(lastListAssigned()).toBeUndefined())  // the list is no longer filtered
+  })
+
+  it('a failed call leaves no stale names and no person filter', async () => {
+    mockApi.getAssigneeFilter.mockResolvedValueOnce(SEVEN)
+    renderAt('/admin/scholarship?programme=bpb-sabah-2026')
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    fireEvent.change(select(), { target: { value: '7' } })
+    await waitFor(() => expect(lastListAssigned()).toBe('7'))
+    mockApi.getAssigneeFilter.mockRejectedValueOnce(new Error('down'))
+    switchCrumbTo('Flagship')
+    await waitFor(() => expect(select().value).toBe(''))
+    expect(names()).not.toContain('ZZ Seven')
+    await waitFor(() => expect(lastListAssigned()).toBeUndefined())
+  })
+
+  it('a person the new gift still has stays chosen', async () => {
+    mockApi.getAssigneeFilter.mockResolvedValue(SEVEN)
+    renderAt('/admin/scholarship?programme=bpb-sabah-2026')
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    fireEvent.change(select(), { target: { value: '7' } })
+    switchCrumbTo('Flagship')
+    await waitFor(() => expect(mockApi.getAssigneeFilter).toHaveBeenLastCalledWith('brightpath-flagship', { token: 'tok' }))
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    expect(select().value).toBe('7')
+    expect(lastListAssigned()).toBe('7')
   })
 })

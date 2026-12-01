@@ -182,9 +182,15 @@ function StaffScholarshipList() {
   // assign pickers' — only the current reviewers of the chosen gift and the past holders of its cases,
   // read again when the gift changes. Waits for `urlRead` like the list; only the newest reply lands
   // (TD-298). QC reads every application and so gets the filter without the assign door (TD-623 review).
+  // ⚠ The old gift's names go AT ONCE (review L2): a person of the gift you left is never offered while
+  // the new gift's names load, nor after the call fails (`namesLoaded` with empty groups).
+  const [namesLoaded, setNamesLoaded] = useState(false)
   useEffect(() => {
     if (!token || !canFilterByAssignee || !urlRead) return
     let current = true
+    setNamesLoaded(false)
+    setReviewers([])
+    setPastAssignees([])
     getAssigneeFilter(chosen || undefined, { token })
       .then((r) => {
         if (!current) return
@@ -192,8 +198,21 @@ function StaffScholarshipList() {
         setPastAssignees(r.past_assignees ?? [])
       })
       .catch(() => {})
+      .finally(() => { if (current) setNamesLoaded(true) })
     return () => { current = false }
   }, [token, canFilterByAssignee, urlRead, chosen])
+  // A person filter names someone in the groups, or is not shown at all: once the names are in, a person
+  // they lack (the gift changed, or the call failed) is dropped, so the list is never filtered by someone
+  // the select cannot show. While they load, the select keeps the person (a "Loading" option, below) —
+  // never "Anyone" over a filtered list, and a person from the URL survives the first load.
+  const personF = /^\d+$/.test(assignedF) ? Number(assignedF) : null
+  const personKnown = personF !== null
+    && [...reviewers, ...pastAssignees].some((p) => p.id === personF)
+  useEffect(() => {
+    if (!namesLoaded || personF === null || personKnown) return
+    setAssignedF('')
+    setPage(1)
+  }, [namesLoaded, personF, personKnown])
 
   // The Source filter and tooltips: the source names, read separately — NOT added to the list
   // endpoint (pinned at 4 queries). Since sources Sprint C every list role may read them (reviewer
@@ -273,6 +292,7 @@ function StaffScholarshipList() {
             <option value="">{t('admin.scholarship.allAssignees')}</option>
             <option value="none">{t('admin.scholarship.unassigned')}</option>
             {assignedF === 'me' && <option value="me">{t('admin.scholarship.chip.me')}</option>}
+            {personF !== null && !personKnown && <option value={assignedF}>{t('common.loading')}</option>}
             {reviewers.length > 0 && (
               <optgroup label={t('admin.scholarship.byReviewer')}>
                 {reviewers.map((rv) => <option key={rv.id} value={rv.id}>{rv.name}</option>)}
