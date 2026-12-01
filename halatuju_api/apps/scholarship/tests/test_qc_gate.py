@@ -18,7 +18,7 @@ from apps.scholarship.models import (
 from apps.scholarship.sponsorship import is_fundable
 from apps.scholarship.tests.factories import (
     REPORTING_DATE as _QC_REPORTING_DATE, TEST_JWT_SECRET, auth_token as _token,
-    make_admin, make_application, make_cohort, make_student,
+    make_admin, make_application, make_cohort, make_student, make_working_admin,
 )
 
 
@@ -30,8 +30,8 @@ class TestQcGate(TestCase):
         org = cls.cohort.owning_organisation
         cls.superadmin = make_admin('super', uid='super-uid', super_admin=True,
                                     name='Super', email='super@example.com')
-        cls.qc = make_admin('qc', uid='qc-uid', owning_org=org,
-                            name='Quality Control', email='qc@example.com')
+        cls.qc = make_working_admin('qc', uid='qc-uid', owning_org=org,
+                                    name='Quality Control', email='qc@example.com')
         cls.reviewer = make_admin('reviewer', uid='rev-uid', owning_org=org,
                                   name='Reviewer', email='reviewer@example.com')
         cls.admin = make_admin('admin', uid='admin-uid', owning_org=org,
