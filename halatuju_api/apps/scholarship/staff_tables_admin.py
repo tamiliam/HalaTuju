@@ -79,6 +79,7 @@ HAS_OPEN_CASES = 'has_open_cases'
 LEAD_FIXED = 'lead_fixed'
 QC_SEES_ALL = 'qc_sees_all'
 NOT_ARRIVED = 'not_arrived'       # M1a: "No group" only for somebody who has signed in (Invitations has the rest)
+REVOKED_NOT_ARRIVED = 'not_arrived_revoked'   # the row's tip only: revoked before ever signing in
 
 #: T3: the staff roles that may leave their last STAFF table and stay on as a mentor login. Never
 #: `org_admin` (the lead never leaves Admins), never `finance` (it cannot mentor: `mentors_now` is false).
@@ -482,8 +483,12 @@ def row_fields(caller, admins, *, open_counts=None, runs=None):
         remove, seat = {}, staff_tables.seated(a)     # M2c (owner R3): a suspended row's Remove too
         for table in TABLES:
             if _in(seat, table) and may_act(caller, a, table):
-                remove[table] = row_refusal(seat, table, counts.get(a.pk, 0),
-                                            None if runs is None else runs.get(a.pk, 0))
+                code = row_refusal(seat, table, counts.get(a.pk, 0),
+                                   None if runs is None else runs.get(a.pk, 0))
+                # The `not_arrived` tip sends the admin to withdraw an invitation on Invitations. A REVOKED
+                # person who never signed in has no open invitation (revoking closed it), so that advice
+                # led nowhere: say what is true instead (`admin.refusal.not_arrived_revoked`).
+                remove[table] = REVOKED_NOT_ARRIVED if code == NOT_ARRIVED and not a.is_active else code
         out[a.pk] = {'tables': list(staff_tables.tables(a)), 'lead': sp.is_lead_tier(a),
                      'admin_keys': table_keys(a, ADMINS), 'reviewer_keys': table_keys(a, REVIEWERS),
                      'remove': remove, **({} if runs is None else {'runs_in_progress': runs.get(a.pk, 0)})}

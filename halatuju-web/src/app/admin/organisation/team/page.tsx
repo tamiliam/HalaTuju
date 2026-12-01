@@ -180,10 +180,6 @@ export default function AdminReviewersList() {
     a.is_active && a.tables ? a.tables.includes('admins')
       : byCategory([a]).admins.length > 0)
     .sort((x, y) => admins.indexOf(x) - admins.indexOf(y))
-  // The organisation admin's line on the Reviewers table (owner ruling 5: never QC what they reviewed).
-  const leadNote = (r: AdminReviewer) => r.lead
-    ? <span className="mt-0.5 block text-[11px] text-ground-500" data-testid="lead-no-self-qc">{t('admin.team.noSelfQc')}</span>
-    : null
   const paged = usePagedRows(sorted)
   const onSort = (col: ReviewerSortKey) => setSort(nextSort(sort, col, firstDirFor(col)))
 
@@ -343,7 +339,6 @@ export default function AdminReviewersList() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {leadNote(r)}
                   <AlsoIn row={r} here="reviewers" />
                   {canManage && <RemoveControl remove={r.remove} table="reviewers" busy={staffBusyId === r.id}
                     counts={{ open_cases: r.open_now }}
@@ -394,7 +389,6 @@ export default function AdminReviewersList() {
                               {t('admin.role.org_admin')}
                             </span>
                           )}
-                          {leadNote(r)}
                         </div>
                       </div>
                     </td>

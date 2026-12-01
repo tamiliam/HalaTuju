@@ -75,7 +75,7 @@ describe('the case list on a phone (Mobile M6a)', () => {
     await waitFor(() => expect(list.querySelectorAll('[data-assigned-plain]')).toHaveLength(5))
     const texts = (root: Element) => Array.from(root.querySelectorAll('[data-assigned-plain]')).map((n) => n.textContent)
     const want = [
-      expect.stringContaining('admin.programmeOverview.attention.unassigned'),
+      expect.stringContaining('admin.scholarship.assignedCell.ready'),
       'Balan',
       expect.stringContaining('admin.scholarship.assignedCell.notReady'),
       'Balan',

@@ -4230,7 +4230,7 @@
       "unassigned": "Belum ditugaskan",
       "assigned": "Ditugaskan",
       "source": "Sumber",
-      "merit": "Merit /100",
+      "merit": "Merit",
       "qualShort": "Kelayakan",
       "applied": "Memohon",
       "prev": "Sebelumnya",
@@ -5623,7 +5623,9 @@
       "prefersLang": "Suka {lang}",
       "assignedCell": {
         "notReady": "Belum sedia",
-        "readyOn": "Sedia pada {date}"
+        "ready": "Sedia",
+        "langMs": "B. Malaysia",
+        "readyOn": "{month} {day}"
       },
       "bursary": {
         "title": "Perjanjian biasiswa",
@@ -10195,7 +10197,6 @@
       },
       "leadChip": "Pentadbir organisasi (ketua)",
       "leadNote": "Tetap: setiap kebenaran pentadbir serta kuasa ketua",
-      "noSelfQc": "Tidak pernah menyemak mutu kes yang dinilainya sendiri",
       "removeFrom": {
         "admins": "Keluarkan daripada Pentadbir",
         "reviewers": "Keluarkan daripada Penilai"
@@ -10319,7 +10320,8 @@
       "lead_fixed": "Pentadbir organisasi sentiasa kekal dalam Pentadbir.",
       "qc_sees_all": "Mereka sudah melihat semua pelajar melalui Kawalan mutu, jadi mereka tidak ditambah ke Pentadbir. Keluarkan mereka daripada Penilai dahulu.",
       "not_arrived": "Mereka belum log masuk, jadi mereka tidak boleh dibiarkan dalam Tiada kumpulan. Tarik balik jemputan mereka di Jemputan.",
-      "self": "Anda tidak boleh melakukan ini pada akaun anda sendiri.",
+      "not_arrived_revoked": "Akses mereka telah ditutup dan mereka tidak pernah log masuk, jadi tiada apa yang perlu dikeluarkan. Untuk membawa mereka kembali, jemput mereka sekali lagi.",
+      "self":"Anda tidak boleh melakukan ini pada akaun anda sendiri.",
       "last_org_admin": "Mereka satu-satunya pentadbir dengan kebenaran penuh. Pentadbir lain mesti mempunyai kebenaran penuh dahulu.",
       "sole_org_admin": "Mereka satu-satunya pentadbir dengan kebenaran penuh, jadi mereka tidak boleh digantung atau dipadam.",
       "in_a_group": "Keluarkan mereka daripada setiap kumpulan dahulu.",

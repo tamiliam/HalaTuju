@@ -4230,7 +4230,7 @@
       "unassigned": "Unassigned",
       "assigned": "Assigned",
       "source": "Source",
-      "merit": "Merit /100",
+      "merit": "Merit",
       "qualShort": "Qual.",
       "applied": "Applied",
       "prev": "Previous",
@@ -5623,7 +5623,9 @@
       "prefersLang": "Prefers {lang}",
       "assignedCell": {
         "notReady": "Not ready yet",
-        "readyOn": "Ready on {date}"
+        "ready": "Ready",
+        "langMs": "B. Malaysia",
+        "readyOn": "{month} {day}"
       },
       "bursary": {
         "title": "Bursary agreement",
@@ -10195,7 +10197,6 @@
       },
       "leadChip": "Organisation admin (lead)",
       "leadNote": "Fixed: every admin permission plus the lead powers",
-      "noSelfQc": "Never quality-checks a case they reviewed",
       "removeFrom": {
         "admins": "Remove from Admins",
         "reviewers": "Remove from Reviewers"
@@ -10319,6 +10320,7 @@
       "lead_fixed": "The organisation admin always stays in Admins.",
       "qc_sees_all": "They already see every student through Quality check, so they are not added to Admins. Remove them from Reviewers first.",
       "not_arrived": "They have not signed in yet, so they cannot be left in No group. Withdraw their invitation on Invitations instead.",
+      "not_arrived_revoked": "Their access is switched off and they never signed in, so there is nothing to remove. To bring them back, invite them again.",
       "self": "You cannot do this to your own account.",
       "last_org_admin": "They are the only admin with full permissions. Another admin must have full permissions first.",
       "sole_org_admin": "They are the only admin with full permissions, so they cannot be suspended or deleted.",
