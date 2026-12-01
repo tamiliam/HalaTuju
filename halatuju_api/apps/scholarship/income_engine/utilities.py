@@ -46,15 +46,19 @@ _UTILITY_ACCEPT_MONTHS = 6    # owner 2026-07-09/-10: we ASK for a bill within 3
 # 2026', 'Nov-Dis 2025', 'Dis - Jan 2026') is read as its LATER end, each month with its own year.
 # The scan below used to pair the calendar-first month name with the first year, so 'Dis 2025 - Jan
 # 2026' read as Jan 2025. Only ONE clear shape counts as a range: exactly two month names, one or two
-# years, each year right after its month, and a range word between the two ends. Anything else (a
-# third month name, a year before its month, no range word, a span over 12 months or backwards) is
-# not a range and keeps the scan below unchanged. Numeric dates are not touched.
+# years, each year right after its month, and a range word between the two ends (- ‐ − – — / ~
+# to until till hingga sehingga sampai ke). The span is 0 to 2 months (a monthly or a two-month bill,
+# 'Nov 2025 - Jan 2026'): a wider span could read a month up to a year AHEAD and hide a stale
+# document, so it keeps the old reading (review round 1). Anything else (a third month name, a year
+# before its month, no range word, a wider or backwards span, a day written between a month and its
+# year as in 'Dec 1, 2025' or '31hb Jan') is not a range and keeps the scan below unchanged. Numeric
+# dates are not touched.
 _RANGE_MONTH_RE = re.compile('(' + '|'.join(_UTILITY_MONTHS) + ')[a-z]*')   # any month stem, as the scan
 _RANGE_YEAR_RE = re.compile(r'(?<!\d)(20\d{2})(?!\d)')
-_RANGE_JOIN_RE = re.compile(r'[\s,.]*(?:-|–|—|/|~|\bto\b|\buntil\b|\btill\b|\bhingga\b'
-                            r'|\bsehingga\b|\bsampai\b)\s*(?:\d{1,2}[\s.\-/]*)?')   # 'Dis 2025 - 31 Jan'
+_RANGE_JOIN_RE = re.compile(r'[\s,.]*(?:-|‐|−|–|—|/|~|\bto\b|\buntil\b|\btill\b|\bhingga\b'
+                            r'|\bsehingga\b|\bsampai\b|\bke\b)\s*(?:\d{1,2}[\s.\-/]*)?')   # 'Dis 2025 - 31 Jan'
 _RANGE_GLUE_RE = re.compile(r"[\s,.\-/']*")      # between a month and its own year: 'Dis 2025', 'Dis-2025'
-_RANGE_MAX_SPAN = 12
+_RANGE_MAX_SPAN = 2       # months from the start to the end: a two-month bill at most (review round 1)
 
 
 def _named_range_end(t):

@@ -13,11 +13,18 @@ the new one is the engine's own. Per document type (live documents only, superse
   docs             documents seen
   dated_old        documents with a readable month under the old reading
   changed          documents whose month differs between the old and the new reading
-  newer            of ``changed``, the new month is later (expected: equal to ``changed``)
-  older            of ``changed``, the new month is earlier (expected: 0)
+  newer            of ``changed``, the new month is later (expected: nearly all of ``changed``)
+  older            of ``changed``, the new month is earlier. Usually 0, but it MAY be above 0: the
+                   old scan took the first 20xx anywhere in the text, even inside a digit run such
+                   as an account number ('No akaun 20301234 Nov-Dis 2025' read Nov 2030), while a
+                   range reads only its own years (Dec 2025)
   tier_changed     the reading that matters moved across a line on ``today``: a bill's currency tier
                    (current / ageing / stale / unknown), a slip's 3-month line, or an EPF last
                    contribution's 3-month unemployment line
+  recency_changed  the dedup / promotion recency moved (``freshness._income_doc_recency``, read by
+                   ``promotion`` slot quality and ``dedupe_income_proof``). It reads its OWN fields:
+                   a bill's ``billing_period`` only (not ``bill_date``), a slip's ``period``, an EPF
+                   ``statement_date`` (then its year), so it can move when the columns above do not
 
 Run (owner's word only):  python manage.py shell -c "from apps.scholarship.eval import td807_month_range_count as m; m.main()"
 """
@@ -25,7 +32,7 @@ import collections
 import datetime
 import re
 
-from apps.scholarship.income_engine.freshness import _INCOME_DOC_CURRENT_MONTHS
+from apps.scholarship.income_engine.freshness import _INCOME_DOC_CURRENT_MONTHS, _income_doc_recency
 from apps.scholarship.income_engine.utilities import (
     _UTILITY_ACCEPT_MONTHS, _UTILITY_CURRENT_MONTHS, _UTILITY_MONTHS, _parse_billing_month,
 )
@@ -85,6 +92,22 @@ def _readings(doc_type, fields, parse):
     return parse(fields.get('last_contribution'))
 
 
+def _recency(doc_type, fields, parse):
+    """``freshness._income_doc_recency`` with *parse* in place of the engine's parser: the same fields
+    in the same order (pinned equal to the engine's own function with the new parser by the unit test)."""
+    if doc_type == 'salary_slip':
+        return parse(fields.get('period'))
+    if doc_type in _BILLS:
+        return parse(fields.get('billing_period'))
+    if doc_type == 'epf':
+        ym = parse(fields.get('statement_date'))
+        if ym:
+            return ym
+        m = re.search(r'(20\d{2})', str(fields.get('year') or fields.get('statement_date') or ''))
+        return (int(m.group(1)), 0) if m else None
+    return None
+
+
 def _tier(doc_type, ym, today):
     if doc_type in _BILLS:
         return _bill_tier(ym, today)
@@ -110,6 +133,7 @@ def count_changes(documents, today):
             row['newer'] += int(old is None or (new is not None and new > old))
             row['older'] += int(new is None or (old is not None and new < old))
         row['tier_changed'] += int(_tier(dt, old, today) != _tier(dt, new, today))
+        row['recency_changed'] += int(_recency(dt, fields, _old_parse) != _income_doc_recency(doc))
     return {k: dict(v) for k, v in sorted(per_type.items())}
 
 
@@ -125,7 +149,7 @@ def run_dry(today=None, *, allow_sqlite=False):
 
 
 def render_counts(result):
-    keys = ('docs', 'dated_old', 'changed', 'newer', 'older', 'tier_changed')
+    keys = ('docs', 'dated_old', 'changed', 'newer', 'older', 'tier_changed', 'recency_changed')
     return '\n'.join(f'{dt:18} ' + '  '.join(f'{k} {row.get(k, 0):5}' for k in keys)
                      for dt, row in result.items()) or 'no documents'
 

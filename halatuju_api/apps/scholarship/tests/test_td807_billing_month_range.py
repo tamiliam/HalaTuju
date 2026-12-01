@@ -10,6 +10,8 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.scholarship import doc_chips as O
 from apps.scholarship import income_engine
+from apps.scholarship.eval.td807_month_range_count import _old_parse
+from apps.scholarship.fact_bands import SOFT_EVIDENCE, fact_band
 from apps.scholarship.income_engine.freshness import _income_doc_recency, _salary_period_age_months
 from apps.scholarship.income_engine.occupation import epf_confirms_unemployment
 from apps.scholarship.income_engine.utilities import (
@@ -36,23 +38,54 @@ RANGES = [
     ('Dis-2025 - Jan-2026', (2026, 1)),
     ('01 Dis 2025 - 31 Jan 2026', (2026, 1)),
     ('01-Dis-2025 - 31-Jan-2026', (2026, 1)),
-    ('Tempoh Bil: Nov 2025 - Jan 2026 (62 hari)', (2026, 1)),
-    ('Okt 2025 - Feb 2026', (2026, 2)),
+    ('Tempoh Bil: Nov 2025 - Jan 2026 (62 hari)', (2026, 1)),   # span 2: the widest that counts
+    # Review round 1: the Malay range word 'ke' ('dari ... ke ...'), the minus sign and the Unicode hyphen.
+    ('Dis 2025 ke Jan 2026', (2026, 1)),
+    ('Dari Dis 2025 ke Jan 2026', (2026, 1)),
+    ('dari Disember 2025 ke Januari 2026', (2026, 1)),
+    ('Nov ke Dis 2025', (2025, 12)),
+    ('Dis 2025 − Jan 2026', (2026, 1)),            # minus sign U+2212
+    ('Dis 2025 ‐ Jan 2026', (2026, 1)),            # hyphen U+2010
+    ('Nov‐Dis 2025', (2025, 12)),
     # One year shared by both months: both take it.
     ('Nov-Dis 2025', (2025, 12)),
     ('Nov - Dec 2025', (2025, 12)),
     ('Mac - April 2026', (2026, 4)),
     ('Mei/Jun 2026', (2026, 6)),
+    ('Okt - Dis 2025', (2025, 12)),
     # No year on the first month, which is later in the calendar: it is the year before.
     ('Dis - Jan 2026', (2026, 1)),
     ('Disember hingga Januari 2026', (2026, 1)),
-    ('November to February 2026', (2026, 2)),
+    ('Nov - Jan 2026', (2026, 1)),
     # No year on the second month: it follows the first, across the year end when earlier.
     ('Dis 2025 - Jan', (2026, 1)),
     ('Nov 2025 - Dis', (2025, 12)),
+    ('Okt 2025 - Dis', (2025, 12)),
     # Within one year, written in full.
     ('Jan 2026 - Feb 2026', (2026, 2)),
     ('Mei 2026 - Mei 2026', (2026, 5)),
+]
+
+# Review round 1: a span wider than 2 months keeps the OLD reading, so a range can never read a month
+# far ahead and hide a stale document. The first five read up to 11 months AHEAD with a 12-month cap.
+WIDE = [
+    ('Feb 2026 - Jan', (2026, 1)),                      # was Jan 2027
+    ('Mac 2026 - Feb', (2026, 2)),                      # was Feb 2027
+    ('Jan - Dis 2026', (2026, 1)),                      # was Dec 2026
+    ('Jan 2026 - Dis 2026', (2026, 1)),                 # was Dec 2026
+    ('Mac 2026 - Mac 2027', (2026, 3)),                 # was Mar 2027
+    ('Okt 2025 - Feb 2026', (2025, 2)),                 # span 4
+    ('November to February 2026', (2026, 2)),           # span 3
+    ('Jan 2024 - Dis 2025', (2024, 1)),
+]
+
+# Review round 1: forms the fix does NOT reach (a day written between a month and its year, or a day
+# with a suffix after the range word). They keep the old reading, Jan of the FIRST year.
+NOT_COVERED = [
+    ('Dec 1, 2025 - Jan 31, 2026', (2025, 1)),
+    ('1hb Dis 2025 - 31hb Jan 2026', (2025, 1)),
+    ('1 Dis 2025 - 31hb Jan 2026', (2025, 1)),
+    ('1st Dec 2025 to 31st Jan 2026', (2025, 1)),
 ]
 
 # (text, expected) - read exactly as before the fix (not a single clear named range).
@@ -68,8 +101,7 @@ UNCHANGED = [
     ('01.12.2025 - 31.01.2026', (2025, 12)),
     # Two month names but no range word between them: not a range.
     ('Mei 2026 dibayar 5 Jun 2026', (2026, 5)),
-    # A span over 12 months, or a backwards range, is not read as a range.
-    ('Jan 2024 - Dis 2025', (2024, 1)),
+    # A backwards range is not read as a range (a wide span: see WIDE).
     ('Jan 2026 - Dis 2025', (2026, 1)),
     # A third month name, or a year before its month, is ambiguous.
     ('Okt, Nov, Dis 2025', (2025, 10)),
@@ -89,9 +121,23 @@ class TestRangeParse(SimpleTestCase):
                 self.assertEqual(_parse_billing_month(text), expected)
 
     def test_everything_else_reads_as_before(self):
-        for text, expected in UNCHANGED:
+        for text, expected in UNCHANGED + WIDE + NOT_COVERED:
             with self.subTest(text):
                 self.assertEqual(_parse_billing_month(text), expected)
+                self.assertEqual(_old_parse(text), expected)     # the frozen pre-TD-807 parser agrees
+
+    def test_a_range_reads_the_same_or_a_later_month_than_before(self):
+        for text, _ in RANGES:
+            with self.subTest(text):
+                self.assertIsNotNone(_old_parse(text))
+                self.assertGreaterEqual(_parse_billing_month(text), _old_parse(text))
+
+    def test_text_outside_the_range_can_make_the_new_reading_older(self):
+        # The old scan took the first 20xx anywhere, even inside a digit run; the range reads only its
+        # own years. So 'older' in the dry run may be above 0 (an invented account number).
+        text = 'No akaun 20301234 Nov-Dis 2025'
+        self.assertEqual(_old_parse(text), (2030, 11))
+        self.assertEqual(_parse_billing_month(text), (2025, 12))
 
     def test_non_string_is_tolerated(self):
         self.assertIsNone(_parse_billing_month(None))
@@ -138,6 +184,25 @@ class TestSlipAndEpfCallers(SimpleTestCase):
         app.father_occupation, app.mother_occupation = 'unemployed', ''
         app.other_family_members, app.income_nonearning = [], {}
         self.assertFalse(epf_confirms_unemployment(app, 'father', today=FEB_2026))
+
+
+class TestEpfSoftItemDoesNotMoveTheBand(SimpleTestCase):
+    """A later last-contribution month can drop 'unemployment_epf_corroborated' from the income
+    evidence (verdict_engine._utility_context). It is SOFT evidence only: with or without it, the
+    income band is the same, whatever the status and the other evidence."""
+
+    def test_band_is_the_same_with_or_without_the_soft_item(self):
+        code = 'unemployment_epf_corroborated'
+        self.assertIn(code, SOFT_EVIDENCE)
+        for status in ('verified', 'review', 'recommend', 'gap'):
+            for others in ([], ['utility_hardship'], ['str_verified'], ['income_proof_present']):
+                for unresolved in ([], ['income_above_b40_line']):
+                    with self.subTest(status=status, others=others, unresolved=unresolved):
+                        def fact(evidence):
+                            return {'fact': 'income', 'status': status,
+                                    'evidence': [{'code': c} for c in evidence],
+                                    'unresolved': [{'code': c} for c in unresolved]}
+                        self.assertEqual(fact_band(fact(others + [code])), fact_band(fact(others)))
 
 
 class TestStaleIncomeProofOnARange(TestCase):
