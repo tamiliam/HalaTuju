@@ -146,16 +146,23 @@ describe('semester method (student card)', () => {
     expect(container.textContent).toContain('documentsTab.slip.cgpaNotOnSlip')
   })
 
-  test('a wrong document: one red Type row asks again; the capped Name and IC No do not repeat it', () => {
-    const { container } = sem([chip('type', 'red', 'not_semester_result', 'reupload'), chip('name', 'red', 'not_semester_result', 'reupload'),
-      chip('icNo', 'red', 'not_semester_result', 'reupload')], { kind_status: 'not_semester_result' })
+  test('a wrong document: the api serves one ask on the red Type row and none on the capped Name and IC No', () => {
+    const { container } = sem([chip('type', 'red', 'not_semester_result', 'reupload'), chip('name', 'red', 'not_semester_result'),
+      chip('icNo', 'red', 'not_semester_result')], { kind_status: 'not_semester_result' })
     expect([...container.querySelectorAll('span[data-chip]')].map((el) => [el.getAttribute('data-chip'), el.textContent?.replace(/^[✓!✕]/, '')]))
-      .toEqual([['red', 'documentsTab.slip.type'], ['red', L('name')], ['red', L('icNo')]])
+      .toEqual([['red', L('type')], ['red', L('name')], ['red', L('icNo')]])
     expect(actions(container)).toEqual([['reupload', A + 'notSemester']])
+    inAll(L('type'))
+  })
+
+  test('the card never overrides a served action: whatever the api serves on a capped row is drawn', () => {
+    const { container } = sem([chip('type', 'red', 'not_semester_result', 'reupload'), chip('name', 'red', 'not_semester_result', 'reupload')],
+      { kind_status: 'not_semester_result' })
+    expect(actions(container)).toEqual([['reupload', A + 'notSemester'], ['reupload', A + 'notSemester']])
   })
 
   test('no officer word rides the student card, and every new student line exists in en, ms and ta', () => {
-    for (const k of ['cgpaNotOnSlip', 'type', 'action.reuploadWhole', 'action.notOnPage', 'action.notSemester']) inAll('documentsTab.slip.' + k)
+    for (const k of ['cgpaNotOnSlip', 'action.reuploadWhole', 'action.notOnPage', 'action.notSemester']) inAll('documentsTab.slip.' + k)
     const { container } = sem([chip('icNo', 'grey', 'not_printed')], { institution: 'SAMPLE UNIVERSITY', institution_status: 'untied' })
     expect(container.textContent).not.toContain('SAMPLE UNIVERSITY')
     expect(container.textContent).not.toContain('institution')

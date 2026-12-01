@@ -183,6 +183,9 @@ _ID_WHY = {'not_legible': ('partial', 'unreadable'), 'not_on_page': ('partial', 
            'not_printed': ('unknown', 'not_printed')}
 # Rule 2 (study 3.4): a wrong document caps these red, "Not checked: wrong document."
 SEMESTER_CAPPED = ('name', 'ic')
+# Study 3.5: a wrong semester document asks the student ONCE, on its red Type row; the capped Name and IC No
+# serve no action (``student_action``). Every other type keeps the ask on each capped row, as before.
+SEMESTER_WRONG = 'not_semester_result'
 _BEHAVIOUR = {'good': 'verified', 'concern': 'partial', 'bad': 'not'}   # owner rule 2026-07-15, unchanged
 
 # Open owner question (Sprint 5, the brief's pick (a)): a red Type chip on the school-leaving certificate,
@@ -367,6 +370,8 @@ def student_action(field, state, reason, capped, deferred=False):
         return 'add_doc'                       # review r2: upload the final transcript or slip
     if deferred and field == 'type' and state == 'amber':
         return 'we_check'                      # review r4: a suspect page on a read we put off
+    if capped and reason == SEMESTER_WRONG:
+        return 'none'                          # the red Type row above carries the one ask (study 3.5)
     if field == 'type' or capped:
         return 'reupload'                      # upload the right, whole document
     if reason in ('unknown_label', 'pending', 'kind_unknown', 'unclassified'):

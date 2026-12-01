@@ -457,17 +457,12 @@ function academicValues(doc: ApplicantDocument, t: (key: string) => string): Rec
 
 export function AcademicChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const P = ACADEMIC_LABEL[doc.doc_type] ?? ''
+  const semesterRead = doc.semester_check?.cgpa_status !== undefined
   // Web review r1: an api from before S5 serves the slip's badge words (`slipCheck.status.*`, deleted in
   // Phase C) as labels; drop those so chipRows draws the field name (`P + key`), as the new api does.
-  const semesterRead = doc.semester_check?.cgpa_status !== undefined
-  const chips = (doc.chips ?? []).map((c) => {
-    if (c.label?.includes('status.')) return { ...c, label: undefined }
-    // A wrong semester document: the red Type row carries the one ask; the capped Name / IC No rows do not repeat it.
-    if (doc.doc_type === 'semester_result' && c.reason === 'not_semester_result') {
-      return c.key === 'type' ? { ...c, label: 'documentsTab.slip.type' } : { ...c, student_action: 'none' as const }
-    }
-    return c
-  })
+  // A wrong semester document: the api serves the one ask on the red Type row and none on the capped Name /
+  // IC No rows (`doc_chips_academic.student_action`); this draws what it serves, label and action alike.
+  const chips = (doc.chips ?? []).map((c) => (c.label?.includes('status.') ? { ...c, label: undefined } : c))
   const value = academicValues(doc, t)
   const rows = [...chipRows(chips, t, value, (c) => academicActionKey(c, semesterRead), P),
     ...chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key])).map((c) => (

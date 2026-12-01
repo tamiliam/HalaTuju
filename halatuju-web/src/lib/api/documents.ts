@@ -86,6 +86,9 @@ export interface ApplicantDocument {
   // Check-1 Income: relationship proof checklists. null unless the matching doc type.
   bc_check?: BcCheck | null
   guardianship_check?: GuardianshipCheck | null
+  // Academic: the semester result's check (served to the student too; null unless semester_result). The
+  // student card reads only its cgpa_status, to know a semester-reader read.
+  semester_check?: SemesterCheck | null
 }
 
 // The three AMBER buckets are the corroboration rules in `income_engine.match_bands.chip_status`,

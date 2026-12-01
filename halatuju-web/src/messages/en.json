@@ -1763,7 +1763,7 @@
         "kind": "Qualification",
         "cgpa": "CGPA"
       },
-      "semesterCheck": { "name": "Name", "icNo": "IC No", "cgpa": "CGPA" },
+      "semesterCheck": { "type": "Type", "name": "Name", "icNo": "IC No", "cgpa": "CGPA" },
       "schoolLeavingCheck": { "type": "Type", "school": "School", "name": "Name", "icNo": "IC No", "behaviour": "Behaviour" },
       "pathwayCheck": {
         "name": "Name",
@@ -10389,7 +10389,6 @@
       "slipSays": "slip says",
       "uncertainNote": "We'll double-check these by hand",
       "cgpaNotOnSlip": "Not on this slip",
-      "type": "Type",
       "action": { "fixEntry": "Check what you entered", "addDoc": "Upload your final result when you get it", "reuploadWhole": "Upload a clearer copy of the whole slip.", "notOnPage": "Upload the full slip, showing your name and IC number.", "notSemester": "This is not a semester result. Upload your latest semester result slip." }
     },
     "pathwayCheck": {

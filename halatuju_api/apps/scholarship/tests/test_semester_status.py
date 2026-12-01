@@ -3,15 +3,19 @@
 
 Pure: no database, no AI. Every stored read is built the way the reader stores it (``guard_fields`` of an
 invented answer). Every value is invented."""
+import json
+from itertools import product
+from pathlib import Path
 from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
 from apps.scholarship import doc_chips as O, doc_chips_academic as A, doc_chips_student as S
 from apps.scholarship.academic_engine import semester_check
-from apps.scholarship.semester_status import semester_statuses
+from apps.scholarship.semester_status import STAMP, semester_statuses
 from apps.scholarship.tests.test_semester_read import FAKE_IC, full
-from apps.scholarship.vision.schemas import SEMESTER_RIGHT_KINDS, SEMESTER_WRONG_KINDS
+from apps.scholarship.vision.schemas import (SEMESTER_INSTITUTION_STATES, SEMESTER_RIGHT_KINDS, SEMESTER_STATES,
+                                             SEMESTER_WRONG_KINDS)
 from apps.scholarship.vision.semester_read import SEMESTER_READER_VERSION, guard_fields
 
 NAME = 'TEST STUDENT ONE'
@@ -233,10 +237,24 @@ class ChipTests(SimpleTestCase):
         self.assertEqual(facts(chips), [('type', 'red', 'not_semester_result'), ('name', 'red', 'not_semester_result'),
                                         ('ic_no', 'red', 'not_semester_result')])
         self.assertEqual(O.pill_for(chips), 'problem')
+        # One ask, decided here (study 3.5): the red Type row asks again; the capped Name and IC No ask nothing.
         self.assertEqual(student_facts(doc), [('type', 'red', 'not_semester_result', 'reupload'),
-                                              ('name', 'red', 'not_semester_result', 'reupload'),
-                                              ('icNo', 'red', 'not_semester_result', 'reupload')])
+                                              ('name', 'red', 'not_semester_result', 'none'),
+                                              ('icNo', 'red', 'not_semester_result', 'none')])
         self.assertEqual(A.type_rows(doc), [('type', 'not', 'not_semester_result', False)])
+
+    def test_a_right_kind_with_a_name_problem_keeps_its_ask(self):   # control for the one-ask rule above
+        for kind in ('semester_result', 'registration_slip'):   # the second: a wrong kind WITH a CGPA (no Rule 2)
+            with self.subTest(kind):
+                doc = payload(new_vf(stored(semester_doc_kind=kind, name='', semester_name_state='not_printed')))
+                self.assertNotIn('type', [c['key'] for c in S.chips_for(doc)])
+                self.assertEqual(student_facts(doc)[0], ('name', 'amber', 'not_on_page', 'reupload'))
+
+    def test_student_action_on_a_wrong_semester_document(self):
+        self.assertEqual(A.student_action('type', 'red', A.SEMESTER_WRONG, False), 'reupload')
+        for field in A.SEMESTER_CAPPED:
+            self.assertEqual(A.student_action(field, 'red', A.SEMESTER_WRONG, True), 'none')
+        self.assertEqual(A.student_action('name', 'red', 'not_school_leaving_cert', True), 'reupload')   # unchanged
 
     def test_a_wrong_kind_with_a_cgpa_has_no_type_row(self):
         doc = payload(new_vf(stored(semester_doc_kind='registration_slip')))
@@ -268,3 +286,59 @@ class ChipTests(SimpleTestCase):
     def test_student_action_not_on_page(self):
         self.assertEqual(A.student_action('name', 'amber', 'not_on_page', False), 'reupload')
         self.assertEqual(A.student_action('name', 'amber', 'partial', False), 'we_check')   # unchanged
+
+
+# The web's message files: a cross-tree read, so a missing file FAILS (never skips), as test_verdict_item_i18n.
+WEB_MESSAGES = Path(__file__).resolve().parents[4] / 'halatuju-web' / 'src' / 'messages'
+AUTHS = (None, {'status': 'suspect', 'reason': '', 'doc_seen': ''},
+         {'status': 'suspect', 'reason': '', 'doc_seen': 'sample_document'})
+
+
+def every_read():
+    """A stored read for every state the reader can give (its own enumerations) on every kind of document."""
+    kinds = SEMESTER_RIGHT_KINDS + SEMESTER_WRONG_KINDS
+    for name, nric, inst, cgpa, kind in product(SEMESTER_STATES, SEMESTER_STATES, SEMESTER_INSTITUTION_STATES,
+                                                SEMESTER_STATES, kinds):
+        blank = {k: '' for k, st in (('name', name), ('nric', nric), ('cgpa', cgpa)) if st != 'read'}
+        yield stored(**blank, semester_name_state=name, semester_nric_state=nric, semester_cgpa_state=cgpa,
+                     semester_institution_state=inst, semester_doc_kind=kind,
+                     institution='UMT' if inst in ('text', 'logo_only') else '')
+
+
+def served_labels():
+    """Every ``label`` the student's semester chips serve: each read above, new and old (no stamp), against
+    a profile that matches and a blank one; then the genuineness notes."""
+    labels = set()
+    for fields in every_read():
+        new = new_vf(fields)
+        old = {k: v for k, v in new.items() if k != STAMP}
+        for vf, profile in product((new, old), ({}, {'name': '', 'nric': ''})):
+            labels |= {c['label'] for c in S.chips_for(payload(vf, **profile))}
+    for a in AUTHS:
+        labels |= {c['label'] for c in S.chips_for(dict(payload(new_vf(stored())), authenticity=a))}
+    return labels
+
+
+def message_at(words, key):
+    """The message at a dotted key, or None when any part is missing."""
+    for part in key.split('.'):
+        words = words.get(part) if isinstance(words, dict) else None
+    return words
+
+
+class ServedWordsTests(SimpleTestCase):
+    """Correction (c): the API serves a label KEY that the web shows as it is (no web-side swap). Reasons and
+    actions are served as words, which the web maps itself, so the keys to check are the labels."""
+
+    def test_every_served_semester_label_has_words_in_en_ms_ta(self):
+        labels = served_labels()
+        family = A._LABELS['semester_result']
+        # The floor: the walk reached the Type row (a wrong document) and every field, or it asserts nothing.
+        self.assertTrue({family + k for k in ('type', 'name', 'icNo', 'cgpa')} <= labels, labels)
+        for lang in ('en', 'ms', 'ta'):
+            words = json.loads((WEB_MESSAGES / f'{lang}.json').read_text(encoding='utf-8'))
+            for key in sorted(labels):
+                with self.subTest(lang, key=key):
+                    line = message_at(words, key)
+                    self.assertIsInstance(line, str)
+                    self.assertTrue(line.strip())

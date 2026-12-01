@@ -1763,7 +1763,7 @@
         "kind": "Kelayakan",
         "cgpa": "PNGK"
       },
-      "semesterCheck": { "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
+      "semesterCheck": { "type": "Jenis", "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
       "schoolLeavingCheck": { "type": "Jenis", "school": "Sekolah", "name": "Nama", "icNo": "No. KP", "behaviour": "Kelakuan" },
       "pathwayCheck": {
         "name": "Nama",
@@ -10389,7 +10389,6 @@
       "slipSays": "slip menyatakan",
       "uncertainNote": "Kami akan semak semula secara manual",
       "cgpaNotOnSlip": "Tiada pada slip ini",
-      "type": "Jenis",
       "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
     },
     "pathwayCheck": {
