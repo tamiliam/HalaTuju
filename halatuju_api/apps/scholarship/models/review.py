@@ -54,7 +54,10 @@ class ResolutionItem(models.Model):
     # even if the underlying data later changes). Exceptions on purpose: an OPEN
     # household_size_confirm follows the live roster count and stated size (request
     # 913), and the higher-results declare ask refreshes its doc_on_file flag
-    # (higher_owed.refresh_params).
+    # (higher_owed.refresh_params). A STUDENT-confirmed household_size_confirm
+    # can also re-open (while the machine may ask) when the over-count is still
+    # there with different numbers; the earlier answer is then kept in params
+    # as last_confirmed_described / last_confirmed_size / last_confirmed_at.
     params = models.JSONField(default=dict, blank=True)
     prompt = models.TextField(
         blank=True, default='',

@@ -607,6 +607,62 @@ class TestReNotifyOnNewCheck2Item(_Base):
         self.app.refresh_from_db()
         self.assertEqual(self.app.query_raised_notified_at, stamp)   # untouched
 
+    # Request 913 (A3): a STUDENT-confirmed size ask holds only for the numbers confirmed. With the
+    # over-count still there but different numbers it re-opens (machine may ask), keeps the earlier
+    # answer as last_confirmed_*, and re-notifies through the real caller.
+    def _others(self, item):
+        return {(r.code, r.status, r.resolved_by)
+                for r in self.app.resolution_items.exclude(pk=item.pk)}
+
+    def _student_confirmed_size_ask(self):
+        self._size(2)                                 # roster describes 3 > 2 → the ask opens
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual((item.status, item.params['described'], item.params['size']), ('open', 3, 2))
+        item.status, item.resolved_by, item.resolved_at = 'resolved', 'student', timezone.now()
+        item.save(update_fields=['status', 'resolved_by', 'resolved_at'])   # the student said Yes
+        self.app.query_raised_notified_at = timezone.now()
+        self.app.save(update_fields=['query_raised_notified_at'])
+        params_before = dict(item.params)
+        sync_check2_queries(self.app)                 # control: same numbers → nothing changes
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+        self.assertEqual(item.params, params_before)
+        self.app.refresh_from_db()
+        self.assertIsNotNone(self.app.query_raised_notified_at)   # stamp kept
+        return item
+
+    def test_913_student_confirmed_size_ask_reopens_on_new_numbers(self):
+        item = self._student_confirmed_size_ask()
+        confirmed_at = item.resolved_at
+        others_before = self._others(item)
+        self._size(1)                                 # over-count still there, new numbers (3 > 1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+        self.assertEqual((item.params['described'], item.params['size']), (3, 1))
+        self.assertEqual(
+            (item.params['last_confirmed_described'], item.params['last_confirmed_size'],
+             item.params['last_confirmed_at']),
+            (3, 2, confirmed_at.isoformat()))
+        self.assertEqual(self._others(item), others_before)   # no other ask changed
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.query_raised_notified_at)   # re-notify armed
+
+    def test_913_student_confirmed_size_ask_kept_once_the_machine_may_not_ask(self):
+        item = self._student_confirmed_size_ask()
+        params_before = dict(item.params)
+        self.app.status = 'interviewing'              # past Completed: only an officer may ask
+        self.app.save(update_fields=['status'])
+        stamp = self.app.query_raised_notified_at
+        self._size(1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+        self.assertEqual(item.params, params_before)  # no last_confirmed_* trace written
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.query_raised_notified_at, stamp)   # untouched
+
 
 class TestV4PromotedAsks(_Base):
     """V4 — the nine promoted human ask-themes (audit §E). Raise-condition + auto-resolve.

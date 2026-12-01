@@ -128,8 +128,13 @@ def _studying_sibling_on_other(application, role):
     'proof' gap is dropped; the reviewer can still ask by hand. Parents, guardians and siblings with
     a real job code are untouched, and the typed 'other' text is deliberately not read.
 
-    Every entry of the role is read, not just the first (review D1): one entry with a real earning
-    code, or a blank one (not known to be non-earning), keeps the ask, whatever the list order."""
+    This exception reads every entry of the role, not just the first (review D1): when any entry
+    holds a real job code or is blank (not known to be non-earning), it returns False and so never
+    removes an ask, whatever the list order. It only ever REMOVES an ask; it never raises one.
+    Whether an ask is raised at all still comes from ``member_income_status``, which (through
+    ``_member_occupation``) reads only the FIRST entry of the role. So ['', 'factory'] and
+    ['unemployed', 'factory'] raise no ask (the working sibling is not asked), and ['', 'other']
+    raises none either. That first-entry limit is older than #864 and is not fixed here."""
     if role not in ('brother', 'sister'):
         return False
     from ..family import NON_EARNING, _roster_occupations
@@ -150,7 +155,11 @@ def household_status_gaps(application):
 
     Request #864 exception: a brother or sister role gets no 'proof' gap when every listed entry of
     that role is 'other' or non-earning (at least one 'other') and a sibling is counted as studying
-    — see ``_studying_sibling_on_other``. One entry with a real earning code keeps the gap."""
+    — see ``_studying_sibling_on_other``. The exception reads every entry: one with a real job code
+    or a blank one stops it, so it never removes that gap. But the gap itself is decided by
+    ``member_income_status`` on the FIRST entry of the role only (an older limit, not fixed here):
+    when that first entry is blank or non-earning, no 'proof' gap is raised even if a later entry
+    holds a real job code."""
     gaps = []
     for member in ('father', 'mother'):
         st = member_income_status(application, member)
