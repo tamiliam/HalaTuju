@@ -335,7 +335,10 @@ class AdminAssignableAdminsView(_AdminBase):
     TD-634 (sprint S1): an optional `?application=<pk>` makes `assignable` per case — false for a
     holder of another organisation than the case's, the fence `assign_reviewer` refuses with
     `wrong_organisation`. Every row stays LISTED (bug #66). A case the caller cannot read (the org
-    fence) or that does not exist is ignored, so the parameter never says whether a case exists."""
+    fence) or that does not exist is ignored, so the parameter never says whether a case exists.
+
+    2026-12-01 (owner): the ONE exception to "every row stays listed" is a never-signed-in invitee —
+    not listed at all (`staff_permissions.signed_in`); a case they hold is named from `assigned_to_name`."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
@@ -398,8 +401,10 @@ class AdminAssignableAdminsView(_AdminBase):
                 .order_by('name'))
 
         # ⚠ A PAUSED reviewer is FLAGGED, never filtered out (request #10, 2026-08-02). The cockpit
-        # unions the current assignee in from this very list, so dropping anybody reproduces bug
-        # #66 — the case reads as "Unassigned" when it is nothing of the sort. The dropdown renders
+        # unions the current assignee in from this very list (and, since TD-613, falls back to the
+        # case's own `assigned_to_name` for a holder the list lacks — what keeps a never-signed-in
+        # holder named, 2026-12-01), so dropping a working reviewer would hide them from the
+        # dropdown for no reason (bug #66 was the case reading "Unassigned"). The dropdown renders
         # them disabled with "Paused" as the reason, which also answers the reader's next question
         # instead of leaving a name mysteriously absent.
         #

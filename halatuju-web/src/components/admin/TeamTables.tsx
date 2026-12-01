@@ -187,6 +187,10 @@ export function TeamAddSheet({ open, table, token, onClose, onDone, only }: {
                   ? 'bg-info-50 text-info-900' : 'text-ground-800 hover:bg-ground-50'}`}>
                 <span className="min-w-0 break-words"><strong>{p.name}</strong> · {p.email}</span>
                 <span className="inline-flex flex-wrap gap-1">
+                  {p.signed_in === false && (
+                    <span className="rounded-full bg-ground-100 px-2 py-0.5 text-[11px] text-ground-600"
+                      data-testid={`team-candidate-not-signed-in-${p.id}`}>{t('admin.team.notSignedIn')}</span>
+                  )}
                   {p.lead && <span className={`rounded-full px-2 py-0.5 text-[11px] ${roleBadgeClass('org_admin')}`}>{t('admin.role.org_admin')}</span>}
                   {!p.lead && p.tables.map((x) => (
                     <span key={x} className={`rounded-full px-2 py-0.5 text-[11px] ${CHIP[x] ?? 'bg-ground-100'}`}>

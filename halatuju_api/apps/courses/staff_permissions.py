@@ -246,15 +246,14 @@ def signed_in(staff=None):
     never counted as working staff, never offered in a pick list. ``signed_in()`` is the `Q` (to OR with
     another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset; it is a LIST /
     DISPLAY / PICK filter only, never a refusal on a write path. Callers keep their own membership-then-
-    role checks first and ADD this one."""
+    role checks first and ADD this one.
+
+    Its twin for ONE row already in hand is `apps.scholarship.staff_lifecycle.has_signed_in` (the M2d A1
+    home of the same `first_seen_at` fact); this queryset form lives here because courses may not import
+    from scholarship."""
     from django.db.models import Q
     cond = Q(first_seen_at__isnull=False)
     return cond if staff is None else staff.filter(cond)
-
-
-def has_signed_in(admin) -> bool:
-    """`signed_in`'s rule for ONE row already in hand (a Python list, not a queryset)."""
-    return admin.first_seen_at is not None
 
 
 def org_staff(organisation):

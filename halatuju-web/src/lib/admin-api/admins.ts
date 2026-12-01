@@ -98,6 +98,8 @@ export interface TeamCandidate {
   lead: boolean
   /** A mentor's own login: added, they join the team as staff. */
   mentor_only: boolean
+  /** False = invited and never signed in: still addable, labelled "Not signed in yet" (2026-12-02). */
+  signed_in: boolean
   tables: string[]
   consequences: string[]
 }

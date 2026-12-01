@@ -20,6 +20,7 @@ from apps.scholarship.models import AssignmentEvent
 from apps.scholarship.services import PauseError, assignment, set_paused
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
+    make_working_admin,
 )
 
 ASSIGNABLE = '/api/v1/admin/scholarship/assignable-admins/'
@@ -191,9 +192,11 @@ class PauseIsOfferedOnlyWhereACaseCouldBeHanded(TestCase):
         cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def custom(self, role, keys=None):
+        # Signed in (working staff): the Reviewers person page does not serve a never-signed-in invitee
+        # (owner, 2026-12-01), so without this a 404 below would come from the sign-in, not the table.
         if keys is None:
-            return make_admin(role, owning_org=self.org)
-        return make_admin(role, owning_org=self.org, permissions=keys)
+            return make_working_admin(role, owning_org=self.org)
+        return make_working_admin(role, owning_org=self.org, permissions=keys)
 
     def refused(self, a):
         self.assertFalse(assignment.may_pause(a))

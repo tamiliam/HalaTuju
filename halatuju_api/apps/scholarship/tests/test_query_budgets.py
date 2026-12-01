@@ -61,7 +61,7 @@ from django.urls import resolve
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort,
-    make_org, make_programme, make_shortlistable_student, make_source,
+    make_org, make_programme, make_shortlistable_student, make_source, make_working_admin,
 )
 from apps.scholarship.tests.test_income_whose_str_vouches import WhoseStrBase
 from apps.scholarship.tests.test_assign_query_budget import ASSIGN_BUDGETS
@@ -721,11 +721,12 @@ class TestTheStaffListsQueryBudget(TestCase):
         n = int(size.split('-')[0])
         org = make_org()
         for i in range(n):
-            staff = make_admin('reviewer' if i % 2 else 'finance', owning_org=org)
+            # Working staff (signed in): a never-signed-in invitee is not listed (2026-12-01).
+            staff = make_working_admin('reviewer' if i % 2 else 'finance', owning_org=org)
             if not i % 2:                    # a finance person GIVEN review: a custom set
                 PartnerAdmin.objects.filter(pk=staff.pk).update(
                     permissions=['payments_approve', 'review'])
-        client = authed_client(make_admin('org_admin', owning_org=org))
+        client = authed_client(make_working_admin('org_admin', owning_org=org))   # listed too: signed in
         url = f'/{route}'
         self.assertEqual(client.get(url).status_code, 200)            # warm-up, as above
         with CaptureQueriesContext(connection) as captured:

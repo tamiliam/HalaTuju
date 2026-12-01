@@ -95,13 +95,16 @@ describe('the list Assigned cell (F1 / I-13)', () => {
     const c = renderCell()
     expect(c.textContent).toContain('admin.scholarship.assignedCell.ready')
     expect(c.textContent).not.toContain('attention.unassigned')
-    expect(c.querySelector('.note')?.textContent).toContain('admin.scholarship.prefersLang')
+    // 2026-12-02: every language is the short word now ("Tamil"), never "Prefers Tamil".
+    expect(c.querySelector('.note')?.textContent).toBe('admin.scholarship.assignedCell.langTa')
     expect(c.querySelector('select')).toBeNull()
   })
 
-  it('writes Bahasa Malaysia as the short "B. Malaysia", not "Prefers ..."', () => {
-    const note = renderCell({ call_language: 'ms' }).querySelector('.note')?.textContent
-    expect(note).toBe('admin.scholarship.assignedCell.langMs')
+  it('writes each language as its short word, never "Prefers ..."', () => {
+    const note = (lang: string) => renderCell({ call_language: lang }).querySelector('.note')?.textContent
+    expect(note('ms')).toBe('admin.scholarship.assignedCell.langMs')
+    expect(note('en')).toBe('admin.scholarship.assignedCell.langEn')
+    expect(note('ta')).toBe('admin.scholarship.assignedCell.langTa')
   })
 
   it('leaves out the language note when the student named no single language', () => {
@@ -119,10 +122,12 @@ describe('the list Assigned cell (F1 / I-13)', () => {
     expect(c.querySelector('.note')?.textContent).toBe('admin.scholarship.assignedCell.readyOn|admin.programmeOverview.months.1,5')
   })
 
-  it('the English words are "Mon d", "Ready" and "B. Malaysia"', () => {
+  it('the English words are "Mon d", "Ready", "English", "B. Malaysia" and "Tamil"', () => {
     const a = (en as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell
     expect(a.ready).toBe('Ready')
+    expect(a.langEn).toBe('English')
     expect(a.langMs).toBe('B. Malaysia')
+    expect(a.langTa).toBe('Tamil')
     expect(a.readyOn.replace('{month}', 'Dec').replace('{day}', '4')).toBe('Dec 4')
   })
 
@@ -139,7 +144,7 @@ describe('the list Assigned cell (F1 / I-13)', () => {
   it('has its new strings in all three languages', () => {
     for (const m of [en, ms, ta]) {
       const c = (m as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell
-      for (const k of ['notReady', 'ready', 'langMs']) expect(c[k].length).toBeGreaterThan(0)
+      for (const k of ['notReady', 'ready', 'langEn', 'langMs', 'langTa']) expect(c[k].length).toBeGreaterThan(0)
       expect(c.readyOn).toContain('{month}')
       expect(c.readyOn).toContain('{day}')
     }

@@ -306,11 +306,16 @@ class AdminTeamTableView(_AdminBase):
 class AdminTeamCandidatesView(_AdminBase):
     """GET admin/team/<table>/candidates/ — the Add sheet: ACTIVE members of the caller's organisation
     (a super: every organisation, or ``?organisation=<id>``) the caller may act on, not in that table,
-    whom an Add would accept. Revoked / inactive people and other organisations' are never listed."""
+    whom an Add would accept. Revoked / inactive people and other organisations' are never listed.
+
+    An invitee who has never signed in STAYS addable here (owner, 2026-12-02) — they are not working
+    staff anywhere else, so the row carries ``signed_in`` (the one `staff_lifecycle.has_signed_in`
+    rule) and the sheet labels a False one "Not signed in yet"."""
 
     def get(self, request, table):
         from apps.courses import staff_permissions as sp
         from apps.courses import staff_tables
+        from .. import staff_lifecycle
         from .. import staff_tables_admin as sta
         admin = self.get_admin(request)
         if not admin:
@@ -327,6 +332,7 @@ class AdminTeamCandidatesView(_AdminBase):
         for a, plan in sta.candidates(admin, table, org_id):
             rows.append({'id': a.pk, 'name': a.name, 'email': a.email,
                          'lead': sp.is_lead_tier(a), 'mentor_only': a.is_mentor,
+                         'signed_in': staff_lifecycle.has_signed_in(a),
                          'tables': list(staff_tables.tables(a)),
                          'consequences': plan.get('consequences', [])})
         return Response({'table': table, 'candidates': rows})

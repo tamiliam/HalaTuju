@@ -8,18 +8,14 @@
 import { useT } from '@/lib/i18n'
 import { SPECIFIC_CALL_LANGS } from '@/lib/assignOptions'
 
-/** "Prefers <language>"; Bahasa Malaysia reads just "B. Malaysia". Nothing when the student named no
- *  single language ('mixed' / unset). */
+/** The short language word: "English", "B. Malaysia", "Tamil" (all three short, owner 2026-12-02;
+ *  "Prefers ..." is gone). Nothing when the student named no single language ('mixed' / unset). */
+const LANG_NOTE_KEY: Record<string, string> = { en: 'langEn', ms: 'langMs', ta: 'langTa' }
+
 export function AssignLangNote({ lang, className }: { lang: string; className: string }) {
   const { t } = useT()
-  if (!SPECIFIC_CALL_LANGS.has(lang)) return null
-  return (
-    <p className={className}>
-      {lang === 'ms'
-        ? t('admin.scholarship.assignedCell.langMs')
-        : t('admin.scholarship.prefersLang', { lang: t(`scholarship.apply.callLang.${lang}`) })}
-    </p>
-  )
+  if (!SPECIFIC_CALL_LANGS.has(lang) || !LANG_NOTE_KEY[lang]) return null
+  return <p className={className}>{t(`admin.scholarship.assignedCell.${LANG_NOTE_KEY[lang]}`)}</p>
 }
 
 /** The short "Mon d" date ("Dec 4"): the month word from the programme overview's month names, the
@@ -45,7 +41,7 @@ export type AssignedCellRow = {
 }
 
 /** The "Assigned" cell, from one function: the holder's name at any stage; at Awaiting review with
- *  nobody, "Ready" (+ "Prefers <language>") when ready, or "Not ready yet" (+ the short date, "Dec 4")
+ *  nobody, "Ready" (+ the language's short word, e.g. "Tamil") when ready, or "Not ready yet" (+ the short date, "Dec 4")
  *  inside the 5-day window; "—" for any other stage with nobody. */
 export function AssignedCell({ row, className, noteClassName }: { row: AssignedCellRow; className: string; noteClassName: string }) {
   const { t } = useT()

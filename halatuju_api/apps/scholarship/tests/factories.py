@@ -404,6 +404,17 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     return admin
 
 
+def make_working_admin(role='reviewer', **kw):
+    """A ``make_admin`` row that has SIGNED IN (``first_seen_at`` set): WORKING staff.
+
+    ⚠ Owner rule 2026-12-01: a person who has never signed in (``first_seen_at`` null) is a pending
+    invitee — shown only under Invitations, never on a staff list or picker and never counted as staff
+    (`staff_lifecycle.has_signed_in` / `staff_permissions.signed_in`). A plain ``make_admin`` row is
+    such an invitee on those lists, so a fixture person MEANT to be working staff is made here."""
+    kw.setdefault('first_seen_at', timezone.now())
+    return make_admin(role, **kw)
+
+
 def admin_site_role_change(admin, role):
     """Change ``admin``'s role on the Django admin screen (`apps/courses/admin.py`), through its own form and
     ``save_model``, as a Django superuser would. Returns the row re-read. (M3a review: the real path for a

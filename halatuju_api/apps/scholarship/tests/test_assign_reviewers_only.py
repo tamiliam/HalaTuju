@@ -24,7 +24,7 @@ from apps.scholarship.models import AssignmentEvent, ScholarshipApplication
 from apps.scholarship.services.assignment import is_review_target, may_assign_to
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
-    make_programme,
+    make_programme, make_working_admin,
 )
 
 READY = 'apps.scholarship.services.assignment.is_ready_for_assignment'
@@ -39,12 +39,14 @@ class _Base(TestCase):
         cls.other = make_org()
         cls.gift = make_programme(organisation=cls.bp, name_en='Gift T1')
         cls.boss = make_admin('super', super_admin=True, uid='t1-su')
-        cls.oa = make_admin('org_admin', owning_org=cls.bp, uid='t1-oa')
-        cls.reviewer = make_admin('reviewer', owning_org=cls.bp, uid='t1-rv', first_seen_at=timezone.now())
-        cls.far_reviewer = make_admin('reviewer', owning_org=cls.other, uid='t1-far')
+        # Working staff have SIGNED IN (owner rule 2026-12-01: a never-signed-in invitee is not listed),
+        # so the fence below — not the sign-in — is what keeps `far_reviewer` off an org admin's list.
+        cls.oa = make_working_admin('org_admin', owning_org=cls.bp, uid='t1-oa')
+        cls.reviewer = make_working_admin('reviewer', owning_org=cls.bp, uid='t1-rv')
+        cls.far_reviewer = make_working_admin('reviewer', owning_org=cls.other, uid='t1-far')
         # Outside Reviewers — every one an R1 super target before T1 (bar the super).
-        cls.seer = make_admin('admin', owning_org=cls.bp, permissions=['see_all'], uid='t1-ad')
-        cls.lead = make_admin('org_admin', owning_org=cls.bp, uid='t1-lead')
+        cls.seer = make_working_admin('admin', owning_org=cls.bp, permissions=['see_all'], uid='t1-ad')
+        cls.lead = make_working_admin('org_admin', owning_org=cls.bp, uid='t1-lead')
         cls.other_super = make_admin('super', super_admin=True, uid='t1-su2')
 
     def _case(self, **kw):

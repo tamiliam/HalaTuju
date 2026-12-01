@@ -5620,11 +5620,12 @@
       "finalProfile": {
         "title": "Final profile (v2 — with interview)"
       },
-      "prefersLang": "Prefers {lang}",
       "assignedCell": {
         "notReady": "Not ready yet",
         "ready": "Ready",
+        "langEn": "English",
         "langMs": "B. Malaysia",
+        "langTa": "Tamil",
         "readyOn": "{month} {day}"
       },
       "bursary": {
@@ -10181,6 +10182,7 @@
         "reviewers": "{name} is now in Reviewers."
       },
       "choose": "Choose a person",
+      "notSignedIn": "Not signed in yet",
       "search": "Search by name or email",
       "none": "Nobody else in the team can be added to this table. New people are invited on Invitations.",
       "loadFailed": "The team could not be loaded. Please try again.",

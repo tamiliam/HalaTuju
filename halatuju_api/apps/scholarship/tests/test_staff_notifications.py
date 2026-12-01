@@ -55,8 +55,12 @@ class _Base(TestCase):
         self.cohort = make_cohort(owning_organisation=self.org)
         self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev73@example.test',
                                    first_seen_at=timezone.now())
-        self.org_admin = make_admin('org_admin', owning_org=self.org, email='oa73@example.test')
-        self.org_admin2 = make_admin('org_admin', owning_org=self.org, email='oa73b@example.test')
+        # Signed in: the org-admin side hears a reviewer's note only from working staff — a
+        # never-signed-in invitee is not alerted (owner, 2026-12-01; `test_signed_in_working_staff`).
+        self.org_admin = make_admin('org_admin', owning_org=self.org, email='oa73@example.test',
+                                    first_seen_at=timezone.now())
+        self.org_admin2 = make_admin('org_admin', owning_org=self.org, email='oa73b@example.test',
+                                     first_seen_at=timezone.now())
         self.app = make_application('assigned', cohort=self.cohort, reviewer=self.reviewer)
 
     def _post(self, who, body=MARK, app=None):

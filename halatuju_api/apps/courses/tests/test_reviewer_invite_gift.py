@@ -17,7 +17,7 @@ from apps.courses import staff_gift
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
-    make_programme,
+    make_programme, make_working_admin,
 )
 
 INVITE = '/api/v1/admin/invite/'
@@ -183,10 +183,12 @@ class TestTheReport(_Base):
         return out.getvalue()
 
     def test_lists_only_reviewers_with_no_gift_and_writes_nothing(self):
-        unchosen = make_admin('reviewer', owning_org=self.bp, name='Hidden Name',
-                              email='hidden.person@example.org')
-        chosen = make_admin('reviewer', owning_org=self.bp, gifts=[self.gift_a])
-        an_admin = make_admin('admin', owning_org=self.bp)
+        # Working staff (signed in): the report reads the assignable rule, which leaves out a
+        # never-signed-in invitee (owner, 2026-12-01). The gift and the role decide here, not the sign-in.
+        unchosen = make_working_admin('reviewer', owning_org=self.bp, name='Hidden Name',
+                                      email='hidden.person@example.org')
+        chosen = make_working_admin('reviewer', owning_org=self.bp, gifts=[self.gift_a])
+        an_admin = make_working_admin('admin', owning_org=self.bp)
         before = list(PartnerAdmin.objects.order_by('id').values_list('id', 'programme_id', 'is_active'))
 
         text = self._report()
@@ -209,10 +211,10 @@ class TestTheReport(_Base):
     def test_an_admin_who_holds_review_is_listed_too(self):
         # Regression (A1.3 review): the report read role='reviewer' only, so an admin given the
         # `review` permission (assignable, gift NULL) was missed. Same rule as the assignable list.
-        reviews = make_admin('admin', owning_org=self.bp, name='Hidden Admin',
-                             email='hidden.admin@example.org')
+        reviews = make_working_admin('admin', owning_org=self.bp, name='Hidden Admin',
+                                     email='hidden.admin@example.org')     # signed in: working staff
         PartnerAdmin.objects.filter(pk=reviews.pk).update(permissions=['review'])
-        plain = make_admin('admin', owning_org=self.bp)
+        plain = make_working_admin('admin', owning_org=self.bp)
         before = list(PartnerAdmin.objects.order_by('id').values_list('id', 'programme_id', 'permissions'))
 
         text = self._report()

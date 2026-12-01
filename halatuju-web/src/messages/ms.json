@@ -5620,11 +5620,12 @@
       "finalProfile": {
         "title": "Profil akhir (v2 — dengan temu duga)"
       },
-      "prefersLang": "Suka {lang}",
       "assignedCell": {
         "notReady": "Belum sedia",
         "ready": "Sedia",
+        "langEn": "B. Inggeris",
         "langMs": "B. Malaysia",
+        "langTa": "B. Tamil",
         "readyOn": "{month} {day}"
       },
       "bursary": {
@@ -10181,6 +10182,7 @@
         "reviewers": "{name} kini dalam Penilai."
       },
       "choose": "Pilih seseorang",
+      "notSignedIn": "Belum log masuk",
       "search": "Cari mengikut nama atau e-mel",
       "none": "Tiada orang lain dalam pasukan boleh ditambah ke jadual ini. Orang baharu dijemput di Jemputan.",
       "loadFailed": "Pasukan tidak dapat dimuatkan. Sila cuba lagi.",

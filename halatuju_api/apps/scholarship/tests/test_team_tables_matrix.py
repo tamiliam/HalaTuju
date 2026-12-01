@@ -371,7 +371,12 @@ class AccessMatrix(TestCase):
         cls.cohort = make_cohort(programme=cls.programme)
         cls.application = make_application('submitted', cohort=cls.cohort)
         cls.source = make_source(organisation=cls.org)
-        cls.target = make_admin('reviewer', owning_org=cls.org)    # the staff member routes act on
+        # The staff member routes act on. `target` (admin_id, source-users) stays as recorded: never signed
+        # in, so Resend still has an invitation to resend. The Reviewers person page serves working staff
+        # only (owner, 2026-12-01), so its routes act on `target_working`, a reviewer who has signed in;
+        # otherwise its GET would read 404 for that reason, not for the fence the matrix measures.
+        cls.target = make_admin('reviewer', owning_org=cls.org)
+        cls.target_working = make_admin('reviewer', owning_org=cls.org, first_seen_at=timezone.now())
         cls.target_mentor = Mentor.objects.create(organisation=cls.org)
         cls.people = {}
         for shape, spec in SHAPES.items():
@@ -415,7 +420,7 @@ class AccessMatrix(TestCase):
         if name != 'pk':
             return MISSING
         path = before + head
-        for prefix, obj in (('admin/reviewers/', self.target),
+        for prefix, obj in (('admin/reviewers/', self.target_working),
                             ('admin/source-users/', self.target),
                             ('scholarship/applications/', self.application),
                             ('scholarship/scholars/', self.application),

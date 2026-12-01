@@ -176,9 +176,14 @@ export default function AdminReviewersList() {
   // T2: the Admins table's rows — by the served `tables` for anyone active, by the old label for a
   // revoked person (who sits at no table but must keep their Restore), and by the label for a payload
   // from before T2 (no `tables`).
+  // 2026-12-01 (owner): an ACTIVE person who has never signed in (`first_seen_at` null) is a pending
+  // invitee — they show only under Invitations, never on a group table (the server's Reviewers list
+  // leaves them out by `staff_permissions.signed_in`; this is the same rule for the Admins table, whose
+  // shared /admin/admins/ payload also feeds the platform screens and Resend). A revoked row stays.
   const adminRows = byCategory(admins).reviewers.concat(byCategory(admins).admins).filter((a) =>
-    a.is_active && a.tables ? a.tables.includes('admins')
-      : byCategory([a]).admins.length > 0)
+    (a.is_active === false || a.first_seen_at !== null)
+    && (a.is_active && a.tables ? a.tables.includes('admins')
+      : byCategory([a]).admins.length > 0))
     .sort((x, y) => admins.indexOf(x) - admins.indexOf(y))
   const paged = usePagedRows(sorted)
   const onSort = (col: ReviewerSortKey) => setSort(nextSort(sort, col, firstDirFor(col)))

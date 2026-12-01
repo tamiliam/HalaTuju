@@ -145,6 +145,17 @@ class AddToReviewers(_Base):
         self.assertEqual((m.role, m.permissions), ('reviewer', None))
         self.assertEqual(st.tables(m), ('reviewers', 'mentors'))
 
+    def test_the_add_sheet_flags_a_never_signed_in_invitee_and_still_offers_them(self):
+        # Owner 2026-12-02: a pending invitee stays addable on the Add sheet, but the row says
+        # signed_in False (the one `staff_lifecycle.has_signed_in` rule) so the sheet can label it.
+        pending = make_admin('admin', owning_org=self.org)
+        working = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now())
+        r = authed_client(self.lead).get(CANDIDATES.format('reviewers'))
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        rows = {c['id']: c for c in r.json()['candidates']}
+        self.assertIs(rows[pending.pk]['signed_in'], False)
+        self.assertIs(rows[working.pk]['signed_in'], True)
+
 
 class Fences(_Base):
     def test_only_a_super_or_an_org_admin_knocks(self):

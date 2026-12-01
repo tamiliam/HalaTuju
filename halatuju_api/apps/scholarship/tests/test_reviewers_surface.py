@@ -59,17 +59,19 @@ class _Base(TestCase):
         cls.other_cohort = ScholarshipCohort.objects.create(
             code='rv2-2026', name='RV2', year=2026, owning_organisation=cls.other)
 
+        # Working staff have SIGNED IN: a never-signed-in invitee is not listed (owner, 2026-12-01).
+        seen = timezone.now()
         cls.oa = PartnerAdmin.objects.create(
-            supabase_user_id='rv-oa', role='org_admin', is_active=True,
+            supabase_user_id='rv-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@rv.test')
         cls.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='rv-r1', role='reviewer', is_active=True,
+            supabase_user_id='rv-r1', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Anand', email='anand@rv.test')
         cls.reviewer2 = PartnerAdmin.objects.create(
-            supabase_user_id='rv-r2', role='reviewer', is_active=True,
+            supabase_user_id='rv-r2', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Kavitha', email='kavitha@rv.test')
         cls.foreign_reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='rv-x', role='reviewer', is_active=True,
+            supabase_user_id='rv-x', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.other, name='Intruder', email='x@rv2.test')
         cls.revoked = PartnerAdmin.objects.create(
             supabase_user_id='rv-off', role='reviewer', is_active=False,
@@ -471,17 +473,18 @@ class TestWhichGiftAReviewerCovers(TestCase):
         cls.foreign_gift = Programme.objects.create(
             organisation=cls.other, code='gv-x', name_en='Another Tenant Gift')
 
+        seen = timezone.now()      # working staff have signed in (owner rule, 2026-12-01)
         cls.oa = PartnerAdmin.objects.create(
-            supabase_user_id='gv-oa', role='org_admin', is_active=True,
+            supabase_user_id='gv-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@gv.test')
         cls.plain_admin = PartnerAdmin.objects.create(
-            supabase_user_id='gv-ad', role='admin', is_active=True,
+            supabase_user_id='gv-ad', role='admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Kulaly', email='kulaly@gv.test')
         cls.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='gv-r1', role='reviewer', is_active=True,
+            supabase_user_id='gv-r1', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Anand', email='anand@gv.test')
         cls.foreign_reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='gv-x', role='reviewer', is_active=True,
+            supabase_user_id='gv-x', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.other, name='Intruder', email='x@gv2.test')
 
     def setUp(self):
