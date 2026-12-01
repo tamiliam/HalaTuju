@@ -19,7 +19,9 @@ from django.test.utils import CaptureQueriesContext
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import staff_person
 from apps.scholarship.models import Mentor, ReviewerProfile
-from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, make_admin, make_org, make_working_admin,
+)
 
 API = dict(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 HOME = 'Lorong Contoh 7'          # a home address that must never reach any payload
@@ -48,10 +50,11 @@ class TestThePersonBlock(TestCase):
         cls.admin = make_admin('admin', owning_org=cls.org, name='Ada Admin', email='ada@example.org')
         cls.finance = make_admin('finance', owning_org=cls.org, name='Fin Person',
                                  email='fin@example.org')
-        cls.reviewer = make_admin('reviewer', owning_org=cls.org, name='Rev Person',
-                                  email='rev@example.org')
-        cls.both = make_admin('reviewer', owning_org=cls.org, name='Two Tables',
-                              email='two@example.org', mentor=Mentor.objects.create(organisation=cls.org))
+        cls.reviewer = make_working_admin('reviewer', owning_org=cls.org, name='Rev Person',
+                                          email='rev@example.org')
+        cls.both = make_working_admin('reviewer', owning_org=cls.org, name='Two Tables',
+                                      email='two@example.org',
+                                      mentor=Mentor.objects.create(organisation=cls.org))
         cls.mentor = make_admin('mentor', owning_org=cls.org, name='Men Tor', email='men@example.org',
                                 first_seen_at='2026-10-02T08:00:00Z')
         cls.stranger = make_admin('admin', owning_org=cls.other, name='Far Away',
