@@ -456,6 +456,110 @@ class Round3SmallItemsTest(SimpleTestCase):
         self.assertIsNotNone(_parse(extra=['MATA PELAJARAN : SEMBILAN ( 9 )', 'JUMLAR']))
 
 
+# ── Review r1 of 1.5.0 ─────────────────────────────────────────────────────────────────────────
+def _maths_at(row, below=()):
+    """The synthetic slip with its Matematik row replaced by ``row`` (and ``below`` lines under it)."""
+    lines = [f'{s} {g} ( {b} )' for s, g, b in _ROWS if s != 'MATEMATIK']
+    return _slip(lines[:3] + [row] + list(below) + lines[3:])
+
+
+class ModifierNoiseTest(SimpleTestCase):
+    """Review r1 of 1.5.0, should-fix 1: OCR noise INSIDE the modifier word ("TlNGGI", "ATA5") was not
+    seen, so the parser read the bare head and the row was kept with a wrong grade (A- for A, C for C+)."""
+
+    NOISY = ('MATEMATIK A ( CEMERLANG TlNGGI )', 'MATEMATIK A ( CEMERLANG T!NGGI )',
+             'MATEMATIK A ( CEMERLANG T1NGGI )', 'MATEMATIK A ( CEMERLANG TINCGI )',
+             'MATEMATIK A ( CEMERLANG TlNGG! )', 'MATEMATIK A ( CEMERLANG T|NGGI )',
+             'MATEMATIK A+ ( CEMERLANG TERT1NGGI )', 'MATEMATIK C+ ( KEPUJIAN ATA5 )',
+             'MATEMATIK D ( LULUS AT4S )', 'MATEMATIK A ( CEMERLANG NGGI )')
+
+    def test_the_parser_alone_reads_the_bare_head(self):
+        from apps.scholarship.academic_engine import _parse_grade_row
+        for row, wrong in (('MATEMATIK A ( CEMERLANG TlNGGI )', 'A-'), ('MATEMATIK C+ ( KEPUJIAN ATA5 )', 'C')):
+            with self.subTest(row=row):
+                self.assertEqual(_parse_grade_row([{'text': t} for t in row.split()])['grade'], wrong)
+
+    def test_a_noisy_modifier_word_goes_to_the_ai(self):
+        for row in self.NOISY:
+            with self.subTest(row=row):
+                self.assertIsNone(_maths_at(row))
+                self.assertEqual(under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None),
+                                 ['band_split'])
+
+    def test_a_wrapped_noisy_modifier_line_in_the_table_goes_to_the_ai(self):
+        for below in ('TlNGGI )', 'T!NGGI', 'T1NGGI )', 'TINCGI', '( TlNGG! )', 'TERT1NGGI )', 'ATA5'):
+            with self.subTest(below=below):
+                self.assertIsNone(_maths_at('MATEMATIK A ( CEMERLANG', [below]))
+                lines = _FOUR[:3] + ['MATEMATIK A ( CEMERLANG', below]
+                self.assertEqual(under_read(_rows_of(lines), [{'subject': 'Matematik'}], None), ['band_split'])
+
+    def test_clean_rows_in_any_case_stand_with_their_grades(self):
+        cases = (('A+', 'CEMERLANG TERTINGGI'), ('A', 'CEMERLANG TINGGI'), ('A-', 'CEMERLANG'),
+                 ('B+', 'KEPUJIAN TERTINGGI'), ('B', 'KEPUJIAN TINGGI'), ('C+', 'KEPUJIAN ATAS'),
+                 ('C', 'KEPUJIAN'), ('D', 'LULUS ATAS'), ('E', 'LULUS'), ('G', 'GAGAL'), ('TH', 'TIDAK HADIR'))
+        for grade, band in cases:
+            for row in (f'MATEMATIK {grade} ( {band} )', f'Matematik {grade} ( {band.title()} )',
+                        f'1449 MATEMATIK {grade} ({band.lower()})'):
+                with self.subTest(row=row):
+                    out = _maths_at(row)
+                    self.assertIsNotNone(out)
+                    self.assertEqual({r['subject']: r['grade'] for r in out['results']}['Matematik'], grade)
+
+
+class MergedTailTest(SimpleTestCase):
+    """Review r1 of 1.5.0, should-fix 2: a band wrapped off one row and merged into the NEXT row, left of
+    that row's band. The first row read the bare head (BM = C, not B) and the next row's own band read
+    clean, so nothing looked at the stray modifier."""
+
+    BM_CUT = 'BAHASA MELAYU B ( KEPUJIAN'
+
+    def test_the_cut_row_alone_reads_the_bare_head(self):
+        from apps.scholarship.academic_engine import _parse_grade_row
+        self.assertEqual(_parse_grade_row([{'text': t} for t in self.BM_CUT.split()])['grade'], 'C')
+
+    def test_a_tail_merged_into_the_next_row_goes_to_the_ai(self):
+        for nxt in ('BAHASA INGGERIS C+ ( TINGGI KEPUJIAN ATAS )', 'BAHASA INGGERIS C + TINGGI ( KEPUJIAN ATAS )',
+                    'BAHASA INGGERIS C+ ( TlNGGI ) ( KEPUJIAN ATAS )', 'BAHASA INGGERIS C+ ( KEPUJIAN ATAS ) TINGGI',
+                    'BAHASA INGGERIS C ( TERTINGGI KEPUJIAN )', 'BAHASA INGGERIS C ( ATAS KEPUJIAN )'):
+            with self.subTest(nxt=nxt):
+                lines = [self.BM_CUT, nxt] + _FOUR[2:]
+                self.assertIsNone(_slip(lines))
+                kept = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
+                self.assertEqual(under_read(_rows_of(lines), kept, None), ['band_split'])
+
+    def test_the_same_tail_mid_table_goes_to_the_ai(self):
+        self.assertIsNone(_maths_at('MATEMATIK A ( CEMERLANG', ['SAINS B+ ( TINGGI KEPUJIAN TERTINGGI )']))
+
+    def test_the_same_rows_whole_stand_with_the_right_grades(self):
+        out = _slip(['BAHASA MELAYU B ( KEPUJIAN TINGGI )', 'BAHASA INGGERIS C+ ( KEPUJIAN ATAS )'] + _FOUR[2:])
+        self.assertIsNotNone(out)
+        grades = {r['subject']: r['grade'] for r in out['results']}
+        self.assertEqual((grades['Bahasa Melayu'], grades['Bahasa Inggeris']), ('B', 'C+'))
+        self.assertEqual(len(_parse(extra=_FOOT)['results']), 9)
+
+
+class OralWithNoColonTest(SimpleTestCase):
+    """Review r1 of 1.5.0 nit: a glued oral line with no colon, above the BM row, still counted as BM.
+    A compulsory subject now counts only when the row the parser KEEPS for it is a real subject row."""
+
+    def test_a_glued_oral_line_first_never_counts_as_bm(self):
+        for oral in ('UJIANLISAN BAHASA MELAYU KEPUJIAN', 'UJIAN LlSAN BAHASA MELAYU KEPUJIAN',
+                     'UJIANLlSAN BAHASA MELAYU ( KEPUJIAN )', 'UJlAN BAHASA MELAYU KEPUJIAN'):
+            with self.subTest(oral=oral):
+                self.assertIsNone(_slip([oral] + _FOUR))
+                self.assertIn('compulsory_missing', under_read(_rows_of([oral] + _FOUR), [], None))
+
+    def test_an_oral_line_above_another_compulsory_row_does_not_count_for_it(self):
+        for oral in ('UJIAN LISAN BAHASA INGGERIS : KEPUJIAN', 'UJIANLISAN BAHASA INGGERIS KEPUJIAN'):
+            with self.subTest(oral=oral):
+                self.assertIsNone(_slip([_FOUR[0], oral] + _FOUR[1:]))
+
+    def test_oral_lines_under_the_table_and_a_penulisan_row_still_stand(self):
+        out = _slip(_FOUR + ['PENULISAN SKRIP A ( CEMERLANG TINGGI )', 'UJIANLISAN BAHASA MELAYU KEPUJIAN'])
+        self.assertIsNotNone(out)
+        self.assertEqual(out['results'][0]['grade'], 'B')
+
+
 class VersionTest(SimpleTestCase):
     def test_the_slip_reader_version_moved(self):
         self.assertEqual(SLIP_READER_VERSION, 'spm_slip 1.5.0')
