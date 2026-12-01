@@ -14,6 +14,7 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
 - 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
 - 2026-12-01 5d2e380ad 33321f38e cff938c9b fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (TD-838) - api, income_engine/studying.py, gaps.py, informal.py, epf_evidence.py
+- 2026-12-02 429b69e05 84d41c6bd 4a27fbcf3 e30fdc6bf 6e88492db cfcf53199 05c1d6a45 b350112b7 990a19ede fix: Check 2 ask life cycle - a one-tap answer carries what the screen showed, a stale tap is refused, a sync never rewrites a close (TD-849) - api + web, check2_confirms.py, views/resolution.py, views_admin/resolution.py, services/confirmation.py, ActionCard.tsx, OutstandingPanel.tsx
 
 
 ## Sprints since the last review
