@@ -27,7 +27,7 @@ const empty = {
 beforeEach(() => {
   jest.clearAllMocks()
   mockApi.getScholarshipApplications.mockResolvedValue(empty)
-  mockApi.getAssignableAdmins.mockResolvedValue({ admins: [], past_assignees: [] })
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })
 })
 

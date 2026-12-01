@@ -4227,6 +4227,7 @@
       "allAssignees": "Anyone",
       "byReviewer": "By reviewer",
       "pastReviewers": "Past reviewers",
+      "pastNotSignedIn": "{name} (not signed in yet)",
       "unassigned": "Unassigned",
       "assigned": "Assigned",
       "source": "Source",

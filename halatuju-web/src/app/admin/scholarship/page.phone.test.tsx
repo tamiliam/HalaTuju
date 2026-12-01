@@ -36,10 +36,7 @@ beforeEach(() => {
     count: 3, total_count: 3, total_pages: 1, page: 1, page_size: 25, next: null, previous: null,
     applications: [row(1), row(2, { assignable: false }), row(3, { ready_for_assignment: false })],
   })
-  mockApi.getAssignableAdmins.mockResolvedValue({
-    admins: [{ id: 7, name: 'Balan', email: 'b@x.invalid', role: 'reviewer', languages: [] }],
-    past_assignees: [],
-  } as unknown as Awaited<ReturnType<typeof api.getAssignableAdmins>>)
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [{ id: 7, name: 'Balan' }], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })
 })
 

@@ -34,8 +34,7 @@ const list = (rows: Row[]) => ({
 
 beforeEach(() => {
   jest.clearAllMocks()
-  mockApi.getAssignableAdmins.mockResolvedValue({ admins: [], past_assignees: [] } as unknown as
-    Awaited<ReturnType<typeof api.getAssignableAdmins>>)
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })
 })
 

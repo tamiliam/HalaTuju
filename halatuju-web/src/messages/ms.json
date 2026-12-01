@@ -4227,6 +4227,7 @@
       "allAssignees": "Sesiapa sahaja",
       "byReviewer": "Mengikut penemu duga",
       "pastReviewers": "Penemu duga terdahulu",
+      "pastNotSignedIn": "{name} (belum log masuk)",
       "unassigned": "Belum ditugaskan",
       "assigned": "Ditugaskan",
       "source": "Sumber",

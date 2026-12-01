@@ -44,7 +44,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   openAt('/admin/scholarship')
   mockApi.getScholarshipApplications.mockResolvedValue(list())
-  mockApi.getAssignableAdmins.mockResolvedValue({ admins: [], past_assignees: [] })
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })   // the Source filter's names (Sprint C)
 })
 
