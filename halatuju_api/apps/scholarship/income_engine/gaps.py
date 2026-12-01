@@ -106,9 +106,10 @@ def member_income_status(application, member):
     """Income-completeness verdict for ANY roster member (father/mother/guardian/brother/sister),
     from the roster occupation + income evidence. Same states as ``parent_income_status``:
     'satisfied' | 'need_proof' | 'need_status'. Reads the occupation via ``_member_occupation``
-    (father/mother columns; guardian/brother/sister from ``other_family_members``). Only a parent
-    slot can be blank → 'need_status'; an other_family_members entry always carries a chosen
-    occupation, so it can only be 'satisfied' or 'need_proof'."""
+    (father/mother columns; guardian/brother/sister from the FIRST ``other_family_members`` entry of
+    that role). Any member can come out 'need_status': a blank parent slot, a role with no entry, or
+    an entry whose occupation was left empty all read as ''. ``household_status_gaps`` turns only
+    'need_proof' into a gap for a guardian/brother/sister, so a blank one there is never asked."""
     return _status_for(application, member, _member_occupation(application, member))
 
 
@@ -204,7 +205,7 @@ def household_status_gaps(application):
     mother, AND each ``other_family_members`` earner (guardian/brother/sister). Generalises
     ``parent_income_gaps`` so a working guardian/sibling with no income document is chased for
     proof too (the sponsor counts the full household income). ``[{'member','need'}]``, empty when
-    all satisfied. Other-members always carry an occupation → they only ever surface 'proof'.
+    all satisfied. Other members only ever surface 'proof': a blank one is not asked its status.
 
     Pick 4a: a brother or sister on 'other' whose typed text says they study is set aside first
     (``check2_entries``), per sibling. When every entry of the role is set aside there is no gap;
