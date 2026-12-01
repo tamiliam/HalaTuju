@@ -7,17 +7,26 @@ Check 2 reads that text so it does not chase a studying sibling for a salary sli
 Pure and deterministic: no model call, no database. SAFE SIDE throughout: when in doubt the
 answer is "not studying", because "not studying" only keeps today's ask.
 
-It is an ALLOW list (review round 1): a list of job words to block can never be complete, so the
-text must be made ONLY of words we know. It reads True only when, after tidying, the text holds
-a study sign (a study word, a place of study, or a school level with a number 1 to 6), no veto
-word, and EVERY word is known: study, place, level, number, qualification, a short filler, or a
-Malaysian institution name. One unknown word ("rider", "gardener", "police") gives False. A few
+It is an ALLOW list: a list of job words to block can never be complete, so the text must be
+made ONLY of words we know. It reads True only when, after tidying, the text holds a study sign
+(a study word, a place of study, or a school level followed by a number 1 to 6), no veto word,
+and EVERY word is known. One unknown word ("rider", "gardener", "police") gives False. A few
 harmless phrases ("no income", "not working", "full time") are taken out first, so "student (no
 income)" reads True; they never make a study sign, so alone they read False.
 
-Tamil words go one by one: a Tamil word must hold a study stem or start with a known filler stem,
-and no Tamil veto stem may appear anywhere in the text. Stems match by substring: Tamil vowel
-signs and the pulli are combining marks, so the tidy step keeps them inside their word.
+Latin words (English and Malay) are known when they are a study, place, level, filler or
+institution word; a number made of the ASCII digits 0-9 with a value from 1 to 12 (no leading
+zero, so "2019", "13", "0" and "007" are unknown: a past year means finished study); or a
+qualification word ("diploma", "spm", ...) but only when the text also holds a STUDY word
+("diploma student" is True, "diploma politeknik" is False).
+
+Tamil words (review round 2) match WHOLE: every word holding a Tamil-script character must
+fullmatch one of the closed study or place patterns below, or be one of five exact filler words.
+Nothing matches by "contains" or "starts with", so a joined word ("பள்ளித்தலைமையாசிரியர்") or a
+word mixing Tamil with Latin letters or digits ("driverபள்ளி", "பள்ளி5") is unknown and gives
+False. The two-word spellings of "is studying" are joined first, and only when the joined word is
+one of the closed study words. Tamil veto stems are a second line of defence: any one anywhere in
+the text gives False.
 """
 from __future__ import annotations
 
@@ -38,6 +47,7 @@ _PLACE_WORDS = frozenset({
 _LEVEL_SIGN_WORDS = frozenset({'form', 'tingkatan', 'darjah', 'standard', 'std'})
 _LEVEL_WORDS = _LEVEL_SIGN_WORDS | {
     'year', 'tahun', 'sem', 'semester', 'kelas', 'class', 'grade'}
+#: Known only beside a study word (review round 2): "degree university" is not enough.
 _QUALIFICATION_WORDS = frozenset({
     'spm', 'stpm', 'diploma', 'degree', 'ijazah', 'sijil', 'asasi', 'foundation'})
 _FILLER_WORDS = frozenset({
@@ -54,6 +64,8 @@ _INSTITUTION_WORDS = frozenset({
 })
 _KNOWN_WORDS = (_STUDY_WORDS | _PLACE_WORDS | _LEVEL_WORDS | _QUALIFICATION_WORDS
                 | _FILLER_WORDS | _INSTITUTION_WORDS)
+#: A known number: ASCII digits only, 1 to 12, no leading zero (a year such as 2019 is unknown).
+_KNOWN_NUMBER_RE = re.compile('[1-9]|1[0-2]')
 
 #: Harmless phrases, taken out (as whole-token runs) BEFORE the veto check, and only these.
 _HARMLESS_PHRASES = tuple(tuple(p.split()) for p in (
@@ -90,36 +102,57 @@ _VETO_WORDS = frozenset({
     'x', 'tk', 'tdk', 'xde',
 })
 
-# ── Tamil stems ──────────────────────────────────────────────────────────────────────────────
-#: Study stems (substring of the word): student (maanavan / maanavi / maanavar); is studying
-#: (padikkiraan, padikkindraar; padikkum; padiththukkondirukkiraar, padiththuvarugiraar); studies
-#: (padippu); studies (payil: payilgiraar, payilum, payilugiraar); college; university; school.
-_TA_STUDY_STEMS = ('மாணவ', 'படிக்கி', 'படிக்கும்', 'படித்துக்கொண்டிரு', 'படித்துவருகிற',
-                   'படிப்பு', 'பயில', 'கல்லூரி', 'பல்கலை', 'பள்ளி')
-#: Filler stems (the word starts with one, after any digits): still, now (ippodhu, ippozhudhu),
-#: at present, class, year, form, ordinal marker (5aam), full-time.
-_TA_FILLER_STEMS = ('இன்னும்', 'இப்ப', 'தற்போ', 'வகுப்ப', 'ஆண்டு', 'படிவ', 'ஆம்', 'முழுநேர')
-#: Veto stems (substring of the whole text): teacher, lecturer, work, service, employee, labourer,
-#: salary; the negative suffix -illai (written with the vowel SIGN after a consonant, as in
-#: padikkavillai), is-not, finished, stopped, former, studied (past: padiththavar, -aar, -aan,
-#: -aal), has finished (-vittaar); mosque (pallivaasal); drive (ottunar / ottunar), driver,
-#: guard, cooking, shop, trade, daily wage, helper, cleaning (suththam, thuppuravu), sales,
-#: part-time.
+# ── Tamil words, matched WHOLE (re.fullmatch on the whole word) ──────────────────────────────
+# Each pattern is an alternation of whole strings; no character classes (a consonant with its
+# pulli is two code points).
+#: Person endings: -aan (he), -aal (she), -aar (polite), -aargal (they).
+_TA_PERSON = '(?:ான்|ாள்|ார்|ார்கள்)'
+#: Present-tense marker after -ki: -kiR- (padikkiRaan) or -kinR- (padikkinRaan).
+_TA_PRESENT = '(?:ற|ன்ற)'
+#: Tamil STUDY words; each is a study sign.
+_TA_STUDY_RE = re.compile('(?:' + '|'.join((
+    # student: maanavan (he), maanavi (she), maanavar (polite), maanavargal and maanavigal (they),
+    # maanaviyar (they, f), maanavanaaga / maanaviyaaga / maanavaraaga (as a student)
+    'மாணவ(?:ன்|ி|ர்|ர்கள்|ிகள்|ியர்|னாக|ியாக|ராக)',
+    # is studying: padikki-; padiththukkondirukki- (continuous); padiththuvarugi- (keeps on
+    # studying); payilgi- and payilugi- (studies); then the tense marker and a person ending
+    '(?:படிக்கி|படித்துக்கொண்டிருக்கி|படித்துவருகி|பயில்கி|பயிலுகி)' + _TA_PRESENT + _TA_PERSON,
+    # who studies (padikkum, payilum); studies, the noun (padippu)
+    'படிக்கும்', 'பயிலும்', 'படிப்பு',
+)) + ')')
+#: Tamil PLACE words; each is a study sign.
+_TA_PLACE_RE = re.compile('(?:' + '|'.join((
+    # school (palli), college (kalloori), university (palkalaikkazhaga, the joining form); each
+    # may end in a sandhi consonant: -k, -ch, -th, -p (kalloorip padippu)
+    '(?:பள்ளி|கல்லூரி|பல்கலைக்கழக)(?:க்|ச்|த்|ப்)?',
+    # at school; school (pallikkoodam); at school (pallikkoodaththil); at college
+    'பள்ளியில்', 'பள்ளிக்கூடம்', 'பள்ளிக்கூடத்தில்', 'கல்லூரியில்',
+    # university; at university
+    'பல்கலைக்கழகம்', 'பல்கலைக்கழகத்தில்',
+)) + ')')
+#: Tamil FILLER words, exact, never a sign: still, now (ippodhu, ippozhudhu), at present,
+#: full-time.
+_TA_FILLER_WORDS = frozenset({'இன்னும்', 'இப்போது', 'இப்பொழுது', 'தற்போது', 'முழுநேர'})
+#: First words of the two-word spellings of "is studying": padiththu(k) kondirukkiRaar,
+#: padiththu varugiRaar. Joined only when the joined word fullmatches _TA_STUDY_RE.
+_TA_JOIN_HEADS = frozenset({'படித்துக்', 'படித்து'})
+#: Veto stems (substring of the whole text): teacher (and the joined spelling inside
+#: peraasiriyar / thalaimaiyaasiriyar), lecturer, work, service, employee, labourer, salary; the
+#: negative suffix -illai (written with the vowel SIGN after a consonant, as in padikkavillai),
+#: is-not, finished, stopped, former, studied (past: padiththavar, -aar, -aan, -aal), has finished
+#: (-vittaar); mosque (pallivaasal); drive (ottunar / ottunar), driver, guard, cooking, shop,
+#: trade, daily wage, helper, cleaning (suththam, thuppuravu), sales, part-time.
 _TA_VETO_STEMS = (
-    'ஆசிரிய', 'விரிவுரையாள', 'வேலை', 'பணி', 'ஊழிய', 'தொழிலாள', 'சம்பள',
+    'ஆசிரிய', 'ாசிரிய', 'விரிவுரையாள', 'வேலை', 'பணி', 'ஊழிய', 'தொழிலாள', 'சம்பள',
     'ல்லை', 'அல்ல', 'முடி', 'நிறுத்த', 'முன்னாள்',
     'படித்தவ', 'படித்தார்', 'படித்தான்', 'படித்தாள்', 'விட்ட',
     'பள்ளிவாச', 'ஓட்டு', 'டிரைவர்', 'காவல', 'சமையல', 'கடை', 'வியாபார', 'கூலி', 'உதவியாள',
     'சுத்த', 'துப்புரவு', 'விற்பனை', 'பகுதிநேர',
 )
-#: Two-word Tamil spellings joined into the one-word forms above, before splitting into words.
-_TA_JOINS = (('படித்துக் கொண்டிரு', 'படித்துக்கொண்டிரு'),
-             ('படித்து கொண்டிரு', 'படித்துக்கொண்டிரு'),
-             ('படித்து வருகிற', 'படித்துவருகிற'))
 
 _ZERO_WIDTH_RE = re.compile('[​-‍﻿]')
 _TAMIL_RE = re.compile('[஀-௿]')
-_LEVEL_NUMBER_RE = re.compile(r'^([a-z]+)(\d+)$')
+_LEVEL_NUMBER_RE = re.compile('^([a-z]+)([0-9]+)$')
 _SIGN_NUMBERS = frozenset('123456')
 
 
@@ -135,15 +168,34 @@ def _tidy_typed_text(text):
     return ' '.join(t.split())
 
 
+def _join_tamil_pairs(tokens):
+    """Join a two-word spelling of "is studying" into its one-word form, only when the joined
+    word fullmatches a closed study word (so a join never makes any other word)."""
+    out, i = [], 0
+    while i < len(tokens):
+        if tokens[i] in _TA_JOIN_HEADS and i + 1 < len(tokens):
+            for joined in (tokens[i] + tokens[i + 1], tokens[i] + 'க்' + tokens[i + 1]):
+                if _TA_STUDY_RE.fullmatch(joined):
+                    out.append(joined)
+                    i += 2
+                    break
+            else:
+                out.append(tokens[i])
+                i += 1
+        else:
+            out.append(tokens[i])
+            i += 1
+    return out
+
+
 def _typed_words(tidy):
-    """Words of the tidied text, with 'form5' split into 'form', '5' for a level word."""
-    for joined_from, joined_to in _TA_JOINS:
-        tidy = tidy.replace(joined_from, joined_to)
+    """Words of the tidied text, with 'form5' split into 'form', '5' for a level word and the
+    two-word Tamil spellings joined."""
     out = []
     for tok in tidy.split():
         m = _LEVEL_NUMBER_RE.match(tok)
         out.extend(m.groups() if m and m.group(1) in _LEVEL_WORDS else (tok,))
-    return out
+    return _join_tamil_pairs(out)
 
 
 def _drop_harmless_phrases(tokens):
@@ -159,21 +211,29 @@ def _drop_harmless_phrases(tokens):
     return out
 
 
-def _tamil_word_ok(tok):
-    if any(stem in tok for stem in _TA_STUDY_STEMS):
-        return True
-    return tok.lstrip('0123456789').startswith(_TA_FILLER_STEMS)
+def _is_study_word(tok):
+    if _TAMIL_RE.search(tok):
+        return bool(_TA_STUDY_RE.fullmatch(tok))
+    return tok in _STUDY_WORDS
 
 
-def _latin_word_ok(tok):
-    return tok in _KNOWN_WORDS or tok.isdigit()
+def _is_place_word(tok):
+    if _TAMIL_RE.search(tok):
+        return bool(_TA_PLACE_RE.fullmatch(tok))
+    return tok in _PLACE_WORDS
+
+
+def _word_known(tok, has_study_word):
+    if _TAMIL_RE.search(tok):
+        return _is_study_word(tok) or _is_place_word(tok) or tok in _TA_FILLER_WORDS
+    if tok in _QUALIFICATION_WORDS:
+        return has_study_word
+    return tok in _KNOWN_WORDS or bool(_KNOWN_NUMBER_RE.fullmatch(tok))
 
 
 def _has_study_sign(tokens):
     for i, tok in enumerate(tokens):
-        if tok in _STUDY_WORDS or tok in _PLACE_WORDS:
-            return True
-        if _TAMIL_RE.search(tok) and any(stem in tok for stem in _TA_STUDY_STEMS):
+        if _is_study_word(tok) or _is_place_word(tok):
             return True
         if (tok in _LEVEL_SIGN_WORDS and i + 1 < len(tokens)
                 and tokens[i + 1] in _SIGN_NUMBERS):
@@ -194,5 +254,5 @@ def says_studying(text):
         return False
     if not _has_study_sign(tokens):
         return False
-    return all(_tamil_word_ok(tok) if _TAMIL_RE.search(tok) else _latin_word_ok(tok)
-               for tok in tokens)
+    has_study_word = any(_is_study_word(tok) for tok in tokens)
+    return all(_word_known(tok, has_study_word) for tok in tokens)
