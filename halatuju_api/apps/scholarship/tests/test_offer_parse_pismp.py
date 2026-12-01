@@ -647,9 +647,20 @@ class PismpOwedItemsTest(SimpleTestCase):
 
 
 #: The 2.9.0 rule, copied (review round 1 of the owed build): its subjects, fillers and reader, no filler check.
-OLD_SUBJECTS = {**pismp._SUBJECTS,
-                **{p: p for p in ('SAINS KOMPUTER', 'PENDIDIKAN MORAL', 'PENDIDIKAN KESIHATAN', 'PENDIDIKAN KHAS',
-                                  'PRASEKOLAH', 'KAJIAN SOSIAL', 'GEOGRAFI')}}
+#: Written out in full (review round 2 nit), so a later change to `pismp._SUBJECTS` cannot move the baseline.
+OLD_SUBJECTS = {
+    'MATEMATIK': 'MATEMATIK', 'SAINS': 'SAINS', 'SAINS KOMPUTER': 'SAINS KOMPUTER', 'BAHASA MELAYU': 'BAHASA MELAYU',
+    'BAHASA INGGERIS': 'BAHASA INGGERIS', 'TESL': 'BAHASA INGGERIS', 'BAHASA TAMIL': 'BAHASA TAMIL',
+    'BAHASA CINA': 'BAHASA CINA', 'BAHASA ARAB': 'BAHASA ARAB', 'PENDIDIKAN ISLAM': 'PENDIDIKAN ISLAM',
+    'PENDIDIKAN MORAL': 'PENDIDIKAN MORAL', 'PENDIDIKAN JASMANI': 'PENDIDIKAN JASMANI',
+    'PENDIDIKAN KESIHATAN': 'PENDIDIKAN KESIHATAN', 'MUZIK': 'MUZIK', 'SENI VISUAL': 'SENI VISUAL',
+    'PENDIDIKAN KHAS': 'PENDIDIKAN KHAS', 'PRASEKOLAH': 'PRASEKOLAH', 'SEJARAH': 'SEJARAH',
+    'REKA BENTUK DAN TEKNOLOGI': 'REKA BENTUK DAN TEKNOLOGI', 'BIMBINGAN DAN KAUNSELING': 'BIMBINGAN DAN KAUNSELING',
+    'KAJIAN SOSIAL': 'KAJIAN SOSIAL', 'GEOGRAFI': 'GEOGRAFI', 'BAHASA IBAN': 'BAHASA IBAN',
+    'PENDIDIKAN AWAL KANAK KANAK': 'PENDIDIKAN AWAL KANAK KANAK',
+    **{f'{k}MASALAH {m}': f'MASALAH {m}' for k in ('', 'PENDIDIKAN KHAS ')
+       for m in ('PEMBELAJARAN', 'PENDENGARAN', 'PENGLIHATAN')},
+}
 OLD_FILLER = frozenset({'PENDIDIKAN', 'PENGAJARAN', 'SEKOLAH', 'RENDAH', 'MENENGAH', 'DAN', 'SEBAGAI', 'BAHASA',
                         'KEDUA', 'KEBANGSAAN', 'JENIS', 'SK', 'SJK', 'SJKC', 'SJKT', 'C', 'T', 'KHAS'})
 OLD_WORDS = OLD_FILLER | {w for phrase in OLD_SUBJECTS for w in phrase.split()}
@@ -721,6 +732,16 @@ class PismpOwedReviewRound1Test(SimpleTestCase):
         vocab = sorted(OLD_WORDS | pismp._BIDANG_WORDS)
         flips = [' '.join(c) for size in (1, 2, 3) for c in itertools.product(vocab, repeat=size)
                  if len(pismp.bidang_subjects(' '.join(c)) or ()) == 1 and len(old_subjects(' '.join(c)) or ()) != 1]
+        self.assertEqual(flips, [])
+
+    def test_a_seeded_sample_of_longer_values_refused_at_2_9_0_still_refuses(self):
+        """Review round 2 nit: the special-education phrases are 4 words, so also sample 4 to 8 word values
+        (seeded, so a failure repeats)."""
+        import random
+        rng, vocab = random.Random(19), sorted(OLD_WORDS | pismp._BIDANG_WORDS)
+        values = (' '.join(rng.choice(vocab) for _ in range(rng.randint(4, 8))) for _ in range(20000))
+        flips = [v for v in values
+                 if len(pismp.bidang_subjects(v) or ()) == 1 and len(old_subjects(v) or ()) != 1]
         self.assertEqual(flips, [])
 
     def test_every_catalogue_name_reads_as_it_did(self):
