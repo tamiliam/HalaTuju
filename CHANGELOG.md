@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-807 - a two-month period such as Dis 2025 - Jan 2026 reads as Jan 2026, not Jan 2025 (verdict engine 2026-12-01.1, owner 1 Dec pick a)
+
+- **What went wrong:** `income_engine/utilities._parse_billing_month` took the calendar-first month name with the first year it found, so "Dis 2025 - Jan 2026" read as Jan 2025 and a current bill, slip or EPF date looked a year old.
+- **Fix (owner 1 Dec, pick a):** a new `_named_range_end` reads a two-month period written with month NAMES as its LATER end, each month with its own year: "Dis 2025 - Jan 2026", "Dec 2025 – Jan 2026", "Disember 2025 hingga Januari 2026", "Dis 2025/Jan 2026" read Jan 2026; "Nov-Dis 2025" shares the year (Dec 2025); "Dis - Jan 2026" puts Dis in the year before (Jan 2026); "Dis 2025 - Jan" reads Jan 2026. Only one clear shape counts: two month names, each year right after its month, a range word between the ends (- en dash em dash / ~ to until till hingga sehingga sampai), a span of 0 to 12 months.
+- **Not changed:** a single month, every numeric date and numeric range ("01.12.2025 - 31.01.2026" still reads Dec 2025), and anything ambiguous (a third month name, a year before its month, no range word, a longer or backwards span) read exactly as before. No freshness limit, staleness month, band, ladder, award or also_ok rule changed. A range reads the same month or a later one than before, never an older one.
+- **Who reads it:** utility bill currency and month label when the bill has no readable Tarikh Bil, the bill follow-up asks, the salary slip staleness ask and the slip Date chip, the income-proof dedup recency, and the EPF last-contribution test for unemployment. Verdict engine 2026-12-01.1 (the income_engine digest moved; note in `model_versions/verdict_engine.json`).
+- **Dry run:** the golden verdict, document, income-evidence, money and profile fixtures do not move. A counts-only, read-only script (`eval/td807_month_range_count.py`, counts by document type, no names, ICs, ids or dates) is written for the owner to approve; it has NOT been run on the live database.
+- **Tests:** `test_td807_billing_month_range.py` (a table of Malay and English ranges across the year end, the shared year, single months, numeric dates, junk and ambiguous text; a bill, slip and EPF date of "Dis 2025 - Jan 2026" are current in Feb 2026; the slip staleness ask on the test database) and `test_td807_month_range_count.py` (the dry run on the test database).
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.

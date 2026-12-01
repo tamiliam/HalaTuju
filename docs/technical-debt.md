@@ -10169,7 +10169,7 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-29 (NRIC lane, chip work).** The income date check accepts a pay period dated well after today and shows it as fresh. A mistyped year can make an old slip look current. **Fix:** a period more than one month after the upload date reads amber with a plain reason; add a test. *(A-S)*
 
-### [TD-807] A two-month period such as Dis 2025 - Jan 2026 reads as Jan 2025 - medium
+### [TD-807] A two-month period such as Dis 2025 - Jan 2026 reads as Jan 2025 - medium - **FIXED (2026-12-01, owner 1 Dec pick a: a two-month named period reads as its later end, each month with its own year; verdict engine 2026-12-01.1)**
 
 **Raised 2026-11-29 (NRIC lane, chip work).** The date parser takes the second month name with the first year. So Dis 2025 - Jan 2026 becomes Jan 2025, and the document looks older than it is. **Fix:** parse each month with its own year, use the later end of the range, and add tests for Malay and English month names across a year end. *(A-S)*
 
