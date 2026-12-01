@@ -37,7 +37,7 @@ _PDF_MAGIC = b'%PDF-'
 def _is_pdf(content_type: str, data: bytes) -> bool:
     if (content_type or '').lower().split(';')[0].strip() == 'application/pdf':
         return True
-    return bool(data) and data[:5] == _PDF_MAGIC
+    return bool(data) and (data[:5] == _PDF_MAGIC or data[:8] == b'\xef\xbb\xbf' + _PDF_MAGIC)   # TD-827
 
 
 def _vision_document_text(image_bytes: bytes) -> dict:

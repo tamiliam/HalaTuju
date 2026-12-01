@@ -239,6 +239,46 @@ def pdfium_start(data: bytes):
     return base, _startxref_value(data[base:] if base else data)
 
 
+#: TD-827 (2026-12-01): the ONE prefix tolerated before the header: a UTF-8 byte-order mark directly before '%PDF-'.
+BOM = b'\xef\xbb\xbf'
+_HEADER_LINE = re.compile(rb'%PDF-[^\r\n]{0,64}')
+
+
+def without_bom(data):
+    """``data`` with a leading byte-order mark taken out, so pypdf and pdfium both read the file from a header at
+    byte 0; anything else comes back as it is. Probe (pypdf 6.21.4, pypdfium2 4.30): with the mark, pdfium counts
+    every offset from its header (byte 3) and pypdf from byte 0, so ONE of them always rebuilds its table. A mark
+    put in front of a finished file: pdfium reads the chain, pypdf rebuilds. A mark the writer counted in its
+    offsets (TD-827): pypdf reads the chain, pdfium rebuilds, and the gate refused the file. The bytes kept are
+    the frame whose startxref lands on a section start: the three bytes cut (pdfium's frame), else the header
+    line moved to byte 0 with three spaces at its end, every later byte where the writer put it (pypdf's frame),
+    else the cut. Every reader (`pdf_layer_guards.GateReader`, `pdfium_run.ask`) is handed the SAME bytes, which
+    must then pass every check as any other file; two marks, white space, or any other byte is not touched."""
+    if not (isinstance(data, (bytes, bytearray)) and data[:8] == BOM + b'%PDF-'):
+        return data
+    data = bytes(data)
+    cut = data[3:]
+    if _starts_on_section(cut):
+        return cut
+    end = _HEADER_LINE.match(data, 3).end()
+    moved = data[3:end] + b'   ' + data[end:]
+    return moved if _starts_on_section(moved) else cut
+
+
+def pdf_head(data) -> bool:
+    """The bytes open with '%PDF-', or with exactly one byte-order mark and then '%PDF-' (TD-827)."""
+    return isinstance(data, (bytes, bytearray)) and (data[:5] == b'%PDF-' or data[:8] == BOM + b'%PDF-')
+
+
+def _starts_on_section(data: bytes) -> bool:
+    """The startxref number (header at byte 0) lands on 'xref' or an object header, past white space and comments."""
+    value = _startxref_value(data)
+    if value is None:
+        return False
+    q = _LEAD.match(data, value).end()
+    return data.startswith(b'xref', q) or bool(_STREAM_HEAD.match(data, q))
+
+
 def pdfium_startxref(data: bytes):
     """The byte offset where pdfium starts the cross-reference, or None where it rebuilds (`pdfium_start`)."""
     base, value = pdfium_start(data)

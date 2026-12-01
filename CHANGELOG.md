@@ -257,6 +257,13 @@ All notable changes to this project will be documented in this file.
 - **Left open (TD-845):** no retry for a failed reviewer mail, the older double-send window, and seven smaller limits. See `docs/technical-debt.md`.
 - **Owner phone check after live:** look at each of the five reviewer mails in a real inbox; reply to an assignment mail and see the reply go to the assigning admin.
 
+### fix: TD-827 - a stray byte-order mark before %PDF no longer sends a text PDF to Vision (2026-12-01)
+
+- **What went wrong:** a text PDF whose writer put a UTF-8 byte-order mark before `%PDF-` and counted it in its offsets was refused by the visibility check. pypdf counts offsets from byte 0, pdfium from its header (byte 3), so pdfium rebuilt its table, the gate's walk refused the file, and the free text layer went to the paid Vision route.
+- **Fix:** `pdf_xref_rows.without_bom` takes out exactly one mark directly before `%PDF-` (the cut bytes, or the header line moved to byte 0 with three spaces, whichever frame's startxref lands on a section) and the same bytes go to `pdf_layer_guards.GateReader` and `pdfium_run.ask`, so every gate judges one file. `spm_cert_parse` and `vision.ocr._is_pdf` accept the same one mark (`pdf_xref_rows.pdf_head`).
+- **Not changed:** two marks, a mark with white space, half a mark, a UTF-16 mark or other junk bytes are not touched and keep today's verdict. No threshold or other check moved.
+- **Tests:** `test_td827_bom.py` (both mark flavours on table, xref-stream and object-stream files keep their text; a hidden page stays hidden; every other prefix keeps its verdict; the OCR-12, OCR-20 and TD-740 hostile shapes get the same verdict with the mark).
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
