@@ -93,5 +93,10 @@
     "digest": "31490bfed91af17cdd586168f7636f5026c97e87f37c36248d3610ba62e77df7",
     "note": "TD-841 (1) (2026-12-02; built as 2.10.0 then 2.10.1, never shipped, renumbered 2.10.2 on 2026-12-03: 2.10.0 is live and 2.10.1 is TD-REBUILD-HIDDEN, so a new version; lane ua:PISMP still off): the closed IPG campus list. The PISMP campus locks only when the TEMPAT PENGAJIAN value equals exactly one IPG campus name (one-spaced, upper-cased) of the list the caller passes in (offer_exact.ipg_campus_names reads the catalogue Institution rows IPG-* at run time; offer_parse_pismp stays pure, no Django); no match, a name two rows share, the leading words of a longer listed campus (a wrap), a hyphen pair and an empty or unread list do not lock the campus (empty:campus, the AI reads the letter). offer_parse.diagnose and offer_exact.exact_read take the list (ipg_campuses); every other lane byte-identical. Refuses more only.",
     "also_ok": []
+  },
+  "2.9.2": {
+    "digest": "889b7306e12d82313aef6dd8714ef34ae5864e00e904e3cc0d9a63004bfc3912",
+    "note": "TD-827 review r1 fix (2026-12-01; 2.9.1 never shipped). without_bom judges pdfium's frame (the mark cut) with pdfium's own byte classes: 0x80 and 0xff are white space too, and an object header may have them between its numbers. Before, a hidden table behind 0x80/0xff in pdfium's frame was missed, the header-moved frame was chosen, and the gate kept text a pdfium viewer of the stored file showed blank. A file with '/Linearized' in its first 1024 bytes always keeps pdfium's frame. Both changes only choose pdfium's frame more often, which is the frame a viewer of the stored file reads; vision/ocr._is_pdf now calls pdf_head (same answer).",
+    "also_ok": []
   }
 }

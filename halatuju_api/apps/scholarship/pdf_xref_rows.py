@@ -242,6 +242,9 @@ def pdfium_start(data: bytes):
 #: TD-827 (2026-12-01): the ONE prefix tolerated before the header: a UTF-8 byte-order mark directly before '%PDF-'.
 BOM = b'\xef\xbb\xbf'
 _HEADER_LINE = re.compile(rb'%PDF-[^\r\n]{0,64}')
+_P_LEAD = re.compile(rb'(?:[\x00\t\n\x0c\r \x80\xff]|%[^\r\n]*)*')        # pdfium's ToNextWord
+_P_OBJ_HEAD = re.compile(rb'[0-9+\-.]+[\x00\t\n\x0c\r \x80\xff]+[0-9+\-.]+[\x00\t\n\x0c\r \x80\xff]+obj')
+_LINEARIZED = re.compile(rb'/Linearized')
 
 
 def without_bom(data):
@@ -258,8 +261,8 @@ def without_bom(data):
         return data
     data = bytes(data)
     cut = data[3:]
-    if _starts_on_section(cut):
-        return cut
+    if _starts_on_section(cut, pdfium=True) or _LINEARIZED.search(cut, 0, _HEADER_LIMIT):
+        return cut                                # review r1: a linearized file keeps pdfium's frame
     end = _HEADER_LINE.match(data, 3).end()
     moved = data[3:end] + b'   ' + data[end:]
     return moved if _starts_on_section(moved) else cut
@@ -270,11 +273,16 @@ def pdf_head(data) -> bool:
     return isinstance(data, (bytes, bytearray)) and (data[:5] == b'%PDF-' or data[:8] == BOM + b'%PDF-')
 
 
-def _starts_on_section(data: bytes) -> bool:
-    """The startxref number (header at byte 0) lands on 'xref' or an object header, past white space and comments."""
+def _starts_on_section(data: bytes, pdfium: bool = False) -> bool:
+    """The startxref number (header at byte 0) lands on 'xref' or an object header, past white space and comments.
+    ``pdfium``: judge with pdfium's own byte classes (0x80 and 0xff are white space too), as pdf_object_identity
+    learnt in round 3 - TD-827 review r1: pdfium's frame must not be called 'no section' by the narrower rules."""
     value = _startxref_value(data)
     if value is None:
         return False
+    if pdfium:
+        q = _P_LEAD.match(data, value).end()
+        return data.startswith(b'xref', q) or bool(_P_OBJ_HEAD.match(data, q))
     q = _LEAD.match(data, value).end()
     return data.startswith(b'xref', q) or bool(_STREAM_HEAD.match(data, q))
 

@@ -41,10 +41,10 @@ def counted(pdf, prefix):
     return prefix + body[:at] + b'%d' % (int(body[at:end]) + len(prefix)) + body[end:]
 
 
-def build(kind, prefix=b''):
+def build(kind, prefix=b'', second=b'%\xe2\xe3\xcf\xd3\n'):
     """A one-page SPM-text PDF (kind: table / xstm / objstm) whose writer wrote ``prefix`` first and counted it."""
     d = gen.GenDoc()
-    d.out = bytearray(prefix + b'%PDF-1.5\n%\xe2\xe3\xcf\xd3\n')
+    d.out = bytearray(prefix + b'%PDF-1.5\n' + second)
     d.obj(5, 0, gen.gen_stream(TEXT))
     if kind == 'objstm':
         head, body = b'', b''
@@ -132,6 +132,44 @@ class WithoutBom(SimpleTestCase):
                 self.assertFalse(pdf_head(prefix + b'%PDF-1.4'))
                 self.assertFalse(ocr._is_pdf('', prefix + b'%PDF-1.4'))
         self.assertFalse(pdf_head(None))
+
+
+def frame_attack(white):
+    """Review r1 attack: a mark the writer counted (pypdf's frame). Its startxref V lands on a COMMENT line in
+    pypdf's frame; in pdfium's frame (V+3) it lands on ``white`` and then a one-line table that marks the text
+    object free. Same /Root, no second header."""
+    out, pos = bytearray(BOM + b'%PDF-1.4\n'), {}
+    for n, body in {**OBJS, 5: gen.gen_stream(TEXT)}.items():
+        pos[n] = len(out)
+        out += b'%d 0 obj\n' % n + body + b'\nendobj\n'
+    v = len(out)
+    out += b'%  ' + white + b'xref 0 6 0000000000 65535 f  '
+    out += b''.join(b'%010d 00000 n  ' % (pos[n] - 3) for n in range(1, 5)) + b'0000000000 00001 f  '
+    out += b'trailer << /Size 6 /Root 1 0 R >>\nxref\n0 6\n0000000000 65535 f \n'
+    out += b''.join(b'%010d 00000 n \n' % pos[n] for n in range(1, 6))
+    return bytes(out + b'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % v)
+
+
+class TheFrameChoiceUsesPdfiumsOwnWhiteSpace(SimpleTestCase):
+    """Review r1, must-fix 1: pdfium also skips 0x80 and 0xff. Its frame must not be judged 'no section' by the
+    narrower rules, or the gate keeps text that a pdfium viewer of the stored file shows blank."""
+
+    def test_regression_r1_a_hidden_table_behind_pdfium_white_space(self):
+        for white in (b'\x80', b'\xff'):
+            with self.subTest(white=white):
+                pdf = frame_attack(white)
+                self.assertEqual(without_bom(pdf), pdf[3:])            # pdfium's frame is kept
+                self.assertFalse(_keeps_text(pdf))
+
+    def test_the_control_with_a_plain_space_keeps_pdfiums_frame_too(self):
+        pdf = frame_attack(b' ')
+        self.assertEqual(without_bom(pdf), pdf[3:])
+
+    def test_a_linearized_file_keeps_pdfiums_frame(self):
+        """Should-fix: a viewer's progressive loader may use the first-page table in pdfium's frame."""
+        pdf = build('table', BOM, second=b'%/Linearized\n')
+        self.assertEqual(without_bom(pdf), pdf[3:])
+        self.assertNotEqual(without_bom(build('table', BOM)), build('table', BOM)[3:])   # control: moved
 
 
 class EveryOtherPrefixKeepsTodaysVerdict(SimpleTestCase):
