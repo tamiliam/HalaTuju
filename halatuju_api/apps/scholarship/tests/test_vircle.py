@@ -558,13 +558,13 @@ class TestBackfillMonthlyColumn(_Base):
         with self.assertRaises(CommandError) as caught:
             self._run('-5.00')
         self.assertEqual(str(caught.exception),
-                         "Row 7: Unrecognised Monthly amount: '-5.00'")
+                         "Row 7: Unrecognised Monthly amount (column Monthly)")
 
     def test_a_non_finite_monthly_amount_stops_the_file_too(self):
         with self.assertRaises(CommandError) as caught:
             self._run('NaN')
         self.assertEqual(str(caught.exception),
-                         "Row 7: Unrecognised Monthly amount: 'NaN'")
+                         "Row 7: Unrecognised Monthly amount (column Monthly)")
 
     def test_an_ordinary_amount_and_a_blank_cell_are_both_still_accepted(self):
         for monthly in ('200.00', '200', ''):

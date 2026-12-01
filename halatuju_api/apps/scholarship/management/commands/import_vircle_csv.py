@@ -43,7 +43,7 @@ def _parse_batch_date(raw):
             return datetime.strptime(raw, fmt).date()
         except ValueError:
             continue
-    raise CommandError(f'Unrecognised Batch date: {raw!r}')
+    raise CommandError('Unrecognised Batch date (column Batch)')
 
 
 def _monthly_amount(raw):
@@ -62,7 +62,7 @@ def _monthly_amount(raw):
     try:
         return money.parse_money(raw, blank_as='0', quantize=True, allow_negative=False)
     except money.MoneyError:
-        raise CommandError(f'Unrecognised Monthly amount: {raw!r}')
+        raise CommandError('Unrecognised Monthly amount (column Monthly)')
 
 
 class Command(BaseCommand):
@@ -80,7 +80,7 @@ class Command(BaseCommand):
             with open(path, encoding='utf-8-sig', newline='') as fh:
                 rows = [r for r in csv.DictReader(fh) if any((v or '').strip() for v in r.values())]
         except OSError as e:
-            raise CommandError(f'Cannot read {path}: {e}')
+            raise CommandError(f'Cannot read the CSV file: {type(e).__name__}')
 
         # Build the NRIC → application map once (only applications that have a profile+NRIC).
         by_nric = {}
@@ -99,15 +99,17 @@ class Command(BaseCommand):
                 continue
             # TD-261: say WHICH row. A whole-file refusal that names only the offending value
             # leaves the owner grepping a PII spreadsheet for it.
+            # The messages never carry the cell itself: shifted columns can put a name there.
             try:
                 monthly = _monthly_amount(r.get('Monthly'))
+                batch = _parse_batch_date(r.get('Batch'))
             except CommandError as exc:
                 raise CommandError(f'Row {r.get("No") or "?"}: {exc}')
             parsed.append({
                 'app': app,
                 'vircle_id': digits_only(r.get('Vircle ID')),
                 'monthly': monthly,
-                'batch': _parse_batch_date(r.get('Batch')),
+                'batch': batch,
             })
 
         # ── reconciliation summary ────────────────────────────────────────────

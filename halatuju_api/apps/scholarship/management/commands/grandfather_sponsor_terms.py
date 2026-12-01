@@ -80,7 +80,7 @@ class Command(BaseCommand):
         unmatched = excluded - {(s.email or '').strip().lower() for s in pilot}
         if unmatched:
             self.stdout.write(self.style.ERROR(
-                '  --except matched no sponsor: ' + ', '.join(sorted(unmatched))))
+                f'  {len(unmatched)} --except address(es) matched no sponsor (likely a typo)'))
 
         if not opts['apply']:
             self.stdout.write(self.style.WARNING(

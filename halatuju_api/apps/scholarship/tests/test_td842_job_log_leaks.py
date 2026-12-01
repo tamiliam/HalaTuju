@@ -8,6 +8,7 @@ from io import StringIO
 from unittest import mock
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -107,6 +108,17 @@ class TestGrandfatherSponsorTerms(_Leak, TestCase):
         self.assertNotIn(NAME, text)
         self.assertNotIn(EMAIL, text)
         self.assertNotIn(PHONE, text)
+        for secret in ('ZZ', 'example.test'):
+            self.assertNotIn(secret, text)
+
+    def test_unmatched_except_address_prints_a_count_not_the_address(self):
+        sponsor_terms.create_version(version='zz-v2', by_email='ops@example.test')
+        text = run('grandfather_sponsor_terms', '--terms-version', 'zz-v2',
+                   '--except', 'zz.typo@example.test')
+        self.assertIn('1 --except address(es) matched no sponsor', text)
+        self.assertNotIn('zz.typo', text)
+        self.assertNotIn('example.test', text)
+        self.assertNotIn('ZZ', text)
 
 
 class TestVircleImportUnmatched(_Leak, TestCase):
@@ -123,3 +135,43 @@ class TestVircleImportUnmatched(_Leak, TestCase):
         self.assertIn('UNMATCHED row 7', text)
         self.assertNotIn(IC, text)
         self.assertNotIn(IC_DIGITS, text)
+
+
+class TestVircleImportErrors(_Leak, TestCase):
+    HEADER = 'No,Student NRIC,Vircle ID,Monthly,Batch\n'
+
+    def _csv(self, monthly, batch):
+        s = make_student(name=NAME, nric=IC)
+        make_application('shortlisted', cohort=make_cohort(code='td842v', name='B40', year=2026),
+                         student=s)
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False,
+                                         encoding='utf-8', newline='') as fh:
+            fh.write(self.HEADER)
+            fh.write(f'7,{IC},8000400175001,{monthly},{batch}\n')
+            return fh.name
+
+    def _error(self, monthly, batch):
+        path = self._csv(monthly, batch)
+        try:
+            with self.assertRaises(CommandError) as caught:
+                run('import_vircle_csv', path, '--dry-run')
+        finally:
+            os.unlink(path)
+        return str(caught.exception)
+
+    def test_missing_file_error_names_the_class_not_the_path(self):
+        with self.assertRaises(CommandError) as caught:
+            run('import_vircle_csv', 'ZZ_Fake_Name.csv')
+        msg = str(caught.exception)
+        self.assertIn('FileNotFoundError', msg)
+        self.assertNotIn('ZZ_Fake_Name', msg)
+
+    def test_bad_amount_names_row_and_column_not_the_cell(self):
+        msg = self._error('ZZ Fake Name', '01/08/2026')
+        self.assertEqual(msg, 'Row 7: Unrecognised Monthly amount (column Monthly)')
+        self.assertNotIn('ZZ', msg)
+
+    def test_bad_batch_date_names_row_and_column_not_the_cell(self):
+        msg = self._error('200.00', 'ZZ Fake Name')
+        self.assertEqual(msg, 'Row 7: Unrecognised Batch date (column Batch)')
+        self.assertNotIn('ZZ', msg)
