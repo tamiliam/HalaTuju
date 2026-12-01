@@ -1,243 +1,207 @@
-"""Check 2 pick 4a: a brother or sister on 'other' whose typed text says they study is not chased
-for a salary slip, decided per sibling. Plain made-up words only; no personal data."""
-import itertools
-from types import SimpleNamespace
-
+"""Check 2 pick 4a: the study-word reader, studying.says_studying, is an ALLOW list (review round 1).
+It reads True only for a study sign with every word known and no veto; one unknown word keeps the
+ask. Plain made-up words only; no personal data. The roster tests are in
+test_sibling_studying_roster.py."""
 from django.test import SimpleTestCase
 
-from apps.scholarship.check2_queries import sync_check2_queries
-from apps.scholarship.income_engine import household_size_accounted, household_status_gaps
 from apps.scholarship.income_engine import studying
-from apps.scholarship.income_engine.gaps import check2_member_occupation, member_income_status
-from apps.scholarship.income_engine.informal import (
-    informal_income_context, informal_income_members, member_is_informal,
+from apps.scholarship.income_engine.studying import _tidy_typed_text, says_studying
+
+TRUE_TEXTS = (
+    'student', 'Student', 'STUDENT ', 'pelajar', 'masih belajar', 'study', 'studying',
+    'still studying', 'studying at college', 'UiTM student', 'pelajar UPM', 'form 5',
+    'tingkatan 6', 'sekolah menengah', 'SMK', 'kolej komuniti', 'university', 'full time student',
+    'student (no income)', 'student, no income', 'student not working', 'pelajar tidak bekerja',
+    'pelajar - tiada pendapatan',
+    'மாணவர்', 'மாணவி', 'படிக்கிறான்', 'கல்லூரி மாணவி', 'பள்ளியில் படிக்கிறாள்',
+    'படித்துக்கொண்டிருக்கிறார்', 'படித்து வருகிறார்', 'பல்கலைக்கழக மாணவன்', 'இன்னும் படிக்கிறான்',
+    # earlier rows kept
+    '  UNIVERSITY   student ', 'pelajar  universiti', 'masih bersekolah', 'Form 4 student',
+    'ＳＴＵＤＥＮＴ', 'form5', 'std 6', 'darjah 4', 'standard 3', 'பல்கலைக்கழகத்தில் பயில்கிறார்',
+    'கல்லூரியில் படிக்கிறார்', 'படிக்கின்றான்', 'பள்ளியில்', 'படித்துக் கொண்டிருக்கிறார்',
+    'stu​dent',
 )
-from apps.scholarship.income_engine.studying import says_studying
-from apps.scholarship.tests.test_check2_queries import _Base
-from apps.scholarship.tests.test_income_engine import _app
+
+#: The review round 1 blocker list: each read True under the old block list.
+BLOCKER_TEXTS = (
+    'part time student', 'part-time student', 'pelajar sambilan', 'student, grab rider',
+    'student + grab', 'student, waiter', 'pelajar, pelayan restoran', 'foodpanda rider student',
+    'student shopee seller', 'studying + selling online', 'bas sekolah', 'school bus',
+    'van sekolah', 'jaga sekolah', 'school janitor', 'school gardener', 'penyapu sekolah',
+    'warden kolej', 'jual makanan sekolah', 'meniaga depan sekolah', 'mengajar di sekolah',
+    'teaching at school', 'school principal', 'university researcher', 'hospital universiti',
+    'police college', 'x sekolah', 'x belajar', 'tdk sekolah', 'tk sekolah',
+    'waiting for university', 'menunggu tawaran universiti',
+    'பள்ளி வாகன ஓட்டுநர்', 'பள்ளி பேருந்து ஓட்டுனர்', 'பள்ளி காவலர்', 'கல்லூரி டிரைவர்',
+    'பள்ளியில் சுத்தம் செய்பவர்', 'மாணவர், கூலி', 'கடை உதவியாளர் மாணவர்',
+    'படிக்கிறான் வியாபாரம் செய்கிறான்', 'பள்ளிவாசல்',
+)
+
+FALSE_TEXTS = (
+    '', '   ', None, 5, ['student'], {'a': 1}, 'studio', 'unicorn', 'diploma', 'spm',
+    'school teacher', 'lecturer at university', 'kerani kolej', 'guru sekolah',
+    'college canteen worker', 'finished college', 'tamat belajar', 'bekas pelajar', 'graduated',
+    'part-time student, works at a shop', 'not studying', 'tidak belajar',
+    'belum bekerja, masih menunggu', 'படிக்கவில்லை', 'படித்தவர்', 'படித்துவிட்டார்',
+    'படிப்பு முடிந்தது', 'பள்ளி ஆசிரியர்', 'student nurse', 'form 9', 'form',
+    # earlier rows kept
+    'studio assistant', 'students union clerk', 'factory', 'other', 'university security guard',
+    'university graduate', 'ex-student', 'sudah habis sekolah', 'கல்லூரியில் படித்தவர்',
+    'belajar sambil bekerja', 'student and part-time driver', 'கல்லூரி மாணவர், வேலை செய்கிறார்',
+    'helping at home', 'UiTM', 'form 0', 'form 7', 'tahun 2',
+)
+
+#: A negation stays a veto: only the exact harmless phrases are taken out.
+NEGATION_TEXTS = ('not studying', 'no longer a student', 'tidak belajar',
+                  'not working, finished school', 'student no income, works at night',
+                  'student no', 'student, not', 'pelajar kerja', 'pelajar tidak')
+
+PHRASES = ('no income', 'without income', 'not working', 'not employed', 'tiada pendapatan',
+           'tidak bekerja', 'tak bekerja', 'tak kerja', 'tidak kerja', 'belum bekerja',
+           'belum kerja', 'full time', 'sepenuh masa')
 
 
-def _sib(role, occ, text=None):
-    entry = {'role': role, 'occupation': occ}
-    if text is not None:
-        entry['occupation_other'] = text
-    return entry
+class TestRequiredRows(SimpleTestCase):
+    def test_true_rows(self):
+        for text in TRUE_TEXTS:
+            with self.subTest(text=text):
+                self.assertTrue(says_studying(text))
+
+    def test_blocker_rows_read_false(self):
+        for text in BLOCKER_TEXTS:
+            with self.subTest(text=text):
+                self.assertFalse(says_studying(text))
+
+    def test_false_rows(self):
+        for text in FALSE_TEXTS:
+            with self.subTest(text=text):
+                self.assertFalse(says_studying(text))
+
+    def test_negations_still_veto_beside_the_phrases(self):
+        for text in NEGATION_TEXTS:
+            with self.subTest(text=text):
+                self.assertFalse(says_studying(text))
+
+    def test_each_harmless_phrase_alone_is_false(self):
+        # Lead's call: a phrase only counts beside a study sign; alone it never drops the ask.
+        self.assertEqual(len(PHRASES), len(studying._HARMLESS_PHRASES))
+        for text in PHRASES:
+            with self.subTest(text=text):
+                self.assertFalse(says_studying(text))
+                self.assertFalse(says_studying(text.upper() + '.'))
+
+    def test_each_harmless_phrase_beside_a_study_word_is_true(self):
+        for text in PHRASES:
+            with self.subTest(text=text):
+                self.assertTrue(says_studying(f'student {text}'))
+                self.assertTrue(says_studying(f'{text}, pelajar'))
+
+    def test_one_unknown_word_turns_every_true_row_false(self):
+        for text in TRUE_TEXTS:
+            with self.subTest(text=text):
+                self.assertFalse(says_studying(f'{text} xyzzy'))
+                self.assertFalse(says_studying(f'xyzzy {text}'))
+
+    def test_one_unknown_tamil_word_turns_a_tamil_row_false(self):
+        for text in ('மாணவர்', 'இன்னும் படிக்கிறான்'):
+            with self.subTest(text=text):
+                self.assertFalse(says_studying(f'{text} வீட்டில்'))       # 'at home'
 
 
-def _roster(others, *, father='retired', mother='homemaker', size=4, school=0, tertiary=0):
-    app = _app([], household_size=size)
-    app.income_route = 'salary'
-    app.father_occupation = father
-    app.mother_occupation = mother
-    app.other_family_members = others
-    app.siblings_in_school = school
-    app.siblings_in_tertiary = tertiary
-    return app
-
-
-def _old_gaps(app):
-    """ORACLE: a copy of household_status_gaps as it stood before pick 4a (request #864 included).
-    It never reads the typed text."""
-    from apps.scholarship.family import NON_EARNING, _roster_occupations
-    gaps = []
-    for member in ('father', 'mother'):
-        st = member_income_status(app, member)
-        if st == 'need_proof':
-            gaps.append({'member': member, 'need': 'proof'})
-        elif st == 'need_status':
-            gaps.append({'member': member, 'need': 'status'})
-    seen = set()
-    for m in (app.other_family_members or []):
-        rel = m.get('role', '')
-        if rel in ('guardian', 'brother', 'sister') and rel not in seen:
-            seen.add(rel)
-            occs = _roster_occupations(app, rel) or []
-            skip = (rel in ('brother', 'sister') and 'other' in occs
-                    and all(o == 'other' or o in NON_EARNING for o in occs)
-                    and ((app.siblings_in_school or 0) > 0 or (app.siblings_in_tertiary or 0) > 0))
-            if not skip and member_income_status(app, rel) == 'need_proof':
-                gaps.append({'member': rel, 'need': 'proof'})
-    return gaps
-
-
-def _proof_roles(gaps):
-    return {g['member'] for g in gaps if g['need'] == 'proof'}
-
-
-class TestEachStudyWord(SimpleTestCase):
-    def test_every_english_word(self):
-        for word in studying._EN_WORDS:
+class TestTheLists(SimpleTestCase):
+    def test_every_study_and_place_word_alone_is_true(self):
+        for word in sorted(studying._STUDY_WORDS | studying._PLACE_WORDS):
             with self.subTest(word=word):
                 self.assertTrue(says_studying(word))
 
-    def test_every_malay_word(self):
-        for word in studying._MS_WORDS:
+    def test_a_known_word_that_is_no_study_sign_is_false_alone(self):
+        no_sign = (studying._LEVEL_WORDS | studying._QUALIFICATION_WORDS
+                   | studying._FILLER_WORDS | studying._INSTITUTION_WORDS)
+        for word in sorted(no_sign):
             with self.subTest(word=word):
-                self.assertTrue(says_studying(word))
+                self.assertFalse(says_studying(word))
+                self.assertTrue(says_studying(f'{word} student'))
 
-    def test_every_tamil_stem(self):
-        for stem in studying._TA_STEMS:
-            with self.subTest(stem=stem):
-                self.assertTrue(says_studying(stem))
+    def test_a_level_needs_a_number_from_1_to_6(self):
+        for level in sorted(studying._LEVEL_SIGN_WORDS):
+            for n in range(0, 10):
+                with self.subTest(level=level, n=n):
+                    self.assertEqual(says_studying(f'{level} {n}'), 1 <= n <= 6)
+                    self.assertEqual(says_studying(f'{level}{n}'), 1 <= n <= 6)
+
+    def test_no_word_sits_in_an_allow_list_and_the_veto_list(self):
+        self.assertFalse(studying._KNOWN_WORDS & studying._VETO_WORDS)
+        for stem in studying._TA_STUDY_STEMS + studying._TA_FILLER_STEMS:
+            for veto in studying._TA_VETO_STEMS:
+                with self.subTest(stem=stem, veto=veto):
+                    self.assertNotIn(veto, stem)
 
     def test_every_veto_word_beats_a_study_word(self):
-        for word in studying._WORK_WORDS + studying._PAST_WORDS:
+        for word in sorted(studying._VETO_WORDS):
             with self.subTest(word=word):
                 self.assertFalse(says_studying(f'student {word}'))
+                self.assertFalse(says_studying(f'{word} sekolah'))
 
     def test_every_tamil_veto_stem_beats_a_study_stem(self):
         for stem in studying._TA_VETO_STEMS:
             with self.subTest(stem=stem):
                 self.assertFalse(says_studying(f'மாணவன் {stem}'))
+                self.assertFalse(says_studying(f'மாணவன்{stem}'))
+
+    def test_every_tamil_study_stem_reads_true_and_filler_alone_false(self):
+        for stem in studying._TA_STUDY_STEMS:
+            with self.subTest(stem=stem):
+                self.assertTrue(says_studying(stem))
+        for stem in studying._TA_FILLER_STEMS:
+            with self.subTest(filler=stem):
+                self.assertFalse(says_studying(stem))
+                self.assertTrue(says_studying(f'{stem} மாணவர்'))
 
 
-class TestSaysStudying(SimpleTestCase):
-    def test_plain_answers(self):
-        cases = {
-            'Student': True, '  UNIVERSITY   student ': True, 'pelajar  universiti': True,
-            'Studying at college': True, 'masih bersekolah': True, 'Form 4 student': True,
-            'ＳＴＵＤＥＮＴ': True,                        # full-width letters, NFKC folds them
-            'studio assistant': False, 'studio': False, 'students union clerk': False,
-            '': False, '   ': False, None: False, 42: False, 'factory': False, 'other': False,
-        }
-        for text, want in cases.items():
-            with self.subTest(text=text):
-                self.assertEqual(says_studying(text), want)
+class TestTamilAtCodePointLevel(SimpleTestCase):
+    """Each Tamil stem really matches the words in the module comments, code point by code
+    point (Tamil spelling varies)."""
 
-    def test_job_beside_a_place_is_not_studying(self):
-        for text in ('school teacher', 'lecturer at university', 'kerani kolej', 'guru sekolah',
-                     'college canteen worker', 'university security guard', 'பள்ளி ஆசிரியர்'):
-            with self.subTest(text=text):
-                self.assertFalse(says_studying(text))
+    def test_study_stems(self):
+        pairs = (('மாணவ', ('மாணவன்', 'மாணவி', 'மாணவர்')),
+                 ('படிக்கி', ('படிக்கிறான்', 'படிக்கின்றார்')),
+                 ('பயில', ('பயில்கிறார்', 'பயிலும்', 'பயிலுகிறார்')),
+                 ('படித்துக்கொண்டிரு', ('படித்துக்கொண்டிருக்கிறார்',)),
+                 ('பல்கலை', ('பல்கலைக்கழகம்',)))
+        for stem, words in pairs:
+            for word in words:
+                with self.subTest(stem=stem, word=word):
+                    self.assertIn(stem, word)
+                    self.assertTrue(says_studying(word))
 
-    def test_negation_or_past_is_not_studying(self):
-        for text in ('not studying', 'finished college', 'tamat belajar', 'bekas pelajar',
-                     'graduated', 'university graduate', 'ex-student', 'sudah habis sekolah',
-                     'tidak belajar', 'படிப்பு முடிந்தது', 'கல்லூரியில் படித்தவர்'):
-            with self.subTest(text=text):
-                self.assertFalse(says_studying(text))
+    def test_filler_stems(self):
+        for stem, word in (('இப்ப', 'இப்போது'), ('இப்ப', 'இப்பொழுது'), ('தற்போ', 'தற்போது')):
+            with self.subTest(word=word):
+                self.assertTrue(word.startswith(stem))
+                self.assertTrue(says_studying(f'{word} மாணவர்'))
 
-    def test_works_and_studies_is_not_studying(self):
-        for text in ('part-time student, works at a shop', 'belajar sambil bekerja',
-                     'student and part-time driver', 'கல்லூரி மாணவர், வேலை செய்கிறார்'):
-            with self.subTest(text=text):
-                self.assertFalse(says_studying(text))
+    def test_the_negative_suffix_is_written_with_the_vowel_sign(self):
+        self.assertIn('ல்லை', 'படிக்கவில்லை')
+        self.assertNotIn('இல்லை', 'படிக்கவில்லை')        # why the old stem never matched
+        self.assertFalse(says_studying('கல்லூரியில் படிக்கவில்லை'))
 
-    def test_tamil_stems_inside_inflected_words(self):
-        for text in ('மாணவன்', 'மாணவி', 'மாணவர்', 'கல்லூரியில் படிக்கிறார்', 'படிக்கின்றான்',
-                     'பல்கலைக்கழகத்தில் பயில்கிறார்', 'பள்ளியில்'):
-            with self.subTest(text=text):
-                self.assertTrue(says_studying(text))
+    def test_veto_stems(self):
+        for stem, word in (('ஓட்டு', 'ஓட்டுநர்'), ('ஓட்டு', 'ஓட்டுனர்'), ('படித்தவ', 'படித்தவர்'),
+                           ('விட்ட', 'படித்துவிட்டார்'), ('பள்ளிவாச', 'பள்ளிவாசல்'),
+                           ('காவல', 'காவலர்'), ('சுத்த', 'சுத்தம்')):
+            with self.subTest(word=word):
+                self.assertIn(stem, word)
+                self.assertFalse(says_studying(f'மாணவர் {word}'))
 
+    def test_continuous_is_not_a_past_form(self):
+        for past in ('படித்தவ', 'படித்தார்', 'படித்தான்', 'படித்தாள்'):
+            with self.subTest(past=past):
+                self.assertNotIn(past, 'படித்துக்கொண்டிருக்கிறார்')
 
-class TestSiblingChase(SimpleTestCase):
-    def test_two_siblings_studying_one_first_or_second_working_one_still_asked(self):
-        student, worker = _sib('brother', 'other', 'student'), _sib('brother', 'factory')
-        for others in ([student, worker], [worker, student]):
-            with self.subTest(order=[m['occupation'] for m in others]):
-                app = _roster(others)
-                self.assertIn('brother', _proof_roles(household_status_gaps(app)))
-                self.assertEqual(check2_member_occupation(app, 'brother'), 'factory')
-                self.assertFalse(member_is_informal(app, 'brother'))
+    def test_tidy_keeps_a_tamil_word_whole(self):
+        for word in ('மாணவர்', 'படிக்கிறாள்', 'பல்கலைக்கழக'):
+            with self.subTest(word=word):
+                self.assertEqual(_tidy_typed_text(f' {word}, '), word)
 
-    def test_studying_first_informal_second_gets_the_informal_kind(self):
-        student, fisher = _sib('sister', 'other', 'pelajar'), _sib('sister', 'fisherman')
-        for others in ([student, fisher], [fisher, student]):
-            with self.subTest(order=[m['occupation'] for m in others]):
-                app = _roster(others)
-                self.assertTrue(member_is_informal(app, 'sister'))
-                self.assertEqual(informal_income_members(app), ['sister'])
-                self.assertEqual(informal_income_context(app)['jobs'], 'Fisherman')
-
-    def test_three_siblings(self):
-        app = _roster([_sib('brother', 'other', 'student'), _sib('brother', 'other', 'kolej'),
-                       _sib('brother', 'factory')])
-        self.assertIn('brother', _proof_roles(household_status_gaps(app)))
-        app = _roster([_sib('brother', 'other', 'student'), _sib('brother', 'other', 'மாணவன்'),
-                       _sib('brother', 'unemployed')])
-        self.assertNotIn('brother', _proof_roles(household_status_gaps(app)))
-
-    def test_all_siblings_studying_no_ask_and_the_tick_reads_right(self):
-        others = [_sib('brother', 'other', 'student'), _sib('sister', 'other', 'universiti')]
-        app = _roster(others, size=5)       # student + 2 parents + 2 siblings listed
-        self.assertTrue(_old_gaps(app))     # before pick 4a both were chased
-        self.assertEqual(household_status_gaps(app), [])
-        self.assertTrue(household_size_accounted(app)['accounted'])
-        self.assertEqual(check2_member_occupation(app, 'brother'), '')
-        self.assertFalse(member_is_informal(app, 'brother'))
-
-    def test_other_with_empty_text_keeps_864_unchanged(self):
-        for text in (None, '', '  ', 'helping at home'):
-            for school, want_ask in ((0, True), (1, False)):
-                with self.subTest(text=text, school=school):
-                    app = _roster([_sib('sister', 'other', text)], school=school)
-                    gaps = household_status_gaps(app)
-                    self.assertEqual('sister' in _proof_roles(gaps), want_ask)
-                    self.assertEqual(gaps, _old_gaps(app))
-
-    def test_guardian_with_student_text_is_still_asked(self):
-        app = _roster([_sib('guardian', 'other', 'student')])
-        self.assertIn('guardian', _proof_roles(household_status_gaps(app)))
-
-    def test_parent_is_unchanged(self):
-        app = _roster([], father='other')
-        app.father_occupation_other = 'student'
-        self.assertIn('father', _proof_roles(household_status_gaps(app)))
-        self.assertEqual(household_status_gaps(app), _old_gaps(app))
-
-    def test_a_real_job_code_is_never_read_as_studying(self):
-        app = _roster([_sib('brother', 'factory', 'student')])
-        self.assertIn('brother', _proof_roles(household_status_gaps(app)))
-
-    def test_only_removes_an_ask_never_adds_one(self):
-        pool = [('other', 'student'), ('other', ''), ('other', 'school teacher'), ('factory', None),
-                ('fisherman', None), ('unemployed', None), ('', None)]
-        checked = removed = 0
-        for n in (1, 2, 3):
-            for combo in itertools.product(pool, repeat=n):
-                for rel, school in (('brother', 0), ('brother', 1), ('guardian', 0)):
-                    others = [_sib(rel, occ, text) for occ, text in combo]
-                    app = _roster(others, school=school)
-                    old, new = _old_gaps(app), household_status_gaps(app)
-                    self.assertLessEqual(_proof_roles(new), _proof_roles(old), (combo, rel, school))
-                    if not any(occ == 'other' and text == 'student' for occ, text in combo) \
-                            or rel == 'guardian':
-                        self.assertEqual(new, old, (combo, rel, school))
-                    checked += 1
-                    removed += new != old
-        self.assertEqual(checked, 3 * (7 + 49 + 343))
-        self.assertGreater(removed, 0)      # the table really exercises a removal
-        # Today's first-entry limit is untouched: an unemployed first sibling still hides the next.
-        self.assertEqual(household_status_gaps(_roster([_sib('brother', 'unemployed'),
-                                                        _sib('brother', 'factory')])), [])
-
-
-class TestCheck2AsksForSiblings(_Base):
-    """End to end through the Check 2 sync (the base father is satisfied; no siblings counted)."""
-
-    def _sync(self, others):
-        self.app.resolution_items.all().delete()
-        self.app.other_family_members = others
-        self.app.save()
-        sync_check2_queries(self.app)
-        return self._codes()
-
-    def test_studying_sibling_alone_is_not_asked(self):
-        self.assertIn('sister_income_proof_missing', self._sync([_sib('sister', 'other', '')]))
-        self.assertNotIn('sister_income_proof_missing',
-                         self._sync([_sib('sister', 'other', 'college student')]))
-
-    def test_working_sibling_beside_a_studying_one_gets_the_proof_ask_in_either_order(self):
-        student, worker = _sib('brother', 'other', 'student'), _sib('brother', 'factory')
-        for others in ([student, worker], [worker, student]):
-            with self.subTest(order=[m['occupation'] for m in others]):
-                codes = self._sync(others)
-                self.assertIn('brother_income_proof_missing', codes)
-                self.assertNotIn('informal_income_detail', codes)
-
-    def test_informal_sibling_beside_a_studying_one_gets_the_ask_first_clarify(self):
-        codes = self._sync([_sib('brother', 'other', 'pelajar'), _sib('brother', 'fisherman')])
-        self.assertNotIn('brother_income_proof_missing', codes)
-        item = self.app.resolution_items.get(code='informal_income_detail')
-        self.assertEqual((item.params.get('members'), item.params.get('jobs')),
-                         (['brother'], 'Fisherman'))
+    def test_tidy_drops_zero_width_and_punctuation(self):
+        self.assertEqual(_tidy_typed_text('Stu‌dent﻿ (No-Income)!'), 'student no income')

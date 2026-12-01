@@ -1,7 +1,10 @@
 """Per-member and per-parent income status, and the gaps each one raises.
 
 Moved here VERBATIM from `income_engine.py` at code health H16 (2026-09-20).
-Moves only: not a line of this body was reworded. See `__init__.py`.
+That move was moves only: not a line of the body was reworded then. See `__init__.py`.
+Later changes: request #864 added `_studying_sibling_on_other`; Check 2 pick 4a (2026-12-01) split
+`_status_for` out of `member_income_status`, added `check2_entries`, `_entry_code` and
+`check2_member_occupation`, and changed `_studying_sibling_on_other` and `household_status_gaps`.
 """
 from __future__ import annotations
 
@@ -131,28 +134,36 @@ def check2_entries(application, role):
     or treat them as an earner. Decided per sibling, never "first sibling only". Every other entry
     is kept, so a real job code is never treated as studying, and a guardian, or an 'other' entry
     with no helpful text, is read exactly as before. Read only by the Check 2 asks; the verdict,
-    the submit gate and eligibility never call it."""
+    the submit gate and eligibility never call it. Never raises on a junk entry: a non-dict is
+    skipped (as before) and a non-string occupation is never 'other', so the entry is kept."""
     from .studying import says_studying
     out = []
     for m in (getattr(application, 'other_family_members', None) or []):
         if not isinstance(m, dict) or m.get('role') != role:
             continue
-        occ = (m.get('occupation', '') or '').strip()
-        studies = occ == 'other' and says_studying(m.get('occupation_other'))
-        if studies and role in ('brother', 'sister'):
+        if (role in ('brother', 'sister') and _entry_code(m) == 'other'
+                and says_studying(m.get('occupation_other'))):
             continue
         out.append(m)
     return out
 
 
+def _entry_code(entry):
+    """The occupation code of one ``other_family_members`` entry, read as ``_member_occupation``
+    reads it ('' for a missing or empty value). A non-string value reads as '' (blank) instead of
+    raising, so a junk entry can never crash a Check 2 sync (pick 4a, review round 1)."""
+    occ = entry.get('occupation', '') or ''
+    return occ.strip() if isinstance(occ, str) else ''
+
+
 def check2_member_occupation(application, member):
-    """The occupation code the Check 2 chase reads for ``member`` (pick 4a): for a brother or
-    sister, the first entry left by ``check2_entries`` ('' when every one studies); for anyone
-    else, exactly ``_member_occupation``."""
-    if member in ('brother', 'sister'):
-        left = check2_entries(application, member)
-        return (left[0].get('occupation', '') or '').strip() if left else ''
-    return _member_occupation(application, member)
+    """The occupation code the Check 2 chase reads for ``member`` (pick 4a): for a father or
+    mother, exactly ``_member_occupation``; for anyone else, the first entry left by
+    ``check2_entries`` ('' when none is left). For a guardian that is the first entry, as before."""
+    if member in ('father', 'mother'):
+        return _member_occupation(application, member)
+    left = check2_entries(application, member)
+    return _entry_code(left[0]) if left else ''
 
 
 def _studying_sibling_on_other(application, role, occs=None):
@@ -221,7 +232,7 @@ def household_status_gaps(application):
         role = m.get('role', '')
         if role in ('guardian', 'brother', 'sister') and role not in seen:
             seen.add(role)
-            occs = [(e.get('occupation', '') or '').strip() for e in check2_entries(application, role)]
+            occs = [_entry_code(e) for e in check2_entries(application, role)]
             if not occs:                                         # pick 4a: every one studies
                 continue
             if _studying_sibling_on_other(application, role, occs):   # request #864

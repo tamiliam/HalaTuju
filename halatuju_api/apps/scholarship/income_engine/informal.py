@@ -1,12 +1,16 @@
 """Deceased parents, informal work, and the payslip claim a student makes in prose.
 
 Moved here VERBATIM from `income_engine.py` at code health H16 (2026-09-20).
-Moves only: not a line of this body was reworded. See `__init__.py`.
+That move was moves only: not a line of the body was reworded then. See `__init__.py`.
+Later change: Check 2 pick 4a (2026-12-01) changed `member_is_informal` and
+`_member_occupation_label` to read the Check 2 entries (a studying sibling set aside).
 """
 from __future__ import annotations
 
 from .evidence import declared_amount
-from .gaps import _member_income_documented, check2_entries, check2_member_occupation
+from .gaps import (
+    _entry_code, _member_income_documented, check2_entries, check2_member_occupation,
+)
 from .occupation import _member_occupation
 from .relationships import _MEMBER_ORDER
 
@@ -135,8 +139,8 @@ def _member_occupation_label(application, member):
         return occupation_label(_member_occupation(application, member),
                                 getattr(application, 'mother_occupation_other', '') or '')
     for m in check2_entries(application, member):   # pick 4a: a studying sibling is set aside
-        return occupation_label((m.get('occupation', '') or '').strip(),
-                                (m.get('occupation_other', '') or '').strip())
+        text = m.get('occupation_other', '') or ''
+        return occupation_label(_entry_code(m), text if isinstance(text, str) else '')
     return ''
 
 
