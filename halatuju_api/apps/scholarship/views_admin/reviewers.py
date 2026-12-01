@@ -278,6 +278,11 @@ class _ReviewersBase(_AdminBase):
               .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
               .select_related('reviewer_profile', 'mentor')
               .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
+        # ⚠ A PENDING INVITEE IS NOT A REVIEWER YET (2026-12-01). Someone invited who has never signed
+        # in (`first_seen_at` empty) is on Invitations (owner O1); here they read "Active" and could be
+        # paused or tagged to a gift. Only a REVOKED never-signed-in row stays (the closed-account
+        # listing above: it must still show, with Restore, and is not "Active").
+        qs = qs.filter(staff_permissions.signed_in() | Q(is_active=False))
         if not include_revoked:
             qs = qs.filter(is_active=True)
         if org_id is not None:

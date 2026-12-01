@@ -349,7 +349,10 @@ class AdminAssignableAdminsView(_AdminBase):
         # ⚠ LISTED = whoever could hold a case (TD-622: by keys, no longer the five R1 roles), so
         # a holder never vanishes (bug #66; the web also names a holder the list lacks); WHO MAY BE
         # PICKED is the served `assignable` flag (`may_assign_to`; T1: the Reviewers table only).
-        admins = (PartnerAdmin.objects.filter(is_active=True)
+        # ⚠ A NEVER-SIGNED-IN INVITEE IS NOT OFFERED (2026-12-01; `staff_permissions.signed_in`): they live
+        # on Invitations. A case one already holds keeps its "assigned to" label from the case itself
+        # (`assigned_to_name`), so leaving them out of this list never blanks a holder.
+        admins = (staff_permissions.signed_in(PartnerAdmin.objects.filter(is_active=True))
                   .filter(Q(role__in=['super', 'org_admin'])
                           | staff_permissions.team_holding(('review', 'see_all')))
                   .select_related('reviewer_profile').annotate(**courses_public.staff_gift.gift_annotation())

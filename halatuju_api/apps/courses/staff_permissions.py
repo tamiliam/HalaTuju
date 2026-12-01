@@ -239,6 +239,24 @@ def preset_diff(admin):
             [k for k in preset if k not in held] + [k for k in v2_preset if k not in v2_held])
 
 
+def signed_in(staff=None):
+    """THE ONE "has arrived" rule for every list that shows staff as WORKING staff (owner, 2026-12-01).
+
+    A never-signed-in invitee (`first_seen_at` NULL) lives on Invitations/Pending only: never Active,
+    never counted as working staff, never offered in a pick list. ``signed_in()`` is the `Q` (to OR with
+    another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset; it is a LIST /
+    DISPLAY / PICK filter only, never a refusal on a write path. Callers keep their own membership-then-
+    role checks first and ADD this one."""
+    from django.db.models import Q
+    cond = Q(first_seen_at__isnull=False)
+    return cond if staff is None else staff.filter(cond)
+
+
+def has_signed_in(admin) -> bool:
+    """`signed_in`'s rule for ONE row already in hand (a Python list, not a queryset)."""
+    return admin.first_seen_at is not None
+
+
 def org_staff(organisation):
     """The organisation's ACTIVE staff, never a super, in id order — the ONE read `holders` filters.
     A caller asking for several keys of one organisation reads this once and passes it as `staff`."""

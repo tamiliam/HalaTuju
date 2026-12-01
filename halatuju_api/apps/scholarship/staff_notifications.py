@@ -61,7 +61,9 @@ def org_admin_side(application):
     if not application.owning_organisation_id:
         return []
     staff = courses_public.staff_permissions.org_staff(application.owning_organisation_id)
-    return [a for a in staff if surface_gates.may_work_students(a)]
+    # A never-signed-in invitee is not working staff yet (2026-12-01): no alerts to them.
+    sp = courses_public.staff_permissions
+    return [a for a in staff if sp.has_signed_in(a) and surface_gates.may_work_students(a)]
 
 
 def the_other_side(application, *, side, writer):
