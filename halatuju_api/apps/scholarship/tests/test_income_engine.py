@@ -1008,6 +1008,56 @@ class TestHouseholdCompleteness(SimpleTestCase):
         self.assertIn({'member': 'brother', 'need': 'proof'}, gaps)     # other-member → proof only
         self.assertEqual(member_income_status(app, 'brother'), 'need_proof')
 
+    # ── Request #864: a studying sibling on 'other' is not chased for a payslip ──
+    def _member_gaps(self, app, member):
+        return [g for g in household_status_gaps(app) if g['member'] == member]
+
+    def test_864_sister_other_with_tertiary_sibling_no_proof_gap(self):
+        app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'sister', 'occupation': 'other'}])
+        self.assertEqual(self._member_gaps(app, 'sister'), [])
+
+    def test_864_brother_other_with_school_siblings_no_proof_gap(self):
+        app = self._roster(father='gov', mother='homemaker', siblings_school=2,
+                           others=[{'role': 'brother', 'occupation': 'other'}])
+        self.assertEqual(self._member_gaps(app, 'brother'), [])
+
+    def test_864_brother_other_no_studying_sibling_still_asked(self):
+        for count in (0, None):
+            with self.subTest(count=count):
+                app = self._roster(father='gov', mother='homemaker',
+                                   siblings_school=count, siblings_tertiary=count,
+                                   others=[{'role': 'brother', 'occupation': 'other'}])
+                self.assertEqual(self._member_gaps(app, 'brother'),
+                                 [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_brother_other_double_without_counter_columns_still_asked(self):
+        app = self._roster(father='gov', mother='homemaker',
+                           others=[{'role': 'brother', 'occupation': 'other'}])
+        del app.siblings_in_school, app.siblings_in_tertiary
+        self.assertEqual(self._member_gaps(app, 'brother'),
+                         [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_brother_formal_job_with_tertiary_sibling_still_asked(self):
+        app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'brother', 'occupation': 'factory'}])
+        self.assertEqual(self._member_gaps(app, 'brother'),
+                         [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_parent_and_guardian_other_unchanged(self):
+        app = self._roster(father='other', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'guardian', 'occupation': 'other'}])
+        self.assertEqual(member_income_status(app, 'father'), 'need_proof')
+        self.assertEqual(member_income_status(app, 'guardian'), 'need_proof')
+        self.assertIn({'member': 'father', 'need': 'proof'}, household_status_gaps(app))
+        self.assertIn({'member': 'guardian', 'need': 'proof'}, household_status_gaps(app))
+
+    def test_864_member_income_status_itself_unchanged(self):
+        # The rule lives in household_status_gaps only; the shared status read stays as it was.
+        app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'sister', 'occupation': 'other'}])
+        self.assertEqual(member_income_status(app, 'sister'), 'need_proof')
+
     # ── P4: household-size over-count signal ──
     def test_overcount_flags(self):
         app = self._roster(father='gov', mother='homemaker', size=4,

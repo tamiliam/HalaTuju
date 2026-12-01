@@ -117,6 +117,22 @@ def member_income_status(application, member):
     return 'need_status'
 
 
+def _studying_sibling_on_other(application, role):
+    """True when ``role`` is a brother or sister whose roster occupation is 'other' AND the student
+    has said at least one sibling studies (``siblings_in_school`` or ``siblings_in_tertiary`` above
+    0; None reads as 0; a test double without the columns reads as 0).
+
+    Request #864: the profession list has no 'student' code, so a studying sibling lands on 'other'
+    and was chased for a salary slip. We do not chase a student for a payslip. Only the automatic
+    'proof' gap is dropped; the reviewer can still ask by hand. Parents, guardians and siblings with
+    a real job code are untouched, and the typed 'other' text is deliberately not read."""
+    if role not in ('brother', 'sister') or _member_occupation(application, role) != 'other':
+        return False
+    school = getattr(application, 'siblings_in_school', None) or 0
+    tertiary = getattr(application, 'siblings_in_tertiary', None) or 0
+    return school > 0 or tertiary > 0
+
+
 def household_status_gaps(application):
     """P2 — income-completeness gaps across the WHOLE household, not just the parents: father,
     mother, AND each ``other_family_members`` earner (guardian/brother/sister). Generalises
@@ -137,6 +153,8 @@ def household_status_gaps(application):
         role = m.get('role', '')
         if role in ('guardian', 'brother', 'sister') and role not in seen:
             seen.add(role)
+            if _studying_sibling_on_other(application, role):   # request #864
+                continue
             if member_income_status(application, role) == 'need_proof':
                 gaps.append({'member': role, 'need': 'proof'})
     return gaps

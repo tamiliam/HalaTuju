@@ -346,6 +346,27 @@ class TestHouseholdProofQueries(_Base):
         self.assertEqual(item.status, 'open')
         self.assertIsNone(item.resolved_at)
 
+    # Request #864: a studying sibling has no 'student' job code and lands on 'other'.
+    def test_864_studying_sister_on_other_not_asked_for_payslip(self):
+        self.app.other_family_members = [{'role': 'sister', 'occupation': 'other'}]
+        self.app.siblings_in_tertiary = 1
+        self.app.save()
+        sync_check2_queries(self.app)
+        self.assertFalse(self.app.resolution_items.filter(
+            code='sister_income_proof_missing').exists())
+
+    def test_864_open_sister_ask_closes_by_system_once_sibling_studies(self):
+        self.app.other_family_members = [{'role': 'sister', 'occupation': 'other'}]
+        self.app.save()                     # both sibling counters 0 → still asked (unchanged)
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='sister_income_proof_missing')
+        self.assertEqual(item.status, 'open')
+        self.app.siblings_in_tertiary = 1
+        self.app.save()
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+
 
 class TestUtilityClarifyQueries(_Base):
     """#8: the utility holder/address consistency checks also surface as student
