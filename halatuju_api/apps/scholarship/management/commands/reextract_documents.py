@@ -27,13 +27,19 @@ type, and the STPM higher pages, keep TD-407 exactly as before.
 """
 import os
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.management.commands.reread_academic_ocr import _acad_decided
+from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.reextract import add_preflight_argument, reextract_document, reread_preflight
 
 # Bump this for a future re-extraction pass (e.g. after another parser change).
 PASS_MARKER = 'reextract_2026_06'
+#: The pass for a list-of-ids run (``--ids`` / ``REEXTRACT_IDS``): the semester-results re-read (Dec 2026).
+#: It is a NEW key, so a row stamped by an older pass is picked again and one stamped here is not.
+SEMESTER_PASS_MARKER = 'reextract_2026_12_semester'
+#: A slip filed by the in-programme loop: a person reads it by hand and its evidence is locked.
+IN_PROGRAMME = 'in_programme'
 #: The higher-results kinds whose stored authenticity a forced pass replaces (M4b review SF7).
 FRESH_AUTH_KINDS = ('matric', 'diploma')
 
@@ -48,6 +54,87 @@ def drop_higher_authenticity(doc) -> bool:
         return False
     doc.vision_fields = {k: v for k, v in vf.items() if k != 'authenticity'}
     return True
+
+
+def parse_ids(raw):
+    """``--ids`` / ``REEXTRACT_IDS`` text -> a de-duplicated, ordered list of ints ('' -> [])."""
+    try:
+        got = [int(x) for x in str(raw).split(',') if x.strip()]
+    except ValueError:
+        raise CommandError('reextract: --ids takes comma-separated integers.')
+    return list(dict.fromkeys(got))
+
+
+def _decided_now(doc) -> bool:
+    """Whether the document's case holds a recorded decision context in the database NOW (a case can be
+    decided while a job runs, so the write-time check reads fresh, not the row picked earlier)."""
+    ctx = (ScholarshipApplication.objects.filter(pk=doc.application_id)
+           .values_list('ai_verdict_context', flat=True).first())
+    return isinstance(ctx, dict) and bool(ctx)
+
+
+def left_out(doc, include_decided=False) -> str:
+    """The reason this row is not read, or '' when it is eligible. Superseded rows are not the current
+    document; in-programme slips are hand-read and locked; decided cases keep their evidence
+    fingerprint (see ``_acad_decided``)."""
+    if doc.superseded_at is not None:
+        return 'superseded'
+    if doc.request_code == IN_PROGRAMME:
+        return IN_PROGRAMME
+    if not include_decided and _acad_decided(doc):
+        return 'decided_record'
+    return ''
+
+
+def _select(qs, ids, unprocessed, include_decided, stop_at):
+    """``(counts by state, batch, [(id, reason)] left out)``. With ``ids``: exactly those, in order, each
+    one classified. Without: a sweep in id order that stops once ``stop_at`` rows are chosen (None = scan all)."""
+    counts, batch, skipped = {}, [], []
+    if ids is not None:
+        found = {d.pk: d for d in qs.filter(pk__in=ids)}
+        for i in ids:
+            doc = found.get(i)
+            why = 'not_found_or_out_of_scope' if doc is None else (
+                left_out(doc, include_decided) or ('fresh' if unprocessed(doc) else 'already_on_this_pass'))
+            counts[why] = counts.get(why, 0) + 1
+            if why == 'fresh':
+                batch.append(doc)
+            else:
+                skipped.append((i, why))
+        return counts, batch, skipped
+    for doc in qs.iterator():
+        why = left_out(doc, include_decided)
+        if why:
+            counts[why] = counts.get(why, 0) + 1
+        elif unprocessed(doc):
+            batch.append(doc)
+        if stop_at is not None and len(batch) >= stop_at:
+            break
+    return counts, batch, skipped
+
+
+def _read_one(doc, fresh_auth):
+    """Re-read one document: ``(ok, summary before, summary after)``. Never raises."""
+    before = _summary(doc)   # snapshot the prior read BEFORE we overwrite it
+    stamps_before = (doc.vision_fields_run_at, doc.vision_run_at)
+    ok = True
+    try:
+        if fresh_auth and drop_higher_authenticity(doc):
+            before += ' auth=dropped'
+        reextract_document(doc)
+        doc.refresh_from_db()
+        after = _summary(doc)
+        # The clobber guard keeps a stored read (and skips the save) when the
+        # re-run itself failed — no timestamp advances. Treat that as an ERROR
+        # of THIS run (old data safely kept), not a completed re-extraction.
+        if (doc.vision_fields_run_at, doc.vision_run_at) == stamps_before:
+            ok = False
+            after = f'STALE-KEPT [{after}] (re-run failed; stored read preserved)'
+    except Exception as e:  # noqa: BLE001 — mark + report so a broken doc never wedges the pass
+        ok = False
+        after = f'ERROR {str(e)[:55]}'
+        doc.refresh_from_db()
+    return ok, before, after
 
 
 def _summary(doc) -> str:
@@ -81,7 +168,8 @@ class Command(BaseCommand):
     help = 'Re-extract supporting documents in batches (default 20) with the current parsers.'
 
     def add_arguments(self, parser):
-        parser.add_argument('--limit', type=int, default=20, help='Docs to process this run.')
+        parser.add_argument('--limit', type=int, default=0,
+                            help='Docs to process this run (default 20; with --ids, all those listed).')
         parser.add_argument('--doc-type', default='',
                             help='Restrict the pass to ONE doc type (e.g. school_leaving_cert) — a '
                                  'targeted, cheap re-extraction (calibration / a single-type rollout) '
@@ -97,10 +185,24 @@ class Command(BaseCommand):
                             help='M5 (M4b review SF7): a Matriculation / Diploma higher-results re-read '
                                  'REPLACES its stored authenticity with the fresh result ({} included), '
                                  'instead of TD-407 keeping it. Env door: REEXTRACT_FRESH_HIGHER_AUTH=1.')
+        parser.add_argument('--ids', default=None,
+                            help='Comma-separated document ids: work on exactly these (still subject to the '
+                                 'left-out rules: superseded, in_programme, decided_record). Each id left '
+                                 'out is reported with its reason. An empty list does nothing. Uses the '
+                                 'pass SEMESTER_PASS_MARKER unless --pass-marker / REEXTRACT_PASS names '
+                                 'one. Env door: REEXTRACT_IDS.')
+        parser.add_argument('--include-decided', action='store_true',
+                            help='Also re-read documents of applications with a recorded decision context '
+                                 '(default: skipped as decided_record; a new vision_fields key moves their '
+                                 'evidence fingerprint).')
+        parser.add_argument('--dry-run', action='store_true',
+                            help='Count by state and list what would be read: no read, no AI call, no write.')
         add_preflight_argument(parser)
 
     def handle(self, *args, **opts):
-        reread_preflight(self, opts)                     # TD-407: never re-read without the service's flags
+        dry_run = bool(opts.get('dry_run'))
+        if not dry_run:                                  # a dry run reads nothing, so needs no flags
+            reread_preflight(self, opts)                 # TD-407: never re-read without the service's flags
         from apps.scholarship.views import SUPPORTING_NAME_CHECK_TYPES, TEXT_READ_DOC_TYPES
         # ``ic`` is deliberately OUTSIDE the default scope but reachable with an explicit
         # --doc-type. The original exclusion ("ic/parent_ic already store their read in
@@ -123,14 +225,20 @@ class Command(BaseCommand):
                                   f"({', '.join(sorted(set(types) | targeted_only))}).")
                 return
             types = [only]
-        limit = max(1, opts['limit'])
+        raw_ids = opts.get('ids')
+        if raw_ids is None:
+            raw_ids = os.environ.get('REEXTRACT_IDS', '').strip() or None
+        ids = parse_ids(raw_ids) if raw_ids is not None else None
+        # A list of ids is never capped by the default batch size (it would quietly drop listed ids).
+        limit = max(1, opts['limit']) if opts.get('limit') else (None if ids is not None else 20)
         retry_errors = opts['retry_errors']
-        marker = (opts.get('pass_marker') or os.environ.get('REEXTRACT_PASS') or PASS_MARKER).strip()
+        include_decided = bool(opts.get('include_decided'))
+        marker = (opts.get('pass_marker') or os.environ.get('REEXTRACT_PASS')
+                  or (SEMESTER_PASS_MARKER if ids is not None else PASS_MARKER)).strip()
         fresh_auth = bool(opts.get('fresh_higher_authenticity')) or (
             os.environ.get('REEXTRACT_FRESH_HIGHER_AUTH', '').strip().lower() in ('1', 'true', 'yes'))
         from django.conf import settings
         if fresh_auth and not getattr(settings, 'DOC_GENUINENESS_CHECK_ENABLED', False):
-            from django.core.management.base import CommandError     # nothing fresh would replace it
             raise CommandError('reextract: --fresh-higher-authenticity needs DOC_GENUINENESS_CHECK_ENABLED '
                                '(with it off the re-read scores nothing, so dropping a score would lose it).')
 
@@ -143,38 +251,31 @@ class Command(BaseCommand):
             mark = (doc.vision_fields or {}).get(marker)
             return not mark or (retry_errors and mark == 'error')
 
-        all_docs = ApplicantDocument.objects.filter(doc_type__in=types).order_by('id')
-        batch = []
-        for doc in all_docs.iterator():
-            if unprocessed(doc):
-                batch.append(doc)
-            if len(batch) >= limit:
-                break
+        qs = ApplicantDocument.objects.filter(doc_type__in=types).select_related('application').order_by('id')
+        counts, batch, skipped_ids = _select(qs, ids, unprocessed, include_decided,
+                                             None if dry_run else limit)
+        counts['fresh'] = len(batch)
+        self.stdout.write(f'reextract: pass={marker} ' + ' '.join(f'{k}={counts[k]}' for k in sorted(counts)))
+        for i, why in skipped_ids:
+            self.stdout.write(f'reextract: id {i} left out: {why}')
+        if limit is not None:
+            batch = batch[:limit]
+        if dry_run:
+            for doc in batch:
+                self.stdout.write(f'reextract: DRY RUN would read doc{doc.id} {doc.doc_type}')
+            self.stdout.write('reextract: DRY RUN: nothing read, no AI call, nothing written. '
+                              f'would_read={len(batch)}')
+            return
         if not batch:
             self.stdout.write('reextract: nothing left — every supporting doc is on the current pass.')
             return
 
         done = errors = 0
         for doc in batch:
-            before = _summary(doc)   # snapshot the prior read BEFORE we overwrite it
-            stamps_before = (doc.vision_fields_run_at, doc.vision_run_at)
-            ok = True
-            try:
-                if fresh_auth and drop_higher_authenticity(doc):
-                    before += ' auth=dropped'
-                reextract_document(doc)
-                doc.refresh_from_db()
-                after = _summary(doc)
-                # The clobber guard keeps a stored read (and skips the save) when the
-                # re-run itself failed — no timestamp advances. Treat that as an ERROR
-                # of THIS run (old data safely kept), not a completed re-extraction.
-                if (doc.vision_fields_run_at, doc.vision_run_at) == stamps_before:
-                    ok = False
-                    after = f'STALE-KEPT [{after}] (re-run failed; stored read preserved)'
-            except Exception as e:  # noqa: BLE001 — mark + report so a broken doc never wedges the pass
-                ok = False
-                after = f'ERROR {str(e)[:55]}'
-                doc.refresh_from_db()
+            if not include_decided and _decided_now(doc):    # decided since it was picked: leave it be
+                self.stdout.write(f'reextract: doc{doc.id} left out: decided_record')
+                continue
+            ok, before, after = _read_one(doc, fresh_auth)
             # Mark the doc so the next run advances: True = re-extracted on this pass;
             # 'error' = attempted + failed (skipped by default, re-attempted with
             # --retry-errors). Never stamp a failure as done (#5b).
@@ -188,8 +289,10 @@ class Command(BaseCommand):
             self.stdout.write(f'app#{doc.application_id} doc{doc.id} {doc.doc_type}: [{before}] -> [{after}]')
 
         remaining = sum(
-            1 for d in ApplicantDocument.objects.filter(doc_type__in=types).only('vision_fields', 'doc_type')
-            if unprocessed(d))
+            1 for d in ApplicantDocument.objects.filter(doc_type__in=types, superseded_at__isnull=True)
+            .exclude(request_code=IN_PROGRAMME).select_related('application')
+            if unprocessed(d) and (ids is None or d.pk in ids)
+            and (include_decided or not _acad_decided(d)))
         error_total = sum(
             1 for d in ApplicantDocument.objects.filter(doc_type__in=types).only('vision_fields', 'doc_type')
             if (d.vision_fields or {}).get(marker) == 'error')
