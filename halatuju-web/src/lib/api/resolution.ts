@@ -44,6 +44,9 @@ export interface ResolutionItem {
   // (a document type, or 'general'; null when not declinable). Read through lib/declineList.
   decline_reasons?: string[]
   decline_list?: string | null
+  // Income S2: the owner-approved tier. 'useful' items sort after, fold, and stay out of the
+  // progress bar; a payload predating the field reads as 'important' (lib/actionCentre isUseful).
+  weight?: 'important' | 'useful'
 }
 
 export async function getResolutionItems(

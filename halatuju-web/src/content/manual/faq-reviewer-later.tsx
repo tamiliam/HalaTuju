@@ -109,6 +109,16 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         use <strong>Ask again</strong> on the request.</>,
     },
     {
+      q: <>What does the small <strong>Useful</strong> tag in Outstanding mean?</>,
+      a: <>Every ask is <strong>Important</strong> or <strong>Useful</strong>. Important asks (a payslip, a MyKad, a
+        results slip, anything you request by hand) are worded firmly, &ldquo;This helps your case a lot&rdquo;, and
+        the student sees them first. Useful asks (an EPF statement, a newer payslip, a school-leaving certificate, a
+        water or electricity bill) are worded &ldquo;Optional: only if you have one&rdquo;, come after, and are left out
+        of her progress bar. Only a Useful ask carries the tag. She may decline it with <strong>I don&rsquo;t have
+        this</strong>, like any other. The tier changes wording and order only: no verdict, stage or score moves,
+        and an open bill ask still holds the case until she answers or her answer window ends.</>,
+    },
+    {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
       a: <>It records your decision and creates the final, polished profile — and sends the case on for
         <strong> QC</strong>. The student becomes visible to sponsors only once QC accepts it.</>,

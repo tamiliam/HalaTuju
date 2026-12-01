@@ -41,6 +41,9 @@ export interface AdminResolutionItem {
   // (a document type, or 'general'; null when not declinable). Read through lib/declineList.
   decline_reasons?: string[]
   decline_list?: string | null
+  // Income S2: the owner-approved tier. The Outstanding panel tags a 'useful' item; it moves no
+  // verdict, stage, score or hold. A payload predating the field reads as 'important'.
+  weight?: 'important' | 'useful'
 }
 
 /** Coordinator raises a new resolution item (free-text or doc request) for the

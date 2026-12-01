@@ -65,10 +65,18 @@ export function iconFor(kind: ResolutionItem['kind']): ActionIcon {
   }
 }
 
-// Action-Centre ordering by WEIGHT, not recency: a hard blocker (a missing document
-// that stops verification — birth cert, IC, results slip, offer) must sit above a soft
-// clarify question (device / transport / sibling), so the student tackles the
-// make-or-break item first.
+// Action-Centre ordering by WEIGHT, not recency. Income S2 (owner-approved tier table, 2 Dec 2026):
+// the server's tier first, so every Important item (including Important questions) sits above every
+// Useful one (an optional bill or EPF ask); then the kind: a hard blocker (a missing document that
+// stops verification — birth cert, IC, results slip, offer) above a soft clarify question (device /
+// transport / sibling), so the student tackles the make-or-break item first.
+
+/** True for an item the approved table marks Useful (light tone, folded, not in the progress bar).
+ *  A missing field (an older payload) reads as Important. */
+export function isUseful(item: { weight?: string }): boolean {
+  return item.weight === 'useful'
+}
+
 const _KIND_WEIGHT: Record<string, number> = {
   doc: 0,          // upload a blocking document — highest priority
   confirm: 1,      // review / correct a fact
@@ -77,13 +85,13 @@ const _KIND_WEIGHT: Record<string, number> = {
   human: 3,        // reviewer-only (never shown to a student, ordered last if present)
 }
 
-/** Stable sort of open tickets by weight (blockers first), preserving the server's
- *  within-group order. Pure — the component calls this before rendering. */
-export function sortByWeight<T extends { kind: string }>(items: T[]): T[] {
+/** Stable sort of open tickets: Important before Useful, then by kind (blockers first), preserving
+ *  the server's within-group order. Pure — the component calls this before rendering. */
+export function sortByWeight<T extends { kind: string; weight?: string }>(items: T[]): T[] {
+  const rank = (x: T) => (isUseful(x) ? 10 : 0) + (_KIND_WEIGHT[x.kind] ?? 1)
   return items
     .map((item, i) => ({ item, i }))
-    .sort((a, b) =>
-      ((_KIND_WEIGHT[a.item.kind] ?? 1) - (_KIND_WEIGHT[b.item.kind] ?? 1)) || (a.i - b.i))
+    .sort((a, b) => (rank(a.item) - rank(b.item)) || (a.i - b.i))
     .map(({ item }) => item)
 }
 
@@ -106,13 +114,17 @@ export function isTypedAnswer(item: Pick<ResolutionItem, 'kind' | 'resolution_te
  * tickets that were checked (a sent typed answer is not yet), `total` = open + resolved. `pct` is an
  * integer 0-100. When nothing has ever been raised we treat the student as 100% done (there is
  * genuinely nothing to finish), which keeps the bar full and avoids a divide-by-zero.
+ * Income S2 (owner-approved): Useful items are left out of BOTH done and total, so an unanswered
+ * optional bill or EPF ask never lowers the bar, and answering one never raises it.
  */
 export function computeProgress(
   open: ResolutionItem[],
   resolved: ResolutionItem[],
 ): Progress {
-  const done = resolved.filter((i) => !isTypedAnswer(i)).length
-  const total = open.length + resolved.length
+  const o = open.filter((i) => !isUseful(i))
+  const r = resolved.filter((i) => !isUseful(i))
+  const done = r.filter((i) => !isTypedAnswer(i)).length
+  const total = o.length + r.length
   const pct = total === 0 ? 100 : Math.round((done / total) * 100)
   return { done, total, pct }
 }
@@ -121,26 +133,30 @@ export function computeProgress(
  *  request handed to a person (the circuit-breaker). */
 export type SentKind = 'answer' | 'officer'
 export interface SentEntry { item: ResolutionItem; kind: SentKind }
-export interface Sections { needs: ResolutionItem[]; sent: SentEntry[]; done: ResolutionItem[] }
+export interface Sections {
+  needs: ResolutionItem[]; useful: ResolutionItem[]; sent: SentEntry[]; done: ResolutionItem[]
+}
 
-/** The three Action Centre sections (H5). Open items are "Needs you" unless the student has already
- *  done their part (a document still being read, or a request now with a person); resolved typed
- *  answers are "Sent"; every other resolved item is "Done". */
+/** The Action Centre sections (H5 + income S2). Open items are "Needs you" (Important) or "Useful"
+ *  (the folded optional group) unless the student has already done their part (a document still
+ *  being read, or a request now with a person); resolved typed answers are "Sent"; every other
+ *  resolved item is "Done". */
 export function splitSections(
   open: ResolutionItem[], resolved: ResolutionItem[],
 ): Sections {
   const needs: ResolutionItem[] = []
+  const useful: ResolutionItem[] = []
   const sent: SentEntry[] = []
   for (const item of sortByWeight(open)) {
     if (needsOfficerEye(item)) sent.push({ item, kind: 'officer' })
-    else needs.push(item)
+    else (isUseful(item) ? useful : needs).push(item)
   }
   const done: ResolutionItem[] = []
   for (const item of resolved) {
     if (isTypedAnswer(item)) sent.push({ item, kind: 'answer' })
     else done.push(item)
   }
-  return { needs, sent, done }
+  return { needs, useful, sent, done }
 }
 
 /** Why we ask, per document type (the i18n key suffix). Types without a line fall back to the

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Income Sprint 2 - Important and Useful tiers (income roadmap Sprint 2, 2026-12-02)
+
+- **Owner decision (2 Dec):** the tier table `docs/plans/income/income_s2_tier_table.md` approved as proposed (53 rows: 41 Important, 12 Useful, incl. the 5 unsure rows); reviewer screen approved; the student phone screen waits for a visual yes ([TD-INCOME-S2]).
+- **API:** `check2_specs.DOC_TIERS` gives every Check 2 document ask its tier; `ask_tiers.weight_for` reads Useful only for a Check 2 document ask with a Useful code (an officer request, a system ticket, a question and a post-award task are Important). `ResolutionItemSerializer.weight` serves it to the student and the reviewer alike. Nothing on the server reads it: no verdict, stage, score, status or hold changes; `_NON_HOLDING_CODES` unchanged, bills stay asked and an open bill ask still holds the case. No migration.
+- **Web:** `lib/actionCentre.ts` sorts by tier first, kind second; `computeProgress` leaves Useful items out of both done and total; `splitSections` returns a `useful` section. `ActionCentre.tsx` shows that section straight after the Important items until the grouped, folded screen is approved (nothing hidden meanwhile). Both `ResolutionItem` mirrors carry `weight`.
+- **Reviewer:** Outstanding shows a small "Useful" tag (with a tip) on a Useful ask; an Important ask has no tag.
+- **Words (en, ms, ta):** the 12 Useful asks read "Optional: ... only if you have one" and end "If you don't have one, that is fine."; the 40 Important asks' bodies end "This helps your case a lot."; new group headings, fold count and the reviewer tag. Email titles in `query_item_titles.py` kept in step (drift test).
+- **Guide + FAQ:** reviewer guide step 6 (doc and in-app chapter) and a new reviewer FAQ "What does the small Useful tag in Outstanding mean?".
+- **Tests:** `test_ask_tiers.py` (every row of the approved table, the totals, the table equals DOC_SPECS, only the serializer reads the tier, the tier served on the item, a declined Useful ask keeps its tier); web (written, not run in the build worktree): `actionCentre.test.ts` (a 2 Important + 5 Useful fixture: order, sections, progress), `OutstandingPanel.useful.test.tsx`.
+
 ### feat: TD-INCOME-S1B - "I don't have this" on every Check 2 document ask (income roadmap Sprint 1b, 2026-12-02)
 
 - **What:** the H7 button now shows on every document ask the student sees: a system document ticket, an officer's document request and a Check 2 document query (`optional_asks.is_declinable`). The four optional documents keep their own reason lists; every other document reads one general list (does not have it, cannot get it now, chooses not to give it, Other + a required note). The post-award tasks (bank details, Vircle) refuse by a named list (`POST_AWARD_CODES`); an ask the student cannot see refuses too (closes TD-651).

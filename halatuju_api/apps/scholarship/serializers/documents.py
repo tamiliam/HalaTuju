@@ -460,15 +460,23 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
     vircle_expected = serializers.SerializerMethodField()
     decline_reasons = serializers.SerializerMethodField()
     decline_list = serializers.SerializerMethodField()
+    weight = serializers.SerializerMethodField()
 
     class Meta:
         model = ResolutionItem
         fields = [
             'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
             'status', 'source', 'resolution_text', 'created_at', 'resolved_at',
-            'vircle_expected', 'decline_reasons', 'decline_list',
+            'vircle_expected', 'decline_reasons', 'decline_list', 'weight',
         ]
         read_only_fields = fields
+
+    def get_weight(self, obj):
+        """Income S2: 'important' or 'useful' (the owner-approved tier table). The student's Action
+        Centre sorts, groups and counts by it; the reviewer's Outstanding panel tags Useful items.
+        Tone, order and fold only: nothing on the server reads it (ask_tiers.py)."""
+        from ..ask_tiers import weight_for
+        return weight_for(obj)
 
     def get_decline_reasons(self, obj):
         """H7 + income S1b: the reason keys a Check 2 document ask accepts for "I don't have this"; []

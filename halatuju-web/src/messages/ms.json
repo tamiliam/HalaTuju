@@ -2118,6 +2118,9 @@
       "progressDone": "{done} daripada {total} selesai",
       "percentComplete": "{pct}% Lengkap",
       "toDo": "Untuk dibuat",
+      "groupImportant": "Penting: ini sangat membantu permohonan anda",
+      "groupUseful": "Berguna: pilihan, hanya jika anda ada",
+      "usefulFold": "{count} perkara pilihan",
       "done": "Selesai",
       "fromAssistant": "Daripada pembantu semakan kami",
       "fromReviewer": "Daripada penyemak anda",
@@ -2138,11 +2141,11 @@
       "item": {
         "ic_missing": {
           "title": "Muat naik IC anda",
-          "desc": "Kami masih perlukan foto atau imbasan jelas MyKad anda (depan). Pastikan nama dan nombor IC anda jelas kelihatan — tanpa silau atau kabur."
+          "desc": "Kami masih perlukan foto atau imbasan jelas MyKad anda (depan). Pastikan nama dan nombor IC anda jelas kelihatan — tanpa silau atau kabur. Ini sangat membantu permohonan anda."
         },
         "ic_unreadable": {
           "title": "Muat naik semula IC yang lebih jelas",
-          "desc": "Foto kabur atau terpotong. Sila muat naik yang lebih jelas."
+          "desc": "Foto kabur atau terpotong. Sila muat naik yang lebih jelas. Ini sangat membantu permohonan anda."
         },
         "nric_mismatch": {
           "title": "Semak nombor IC anda",
@@ -2158,11 +2161,11 @@
         },
         "results_slip_missing": {
           "title": "Muat naik slip keputusan",
-          "desc": "Kami perlukan slip keputusan SPM (atau STPM) untuk mengesahkan gred anda. Muat naik slip rasmi penuh dengan nama dan semua subjek jelas kelihatan."
+          "desc": "Kami perlukan slip keputusan SPM (atau STPM) untuk mengesahkan gred anda. Muat naik slip rasmi penuh dengan nama dan semua subjek jelas kelihatan. Ini sangat membantu permohonan anda."
         },
         "results_slip_unreadable": {
           "title": "Muat naik semula slip keputusan yang lebih jelas",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Ini sangat membantu permohonan anda."
         },
         "results_slip_name_mismatch": {
           "title": "Semak nama pada slip keputusan",
@@ -2186,7 +2189,7 @@
         },
         "income_proof_missing": {
           "title": "Muat naik dokumen STR anda",
-          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Inilah bukti pendapatan yang kami perlukan — slip gaji atau penyata KWSP tidak boleh menggantikannya."
+          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Inilah bukti pendapatan yang kami perlukan — slip gaji atau penyata KWSP tidak boleh menggantikannya. Ini sangat membantu permohonan anda."
         },
         "income_earner_undeclared": {
           "title": "Beritahu kami tentang pendapatan keluarga anda",
@@ -2194,15 +2197,15 @@
         },
         "earner_ic_missing": {
           "title": "Muat naik KP untuk {members}",
-          "desc": "Kami menggunakannya untuk mengesahkan dokumen pendapatan (STR, slip gaji, KWSP) milik keluarga anda. Pastikan nama dan nombor IC jelas kelihatan."
+          "desc": "Kami menggunakannya untuk mengesahkan dokumen pendapatan (STR, slip gaji, KWSP) milik keluarga anda. Pastikan nama dan nombor IC jelas kelihatan. Ini sangat membantu permohonan anda."
         },
         "earner_ic_unreadable": {
           "title": "Muat naik gambar KP yang lebih jelas untuk {members}",
-          "desc": "Kami tidak dapat membacanya. Gambar yang jelas, rata dan terang membantu."
+          "desc": "Kami tidak dapat membacanya. Gambar yang jelas, rata dan terang membantu. Ini sangat membantu permohonan anda."
         },
         "birth_cert_missing": {
           "title": "Muat naik sijil kelahiran anda",
-          "desc": "Anda menunjukkan pendapatan ibu, jadi kami perlukan sijil kelahiran anda untuk mengaitkannya dengan anda. Ini penting — kami tidak dapat mengesahkan permohonan anda sepenuhnya tanpanya."
+          "desc": "Anda menunjukkan pendapatan ibu, jadi kami perlukan sijil kelahiran anda untuk mengaitkannya dengan anda. Ini penting — kami tidak dapat mengesahkan permohonan anda sepenuhnya tanpanya. Ini sangat membantu permohonan anda."
         },
         "birth_cert_not_genuine": {
           "title": "Muat naik sijil kelahiran penuh anda",
@@ -2210,7 +2213,7 @@
         },
         "birth_cert_unreadable": {
           "title": "Hantar semula sijil kelahiran anda",
-          "desc": "Kami tidak dapat membaca apa-apa daripada salinan yang anda hantar. Sila ambil gambar keseluruhan sijil dengan cahaya yang baik, letak rata di atas meja, dan pastikan keempat-empat penjuru kelihatan. Kami memerlukannya untuk mengaitkan ibu anda dengan anda."
+          "desc": "Kami tidak dapat membaca apa-apa daripada salinan yang anda hantar. Sila ambil gambar keseluruhan sijil dengan cahaya yang baik, letak rata di atas meja, dan pastikan keempat-empat penjuru kelihatan. Kami memerlukannya untuk mengaitkan ibu anda dengan anda. Ini sangat membantu permohonan anda."
         },
         "birth_cert_mismatch": {
           "title": "Semak sijil kelahiran anda",
@@ -2222,7 +2225,7 @@
         },
         "str_not_current": {
           "title": "Sahkan STR anda diluluskan dan sedang dibayar",
-          "desc": "Tangkapan skrin STR yang anda muat naik tidak mengesahkan keluarga anda sedang menerima bayaran STR sekarang. Sila muat naik tangkapan skrin MySTR *Semakan Status* yang menunjukkan: (1) Nama, No. MyKad dan Status Permohonan Semasa penerima bertanda *Lulus*; dan (2) tab *Maklumat Pembayaran* yang terbuka, jelas menunjukkan tarikh-tarikh bayaran."
+          "desc": "Tangkapan skrin STR yang anda muat naik tidak mengesahkan keluarga anda sedang menerima bayaran STR sekarang. Sila muat naik tangkapan skrin MySTR *Semakan Status* yang menunjukkan: (1) Nama, No. MyKad dan Status Permohonan Semasa penerima bertanda *Lulus*; dan (2) tab *Maklumat Pembayaran* yang terbuka, jelas menunjukkan tarikh-tarikh bayaran. Ini sangat membantu permohonan anda."
         },
         "str_recipient_mismatch": {
           "title": "Semak dokumen STR anda",
@@ -2230,7 +2233,7 @@
         },
         "guardianship_letter_missing": {
           "title": "Muat naik surat penjagaan anda",
-          "desc": "Anda menunjukkan pendapatan penjaga, jadi kami perlukan surat penjagaan atau perintah mahkamah. Ini penting — kami tidak dapat mengesahkan permohonan anda sepenuhnya tanpanya."
+          "desc": "Anda menunjukkan pendapatan penjaga, jadi kami perlukan surat penjagaan atau perintah mahkamah. Ini penting — kami tidak dapat mengesahkan permohonan anda sepenuhnya tanpanya. Ini sangat membantu permohonan anda."
         },
         "guardianship_letter_not_genuine": {
           "title": "Muat naik surat penjagaan penuh",
@@ -2238,15 +2241,15 @@
         },
         "guardianship_letter_unreadable": {
           "title": "Hantar semula surat penjagaan anda",
-          "desc": "Kami tidak dapat membaca apa-apa daripada salinan yang anda hantar. Sila ambil gambar keseluruhan surat dengan cahaya yang baik, letak rata di atas meja, dan pastikan keempat-empat penjuru kelihatan. Kami memerlukannya untuk mengaitkan penjaga anda dengan anda."
+          "desc": "Kami tidak dapat membaca apa-apa daripada salinan yang anda hantar. Sila ambil gambar keseluruhan surat dengan cahaya yang baik, letak rata di atas meja, dan pastikan keempat-empat penjuru kelihatan. Kami memerlukannya untuk mengaitkan penjaga anda dengan anda. Ini sangat membantu permohonan anda."
         },
         "offer_unreadable": {
           "title": "Surat tawaran sukar dibaca",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Ini sangat membantu permohonan anda."
         },
         "offer_no_identity": {
           "title": "Muat naik surat tawaran peribadi anda",
-          "desc": "Surat ini tidak menunjukkan nama atau KP anda — ia nampak seperti makluman umum. Sila muat naik surat tawaran sebenar yang dialamatkan kepada anda."
+          "desc": "Surat ini tidak menunjukkan nama atau KP anda — ia nampak seperti makluman umum. Sila muat naik surat tawaran sebenar yang dialamatkan kepada anda. Ini sangat membantu permohonan anda."
         },
         "offer_name_mismatch": {
           "title": "Semak nama pada surat tawaran",
@@ -2262,7 +2265,7 @@
         },
         "offer_letter_missing": {
           "title": "Muat naik surat tawaran anda",
-          "desc": "Kami hanya boleh menyokong tempat yang disahkan, jadi surat tawaran diperlukan. Sila muat naik di Dokumen."
+          "desc": "Kami hanya boleh menyokong tempat yang disahkan, jadi surat tawaran diperlukan. Sila muat naik di Dokumen. Ini sangat membantu permohonan anda."
         },
         "offer_not_official": {
           "title": "Muat naik surat tawaran anda daripada institusi awam",
@@ -2294,23 +2297,23 @@
         },
         "father_income_proof_missing": {
           "title": "Muat naik bukti pendapatan bapa anda",
-          "desc": "Bapa anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Bapa anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "mother_income_proof_missing": {
           "title": "Muat naik bukti pendapatan ibu anda",
-          "desc": "Ibu anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Ibu anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "guardian_income_proof_missing": {
           "title": "Muat naik bukti pendapatan penjaga anda",
-          "desc": "Penjaga anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) mereka — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Penjaga anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) mereka — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "brother_income_proof_missing": {
           "title": "Muat naik bukti pendapatan abang anda",
-          "desc": "Abang anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Abang anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "sister_income_proof_missing": {
           "title": "Muat naik bukti pendapatan kakak anda",
-          "desc": "Kakak anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Kakak anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "father_status_unknown": {
           "title": "Beritahu kami tentang bapa anda",
@@ -2321,12 +2324,12 @@
           "desc": "Kami tiada maklumat ibu anda. Adakah dia bekerja (dan di mana), atau seorang suri rumah, pesara, menganggur, telah meninggal dunia, atau tiada dalam hubungan? Ini membantu kami memahami jumlah penuh pendapatan isi rumah anda."
         },
         "income_doc_stale": {
-          "title": "Muat naik slip gaji terkini",
-          "desc": "Slip gaji dalam fail berusia lebih tiga bulan. Sila muat naik slip terkini (dalam tempoh tiga bulan lepas) supaya kami ada gambaran pendapatan isi rumah yang terkini."
+          "title": "Pilihan: slip gaji yang lebih baharu, hanya jika anda ada",
+          "desc": "Slip yang kami ada berusia lebih tiga bulan. Jika anda tiada yang lebih baharu, tidak mengapa."
         },
         "recent_letter_needed": {
           "title": "Muat naik surat tawaran atau surat pengesahan terkini",
-          "desc": "Surat pengesahan dalam fail kami sudah terlalu lama. Sila muat naik surat tawaran anda, atau surat pengesahan belajar terkini daripada institusi anda."
+          "desc": "Surat pengesahan dalam fail kami sudah terlalu lama. Sila muat naik surat tawaran anda, atau surat pengesahan belajar terkini daripada institusi anda. Ini sangat membantu permohonan anda."
         },
         "sibling_tertiary_funding": {
           "title": "Ceritakan tentang adik-beradik anda dalam pengajian lanjutan",
@@ -2350,23 +2353,23 @@
         },
         "declared_income_evidence_missing": {
           "title": "Muat naik bukti pendapatan keluarga anda",
-          "desc": "Anda memberitahu kami seorang ahli keluarga memperoleh gaji tidak formal, tetapi kami tiada slip gaji untuknya. Untuk menyokong apa yang anda kongsikan, sila muat naik mana-mana satu daripada ini: surat daripada majikan menyatakan gaji, penyata bank terkini yang menunjukkan pendapatan, atau surat daripada ketua komuniti anda (penghulu / ketua kampung). Mana-mana satu sudah memadai."
+          "desc": "Anda memberitahu kami seorang ahli keluarga memperoleh gaji tidak formal, tetapi kami tiada slip gaji untuknya. Untuk menyokong apa yang anda kongsikan, sila muat naik mana-mana satu daripada ini: surat daripada majikan menyatakan gaji, penyata bank terkini yang menunjukkan pendapatan, atau surat daripada ketua komuniti anda (penghulu / ketua kampung). Mana-mana satu sudah memadai. Ini sangat membantu permohonan anda."
         },
         "unemployment_detail_unknown": {
           "title": "Beritahu kami tentang ahli keluarga yang tidak bekerja",
           "desc": "Anda memberitahu kami seorang ahli keluarga menganggur. Sila beritahu kami secara ringkas mengapa (contohnya: diberhentikan kerja, sebab kesihatan, atau menjaga keluarga) dan lebih kurang sejak bila. Ini membantu kami memahami pendapatan isi rumah anda."
         },
         "unemployment_epf_missing": {
-          "title": "Muat naik penyata KWSP mereka (pilihan)",
-          "desc": "Jika ahli keluarga yang tidak bekerja mempunyai penyata KWSP, memuat naiknya membantu mengesahkan mereka tidak berpendapatan sekarang. Ini pilihan — langkau jika mereka tiada."
+          "title": "Pilihan: penyata KWSP mereka, hanya jika anda ada",
+          "desc": "Jika ahli keluarga yang tidak bekerja mempunyai penyata EPF (KWSP), ia membantu mengesahkan mereka tidak berpendapatan sekarang. Jika mereka tiada, tidak mengapa."
         },
         "school_leaving_cert_missing": {
-          "title": "Muat naik sijil berhenti sekolah anda",
-          "desc": "Kami tiada slip keputusan SPM anda dalam fail, jadi sila muat naik sijil berhenti sekolah (surat berhenti sekolah) atau testimonial dari sekolah anda. Ia mengesahkan sekolah dan tahun anda berhenti."
+          "title": "Pilihan: sijil berhenti sekolah anda, hanya jika anda ada",
+          "desc": "Kami tiada slip keputusan SPM anda dalam fail. Sijil berhenti sekolah atau testimonial dari sekolah anda mengesahkan sekolah dan tahun anda berhenti. Jika tiada, tidak mengapa."
         },
         "semester_result_missing": {
           "title": "Muat naik keputusan semester terkini anda",
-          "desc": "Oleh kerana anda sedang belajar, sila muat naik slip keputusan semester terkini anda yang menunjukkan PNGK semasa. Ia membantu kami melihat pencapaian anda sekarang."
+          "desc": "Oleh kerana anda sedang belajar, sila muat naik slip keputusan semester terkini anda yang menunjukkan PNGK semasa. Ia membantu kami melihat pencapaian anda sekarang. Ini sangat membantu permohonan anda."
         },
         "stpm_grades_incomplete": {
           "title": "Tambah subjek STPM anda yang lain",
@@ -2377,76 +2380,76 @@
           "desc": "Kami tidak pasti markah kokurikulum STPM yang kami ada untuk anda adalah betul. Sila semak dan masukkan markah anda (daripada 10)."
         },
         "epf_statement_missing": {
-          "title": "Muat naik penyata KWSP ibu/bapa anda (pilihan)",
-          "desc": "Jika ibu/bapa anda yang bekerja mempunyai penyata EPF (KWSP), anda boleh memuat naiknya. Ia membantu mengesahkan pendapatan mereka."
+          "title": "Pilihan: penyata KWSP ibu/bapa anda, hanya jika anda ada",
+          "desc": "Jika ibu/bapa anda yang bekerja mempunyai penyata EPF (KWSP), ia membantu mengesahkan pendapatan mereka. Jika tiada, tidak mengapa."
         },
         "father_epf_missing": {
-          "title": "Muat naik penyata KWSP bapa anda (pilihan)",
-          "desc": "Jika bapa anda mempunyai penyata EPF (KWSP), anda boleh memuat naiknya. Ia membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP bapa anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "mother_epf_missing": {
-          "title": "Muat naik penyata KWSP ibu anda (pilihan)",
-          "desc": "Jika ibu anda mempunyai penyata EPF (KWSP), anda boleh memuat naiknya. Ia membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP ibu anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "guardian_epf_missing": {
-          "title": "Muat naik penyata KWSP penjaga anda (pilihan)",
-          "desc": "Jika penjaga anda mempunyai penyata EPF (KWSP), anda boleh memuat naiknya. Ia membantu mengesahkan pendapatan mereka."
+          "title": "Pilihan: penyata KWSP penjaga anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan mereka. Jika mereka tiada, tidak mengapa."
         },
         "brother_epf_missing": {
-          "title": "Muat naik penyata KWSP abang anda (pilihan)",
-          "desc": "Jika abang anda mempunyai penyata EPF (KWSP), anda boleh memuat naiknya. Ia membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP abang anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "sister_epf_missing": {
-          "title": "Muat naik penyata KWSP kakak anda (pilihan)",
-          "desc": "Jika kakak anda mempunyai penyata EPF (KWSP), anda boleh memuat naiknya. Ia membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP kakak anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "father_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan bapa anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) bapa anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) bapa anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "mother_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan ibu anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) ibu anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) ibu anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "guardian_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan penjaga anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) penjaga anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) penjaga anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "brother_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan abang anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) abang anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) abang anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "sister_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan kakak anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) kakak anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) kakak anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "father_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan bapa anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan bapa anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan bapa anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "mother_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan ibu anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan ibu anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan ibu anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "guardian_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan penjaga anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan penjaga anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan penjaga anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "brother_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan abang anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan abang anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan abang anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "sister_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan kakak anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan kakak anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan kakak anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "str_needs_recipient_ic": {
           "title": "Muat naik halaman STR yang menunjukkan nombor IC penerima",
-          "desc": "Kami tidak dapat mengesahkan pemilik STR ini berdasarkan nama sahaja. Sila muat naik halaman STR yang menunjukkan nombor IC penerima (halaman 'Semakan Status' MySTR)."
+          "desc": "Kami tidak dapat mengesahkan pemilik STR ini berdasarkan nama sahaja. Sila muat naik halaman STR yang menunjukkan nombor IC penerima (halaman 'Semakan Status' MySTR). Ini sangat membantu permohonan anda."
         },
         "utility_bill_missing": {
-          "title": "Muat naik bil utiliti",
-          "desc": "Sila muat naik bil air atau elektrik terkini untuk rumah anda. Ia mengesahkan alamat anda dan membantu kami memahami isi rumah anda. Mana-mana bil boleh."
+          "title": "Pilihan: bil air atau elektrik terkini, hanya jika anda ada",
+          "desc": "Bil air atau elektrik terkini untuk rumah anda membantu kami melihat di mana keluarga anda tinggal. Jika tiada, tidak mengapa."
         },
         "water_bill_recheck": {
           "title": "Pilihan: bil air terkini, hanya jika anda ada",
@@ -2498,11 +2501,11 @@
         },
         "father_pension_proof_missing": {
           "title": "Muat naik penyata pencen bapa anda",
-          "desc": "Anda memberitahu bapa anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah."
+          "desc": "Anda memberitahu bapa anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah. Ini sangat membantu permohonan anda."
         },
         "mother_pension_proof_missing": {
           "title": "Muat naik penyata pencen ibu anda",
-          "desc": "Anda memberitahu ibu anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah."
+          "desc": "Anda memberitahu ibu anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah. Ini sangat membantu permohonan anda."
         },
         "pathway_type_switch": {
           "title": "Sahkan perubahan laluan anda",
@@ -2510,11 +2513,11 @@
         },
         "higher_results_missing": {
           "title": "Muat naik keputusan STPM, Matrikulasi, Asasi atau Diploma anda",
-          "desc": "Kami memerlukan slip keputusan atau transkrip rasmi anda, dengan nama dan PNGK anda jelas kelihatan."
+          "desc": "Kami memerlukan slip keputusan atau transkrip rasmi anda, dengan nama dan PNGK anda jelas kelihatan. Ini sangat membantu permohonan anda."
         },
         "higher_results_unreadable": {
           "title": "Muat naik semula salinan keputusan yang lebih jelas",
-          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas. Ini sangat membantu permohonan anda."
         },
         "higher_results_name_mismatch": {
           "title": "Semak nama pada keputusan anda",
@@ -2522,11 +2525,11 @@
         },
         "higher_results_requested": {
           "title": "Sila muat naik keputusan akhir {kind} anda",
-          "desc": "Keputusan akhir {kind} anda belum ada dalam permohonan anda. Muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan: bagi Matrikulasi atau Diploma, transkrip akademik akhir anda (slip keputusan semester tidak dikira)."
+          "desc": "Keputusan akhir {kind} anda belum ada dalam permohonan anda. Muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan: bagi Matrikulasi atau Diploma, transkrip akademik akhir anda (slip keputusan semester tidak dikira). Ini sangat membantu permohonan anda."
         },
         "higher_results_declare_requested": {
           "title": "Isi dan muat naik keputusan STPM, Matrikulasi, Asasi atau Diploma anda",
-          "desc": "Program ijazah universiti memerlukan keputusan STPM, Matrikulasi, Asasi atau Diploma anda, tetapi permohonan anda hanya menunjukkan keputusan SPM. Isi keputusan tersebut di halaman keputusan anda, kemudian muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan. Bagi Matrikulasi atau Diploma, itu ialah transkrip akademik akhir anda (slip keputusan semester tidak dikira).",
+          "desc": "Program ijazah universiti memerlukan keputusan STPM, Matrikulasi, Asasi atau Diploma anda, tetapi permohonan anda hanya menunjukkan keputusan SPM. Isi keputusan tersebut di halaman keputusan anda, kemudian muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan. Bagi Matrikulasi atau Diploma, itu ialah transkrip akademik akhir anda (slip keputusan semester tidak dikira). Ini sangat membantu permohonan anda.",
           "onFile": {
             "title": "Isi keputusan STPM, Matrikulasi, Asasi atau Diploma anda",
             "desc": "Program ijazah universiti memerlukan keputusan STPM, Matrikulasi, Asasi atau Diploma anda, tetapi permohonan anda hanya menunjukkan keputusan SPM. Kami sudah ada dokumen keputusan anda, jadi anda tidak perlu memuat naiknya semula: hanya isi keputusan tersebut di halaman keputusan anda."
@@ -5368,7 +5371,9 @@
         "overflow": "{n} lagi soalan beratur — akan ditanya secara automatik sebaik yang semasa dijawab atau dikecualikan.",
         "empty": "Tiada yang belum selesai — semua tugasan pelajar telah jelas.",
         "hold": "Tahan — perlu semakan orang",
-        "holdTip": "Pelajar memuat naik beberapa kali tanpa dokumen yang boleh digunakan. Gelung dihentikan dan salinan terbaik mereka dikekalkan — sila semak yang ini secara peribadi."
+        "holdTip": "Pelajar memuat naik beberapa kali tanpa dokumen yang boleh digunakan. Gelung dihentikan dan salinan terbaik mereka dikekalkan — sila semak yang ini secara peribadi.",
+        "useful": "Berguna",
+        "usefulTip": "Pilihan bagi pelajar: mereka boleh memuat naiknya atau memberitahu kami mereka tiada. Selagi ia terbuka, ia masih menahan kes seperti permintaan lain."
       },
       "docsDrawer": {
         "reason": {

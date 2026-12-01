@@ -1,4 +1,6 @@
-# Income Sprint 2, step 0: the tier table (FOR OWNER APPROVAL)
+# Income Sprint 2, step 0: the tier table (APPROVED)
+
+**Approval:** Approved by the owner on 2 Dec 2026 as proposed (incl. the 5 unsure rows); reviewer screen e33359bf approved; student phone screen pending.
 
 Date: 2 Dec 2026. Built on `income-s1b` (`30c14194c`). Roadmap: `income_roadmap.md`, owner amendment point 6.
 Nothing is built yet. The owner approves this table and the two Stitch screens below, then the build starts.
@@ -130,8 +132,11 @@ Project: HalaTuju B40 Assistance, `10844973747787673276`.
 
 - (a) Student Action Centre, phone width, two groups (Important first; Useful muted and folded with a count;
   "I don't have this" on every item). Sent twice (the cap); both calls timed out and the screen has not yet
-  shown up in the project's screen list, which is lagging. Find it in the Stitch UI as the newest phone-width
-  screen in the project and paste its node-id link here.
+  shown up in the project's screen list, which is lagging. Re-listed once more on 2 Dec 2026 after waiting:
+  still NOT FOUND (the listing is stale; it also omits the approved reviewer screen e33359bf42bf43dab9e3bcb2fbe0cb67).
+  Owner: find it in the Stitch UI as the newest phone-width screen in the project and paste its node-id link
+  here (https://stitch.withgoogle.com/preview/10844973747787673276?node-id=<id>). Student UI code waits for
+  this screen's visual yes.
 - (b) Reviewer Outstanding panel with the "Useful" tag: screen `e33359bf42bf43dab9e3bcb2fbe0cb67`
   ("Outstanding (5 open) - HalaTuju Admin Reviewer Panel"),
   https://stitch.withgoogle.com/preview/10844973747787673276?node-id=e33359bf42bf43dab9e3bcb2fbe0cb67

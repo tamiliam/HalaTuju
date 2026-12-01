@@ -10277,3 +10277,11 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 (3) the officer's "Ask again" clears a decline on any ask; a second decline is then possible and overwrites the first reason (by design since H7, now on every document ask).
 (4) `queries_sla._NON_HOLDING_CODES` is untouched (owner question open); a decline releases the assignment hold like an upload does, which is intended.
 *(A - S)*
+
+### [TD-INCOME-S2] Important and Useful tiers: the student screen waits for the owner's visual yes - low
+
+**Raised 2026-12-02 (income roadmap Sprint 2).** The API serves `weight` ('important' / 'useful') on every resolution item, `lib/actionCentre.ts` sorts by it, leaves Useful items out of the progress bar and splits them into their own section, and the reviewer's Outstanding panel tags a Useful ask. Left open, none with a money or verdict effect:
+(1) the student Action Centre does not yet draw the two groups (Important first, Useful muted and folded behind "{count} optional items"): the phone screen waits for the owner's visual yes. Until then `components/ActionCentre.tsx` renders the Useful section straight after the Important items in the one list (an interim two-line join), so nothing is hidden; the new heading and fold keys (`scholarship.actionCentre.groupImportant`, `groupUseful`, `usefulFold`) are in the message files but unused.
+(2) Important wording: every Important ask's body now ends "This helps your case a lot." (appended to today's reviewed text); the titles were not rewritten to the table's exact phrasing. An officer request (its own words) carries no closing line, since that needs component code.
+(3) web tests were written, not run, in the build worktree (`actionCentre.test.ts`, `OutstandingPanel.useful.test.tsx`).
+**Fix:** after the owner approves the phone screen, build the groups, muted style and fold in `ActionCentre.tsx` (and drop the interim join), with a test. *(A - S)*

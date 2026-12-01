@@ -174,7 +174,10 @@ export default function ActionCentre({
     </div>
   )
 
-  const { needs, sent, done: doneItems } = splitSections(open, resolved)
+  // Income S2: the Useful group renders in this one list, after the Important items, until the owner
+  // approves the phone screen for its own folded group ([TD-INCOME-S2]). Nothing is dropped meanwhile.
+  const { needs: important, useful, sent, done: doneItems } = splitSections(open, resolved)
+  const needs = [...important, ...useful]
   const fromLabelOf = (item: ResolutionItem) => t(attributionFor(item) === 'reviewer'
     ? 'scholarship.actionCentre.fromReviewer' : 'scholarship.actionCentre.fromAssistant')
 
