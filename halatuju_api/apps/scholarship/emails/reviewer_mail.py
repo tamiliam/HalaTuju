@@ -81,7 +81,9 @@ def _reviewer_render(kind, to_email, context, reply_to=None):
     # ⚠ The SENDER stays `interview@` with the interview unsubscribe headers, the same envelope
     # these five have always used. `_send_html` defaults to it; naming it is cheaper than the
     # request-#3 trap in reverse, where the wrong alias looked identical at the call site.
-    _send_html(to_email, subject, html_body, text_body, reply_to=reply_to)
+    # Keyword arguments, so the two bodies can never swap again (they did: the text part once held
+    # the HTML and the HTML part the text).
+    _send_html(to_email, subject, text_body=text_body, html_body=html_body, reply_to=reply_to)
     return _REVIEWER_SENT
 
 
