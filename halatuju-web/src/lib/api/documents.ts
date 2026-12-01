@@ -326,8 +326,13 @@ export interface SemesterCheck {
   name: string
   nric: string
   cgpa: string
-  name_status: 'match' | 'partial' | 'mismatch' | 'no_ref'
-  nric_status: 'match' | 'mismatch' | 'no_ref'
+  name_status: 'match' | 'partial' | 'mismatch' | 'no_ref' | 'not_legible' | 'not_on_page'
+  nric_status: 'match' | 'mismatch' | 'no_ref' | 'not_legible' | 'not_on_page' | 'not_printed'
+  /** Semester method (study 3.3): only a read by the semester reader serves these four. An old read has none. */
+  institution?: string
+  institution_status?: 'shown' | 'not_legible' | 'not_shown' | 'untied' | ''
+  kind_status?: 'match' | 'not_semester_result' | ''
+  cgpa_status?: 'read' | 'not_legible' | 'not_printed' | ''
 }
 
 export interface SchoolLeavingCheck {

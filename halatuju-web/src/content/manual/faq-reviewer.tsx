@@ -314,7 +314,12 @@ export const REVIEWER_FAQ: QA[] = [
     {
       q: <>Why is a semester result&rsquo;s <strong>CGPA</strong> not coloured, and what do the school-leaving chips mean?</>,
       a: <>Nothing checks a semester CGPA, so it is a plain value with no colour; only its <strong>Name</strong> and
-        <strong> IC No</strong> are checked. A school-leaving certificate shows <strong>School</strong>,
+        <strong> IC No</strong> are checked. On a semester result read by the newer reader, a blank says why: amber
+        <strong> Not on this page</strong> (the student is asked for the full slip); grey <strong>This institution&rsquo;s
+        slips do not print the IC</strong> (UMPSA and UMT only: nobody is asked); a grey CGPA &ldquo;Not printed on this
+        slip&rdquo;. Only you see the <strong>Institution</strong> chip (amber when it is not shown or the page cannot be tied
+        to the student). A red <strong>Type</strong> &ldquo;Not a semester result&rdquo; with no CGPA turns Name and IC No red
+        and asks the student for the right slip again. A school-leaving certificate shows <strong>School</strong>,
         <strong> Name</strong>, <strong>IC No</strong> and <strong>Behaviour</strong>: good is green, a concern is
         amber, bad is red, and a rating the system could not place is amber. Names, IC numbers and schools are not
         in the drawer: the <strong>Checks</strong> panel shows them beside the application. The

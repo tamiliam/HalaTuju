@@ -136,6 +136,24 @@ describe('the Checks panel for an academic document', () => {
     expect(row(c, 'fact.cgpa')!.querySelector('dd span')!.className).toBe('')
   })
 
+  test('semester method: the institution read is an officer row coloured by its chip; an old read has none', async () => {
+    const read = { institution: 'SAMPLE UNIVERSITY', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }
+    const c = await panel(semester([...SEMESTER, chip('institution', 'amber', 'untied')], read))
+    expect(text(c, 'fact.institution')).toBe('SAMPLE UNIVERSITY')
+    expect(row(c, 'fact.institution')!.querySelector('dd span')!.className).toContain(STATE_COLOURS.amber.text)
+    expect(row(await panel(semester(SEMESTER)), 'fact.institution')).toBeNull()
+  })
+
+  test('semester method Rule 2: a wrong document drops the name and IC reads (served kind_status or red Type)', async () => {
+    const wrong = { kind_status: 'not_semester_result', cgpa: '' }
+    for (const chips of [[chip('type', 'red', 'not_semester_result'), chip('name', 'red', 'not_semester_result')], SEMESTER.slice(0, 2)]) {
+      const c = await panel(semester(chips, wrong))
+      expect(text(c, 'checks.academic.onDoc.name')).toBe('Not shown')
+      expect(text(c, 'checks.academic.onDoc.ic_no')).toBe('Not shown')
+      expect(text(c, 'checks.academic.onApp.name')).toBe('SAMPLE STUDENT')
+    }
+  })
+
   test('school-leaving: School, Name, IC No and Behaviour in the Behaviour chip colour', async () => {
     const c = await panel(leaving([...LEAVING.slice(0, 3), chip('behaviour', 'amber', 'concern')], { kelakuan: 'Sederhana' }))
     expect(text(c, 'checks.academic.onDoc.school')).toBe('SMK SAMPLE DOC SCHOOL')

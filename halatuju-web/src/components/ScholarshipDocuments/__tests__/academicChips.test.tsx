@@ -98,6 +98,70 @@ describe('officer drawer', () => {
     })
 })
 
+describe('semester method (officer words)', () => {
+  test('the new reasons have officer lines in en, ms and ta, and the Institution chip is named', () => {
+    const w = reasonWordsFor('semester_result')
+    const R = 'admin.scholarship.docsDrawer.reason.'
+    expect([w['name.not_on_page'], w['ic_no.not_on_page'], w['ic_no.not_printed'], w['cgpa.not_printed'],
+      w['institution.not_shown'], w['institution.untied'], w['institution.unreadable'], w['ic_no.not_semester_result']])
+      .toEqual([R + 'acadNotOnPage', R + 'acadNotOnPage', R + 'acadIcNotPrinted', R + 'acadCgpaNotPrinted',
+        R + 'acadInstNotShown', R + 'acadInstUntied', R + 'acadUnreadable', R + 'acadCapped'])
+    for (const k of Object.values(w).filter((v) => v.startsWith(R + 'acad'))) inAll(k)
+    inAll('admin.scholarship.docsDrawer.fact.institution')
+  })
+
+  test('the Institution plain value is named for screen readers and draws in the drawer', () => {
+    const inst = chip('institution', 'grey', '', 'none', { kind: 'plain', value: 'SAMPLE UNIVERSITY' })
+    expect(chipFieldName(inst, t)).toBe('admin.scholarship.docsDrawer.fact.institution')
+    const { container } = render(<ChipLine chips={[chip('institution', 'amber', 'not_shown'), inst]} t={t} />)
+    expect(container.textContent).toContain('SAMPLE UNIVERSITY')
+  })
+})
+
+describe('semester method (student card)', () => {
+  const card = (doc: Record<string, unknown>) => render(<DocChecks doc={doc as unknown as ApplicantDocument} t={t} token={null} lazyHigher={false} />)
+  const L = (key: string) => `scholarship.docs.semesterCheck.${key}`
+  const sem = (chips: DocChipData[], c: Record<string, unknown> = {}) => card({ id: 1, doc_type: 'semester_result',
+    semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c },
+    chips: chips.map((x) => ({ ...x, label: L(x.key) })) })
+  const actions = (c: HTMLElement) => [...c.querySelectorAll('[data-chip-action]')].map((el) => [el.getAttribute('data-chip-action'), el.textContent])
+  const A = 'documentsTab.slip.action.'
+  const fresh = { cgpa_status: 'read', institution_status: 'shown', kind_status: 'match' }
+
+  test('not on this page: amber, and the ask is reason-specific (the full slip)', () => {
+    const { container } = sem([chip('name', 'amber', 'not_on_page', 'reupload'), chip('icNo', 'amber', 'not_on_page', 'reupload')], fresh)
+    expect(actions(container)).toEqual([['reupload', A + 'notOnPage'], ['reupload', A + 'notOnPage']])
+  })
+
+  test('not legible: a new read asks for a clearer copy of the whole slip; an old blank read keeps the old words', () => {
+    const chips = [chip('icNo', 'amber', 'unreadable', 'reupload')]
+    expect(actions(sem(chips, fresh).container)).toEqual([['reupload', A + 'reuploadWhole']])
+    expect(actions(sem(chips).container)).toEqual([['reupload', 'scholarship.docs.incomeProofCheck.action.reupload']])
+  })
+
+  test('IC not printed is grey and asks nothing; CGPA not printed is grey with its own words', () => {
+    const { container } = sem([chip('icNo', 'grey', 'not_printed'), chip('cgpa', 'grey', 'not_printed')], { cgpa_status: 'not_printed' })
+    expect(actions(container)).toEqual([])
+    expect([...container.querySelectorAll('span[data-chip]')].map((el) => el.getAttribute('data-chip'))).toEqual(['grey', 'grey'])
+    expect(container.textContent).toContain('documentsTab.slip.cgpaNotOnSlip')
+  })
+
+  test('a wrong document: one red Type row asks again; the capped Name and IC No do not repeat it', () => {
+    const { container } = sem([chip('type', 'red', 'not_semester_result', 'reupload'), chip('name', 'red', 'not_semester_result', 'reupload'),
+      chip('icNo', 'red', 'not_semester_result', 'reupload')], { kind_status: 'not_semester_result' })
+    expect([...container.querySelectorAll('span[data-chip]')].map((el) => [el.getAttribute('data-chip'), el.textContent?.replace(/^[✓!✕]/, '')]))
+      .toEqual([['red', 'documentsTab.slip.type'], ['red', L('name')], ['red', L('icNo')]])
+    expect(actions(container)).toEqual([['reupload', A + 'notSemester']])
+  })
+
+  test('no officer word rides the student card, and every new student line exists in en, ms and ta', () => {
+    for (const k of ['cgpaNotOnSlip', 'type', 'action.reuploadWhole', 'action.notOnPage', 'action.notSemester']) inAll('documentsTab.slip.' + k)
+    const { container } = sem([chip('icNo', 'grey', 'not_printed')], { institution: 'SAMPLE UNIVERSITY', institution_status: 'untied' })
+    expect(container.textContent).not.toContain('SAMPLE UNIVERSITY')
+    expect(container.textContent).not.toContain('institution')
+  })
+})
+
 describe('student card', () => {
   const card = (doc: Record<string, unknown>) => render(<DocChecks doc={doc as unknown as ApplicantDocument} t={t} token={null} lazyHigher={false} />)
   const actions = (c: HTMLElement) => [...c.querySelectorAll('[data-chip-action]')].map((el) => [el.getAttribute('data-chip-action'), el.textContent])

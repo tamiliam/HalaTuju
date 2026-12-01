@@ -76,7 +76,7 @@ export function chipText(c: DocChipData, t: T): string {
 /** The field name a plain chip needs because its value alone says nothing (the EPF statement date, the
  *  semester CGPA), else null. The drawer hides it (screen readers only); the Checks panel shows it. */
 export function chipFieldName(c: DocChipData, t: T): string | null {
-  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
+  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa' || c.key === 'institution') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
 }
 
 export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
@@ -164,6 +164,14 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
   'kind.spm': `${R}acadKindSpm`,
   'kind.kind_unknown': `${R}acadKindUnknown`,
   'cgpa.unknown_label': `${R}acadCgpaLabel`,
+  // Semester method (study 3.5), officer only: why a semester result's name / IC / CGPA / institution is blank.
+  'name.not_on_page': `${R}acadNotOnPage`,
+  'ic_no.not_on_page': `${R}acadNotOnPage`,
+  'ic_no.not_printed': `${R}acadIcNotPrinted`,
+  'cgpa.not_printed': `${R}acadCgpaNotPrinted`,
+  'institution.not_shown': `${R}acadInstNotShown`,
+  'institution.untied': `${R}acadInstUntied`,
+  'institution.unreadable': `${R}acadUnreadable`,
   'behaviour.bad': `${R}acadBehaviourBad`,
   'behaviour.concern': `${R}acadBehaviourConcern`,
   'behaviour.unclassified': `${R}acadBehaviourUnclassified`,

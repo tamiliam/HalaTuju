@@ -136,7 +136,10 @@ export const basicsFourChecks: ManualChapter = {
         higher result uploaded on the SPM slot shows one red Type chip with Name and the year beside it; it turns nothing
         else red, so ask for the SPM slip. An amber Type whose Checks panel says &ldquo;Not the final result. The final one is
         still owed.&rdquo; means a final transcript is owed: ask for it. A semester result shows <strong>Name</strong> and{' '}
-        <strong>IC No</strong>; its CGPA is a plain value with no colour, because nothing checks it. A
+        <strong>IC No</strong>; its CGPA is a plain value with no colour, because nothing checks it. A newer read also says why a blank is blank
+        (amber <strong>Not on this page</strong>; grey when the institution never prints the IC, or the CGPA); an
+        officer-only <strong>Institution</strong> chip; and a red <strong>Type</strong> when it is not a semester result,
+        when the student is asked for the right slip again. A
         school-leaving certificate shows <strong>School</strong>, <strong>Name</strong>, <strong>IC No</strong>{' '}
         and <strong>Behaviour</strong>: good is green, a concern is amber, bad is red, and a rating the system
         could not place is amber. The drawer shows no names: open the document and the{' '}

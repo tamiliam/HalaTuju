@@ -141,11 +141,17 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
   } else if (d.doc_type === 'semester_result') {
     const c = d.semester_check
     if (!c) return undefined
-    pair('name', shownName(c.name), appName, 'name')
-    pair('ic_no', nric(c.nric), nric(app.nric), 'ic_no')
+    // Semester method Rule 2 (study 3.4): a wrong document (served kind_status, or the red Type chip) drops
+    // the name and IC reads, as every other wrong type does. An old read has no kind_status: as before.
+    const wrong = (v: string) => (capped || c.kind_status === 'not_semester_result' ? '' : v)
+    pair('name', wrong(shownName(c.name)), appName, 'name')
+    pair('ic_no', wrong(nric(c.nric)), nric(app.nric), 'ic_no')
     // A plain value: the semester CGPA is shown, never compared (no colour).
     const cgpa = str(c.cgpa)
     if (cgpa) add([{ labelKey: 'fact.cgpa', value: cgpa }])
+    // Officer only: the institution the reader found (a plain value; its colour follows the Institution chip).
+    const inst = str(c.institution)
+    if (inst) add([{ labelKey: 'fact.institution', value: inst, chipKey: 'institution' }])
   } else {
     const c = d.school_leaving_check
     if (!c) return undefined

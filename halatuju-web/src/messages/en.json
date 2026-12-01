@@ -5408,6 +5408,11 @@
           "acadNotSlip": "Not an SPM results slip.",
           "acadNotHigher": "Not a higher results document.",
           "acadNotSemester": "Not a semester result.",
+          "acadNotOnPage": "Not on this page.",
+          "acadIcNotPrinted": "This institution's slips do not print the IC.",
+          "acadCgpaNotPrinted": "Not printed on this slip.",
+          "acadInstNotShown": "Institution not shown on this page.",
+          "acadInstUntied": "Cannot tell where this is from or whose it is.",
           "acadNotLeaving": "Not a school-leaving certificate.",
           "acadKindDifferent": "A different qualification from the one entered.",
           "acadKindSpm": "An SPM result, not a higher one.",
@@ -5554,7 +5559,8 @@
           "outstanding": "Outstanding",
           "school": "School",
           "behaviour": "Behaviour",
-          "type": "Type"
+          "type": "Type",
+          "institution": "Institution"
         },
         "billValue": {
           "amount": "Amount",
@@ -10382,7 +10388,9 @@
       "youTyped": "you entered",
       "slipSays": "slip says",
       "uncertainNote": "We'll double-check these by hand",
-      "action": { "fixEntry": "Check what you entered", "addDoc": "Upload your final result when you get it" }
+      "cgpaNotOnSlip": "Not on this slip",
+      "type": "Type",
+      "action": { "fixEntry": "Check what you entered", "addDoc": "Upload your final result when you get it", "reuploadWhole": "Upload a clearer copy of the whole slip.", "notOnPage": "Upload the full slip, showing your name and IC number.", "notSemester": "This is not a semester result. Upload your latest semester result slip." }
     },
     "pathwayCheck": {
       "startYearOne": "This gift is for students whose course started in {year}. A reviewer will still look at your application and decide.",

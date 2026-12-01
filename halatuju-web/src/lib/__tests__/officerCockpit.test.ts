@@ -483,6 +483,23 @@ describe('documentFacts', () => {
     expect(documentFacts(doc({ doc_type: 'semester_result' }))).toEqual([])
   })
 
+  it('semester method: new reads say why a name / IC is blank; a wrong document is a red Type with Name / IC capped', () => {
+    const sem = (c: Record<string, unknown>) => documentFacts(doc({ doc_type: 'semester_result',
+      semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c } }))
+    // good new read → all green
+    expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }))
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'verified' }])
+    // IC not printed (listed issuer) → grey; not on the page / not legible → amber
+    expect(sem({ nric_status: 'not_printed' }).map((f) => f.status)).toEqual(['verified', 'unknown', 'unknown'])
+    expect(sem({ name_status: 'not_on_page', nric_status: 'not_legible' }).map((f) => f.status)).toEqual(['partial', 'partial', 'unknown'])
+    // institution not shown / untied → amber Institution chip; shown → none
+    expect(sem({ institution_status: 'untied' }).map((f) => f.key)).toEqual(['name', 'ic_no', 'institution', 'cgpa'])
+    expect(sem({ institution_status: 'shown' }).map((f) => f.key)).toEqual(['name', 'ic_no', 'cgpa'])
+    // wrong document → red Type, Name and IC capped red, no Institution
+    expect(sem({ kind_status: 'not_semester_result', institution_status: 'not_shown' }))
+      .toEqual([{ key: 'type', status: 'not' }, { key: 'name', status: 'not' }, { key: 'ic_no', status: 'not' }, { key: 'cgpa', status: 'unknown' }])
+  })
+
   it('birth certificate → Child, Mother, Father (carries the mother relationship)', () => {
     expect(documentFacts(doc({ doc_type: 'birth_certificate', bc_check: { child_name: '', child_status: 'match', mother_name: '', mother_nric: '', mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: 'green' } })).map((f) => f.key))
       .toEqual(['child', 'mother', 'father'])

@@ -240,10 +240,17 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     // cumulative figure is read, GREY when it's a semester-only slip — never red, never flagged).
     const c = doc.semester_check
     if (!c) return []   // not read yet → the row shows "Unread"
-    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified' : 'not')
+    // Semester method (study 3.3 / 3.4): a semester-reader read says WHY a name / IC is blank. Not legible and
+    // not on the page are amber; an IC the issuer never prints is grey; a wrong document is a red Type, capped.
+    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified'
+      : s === 'not_legible' || s === 'not_on_page' ? 'partial' : s === 'not_printed' ? 'unknown' : 'not')
+    const wrong = c.kind_status === 'not_semester_result'
+    const inst = c.institution_status
     return [
-      { key: 'name', status: idMatch(c.name_status) },
-      { key: 'ic_no', status: idMatch(c.nric_status) },
+      ...(wrong ? [{ key: 'type', status: 'not' as FactStatus }] : []),
+      { key: 'name', status: wrong ? 'not' : idMatch(c.name_status) },
+      { key: 'ic_no', status: wrong ? 'not' : idMatch(c.nric_status) },
+      ...(!wrong && (inst === 'not_shown' || inst === 'untied') ? [{ key: 'institution', status: 'partial' as FactStatus }] : []),
       { key: 'cgpa', status: (c.cgpa || '').trim() ? 'verified' : 'unknown' },
     ]
   }
