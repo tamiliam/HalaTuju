@@ -20,6 +20,9 @@ from ..services import PauseError, may_pause, set_paused
 
 from .base import _AdminBase
 from .gift_programmes import AdminProgrammeListView
+from ..staff_languages import (
+    REVIEW_FLUENCY as _REVIEW_FLUENCY, other_language_of, reviewer_languages as _reviewer_languages,
+)
 from ..staff_contact import (
     assigner_sees_phone, new_profile_defaults, works_with_students,
 )
@@ -31,10 +34,6 @@ from ..staff_contact import (
 logger = logging.getLogger('apps.scholarship.views_admin')
 
 
-#: Which languages count as "can review in this" — conversational or better. Mirrors
-#: `AdminAssignableAdminsView.langs`; both read `ReviewerProfile`, so keep them in step.
-_REVIEW_FLUENCY = ('conversational', 'fluent')
-
 #: An application still waiting for this reviewer's verdict. Narrower than "not decided":
 #: `ASSIGNABLE_STATUSES` is where a review is actually outstanding.
 _REVIEWER_OPEN_STATUSES = ('profile_complete', 'interviewing')
@@ -44,20 +43,6 @@ _REVIEWER_OPEN_STATUSES = ('profile_complete', 'interviewing')
 #: recommended on the way. ⚠ EXCEPT `closed` WITHOUT `recommended_at` (TD-352): an officer may now
 #: close a stalled case before QC ever accepted it, so `closed` counts here only with the stamp.
 _REVIEWER_PROGRESSED_STATUSES = ('recommended', 'awarded', 'active', 'maintenance', 'closed')
-
-
-def _reviewer_languages(admin):
-    rp = getattr(admin, 'reviewer_profile', None)
-    if rp is None:
-        return []
-    return [code for code, lvl in (('en', rp.english_fluency),
-                                   ('ms', rp.bm_fluency),
-                                   ('ta', rp.tamil_fluency)) if lvl in _REVIEW_FLUENCY]
-
-
-def _other_language(admin):
-    rp = getattr(admin, 'reviewer_profile', None)
-    return rp.spoken_other_language() if rp is not None else ''
 
 
 def _median_days(values):
@@ -190,7 +175,7 @@ def _reviewer_dict(admin, work):
         'languages': _reviewer_languages(admin),
         # Common profile S2: the optional fourth language, by NAME ('' when none or not spoken well
         # enough) — beside the en/ms/ta codes, never inside them.
-        'other_language': _other_language(admin),
+        'other_language': other_language_of(admin),
         # `open_now` stays: the revoke warning counts both kinds (request #51's analysis).
         'open_now': work['open_now'],
         'awaiting_review': work['awaiting_review'],
