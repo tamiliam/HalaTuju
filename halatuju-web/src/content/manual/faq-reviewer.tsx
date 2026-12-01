@@ -383,7 +383,7 @@ export const REVIEWER_FAQ: QA[] = [
         wording no longer claims we could not use a bill the student never sent. The student may tap <strong>I
         don&rsquo;t have this</strong> and give a reason. A bill left open, or declined, is never a gap against the
         student; read the reason in <strong>Outstanding</strong> and judge it yourself. Like any open request, a
-        bill still open holds the case until the student answers or her answer window ends.</>,
+        bill ask that is still open holds the case, so it cannot be assigned, until the student answers or her answer window ends.</>,
     },
     {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
