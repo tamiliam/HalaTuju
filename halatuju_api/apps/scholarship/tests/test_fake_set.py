@@ -40,6 +40,8 @@ class FakeSetTests(SimpleTestCase):
         self.assertEqual([r for r in rows if r[1] != 'PASS'], [])
         self.assertEqual(counts['clean'], 8)
         self.assertEqual(counts['caught'] + counts['missed'], len(MANIFEST) - 8)
+        # Pinned so a lost catch shows up even if someone re-records the manifest.
+        self.assertEqual((counts['caught'], counts['missed']), (5, 26))
 
     def test_clean_copies_are_read_and_misses_are_recorded(self):
         for e in MANIFEST:
