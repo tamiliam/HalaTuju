@@ -126,3 +126,34 @@ class TestNoActingAdminKeepsTodaysBehaviour(_Base):
         self._queue(REVIEWER_ADDRESS.upper())
         assign_notify.send_pending()
         self.assert_unchanged_alias()
+
+
+class TestABadAssignerAddressNeverCostsTheReviewerTheirMail(_Base):
+    """Review round 1: a malformed, multiple or display-name snapshot falls back to the alias, and
+    the reviewer still gets exactly one mail."""
+
+    def _send_with(self, by_email):
+        AssignmentEvent.objects.create(
+            application=self.app, to_admin=self.reviewer, by_email=by_email, notify_state='pending')
+        self.app.assigned_to = self.reviewer
+        self.app.assigned_at = timezone.now()
+        self.app.save(update_fields=['assigned_to', 'assigned_at'])
+        assign_notify.send_pending()
+
+    def test_each_bad_value_falls_back_to_the_alias_with_one_mail(self):
+        for bad in ('not-an-address@', 'zz@@example.test', 'a@example.test, b@example.test',
+                    'a@example.test; b@example.test', 'a@example.test\nb@example.test',
+                    'Some Name <a@example.test>', 'a b@example.test'):
+            with self.subTest(bad=bad):
+                AssignmentEvent.objects.all().delete()
+                mail.outbox.clear()
+                self._send_with(bad)
+                self.assert_unchanged_alias()
+
+    def test_a_valid_address_with_capitals_and_outer_spaces_is_still_used(self):
+        self._send_with('  ZZ-Assigner@Example.test  ')
+        self.assertEqual(list(self.reviewer_mail().reply_to), ['ZZ-Assigner@Example.test'])
+
+    def test_a_bad_address_writes_nothing_to_the_log(self):
+        with self.assertNoLogs('apps.scholarship.assign_notify', level='DEBUG'):
+            self._send_with('a@example.test, b@example.test')

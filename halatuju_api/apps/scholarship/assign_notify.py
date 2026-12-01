@@ -24,6 +24,8 @@ both, with the SAME gates and the SAME content (moved verbatim below):
 import logging
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -50,7 +52,16 @@ def _assigner_reply_to(event, reviewer):
     keeps the interview alias, when no acting admin is known (empty snapshot) or the assigner is the
     reviewer's own address (a reply to oneself reaches nobody)."""
     by = (event.by_email or '').strip()
-    if '@' not in by or by.lower() == (getattr(reviewer, 'email', '') or '').strip().lower():
+    if by.lower() == (getattr(reviewer, 'email', '') or '').strip().lower():
+        return None
+    # Exactly ONE plain address: a malformed value, a list, a display-name form or a newline would
+    # make the send fail or reply to the wrong people, and a working alias beats a broken reply path.
+    # Nothing is logged here (an address never goes to a log).
+    if not by or any(ch.isspace() or ch in ',;<>' for ch in by):
+        return None
+    try:
+        validate_email(by)
+    except ValidationError:
         return None
     return [by]
 
