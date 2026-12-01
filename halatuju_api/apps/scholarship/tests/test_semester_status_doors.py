@@ -7,7 +7,9 @@
 - ``promotion._slip_completeness`` still counts the name, IC and CGPA values, not their states.
 
 Every value is invented. No AI call, no live database."""
+import json
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
 
@@ -18,6 +20,7 @@ from apps.scholarship.management.commands.reread_academic_ocr import _NOT_READ, 
 from apps.scholarship.models import ResolutionItem
 from apps.scholarship.promotion import _slip_completeness
 from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
 from apps.scholarship.tests.factories import create_document, make_application, make_student
 from apps.scholarship.tests.test_semester_read import FAKE_IC
 from apps.scholarship.tests.test_semester_status import NAME, NEW_KEYS, OLD_KEYS, new_vf, stored
@@ -39,14 +42,32 @@ class SerializerTests(TestCase):
     def setUpTestData(cls):
         cls.app = make_application(student=make_student(name=NAME, nric=FAKE_IC))
 
-    def served(self, vf, path):
-        return ApplicantDocumentSerializer().get_semester_check(sem_doc(self.app, vf, path))
+    def served(self, vf, path, serializer=ApplicantDocumentSerializer):
+        return serializer().get_semester_check(sem_doc(self.app, vf, path))
 
-    def test_a_new_read_serves_the_new_keys(self):
-        c = self.served(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT')), 'sem-new')
+    def test_a_new_read_serves_the_new_keys_to_the_officer(self):
+        c = self.served(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT')), 'sem-new',
+                        AdminApplicantDocumentSerializer)
         self.assertEqual(set(c), NEW_KEYS)
         self.assertEqual((c['nric_status'], c['institution_status'], c['kind_status'], c['cgpa_status']),
                          ('not_printed', 'shown', 'match', 'read'))
+
+    def test_the_student_is_not_served_the_institution(self):
+        c = self.served(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT')), 'sem-stu')
+        self.assertEqual(set(c), NEW_KEYS - {'institution', 'institution_status'})
+        self.assertEqual((c['nric_status'], c['kind_status'], c['cgpa_status']), ('not_printed', 'match', 'read'))
+
+    def test_the_read_institution_text_is_nowhere_in_the_student_document(self):
+        doc = sem_doc(self.app, new_vf(stored(institution='ZZ TEST COLLEGE')), 'sem-zz')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            student = json.dumps(ApplicantDocumentSerializer(doc).data, default=str)
+            officer = json.dumps(AdminApplicantDocumentSerializer(doc).data, default=str)
+        self.assertNotIn('ZZ TEST COLLEGE', student)
+        self.assertIn('ZZ TEST COLLEGE', officer)
+
+    def test_an_old_read_serves_the_same_five_to_both_doors(self):
+        for ser in (ApplicantDocumentSerializer, AdminApplicantDocumentSerializer):
+            self.assertEqual(set(self.served(OLD, f'sem-old-{ser.__name__}', ser)), OLD_KEYS)
 
     def test_an_old_read_serves_the_old_five(self):
         c = self.served(OLD, 'sem-old')

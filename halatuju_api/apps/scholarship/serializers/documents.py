@@ -17,6 +17,26 @@ CHIP_FALLBACKS = {'count': 0}
 _CHIP_FALLBACK_LOGGED: set = set()
 
 
+#: The semester result's institution read: the officer's row only (study 3.5), never served to the student.
+_OFFICER_ONLY_SEMESTER = ('institution', 'institution_status')
+_INSTITUTION_FIELDS = ('institution', 'semester_institution_state')
+
+
+def _student_view(check):
+    """The semester check as the STUDENT is served it: without the institution read or its status."""
+    if not isinstance(check, dict):
+        return check
+    return {k: v for k, v in check.items() if k not in _OFFICER_ONLY_SEMESTER}
+
+
+def _without_institution(vf):
+    """A copy of ``vision_fields`` without the institution read and its state (the stored read is untouched)."""
+    fields = vf.get('fields')
+    if not isinstance(fields, dict) or not set(_INSTITUTION_FIELDS) & fields.keys():
+        return vf
+    return {**vf, 'fields': {k: v for k, v in fields.items() if k not in _INSTITUTION_FIELDS}}
+
+
 def _chip_module(audience):
     """The officer's chips (``doc_chips``) or the student's (``doc_chips_student``)."""
     return doc_chips if audience == 'officer' else doc_chips_student
@@ -179,6 +199,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics
                 if kept is not served['warnings']:
                     served = {**served, 'warnings': kept}
+            if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
+                served = _without_institution(served)     # study 3.5: the Institution is officer only
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)
@@ -376,7 +398,7 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         if obj.doc_type != 'semester_result':
             return None
         from ..academic_engine import semester_check
-        return semester_check(obj)
+        return _student_view(semester_check(obj)) if self.chip_audience == 'student' else semester_check(obj)
 
     def get_school_leaving_check(self, obj):
         """{school, name, name_status, nric, nric_status, kelakuan, activities} for a school-leaving

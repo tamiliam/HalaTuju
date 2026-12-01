@@ -86,7 +86,13 @@ def left_out(doc, include_decided=False) -> str:
     return ''
 
 
-def _select(qs, ids, unprocessed, include_decided, stop_at):
+def _on_pass_reason(doc, marker) -> str:
+    """Why a row already stamped on this pass is not read again: it ERRORED on it, or it was read."""
+    mark = (doc.vision_fields or {}).get(marker) if isinstance(doc.vision_fields, dict) else None
+    return 'errored_on_this_pass' if mark == 'error' else 'already_on_this_pass'
+
+
+def _select(qs, ids, unprocessed, include_decided, stop_at, marker=''):
     """``(counts by state, batch, [(id, reason)] left out)``. With ``ids``: exactly those, in order, each
     one classified. Without: a sweep in id order that stops once ``stop_at`` rows are chosen (None = scan all)."""
     counts, batch, skipped = {}, [], []
@@ -95,7 +101,7 @@ def _select(qs, ids, unprocessed, include_decided, stop_at):
         for i in ids:
             doc = found.get(i)
             why = 'not_found_or_out_of_scope' if doc is None else (
-                left_out(doc, include_decided) or ('fresh' if unprocessed(doc) else 'already_on_this_pass'))
+                left_out(doc, include_decided) or ('fresh' if unprocessed(doc) else _on_pass_reason(doc, marker)))
             counts[why] = counts.get(why, 0) + 1
             if why == 'fresh':
                 batch.append(doc)
@@ -254,12 +260,17 @@ class Command(BaseCommand):
 
         qs = ApplicantDocument.objects.filter(doc_type__in=types).select_related('application').order_by('id')
         counts, batch, skipped_ids = _select(qs, ids, unprocessed, include_decided,
-                                             None if dry_run else limit)
+                                             None if dry_run else limit, marker)
         counts['fresh'] = len(batch)
         self.stdout.write(f'reextract: pass={marker} ' + ' '.join(f'{k}={counts[k]}' for k in sorted(counts)))
         for i, why in skipped_ids:
             self.stdout.write(f'reextract: id {i} left out: {why}')
+        cut = 0
         if limit is not None:
+            cut = len(batch) - limit if ids is not None and len(batch) > limit else 0
+            if cut:      # a list of ids cut by a smaller --limit is never silent: say how many were left out
+                self.stdout.write(f'reextract: --limit {limit} left out {cut} of the {len(batch)} listed ids '
+                                  f'(not read this run)')
             batch = batch[:limit]
         if dry_run:
             for doc in batch:
@@ -299,4 +310,5 @@ class Command(BaseCommand):
             if (d.vision_fields or {}).get(marker) == 'error')
         self.stdout.write(
             f'reextract: processed {done} ({errors} errors this run), {remaining} remaining, '
-            f'{error_total} marked error total — re-attempt those with --retry-errors.')
+            f'{error_total} marked error total — re-attempt those with --retry-errors.'
+            + (f' {cut} listed ids left out by --limit.' if cut else ''))

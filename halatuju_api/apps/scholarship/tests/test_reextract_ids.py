@@ -155,6 +155,41 @@ class ReextractIdsTests(TestCase):
         self.assertTrue(d0.vision_fields.get(OLD))      # the old stamp survives
 
     @patch(RE, side_effect=_stamped)
+    def test_the_environment_door_takes_the_ids(self, mock_re):
+        d0, d1, d2 = self.docs
+        with patch.dict('os.environ', {'REEXTRACT_IDS': f'{d0.pk},{d2.pk}'}):
+            self._run()
+        self.assertEqual(self._got(mock_re), sorted([d0.pk, d2.pk]))
+        d1.refresh_from_db()
+        self.assertNotIn(NEW, d1.vision_fields or {})
+
+    @patch(RE, side_effect=_stamped)
+    def test_ids_cut_by_a_smaller_limit_are_counted_loudly(self, mock_re):
+        out = self._run('--ids', self._ids(*self.docs), '--limit', '2')
+        self.assertEqual(mock_re.call_count, 2)
+        self.assertIn('--limit 2 left out 1 of the 3 listed ids', out)
+        self.assertIn('1 listed ids left out by --limit.', out)
+
+    @patch(RE, side_effect=_stamped)
+    def test_no_cut_line_when_the_limit_covers_every_id(self, mock_re):
+        out = self._run('--ids', self._ids(*self.docs), '--limit', '3')
+        self.assertNotIn('left out by --limit', out)
+        self.assertNotIn('--limit 3 left out', out)
+
+    @patch(RE, side_effect=_stamped)
+    def test_an_errored_id_is_reported_as_errored_not_as_read(self, mock_re):
+        d0, d1, _ = self.docs
+        for d, mark in ((d0, 'error'), (d1, True)):
+            d.vision_fields = {NEW: mark}
+            d.save(update_fields=['vision_fields'])
+        out = self._run('--ids', self._ids(d0, d1))
+        self.assertEqual(mock_re.call_count, 0)
+        self.assertIn(f'id {d0.pk} left out: errored_on_this_pass', out)
+        self.assertIn(f'id {d1.pk} left out: already_on_this_pass', out)
+        self.assertIn('errored_on_this_pass=1', out)
+        self.assertIn('already_on_this_pass=1', out)
+
+    @patch(RE, side_effect=_stamped)
     def test_ids_are_not_capped_by_the_default_batch_size(self, mock_re):
         extra = [create_document(application=self.app, doc_type='results_slip', storage_path=f'x{i}')
                  for i in range(22)]
