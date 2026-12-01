@@ -102,7 +102,7 @@ def _gap_sets(application):
     from .income_engine import (
         utility_holder_unknown, utility_address_mismatch, household_status_gaps,
         stale_income_proof, sibling_tertiary_funding_unknown,
-        unemployment_detail_gap, unemployment_epf_members,
+        unemployment_detail_gap,
         # V4 — promoted human ask-themes (audit §E).
         school_leaving_cert_gap, semester_result_gap, employed_epf_members,
         deceased_parent_detail_gap, informal_work_detail_gap, household_roster_undercount,
@@ -193,8 +193,11 @@ def _gap_sets(application):
     proof_wanted.update(_STR_IC_CODE[(m, kind)] for kind, members in ic_asks.items() for m in members)
     if near_miss:                                        # TD-409: a near-miss STR name → its IC-number page
         proof_wanted.add('str_needs_recipient_ic')
-    # Per-member EPF requests (employed-with-payslip OR unemployed) — union, one per member, TAGGED.
-    for m in set(employed_epf_members(application)) | set(unemployment_epf_members(application)):
+    # Per-member EPF requests (employed-with-payslip), one per member, TAGGED. Income S1 (28 Nov 2026):
+    # NO EPF ask to an 'unemployed' member (roster occupation, `unemployed_members`) — a statement for
+    # someone with no job confirms nothing and was a dead end; his unemployment is asked about by
+    # `unemployment_detail_unknown` instead. An open ask of that kind closes on the next sync.
+    for m in employed_epf_members(application):
         code = _MEMBER_EPF_CODE.get(m)
         if code:
             proof_wanted.add(code)

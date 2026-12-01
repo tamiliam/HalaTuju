@@ -92,8 +92,8 @@ DOC_SPECS = {
     # uncapped — clears when declared_income_gaps() empties (a support doc arrives, or a valid STR).
     'declared_income_evidence_missing': {'doc_type': 'income_support_doc'},
     'str_needs_recipient_ic': {'doc_type': 'str'},   # TD-409: a near-miss STR name → its IC-number page
-    # Per-member EPF request (soft, OPTIONAL) — a member (employed with a payslip but no EPF, OR 'unemployed'
-    # where an all-zeros/lapsed EPF corroborates it) has no EPF on file. TAGGED to that person: a memberless
+    # Per-member EPF request (soft, OPTIONAL) — an employed member with a payslip but no EPF. (No longer raised for an
+    # 'unemployed' member: income S1, 28 Nov 2026.) TAGGED to that person: a memberless
     # request landed the upload BLANK-tagged (the #63 leak). Clears when that member's EPF arrives.
     'father_epf_missing':   {'member': 'father', 'doc_type': 'epf', 'optional': True},
     'mother_epf_missing':   {'member': 'mother', 'doc_type': 'epf', 'optional': True},
