@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Reviewer Fix A (TD-844) - a staff person who never signed in is not working staff; the Assigned column uses plain words (2026-12-02)
+
+- **The rule (owner, 2 Dec 2026):** a staff person who was invited and never signed in (`first_seen_at` is empty) is a pending invitee. A pending invitee shows only under Invitations. They are not working staff and cannot be picked: not in the assign lists, the reviewers pages, the gift report, the Team Admins tab, or the organisation-admin side of case-note notices. The Team candidates list still shows them, with the label "Not signed in yet", by design.
+- **One shared rule:** the duplicate `staff_permissions.has_signed_in` is gone. The row form is `staff_lifecycle.has_signed_in` (M2d A1); the queryset form stays `staff_permissions.signed_in`. A revoked row still shows. A case already held by a pending person keeps the holder's name on the list and on the case page (pinned by a test).
+- **Assigned column and list header:** "Ready", the language as a short word ("English", "B. Malaysia", "Tamil") and a short date in place of the long sentences. The ready date reads a full time on the Kuala Lumpur day; the Malay date is day then month. The header "Merit /100" is now "Merit".
+- **Team page:** the note "never quality-checks a case they reviewed" is gone (the server guard stays). The remove tooltip for a revoked person who never signed in no longer says "withdraw their invitation": it says to invite them again, and to ask the platform team if that is refused (`refusal.not_arrived_revoked`).
+- **Gift report:** the signed-in column is dropped; pending invitees stay out until they sign in.
+- **Case notes:** a case note that reaches nobody now writes one warning to the log, with ids only.
+- **Code layout:** the reviewer language helpers (`REVIEW_FLUENCY`, `reviewer_languages`, `other_language_of`) moved from `views_admin/reviewers.py` to `staff_languages.py` (605 to 590 lines, under the 600-line limit). Behaviour is the same.
+- **Guide:** the reviewer Guide (`content/manual/role-org-admin.tsx`) was updated in English.
+- **Reviews:** round 1 (fresh Opus) passed with fixes; round 2 (fresh Sonnet) passed with fixes. All fixes are in the branch (`af942ae0d`, `1047b5472`, `c406bc9f6`).
+- **Money mail lists (read by code, not run):** the payment chain, the withdrawal checkers and the credit steps cannot include a never-signed-in person. Two lists can: `foundation_notify_emails` (`bursary.py`) and `escalation_recipients` (`management/commands/send_review_nudges.py`). Left as they are. Live read by the lead on 2026-12-02 (counts only): active super admins 1, pending 0; active organisation admins 2, pending 0; cases held by a pending person 0.
+- **Tests:** new `test_signed_in_working_staff.py` (pending left out, signed-in stays, held-case label kept, the 404s on pending invitees for the three reviewer endpoints). New shared factory `make_working_admin` (`first_seen_at` set); fixtures meant as working staff now sign in. No assertion weakened, no budget touched. One test was rewritten on purpose, with a comment: `test_m2d_assign_signed_in.test_a_never_signed_in_reviewer_is_not_offered` (it used to expect the person listed with assignable false).
+- **Release note:** no migration. Services: api + web. Owner phone checks after it is live: (a) Team page: a person who never signed in shows only under Invitations, not in Admins or Reviewers; (b) Applications list: the Assigned column shows Ready, the language and the right date; (c) assigning a case: a never-signed-in person is not offered.
+- **Known limits (TD-844, logged, not built, by the lead's call):** see the register entry (ten items).
+- **Translation list for Sol (en / ms / ta):**
+  - `admin.team.notSignedIn` (new): "Not signed in yet" / "Belum log masuk" / "இன்னும் உள்நுழையவில்லை"
+  - `admin.scholarship.assignedCell.ready` (new): "Ready" / "Sedia" / "தயார்"
+  - `admin.scholarship.assignedCell.langEn` (new): "English" / "B. Inggeris" / "ஆங்கிலம்"
+  - `admin.scholarship.assignedCell.langMs` (new): "B. Malaysia" / "B. Malaysia" / "மலாய்"
+  - `admin.scholarship.assignedCell.langTa` (new): "Tamil" / "B. Tamil" / "தமிழ்"
+  - `admin.scholarship.assignedCell.readyOn` (changed): "{month} {day}" / "{day} {month}" / "{month} {day}"
+  - the list header `merit` (changed, same position as before): "Merit" / "Merit" / "மெரிட்"
+  - `refusal.not_arrived_revoked` (new): "Their access is switched off and they never signed in, so there is nothing to remove. To bring them back, invite them again. If that is refused, ask the platform team." / "Akses mereka telah ditutup dan mereka tidak pernah log masuk, jadi tiada apa yang perlu dikeluarkan. Untuk membawa mereka kembali, jemput mereka sekali lagi. Jika itu ditolak, hubungi pasukan platform." / "அவரின் அணுகல் நிறுத்தப்பட்டுள்ளது; அவர் ஒருபோதும் உள்நுழையவில்லை. எனவே நீக்குவதற்கு ஒன்றுமில்லை. மீண்டும் சேர்க்க, அவரை மீண்டும் அழையுங்கள். அது மறுக்கப்பட்டால், தளக் குழுவிடம் கேளுங்கள்."
+  - Removed: `admin.team.noSelfQc`, `admin.scholarship.prefersLang`. Unchanged: `assignedCell.notReady`.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
