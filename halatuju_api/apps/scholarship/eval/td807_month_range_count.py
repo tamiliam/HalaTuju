@@ -24,7 +24,9 @@ the new one is the engine's own. Per document type (live documents only, superse
   recency_changed  the dedup / promotion recency moved (``freshness._income_doc_recency``, read by
                    ``promotion`` slot quality and ``dedupe_income_proof``). It reads its OWN fields:
                    a bill's ``billing_period`` only (not ``bill_date``), a slip's ``period``, an EPF
-                   ``statement_date`` (then its year), so it can move when the columns above do not
+                   ``statement_date`` (then its year), so it can move when the columns above do not.
+                   It counts documents, not slots: the dedup only re-picks at the next upload in that slot,
+                   so the number is an upper bound on kept-document changes
 
 Run (owner's word only):  python manage.py shell -c "from apps.scholarship.eval import td807_month_range_count as m; m.main()"
 """

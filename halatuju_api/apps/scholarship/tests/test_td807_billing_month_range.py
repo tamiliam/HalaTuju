@@ -86,6 +86,10 @@ NOT_COVERED = [
     ('1hb Dis 2025 - 31hb Jan 2026', (2025, 1)),
     ('1 Dis 2025 - 31hb Jan 2026', (2025, 1)),
     ('1st Dec 2025 to 31st Jan 2026', (2025, 1)),
+    ('Dis 2025 sehingga ke Jan 2026', (2025, 1)),
+    ('Dis 2025 hingga ke Jan 2026', (2025, 1)),
+    ('Dis 2025 \u2011 Jan 2026', (2025, 1)),   # non-breaking hyphen U+2011
+    ('Dis 2025 -- Jan 2026', (2025, 1)),
 ]
 
 # (text, expected) - read exactly as before the fix (not a single clear named range).
