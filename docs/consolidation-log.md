@@ -8,6 +8,11 @@ Consolidation Review (see `Settings/_workflows/small-change-lane.md` Part B).
 _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries are clustered in that review, and line by line in git at the commit before it)_
 
 - 2026-11-28 aa079ffd0 fix: apply draft drops My Plans answered under other results (TD-785) - web, lib/applyDraft.ts
+- 2026-12-01 558bd1efb 915059483 fix: #807 a short SPM slip read for a tertiary holder shows the Subjects chip amber (TD-834) - api, doc_chips_academic.py, academic_engine.py
+- 2026-12-01 fb7e0943d test: the decisionMissing greyed-press test no longer flakes (TD-835) - web, view.decisionMissing.test.tsx
+- 2026-12-01 6d9b146b6 89193b79d aa1663d67 c911f5b51 fix: spm-slip-guard - a short deterministic SPM slip read goes to the AI read (TD-836) - api, slip_guard.py, academic_engine.py, vision/field_extraction.py
+- 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
+- 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
 
 
 ## Sprints since the last review
