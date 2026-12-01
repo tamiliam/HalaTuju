@@ -182,8 +182,12 @@ def _sync_household_size_confirm(application, existing, now, *, may_ask=None):
                      'last_confirmed_at': item.resolved_at.isoformat() if item.resolved_at else None}
         params = item.params if isinstance(item.params, dict) else {}
         item.status, item.resolved_by, item.resolved_at = 'open', '', None
+        # A re-opened ask starts clean, like the doc-kind re-open: the old one-tap 'confirmed' must
+        # not read as an answer to the new numbers (what was confirmed stays in the trace above).
+        item.resolution_text, item.resolution_doc = '', None
         item.params = {**params, **live, **trace}
-        item.save(update_fields=['status', 'resolved_by', 'resolved_at', 'params'])
+        item.save(update_fields=['status', 'resolved_by', 'resolved_at', 'resolution_text',
+                                 'resolution_doc', 'params'])
         return True    # the caller re-notifies, like the doc-kind and STPM re-opens
     if hs and item is None:
         if not _machine_may_ask(application, may_ask):

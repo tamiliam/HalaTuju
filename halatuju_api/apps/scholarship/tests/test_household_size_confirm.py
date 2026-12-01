@@ -382,3 +382,36 @@ class TestANewAskObeysTheStageGate(TestCase):
         item = app.resolution_items.get(code='household_size_confirm')
         self.assertEqual(item.status, 'open')
         self.assertEqual((item.params['described'], item.params['size']), (6, 2))
+
+
+class TestAReopenedAskStartsClean(_Base):
+    """A machine re-open clears the old answer text and document, like the doc-kind re-open; the
+    numbers the student confirmed stay in the params trace. Before the fix the old 'confirmed' text
+    stayed on the open ask."""
+
+    def test_a_student_confirm_reopened_on_new_numbers_has_no_old_answer(self):
+        from apps.scholarship.resolution import resolve_item
+        app = self._app(size=2)
+        _sync_household_size_confirm(app, _existing(app), timezone.now())
+        item = resolve_item(app.resolution_items.get(code='household_size_confirm'),
+                            text='confirmed', by='student')
+        self.assertEqual(item.resolution_text, 'confirmed')
+        app.siblings_in_school = 3                          # described 6, size 2
+        app.save(update_fields=['siblings_in_school'])
+        self.assertTrue(_sync_household_size_confirm(app, _existing(app), timezone.now(),
+                                                     may_ask=True))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolution_text, item.resolution_doc), ('open', '', None))
+        self.assertEqual((item.params['last_confirmed_described'],
+                          item.params['last_confirmed_size']), (5, 2))
+
+    def test_a_system_closed_ask_that_comes_back_has_no_old_answer(self):
+        app = self._app(size=2)
+        _sync_household_size_confirm(app, _existing(app), timezone.now())
+        item = app.resolution_items.get(code='household_size_confirm')
+        item.status, item.resolved_by, item.resolution_text = 'resolved', 'system', 'confirmed'
+        item.save(update_fields=['status', 'resolved_by', 'resolution_text'])
+        self.assertTrue(_sync_household_size_confirm(app, _existing(app), timezone.now(),
+                                                     may_ask=True))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolution_text), ('open', ''))
