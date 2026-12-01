@@ -373,7 +373,9 @@ class TestReviewerAssignment(TestCase):
             assign_notify.send_pending()             # the assign-emails cron
         m.assert_called_once_with(
             to_email='rev@example.com', reviewer_name='Reviewer',
-            ref=pool_ref(self.app.id), programme='B40', review_by=ANY)
+            ref=pool_ref(self.app.id), programme='B40', review_by=ANY,
+            # The owner changed the rule on 29 Nov 2026: a reply goes to the admin who assigned.
+            reply_to=['super@example.com'])
 
     def test_unassign_sends_no_email(self):
         self.app.assigned_to = self.reviewer

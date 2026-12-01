@@ -42,7 +42,7 @@ _REVIEWER_STOPPED = 'stopped'
 _REVIEWER_LEGACY = 'legacy'
 
 
-def _reviewer_render(kind, to_email, context):
+def _reviewer_render(kind, to_email, context, reply_to=None):
     """Send one of the five reviewer emails FROM ITS STORED TEMPLATE, if there is one.
 
     Returns `_REVIEWER_SENT` (the row governed and we sent), `_REVIEWER_STOPPED` (the row exists
@@ -81,20 +81,23 @@ def _reviewer_render(kind, to_email, context):
     # ⚠ The SENDER stays `interview@` with the interview unsubscribe headers, the same envelope
     # these five have always used. `_send_html` defaults to it; naming it is cheaper than the
     # request-#3 trap in reverse, where the wrong alias looked identical at the call site.
-    _send_html(to_email, subject, html_body, text_body)
+    _send_html(to_email, subject, html_body, text_body, reply_to=reply_to)
     return _REVIEWER_SENT
 
 
-def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='', review_by=''):
+def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='', review_by='',
+                                 reply_to=None):
     """F7: notify a reviewer that an applicant has been assigned to them. English-only
     (reviewers are internal staff). Sent on each (re)assignment — never re-sent for an
     unchanged assignee, because assign_reviewer short-circuits a no-op before this fires.
     From the monitored interview@ alias so 'reply to reassign' actually reaches a person.
-    Best-effort — swallows send failures so a mail hiccup never breaks the assignment."""
+    ``reply_to`` (owner, 29 Nov 2026): a list holding ONLY the admin who assigned the case, so a
+    reply reaches that person; None keeps the interview alias. Best-effort — swallows send failures
+    so a mail hiccup never breaks the assignment."""
     outcome = _reviewer_render('reviewer_assigned', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'programme': programme,
         'review_by': review_by,
-    })
+    }, reply_to=reply_to)
     if outcome is not _REVIEWER_LEGACY:
         return outcome is _REVIEWER_SENT
     reviewer = reviewer_name or 'there'
@@ -111,7 +114,8 @@ def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='
         f"Can't take this one? Just reply and we'll reassign it.\n\n"
         f'{_REVIEWER_SIGNOFF}'
     )
-    return _send_plain(to_email, _reviewer_subject('New applicant assigned to you', ref), body)
+    return _send_plain(to_email, _reviewer_subject('New applicant assigned to you', ref), body,
+                       reply_to=reply_to)
 
 
 _PARTNER_ROLE_LABELS = {

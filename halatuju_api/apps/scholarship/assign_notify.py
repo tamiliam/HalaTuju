@@ -43,6 +43,18 @@ BATCH = 50
 _BEFORE_INTERVIEW = frozenset({'submitted', 'shortlisted', 'profile_complete', 'interviewing'})
 
 
+def _assigner_reply_to(event, reviewer):
+    """Owner, 29 Nov 2026: a reply to the reviewer's email goes to the admin who assigned the case,
+    and only to them. The address is the event's own ``by_email`` snapshot (taken at the assign, so a
+    later queue send still names who acted, even if that account is inactive by then). None, which
+    keeps the interview alias, when no acting admin is known (empty snapshot) or the assigner is the
+    reviewer's own address (a reply to oneself reaches nobody)."""
+    by = (event.by_email or '').strip()
+    if '@' not in by or by.lower() == (getattr(reviewer, 'email', '') or '').strip().lower():
+        return None
+    return [by]
+
+
 def send_assignment_emails(event):
     """The two emails for one assignment. MOVED VERBATIM from ``assign_reviewer`` (A2.3); only the
     reviewer, the case and the assignment time now come from ``event``."""
@@ -77,6 +89,7 @@ def send_assignment_emails(event):
                     ref=pool_ref(application.id),
                     programme=getattr(application.cohort, 'name', '') if application.cohort else '',
                     review_by=review_by.strftime('%d %b %Y'),
+                    reply_to=_assigner_reply_to(event, reviewer),
                 )
         except Exception:
             logger.warning('reviewer assigned email failed event=%s', event.id, exc_info=True)
