@@ -51,7 +51,10 @@ class ResolutionItem(models.Model):
     # a synthetic 'officer_<n>'. Drives the i18n copy + the resolution UI (S4).
     code = models.CharField(max_length=60)
     # The verdict item's params, frozen for display (so the queue reads the same
-    # even if the underlying data later changes).
+    # even if the underlying data later changes). Exceptions on purpose: an OPEN
+    # household_size_confirm follows the live roster count and stated size (request
+    # 913), and the higher-results declare ask refreshes its doc_on_file flag
+    # (higher_owed.refresh_params).
     params = models.JSONField(default=dict, blank=True)
     prompt = models.TextField(
         blank=True, default='',

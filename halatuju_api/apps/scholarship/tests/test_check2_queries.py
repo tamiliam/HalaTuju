@@ -367,6 +367,32 @@ class TestHouseholdProofQueries(_Base):
         item.refresh_from_db()
         self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
 
+    def test_864_working_brother_beside_a_studying_one_still_asked_in_either_order(self):
+        # #864 review (D1): every listed brother is read, so a working one is never dropped.
+        student = {'role': 'brother', 'occupation': 'other'}
+        worker = {'role': 'brother', 'occupation': 'factory'}
+        for others in ([student, worker], [worker, student]):
+            with self.subTest(order=[m['occupation'] for m in others]):
+                self.app.resolution_items.all().delete()
+                self.app.other_family_members = others
+                self.app.siblings_in_school = 1
+                self.app.save()
+                sync_check2_queries(self.app)
+                self.assertIn('brother_income_proof_missing', self._codes())
+
+    def test_864_open_brother_ask_stays_open_when_a_studying_brother_is_listed_first(self):
+        self.app.other_family_members = [{'role': 'brother', 'occupation': 'factory'}]
+        self.app.save()
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='brother_income_proof_missing')
+        self.app.other_family_members = [{'role': 'brother', 'occupation': 'other'},
+                                         {'role': 'brother', 'occupation': 'factory'}]
+        self.app.siblings_in_school = 1
+        self.app.save()
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'open')
+
 
 class TestUtilityClarifyQueries(_Base):
     """#8: the utility holder/address consistency checks also surface as student
@@ -534,6 +560,52 @@ class TestReNotifyOnNewCheck2Item(_Base):
         sync_check2_queries(self.app)
         self.app.refresh_from_db()
         self.assertIsNone(self.app.query_raised_notified_at)
+
+    # Request 913: a household-size ask the SYSTEM closed re-opens when the over-count comes back,
+    # and the re-open re-notifies through the real caller, like the doc-kind and STPM re-opens.
+    def _size(self, size):
+        self.profile.household_size = size
+        self.profile.save(update_fields=['household_size'])
+
+    def _system_closed_size_ask(self):
+        self._size(2)                                 # roster describes 3 > 2 → the ask opens
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual(item.status, 'open')
+        self._size(3)                                 # over-count gone → the system closes it
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+        self.app.query_raised_notified_at = timezone.now()
+        self.app.save(update_fields=['query_raised_notified_at'])
+        sync_check2_queries(self.app)                 # control: nothing new → stamp kept
+        self.app.refresh_from_db()
+        self.assertIsNotNone(self.app.query_raised_notified_at)
+        return item
+
+    def test_913_system_closed_size_ask_reopens_and_renotifies(self):
+        item = self._system_closed_size_ask()
+        others_before = self._codes() - {'household_size_confirm'}
+        self._size(1)                                 # the over-count comes back (3 > 1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+        self.assertEqual((item.params['described'], item.params['size']), (3, 1))
+        self.assertEqual(self._codes() - {'household_size_confirm'}, others_before)  # only this one
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.query_raised_notified_at)   # re-notify armed
+
+    def test_913_size_ask_not_reopened_once_the_machine_may_not_ask(self):
+        item = self._system_closed_size_ask()
+        self.app.status = 'interviewing'              # past Completed: only an officer may ask
+        self.app.save(update_fields=['status'])
+        stamp = self.app.query_raised_notified_at
+        self._size(1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.query_raised_notified_at, stamp)   # untouched
 
 
 class TestV4PromotedAsks(_Base):

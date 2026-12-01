@@ -1058,6 +1058,56 @@ class TestHouseholdCompleteness(SimpleTestCase):
                            others=[{'role': 'sister', 'occupation': 'other'}])
         self.assertEqual(member_income_status(app, 'sister'), 'need_proof')
 
+    # #864 review (D1): the rule reads EVERY listed brother or sister of a role, not just the first.
+    # One entry with a real earning job code keeps the ask, whatever the list order.
+    def test_864_one_working_brother_still_asked_in_either_order(self):
+        student = {'role': 'brother', 'occupation': 'other'}
+        worker = {'role': 'brother', 'occupation': 'factory'}
+        for others in ([student, worker], [worker, student]):
+            with self.subTest(order=[m['occupation'] for m in others]):
+                app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                                   others=others)
+                self.assertEqual(self._member_gaps(app, 'brother'),
+                                 [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_one_working_sister_still_asked_in_either_order(self):
+        student = {'role': 'sister', 'occupation': 'other'}
+        worker = {'role': 'sister', 'occupation': 'factory'}
+        for others in ([student, worker], [worker, student]):
+            with self.subTest(order=[m['occupation'] for m in others]):
+                app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                                   others=others)
+                self.assertEqual(self._member_gaps(app, 'sister'),
+                                 [{'member': 'sister', 'need': 'proof'}])
+
+    def test_864_every_listed_sibling_on_other_not_asked(self):
+        for role in ('brother', 'sister'):
+            with self.subTest(role=role):
+                app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                                   others=[{'role': role, 'occupation': 'other'},
+                                           {'role': role, 'occupation': 'other'}])
+                self.assertEqual(self._member_gaps(app, role), [])
+
+    def test_864_other_beside_a_non_earning_sibling_not_asked_in_either_order(self):
+        # The only possible earner is the 'other' entry, the one #864 reads as studying; the rest
+        # are recorded as not earning. Before #864 the answer hung on the list order.
+        for code in ('unemployed', 'homemaker', 'retired', 'unable', 'deceased', 'no_contact'):
+            student = {'role': 'brother', 'occupation': 'other'}
+            idle = {'role': 'brother', 'occupation': code}
+            for others in ([student, idle], [idle, student]):
+                with self.subTest(order=[m['occupation'] for m in others]):
+                    app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                                       others=others)
+                    self.assertEqual(self._member_gaps(app, 'brother'), [])
+
+    def test_864_other_beside_a_blank_sibling_still_asked(self):
+        # A blank occupation is not known to be non-earning, so it never silences the ask.
+        app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                           others=[{'role': 'brother', 'occupation': 'other'},
+                                   {'role': 'brother', 'occupation': ''}])
+        self.assertEqual(self._member_gaps(app, 'brother'),
+                         [{'member': 'brother', 'need': 'proof'}])
+
     # ── P4: household-size over-count signal ──
     def test_overcount_flags(self):
         app = self._roster(father='gov', mother='homemaker', size=4,

@@ -118,15 +118,23 @@ def member_income_status(application, member):
 
 
 def _studying_sibling_on_other(application, role):
-    """True when ``role`` is a brother or sister whose roster occupation is 'other' AND the student
-    has said at least one sibling studies (``siblings_in_school`` or ``siblings_in_tertiary`` above
-    0; None reads as 0; a test double without the columns reads as 0).
+    """True when ``role`` is a brother or sister, EVERY listed entry of that role is either 'other'
+    or a recorded non-earning code (``family.NON_EARNING``), at least one is 'other', AND the
+    student has said at least one sibling studies (``siblings_in_school`` or ``siblings_in_tertiary``
+    above 0; None reads as 0; a test double without the columns reads as 0).
 
     Request #864: the profession list has no 'student' code, so a studying sibling lands on 'other'
     and was chased for a salary slip. We do not chase a student for a payslip. Only the automatic
     'proof' gap is dropped; the reviewer can still ask by hand. Parents, guardians and siblings with
-    a real job code are untouched, and the typed 'other' text is deliberately not read."""
-    if role not in ('brother', 'sister') or _member_occupation(application, role) != 'other':
+    a real job code are untouched, and the typed 'other' text is deliberately not read.
+
+    Every entry of the role is read, not just the first (review D1): one entry with a real earning
+    code, or a blank one (not known to be non-earning), keeps the ask, whatever the list order."""
+    if role not in ('brother', 'sister'):
+        return False
+    from ..family import NON_EARNING, _roster_occupations
+    occs = _roster_occupations(application, role) or []
+    if 'other' not in occs or not all(o == 'other' or o in NON_EARNING for o in occs):
         return False
     school = getattr(application, 'siblings_in_school', None) or 0
     tertiary = getattr(application, 'siblings_in_tertiary', None) or 0
@@ -138,7 +146,11 @@ def household_status_gaps(application):
     mother, AND each ``other_family_members`` earner (guardian/brother/sister). Generalises
     ``parent_income_gaps`` so a working guardian/sibling with no income document is chased for
     proof too (the sponsor counts the full household income). ``[{'member','need'}]``, empty when
-    all satisfied. Other-members always carry an occupation → they only ever surface 'proof'."""
+    all satisfied. Other-members always carry an occupation → they only ever surface 'proof'.
+
+    Request #864 exception: a brother or sister role gets no 'proof' gap when every listed entry of
+    that role is 'other' or non-earning (at least one 'other') and a sibling is counted as studying
+    — see ``_studying_sibling_on_other``. One entry with a real earning code keeps the gap."""
     gaps = []
     for member in ('father', 'mother'):
         st = member_income_status(application, member)
