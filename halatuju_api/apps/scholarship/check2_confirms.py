@@ -147,18 +147,20 @@ def _confirmed_numbers(item):
 
 
 def household_size_confirmed_now(application, *, item=_UNSET, shortfall=_UNSET):
-    """Is the household size confirmed NOW? (Request #913, A3.) True only when the student answered
-    the ``household_size_confirm`` ask (resolved, ``resolved_by='student'``), an over-count exists
-    today, AND today's ``(described, size)`` equal the numbers the student confirmed (the item's
-    ``params``). A confirmation of other numbers, or with no over-count left, counts for nothing:
-    the cockpit then falls back to its normal ``accounted`` / over-count display.
+    """Is the household size confirmed NOW? (Request #913, A3.) True only when the
+    ``household_size_confirm`` ask was accepted (resolved by the student, or resolved by an officer:
+    ``resolved_by`` is neither '' nor 'system'; a waive is not an accept), an over-count exists
+    today, AND today's ``(described, size)`` equal the numbers on the ask (the item's ``params``).
+    Accepted numbers that are not today's, or no over-count left, count for nothing: the cockpit
+    then falls back to its normal ``accounted`` / over-count display. Known limit: the sync never
+    re-opens an officer-closed ask, so a later change of numbers drops the tick with no new ask.
 
     ``item`` / ``shortfall`` may be passed when the caller already holds them (``item=None`` means
     "no item"); otherwise they are read here. Display and sync only — never a need/eligibility rule."""
     if item is _UNSET:
         item = application.resolution_items.filter(
             code='household_size_confirm', source='check2').first()
-    if item is None or item.status != 'resolved' or item.resolved_by != 'student':
+    if item is None or item.status != 'resolved' or item.resolved_by in ('', 'system'):
         return False
     if shortfall is _UNSET:
         from .income_engine import household_size_shortfall

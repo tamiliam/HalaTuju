@@ -49,8 +49,9 @@ export function householdFigures(app: AdminScholarshipDetail, t: T) {
       notes.push(u.reason === 'unverified' ? t(`${V}.uncheckedUnverified`, { member }) : t(`${V}.uncheckedUnread`, { member }))
     }
   }
-  // Household size: once the student CONFIRMS the roster count (household_size_confirm query), the
-  // roster count leads with a tick and the stated figure drops to a muted "Declared: M" note.
+  // Household size: once the household_size_confirm query is closed as accepted (the student said Yes,
+  // or an officer resolved it) AND today's numbers are still the ones on it, the roster count leads
+  // with a tick and the stated figure drops to a muted "Declared: M" note. A waived query is no tick.
   // Otherwise: a tick when fully accounted, or an amber "Roster counts N" on an unconfirmed over-count.
   const confirmed = !!hc?.size.confirmed
   const size = confirmed ? hc!.size.described : app.household_size

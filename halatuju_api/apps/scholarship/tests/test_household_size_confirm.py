@@ -476,3 +476,63 @@ class TestAStalePageCannotConfirmOtherNumbers(TestCase):
         self.assertEqual(self._post().status_code, 200)
         self.item.refresh_from_db()
         self.assertEqual((self.item.status, self.item.resolved_by), ('resolved', 'student'))
+
+
+class TestAnOfficerAcceptTicksTheHouseholdSize(_Base):
+    """Item 8: an officer who RESOLVES the household-size ask accepts its numbers, so the cockpit
+    ticks them, as for a student Yes. A waive (the panel's "Delete": drop a poorly worded query) is
+    not an accept and gives no tick. The numbers comparison still holds, and the sync never re-opens
+    an officer-closed ask (known limit: a later change of numbers drops the tick with no new ask)."""
+
+    def _closed(self, by, status='resolved'):
+        app = self._app(size=2, uid=f'-{status}-{by}')
+        _sync_household_size_confirm(app, _existing(app), timezone.now())
+        item = app.resolution_items.get(code='household_size_confirm')         # (5, 2)
+        item.status, item.resolved_by, item.resolved_at = status, by, timezone.now()
+        item.save(update_fields=['status', 'resolved_by', 'resolved_at'])
+        return item
+
+    def _tick(self, app):
+        return TestConfirmationFollowsTheConfirmedNumbers._tick(app)
+
+    def test_an_officer_resolve_ticks(self):
+        item = self._closed('officer@example.org')
+        self.assertTrue(self._tick(item.application))
+
+    def test_the_resolve_view_fallback_name_ticks_too(self):
+        item = self._closed('officer')
+        self.assertTrue(self._tick(item.application))
+
+    def test_a_waive_or_a_system_close_does_not_tick(self):
+        for by, status in (('officer@example.org', 'waived'), ('system', 'resolved')):
+            with self.subTest(by=by, status=status):
+                item = self._closed(by, status)
+                self.assertFalse(self._tick(item.application))
+                item.delete()
+
+    def test_an_officer_accept_of_other_numbers_drops_the_tick_and_is_not_reopened(self):
+        item = self._closed('officer@example.org')
+        app = item.application
+        app.siblings_in_school = 3                          # described 6, size 2: still over
+        app.save(update_fields=['siblings_in_school'])
+        self.assertFalse(self._tick(app))
+        self.assertFalse(_sync_household_size_confirm(app, _existing(app), timezone.now(),
+                                                      may_ask=True))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'officer@example.org'))
+
+    def test_the_admin_resolve_action_ticks_and_waive_does_not(self):
+        from apps.scholarship.tests.factories import make_admin
+        for action, ticks in (('resolve', True), ('waive', False)):
+            with self.subTest(action=action):
+                app = self._app(size=2, uid=f'-{action}')
+                _sync_household_size_confirm(app, _existing(app), timezone.now())
+                item = app.resolution_items.get(code='household_size_confirm')
+                admin = make_admin(super_admin=True, email=f'{action}@example.org',
+                                   uid=f'hs-admin-{action}')
+                client = APIClient()
+                client.credentials(HTTP_AUTHORIZATION=f'Bearer {auth_token(admin)}')
+                with override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET):
+                    r = client.post(f'/api/v1/admin/scholarship/resolution-items/{item.id}/{action}/')
+                self.assertEqual(r.status_code, 200, r.content[:300])
+                self.assertEqual(self._tick(app), ticks)

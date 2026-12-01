@@ -359,8 +359,8 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
     income: { documented_total: number | null; all_known: boolean; genuine?: boolean; stated: number | null; matches: boolean
       // Request #54: the total READ so far, the earners holding it back, and whether any income doc is on file.
       read_total?: number | null; unchecked?: Array<{ member: string; reason: 'unverified' | 'unread' }>; has_documents?: boolean }
-    // `confirmed`: the student answered the household_size_confirm query — the cockpit then shows
-    // `described` (the roster count) with a tick + "Declared: {stated}" and uses it for per-capita.
+    // `confirmed`: the household_size_confirm query was accepted (student Yes or officer resolve, not waive)
+    // on today's numbers: the cockpit shows `described` with a tick + "Declared: {stated}" for per-capita.
     size: { described: number; stated: number | null; accounted: boolean; overcount: boolean; confirmed?: boolean }
   }
   documents: AdminApplicantDocument[]
