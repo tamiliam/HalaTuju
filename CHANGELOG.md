@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: TD-INCOME-S1 - quieter bill and EPF asks, plainer words (income roadmap Sprint 1, 2026-12-01)
+
+- **Owner rule (28 Nov):** bills STAY asked and no bill ask is removed; only the wording changes. The roadmap is committed to `docs/plans/income/` (six notes, checked for names, IC numbers and contacts first: none).
+- **Step 0 (refactor):** the ask catalogue (`CLARIFY_SPECS`, `DOC_SPECS`, `GOVERNED_BY` and the member-code maps) moved verbatim from `check2_queries.py` (599 lines) to the new `check2_specs.py`; `check2_queries` re-exports it. Now 404 and 210 lines.
+- **Step 1 (read only):** no gate, status or score counts an open bill recheck or EPF ask. `HELD_WHILE_DEFERRED` only decides whether a raise is held while a document read is deferred; the clarify SLA counts clarify items only; `anomaly_engine` and `verdict_engine` never read `ResolutionItem`; the one place that reads open items by code (`interview_completeness`) looks at four anomaly owners, none a bill or EPF ask. A decline (H7) already closes these asks without touching a verdict.
+- **EPF:** no EPF ask to an unemployed member (roster occupation 'unemployed'). The unemployed branch of the EPF request is gone from `_gap_sets`; an open ask of that kind closes on the next sync. The employed-with-payslip ask is unchanged. `unemployment_epf_members` stays (reviewer evidence and tests read it).
+- **Words (en, ms, ta):** the two bill asks now read "Optional: ... only if you have one" and no longer say "We couldn't use your bill" (they cannot know whether a bill was sent). The six EPF asks drop "alongside his/her payslip". The "Why we ask" line for an EPF statement is "to confirm your parent's income" (was "savings record"). Python titles in `query_item_titles.py` kept in step with the message files (drift test).
+- **Guide + FAQ:** reviewer guide (Asking the student something) and two new reviewer FAQ entries: why no EPF question for an unemployed parent; why a bill shows as optional.
+- **Not changed:** the verdict, the submit gate, eligibility, the model version (the verdict-engine digest is untouched by these files). No migration.
+- **Tests:** `test_check2_queries.py` (no EPF ask for an unemployed father, mother, guardian, brother or sister; the old trigger still reads the member, the sync now raises none; an open ask closes; the unemployment detail ask still follows).
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.

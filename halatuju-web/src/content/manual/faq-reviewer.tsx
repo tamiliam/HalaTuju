@@ -371,6 +371,20 @@ export const REVIEWER_FAQ: QA[] = [
         and the reason shows in <strong>Outstanding</strong>.</>,
     },
     {
+      q: <>Why is there no EPF question for an unemployed parent?</>,
+      a: <>An EPF statement is asked only for a family member who has a job and a payslip: it is there to confirm
+        that person&rsquo;s income. A parent whose status is <strong>unemployed</strong> has no income for it to
+        confirm, so the student is not asked, and an EPF question still open for such a parent closes by itself.
+        The family is asked instead to say briefly why and since when. Nothing about the verdict changes.</>,
+    },
+    {
+      q: <>Why does the student see a water or electricity bill as &ldquo;optional&rdquo;?</>,
+      a: <>A bill says little about need, so it is asked softly: &ldquo;Optional: only if you have one&rdquo;. The
+        wording no longer claims we could not use a bill the student never sent. The student may tap <strong>I
+        don&rsquo;t have this</strong> and give a reason. A bill left open, or declined, is never a gap against the
+        student; read the reason in <strong>Outstanding</strong> and judge it yourself.</>,
+    },
+    {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
       a: <>It records your decision and creates the final, polished profile — and sends the case on for
         <strong> QC</strong>. The student becomes visible to sponsors only once QC accepts it.</>,
