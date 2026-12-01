@@ -132,35 +132,36 @@ def _read_one(doc, fresh_auth):
             after = f'STALE-KEPT [{after}] (re-run failed; stored read preserved)'
     except Exception as e:  # noqa: BLE001 — mark + report so a broken doc never wedges the pass
         ok = False
-        after = f'ERROR {str(e)[:55]}'
+        after = f'ERROR {type(e).__name__}'   # class only: a message may quote document text
         doc.refresh_from_db()
     return ok, before, after
 
 
+def _yn(value) -> str:
+    return 'yes' if value else 'no'
+
+
 def _summary(doc) -> str:
-    """A compact, human-readable digest of the key extracted field(s) per type, so each
-    batch's outcome is visible in the (truncated) cron output."""
+    """A compact digest of what a read holds, as PRESENCE flags only (``name=yes ic=no``): the job
+    log must never carry a name, an IC, a date of birth or any other value read from a document."""
     vf = doc.vision_fields or {}
     f = vf.get('fields') or {}
-    cap = vf.get('capture') or '—'
+    cap = _yn(vf.get('capture'))
     dt = doc.doc_type
     if dt == 'offer_letter':
-        return f"ic={f.get('candidate_nric','') or '∅'} name={(f.get('candidate_name') or '')[:16]}"
+        return f"ic={_yn(f.get('candidate_nric'))} name={_yn(f.get('candidate_name'))}"
     if dt == 'birth_certificate':
-        # The child IC + the date of birth that vouches for it: this pass exists to fill them,
-        # so a batch's output must show whether it did.
-        return (f"child={(f.get('bc_child_name') or '∅')[:16]} "
-                f"ic={f.get('bc_child_nric') or '∅'} dob={f.get('bc_child_dob') or '∅'} "
-                f"mother={(f.get('bc_mother_name') or '')[:12]}")
+        return (f"child={_yn(f.get('bc_child_name'))} ic={_yn(f.get('bc_child_nric'))} "
+                f"dob={_yn(f.get('bc_child_dob'))} mother={_yn(f.get('bc_mother_name'))}")
     if dt == 'results_slip':
-        return f"name={(f.get('slip_name') or f.get('name') or '')[:16]} cap={cap}"
+        return f"name={_yn(f.get('slip_name') or f.get('name'))} cap={cap}"
     if dt == 'school_leaving_cert':
-        auth = (vf.get('authenticity') or {}).get('status', '—')
+        auth = (vf.get('authenticity') or {}).get('status')
         mk = (vf.get('authenticity') or {}).get('markers') or {}
-        return (f"name={(f.get('name') or '')[:14]} kel={(f.get('kelakuan') or '∅')[:8]} "
-                f"auth={auth} labels={mk.get('labels', '?')}")
+        return (f"name={_yn(f.get('name'))} kel={_yn(f.get('kelakuan'))} "
+                f"auth={_yn(auth)} labels={_yn(mk.get('labels'))}")
     if dt in ('salary_slip', 'epf', 'str', 'water_bill', 'electricity_bill'):
-        return f"name={(f.get('name') or f.get('str_recipient') or '')[:16]} cap={cap}"
+        return f"name={_yn(f.get('name') or f.get('str_recipient'))} cap={cap}"
     return f"cap={cap}"
 
 
