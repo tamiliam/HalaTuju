@@ -99,6 +99,16 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         bill still open holds the case until the student answers or her answer window ends.</>,
     },
     {
+      q: <>What if the student says they don&rsquo;t have it?</>,
+      a: <>Every document request (a payslip, a letter, anything the system, Check 2 or you asked for) has an
+        <strong> I don&rsquo;t have this</strong> button. The student picks a reason: she does not have it, cannot get
+        it now, chooses not to give it, or <strong>Other</strong> with a note. The request closes and is never asked
+        again by itself; <strong>Outstanding</strong> and the fact card show <strong>Student declined</strong> with the
+        reason and note. A decline changes nothing else: the document is still missing, so the gap stays on the
+        verdict, and the case is no longer held for that request. Weigh the reason at interview. To ask again,
+        use <strong>Ask again</strong> on the request.</>,
+    },
+    {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
       a: <>It records your decision and creates the final, polished profile — and sends the case on for
         <strong> QC</strong>. The student becomes visible to sponsors only once QC accepts it.</>,

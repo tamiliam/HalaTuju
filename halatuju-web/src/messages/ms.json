@@ -5317,7 +5317,7 @@
       "caveats": {
         "studentAnswer": "Jawapan pelajar",
         "delete": "Padam",
-        "declined": "Student does not have this",
+        "declined": "Pelajar menolak",
         "declinedReasons": {
           "epf": {
             "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
@@ -5345,6 +5345,12 @@
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
             "other": "Other"
+          },
+          "general": {
+            "not_have": "Saya tiada dokumen ini",
+            "cannot_get_now": "Saya tidak dapat mendapatkannya sekarang",
+            "choose_not_to_give": "Saya memilih untuk tidak memberikannya",
+            "other": "Lain-lain"
           }
         }
       },
@@ -10563,6 +10569,12 @@
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
             "other": "Other"
+          },
+          "general": {
+            "not_have": "Saya tiada dokumen ini",
+            "cannot_get_now": "Saya tidak dapat mendapatkannya sekarang",
+            "choose_not_to_give": "Saya memilih untuk tidak memberikannya",
+            "other": "Lain-lain"
           }
         }
       },

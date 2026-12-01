@@ -9328,7 +9328,9 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 by the student-help review. No money effect.** `views/document_lock.py` `doc_type_open` keeps the late higher-results types open by doc type + status, not by whether an ask for that type is actually open, so a student can upload one the case never asked for. Fix: also require an open ask.
 *(A - S)*
 
-### [TD-651] A Check 2 item hidden while its flag is off can still be declined through the API - low
+### [TD-651] A Check 2 item hidden while its flag is off can still be declined through the API - low ✅ RESOLVED (income Sprint 1b, 2026-12-02)
+
+**Resolved:** `optional_asks.is_declinable` refuses a decline for an item `resolution.item_student_visible` hides; `test_decline_any_doc_ask.py::test_an_ask_the_student_cannot_see_refuses` pins it (system and Check 2 asks refuse with the flag off; an officer ask, always shown, still declines).
 
 **Raised 2026-11-17 by the student-help review. No money effect.** `optional_asks.decline` does not test `CHECK2_STUDENT_QUERIES_ENABLED`, so a student who knows the item id can decline a Check 2 ask the screen does not show. Fix: refuse a decline for an item the student cannot see (`resolution.item_student_visible`).
 *(A - S)*
@@ -10266,3 +10268,12 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 ### [TD-838] Check 2 pick 4a: what the study-word reader leaves open - low
 
 **Raised 2026-12-01 (Check 2 pick 4a, `income_engine/studying.says_studying`).** The reader sets a brother or sister on "Other" aside from the Check 2 payslip, EPF and informal asks when the typed text says they study. Left open after review round 3 (passed): (1) known limit, owner-accepted: a sibling who works AND studies and types only a study text is set aside; the working tick is not read (the wizard pre-ticks an "Other" sibling); the reviewer can still ask by hand. (2) Two texts read as studying and could be argued the other way: "form 5, not working" / "tingkatan 5 tidak bekerja" (a school leaver with no job; no payslip exists) and "full time at college" / "sepenuh masa kolej" and the Tamil full-time filler beside a place word ("full time" could describe a job at the place). (3) Honest student texts that still keep the ask (safe side): romanised Tamil, typos, fields of study, "phd student", "master student", "i am student", an institution name alone, "tahun 6" / "grade 5" alone, Tamil class and year words, the plural "-கின்றனர்" ending, "பயிற்சி மாணவர்" (trainee student). (4) A lone symbol beside a study word ("student $5") reads as studying; it has no job meaning. (5) Two comments in `studying.py` are loose: the Tamil veto comment says "the whole text" while the code checks word by word (same answer, no stem holds a space), and one gloss writes the same spelling twice. (6) The role's ask is still decided on the FIRST entry left (the older first-entry limit); that fix belongs to the person-keys work (one card per working person). **Fix:** tie "full time" and the "not working" phrases to a study WORD (not a place or a level); grow the word lists from real typed texts (a read-only count of the typed "Other" texts, lead-run); true up the two comments; each change moves the verdict_engine digest (also_ok while no verdict caller reads it). *(Check 2 pick 4a)*
+
+### [TD-INCOME-S1B] "I don't have this" on every document ask: what Sprint 1b leaves open - low
+
+**Raised 2026-12-02 (income roadmap Sprint 1b).** A decline now closes any Check 2 document ask (system, officer, Check 2). Left open, none with a money or verdict effect:
+(1) the fact-card line (`VerificationVerdict.tsx`) matches a declined ticket to a verdict finding by the SAME code, so it shows for system tickets only; a declined Check 2 ask (its own code, e.g. `father_income_proof_missing`) shows in Outstanding but not on the fact card. A code map would close it. No web test drives the fact-card line yet (web tests were not run in the build worktree).
+(2) `higher_owed`: a declined higher-results ask keeps owning the card (no second ask, no S3 ticket beside it); if the student later moves from "declared" back to "undeclared" (not a path the form offers today) the declare ask would be raised fresh.
+(3) the officer's "Ask again" clears a decline on any ask; a second decline is then possible and overwrites the first reason (by design since H7, now on every document ask).
+(4) `queries_sla._NON_HOLDING_CODES` is untouched (owner question open); a decline releases the assignment hold like an upload does, which is intended.
+*(A - S)*

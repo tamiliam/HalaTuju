@@ -13,6 +13,7 @@ import type { AdminScholarshipDetail, AdminResolutionItem } from '@/lib/admin-ap
 
 import { REQUEST_CATEGORIES, REQ_CAT, type ResolvedReq, type T } from './shared'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
+import { declineList } from '@/lib/declineList'
 
 /** The refusal codes `resolution-items/` answers with that have their own words. */
 const REQUEST_REFUSAL_CODES = ['querying_closed', 'prompt_required', 'bad_kind', 'bad_member', 'results_kind_required']
@@ -184,7 +185,7 @@ export function OutstandingPanel({
                                   {t('admin.scholarship.caveats.declined')}
                                 </p>
                                 <p className="mt-0.5 text-sm text-ground-800 break-words">
-                                  {t(`admin.scholarship.caveats.declinedReasons.${item.doc_type}.${item.params.declined_reason}`)}
+                                  {t(`admin.scholarship.caveats.declinedReasons.${declineList(item)}.${item.params.declined_reason}`)}
                                   {typeof item.params.declined_note === 'string' && item.params.declined_note ? `: ${item.params.declined_note}` : ''}
                                 </p>
                               </div>

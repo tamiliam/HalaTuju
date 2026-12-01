@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  *
- * H7: the reviewer sees the reason (and note) a student gave for "I don't have this". Synthetic data.
+ * H7 + income S1b: the reviewer sees the reason (and note) a student gave for "I don't have this". Synthetic data.
  */
 import { render, screen } from '@testing-library/react'
 import { OutstandingPanel } from './OutstandingPanel'
@@ -34,7 +34,7 @@ const panel = (item: AdminResolutionItem) => {
 describe('a declined optional ask on the reviewer panel', () => {
   it('shows the label and the reason', () => {
     panel(ITEM({ declined_reason: 'landlord_pays' }))
-    expect(screen.getByText('Student does not have this')).toBeTruthy()
+    expect(screen.getByText('Student declined')).toBeTruthy()
     expect(screen.getByText(/landlord pays it/i)).toBeTruthy()
   })
 
@@ -43,9 +43,16 @@ describe('a declined optional ask on the reviewer panel', () => {
     expect(screen.getByText(/We rent a room\./)).toBeTruthy()
   })
 
+  it('reads the general list for a payslip ask (income S1b)', () => {
+    panel({ ...ITEM({ declined_reason: 'choose_not_to_give', declined_list: 'general', declined_note: 'Paid in cash.' }),
+      code: 'father_income_proof_missing', doc_type: 'payslip' } as AdminResolutionItem)
+    expect(screen.getByText('Student declined')).toBeTruthy()
+    expect(screen.getByText(/I choose not to give it: Paid in cash\./)).toBeTruthy()
+  })
+
   it('shows nothing extra when nothing was declined', () => {
     panel(ITEM({}))
-    expect(screen.queryByText('Student does not have this')).toBeNull()
+    expect(screen.queryByText('Student declined')).toBeNull()
   })
 })
 
@@ -59,6 +66,6 @@ describe('the officer reads the same reason words the student picked', () => {
     }
     expect(c.admin.scholarship.caveats.declinedReasons).toEqual(c.documentsTab.actionCentre.decline.reasons)
     expect(Object.keys(c.documentsTab.actionCentre.decline.reasons as object).sort())
-      .toEqual(['electricity_bill', 'epf', 'school_leaving_cert', 'water_bill'])
+      .toEqual(['electricity_bill', 'epf', 'general', 'school_leaving_cert', 'water_bill'])
   })
 })

@@ -5317,7 +5317,7 @@
       "caveats": {
         "studentAnswer": "மாணவரின் பதில்",
         "delete": "நீக்கு",
-        "declined": "Student does not have this",
+        "declined": "மாணவர் வழங்கவில்லை",
         "declinedReasons": {
           "epf": {
             "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
@@ -5345,6 +5345,12 @@
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
             "other": "Other"
+          },
+          "general": {
+            "not_have": "என்னிடம் இந்த ஆவணம் இல்லை",
+            "cannot_get_now": "இதை இப்போது பெற முடியவில்லை",
+            "choose_not_to_give": "இதைத் தர நான் விரும்பவில்லை",
+            "other": "மற்றவை"
           }
         }
       },
@@ -10563,6 +10569,12 @@
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
             "other": "Other"
+          },
+          "general": {
+            "not_have": "என்னிடம் இந்த ஆவணம் இல்லை",
+            "cannot_get_now": "இதை இப்போது பெற முடியவில்லை",
+            "choose_not_to_give": "இதைத் தர நான் விரும்பவில்லை",
+            "other": "மற்றவை"
           }
         }
       },

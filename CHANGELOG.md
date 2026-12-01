@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: TD-INCOME-S1B - "I don't have this" on every Check 2 document ask (income roadmap Sprint 1b, 2026-12-02)
+
+- **What:** the H7 button now shows on every document ask the student sees: a system document ticket, an officer's document request and a Check 2 document query (`optional_asks.is_declinable`). The four optional documents keep their own reason lists; every other document reads one general list (does not have it, cannot get it now, chooses not to give it, Other + a required note). The post-award tasks (bank details, Vircle) refuse by a named list (`POST_AWARD_CODES`); an ask the student cannot see refuses too (closes TD-651).
+- **Read first (step 4):** no verdict, stage, score or status reads an open or declined ask. The verdict and anomaly engines never read `ResolutionItem`; the AI prompts skip an empty `resolution_text` (the reason lives on `params`); interview agenda ownership covers clarify codes only. A decline does release `queries_sla.is_ready_for_assignment`'s hold and stops the query reminder emails, like an upload (intended). `_NON_HOLDING_CODES` is unchanged.
+- **Never re-asked:** `sync_check2_queries` already skipped a declined item; `resolution.after_document_deleted` now skips one too (it re-opened a resolved system ticket after a deletion, a declined one included); `sync_resolution_items` never re-opens a resolved ticket. `higher_owed`: a declined higher-results ask still owns its card, so a decline raises no second ask for the same document and no S3 ticket beside it.
+- **Served:** `ResolutionItemSerializer.decline_list` (the reason list's label key; a37 pin and both web mirrors updated); a decline stores `params.declined_list`. The officer's Ask again clears it with the reason and note.
+- **Reviewer:** Outstanding shows "Student declined" with the reason and note (label was "Student does not have this"); the fact card shows the same line under a finding whose system ticket was declined. Student: the existing button, no new component (`lib/declineList.ts` picks the label list).
+- **Words (en, ms, ta):** the general list and the new label, in both copies (student and officer) which a test keeps equal.
+- **Guide + FAQ:** reviewer guide step 6 (doc and in-app chapter), new reviewer FAQ "What if the student says they don't have it?". `faq-reviewer.tsx` (597 lines) was split first, moves only, into `faq-reviewer-later.tsx`.
+- **Not changed:** the verdict, the stage, the Check 1 submit gate, eligibility, model versions (no digest file touched). No migration.
+- **Tests:** `test_decline_any_doc_ask.py` (system, officer and Check 2 declines; every DOC_SPECS ask declinable; post-award and hidden asks refuse; a question refuses; verdict and stage unchanged; both syncs never re-open; the higher-results card; Check 1 still needs its documents), `test_optional_asks.py` (updated for the general list), `test_td079_resolution_reads_and_deletes.py` (a deletion never re-opens a declined ticket); web: `OutstandingPanel.declined.test.tsx`, `declineList.test.ts`.
+
 ### feat: TD-INCOME-S1 - quieter bill and EPF asks, plainer words (income roadmap Sprint 1, 2026-12-01)
 
 - **Owner rule (28 Nov):** bills STAY asked and no bill ask is removed; only the wording changes. The roadmap is committed to `docs/plans/income/` (six notes, checked for names, IC numbers and contacts first: none).

@@ -5317,7 +5317,7 @@
       "caveats": {
         "studentAnswer": "Student's answer",
         "delete": "Delete",
-        "declined": "Student does not have this",
+        "declined": "Student declined",
         "declinedReasons": {
           "epf": {
             "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
@@ -5344,6 +5344,12 @@
             "not_given_yet": "The school has not given it to me yet",
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
+            "other": "Other"
+          },
+          "general": {
+            "not_have": "I do not have this document",
+            "cannot_get_now": "I cannot get it now",
+            "choose_not_to_give": "I choose not to give it",
             "other": "Other"
           }
         }
@@ -10562,6 +10568,12 @@
             "not_given_yet": "The school has not given it to me yet",
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
+            "other": "Other"
+          },
+          "general": {
+            "not_have": "I do not have this document",
+            "cannot_get_now": "I cannot get it now",
+            "choose_not_to_give": "I choose not to give it",
             "other": "Other"
           }
         }

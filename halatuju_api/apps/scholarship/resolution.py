@@ -254,10 +254,12 @@ def after_document_deleted(application, doc_type):
                 if c in STUDENT_DOC_REQUEST_CODES and CODE_TO_TICKET[c].get('doc_type') == doc_type]
         # Only a ticket the SYSTEM or the STUDENT closed: an officer's hand resolution is a
         # decision ("awaiting UPU"), and its typed reason is the audit trail — kept (review fix).
+        # Income S1b: a ticket the student DECLINED ("I don't have this") is never re-asked.
         reopened = application.resolution_items.filter(
             source='system', status='resolved', resolved_by__in=('system', 'student'),
             code__in=back,
-        ).update(status='open', resolved_by='', resolved_at=None, resolution_doc=None)
+        ).exclude(params__has_key='declined_reason').update(
+            status='open', resolved_by='', resolved_at=None, resolution_doc=None)
         if reopened:
             from .services import bump_query_notify_on_new_item
             bump_query_notify_on_new_item(application)

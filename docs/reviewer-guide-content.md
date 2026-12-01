@@ -61,6 +61,11 @@ If something's unclear, don't guess. **Raise a query** or **request a document**
 email and replies, and their answer appears in the **Outstanding** box. Best done before the interview
 so your conversation is focused. For an optional document (EPF, a utility bill, a school-leaving certificate)
 the student can tap **I don't have this**; the ask closes and the reason shows in **Outstanding**.
+Since income Sprint 1b every other document request has the same button (a payslip, a letter, anything the
+system, Check 2 or you asked for), with a general reason list: does not have it, cannot get it now, chooses
+not to give it, or Other with a note. **Outstanding** and the fact card show **Student declined** with the reason
+and note. A decline closes the request and changes nothing else: the gap stays on the verdict. Use **Ask again**
+to re-open it.
 `[SHOT 190317 — Outstanding + Raise a query]` · `[SHOT 190345 / 190404 — Request a document — optional]`
 
 ### 7. The interview stage

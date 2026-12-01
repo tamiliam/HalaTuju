@@ -35,6 +35,7 @@ import { ReplaceDocument } from './ReplaceDocument'
 import { DeclineOptional } from './DeclineOptional'
 import { DocSample } from '@/components/DocSample'
 import { docForItem, replaceLocked, replaceRefusalText } from '@/lib/documentReplace'
+import { declineList } from '@/lib/declineList'
 import { SetAsideCard, DoneCard, OfficerHoldCard } from './StatusCards'
 
 // Confirm-kind queries the student answers with a single tap (resolved in place via onAffirm) —
@@ -255,7 +256,7 @@ export function ActionCard({
       <DoneCard fromLabel={fromLabel} title={title}>
         {declined && (
           <p className="mt-1 break-words text-sm text-ground-600">
-            {t('documentsTab.actionCentre.decline.youTold', { reason: t(`documentsTab.actionCentre.decline.reasons.${item.doc_type}.${declined}`) })}
+            {t('documentsTab.actionCentre.decline.youTold', { reason: t(`documentsTab.actionCentre.decline.reasons.${declineList(item)}.${declined}`) })}
             {typeof item.params?.declined_note === 'string' && item.params.declined_note ? ` ${item.params.declined_note}` : ''}
           </p>
         )}
