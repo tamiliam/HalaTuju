@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-842 step 1 - job logs hold ids, counts and exception class names only (2026-12-02)
+
+- **What went wrong:** management commands run as Cloud Run jobs, so what they print lands in the job log. Several printed personal data or raw exception text there.
+- **Fix:** in the commands this branch touches, the log now names an id, a count, an exception class name, or a CSV line number and column name. It never prints a cell value, a name, an NRIC, an address or raw exception text. Examples: "CSV line 2: Unrecognised Monthly amount (column Monthly)", "UNMATCHED CSV line 2: no application matches the NRIC", "Cannot read the CSV file: FileNotFoundError", "1 --except address(es) matched no sponsor (likely a typo)".
+- **Commands changed:** `backfill_admin_seen`, `backfill_invitations`, `grandfather_sponsor_terms`, `import_vircle_csv`, `send_application_nudges`, `send_application_reminders`, `stuck_report`. The Vircle import now names the physical file line, not the "No" cell.
+- **Reviews:** round 1 and round 2 both passed with fixes; nothing personal is left in these commands. Targeted tests: 169 passed, 464 subtests passed.
+- **Tests:** new `test_td842_job_log_leaks.py` and `test_td842_backfill_admin_seen_log.py`; two existing tests (`test_helper_characterisation.py`, `test_vircle.py`) updated for the new texts.
+- **Release note:** no migration. Service: api.
+- **Still open under TD-842:** step 2 (trace the "maybe" rows, starting with `audit_pathway_ticks.py:60`; `emails/sending.py:141-143` and `:225`, the recipient address on a failed send; confirm the `ic_read_members` near-miss keys are role keys; the `student_reminders.py` send path). Step 3 (the other `reextract_*` commands).
+- **Found, not a leak, not fixed:** `import_vircle_csv.py` can stop with an uncaught error on a row with extra cells, on a file that is not UTF-8, or on a broken CSV (near the row-reading line).
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
