@@ -51,6 +51,18 @@ Review r1 of 1.5.0 (still spm_slip 1.5.0, unshipped), again only MORE refusals:
   real subject row, and a row whose subject part holds LISAN or UJIAN after folding ("UJIANLISAN
   BAHASA MELAYU KEPUJIAN", no colon) is an oral line.
 
+Item 13 of 1.5.0 (still spm_slip 1.5.0, unshipped), again only MORE refusals:
+- ``letter_band`` — a kept row whose printed letter and band words disagree. A band tail merged straight
+  AFTER the next row's band head reads as a clean modifier ("BAHASA MELAYU B ( KEPUJIAN" / "BAHASA
+  INGGERIS C ( KEPUJIAN TINGGI )" kept BM = C and BI = B); each such row prints a letter its band does
+  not imply (B beside KEPUJIAN, C beside KEPUJIAN TINGGI). The letter is the one the parser reads (the
+  first grade letter LEFT of the band head, a split sign joined on); the band phrase is the parser's
+  own, mapped by its own table. A row with no readable letter stays as the parser reads it (the band
+  decides), and a band phrase that maps to no grade ("LULUS TINGGI") never agrees with a letter. A
+  letter that is only missing its sign ("A" beside CEMERLANG TERTINGGI or CEMERLANG) is a partly
+  unread letter, so the band decides there too, as the parser always did; a printed sign that
+  disagrees ("A- ( CEMERLANG TINGGI )", "A+ ( CEMERLANG )") refuses.
+
 No row is RECOVERED (owner: no joining a subject line to a neighbouring grade) and no name matching is
 loosened; the guards only decide whether the local read stands. Pure, no live calls.
 """
@@ -59,8 +71,8 @@ from __future__ import annotations
 import re
 
 from .academic_compare import _COMPULSORY
-from .academic_engine import (_BAND_HEADS, _BAND_MODS, _GRADE_TOKENS, _MALAY_NUM, _match_known_subject,
-                              _norm_lower_alnum, _parse_grade_row)
+from .academic_engine import (_BAND_HEADS, _BAND_MODS, _GRADE_TOKENS, _MALAY_NUM, _band_to_grade,
+                              _match_known_subject, _norm_lower_alnum, _parse_grade_row)
 
 #: A line that is the subject total alone, its JUMLAH word split away: "MATA PELAJARAN : SEMBILAN",
 #: also with the other form in brackets or end punctuation ("MATA PELAJARAN SEMBILAN (9)",
@@ -162,6 +174,8 @@ def under_read(rows, results, declared) -> list[str]:
     if (any(_band_words_only(row) for row in loose)
             or any(_noisy_band_tail(rows[i]) for i in _kept_row_indexes(graded))):
         reasons.append('band_split')
+    if any(_letter_band_clash(rows[i], graded[i][1]) for i in _kept_row_indexes(graded)):
+        reasons.append('letter_band')
     return reasons
 
 
@@ -260,7 +274,35 @@ def _noisy_band_tail(row) -> bool:
                for j in range(start, len(toks)))
 
 
+def _row_letter(row) -> str:
+    """The letter grade the parser reads on ``row``: the first grade letter, only when it sits LEFT of
+    the band head, with a split "+" / "-" straight after it joined on ("C + ( KEPUJIAN ATAS )" is C+).
+    The parser's own word cleaning is mirrored (`_parse_grade_row`); '' when there is no such letter."""
+    norm = [w['text'].strip('()[].').strip().upper() for w in row]
+    letter_at = next((i for i, t in enumerate(norm) if t in _GRADE_TOKENS), None)
+    head_at = next((i for i, t in enumerate(norm) if t.lower() in _BAND_HEADS or t == 'TIDAK'), None)
+    if letter_at is None or head_at is None or letter_at > head_at:
+        return ''
+    letter = norm[letter_at]
+    if len(letter) == 1 and letter_at + 1 < head_at and norm[letter_at + 1] in ('+', '-'):
+        letter += norm[letter_at + 1]
+    return letter
+
+
+def _letter_band_clash(row, parsed) -> bool:
+    """A kept row whose printed letter and band phrase disagree (item 13 of 1.5.0): "C ( KEPUJIAN TINGGI
+    )" (the band says B), "A- ( CEMERLANG TINGGI )", "B ( KEPUJIAN )". The band phrase is the one the
+    parser took (``parsed['band']``), mapped by the parser's own table; a phrase that maps to no grade
+    never agrees. No letter, no clash: the band decides, as before. Nor when only the letter's sign is
+    missing ("A ( CEMERLANG TERTINGGI )", "A ( CEMERLANG )"): the OCR drops a +/- often, and the parser
+    lets the band decide on purpose (`test_band_is_authoritative_over_letter`, a real fixture slip)."""
+    letter, band_grade = _row_letter(row), _band_to_grade(parsed['band'])
+    sign_lost = len(letter) == 1 and band_grade[1:] in ('+', '-') and band_grade[0] == letter
+    return bool(letter) and letter != band_grade and not sign_lost
+
+
 def _table_span(rows, graded) -> range:
+
     """The row indexes of the results table: the first graded subject row down to (not including)
     the first footer line under the LAST one (LISAN, CEFR, MLAH, SAHKAN as whole words); to the page
     end when none. A footer word between graded rows never cuts the table short (review r2)."""

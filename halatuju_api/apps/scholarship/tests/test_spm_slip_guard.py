@@ -483,8 +483,11 @@ class ModifierNoiseTest(SimpleTestCase):
         for row in self.NOISY:
             with self.subTest(row=row):
                 self.assertIsNone(_maths_at(row))
-                self.assertEqual(under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None),
-                                 ['band_split'])
+                # Item 13: a row whose printed sign or letter disagrees with the bare head also gives
+                # letter_band ("A+ ... TERT1NGGI" reads A-); band_split always fires first.
+                reasons = under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None)
+                self.assertEqual(reasons[0], 'band_split')
+                self.assertLessEqual(set(reasons), {'band_split', 'letter_band'})
 
     def test_a_wrapped_noisy_modifier_line_in_the_table_goes_to_the_ai(self):
         for below in ('TlNGGI )', 'T!NGGI', 'T1NGGI )', 'TINCGI', '( TlNGG! )', 'TERT1NGGI )', 'ATA5'):
@@ -525,7 +528,8 @@ class MergedTailTest(SimpleTestCase):
                 lines = [self.BM_CUT, nxt] + _FOUR[2:]
                 self.assertIsNone(_slip(lines))
                 kept = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
-                self.assertEqual(under_read(_rows_of(lines), kept, None), ['band_split'])
+                # Item 13: the cut BM row prints B beside a bare KEPUJIAN, so letter_band fires too.
+                self.assertEqual(under_read(_rows_of(lines), kept, None), ['band_split', 'letter_band'])
 
     def test_the_same_tail_mid_table_goes_to_the_ai(self):
         self.assertIsNone(_maths_at('MATEMATIK A ( CEMERLANG', ['SAINS B+ ( TINGGI KEPUJIAN TERTINGGI )']))
@@ -558,6 +562,85 @@ class OralWithNoColonTest(SimpleTestCase):
         out = _slip(_FOUR + ['PENULISAN SKRIP A ( CEMERLANG TINGGI )', 'UJIANLISAN BAHASA MELAYU KEPUJIAN'])
         self.assertIsNotNone(out)
         self.assertEqual(out['results'][0]['grade'], 'B')
+
+
+# ── Item 13 of 1.5.0: the letter and the band must agree ───────────────────────────────────────
+_BANDS = (('A+', 'CEMERLANG TERTINGGI'), ('A', 'CEMERLANG TINGGI'), ('A-', 'CEMERLANG'),
+          ('B+', 'KEPUJIAN TERTINGGI'), ('B', 'KEPUJIAN TINGGI'), ('C+', 'KEPUJIAN ATAS'),
+          ('C', 'KEPUJIAN'), ('D', 'LULUS ATAS'), ('E', 'LULUS'), ('G', 'GAGAL'), ('TH', 'TIDAK HADIR'))
+
+
+def _maths_grade(row):
+    out = _maths_at(row)
+    return None if out is None else {r['subject']: r['grade'] for r in out['results']}['Matematik']
+
+
+class LetterBandTest(SimpleTestCase):
+    """Item 13 of 1.5.0: a band tail merged straight AFTER the next row's band head reads as a clean
+    modifier, so both rows were kept with the wrong grade. Each prints a letter its band does not imply,
+    so a kept row whose letter and band disagree now goes to the AI (reason ``letter_band``). Several
+    earlier band_split inputs print a letter or sign their bare head does not imply, so they now give
+    both reasons (ModifierNoiseTest, MergedTailTest)."""
+
+    BM_CUT = 'BAHASA MELAYU B ( KEPUJIAN'
+    BI_MERGED = 'BAHASA INGGERIS C ( KEPUJIAN TINGGI )'
+
+    def test_the_parser_alone_keeps_both_wrong_grades(self):
+        from apps.scholarship.academic_engine import _parse_grade_row
+        grades = [_parse_grade_row([{'text': t} for t in line.split()])['grade']
+                  for line in (self.BM_CUT, self.BI_MERGED)]
+        self.assertEqual(grades, ['C', 'B'])
+
+    def test_the_item_13_slip_goes_to_the_ai(self):
+        lines = [self.BM_CUT, self.BI_MERGED] + _FOUR[2:]
+        self.assertIsNone(_slip(lines))
+        kept = [{'subject': s} for s in ('Bahasa Melayu', 'Bahasa Inggeris', 'Sejarah', 'Matematik')]
+        self.assertEqual(under_read(_rows_of(lines), kept, None), ['letter_band'])
+        self.assertIsNone(_maths_at('MATEMATIK A ( CEMERLANG', ['SAINS C ( KEPUJIAN TINGGI )']))
+
+    def test_a_letter_its_band_does_not_imply_goes_to_the_ai(self):
+        for row in ('MATEMATIK C ( KEPUJIAN TINGGI )', 'MATEMATIK A- ( CEMERLANG TINGGI )',
+                    'MATEMATIK B ( KEPUJIAN )', 'MATEMATIK A+ ( CEMERLANG TINGGI )',
+                    'MATEMATIK A + ( CEMERLANG )', 'MATEMATIK A- ( CEMERLANG TERTINGGI )',
+                    'MATEMATIK B+ ( KEPUJIAN TINGGI )', 'MATEMATIK B ( KEPUJIAN ATAS )',
+                    'MATEMATIK C+ ( KEPUJIAN )', 'MATEMATIK C+ ( KEPUJIAN TERTINGGI )', 'MATEMATIK E ( LULUS ATAS )',
+                    'MATEMATIK G ( LULUS )', 'MATEMATIK TH ( GAGAL )', 'MATEMATIK E ( TIDAK HADIR )',
+                    'Matematik c ( Kepujian Tinggi )', 'matematik a- ( cemerlang tinggi )',
+                    'MATEMATIK D ( LULUS TINGGI )', '1449 MATEMATIK B ( KEPUJIAN ) DISAHKAN'):
+            with self.subTest(row=row):
+                self.assertIsNone(_maths_at(row))
+                self.assertEqual(under_read(_rows_of(_FOUR[:3] + [row]), [{'subject': 'Matematik'}], None),
+                                 ['letter_band'])
+
+    def test_every_clean_band_in_any_case_stands_with_its_grade(self):
+        for grade, band in _BANDS:
+            for row in (f'MATEMATIK {grade} ( {band} )', f'Matematik {grade} ( {band.title()} )',
+                        f'matematik {grade.lower()} ( {band.lower()} )', f'1449 MATEMATIK {grade} ({band})',
+                        f'MATEMATIK {" ".join(grade)} ( {band} )'):
+                with self.subTest(row=row):
+                    self.assertEqual(_maths_grade(row), grade)
+
+    def test_a_row_with_no_readable_letter_keeps_the_band_grade(self):
+        # Unchanged: with no letter left of the band (missing, unreadable, or printed after the band),
+        # the band decides, as the parser always did.
+        for row, grade in (('MATEMATIK ( CEMERLANG TINGGI )', 'A'), ('MATEMATIK X ( KEPUJIAN )', 'C'),
+                           ('MATEMATIK 8 ( KEPUJIAN TINGGI )', 'B'), ('MATEMATIK ( TIDAK HADIR )', 'TH'),
+                           ('MATEMATIK CEMERLANG TINGGI B', 'A')):
+            with self.subTest(row=row):
+                self.assertEqual(_maths_grade(row), grade)
+
+    def test_a_letter_missing_only_its_sign_keeps_the_band_grade(self):
+        # Unchanged: the OCR often drops a +/- (test_band_is_authoritative_over_letter; a real fixture
+        # slip prints A- and reads "A ( CEMERLANG )"). The band decides, as the parser always did.
+        for row, grade in (('MATEMATIK A ( CEMERLANG TERTINGGI )', 'A+'), ('MATEMATIK A ( CEMERLANG )', 'A-'),
+                           ('MATEMATIK B ( KEPUJIAN TERTINGGI )', 'B+'), ('MATEMATIK C ( KEPUJIAN ATAS )', 'C+')):
+            with self.subTest(row=row):
+                self.assertEqual(_maths_grade(row), grade)
+
+    def test_the_clean_slips_still_stand(self):
+        self.assertEqual(len(_parse(extra=_FOOT)['results']), 9)
+        out = _slip(['BAHASA MELAYU B ( KEPUJIAN TINGGI )', 'BAHASA INGGERIS C ( KEPUJIAN )'] + _FOUR[2:])
+        self.assertEqual([r['grade'] for r in out['results']], ['B', 'C', 'C', 'A'])
 
 
 class VersionTest(SimpleTestCase):
