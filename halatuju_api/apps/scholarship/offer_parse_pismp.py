@@ -36,6 +36,9 @@ Review round 2 (27 Nov): the specialism is a closed, lane-local allow-list (`_SU
 PISMP rows): every word known, exactly one subject; the none-words (`_NO_BIDANG`, `_says_none`) refuse a specialism
 and a campus name. There is no closed list of IPG campuses: a campus word that wraps onto the first address line
 still reads as a shorter campus (owed: the owner's campus list, before the lane goes on).
+
+OCR-19 owed items (1 Dec): the subject list is closed to the catalogue's PISMP subjects; a word outside every subject
+phrase must be a filler (one subject by half a phrase refuses); a campus name with DAN refuses.
 """
 import re
 
@@ -85,17 +88,16 @@ _NO_BIDANG = re.compile(
 #: word below, and it names exactly ONE subject (longest phrase first; TESL is BAHASA INGGERIS). Built from the
 #: catalogue's 73 PISMP rows (`courses.json`, 50PD*) and the 3 measured 2026 letters (27 Nov, counts only): 66 of 73
 #: names read, the 7 ELEKTIF (a second subject) refuse; the 3 letters read. PENDIDIKAN, SEKOLAH, RENDAH and the school
-#: types are fillers, never a subject. An unknown word or subject refuses (safe).
+#: types are fillers, never a subject. An unknown word or subject refuses (safe). OCR-19 owed (2): the subjects are
+#: CLOSED to the catalogue: the 19 the non-ELEKTIF 50PD* names name, no other (a test derives them from
+#: `courses.json` and fails when the catalogue moves), so only a specialism the PISMP course match can know locks.
 _SUBJECTS = {
-    'MATEMATIK': 'MATEMATIK', 'SAINS': 'SAINS', 'SAINS KOMPUTER': 'SAINS KOMPUTER', 'BAHASA MELAYU': 'BAHASA MELAYU',
+    'MATEMATIK': 'MATEMATIK', 'SAINS': 'SAINS', 'BAHASA MELAYU': 'BAHASA MELAYU',
     'BAHASA INGGERIS': 'BAHASA INGGERIS', 'TESL': 'BAHASA INGGERIS', 'BAHASA TAMIL': 'BAHASA TAMIL',
     'BAHASA CINA': 'BAHASA CINA', 'BAHASA ARAB': 'BAHASA ARAB', 'PENDIDIKAN ISLAM': 'PENDIDIKAN ISLAM',
-    'PENDIDIKAN MORAL': 'PENDIDIKAN MORAL', 'PENDIDIKAN JASMANI': 'PENDIDIKAN JASMANI',
-    'PENDIDIKAN KESIHATAN': 'PENDIDIKAN KESIHATAN', 'MUZIK': 'MUZIK', 'SENI VISUAL': 'SENI VISUAL',
-    'PENDIDIKAN KHAS': 'PENDIDIKAN KHAS', 'PRASEKOLAH': 'PRASEKOLAH', 'SEJARAH': 'SEJARAH',
+    'PENDIDIKAN JASMANI': 'PENDIDIKAN JASMANI', 'MUZIK': 'MUZIK', 'SENI VISUAL': 'SENI VISUAL', 'SEJARAH': 'SEJARAH',
     'REKA BENTUK DAN TEKNOLOGI': 'REKA BENTUK DAN TEKNOLOGI', 'BIMBINGAN DAN KAUNSELING': 'BIMBINGAN DAN KAUNSELING',
-    'KAJIAN SOSIAL': 'KAJIAN SOSIAL', 'GEOGRAFI': 'GEOGRAFI', 'BAHASA IBAN': 'BAHASA IBAN',
-    'PENDIDIKAN AWAL KANAK KANAK': 'PENDIDIKAN AWAL KANAK KANAK',
+    'BAHASA IBAN': 'BAHASA IBAN', 'PENDIDIKAN AWAL KANAK KANAK': 'PENDIDIKAN AWAL KANAK KANAK',
     **{f'{k}MASALAH {m}': f'MASALAH {m}' for k in ('', 'PENDIDIKAN KHAS ')
        for m in ('PEMBELAJARAN', 'PENDENGARAN', 'PENGLIHATAN')},
 }
@@ -194,7 +196,8 @@ def _says_none(value: str) -> bool:
 
 def bidang_subjects(value: str):
     """The subjects ``value`` names (`_SUBJECTS`, longest phrase first), or None when a word of it is not in the
-    lane's closed vocabulary (`_BIDANG_WORDS`)."""
+    lane's closed vocabulary (`_BIDANG_WORDS`), or when a word left outside every subject phrase is not a filler
+    (review round 3: "BAHASA TAMIL DAN CINA" names a second subject by half a phrase)."""
     words = re.findall(r'[A-Z]+', value.upper())
     if any(w not in _BIDANG_WORDS for w in words):
         return None
@@ -203,6 +206,8 @@ def bidang_subjects(value: str):
         n = next((n for n in range(longest, 0, -1) if ' '.join(words[k:k + n]) in _SUBJECTS), 0)
         if n:
             found.add(_SUBJECTS[' '.join(words[k:k + n])])
+        elif words[k] not in _FILLER:
+            return None
         k += n or 1
     return found
 
@@ -214,11 +219,12 @@ def _bidang_ok(value: str) -> bool:
 
 
 def _campus_ok(campus: str) -> bool:
-    """The campus ("KAMPUS <name>") reads: the name has no none-word (a second KAMPUS among them) and at least one
+    """The campus ("KAMPUS <name>") reads: the name has no none-word (a second KAMPUS among them), no DAN (review
+    round 3: "KAMPUS PERLIS DAN KEDAH" is two campuses; campus only, as DAN is a specialism filler) and at least one
     word of two or more letters that is not generic (`_CAMPUS_GENERIC`)."""
     name = campus.split(' ', 1)[1] if ' ' in campus else ''
     real = [w for w in re.findall(r"[A-Z]+", name) if len(w) > 1 and w not in _CAMPUS_GENERIC]
-    return bool(name) and not _says_none(name) and bool(real)
+    return bool(name) and not _says_none(name) and 'DAN' not in re.findall(r'[A-Z]+', name.upper()) and bool(real)
 
 
 def _pismp_row(line: str):

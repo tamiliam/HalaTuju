@@ -540,8 +540,8 @@ class PismpReviewRound2Test(SimpleTestCase):
 
     def test_a_known_specialism_reads(self):
         for bidang in ('PENDIDIKAN MATEMATIK (SEKOLAH RENDAH)', 'PENGAJARAN BAHASA INGGERIS SEBAGAI BAHASA KEDUA (TESL)',
-                       'PENDIDIKAN KHAS (MASALAH PENDENGARAN)', 'PENDIDIKAN KHAS', 'PENDIDIKAN AWAL KANAK-KANAK',
-                       'REKA BENTUK DAN TEKNOLOGI (SEKOLAH RENDAH)', 'PENDIDIKAN BAHASA TAMIL (SJKT)', 'SAINS KOMPUTER',
+                       'PENDIDIKAN KHAS (MASALAH PENDENGARAN)', 'PENDIDIKAN AWAL KANAK-KANAK',
+                       'REKA BENTUK DAN TEKNOLOGI (SEKOLAH RENDAH)', 'PENDIDIKAN BAHASA TAMIL (SJKT)',
                        'BIMBINGAN DAN KAUNSELING', 'PENDIDIKAN ISLAM (SEKOLAH RENDAH)', 'PENDIDIKAN SENI VISUAL'):
             with self.subTest(bidang=bidang):
                 d = run(layout(tab=table(bidang=bidang)))
@@ -550,17 +550,13 @@ class PismpReviewRound2Test(SimpleTestCase):
 
     def test_the_catalogue_names_read_but_an_elektif(self):
         """The vocabulary is built from the catalogue's PISMP rows: every name reads but an ELEKTIF (a second
-        subject), which refuses."""
-        import json
-        import os
-        path = os.path.join(os.path.dirname(offer_parse.__file__), '..', 'courses', 'fixtures', 'courses.json')
-        with open(path, encoding='utf-8') as fh:
-            names = [' '.join(x['fields']['course'].upper().split()) for x in json.load(fh)
-                     if str(x['pk']).startswith('50PD')]
-        self.assertTrue(names)
+        subject), which refuses (review round 3: still 66 of 73 under the half-phrase rule)."""
+        names = pismp_catalogue_names()
+        self.assertEqual(len(names), 73)
         for name in names:
             with self.subTest(k=names.index(name)):
                 self.assertEqual(pismp._bidang_ok(name), 'ELEKTIF' not in name)
+        self.assertEqual(sum(pismp._bidang_ok(n) for n in names), 66)
 
     def test_a_placeholder_campus_is_not_read(self):
         for campus in PLACEHOLDER_CAMPUS:
@@ -575,7 +571,7 @@ class PismpReviewRound2Test(SimpleTestCase):
                 self.assertIsNotNone(d['locked'], why(d))
                 self.assertEqual(d['locked']['campus'], campus)
 
-    def test_owed_a_wrapped_campus_still_reads_short(self):
+    def test_known_gap_a_wrapped_campus_still_reads_short(self):
         """The known gap (the code standard bans xfail, so this asserts it): this FAILS once the closed campus list
         lands, and must then flip to assert that both inputs refuse."""
         for k, (campus, address) in enumerate(WRAPPED_CAMPUS):
@@ -583,6 +579,71 @@ class PismpReviewRound2Test(SimpleTestCase):
                 lock = run(layout(tab=table(campus=campus, address=address)))['locked']
                 self.assertIsNotNone(lock)
                 self.assertEqual(lock['campus'], campus.split('GURU ', 1)[1])
+
+
+def pismp_catalogue_names():
+    """The catalogue's PISMP course names (`courses.json`, 50PD*), upper-cased, spaces squeezed."""
+    import json
+    import os
+    path = os.path.join(os.path.dirname(offer_parse.__file__), '..', 'courses', 'fixtures', 'courses.json')
+    with open(path, encoding='utf-8') as fh:
+        return [' '.join(x['fields']['course'].upper().split()) for x in json.load(fh)
+                if str(x['pk']).startswith('50PD')]
+
+
+#: Review round 3 (should-fix 1): a second subject named by half a phrase (synthetic).
+HALF_PHRASE_BIDANG = ('PENDIDIKAN BAHASA TAMIL DAN CINA', 'PENDIDIKAN BAHASA MELAYU DAN INGGERIS',
+                      'PENDIDIKAN ISLAM DAN ARAB', 'PENDIDIKAN KHAS (MASALAH PENDENGARAN DAN PENGLIHATAN)',
+                      'PENDIDIKAN MATEMATIK DAN SENI', 'PENDIDIKAN MUZIK DAN SENI', 'TESL DAN MELAYU',
+                      'PENDIDIKAN MATEMATIK DAN REKA BENTUK', 'BAHASA MELAYU (INGGERIS)', 'PENDIDIKAN AWAL MATEMATIK',
+                      'PENDIDIKAN KHAS MASALAH', 'KANAK KANAK', 'PENDIDIKAN SEJARAH DAN KAUNSELING',
+                      'PENDIDIKAN SAINS (BAHASA IBAN DAN TAMIL)')
+#: OCR-19 owed (2): a subject the catalogue has no PISMP course for (synthetic).
+NOT_IN_CATALOGUE = ('SAINS KOMPUTER', 'PENDIDIKAN MORAL', 'PENDIDIKAN KESIHATAN', 'PENDIDIKAN KHAS', 'PRASEKOLAH',
+                    'KAJIAN SOSIAL', 'GEOGRAFI', 'PENDIDIKAN JASMANI DAN KESIHATAN', 'PENDIDIKAN MATEMATIK DAN MORAL')
+
+
+class PismpOwedItemsTest(SimpleTestCase):
+    """The OCR-19 owed items that need no owner input: the subject list closed to the catalogue, the half-phrase
+    second subject (review round 3), DAN in a campus name (review round 3)."""
+
+    def empty(self, field, **kw):
+        d = run(layout(tab=table(**kw)))
+        self.assertIsNone(d['locked'])
+        self.assertEqual(d['empty_required'], [field])
+
+    def test_the_subject_list_is_the_catalogues(self):
+        """Fails when the catalogue moves: a new PISMP subject (its name stops reading, above) or a dropped one."""
+        names = [n for n in pismp_catalogue_names() if 'ELEKTIF' not in n]
+        derived = set().union(*(pismp.bidang_subjects(n) or () for n in names))
+        self.assertEqual(set(pismp._SUBJECTS.values()), derived)
+        self.assertEqual(len(derived), 19)
+
+    def test_a_subject_outside_the_catalogue_is_not_read(self):
+        for bidang in NOT_IN_CATALOGUE:
+            with self.subTest(bidang=bidang):
+                self.assertFalse(pismp._bidang_ok(bidang))
+                self.empty('bidang_pengkhususan', bidang=bidang)
+
+    def test_a_second_subject_by_half_a_phrase_is_not_read(self):
+        for bidang in HALF_PHRASE_BIDANG:
+            with self.subTest(bidang=bidang):
+                self.assertIsNone(pismp.bidang_subjects(bidang))
+                self.empty('bidang_pengkhususan', bidang=bidang)
+
+    def test_a_filler_outside_a_phrase_still_reads(self):
+        for bidang, subject in (('PENGAJARAN BAHASA INGGERIS SEBAGAI BAHASA KEDUA', 'BAHASA INGGERIS'),
+                                ('PENDIDIKAN BAHASA CINA (SJKC)', 'BAHASA CINA'),
+                                ('PENDIDIKAN KHAS MASALAH PEMBELAJARAN', 'MASALAH PEMBELAJARAN'),
+                                ('PENDIDIKAN SAINS SEKOLAH RENDAH', 'SAINS')):
+            with self.subTest(bidang=bidang):
+                self.assertEqual(pismp.bidang_subjects(bidang), {subject})
+                self.assertEqual(run(layout(tab=table(bidang=bidang)))['locked']['bidang_pengkhususan'], bidang)
+
+    def test_a_campus_with_dan_is_not_read(self):
+        for campus in ('KAMPUS PERLIS DAN KEDAH', 'KAMPUS ILMU DAN KHAS', 'KAMPUS TUN DAN'):
+            with self.subTest(campus=campus):
+                self.empty('campus', campus='INSTITUT PENDIDIKAN GURU ' + campus)
 
 
 class PismpInkAndLaneTest(SimpleTestCase):
