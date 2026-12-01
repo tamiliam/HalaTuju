@@ -342,7 +342,9 @@ class AdminAssignableAdminsView(_AdminBase):
 
     Reviewer Fix B (2026-12-02): `?for=filter[&programme=<gift code>]` serves the Applications list's
     "Assigned to" FILTER instead — its own two groups (`assignee_filter`). Same door; the plain reply
-    (the assign and QC pickers) is untouched. An unknown `for` is 400; an unknown or other-tenant gift 404."""
+    (the assign and QC pickers) is untouched. It sits behind the Applications list's fence
+    (`_case_list_fence`): partner and finance 403, as the list. An unknown `for` is 400; an unknown or
+    other-tenant gift 404."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
@@ -437,16 +439,25 @@ class AdminAssignableAdminsView(_AdminBase):
         ], 'past_assignees': [{'id': p.id, 'name': p.name} for p in past]})
 
     def _filter_reply(self, request, admin, purpose):
-        """`?for=filter`: the list filter's two groups. The gift is resolved INSIDE the caller's own
-        organisation (`_gift_narrowing`: unknown or another tenant's code = 404); the cases behind
-        "Past reviewers" are fenced by `_org_scoped`, exactly as the Applications list is."""
+        """`?for=filter`: the list filter's two groups, behind the Applications list's OWN fence
+        (`_case_list_fence`), in the list's order: no B40 scope (partner, finance) is the list's 403
+        before the gift is read; then the gift is resolved INSIDE the caller's own organisation
+        (`_gift_narrowing`: unknown or another tenant's code = 404). "Past reviewers" holds only the
+        holders of cases that caller's list holds — a reviewer with the 'assigned' scope gets at most
+        themselves. "Reviewers" (the caller's organisation's current reviewers, every organisation's
+        for a super) is a staff list, not case data: the 'assigned' reviewer gets it unchanged — the
+        plain reply already names the same colleagues to them."""
         from .. import assignee_filter
         if purpose != 'filter':
             return Response({'error': 'unknown_purpose', 'code': 'unknown_purpose'},
                             status=status.HTTP_400_BAD_REQUEST)
+        # The Applications list's fence: B40 scope 'none' = 403; _org_scoped; an 'assigned' reviewer narrowed
+        # to their own cases — so "Past reviewers" never names a holder this caller's list would not show.
+        # org-fence: _case_list_fence (the Applications list's own fence, one home in _AdminBase)
+        cases, refusal = self._case_list_fence(admin, ScholarshipApplication.objects.all())
+        if refusal is not None:
+            return refusal
         programme, refusal = self._gift_narrowing(request, admin)
         if refusal is not None:
             return refusal
-        cases = self._org_scoped(ScholarshipApplication.objects.all(), admin)
-        return Response(assignee_filter.filter_payload(
-            admin, programme, cases, every_org=self.has_role(admin, 'super')))
+        return Response(assignee_filter.filter_payload(admin, programme, cases, every_org=admin.is_super))

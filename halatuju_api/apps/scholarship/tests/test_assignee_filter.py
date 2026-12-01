@@ -44,7 +44,7 @@ class AssigneeFilterTest(TestCase):
         cls.outsider = person('reviewer', 'ZZ Outsider', org=cls.other_org)
         cls.super = make_working_admin(super_admin=True, name='ZZ Super', email='zz.super@example.test')
 
-        cohort_1 = make_cohort(programme=cls.gift_1)
+        cls.cohort_1 = cohort_1 = make_cohort(programme=cls.gift_1)
         cohort_2 = make_cohort(programme=cls.gift_2)
         cls.case_pending = make_application('assigned', reviewer=cls.pending, cohort=cohort_1)
         cls.case_revoked = make_application('assigned', reviewer=cls.revoked, cohort=cohort_2)
@@ -139,6 +139,50 @@ class AssigneeFilterTest(TestCase):
     def test_anyone_signed_out_is_refused(self):
         self.assertIn(self.client.get(FILTER).status_code, (401, 403))
 
+    def test_an_archived_holder_stays_a_past_reviewer(self):
+        """The census's KEEPS for `past_holders`: an archived holder's old case stays findable by them."""
+        make_application('assigned', reviewer=self.archived, cohort=self.cohort_1)
+        _, past = self.groups(self.lead, self.gift_1)
+        self.assertEqual(past[self.archived.pk], {'id': self.archived.pk, 'name': 'ZZ Archived', 'signed_in': True})
+
+    # ── review F1: the Applications list's OWN fence (`_case_list_fence`) ─────────────────────────
+    LIST = '/api/v1/admin/scholarship/applications/'
+    REFUSAL = {'error': 'Your admin role cannot perform this action.'}
+
+    def test_partner_and_finance_get_the_lists_own_refusal(self):
+        partner = make_working_admin('partner', org=self.org, owning_org=self.org, name='ZZ Partner',
+                                     email='zz.partner@example.test')
+        finance = make_working_admin('finance', owning_org=self.org, name='ZZ Finance',
+                                     email='zz.finance@example.test')
+        for who in (partner, finance):
+            client = authed_client(who)
+            listed = client.get(self.LIST)
+            self.assertEqual((listed.status_code, listed.json()), (403, self.REFUSAL), who.role)
+            for path in (FILTER, f'{FILTER}&programme={self.gift_1.code}', f'{FILTER}&programme=zz-no-such-gift'):
+                r = client.get(path)
+                self.assertEqual((r.status_code, r.json()), (403, self.REFUSAL), (who.role, path))
+
+    def test_an_assigned_reviewer_gets_past_holders_of_their_own_cases_only(self):
+        # every_gift holds case_current; the same organisation's case_pending (pending) and
+        # case_revoked (revoked) are held by others, and the list never shows them to every_gift.
+        for gift in (None, self.gift_1, self.gift_2):
+            reviewers, past = self.groups(self.every_gift, gift)
+            self.assertEqual(reviewers, self.groups(self.lead, gift)[0], gift)   # a staff list: unchanged
+            self.assertEqual(past, {}, gift)      # their one case's holder is themselves, current
+        # gift_2_only holds a gift-1 case: for gift 1 they are its past holder, and still nobody else is.
+        make_application('assigned', reviewer=self.gift_2_only, cohort=self.cohort_1)
+        _, past = self.groups(self.gift_2_only, self.gift_1)
+        self.assertEqual(past, {self.gift_2_only.pk: {'id': self.gift_2_only.pk, 'name': 'ZZ Gift Two',
+                                                      'signed_in': True}})
+        self.assertIn(self.pending.pk, self.groups(self.lead, self.gift_1)[1])   # there to be left out
+
+    def test_org_admin_qc_and_super_are_unchanged(self):
+        for who in (self.lead, self.qc, self.super):
+            self.assertEqual(self.groups(who, self.gift_1),
+                             ([self.every_gift.pk, self.paused.pk, self.qc.pk], {self.pending.pk: {
+                                 'id': self.pending.pk, 'name': 'ZZ Pending', 'signed_in': False}}), who.name)
+            self.assertEqual(set(self.groups(who)[1]), {self.pending.pk, self.revoked.pk}, who.name)
+
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class ThePickersAreUnchangedTest(TestCase):
@@ -196,3 +240,62 @@ class ThePickersAreUnchangedTest(TestCase):
         r = authed_client(self.lead).get(f'{ASSIGNABLE}?application={self.case.pk}')
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertEqual(r.json(), self.expected())
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class ThePickersAreUnchangedAcrossTwoOrganisationsTest(TestCase):
+    """Review L3: the plain reply PINNED for a super (org-less) over staff of TWO organisations, so the
+    `assignable` flag varies — by kind of account, and by case with `?application=`. Full JSON, in order."""
+
+    @classmethod
+    def setUpTestData(cls):
+        org_a, org_b = make_org(code='zz-two-a'), make_org(code='zz-two-b')
+
+        def person(role, name, org):
+            return make_working_admin(role, owning_org=org, name=name,
+                                      email=f'{name.lower().replace(" ", ".")}@example.test')
+
+        cls.a_lead = person('org_admin', 'ZZ Two A Lead', org_a)
+        cls.a_rv = person('reviewer', 'ZZ Two A Reviewer', org_a)
+        cls.b_qc = person('qc', 'ZZ Two B Quality', org_b)
+        cls.b_rv = person('reviewer', 'ZZ Two B Reviewer', org_b)
+        cls.super = make_working_admin(super_admin=True, name='ZZ Two Super', email='zz.two.super@example.test')
+        cls.case_a = make_application('assigned', reviewer=cls.a_rv,
+                                      cohort=make_cohort(programme=make_programme(organisation=org_a, code='zz-two-ga')))
+        make_application('assigned', reviewer=cls.b_rv,
+                         cohort=make_cohort(programme=make_programme(organisation=org_b, code='zz-two-gb')))
+
+    def row(self, who, role, assignable):
+        return {'id': who.pk, 'name': who.name, 'email': who.email, 'role': role, 'languages': [],
+                'other_language': '', 'paused': False, 'assignable': assignable, 'gifts': [], 'corrections': 0}
+
+    def reply(self, path):
+        r = authed_client(self.super).get(path)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        return r.json()
+
+    def test_the_plain_reply_is_pinned(self):
+        self.assertEqual(self.reply(ASSIGNABLE), {
+            'admins': [   # by name; an organisation admin is not on Reviewers, and nobody is given their own
+                self.row(self.a_lead, 'org_admin', False),
+                self.row(self.a_rv, 'reviewer', True),
+                self.row(self.b_qc, 'qc', True),
+                self.row(self.b_rv, 'reviewer', True),
+                self.row(self.super, 'super', False),
+            ],
+            'past_assignees': [{'id': self.a_rv.pk, 'name': 'ZZ Two A Reviewer'},
+                               {'id': self.b_rv.pk, 'name': 'ZZ Two B Reviewer'}],
+        })
+
+    def test_the_per_case_reply_is_pinned(self):
+        self.assertEqual(self.reply(f'{ASSIGNABLE}?application={self.case_a.pk}'), {
+            'admins': [   # organisation B's people stay LISTED (bug #66), not assignable to an A case
+                self.row(self.a_lead, 'org_admin', False),
+                self.row(self.a_rv, 'reviewer', True),
+                self.row(self.b_qc, 'qc', False),
+                self.row(self.b_rv, 'reviewer', False),
+                self.row(self.super, 'super', False),
+            ],
+            'past_assignees': [{'id': self.a_rv.pk, 'name': 'ZZ Two A Reviewer'},
+                               {'id': self.b_rv.pk, 'name': 'ZZ Two B Reviewer'}],
+        })
