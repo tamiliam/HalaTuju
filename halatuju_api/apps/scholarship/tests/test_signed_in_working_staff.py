@@ -14,6 +14,7 @@ from apps.scholarship import staff_lifecycle, staff_notifications
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort,
 )
+from apps.scholarship.staff_notifications import logger as notifications_logger
 
 ASSIGNABLE = '/api/v1/admin/scholarship/assignable-admins/'
 REVIEWERS = '/api/v1/admin/reviewers/'
@@ -79,3 +80,31 @@ class SignedInWorkingStaffTest(TestCase):
         self.assertIn(self.lead.pk, people)
         pending_lead = make_admin('org_admin', owning_org=self.org, uid='si-lead2')   # never signed in
         self.assertNotIn(pending_lead.pk, {a.pk for a in staff_notifications.org_admin_side(case)})
+
+    def test_the_case_note_alert_warns_once_with_ids_only_when_it_reaches_nobody(self):
+        # An org with no signed-in staff who may work students: the note reaches nobody.
+        empty_org = PartnerOrganisation.objects.create(code='si-empty-org', name='Empty Org')
+        make_admin('org_admin', owning_org=empty_org, uid='si-empty-lead')   # never signed in
+        case = make_application('assigned', cohort=make_cohort(owning_organisation=empty_org))
+        with self.assertLogs(notifications_logger, level='WARNING') as caught:
+            self.assertEqual(staff_notifications.org_admin_side(case), [])
+        self.assertEqual(len(caught.records), 1)
+        line = caught.records[0].getMessage()
+        self.assertNotIn('@', line)
+        self.assertIn(str(case.pk), line)
+        # Somebody found: no warning at all.
+        found_case = make_application('assigned', reviewer=self.here, cohort=make_cohort(owning_organisation=self.org))
+        with self.assertNoLogs(notifications_logger, level='WARNING'):
+            self.assertTrue(staff_notifications.org_admin_side(found_case))
+
+    def test_a_pending_invitee_reviewer_is_404_on_detail_pause_and_programme_but_a_signed_in_one_is_not(self):
+        client = authed_client(self.lead)
+        for who, expected_404 in ((self.pending, True), (self.here, False)):
+            base = f'{REVIEWERS}{who.pk}/'
+            replies = [client.get(base), client.post(base + 'pause/', {'paused': True}, format='json'),
+                       client.post(base + 'programme/', {'programme_ids': []}, format='json')]
+            for r in replies:
+                if expected_404:
+                    self.assertEqual(r.status_code, 404, r.content[:200])
+                else:
+                    self.assertNotEqual(r.status_code, 404, r.content[:200])

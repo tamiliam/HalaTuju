@@ -63,7 +63,12 @@ def org_admin_side(application):
     from . import staff_lifecycle
     staff = courses_public.staff_permissions.org_staff(application.owning_organisation_id)
     # A never-signed-in invitee is not working staff yet (2026-12-01): no alerts to them.
-    return [a for a in staff if staff_lifecycle.has_signed_in(a) and surface_gates.may_work_students(a)]
+    found = [a for a in staff if staff_lifecycle.has_signed_in(a) and surface_gates.may_work_students(a)]
+    if not found:
+        # A case note that reaches nobody: say so, with ids only (no name, no email).
+        logger.warning('Case note alert reaches nobody: organisation id=%s, application id=%s',
+                       application.owning_organisation_id, application.pk)
+    return found
 
 
 def the_other_side(application, *, side, writer):

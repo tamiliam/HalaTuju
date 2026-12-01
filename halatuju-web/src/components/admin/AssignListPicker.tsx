@@ -20,12 +20,18 @@ export function AssignLangNote({ lang, className }: { lang: string; className: s
 
 /** The short "Mon d" date ("Dec 4"): the month word from the programme overview's month names, the
  *  day by hand, so the order never depends on the browser's locale. '' for anything unreadable. */
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+/** Malaysia is UTC+8 all year, so a full time is read on the Kuala Lumpur calendar, whatever the
+ *  browser's own zone. A date-only string is already a calendar day and is used as it is. */
+const MALAYSIA_OFFSET_MS = 8 * 60 * 60 * 1000
+
 function shortDate(value: string, t: (k: string, v?: Record<string, string>) => string): string {
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  const d = m ? null : new Date(value)
-  const month = m ? Number(m[2]) : d && !Number.isNaN(d.getTime()) ? d.getMonth() + 1 : 0
-  const day = m ? Number(m[3]) : d && !Number.isNaN(d.getTime()) ? d.getDate() : 0
-  if (!month || !day) return ''
+  const m = (value || '').match(DATE_ONLY)
+  const d = m || !value ? null : new Date(value)
+  const my = d && !Number.isNaN(d.getTime()) ? new Date(d.getTime() + MALAYSIA_OFFSET_MS) : null
+  const month = m ? Number(m[2]) : my ? my.getUTCMonth() + 1 : 0
+  const day = m ? Number(m[3]) : my ? my.getUTCDate() : 0
+  if (!month || !day || month > 12) return ''
   return t('admin.scholarship.assignedCell.readyOn', {
     month: t(`admin.programmeOverview.months.${month}`), day: String(day),
   })

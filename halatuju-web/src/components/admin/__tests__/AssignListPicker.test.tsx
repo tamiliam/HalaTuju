@@ -122,6 +122,28 @@ describe('the list Assigned cell (F1 / I-13)', () => {
     expect(c.querySelector('.note')?.textContent).toBe('admin.scholarship.assignedCell.readyOn|admin.programmeOverview.months.1,5')
   })
 
+  it.each([
+    ['2026-12-03T17:30:00+00:00', 'months.12,4'],   // 01:30 on 4 Dec in Malaysia (UTC+8)
+    ['2026-12-03T10:00:00+00:00', 'months.12,3'],
+    ['2026-12-04', 'months.12,4'],                  // date-only: used as it is
+    ['2026-12-31T20:00:00+00:00', 'months.1,1'],    // 04:00 on 1 Jan in Malaysia
+  ])('reads %s on the Malaysia calendar day', (ready_on, tail) => {
+    const c = renderCell({ ready_for_assignment: false, ready_on })
+    expect(c.querySelector('.note')?.textContent).toBe(`admin.scholarship.assignedCell.readyOn|admin.programmeOverview.${tail}`)
+  })
+
+  it('shows no date note, and no undefined or NaN, for an unreadable ready_on', () => {
+    const c = renderCell({ ready_for_assignment: false, ready_on: 'not a date' })
+    expect(c.textContent).not.toMatch(/undefined|NaN/)
+    expect(c.querySelector('.note')?.textContent ?? '').toBe('')
+  })
+
+  it('the Malay date is day then month, the English month then day', () => {
+    const readyOn = (m: unknown) => (m as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell.readyOn
+    expect(readyOn(ms)).toBe('{day} {month}')
+    expect(readyOn(en)).toBe('{month} {day}')
+  })
+
   it('the English words are "Mon d", "Ready", "English", "B. Malaysia" and "Tamil"', () => {
     const a = (en as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell
     expect(a.ready).toBe('Ready')

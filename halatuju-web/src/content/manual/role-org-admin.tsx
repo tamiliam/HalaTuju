@@ -148,8 +148,8 @@ export const roleOrgAdmin: ManualChapter = {
           five you can edit and switch off, with the six we maintain. <strong>Mentor emails</strong> is the
           mentor&rsquo;s invitation, the same letter Invitations &rarr; Emails edits. <strong>Team &rarr;
           Terms</strong> has the same three sections, each marked Soon: nobody signs terms on Team yet.</span>
-          <span className="mt-2 block">On Team you can also <strong>Resend</strong> a sign-in invite or
-          <strong> Revoke</strong> (and later restore) access &mdash; each asks you first. One safeguard: you
+          <span className="mt-2 block">On Team you can <strong>Revoke</strong> (and later restore) access &mdash; it asks
+          you first. To <strong>Resend</strong> a sign-in invite, use the Invitations table. One safeguard: you
           can&rsquo;t revoke the <strong>last</strong> organisation admin &mdash; the Revoke option simply isn&rsquo;t
           offered on the sole admin, so your organisation is never left without one. An invited admin counts
           only once they have signed in.</span>
@@ -214,11 +214,13 @@ export const roleOrgAdmin: ManualChapter = {
       anchor: 'org-admin-assigning',
       title: 'Assigning applicants',
       body: (
-        <>On <strong>Applications</strong> you get an <strong>Assigned</strong> column. For a student at
-        <strong> Awaiting review</strong> it shows who has the case (<em>Unassigned</em> or the reviewer&rsquo;s
-        name): open the applicant&rsquo;s page to assign a reviewer there, or to reject before interview (see
-        below). For a student at <strong>Interviewing</strong> the column has an inline control to give the case
-        to another of <em>your</em> reviewers. You can only assign your own organisation&rsquo;s active reviewers, and never to yourself. A case can only change hands
+        <>On <strong>Applications</strong> you get an <strong>Assigned</strong> column. Once a reviewer
+        has the case, the column shows the reviewer&rsquo;s name. For a student at <strong>Awaiting review</strong>
+        with nobody yet, it shows <strong>Ready</strong>, with the applicant&rsquo;s language underneath (English,
+        Tamil or B. Malaysia), when a reviewer can take the case, or <strong>Not ready yet</strong> with a short
+        date (for example 4 Dec) when it will be ready. At any other stage with nobody it shows a dash. The column
+        is only a read-out: open the applicant&rsquo;s page to assign or reassign a reviewer there, or to reject
+        before interview (see below). You can only assign your own organisation&rsquo;s active reviewers, and never to yourself. A case can only change hands
         while a review is live (Awaiting review / Interviewing) — the control is disabled otherwise.
         <span className="mt-2 block">To see who can take more, open <strong>People</strong>. Each reviewer shows
         two figures: <strong>Awaiting review</strong> (cases they have not started) and <strong>Interviewing</strong>
