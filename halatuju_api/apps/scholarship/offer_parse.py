@@ -364,7 +364,9 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # 2.8.0 (OCR-19): 'pismp', `diagnose_pismp` (`offer_parse_pismp`), the IPG teacher-training offer, the IC guard as usual.
 # 2.9.0 (UMS C2): a one-column name-like line under a UMS name is the first address line, not a wrapped
 # tail; a UMS lock whose name only partly matches the profile name is refused (`offer_exact.name_cut_verdict`).
-PARSER_VERSION = '2.10.0'  # OCR-19 owed: PISMP subjects closed to the catalogue; half-phrase, DAN campus refuse.
+# 2.10.0 (OCR-19 owed): PISMP subjects closed to the catalogue; half-phrase, DAN campus refuse.
+# 2.10.1 (TD-REBUILD-HIDDEN): a file pdfium rebuilds is read from pdfium's own copy (`pdf_rebuild_text`).
+PARSER_VERSION = '2.10.1'
 # A bare ringgit amount ("RM499.00") — the matriculation letter's "Yuran Pendaftaran" value, and a
 # tell that the positional block pairing has shifted if it turns up in a text slot.
 _MONEY_RE = re.compile(r'^RM\s*[\d,]+(?:\.\d{2})?$', re.IGNORECASE)

@@ -22,6 +22,9 @@ OCR-20 review round 1: f. pypdf's text of the page is blank but pdfium places a 
 TD-740: g. a text object reaches past the page box pdfium draws (CropBox cut to the MediaBox) by more than
    `pdfium_place.EDGE_PT`, or its centre lies off that box, judged in page space through every form's matrix (`pdfium_place.outside`): pypdf
    reads text wherever it is placed, pdfium draws only the page box.
+TD-REBUILD-HIDDEN: h. pdfium REBUILT the file's cross-reference table (by its own word, or the gate's long-tail
+   model) and its text page's letters and digits differ from pypdf's text of the page (`pdf_rebuild_text`): an
+   object pypdf reads through a row may be one pdfium never finds (a header inside a string or stream data).
 
 Fix round 8: the pdfium part runs in `pdfium_worker` (a child process, killed at its time limit: `pdfium_run.TIMEOUT_S`
 and, round 9, the document's `pdfium_run.DOC_BUDGET_S` left).
@@ -30,8 +33,10 @@ Per OBJECT, not per character: a text-page character count was tried first and R
 page drops overlapping duplicate characters (a repeated draw, fake bold), so 6 real genuine documents lost
 their free layer. Known limit: pdfium's API does not show a form XObject's own /OC entry; the walk judges it.
 """
+from . import pdf_rebuild_text
 from .pdf_layer_guards import PLAIN_OCG_KEYS
 from .pdf_pdfium_load import load_check
+from .pdf_xref_rows import pdfium_startxref
 
 #: Page objects pdfium lists on the judged pages of ONE document, forms' contents included (each form call
 #: is its own object tree). Corpus max (533 PDFs, measured 2026-11-19): 9,101 on one document (doc 1409:
@@ -67,7 +72,10 @@ def hidden_pages(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool
         return hidden
     answer = pdfium_run.ask(data, [{'op': 'paints', 'pages': [[i, *a] for i, a in sorted(wanted.items())],
                                     'count': page_count, 'oc_off': bool(oc_may_be_off), 'max_objects': MAX_OBJECTS,
-                                    'plain': _PLAIN_OCG_PARAMS}])
+                                    'plain': _PLAIN_OCG_PARAMS},
+                                   {'op': 'letters', 'pages': sorted(wanted), 'count': page_count}])
     if answer is None:                      # the child failed or was killed: undecidable is hidden
         return hidden | set(wanted)
-    return hidden | (set(answer[0]['hidden']) & set(wanted))
+    # TD-REBUILD-HIDDEN (h): on a rebuilt file pdfium's own letters must be pypdf's (`pdf_rebuild_text`)
+    rebuilt = pdf_rebuild_text.hidden(answer[1], {i: judged[i] for i in wanted}, pdfium_startxref(data) is None)
+    return hidden | ((set(answer[0]['hidden']) | rebuilt) & set(wanted))

@@ -22,7 +22,7 @@ import json
 import sys
 
 try:                                           # imported as part of the app (the web process, the tests)
-    from . import pdfium_ink_own as _own, pdfium_place as _pl, pdfium_type3 as _t3
+    from . import pdf_rebuild_text as _rb, pdfium_ink_own as _own, pdfium_place as _pl, pdfium_type3 as _t3
 except ImportError:                            # run as a script by `python -I`: load the siblings by path
     import importlib.util
     import os
@@ -33,7 +33,7 @@ except ImportError:                            # run as a script by `python -I`:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
-    _t3, _own, _pl = _sibling('pdfium_type3'), _sibling('pdfium_ink_own'), _sibling('pdfium_place')
+    _t3, _own, _pl, _rb = (_sibling(n) for n in ('pdfium_type3', 'pdfium_ink_own', 'pdfium_place', 'pdf_rebuild_text'))
 T3_TOLERANCE, T3_MAX_BYTES, _type3_ok = _t3.T3_TOLERANCE, _t3.T3_MAX_BYTES, _t3.type3_ok
 # TD-740: where pdfium places each text object (`pdfium_place`)
 EDGE_PT, _IDENTITY, _page_box, _bounds, _matrix = _pl.EDGE_PT, _pl.IDENTITY, _pl.page_box, _pl.bounds, _pl.matrix
@@ -505,7 +505,8 @@ def _ink(pdf, req):
 
 _OPS ={'count': lambda pdf, req, blobs: {'count': len(pdf)}, 'paints': _op_paints, 'render': _op_render,
         'stack': _op_stack, 'words': _op_words, 'layout': _op_layout, 'ink': _op_ink,
-        'empty': lambda pdf, req, blobs: _pl.empty_pages(__import__('pypdfium2.raw').raw, pdf, req)}
+        'empty': lambda pdf, req, blobs: _pl.empty_pages(__import__('pypdfium2.raw').raw, pdf, req),
+        'letters': lambda pdf, req, blobs: _rb.op_letters(__import__('pypdfium2.raw').raw, pdf, req)}   # rebuild
 #: The request's PDF bytes, for an operation that reads them with pypdf (``layout``, ``ink``).
 _DATA = [b'']
 

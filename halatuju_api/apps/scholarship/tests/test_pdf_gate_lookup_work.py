@@ -620,12 +620,14 @@ class GenuineShapesAreUnchanged(SimpleTestCase):
 
     def test_a_small_genuine_file_packed_in_object_streams_is_accepted_with_room(self):
         """Owner decision 23 Nov (cap 3x): 20 pages, ~1,100 objects packed 100 to a stream, used 87 % of the first
-        cap. Under the 3x cap: 29 % (measured, the most any of its 4 readers used); pinned under 40 %."""
+        cap. Under the 3x cap: 29 % (measured, the most any of its 4 readers used); pinned under 40 %.
+        offer_parse 2.9.3 (rebuild-hidden): the hidden-text compare opens one more pypdf reader for its page text,
+        so an upload now opens 5 readers. The share is per reader, so the 40 % pin is unchanged."""
         data = _packed_pdf(20)
         self.assertLess(len(data), 60_000)
         verdict, readers, share = _upload_shares(data)
         self.assertEqual(verdict, (20, None))
-        self.assertEqual(readers, 4)
+        self.assertEqual(readers, 5)
         self.assertLess(share, 0.40)
 
     def test_a_few_short_lengths_read_as_pypdf_reads_them(self):

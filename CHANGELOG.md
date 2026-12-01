@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: [TD-REBUILD-HIDDEN] refuse hidden text on pdfium-rebuilt PDFs (offer_parse 2.10.1, 2026-12-02)
+
+- **The hole (live on 2.9.0):** when pdfium rebuilds a PDF's cross-reference table (the long-tail route: more than 4096 bytes after %%EOF, so pdfium finds no startxref; also the byte-order-mark route once TD-827 lands), an object whose only header sits inside a string or an unreferenced stream is not drawn by pdfium, while pypdf still extracts its text (a second content stream or a form XObject run with Do). The gate trusted that text.
+- **Fix (`pdf_rebuild_text`, rule h in `pdf_pdfium_check`, new `letters` op in `pdfium_worker`):** on a rebuilt file (pdfium's own FPDF_DocumentHasValidCrossReferenceTable, or the gate's long-tail model) every judged page's letters and digits (NFKC, case-folded, spaces and punctuation ignored) are counted per character in pdfium's text and in pypdf's text. Any mismatch, in either direction, hides the page, so it goes to the AI read. A page pdfium cannot read, or more than 200,000 characters across the judged pages, is hidden too. Files pdfium does not rebuild are unchanged (a per-character compare there was rejected: fake bold).
+- **Corpus (699 unique PDFs):** (a) 38 with a tail over 4096 bytes after the last %%EOF; (b) 40 rebuilt by pdfium (38 by the long-tail model); (c) 0 newly refused. Offer replay before and after: identical (all 95 letters read as no_text on this machine, so it cannot see the layer).
+- **Version:** offer_parse 2.10.1 (digest 6120ab90...); the PARSER_VERSION pins in `test_offer_parse_s5`, `test_offer_parser` and `test_offer_exact` moved to 2.10.1. Tests: `test_rebuild_hidden.py`. Known limits in the debt register as [TD-REBUILD-HIDDEN].
+
 ### docs: TD-857 - PISMP course match limit accepted (TD-841 item 2, 2026-12-02)
 
 - **docs (TD-857):** the live PISMP course match does not take the canonical specialism; a bare subject or TESL falls back to the aliran picker. Logged as a known limit (decision A). Reopen only if students get stuck at the picker.
