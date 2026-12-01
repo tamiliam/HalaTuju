@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: TD-INK-FLAKE - the ink-lane and gate-lookup tests no longer fail when the machine is busy (2026-12-01)
+
+- **Cause:** both files read real PDFs through the pdfium child (`pdfium_run`), which the live code kills at 20 s (and 20 s in all per document). On a busy machine a child past that is killed, the page then has no layout (`read_no_layout`), and a test expecting a lock or `not_inked` fails. Reproduced by shrinking the limit to 0.25 s: 80 failures. Live limits unchanged (the safe answer is right in production).
+- **Fix (tests only):** `tests/_timing.unhurried_pdfium()` lifts `TIMEOUT_S`, `DOC_BUDGET_S` and `DOC_WAIT_S` for `test_ink_attacks.py` and `test_pdf_gate_lookup_work.py` (setUpModule/tearDownModule).
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
