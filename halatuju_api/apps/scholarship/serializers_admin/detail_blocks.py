@@ -108,9 +108,10 @@ class ServesTheDetailBlocks:
         from .. import income_engine
         from ..check2_confirms import household_size_confirmed_now
         size = income_engine.household_size_accounted(obj)
-        # `confirmed`: the student answered the household_size_confirm Check-2 query (Yes, the roster
-        # count is right) AND today's roster count and stated size are the numbers they confirmed
-        # (request #913, A3: a confirmation of other numbers, or with no over-count left, is no tick).
+        # `confirmed`: the household_size_confirm Check-2 query was accepted (the student said Yes,
+        # the roster count is right, or an officer resolved it; a waive is not an accept) AND today's
+        # roster count and stated size are the numbers on the ask (request #913, A3: accepted numbers
+        # that are not today's, or no over-count left, give no tick).
         # The cockpit then shows the roster count with a tick + "Declared: M" and uses it for
         # per-capita — a non-mutating display switch, never a rewrite of the stated size.
         live = ({'described': size['described'], 'size': size['stated']}
