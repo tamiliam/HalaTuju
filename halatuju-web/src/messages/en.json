@@ -5363,6 +5363,7 @@
         "overflow": "{n} more question(s) queued — asked automatically once the current ones are answered or waived.",
         "empty": "Nothing outstanding — all student tasks are clear.",
         "hold": "Hold — needs a person",
+        "numbersChanged": "The household numbers changed after the student confirmed these.",
         "holdTip": "The student re-uploaded several times without a usable document. The loop was stopped and their best copy kept live — please review this one personally."
       },
       "docsDrawer": {

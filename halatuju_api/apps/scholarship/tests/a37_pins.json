@@ -358,7 +358,8 @@
     "created_at",
     "resolved_at",
     "vircle_expected",
-    "decline_reasons"
+    "decline_reasons",
+    "numbers_changed"
    ],
    "SemesterResultSerializer": [
     "id",

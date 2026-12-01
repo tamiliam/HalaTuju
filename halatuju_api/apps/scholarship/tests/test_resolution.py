@@ -936,3 +936,72 @@ class TestShownParamsCompare(TestCase):
 
     def test_a_shown_that_is_not_an_object_reads_as_empty(self):
         self.assertTrue(self._changed('household_size_confirm', {'described': 5, 'size': 2}, 'x'))
+
+
+class TestNumbersChangedOnAStudentHouseholdAnswer(TestCase):
+    """Item 9: the officer's answered list keeps a student's household-size answer; the item says
+    (numbers_changed) when the numbers she confirmed are no longer today's, so the panel shows a
+    grey note and no tick. Every other item, and an open or officer-closed one, says False."""
+
+    def setUp(self):
+        from apps.scholarship.check2_queries import _sync_household_size_confirm
+        student = make_student(household_income=2000, household_size=2, receives_str=False,
+                               receives_jkm=False)
+        self.app = make_application('profile_complete', student=student, father_occupation='driver',
+                                    mother_occupation='homemaker', siblings_in_school=2,
+                                    siblings_in_tertiary=0, other_family_members=[])  # 5 > 2
+        self.sync = lambda may_ask=False: _sync_household_size_confirm(
+            self.app, {r.code: r for r in self.app.resolution_items.filter(source='check2')},
+            timezone.now(), may_ask=may_ask)
+        self.sync(may_ask=True)                             # raise the ask
+        self.item = self.app.resolution_items.get(code='household_size_confirm')
+
+    def _flag(self):
+        from apps.scholarship.serializers import ResolutionItemSerializer
+        self.item.refresh_from_db()
+        return ResolutionItemSerializer(self.item).data['numbers_changed']
+
+    def _grow(self):
+        self.app.siblings_in_school = 3                     # described 6, size 2
+        self.app.save(update_fields=['siblings_in_school'])
+
+    def test_an_open_ask_is_not_flagged(self):
+        self.assertFalse(self._flag())
+
+    def test_a_student_answer_on_todays_numbers_is_not_flagged(self):
+        resolve_item(self.item, text='confirmed', by='student')
+        self.assertFalse(self._flag())
+
+    def test_a_student_answer_on_old_numbers_is_flagged(self):
+        resolve_item(self.item, text='confirmed', by='student')
+        self._grow()
+        self.sync()                                         # past asking: the answer stays as it is
+        self.assertEqual((self.item.status, self.item.resolved_by), ('resolved', 'student'))
+        self.assertTrue(self._flag())
+
+    def test_an_officer_closed_ask_is_not_flagged(self):
+        self.item.status, self.item.resolved_by = 'resolved', 'officer@example.org'
+        self.item.save(update_fields=['status', 'resolved_by'])
+        self._grow()
+        self.assertFalse(self._flag())
+
+    def test_another_code_is_not_flagged(self):
+        other = ResolutionItem.objects.create(application=self.app, source='check2', code='pathway_confirm',
+                                              fact='pathway', kind='confirm', status='resolved',
+                                              resolved_by='student', params={})
+        from apps.scholarship.serializers import ResolutionItemSerializer
+        self.assertFalse(ResolutionItemSerializer(other).data['numbers_changed'])
+
+    def test_the_officer_detail_serves_the_flag(self):
+        from apps.scholarship.serializers_admin.detail_blocks import ServesTheDetailBlocks
+        from apps.scholarship.models import ScholarshipApplication
+        resolve_item(self.item, text='confirmed', by='student')
+        self._grow()
+        # Past the Completed stage: the cockpit's own sync may not re-ask, so the answer stays.
+        # (At the Completed stage it re-opens the ask on the new numbers instead: no flag needed.)
+        self.app.status = 'interviewed'
+        self.app.save(update_fields=['status'])
+        app = ScholarshipApplication.objects.get(pk=self.app.pk)
+        items = ServesTheDetailBlocks().get_resolution_items(app)
+        self.assertEqual([(i['code'], i['numbers_changed']) for i in items
+                          if i['code'] == 'household_size_confirm'], [('household_size_confirm', True)])

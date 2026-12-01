@@ -459,15 +459,25 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
     carry their own `prompt`)."""
     vircle_expected = serializers.SerializerMethodField()
     decline_reasons = serializers.SerializerMethodField()
+    numbers_changed = serializers.SerializerMethodField()
 
     class Meta:
         model = ResolutionItem
         fields = [
             'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
             'status', 'source', 'resolution_text', 'created_at', 'resolved_at',
-            'vircle_expected', 'decline_reasons',
+            'vircle_expected', 'decline_reasons', 'numbers_changed',
         ]
         read_only_fields = fields
+
+    def get_numbers_changed(self, obj):
+        """A student-confirmed ``household_size_confirm`` whose numbers are no longer today's (the
+        cockpit gives it no tick): the officer's answered list shows a grey note on it. False else."""
+        if (obj.code != 'household_size_confirm' or obj.status != 'resolved'
+                or obj.resolved_by != 'student'):
+            return False
+        from ..check2_confirms import household_size_confirmed_now
+        return not household_size_confirmed_now(obj.application, item=obj)
 
     def get_decline_reasons(self, obj):
         """H7: the reason keys an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required."""

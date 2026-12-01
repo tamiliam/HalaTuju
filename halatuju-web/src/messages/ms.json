@@ -5363,6 +5363,7 @@
         "overflow": "{n} lagi soalan beratur — akan ditanya secara automatik sebaik yang semasa dijawab atau dikecualikan.",
         "empty": "Tiada yang belum selesai — semua tugasan pelajar telah jelas.",
         "hold": "Tahan — perlu semakan orang",
+        "numbersChanged": "Bilangan isi rumah telah berubah selepas pelajar mengesahkannya.",
         "holdTip": "Pelajar memuat naik beberapa kali tanpa dokumen yang boleh digunakan. Gelung dihentikan dan salinan terbaik mereka dikekalkan — sila semak yang ini secara peribadi."
       },
       "docsDrawer": {

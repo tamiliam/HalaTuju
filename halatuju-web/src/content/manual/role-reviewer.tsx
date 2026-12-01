@@ -192,7 +192,8 @@ export const roleReviewer: ManualChapter = {
         could be uploaded and has none on file; her upload closes that request. When she has no offer letter on file and her confirmation
         letter is older than your organisation&rsquo;s window (6 months unless changed) and her course should
         already have started, it asks her for a recent confirmation letter; this never fails a check, never
-        changes the verdict and never holds the case back from a reviewer.</>
+        changes the verdict and never holds the case back from a reviewer. If the household numbers change
+        after the student confirmed her household size, her answer stays in the box with a grey note and no tick.</>
       ),
       img: '/reviewer-guide/step6-outstanding.png',
       alt: 'The Outstanding box and the raise-a-query controls',

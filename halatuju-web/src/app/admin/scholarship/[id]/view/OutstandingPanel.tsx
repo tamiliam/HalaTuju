@@ -138,7 +138,12 @@ export function OutstandingPanel({
                       }
                       return (
                         <li key={item.id} className="flex items-start gap-2.5 py-3 max-md:border-b max-md:border-ground-100 md:rounded-lg md:border md:border-ground-100 md:bg-ground-50 md:p-3">
-                          {answered ? (
+                          {answered && item.numbers_changed ? (
+                            // Item 9: the numbers the student confirmed are no longer today's: no tick.
+                            <svg className="mt-0.5 h-5 w-5 shrink-0 text-ground-400" viewBox="0 0 20 20" fill="currentColor" aria-label="Numbers changed">
+                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16z" clipRule="evenodd" />
+                            </svg>
+                          ) : answered ? (
                             <svg className="mt-0.5 h-5 w-5 shrink-0 text-positive-700" viewBox="0 0 20 20" fill="currentColor" aria-label="Answered">
                               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
                             </svg>
@@ -196,6 +201,9 @@ export function OutstandingPanel({
                                 </p>
                                 <p className="mt-0.5 text-sm text-ground-800 break-words">{item.resolution_text}</p>
                               </div>
+                            )}
+                            {answered && item.numbers_changed && (
+                              <p className="mt-1 text-xs text-ground-500">{t('admin.scholarship.outstanding.numbersChanged')}</p>
                             )}
                           </div>
                           {/* Answered items are auto-accepted (the Q&A is the record — no

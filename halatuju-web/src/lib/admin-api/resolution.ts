@@ -38,6 +38,8 @@ export interface AdminResolutionItem {
   vircle_expected?: 'principal' | 'child' | null
   // H7: the reasons an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required.
   decline_reasons?: string[]
+  // A student-confirmed household_size_confirm whose live numbers have since changed (no tick).
+  numbers_changed?: boolean
 }
 
 /** Coordinator raises a new resolution item (free-text or doc request) for the
