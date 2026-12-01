@@ -163,6 +163,8 @@
   "2026-11-29.4": {
     "digest": "f4387d70f4cd23a8d69ed6574161186a8e428aefd74b4d5ad39768d937d8adb6",
     "note": "OCR-15 part B review fix 2 (2026-11-29; 2026-11-29.3 never shipped). (1) STR PRECEDENCE (verdict_engine._str_precedence_verdict) still settles when the recipient's only doubt is a marker out of place: no relationship_confirmed, the STR route's own band for an unconfirmed relationship (verdict_income_str.marker_only_precedence_fact: a current STR is recommend with the open item, an approved STR with no date stays review with str_not_current), plus father_marker_out_of_place. The route split never runs, so the student's tickets are today's. (2) Salary route: a marker-only pending counts as today's match for the over-B40 test, so income_above_b40_line (red) and profile_engine's emphasis are kept; it only keeps the green and the declared Probable off (recommend with the open item). (3) with_marker_note merges into ONE note per fact, members in order without repeats.",
-    "also_ok": []
+    "also_ok": [
+      {"digest": "b2ea3e542a43f31dc62e58cb2ca4a234df44d31e6ad031b5dae5c79fbafc6443", "note": "Check 2 asks, requests 864 and 913 (Misc lane, 2026-12-01): income_engine/gaps.household_status_gaps no longer lists a 'proof' gap for a brother or sister role whose entries are all 'other' or non-earning when a studying sibling is counted (new helper _studying_sibling_on_other), plus docstring fixes. household_status_gaps is read only by check2_queries (the Check 2 student asks) and income_engine/household.household_size_accounted (the cockpit household-size display); nothing on the verdict path calls it, so no verdict, eligibility or money answer changes. The household-size ask changes (request 913) sit in check2_confirms and serializers_admin, outside this model's files."}
+    ]
   }
 }
