@@ -120,6 +120,15 @@ class ResolutionItemResolveView(APIView):
                              'doc_type': item.doc_type}, status=status.HTTP_400_BAD_REQUEST)
         if item.kind == 'human':   # reviewer-only — not the student's to answer
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+        # A one-tap confirm sends the details its page SHOWED. An open ask follows the live values,
+        # so a stale page must not confirm numbers it never showed: refuse, change nothing, and send
+        # the current params for the page to refresh. A request with no `shown` (a bundle cached
+        # from before this check) is accepted as before.
+        if request.data.get('shown') is not None:
+            from ..check2_confirms import shown_params_changed
+            if shown_params_changed(item, request.data.get('shown')):
+                return Response({'error': 'params_changed', 'code': 'params_changed',
+                                 'params': item.params}, status=status.HTTP_409_CONFLICT)
         text = (request.data.get('text') or '').strip()
         if item.kind in ('explanation', 'clarify') and not text:
             return Response({'error': 'text_required'}, status=status.HTTP_400_BAD_REQUEST)

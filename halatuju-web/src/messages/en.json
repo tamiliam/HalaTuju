@@ -2130,6 +2130,7 @@
       "send": "Send",
       "sending": "Sending…",
       "sendError": "Sorry, we couldn't send that. Please try again.",
+      "paramsChanged": "These details have changed. Please check them and confirm again.",
       "relevanceNudge": "That doesn't seem to answer the question — could you take another look at what's being asked?",
       "explanationPlaceholder": "Type your answer here…",
       "allDone": "All done — your application is complete!",

@@ -20,6 +20,46 @@ _PATHWAY_QUERY_KINDS = {'pathway_confirm': 'confirm', 'pathway_undeclared': 'exp
                         'pathway_type_switch': 'confirm'}
 
 
+#: The one-tap confirms (``ActionCard`` ONE_TAP_CONFIRM) and the params their card is built from.
+#: An open ask's params follow the live values (``_follow_live``), so a page loaded earlier may show
+#: other details than the ask now holds: the resolve view refuses a confirm whose ``shown`` details
+#: differ (409 ``params_changed``). ``pathway_undeclared`` is not here: it is answered on the profile.
+_PISMP_SHOWN = ('bidang', 'course_id', 'course_name', 'aliran')
+ONE_TAP_SHOWN = {
+    'household_size_confirm': ('described', 'size'),
+    'pathway_confirm': ('programme', 'institution', 'declared_programme',
+                        'declared_institution') + _PISMP_SHOWN,
+    'pathway_type_switch': ('programme', 'institution', 'declared_pathway',
+                            'offer_pathway') + _PISMP_SHOWN,
+}
+
+
+def _shown_value(value):
+    """One value as both sides compare it: absent/None is '', text is stripped, and a whole number
+    reads the same as a number or as text (5, 5.0 and '5' are all '5')."""
+    if value is None:
+        return ''
+    text = str(value).strip()
+    if isinstance(value, bool):
+        return text
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    return str(int(number)) if number.is_integer() else text
+
+
+def shown_params_changed(item, shown):
+    """True when the details a one-tap confirm page SHOWED (``shown``) are not the ask's current
+    params, for the keys that ask's card is built from. Another code never counts as changed."""
+    keys = ONE_TAP_SHOWN.get(item.code)
+    if not keys:
+        return False
+    params = item.params if isinstance(item.params, dict) else {}
+    shown = shown if isinstance(shown, dict) else {}
+    return any(_shown_value(shown.get(k)) != _shown_value(params.get(k)) for k in keys)
+
+
 def _machine_may_ask(application, may_ask):
     """``may_ask`` as the caller passed it, else worked out here (``auto_queries_allowed``): the
     machine raises or re-opens a Check 2 confirm only at the Completed stage."""

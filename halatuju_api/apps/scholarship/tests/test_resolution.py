@@ -844,3 +844,95 @@ class TestStrNotCurrentReupload(_Base):
         task.refresh_from_db()
         self.assertEqual(task.status, 'resolved')
         self.assertEqual(verdict, 'ok')
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=_TEST_JWT_SECRET)
+class TestOneTapPathwayConfirmFromAStalePage(TestCase):
+    """Item 7: the pathway one-tap confirms send the details their page SHOWED; an open ask follows
+    the live verdict, so details that moved since the page loaded are refused (409 params_changed)
+    and nothing changes. No `shown` (an old cached bundle) is accepted as before."""
+
+    SWITCH = {'programme': 'Program Ijazah Sarjana Muda Perguruan', 'institution': 'IPG Kampus Contoh',
+              'declared_pathway': 'stpm', 'offer_pathway': 'pismp', 'bidang': 'BAHASA TAMIL',
+              'course_id': 'PISMP-T01', 'course_name': 'Bahasa Tamil Pendidikan Rendah (SJKT)',
+              'aliran': 'sjkt'}
+
+    def setUp(self):
+        self.student = make_student(supabase_user_id='stale-page-stu')
+        self.app = make_application('profile_complete', student=self.student)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("stale-page-stu")}')
+
+    def _item(self, code, params):
+        return ResolutionItem.objects.create(application=self.app, source='check2', code=code,
+                                             fact='pathway', kind='confirm', params=params)
+
+    def _post(self, item, **body):
+        return self.client.post(f'/api/v1/scholarship/resolution-items/{item.id}/resolve/',
+                                {'text': 'confirmed', **body}, format='json')
+
+    def test_a_type_switch_whose_course_moved_is_refused(self):
+        item = self._item('pathway_type_switch', self.SWITCH)
+        stale = {**self.SWITCH, 'course_name': 'Pendidikan Awal Kanak-kanak'}
+        r = self._post(item, shown=stale)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json(), {'error': 'params_changed', 'code': 'params_changed',
+                                    'params': self.SWITCH})
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('open', ''))
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.pathway_confirmed_at)
+
+    def test_a_type_switch_the_page_showed_resolves(self):
+        item = self._item('pathway_type_switch', {**self.SWITCH, 'aliran_hint': 'sjkt'})
+        self.assertEqual(self._post(item, shown=dict(self.SWITCH)).status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+
+    def test_a_pathway_confirm_whose_offer_moved_is_refused(self):
+        params = {'programme': 'Diploma Kejuruteraan', 'institution': 'Politeknik Contoh',
+                  'declared_programme': 'Asasi Sains', 'declared_institution': 'Kolej Contoh'}
+        item = self._item('pathway_confirm', params)
+        r = self._post(item, shown={**params, 'institution': 'Politeknik Lama'})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['params'], params)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'open')
+
+    def test_a_missing_key_on_both_sides_is_the_same(self):
+        params = {'programme': 'Diploma Kejuruteraan', 'institution': 'Politeknik Contoh',
+                  'declared_programme': '', 'declared_institution': ''}
+        item = self._item('pathway_confirm', params)
+        shown = {'programme': 'Diploma Kejuruteraan', 'institution': 'Politeknik Contoh'}
+        self.assertEqual(self._post(item, shown=shown).status_code, 200)
+
+    def test_no_shown_is_accepted_as_before(self):
+        item = self._item('pathway_type_switch', self.SWITCH)
+        self.assertEqual(self._post(item).status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'resolved')
+
+
+class TestShownParamsCompare(TestCase):
+    """The compare behind item 7: only the keys a one-tap card is built from, normalised alike."""
+
+    def _changed(self, code, params, shown):
+        from apps.scholarship.check2_confirms import shown_params_changed
+        return shown_params_changed(ResolutionItem(code=code, params=params), shown)
+
+    def test_numbers_and_text_compare_alike(self):
+        for shown in ({'described': 5, 'size': 2}, {'described': '5', 'size': '2'},
+                      {'described': 5.0, 'size': ' 2'}):
+            with self.subTest(shown=shown):
+                self.assertFalse(self._changed('household_size_confirm',
+                                               {'described': 5, 'size': 2}, shown))
+        self.assertTrue(self._changed('household_size_confirm', {'described': 5, 'size': 2},
+                                      {'described': 6, 'size': 2}))
+
+    def test_another_code_never_counts_as_changed(self):
+        for code in ('pathway_undeclared', 'transport_cost_unknown'):
+            with self.subTest(code=code):
+                self.assertFalse(self._changed(code, {'programme': 'A'}, {'programme': 'B'}))
+
+    def test_a_shown_that_is_not_an_object_reads_as_empty(self):
+        self.assertTrue(self._changed('household_size_confirm', {'described': 5, 'size': 2}, 'x'))

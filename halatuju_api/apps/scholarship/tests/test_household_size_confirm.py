@@ -2,12 +2,14 @@
 raised when the itemised roster outnumbers the stated size; not re-asked once the student has
 confirmed the SAME numbers (the over-count persists by design — we don't rewrite the stated size).
 Request #913 A3: the confirmation holds only for the numbers the student saw."""
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.courses.models import StudentProfile
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
 from apps.scholarship.check2_queries import _sync_household_size_confirm
+from apps.scholarship.tests.factories import TEST_JWT_SECRET, auth_token
 
 
 def _existing(app):
@@ -415,3 +417,62 @@ class TestAReopenedAskStartsClean(_Base):
                                                      may_ask=True))
         item.refresh_from_db()
         self.assertEqual((item.status, item.resolution_text), ('open', ''))
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestAStalePageCannotConfirmOtherNumbers(TestCase):
+    """Item 7: the one-tap confirm sends the numbers its page SHOWED. The open ask follows the live
+    numbers, so a page loaded before a change shows old ones: the API refuses (409 params_changed),
+    changes nothing and sends the current params. A request with no `shown` (an old cached bundle)
+    is accepted as before."""
+
+    def setUp(self):
+        self.app = _staged('profile_complete')
+        _sync_household_size_confirm(self.app, _existing(self.app), timezone.now())
+        self.item = self.app.resolution_items.get(code='household_size_confirm')   # (5, 2)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {auth_token(self.app.profile)}')
+
+    def _post(self, **body):
+        return self.client.post(f'/api/v1/scholarship/resolution-items/{self.item.id}/resolve/',
+                                {'text': 'confirmed', **body}, format='json')
+
+    def test_the_numbers_the_page_showed_confirm(self):
+        r = self._post(shown={'described': 5, 'size': 2})
+        self.assertEqual(r.status_code, 200)
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.status, self.item.resolved_by), ('resolved', 'student'))
+
+    def test_numbers_sent_as_text_are_the_same_numbers(self):
+        r = self._post(shown={'described': '5', 'size': ' 2 '})
+        self.assertEqual(r.status_code, 200)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, 'resolved')
+
+    def test_a_stale_page_is_refused_and_nothing_changes(self):
+        self.app.siblings_in_school = 3                     # described 6, size 2
+        self.app.save(update_fields=['siblings_in_school'])
+        _sync_household_size_confirm(self.app, _existing(self.app), timezone.now())  # the ask follows
+        r = self._post(shown={'described': 5, 'size': 2})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'params_changed')
+        self.assertEqual(r.json()['error'], 'params_changed')
+        self.assertEqual((r.json()['params']['described'], r.json()['params']['size']), (6, 2))
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.status, self.item.resolved_by, self.item.resolution_text),
+                         ('open', '', ''))
+        self.assertEqual(self._post(shown={'described': 6, 'size': 2}).status_code, 200)
+
+    def test_keys_the_card_is_not_built_from_never_refuse(self):
+        self.item.params = {**self.item.params, 'last_confirmed_described': 4}
+        self.item.save(update_fields=['params'])
+        self.assertEqual(self._post(shown={'described': 5, 'size': 2, 'other': 'x'}).status_code, 200)
+
+    def test_a_request_with_no_shown_is_accepted_as_before(self):
+        """Known limit: an old cached web bundle sends no `shown`, so it cannot be checked."""
+        self.app.siblings_in_school = 3
+        self.app.save(update_fields=['siblings_in_school'])
+        _sync_household_size_confirm(self.app, _existing(self.app), timezone.now())
+        self.assertEqual(self._post().status_code, 200)
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.status, self.item.resolved_by), ('resolved', 'student'))
