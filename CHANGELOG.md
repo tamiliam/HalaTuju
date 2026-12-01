@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01, branch misc-check2-pick4a, not pushed)
+
+- **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
+- **Fix (owner pick 4 = 4a):** a new pure helper `income_engine/studying.says_studying` reads the typed text: English, Malay and Tamil study words (Tamil by stem, so inflected words count), with a safe-side veto for any work word, negation or past form ("school teacher", "finished college", "works and studies" all read as not studying). The Check 2 asks set such a sibling aside, one sibling at a time (`gaps.check2_entries`, `check2_member_occupation`), and decide the role on the siblings left, exactly as before for those: `household_status_gaps`, `member_is_informal`, the informal clarify's job label and the EPF ask. A studying sibling first and a fisherman second now gets the ask-first clarify, not a payslip demand.
+- **Only removes an ask:** only "Other" entries of a brother or sister are set aside; a real job code, a guardian and a parent read as before, and #864 still covers an "Other" entry with no helpful text. A table test checks the new answer against a copy of the old one.
+- **Not changed:** `_member_occupation`, `member_income_status`'s answer, the unemployment asks, the verdict, the submit gate and eligibility. The verdict-engine digest moved (gaps, informal, epf_evidence and the new file are in its files); logged as an `also_ok` under 2026-11-29.4, no version bump.
+- **Tests:** `test_sibling_studying.py` (every word of each list, the vetoes, case and spacing, Tamil inflections, two siblings in both orders, three siblings, all studying with the household-size tick, #864 with empty text, guardian, parent, the only-removes table, and three Check 2 sync cases).
+
 ### fix: #807 (TD-834) - a short SPM slip read for a tertiary holder shows the Subjects chip amber, not green (chip colour only, 2026-12-01)
 
 - **What went wrong:** a Diploma holder's optional SPM slip read caught four graded rows and missed English. The tertiary route keeps Subjects `match` on a short read, so the Subjects chip was GREEN beside an amber Results.

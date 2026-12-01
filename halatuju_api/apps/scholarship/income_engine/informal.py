@@ -6,7 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 from __future__ import annotations
 
 from .evidence import declared_amount
-from .gaps import _member_income_documented
+from .gaps import _member_income_documented, check2_entries, check2_member_occupation
 from .occupation import _member_occupation
 from .relationships import _MEMBER_ORDER
 
@@ -39,9 +39,13 @@ def informal_work_detail_gap(application):
 # — and route real proof through the flexible income-support-doc path (declared_income_gaps).
 def member_is_informal(application, member):
     """True when *member*'s roster occupation is in the self-employed / informal block
-    (``family.INFORMAL_OCC``) — the earners we must NOT chase for a payslip / EPF."""
+    (``family.INFORMAL_OCC``) — the earners we must NOT chase for a payslip / EPF.
+
+    Read only by the Check 2 asks, so it reads the Check 2 occupation (pick 4a): a brother or
+    sister whose 'other' text says they study is set aside, and the next sibling of the role
+    decides the KIND of ask. Parents and guardians read exactly as before."""
     from ..family import INFORMAL_OCC
-    return _member_occupation(application, member) in INFORMAL_OCC
+    return check2_member_occupation(application, member) in INFORMAL_OCC
 
 
 def informal_income_members(application):
@@ -130,10 +134,9 @@ def _member_occupation_label(application, member):
     if member == 'mother':
         return occupation_label(_member_occupation(application, member),
                                 getattr(application, 'mother_occupation_other', '') or '')
-    for m in (getattr(application, 'other_family_members', None) or []):
-        if isinstance(m, dict) and m.get('role') == member:
-            return occupation_label((m.get('occupation', '') or '').strip(),
-                                    (m.get('occupation_other', '') or '').strip())
+    for m in check2_entries(application, member):   # pick 4a: a studying sibling is set aside
+        return occupation_label((m.get('occupation', '') or '').strip(),
+                                (m.get('occupation_other', '') or '').strip())
     return ''
 
 

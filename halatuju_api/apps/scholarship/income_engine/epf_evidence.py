@@ -7,10 +7,11 @@ excused a holder of completed tertiary results from its legacy arm (an outcome c
 """
 from __future__ import annotations
 
+from .gaps import check2_member_occupation
 from .identity_checks import _cluster_docs
 from .informal import informal_payslip_claimed, member_is_informal
 from apps.courses import public as courses_public
-from .occupation import _NON_EARNING_OCC, _docs_or_none, _has_read_doc, _member_occupation
+from .occupation import _NON_EARNING_OCC, _docs_or_none, _has_read_doc
 
 
 # The post-SPM pathways that run MULTI-YEAR (owner 2026-07-08): a student who joined one of these
@@ -121,7 +122,7 @@ def employed_epf_members(application):
                 seen.add(role)
                 members.append(role)
     for member in members:
-        occ = _member_occupation(application, member)
+        occ = check2_member_occupation(application, member)   # pick 4a: studying sibling aside
         if not occ or occ in _NON_EARNING_OCC:
             continue
         has_slip = docs.filter(doc_type='salary_slip', household_member__in=[member, ''],

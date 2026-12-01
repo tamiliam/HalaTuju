@@ -106,8 +106,15 @@ def member_income_status(application, member):
     (father/mother columns; guardian/brother/sister from ``other_family_members``). Only a parent
     slot can be blank → 'need_status'; an other_family_members entry always carries a chosen
     occupation, so it can only be 'satisfied' or 'need_proof'."""
+    return _status_for(application, member, _member_occupation(application, member))
+
+
+def _status_for(application, member, occ):
+    """``member_income_status`` for a given occupation code ``occ`` (pick 4a): the same states,
+    worked out from ``occ`` and the member's income evidence. ``member_income_status`` passes the
+    first entry of the role, so its answer is unchanged; the Check 2 chase passes the first entry
+    left once the studying siblings are set aside (``check2_member_occupation``)."""
     from ..family import NON_EARNING
-    occ = _member_occupation(application, member)
     if occ in NON_EARNING:
         return 'satisfied'
     if _parent_has_income_evidence(application, member):
@@ -117,7 +124,38 @@ def member_income_status(application, member):
     return 'need_status'
 
 
-def _studying_sibling_on_other(application, role):
+def check2_entries(application, role):
+    """The ``other_family_members`` entries of ``role`` that the Check 2 chase reads (pick 4a), in
+    list order. For a brother or sister, an entry on 'other' whose typed text says the sibling
+    studies (``studying.says_studying``) is left out: we do not chase a student for a salary slip
+    or treat them as an earner. Decided per sibling, never "first sibling only". Every other entry
+    is kept, so a real job code is never treated as studying, and a guardian, or an 'other' entry
+    with no helpful text, is read exactly as before. Read only by the Check 2 asks; the verdict,
+    the submit gate and eligibility never call it."""
+    from .studying import says_studying
+    out = []
+    for m in (getattr(application, 'other_family_members', None) or []):
+        if not isinstance(m, dict) or m.get('role') != role:
+            continue
+        occ = (m.get('occupation', '') or '').strip()
+        studies = occ == 'other' and says_studying(m.get('occupation_other'))
+        if studies and role in ('brother', 'sister'):
+            continue
+        out.append(m)
+    return out
+
+
+def check2_member_occupation(application, member):
+    """The occupation code the Check 2 chase reads for ``member`` (pick 4a): for a brother or
+    sister, the first entry left by ``check2_entries`` ('' when every one studies); for anyone
+    else, exactly ``_member_occupation``."""
+    if member in ('brother', 'sister'):
+        left = check2_entries(application, member)
+        return (left[0].get('occupation', '') or '').strip() if left else ''
+    return _member_occupation(application, member)
+
+
+def _studying_sibling_on_other(application, role, occs=None):
     """True when ``role`` is a brother or sister, EVERY listed entry of that role is either 'other'
     or a recorded non-earning code (``family.NON_EARNING``), at least one is 'other', AND the
     student has said at least one sibling studies (``siblings_in_school`` or ``siblings_in_tertiary``
@@ -126,19 +164,23 @@ def _studying_sibling_on_other(application, role):
     Request #864: the profession list has no 'student' code, so a studying sibling lands on 'other'
     and was chased for a salary slip. We do not chase a student for a payslip. Only the automatic
     'proof' gap is dropped; the reviewer can still ask by hand. Parents, guardians and siblings with
-    a real job code are untouched, and the typed 'other' text is deliberately not read.
+    a real job code are untouched. This rule does not read the typed 'other' text itself; pick 4a
+    does that first (``check2_entries``) and passes the entries left as ``occs``, so this rule now
+    covers the 'other' entries whose text says nothing helpful (empty, or unclear).
 
-    This exception reads every entry of the role, not just the first (review D1): when any entry
+    This exception reads every entry it is given, not just the first (review D1): when any entry
     holds a real job code or is blank (not known to be non-earning), it returns False and so never
     removes an ask, whatever the list order. It only ever REMOVES an ask; it never raises one.
-    Whether an ask is raised at all still comes from ``member_income_status``, which (through
-    ``_member_occupation``) reads only the FIRST entry of the role. So ['', 'factory'] and
-    ['unemployed', 'factory'] raise no ask (the working sibling is not asked), and ['', 'other']
-    raises none either. That first-entry limit is older than #864 and is not fixed here."""
+    Whether an ask is raised at all still comes from the FIRST entry left (``_status_for``). So
+    ['', 'factory'] and ['unemployed', 'factory'] raise no ask (the working sibling is not asked),
+    and ['', 'other'] raises none either. That first-entry limit is older than #864 and is not
+    fixed here."""
     if role not in ('brother', 'sister'):
         return False
     from ..family import NON_EARNING, _roster_occupations
-    occs = _roster_occupations(application, role) or []
+    if occs is None:
+        occs = _roster_occupations(application, role)
+    occs = occs or []
     if 'other' not in occs or not all(o == 'other' or o in NON_EARNING for o in occs):
         return False
     school = getattr(application, 'siblings_in_school', None) or 0
@@ -153,13 +195,18 @@ def household_status_gaps(application):
     proof too (the sponsor counts the full household income). ``[{'member','need'}]``, empty when
     all satisfied. Other-members always carry an occupation → they only ever surface 'proof'.
 
-    Request #864 exception: a brother or sister role gets no 'proof' gap when every listed entry of
+    Pick 4a: a brother or sister on 'other' whose typed text says they study is set aside first
+    (``check2_entries``), per sibling. When every entry of the role is set aside there is no gap;
+    otherwise the role is decided on the entries left, exactly as before for those entries.
+    Setting entries aside only ever removes a gap, never adds one: only 'other' entries go, and
+    an 'other' first entry was either asked or covered by #864, which still holds on what is left.
+
+    Request #864 exception: a brother or sister role gets no 'proof' gap when every entry left of
     that role is 'other' or non-earning (at least one 'other') and a sibling is counted as studying
-    — see ``_studying_sibling_on_other``. The exception reads every entry: one with a real job code
-    or a blank one stops it, so it never removes that gap. But the gap itself is decided by
-    ``member_income_status`` on the FIRST entry of the role only (an older limit, not fixed here):
-    when that first entry is blank or non-earning, no 'proof' gap is raised even if a later entry
-    holds a real job code."""
+    — see ``_studying_sibling_on_other``. The exception reads every entry left: one with a real job
+    code or a blank one stops it, so it never removes that gap. But the gap itself is decided on
+    the FIRST entry left only (an older limit, not fixed here): when that entry is blank or
+    non-earning, no 'proof' gap is raised even if a later entry holds a real job code."""
     gaps = []
     for member in ('father', 'mother'):
         st = member_income_status(application, member)
@@ -174,8 +221,11 @@ def household_status_gaps(application):
         role = m.get('role', '')
         if role in ('guardian', 'brother', 'sister') and role not in seen:
             seen.add(role)
-            if _studying_sibling_on_other(application, role):   # request #864
+            occs = [(e.get('occupation', '') or '').strip() for e in check2_entries(application, role)]
+            if not occs:                                         # pick 4a: every one studies
                 continue
-            if member_income_status(application, role) == 'need_proof':
+            if _studying_sibling_on_other(application, role, occs):   # request #864
+                continue
+            if _status_for(application, role, occs[0]) == 'need_proof':
                 gaps.append({'member': role, 'need': 'proof'})
     return gaps
