@@ -646,6 +646,96 @@ class PismpOwedItemsTest(SimpleTestCase):
                 self.empty('campus', campus='INSTITUT PENDIDIKAN GURU ' + campus)
 
 
+#: The 2.9.0 rule, copied (review round 1 of the owed build): its subjects, fillers and reader, no filler check.
+OLD_SUBJECTS = {**pismp._SUBJECTS,
+                **{p: p for p in ('SAINS KOMPUTER', 'PENDIDIKAN MORAL', 'PENDIDIKAN KESIHATAN', 'PENDIDIKAN KHAS',
+                                  'PRASEKOLAH', 'KAJIAN SOSIAL', 'GEOGRAFI')}}
+OLD_FILLER = frozenset({'PENDIDIKAN', 'PENGAJARAN', 'SEKOLAH', 'RENDAH', 'MENENGAH', 'DAN', 'SEBAGAI', 'BAHASA',
+                        'KEDUA', 'KEBANGSAAN', 'JENIS', 'SK', 'SJK', 'SJKC', 'SJKT', 'C', 'T', 'KHAS'})
+OLD_WORDS = OLD_FILLER | {w for phrase in OLD_SUBJECTS for w in phrase.split()}
+
+
+def old_subjects(value):
+    """`bidang_subjects` as 2.9.0 had it."""
+    import re
+    words = re.findall(r'[A-Z]+', value.upper())
+    if any(w not in OLD_WORDS for w in words):
+        return None
+    longest, found, k = max(len(p.split()) for p in OLD_SUBJECTS), set(), 0
+    while k < len(words):
+        n = next((n for n in range(longest, 0, -1) if ' '.join(words[k:k + n]) in OLD_SUBJECTS), 0)
+        if n:
+            found.add(OLD_SUBJECTS[' '.join(words[k:k + n])])
+        k += n or 1
+    return found
+
+
+#: Review round 1 of the owed build (MUST): KHAS beside a subject, a second subject by BAHASA KEBANGSAAN or BAHASA
+#: KEDUA, a context word out of its context (synthetic). None may lock.
+OWED_R1_BIDANG = ('PENDIDIKAN KHAS MATEMATIK', 'PENDIDIKAN MATEMATIK DAN PENDIDIKAN KHAS', 'PENDIDIKAN KHAS (SAINS)',
+                  'PENDIDIKAN KHAS DAN BAHASA MELAYU', 'PENDIDIKAN MATEMATIK DAN BAHASA KEBANGSAAN',
+                  'PENDIDIKAN SAINS DAN BAHASA KEDUA', 'PENDIDIKAN MATEMATIK DAN BAHASA', 'PENDIDIKAN SAINS KEDUA',
+                  'PENDIDIKAN SAINS KEBANGSAAN', 'PENDIDIKAN SAINS MENENGAH DAN KEBANGSAAN')
+OWED_R1_CAMPUS = ('KAMPUS PERLIS AND KEDAH', 'KAMPUS PERLIS SERTA KEDAH', 'KAMPUS PERLIS DENGAN KEDAH',
+                  'KAMPUS ILMU SERTA KHAS', 'KAMPUS TUN DENGAN')
+
+
+class PismpOwedReviewRound1Test(SimpleTestCase):
+    """Review round 1 of the owed build: 2.10.0 refuses more only, against 2.9.0 (synthetic values only)."""
+
+    def empty(self, field, **kw):
+        d = run(layout(tab=table(**kw)))
+        self.assertIsNone(d['locked'])
+        self.assertEqual(d['empty_required'], [field])
+
+    def test_khas_or_a_half_phrase_second_subject_is_not_read(self):
+        for bidang in OWED_R1_BIDANG:
+            with self.subTest(bidang=bidang):
+                self.assertIsNone(pismp.bidang_subjects(bidang))
+                self.empty('bidang_pengkhususan', bidang=bidang)
+
+    def test_khas_beside_any_subject_never_locks(self):
+        """KHAS beside any subject that is not a special-education one (MASALAH ...: "PENDIDIKAN KHAS MASALAH
+        PEMBELAJARAN" is the catalogue name and reads)."""
+        for phrase in sorted(p for p, s in pismp._SUBJECTS.items() if not s.startswith('MASALAH')):
+            for bidang in (f'PENDIDIKAN KHAS {phrase}', f'PENDIDIKAN KHAS ({phrase})', f'{phrase} DAN PENDIDIKAN KHAS',
+                           f'PENDIDIKAN KHAS DAN {phrase}', f'PENDIDIKAN {phrase} PENDIDIKAN KHAS'):
+                with self.subTest(bidang=bidang):
+                    self.assertFalse(pismp._bidang_ok(bidang))
+
+    def test_the_context_fillers_still_read_in_context(self):
+        for bidang, subject in (('PENGAJARAN BAHASA INGGERIS SEBAGAI BAHASA KEDUA (TESL)', 'BAHASA INGGERIS'),
+                                ('PENGAJARAN BAHASA INGGERIS SEBAGAI BAHASA', 'BAHASA INGGERIS'),
+                                ('PENDIDIKAN SAINS (SEKOLAH JENIS KEBANGSAAN)', 'SAINS'),
+                                ('PENDIDIKAN MATEMATIK SEKOLAH KEBANGSAAN', 'MATEMATIK'),
+                                ('PENDIDIKAN SAINS (SEKOLAH MENENGAH)', 'SAINS'),
+                                ('PENDIDIKAN MATEMATIK PENDIDIKAN MENENGAH', 'MATEMATIK')):
+            with self.subTest(bidang=bidang):
+                self.assertEqual(pismp.bidang_subjects(bidang), {subject})
+                self.assertTrue(pismp._bidang_ok(bidang))
+
+    def test_every_short_value_refused_at_2_9_0_still_refuses(self):
+        """Every 1 to 3 word value over the old and new vocabulary: 2.10.0 names one subject only where 2.9.0 named
+        one subject, so a value that refused at 2.9.0 never locks now (the other `_bidang_ok` checks are unchanged)."""
+        import itertools
+        vocab = sorted(OLD_WORDS | pismp._BIDANG_WORDS)
+        flips = [' '.join(c) for size in (1, 2, 3) for c in itertools.product(vocab, repeat=size)
+                 if len(pismp.bidang_subjects(' '.join(c)) or ()) == 1 and len(old_subjects(' '.join(c)) or ()) != 1]
+        self.assertEqual(flips, [])
+
+    def test_every_catalogue_name_reads_as_it_did(self):
+        for k, name in enumerate(pismp_catalogue_names()):
+            with self.subTest(k=k):
+                self.assertEqual(pismp.bidang_subjects(name), None if 'ELEKTIF' in name else old_subjects(name))
+
+    def test_a_campus_with_a_joining_word_is_not_read(self):
+        for campus in OWED_R1_CAMPUS:
+            with self.subTest(campus=campus):
+                self.assertFalse(pismp._campus_ok(campus))
+                self.empty('campus', campus='INSTITUT PENDIDIKAN GURU ' + campus)
+        self.assertFalse(pismp._campus_ok('KAMPUS PERLIS & KEDAH'))   # `_CAMPUS` cannot hold "&"; refused anyway
+
+
 class PismpInkAndLaneTest(SimpleTestCase):
     def test_ink_targets_cover_every_printed_value(self):
         lock = run()['locked']
