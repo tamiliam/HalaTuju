@@ -78,7 +78,14 @@ class Command(BaseCommand):
         dry = opts['dry_run']
         try:
             with open(path, encoding='utf-8-sig', newline='') as fh:
-                rows = [r for r in csv.DictReader(fh) if any((v or '').strip() for v in r.values())]
+                reader = csv.DictReader(fh)
+                rows = []
+                for r in reader:
+                    # reader.line_num is read right after the row is produced, so it is the
+                    # physical file line where the row ENDS (a quoted cell spanning lines
+                    # reports its last line). The header is line 1.
+                    if any((v or '').strip() for v in r.values()):
+                        rows.append((reader.line_num, r))
         except OSError as e:
             raise CommandError(f'Cannot read the CSV file: {type(e).__name__}')
 
@@ -91,21 +98,21 @@ class Command(BaseCommand):
                 by_nric.setdefault(nric, app)
 
         parsed, unmatched = [], []
-        for pos, r in enumerate(rows, start=1):   # pos = Nth data row after the header
+        for line_no, r in rows:
             nric = digits_only(r.get('Student NRIC'))
             app = by_nric.get(nric)
             if app is None:
-                unmatched.append(pos)
+                unmatched.append(line_no)
                 continue
             # TD-261: say WHICH row. A whole-file refusal that names only the offending value
             # leaves the owner grepping a PII spreadsheet for it.
-            # CSV row N = the Nth non-blank data row after the header. Messages never carry a cell
+            # CSV line N = the physical file line (spreadsheet row number). Messages never carry a cell
             # (shifted columns can put a name there).
             try:
                 monthly = _monthly_amount(r.get('Monthly'))
                 batch = _parse_batch_date(r.get('Batch'))
             except CommandError as exc:
-                raise CommandError(f'CSV row {pos}: {exc}')
+                raise CommandError(f'CSV line {line_no}: {exc}')
             parsed.append({
                 'app': app,
                 'vircle_id': digits_only(r.get('Vircle ID')),
@@ -120,7 +127,7 @@ class Command(BaseCommand):
                 batches.setdefault(p['batch'], []).append(p)
         self.stdout.write(f'Rows: {len(rows)} · matched: {len(parsed)} · unmatched: {len(unmatched)}')
         for no in unmatched:
-            self.stdout.write(self.style.WARNING(f'  UNMATCHED CSV row {no}: no application matches the NRIC'))
+            self.stdout.write(self.style.WARNING(f'  UNMATCHED CSV line {no}: no application matches the NRIC'))
         for bd in sorted(batches):
             group = batches[bd]
             total = sum((p['monthly'] for p in group), Decimal('0'))
