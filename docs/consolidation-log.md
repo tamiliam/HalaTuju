@@ -14,6 +14,7 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
 - 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
 - 2026-12-01 5d2e380ad 33321f38e cff938c9b fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (TD-838) - api, income_engine/studying.py, gaps.py, informal.py, epf_evidence.py
+- 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
 
 
 ## Sprints since the last review
