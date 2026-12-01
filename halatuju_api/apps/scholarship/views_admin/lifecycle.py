@@ -349,7 +349,10 @@ class AdminAssignableAdminsView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        purpose = request.query_params.get('for')
+        # ONE `for` only: several values (any order) are an unknown purpose, never "the last one wins";
+        # a single empty `for=` is no purpose at all (the plain reply, as before Fix B).
+        purposes = request.query_params.getlist('for')
+        purpose = None if purposes in ([], ['']) else (purposes[0] if len(purposes) == 1 else 'several')
         if purpose is not None:
             return self._filter_reply(request, admin, purpose)
         from django.db.models import Q

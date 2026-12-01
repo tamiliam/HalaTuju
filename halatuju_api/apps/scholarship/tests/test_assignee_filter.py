@@ -129,6 +129,18 @@ class AssigneeFilterTest(TestCase):
         r = authed_client(self.lead).get(ASSIGNABLE + '?for=assign')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_purpose'))
 
+    def test_more_than_one_purpose_is_400_in_any_order(self):
+        client = authed_client(self.lead)
+        for query in ('for=x&for=filter', 'for=filter&for=x', 'for=filter&for=filter'):
+            r = client.get(f'{ASSIGNABLE}?{query}')
+            self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_purpose'), query)
+
+    def test_an_empty_purpose_is_the_plain_reply(self):
+        client = authed_client(self.lead)
+        plain, empty = client.get(ASSIGNABLE), client.get(ASSIGNABLE + '?for=')
+        self.assertEqual(empty.status_code, 200)
+        self.assertEqual(empty.json(), plain.json())
+
     def test_a_super_sees_each_gifts_own_organisation(self):
         reviewers, past = self.groups(self.super, self.other_gift)
         self.assertEqual(reviewers, [self.outsider.pk])

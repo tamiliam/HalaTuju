@@ -200,4 +200,22 @@ describe('Fix B review L2: the person filter and the names always agree', () => 
     expect(select().value).toBe('7')
     expect(lastListAssigned()).toBe('7')
   })
+
+  it('a person id with leading zeros in the URL is read as that person', async () => {
+    mockApi.getAssigneeFilter.mockResolvedValue(SEVEN)
+    renderAt('/admin/scholarship?programme=bpb-sabah-2026&assigned=007')
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    expect(select().value).toBe('7')
+    expect(lastListAssigned()).toBe('7')
+    expect(window.location.search).toContain('assigned=7')
+    expect(window.location.search).not.toContain('assigned=007')
+  })
+
+  it('an over-long digit string in the URL is no person filter', async () => {
+    mockApi.getAssigneeFilter.mockResolvedValue(SEVEN)
+    renderAt('/admin/scholarship?programme=bpb-sabah-2026&assigned=' + '9'.repeat(40))
+    await waitFor(() => expect(names()).toContain('ZZ Seven'))
+    expect(select().value).toBe('')
+    expect(lastListAssigned()).toBeUndefined()
+  })
 })
