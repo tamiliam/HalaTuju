@@ -42,12 +42,55 @@ _UTILITY_ACCEPT_MONTHS = 6    # owner 2026-07-09/-10: we ASK for a bill within 3
                               # 3–6mo amber 'ageing', >6mo red 'stale' (``_utility_currency``).
 
 
+# TD-807 (owner 2026-12-01, pick a): a two-month period written with month NAMES ('Dis 2025 - Jan
+# 2026', 'Nov-Dis 2025', 'Dis - Jan 2026') is read as its LATER end, each month with its own year.
+# The scan below used to pair the calendar-first month name with the first year, so 'Dis 2025 - Jan
+# 2026' read as Jan 2025. Only ONE clear shape counts as a range: exactly two month names, one or two
+# years, each year right after its month, and a range word between the two ends. Anything else (a
+# third month name, a year before its month, no range word, a span over 12 months or backwards) is
+# not a range and keeps the scan below unchanged. Numeric dates are not touched.
+_RANGE_MONTH_RE = re.compile('(' + '|'.join(_UTILITY_MONTHS) + ')[a-z]*')   # any month stem, as the scan
+_RANGE_YEAR_RE = re.compile(r'(?<!\d)(20\d{2})(?!\d)')
+_RANGE_JOIN_RE = re.compile(r'[\s,.]*(?:-|–|—|/|~|\bto\b|\buntil\b|\btill\b|\bhingga\b'
+                            r'|\bsehingga\b|\bsampai\b)\s*(?:\d{1,2}[\s.\-/]*)?')   # 'Dis 2025 - 31 Jan'
+_RANGE_GLUE_RE = re.compile(r"[\s,.\-/']*")      # between a month and its own year: 'Dis 2025', 'Dis-2025'
+_RANGE_MAX_SPAN = 12
+
+
+def _named_range_end(t):
+    """The LATER end ``(year, month)`` of a two-month named range in the lower-cased text *t*, or
+    None when *t* is not one clear range (the caller then reads it as before). TD-807."""
+    toks = sorted([(m.start(), m.end(), 'm', _UTILITY_MONTHS[m.group(1)]) for m in _RANGE_MONTH_RE.finditer(t)]
+                  + [(m.start(), m.end(), 'y', int(m.group(1))) for m in _RANGE_YEAR_RE.finditer(t)])
+    shape = ''.join(k for _, _, k, _ in toks)
+    if shape not in ('mymy', 'mmy', 'mym'):
+        return None
+    join_at = shape.index('m', 1)                 # the second month: a range word must come before it
+    for i in range(1, len(toks)):
+        gap = t[toks[i - 1][1]:toks[i][0]]
+        if not (_RANGE_JOIN_RE if i == join_at else _RANGE_GLUE_RE).fullmatch(gap):
+            return None
+    v = [val for _, _, _, val in toks]
+    if shape == 'mymy':
+        start, end = (v[1], v[0]), (v[3], v[2])
+    elif shape == 'mmy':                          # 'Nov-Dis 2025' shares the year; 'Dis - Jan 2026' crosses it
+        start, end = (v[2] - 1 if v[0] > v[1] else v[2], v[0]), (v[2], v[1])
+    else:                                         # 'Dis 2025 - Jan': the second month follows the first
+        start, end = (v[1], v[0]), (v[1] + 1 if v[2] < v[0] else v[1], v[2])
+    span = (end[0] - start[0]) * 12 + (end[1] - start[1])
+    return end if 0 <= span <= _RANGE_MAX_SPAN else None
+
+
 def _parse_billing_month(period):
     """``(year, month)`` from a free-form billing period ('Mei 2026', '05/2026',
-    '2026-05', 'April 2026'), or None when nothing parseable is found."""
+    '2026-05', 'April 2026'), or None when nothing parseable is found. A two-month named
+    range ('Dis 2025 - Jan 2026') reads as its later end (TD-807, ``_named_range_end``)."""
     if not period:
         return None
     t = str(period).lower()
+    end = _named_range_end(t)
+    if end:
+        return end
     ym = re.search(r'(20\d{2})', t)
     year = int(ym.group(1)) if ym else None
     month = None

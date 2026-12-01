@@ -1395,7 +1395,7 @@ class TestUtilityCurrency(SimpleTestCase):
 
     def test_bill_date_preferred_over_period(self):
         # TARIKH BIL (a single point-in-time date) anchors currency over the TEMPOH BIL range (owner
-        # 2026-07-09). Here the range start reads Jan (stale from Jun) but the bill date is Apr → current.
+        # 2026-07-09). Here the range reads Feb (its later end, TD-807; ageing from Jun) but the bill date is Apr → current.
         self.assertEqual(_utility_currency(
             {'bill_date': '18.04.2026', 'billing_period': 'Jan 2026 - Feb 2026'}, self.TODAY), 'current')
         # No bill_date → falls back to the period (backward-compatible with today's cohort). Jan reads
