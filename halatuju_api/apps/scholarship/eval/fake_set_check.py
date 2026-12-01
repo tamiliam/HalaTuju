@@ -1,4 +1,4 @@
-"""Run the FREE rule checks over the fake set (TD-FAKE-SET, wave 1) and print PASS / FAIL per file.
+"""Run the FREE rule checks over the fake set (TD-FAKE-SET, waves 1-2) and print PASS / FAIL per file.
 
 Reads ``fixtures/fake_set/manifest.json`` (made by `make_fake_set`). For every file it runs the free checks that
 apply to its document type - the real functions in `apps.scholarship`, nothing re-implemented: the PDF text gate
@@ -9,7 +9,7 @@ signature scores (`genuineness`). A check "reads" a file (True) or refuses / fla
 
 Per file the manifest holds ``expected``: what each check did when the set was recorded (``--record``).
  * clean copy: a check that already refuses it is listed in ``clean_not_read`` (that check proves nothing
-   for the type; e.g. the IC place-code check refuses the invented place code 17).
+   for the type; e.g. a check that needs a field the invented layout does not carry).
  * edited copy: CAUGHT when some check that reads the clean copy refuses it; else MISSED - a finding, written
    down in the manifest as expected "missed". No live check is changed to catch a miss.
 PASS = the file behaves as recorded (clean copy read by the checks that read it; a recorded catch still caught;
@@ -106,6 +106,50 @@ def _str_source(data, text):
     return bool(out) and out.get('source_type') not in ('unknown', None)
 
 
+def _bc(data, text):
+    """The BC parses AND the child's own IC is confirmed by the printed date of birth (else it is left blank)."""
+    from apps.scholarship.doc_parse import parse_by_labels
+    out = parse_by_labels('birth_certificate', text)
+    return bool(out) and bool(out.get('bc_child_nric'))
+
+
+def _ic_bc(data, text):
+    from apps.scholarship.doc_parse import parse_by_labels
+    from apps.scholarship.offer_ic import plausible_ic
+    out = parse_by_labels('birth_certificate', text) or {}
+    ics = [out.get(k) for k in ('bc_child_nric', 'bc_father_nric', 'bc_mother_nric')]
+    return all(ics) and all(plausible_ic(i) for i in ics)
+
+
+def _leaver(data, text):
+    from apps.scholarship.doc_parse import parse_by_labels
+    return parse_by_labels('school_leaving_cert', text) is not None
+
+
+def _ic_leaver(data, text):
+    from apps.scholarship.doc_parse import parse_by_labels
+    from apps.scholarship.offer_ic import plausible_ic
+    out = parse_by_labels('school_leaving_cert', text) or {}
+    return plausible_ic(out.get('nric'))
+
+
+def _leaver_sig(data, text):
+    from apps.scholarship.genuineness.school_leaving_doc import school_leaving_genuineness
+    return school_leaving_genuineness(text)['status'] in _PASSING
+
+
+def _water(data, text):
+    """The bill parses AND has a name, an address and a bill date (the three the officer chip relies on)."""
+    from apps.scholarship.doc_parse import parse_by_labels
+    out = parse_by_labels('water_bill', text)
+    return bool(out) and all(out.get(k) for k in ('name', 'address', 'bill_date'))
+
+
+def _water_sig(data, text):
+    from apps.scholarship.genuineness.water_doc import water_genuineness
+    return water_genuineness(text)['status'] in _PASSING
+
+
 def _checks(doc_type):
     gate = [('pdf_text_gate', _gate)]
     return gate + {
@@ -114,6 +158,11 @@ def _checks(doc_type):
         'tnb_bill': [('tnb_photo_parse', _tnb), ('tnb_label_parse', _label('electricity_bill'))],
         'offer_letter': [('offer_diagnose', _offer), ('offer_signatures', _sig('offer_letter')),
                          ('ic_place_code', _ic_offer)],
+        'birth_certificate': [('bc_parse', _bc), ('bc_signatures', _sig('birth_certificate')),
+                              ('ic_place_code', _ic_bc)],
+        'school_leaving_cert': [('leaver_parse', _leaver), ('leaver_signatures', _leaver_sig),
+                                ('ic_place_code', _ic_leaver)],
+        'water_bill': [('water_parse', _water), ('water_signatures', _water_sig)],
         'str_page': [('str_parse', _str_source), ('str_signatures', _sig('str'))],
     }[doc_type]
 

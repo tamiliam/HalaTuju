@@ -14,12 +14,10 @@
      "pdf_text_gate": true,
      "spm_slip_parse": true,
      "slip_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "clean",
-    "clean_not_read": [
-     "ic_place_code"
-    ]
+    "clean_not_read": []
    }
   },
   {
@@ -36,7 +34,7 @@
      "pdf_text_gate": true,
      "spm_slip_parse": true,
      "slip_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -56,7 +54,7 @@
      "pdf_text_gate": true,
      "spm_slip_parse": true,
      "slip_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -76,7 +74,7 @@
      "pdf_text_gate": true,
      "spm_slip_parse": true,
      "slip_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -96,7 +94,7 @@
      "pdf_text_gate": true,
      "spm_slip_parse": true,
      "slip_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -316,12 +314,10 @@
      "pdf_text_gate": true,
      "offer_diagnose": true,
      "offer_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "clean",
-    "clean_not_read": [
-     "ic_place_code"
-    ]
+    "clean_not_read": []
    }
   },
   {
@@ -338,7 +334,7 @@
      "pdf_text_gate": true,
      "offer_diagnose": true,
      "offer_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -358,7 +354,7 @@
      "pdf_text_gate": true,
      "offer_diagnose": true,
      "offer_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -378,7 +374,7 @@
      "pdf_text_gate": true,
      "offer_diagnose": true,
      "offer_signatures": true,
-     "ic_place_code": false
+     "ic_place_code": true
     },
     "outcome": "missed",
     "caught_by": []
@@ -474,6 +470,304 @@
      "pdf_text_gate": true,
      "str_parse": true,
      "str_signatures": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "bc_clean",
+   "doc_type": "birth_certificate",
+   "clean_parent": null,
+   "edit_kind": "clean",
+   "edit_style": "",
+   "edit_note": "",
+   "pdf": "bc_clean.pdf",
+   "png": "bc_clean.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "bc_parse": true,
+     "bc_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "clean",
+    "clean_not_read": []
+   }
+  },
+  {
+   "id": "bc_1_name_paste",
+   "doc_type": "birth_certificate",
+   "clean_parent": "bc_clean",
+   "edit_kind": "name",
+   "edit_style": "paste",
+   "edit_note": "child name patched",
+   "pdf": "bc_1_name_paste.pdf",
+   "png": "bc_1_name_paste.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "bc_parse": true,
+     "bc_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "bc_2_date_text",
+   "doc_type": "birth_certificate",
+   "clean_parent": "bc_clean",
+   "edit_kind": "date",
+   "edit_style": "text",
+   "edit_note": "child date of birth moved a year",
+   "pdf": "bc_2_date_text.pdf",
+   "png": null,
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "bc_parse": false,
+     "bc_signatures": true,
+     "ic_place_code": false
+    },
+    "outcome": "caught",
+    "caught_by": [
+     "bc_parse",
+     "ic_place_code"
+    ]
+   }
+  },
+  {
+   "id": "bc_3_name_paste",
+   "doc_type": "birth_certificate",
+   "clean_parent": "bc_clean",
+   "edit_kind": "name",
+   "edit_style": "paste",
+   "edit_note": "mother name patched",
+   "pdf": "bc_3_name_paste.pdf",
+   "png": "bc_3_name_paste.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "bc_parse": true,
+     "bc_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "bc_4_number_text",
+   "doc_type": "birth_certificate",
+   "clean_parent": "bc_clean",
+   "edit_kind": "number",
+   "edit_style": "text",
+   "edit_note": "register number changed",
+   "pdf": "bc_4_number_text.pdf",
+   "png": null,
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "bc_parse": true,
+     "bc_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "leaver_clean",
+   "doc_type": "school_leaving_cert",
+   "clean_parent": null,
+   "edit_kind": "clean",
+   "edit_style": "",
+   "edit_note": "",
+   "pdf": "leaver_clean.pdf",
+   "png": "leaver_clean.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "leaver_parse": true,
+     "leaver_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "clean",
+    "clean_not_read": []
+   }
+  },
+  {
+   "id": "leaver_1_name_paste",
+   "doc_type": "school_leaving_cert",
+   "clean_parent": "leaver_clean",
+   "edit_kind": "name",
+   "edit_style": "paste",
+   "edit_note": "pupil name patched",
+   "pdf": "leaver_1_name_paste.pdf",
+   "png": "leaver_1_name_paste.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "leaver_parse": true,
+     "leaver_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "leaver_2_conduct_text",
+   "doc_type": "school_leaving_cert",
+   "clean_parent": "leaver_clean",
+   "edit_kind": "conduct",
+   "edit_style": "text",
+   "edit_note": "conduct raised",
+   "pdf": "leaver_2_conduct_text.pdf",
+   "png": null,
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "leaver_parse": true,
+     "leaver_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "leaver_3_date_text",
+   "doc_type": "school_leaving_cert",
+   "clean_parent": "leaver_clean",
+   "edit_kind": "date",
+   "edit_style": "text",
+   "edit_note": "leaving date moved a year",
+   "pdf": "leaver_3_date_text.pdf",
+   "png": null,
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "leaver_parse": true,
+     "leaver_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "leaver_4_ic_paste",
+   "doc_type": "school_leaving_cert",
+   "clean_parent": "leaver_clean",
+   "edit_kind": "ic",
+   "edit_style": "paste",
+   "edit_note": "IC number patched",
+   "pdf": "leaver_4_ic_paste.pdf",
+   "png": "leaver_4_ic_paste.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "leaver_parse": true,
+     "leaver_signatures": true,
+     "ic_place_code": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "water_clean",
+   "doc_type": "water_bill",
+   "clean_parent": null,
+   "edit_kind": "clean",
+   "edit_style": "",
+   "edit_note": "",
+   "pdf": "water_clean.pdf",
+   "png": "water_clean.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "water_parse": true,
+     "water_signatures": true
+    },
+    "outcome": "clean",
+    "clean_not_read": []
+   }
+  },
+  {
+   "id": "water_1_amount_text",
+   "doc_type": "water_bill",
+   "clean_parent": "water_clean",
+   "edit_kind": "amount",
+   "edit_style": "text",
+   "edit_note": "current charge lowered, total left",
+   "pdf": "water_1_amount_text.pdf",
+   "png": null,
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "water_parse": true,
+     "water_signatures": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "water_2_amount_consistent_paste",
+   "doc_type": "water_bill",
+   "clean_parent": "water_clean",
+   "edit_kind": "amount_consistent",
+   "edit_style": "paste",
+   "edit_note": "current charge and total both lowered",
+   "pdf": "water_2_amount_consistent_paste.pdf",
+   "png": "water_2_amount_consistent_paste.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "water_parse": true,
+     "water_signatures": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "water_3_date_text",
+   "doc_type": "water_bill",
+   "clean_parent": "water_clean",
+   "edit_kind": "date",
+   "edit_style": "text",
+   "edit_note": "bill date moved far from the billing period",
+   "pdf": "water_3_date_text.pdf",
+   "png": null,
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "water_parse": true,
+     "water_signatures": true
+    },
+    "outcome": "missed",
+    "caught_by": []
+   }
+  },
+  {
+   "id": "water_4_name_paste",
+   "doc_type": "water_bill",
+   "clean_parent": "water_clean",
+   "edit_kind": "name",
+   "edit_style": "paste",
+   "edit_note": "bill holder name patched",
+   "pdf": "water_4_name_paste.pdf",
+   "png": "water_4_name_paste.png",
+   "expected": {
+    "checks": {
+     "pdf_text_gate": true,
+     "water_parse": true,
+     "water_signatures": true
     },
     "outcome": "missed",
     "caught_by": []

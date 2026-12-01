@@ -10,8 +10,8 @@ Two edit styles, both copying the clean layout exactly:
   * ``paste`` - a patch: a white box is drawn over the old words and the new words are drawn on top, so the
                 old words stay in the text layer underneath (what a pasted patch does to a PDF).
 
-Everything here is invented: names, numbers, layouts. IC numbers use the UNUSED place code 17, so they never
-match a real person (the IC place-code check refuses that code; the manifest marks it). No crest, no logo,
+Everything here is invented: names, numbers, layouts. IC numbers use the real place code 10 with invented
+dates and serials (wave 1 used an unreal code 17, which the place-code check refused). No crest, no logo,
 no visible FAKE mark - the manifest names the fakes. No network, no paid API. Deterministic (no clock, no
 random): re-running gives the same bytes.
 
@@ -22,6 +22,8 @@ regenerate them. The paid run (eval_genuineness_38) needs the owner's yes and is
 import copy
 import json
 from pathlib import Path
+
+from apps.scholarship.eval.fake_set_wave2 import DOCS2
 
 W, H = 595, 842
 OUT = Path(__file__).resolve().parent / 'fixtures' / 'fake_set'
@@ -43,7 +45,7 @@ def spm_doc():
              _t('title1', 150, 60, 'LEMBAGA PEPERIKSAAN', 14, True),
              _t('title2', 120, 80, 'SIJIL PELAJARAN MALAYSIA TAHUN 2024', 13, True),
              _t('name', 60, 130, 'NAMA CALON MELATI A/P ZENTHAR'),
-             _t('ic', 60, 148, 'NO. PENGENALAN DIRI 070304-17-0516'),
+             _t('ic', 60, 148, 'NO. PENGENALAN DIRI 070304-10-0516'),
              _t('giliran', 60, 166, 'ANGKA GILIRAN BX240123'), _t('school', 60, 184, 'SEKOLAH SMK ZELVORA'),
              _t('hdr', 60, 204, 'KOD NAMA MATA PELAJARAN                      GRED', 10, True)]
     subjects = [('1103', 'BAHASA MELAYU', 'A'), ('1119', 'BAHASA INGGERIS', 'B+'), ('1249', 'SEJARAH', 'B'),
@@ -63,7 +65,7 @@ def epf_doc():
                     ('a1', 'NO 9 JALAN CONTOH'), ('a2', '40000 SHAH ALAM'), ('a3', 'Selangor'),
                     ('year', 'PENYATA AHLI TAHUN 2026', True), ('sum', 'RINGKASAN AKAUN'),
                     ('ahli', 'No. Ahli KWSP : 20040011'),
-                    ('date', 'Tarikh Penyata : 10/06/2026'), ('ic', 'No. Kad Pengenalan : 850612171234'),
+                    ('date', 'Tarikh Penyata : 10/06/2026'), ('ic', 'No. Kad Pengenalan : 850612101234'),
                     ('maj', 'No. Majikan : 009911221'), ('bal', 'JUMLAH SIMPANAN: RM48,200.40'),
                     ('acct', 'Akaun Persaraan (Akaun 1) 40,000.00 2,000.00 0.00 0.00 42,000.00'),
                     ('jum', 'JUMLAH (RM) 48,200.40'), ('car', 'CARUMAN SEMASA', True),
@@ -89,8 +91,8 @@ def tnb_doc():
 
 def offer_doc():
     rows = [('h1', 'JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI', True),
-            ('h2', 'KEMENTERIAN PENDIDIKAN TINGGI'), ('ref', 'No. Rujukan: JPPKK/10/01/400/070304170516'),
-            ('date', 'Tarikh: 22/05/2026'), ('name', 'LIANG ZHEN HUA (070304170516)'),
+            ('h2', 'KEMENTERIAN PENDIDIKAN TINGGI'), ('ref', 'No. Rujukan: JPPKK/10/01/400/070304100516'),
+            ('date', 'Tarikh: 22/05/2026'), ('name', 'LIANG ZHEN HUA (070304100516)'),
             ('addr', 'LOT 5, KAMPUNG ZELVA'), ('title', 'SURAT TAWARAN PENGAJIAN SESI I : 2026/2027', True),
             ('l1', 'Program'), ('prog', 'DKA - DIPLOMA KEJURUTERAAN AWAM'), ('l2', 'Mod Pengajian'),
             ('mode', ': SEPENUH MASA'), ('l3', 'Institusi'), ('inst', ': POLITEKNIK ZELVORA'),
@@ -102,7 +104,7 @@ def offer_doc():
 
 def str_doc():
     rows = [('t1', 'MySTR - Semakan Status', True), ('t2', 'Sumbangan Tunai Rahmah (STR)'),
-            ('name', 'HASNAH BINTI ZULKARIN'), ('lic', 'No. Kad Pengenalan'), ('ic', '850612-17-1234'),
+            ('name', 'HASNAH BINTI ZULKARIN'), ('lic', 'No. Kad Pengenalan'), ('ic', '850612-10-1234'),
             ('l1', 'Status Permohonan STR'), ('status', 'Lulus'), ('l2', 'Tahun'), ('year', '2026'),
             ('l3', 'Jumlah Bayaran Keseluruhan STR'), ('amt', 'RM 1,800.00'), ('l4', 'Fasa Bayaran'),
             ('ph', 'Fasa 2 - 14/03/2026'), ('pd', 'Tarikh Bayaran Terakhir'), ('last', '14/03/2026')]
@@ -134,7 +136,7 @@ DOCS = {
         ('name', 'paste', [('name', 'KUMAR A/L ZENTHIRAN')], 'bill holder name patched'),
     ]),
     'offer': ('offer_letter', offer_doc, [
-        ('name', 'paste', [('name', 'WONG ZHI HAO (070304170516)')], 'candidate name patched'),
+        ('name', 'paste', [('name', 'WONG ZHI HAO (070304100516)')], 'candidate name patched'),
         ('date', 'text', [('rep', 'Tarikh Daftar: 14 JUN 2025 8.00 PAGI - 12.30 TENGAHARI')], 'reporting date changed'),
         ('amount', 'text', [('fee', 'Yuran pendaftaran: RM 99.00')], 'registration fee changed'),
     ]),
@@ -145,6 +147,8 @@ DOCS = {
         ('name', 'paste', [('name', 'SALMAH BINTI ZAKARIAH')], 'recipient name patched'),
     ]),
 }
+
+DOCS.update(DOCS2)
 
 
 def apply_edit(items, style, changes):
