@@ -60,6 +60,7 @@ All notable changes to this project will be documented in this file.
   - the list header `merit` (changed, same position as before): "Merit" / "Merit" / "மெரிட்"
   - `refusal.not_arrived_revoked` (new): "Their access is switched off and they never signed in, so there is nothing to remove. To bring them back, invite them again. If that is refused, ask the platform team." / "Akses mereka telah ditutup dan mereka tidak pernah log masuk, jadi tiada apa yang perlu dikeluarkan. Untuk membawa mereka kembali, jemput mereka sekali lagi. Jika itu ditolak, hubungi pasukan platform." / "அவரின் அணுகல் நிறுத்தப்பட்டுள்ளது; அவர் ஒருபோதும் உள்நுழையவில்லை. எனவே நீக்குவதற்கு ஒன்றுமில்லை. மீண்டும் சேர்க்க, அவரை மீண்டும் அழையுங்கள். அது மறுக்கப்பட்டால், தளக் குழுவிடம் கேளுங்கள்."
   - Removed: `admin.team.noSelfQc`, `admin.scholarship.prefersLang`. Unchanged: `assignedCell.notReady`.
+- **Gate fix (2 Dec):** the pinned count of phone pills for the team page in `mobileStandard.test.ts` (rule 17) goes from 1 to 2. The "not signed in yet" label uses the shared pill style, as the rule wants; only the pinned count was old. The full web gate found it.
 
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
