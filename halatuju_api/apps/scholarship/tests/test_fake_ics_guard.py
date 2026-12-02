@@ -344,11 +344,11 @@ EXCEPTIONS = {
     # Chunk 7: one number is a deliberate minor (born 2010) for the under-18 sponsorship rules, which no
     # agreed fake date can carry.
     'test_sponsorship.py': 1,
-    # Chunk 8: six td390 numbers are parents read through the real parent read (the 15-75 year rule) or the
+    # Chunk 8: four td390 numbers are parents read through the real parent read (the 15-75 year rule) or the
     # numbers compared with them; one vircle file tests the born-2008 edge of registering (12 hits, one
     # default number and its birth-year cases); one airtable number is a 2009 minor; one WhatsApp hit is a
     # phone number that only looks like an IC.
-    'test_td390_ic_second_opinion.py': 6,
+    'test_td390_ic_second_opinion.py': 4,
     'test_vircle.py': 12,
     'test_vircle_airtable.py': 1,
     'test_whatsapp.py': 1,

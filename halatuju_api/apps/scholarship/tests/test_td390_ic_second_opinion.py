@@ -299,10 +299,10 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
                                other_family_members=[],
                                student=make_student(nric=STUDENT_NRIC, name='Arun A/L Muthu'))
         father = _doc(app, 'parent_ic', household_member='father', vision_run_at=timezone.now(),
-                      vision_name='MUTHU A/L RAMAN', vision_nric='690101-14-5671')   # clean read
+                      vision_name='MUTHU A/L RAMAN', vision_nric='030303-14-5671')   # clean read
         mother = _doc(app, 'parent_ic', household_member='mother')
         # OCR-15 phase 2: a misread month (13) fails the free checks, so the AI is asked and is down.
-        _read(mother, nric='711302-14-5682', name='SITI BINTI AHMAD', second={'_error': _402})
+        _read(mother, nric='001301-14-5682', name='SITI BINTI AHMAD', second={'_error': _402})
         self.assertTrue(read_errors.ic_second_opinion_deferred(mother))
         self.assertFalse(read_errors.ic_second_opinion_deferred(father))
         _doc(app, 'str', household_member='father', vision_fields={
@@ -342,10 +342,10 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
                                student=make_student(nric=STUDENT_NRIC, name='Arun A/L Muthu'))
         father = _doc(app, 'parent_ic', household_member='father')
         # OCR-15 phase 2: a misread month (13) fails the free checks, so the AI is asked and is down.
-        _read(father, nric='691301-14-5671', name='MUTHU A/L RAMAN', second={'_error': _402})
+        _read(father, nric='031303-14-5671', name='MUTHU A/L RAMAN', second={'_error': _402})
         if mother_clean:
             _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
-                 vision_name='SITI BINTI AHMAD', vision_nric='710202-14-5682')
+                 vision_name='SITI BINTI AHMAD', vision_nric='000101-14-5682')
         _doc(app, 'str', household_member='father', vision_fields={
             'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '000101-07-5123',
                        'status': 'Lulus', 'year': '2026', 'source_type': 'semakan_status'},
