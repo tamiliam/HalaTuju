@@ -342,17 +342,17 @@ export const REVIEWER_FAQ: QA[] = [
         student&rsquo;s name), with the reason under each amber or red chip.</>,
     },
     {
-      q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,
+      q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And what does a parent&rsquo;s IC show when it looks like the wrong card?</>,
       a: <><strong>Not read</strong> (grey) means we could not read one side of that check: either this document
         gave us nothing usable for that row, or the parent&rsquo;s IC it is checked against did not &mdash; a blank,
         or a stray mark such as a colon or a form label in place of a name. Nothing was compared, so there is no
         tick, and it never turns another document amber or red. If the family&rsquo;s IC numbers already link the
         documents (the birth certificate, the parent&rsquo;s IC and the income proof), the case is unaffected; read the
         name on the page yourself if you want to be sure. When a parent&rsquo;s IC and an income document really
-        disagree, the red shows on the <strong>income document</strong>, not on the IC. The IC shows
-        <strong> Wrong card</strong> only when its own number is far from the family member&rsquo;s number on the
-        birth certificate, or its own details clearly clash with the birth certificate &mdash; usually another family
-        member&rsquo;s card uploaded in that slot. This changes only what the chips show: the case&rsquo;s checks and
+        disagree, the red shows on the <strong>income document</strong> and on the IC&rsquo;s own <strong>Name</strong> or
+        <strong> IC No</strong> chip, which is read against that income document. When the card looks like another family
+        member&rsquo;s (the slot holds a different card), Name and IC No are both amber with a reason line, and the student
+        sees &ldquo;We will check this for you&rdquo;. This changes only what the chips show: the case&rsquo;s checks and
         verdict are worked out exactly as before.</>,
     },
     {

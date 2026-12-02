@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: chip Doc 7 - IC and parent IC chips to the standard (phases A server + B web + C docs, branch chip-doc7 / chip-doc7c, not pushed)
+
+Display only. Migration: none. Services: api + web. Phone check: owner (student: own IC amber / red wording and the action line; officer drawer: one reason line per amber or red IC chip).
+- **Officers:** the student's own IC shows Type (only when doubtful or not an IC), Name and IC No. Match green, mismatch red, unreadable amber, nothing read grey; Name also amber for a partial match. A red Type turns Name and IC No red. A parent's or guardian's IC shows Name and IC No compared with the income document: match green, mismatch red, nothing to compare grey, card not readable amber. A card in the wrong slot (another kind of card) shows both amber with a reason line; the old "wrong card" label is retired. The Relationship chip is unchanged. The drawer gives one reason line per amber or red IC chip. A new IC section in the opened document's Checks panel shows the names and IC numbers (they appear nowhere else).
+- **Students:** own IC Type chip first (hidden when genuine or likely genuine; amber "we check"; red "upload the right document"). Name and IC No: mismatch "check what you entered", unreadable "upload again". The address is a plain value. A wrong card shows "We will check this for you".
+- **Ticks:** no profile tick moves. The parentName tick keeps its old rule. The parent-IC name parity pin in `doc-chip-parity-ticks.test.ts` is narrowed (one way, with a comment). The chip layer does not read `guardian_ic_name_match`.
+- **Standard doc:** `document-chip-standard.md` IC and parent IC rows set to the new target; odd finding 3 closed; the IC genuineness drift note updated.
+- **Guide and FAQ:** `basics-four-checks.tsx` gains one paragraph for the own IC and the parent IC; the FAQ Wrong card answer is rewritten (net zero lines, 591). Pins in `manual.test.ts` untouched (none covered these sentences).
+- **For Sol (ms + ta), NEW en keys:** `scholarship.docs.icCheck.type`; `scholarship.docs.icCheck.action.reupload`, `.reuploadTheirs`, `.fixName`, `.fixIc`, `.fixProof`, `.weCheck`; `scholarship.docs.assist.incomplete`; `scholarship.docs.assist.read`; `admin.scholarship.docsDrawer.reason.icNotIc`, `.icProofMismatch`, `.icWrongCard`; `admin.scholarship.docsDrawer.checks.identity.theProof`.
+- **For Sol, REMOVED en keys (drop in ms and ta):** `scholarship.docs.icCheck.fromIc`, `.match`, `.partial`, `.mismatch`, `.unreadable`, `.none`, `.fromTheirIc`; `scholarship.docs.incomeIcCheck.matchesProof`, `.proofMismatch`, `.wrongCard`. No existing en text changed.
+
 ### docs: chip Finish 4 F2 - Guide and FAQ name what the student screen still works out (web only, branch chip-f2, not pushed)
 - The reviewer Guide and FAQ chip paragraph now says the server sends the document chips and the pill. It names the three things the student screen still works out itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. Pin in manual.test.ts updated.
 
