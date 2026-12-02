@@ -42,7 +42,7 @@ def states(chips):
 
 class OfficerIncomeChipTests(SimpleTestCase):
     def test_the_order_is_type_name_ic_no_date_then_the_amount(self):
-        chips = O.chips_for(proof(auth='suspect', nric='700101010001', nric_status='match'))
+        chips = O.chips_for(proof(auth='suspect', nric='030303010001', nric_status='match'))
         self.assertEqual([c['key'] for c in chips], ['type', 'name', 'ic_no', 'date', 'amount'])
         self.assertEqual(chips[-1], {'key': 'amount', 'status': 'unknown', 'state': 'grey',
                                      'student_action': 'none', 'reason': 'read', 'kind': 'plain',
@@ -72,8 +72,8 @@ class OfficerIncomeChipTests(SimpleTestCase):
         self.assertEqual(states(chips)['name'], 'amber')
 
     def test_the_ic_no_is_one_key(self):
-        self.assertEqual(states(O.chips_for(proof(nric='700101010001', nric_status='mismatch')))['ic_no'], 'red')
-        self.assertEqual(states(O.chips_for(proof(nric='700101010001', nric_status='match')))['ic_no'], 'green')
+        self.assertEqual(states(O.chips_for(proof(nric='030303010001', nric_status='mismatch')))['ic_no'], 'red')
+        self.assertEqual(states(O.chips_for(proof(nric='030303010001', nric_status='match')))['ic_no'], 'green')
         for verdict in ('unreadable', 'wrong_doc'):
             got = O.chips_for(proof(extra={'vision_fields': {'student_verdict': verdict}}))
             self.assertEqual(states(got)['ic_no'], 'amber')
@@ -101,7 +101,7 @@ class OfficerIncomeChipTests(SimpleTestCase):
 
     def test_a_wrong_type_caps_name_and_ic_no_red_keeps_the_date_and_drops_the_values(self):
         for doc_type, auth in (('salary_slip', 'not_salary_slip'), ('epf', 'not_epf')):
-            chips = O.chips_for(proof(doc_type, auth=auth, nric='700101010001', nric_status='match'))
+            chips = O.chips_for(proof(doc_type, auth=auth, nric='030303010001', nric_status='match'))
             got = states(chips)
             self.assertEqual((got['type'], got['name'], got['ic_no']), ('red', 'red', 'red'))
             self.assertEqual([c for c in chips if c['kind'] == 'plain'], [])
@@ -157,7 +157,7 @@ class SlipDateTests(SimpleTestCase):
 
 class StudentIncomeChipTests(SimpleTestCase):
     def test_the_student_sees_the_officer_colours(self):
-        for doc in (proof(nric='700101010001', nric_status='mismatch', name_status='check_one'),
+        for doc in (proof(nric='030303010001', nric_status='mismatch', name_status='check_one'),
                     proof(period='Jan 2001'), proof(auth='not_salary_slip'), proof('epf', auth='suspect')):
             officer = {('icNo' if k == 'ic_no' else k): v for k, v in states(O.chips_for(doc)).items()}
             student = states(c for c in S.chips_for(doc) if c['kind'] == 'fact')

@@ -27,14 +27,14 @@ def _token(uid, secret=TEST_JWT_SECRET):
 
 class TestAgeMinor(TestCase):
     def test_age_parses_valid_nric(self):
-        self.assertIsInstance(age_from_nric('030101-14-1234'), int)
+        self.assertIsInstance(age_from_nric('030303-14-1234'), int)
 
     def test_age_none_for_unparseable(self):
         self.assertIsNone(age_from_nric(''))
         self.assertIsNone(age_from_nric('xx'))
 
     def test_is_minor_distinguishes(self):
-        self.assertFalse(is_minor(StudentProfile(nric='030101-14-1234')))  # 2003 -> adult
+        self.assertFalse(is_minor(StudentProfile(nric='030303-14-1234')))  # 2003 -> adult
         self.assertTrue(is_minor(StudentProfile(nric='110101-14-1234')))   # 2011 -> minor
         self.assertFalse(is_minor(None))
 
@@ -47,7 +47,7 @@ class TestConsentApi(TestCase):
         # `make_student` (not `make_shortlistable_student`): these two are DELIBERATELY
         # incomplete, and `test_consent_blocked_until_profile_complete` asserts
         # `quiz_incomplete` is among the blockers.
-        cls.adult = make_student(supabase_user_id=ADULT, nric='030101-14-1234')
+        cls.adult = make_student(supabase_user_id=ADULT, nric='030303-14-1234')
         cls.minor = make_student(supabase_user_id=MINOR, nric='110101-14-5678')
         cls.app_adult = make_application('shortlisted', cohort=cls.cohort, student=cls.adult)
         cls.app_minor = make_application('shortlisted', cohort=cls.cohort, student=cls.minor)
@@ -95,11 +95,11 @@ class TestConsentApi(TestCase):
         # Owner ruling 2026-10-25: an STR is income proof only once a card MATCHED its recipient, so
         # the ready family's STR names the parent whose IC is on file (`_add_parent_ic_with_ocr` too).
         ApplicantDocument.objects.create(application=app, doc_type='str', storage_path='x/s',
-                                         vision_fields=self._str_fields('AROON', '700101-14-0001'),
+                                         vision_fields=self._str_fields('AROON', '030303-14-0001'),
                                          vision_run_at=now)
         if parent_ic:
             ApplicantDocument.objects.create(application=app, doc_type='parent_ic', storage_path='x/pi',
-                                             vision_name='AROON', vision_nric='700101-14-0001',
+                                             vision_name='AROON', vision_nric='030303-14-0001',
                                              vision_run_at=now, vision_error='')
 
     @staticmethod
@@ -156,12 +156,12 @@ class TestConsentApi(TestCase):
 
     def test_minor_requires_guardian(self):
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='700101-14-1234', name='Parent Name')
+        self._add_parent_ic_with_ocr(nric='000101-14-1234', name='Parent Name')
         self._auth(MINOR)
         resp = self.client.post('/api/v1/scholarship/consent/', {'granted_by': 'self'}, format='json')
         self.assertEqual(resp.status_code, 400)
 
-    def _add_parent_ic_with_ocr(self, *, nric='700101-14-1234', name='Parent Name'):
+    def _add_parent_ic_with_ocr(self, *, nric='000101-14-1234', name='Parent Name'):
         """S19 helper: parent_ic doc with Vision OCR fields populated so the
         view's hard-gate name+NRIC match has something to compare against."""
         from django.utils import timezone
@@ -177,16 +177,16 @@ class TestConsentApi(TestCase):
     def test_minor_with_guardian_ok(self):
         # S17/S19: parent_ic uploaded with OCR; typed name + NRIC must match.
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='700101-14-1234', name='Parent Name')
+        self._add_parent_ic_with_ocr(nric='000101-14-1234', name='Parent Name')
         self._auth(MINOR)
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Parent Name',
             'guardian_relationship': 'mother',
-            'guardian_nric': '700101-14-1234',
+            'guardian_nric': '000101-14-1234',
         }, format='json')
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.json()['guardian_name'], 'Parent Name')
-        self.assertEqual(resp.json()['guardian_nric'], '700101-14-1234')
+        self.assertEqual(resp.json()['guardian_nric'], '000101-14-1234')
 
     def test_minor_rejected_without_parent_ic(self):
         """parent_ic is part of the completeness gate now (compulsory for everyone),
@@ -197,7 +197,7 @@ class TestConsentApi(TestCase):
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Parent',
             'guardian_relationship': 'mother',
-            'guardian_nric': '700101-14-1234',
+            'guardian_nric': '000101-14-1234',
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error'], 'consent_not_ready')
@@ -207,12 +207,12 @@ class TestConsentApi(TestCase):
         """The guardianship letter is now OPTIONAL — a non-parent guardian
         (grandparent etc.) can consent without it (was a hard block before)."""
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='500101-14-1234', name='Grandma')
+        self._add_parent_ic_with_ocr(nric='030303-14-1234', name='Grandma')
         self._auth(MINOR)
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Grandma',
             'guardian_relationship': 'grandparent',
-            'guardian_nric': '500101-14-1234',
+            'guardian_nric': '030303-14-1234',
         }, format='json')
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.json()['guardian_relationship'], 'grandparent')
@@ -221,7 +221,7 @@ class TestConsentApi(TestCase):
         """Both docs uploaded + non-parent relationship → 201 accept."""
         from apps.scholarship.models import ApplicantDocument
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='500101-14-1234', name='Grandma')
+        self._add_parent_ic_with_ocr(nric='030303-14-1234', name='Grandma')
         ApplicantDocument.objects.create(
             application=self.app_minor, doc_type='guardianship_letter', storage_path='x/l',
         )
@@ -229,7 +229,7 @@ class TestConsentApi(TestCase):
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Grandma',
             'guardian_relationship': 'grandparent',
-            'guardian_nric': '500101-14-1234',
+            'guardian_nric': '030303-14-1234',
         }, format='json')
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.json()['guardian_relationship'], 'grandparent')
@@ -241,7 +241,7 @@ class TestConsentApi(TestCase):
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'X',
             'guardian_relationship': 'random-typed-text',
-            'guardian_nric': '700101-14-1234',
+            'guardian_nric': '000101-14-1234',
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('guardian_relationship', resp.json())
@@ -253,12 +253,12 @@ class TestConsentApi(TestCase):
         Was a soft anomaly flag in S17; lawyers won't accept anyone being
         able to type a fake parent NRIC in someone else's session."""
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='700101-14-1234', name='Parent Name')
+        self._add_parent_ic_with_ocr(nric='000101-14-1234', name='Parent Name')
         self._auth(MINOR)
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Parent Name',
             'guardian_relationship': 'mother',
-            'guardian_nric': '710101-14-9999',  # wrong NRIC
+            'guardian_nric': '030303-14-9999',  # wrong NRIC
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error'], 'parent_ic_nric_mismatch')
@@ -266,12 +266,12 @@ class TestConsentApi(TestCase):
     def test_minor_rejected_when_typed_name_mismatches_parent_ic(self):
         """S19: typed parent name must match (token-set) the parent_ic Vision OCR."""
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='700101-14-1234', name='Real Parent Name')
+        self._add_parent_ic_with_ocr(nric='000101-14-1234', name='Real Parent Name')
         self._auth(MINOR)
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Totally Different Person',
             'guardian_relationship': 'mother',
-            'guardian_nric': '700101-14-1234',
+            'guardian_nric': '000101-14-1234',
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error'], 'parent_ic_name_mismatch')
@@ -294,12 +294,12 @@ class TestConsentApi(TestCase):
         """S19: typed NRIC with hyphens must match Vision-OCR NRIC without
         hyphens (and vice versa) — comparison strips non-digits."""
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
-        self._add_parent_ic_with_ocr(nric='700101141234', name='Parent Name')  # no hyphens
+        self._add_parent_ic_with_ocr(nric='000101141234', name='Parent Name')  # no hyphens
         self._auth(MINOR)
         resp = self.client.post('/api/v1/scholarship/consent/', {
             'granted_by': 'guardian', 'guardian_name': 'Parent Name',
             'guardian_relationship': 'mother',
-            'guardian_nric': '700101-14-1234',  # with hyphens
+            'guardian_nric': '000101-14-1234',  # with hyphens
         }, format='json')
         self.assertEqual(resp.status_code, 201)
 
@@ -430,7 +430,7 @@ class TestIncomeGateV2(TestCase):
         cls.cohort = make_cohort(code='gv2', name='B40', year=2026)
 
     def _app(self, *, route='', earner='', members=None, submitted=False):
-        prof = make_student(nric='030101-14-1234', name='Student')
+        prof = make_student(nric='030303-14-1234', name='Student')
         return make_application(
             'profile_complete' if submitted else 'shortlisted',
             cohort=self.cohort, student=prof,
@@ -468,9 +468,9 @@ class TestIncomeGateV2(TestCase):
     def _read_as_one_person(self, ic, str_doc):
         """The IC and the STR READ, and naming the same parent (the ruling's genuine family)."""
         from django.utils import timezone
-        ic.vision_name, ic.vision_nric, ic.vision_run_at = 'Rani A/P Muthu', '720202-14-5006', timezone.now()
+        ic.vision_name, ic.vision_nric, ic.vision_run_at = 'Rani A/P Muthu', '030303-14-5006', timezone.now()
         ic.save()
-        str_doc.vision_fields = {'fields': {'recipient_name': 'RANI A/P MUTHU', 'recipient_nric': '720202-14-5006',
+        str_doc.vision_fields = {'fields': {'recipient_name': 'RANI A/P MUTHU', 'recipient_nric': '030303-14-5006',
                                             'status': 'Lulus', 'year': '2026'}, 'student_verdict': 'ok'}
         str_doc.save()
 
@@ -572,13 +572,13 @@ class TestIncomeGateV2(TestCase):
         # Owner ruling 2026-10-25: the STR carries his income only once his card MATCHED its recipient.
         app = self._app(route='salary', members=['father', 'mother'])
         ic = self._doc(app, 'parent_ic', member='father')
-        ic.vision_name, ic.vision_nric = 'Rajan A/L Muthu', '700101-14-5555'
+        ic.vision_name, ic.vision_nric = 'Rajan A/L Muthu', '030303-14-5555'
         ic.save()
         self._doc(app, 'parent_ic', member='mother')
         self._doc(app, 'salary_slip', member='mother')     # mother's slip present; father's (informal) absent
         self._doc(app, 'birth_certificate')
         self._str_doc(app, member='father', recipient_name='RAJAN A/L MUTHU',
-                      recipient_nric='700101-14-5555')     # a valid, non-breached STR (the father's)
+                      recipient_nric='030303-14-5555')     # a valid, non-breached STR (the father's)
         self.assertEqual(self._blockers(app), [])          # no salary_slip_missing:father
 
     def test_income_evidence_still_required_when_str_breached(self):
@@ -603,15 +603,15 @@ class TestIncomeGateV2(TestCase):
         from apps.scholarship.income_engine import student_income_proof_check
         app = self._app(route='str', earner='mother')
         ic = self._doc(app, 'parent_ic')                          # mother's IC (untagged on STR)
-        ic.vision_name, ic.vision_nric = 'Vasagi Sadayel', '801224-01-6280'
+        ic.vision_name, ic.vision_nric = 'Vasagi Sadayel', '030303-01-6280'
         ic.save()
         str_doc = self._doc(app, 'str')                           # the actual income proof (matches)
         str_doc.vision_fields = {'fields': {'recipient_name': 'Vasagi Sadayel',
-                                            'recipient_nric': '801224-01-6280',
+                                            'recipient_nric': '030303-01-6280',
                                             'status': 'diluluskan', 'year': '2026'}}
         str_doc.save()
         slip = self._doc(app, 'salary_slip')                      # untagged → the STR earner cluster
-        slip.vision_fields = {'fields': {'name': 'Pilaapparao Appana', 'nric': '601006-05-5058'}}
+        slip.vision_fields = {'fields': {'name': 'Pilaapparao Appana', 'nric': '030303-05-5058'}}
         slip.save()
         self.assertEqual(student_income_proof_check(slip)['name_status'], 'mismatch')  # it IS wrong-person
         self.assertNotIn('salary_slip_person_mismatch', self._red_blockers(app))       # …but does NOT block
@@ -619,15 +619,15 @@ class TestIncomeGateV2(TestCase):
     def test_str_route_optional_epf_mismatch_does_not_block(self):
         app = self._app(route='str', earner='mother')
         ic = self._doc(app, 'parent_ic')
-        ic.vision_name, ic.vision_nric = 'Vasagi Sadayel', '801224-01-6280'
+        ic.vision_name, ic.vision_nric = 'Vasagi Sadayel', '030303-01-6280'
         ic.save()
         str_doc = self._doc(app, 'str')
         str_doc.vision_fields = {'fields': {'recipient_name': 'Vasagi Sadayel',
-                                            'recipient_nric': '801224-01-6280',
+                                            'recipient_nric': '030303-01-6280',
                                             'status': 'diluluskan', 'year': '2026'}}
         str_doc.save()
         epf = self._doc(app, 'epf')
-        epf.vision_fields = {'fields': {'name': 'Pilaapparao Appana', 'nric': '601006-05-5058'}}
+        epf.vision_fields = {'fields': {'name': 'Pilaapparao Appana', 'nric': '030303-05-5058'}}
         epf.save()
         self.assertEqual(self._red_blockers(app), [])   # EPF mismatch on the STR route never blocks
 
@@ -636,7 +636,7 @@ class TestIncomeGateV2(TestCase):
         # wrong-person upload there must still block (re-upload the right one).
         app = self._app(route='salary', members=['father'])
         ic = self._doc(app, 'parent_ic', member='father')
-        ic.vision_name, ic.vision_nric = 'Ravi Govindasamy', '731006-10-5655'
+        ic.vision_name, ic.vision_nric = 'Ravi Govindasamy', '030303-10-5655'
         ic.save()
         slip = self._doc(app, 'salary_slip', member='father')
         slip.vision_fields = {'fields': {'name': 'Someone Else Entirely', 'nric': '999999-99-9999'}}
@@ -775,7 +775,7 @@ class TestOfferValidityGate(TestCase):
         cls.cohort = make_cohort(code='ovg', name='B40', year=2026)
 
     def _app(self, *, submitted=False):
-        prof = make_student(nric='030101-14-1234', name='Student')
+        prof = make_student(nric='030303-14-1234', name='Student')
         return make_application(
             'profile_complete' if submitted else 'shortlisted',
             cohort=self.cohort, student=prof)
