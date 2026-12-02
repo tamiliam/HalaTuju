@@ -234,9 +234,11 @@ class TestAdminScholarship(TestCase):
         self.assertIsNone(item.resolved_at)
         self.assertEqual(item.resolution_text, 'He drives an e-hailing car part-time.')
 
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
     def test_cockpit_shows_a_declined_optional_ask_and_ask_again_clears_the_decline(self):
         """H7: the reviewer's Outstanding queue carries the student's "I don't have this" reason; Ask again
-        sends the ask back to the student and drops the decline, so Check 2 may ask it afresh."""
+        sends the ask back to the student and drops the decline, so Check 2 may ask it afresh. Since income
+        S1b a student may decline only an ask she can see, so a Check 2 ask needs the student-queries flag."""
         from apps.scholarship import optional_asks
         from apps.scholarship.models import ResolutionItem
         item = ResolutionItem.objects.create(

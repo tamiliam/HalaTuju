@@ -389,7 +389,8 @@ describe('backend system query codes ⊆ KNOWN_CODES', () => {
       return m[1]
     })
 
-  const check2 = read('check2_queries.py')
+  // Income S1 step 0 moved the ask catalogue (CLARIFY_SPECS, DOC_SPECS, the _MEMBER_* maps) to check2_specs.py.
+  const check2 = read('check2_specs.py')
   const emitted = new Set<string>([
     ...keys(block(read('resolution.py'), 'CODE_TO_TICKET')),
     ...keys(block(read('higher_results.py'), 'TICKETS')),
@@ -405,7 +406,7 @@ describe('backend system query codes ⊆ KNOWN_CODES', () => {
     ...consts(read('high_utility_variant.py'), ['PLAIN', 'NOINCOME', 'STR']),
     ...consts(read('recent_letter.py'), ['CODE']),   // H3b: DOC_SPECS keys it by the constant
   ])
-  // Per-member "STR needs this person's IC" codes are built by an f-string in check2_queries.
+  // Per-member "STR needs this person's IC" codes are built by an f-string in check2_specs.
   for (const m of [...block(check2, '_MEMBER_PROOF_CODE').matchAll(/'([a-z]+)':\s*'/g)].map((x) => x[1])) {
     for (const k of ['missing', 'unreadable']) emitted.add(`${m}_ic_for_str_${k}`)
   }

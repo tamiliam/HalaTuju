@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: income-train merge seam (merge of the 16:00 release into the income train, 2026-12-02)
+
+- No new behaviour. Tests put in step with income-train changes: the H7 declined-ask cockpit test sets the student-queries flag (since S1b a student may decline only an ask she can see); the A37 pin for `ResolutionItemSerializer` adds `weight` (S2); the Action Centre emitter guard reads `check2_specs.py` (S1 step 0 moved the ask catalogue). The officer copy of the decline reasons (`admin.scholarship.caveats.declinedReasons`, ms and ta) now equals the student copy, as its test pins (no student word changed). `/admin/scholarship/[id]` first-load back under 250 kB: the Re-verify IC card (TD-378) loads as its own chunk, mounted only under `needsIcReverify` (`LazyReverifyIcCard.tsx`, pinned by `view.reverifyLazy.test.tsx`). Fake set (TD-FAKE-SET, recorded on main before the income train's SPM slip guard 1.5.0): two SPM edits now caught by `spm_slip_parse`, re-recorded on purpose and the pin moved from 5 caught / 26 missed to 7 / 24. `spm_2_grade_letter_only_text` (letter A beside the C+ band words) is refused for `letter_band`; `spm_3_grade_paste` (the pasted A and band over the old B and band) for `band_split` and `letter_band`. No other file moved; no generator rerun.
+
 ### Wording - Check 1 re-asks drop "This helps your case a lot" (owner-approved, 2026-12-02)
 
 - The 17 Check 1 system re-asks (MyKad, results slip, income proof, earner IC, birth certificate, guardianship letter, STR not current, offer letter, higher results) no longer end with "This helps your case a lot" (en, ms, ta), because those documents are required and the line sent a mixed message. Check 2 Important asks keep it. The Income Sprint 2 line below said every Important ask ends with the sentence; that is now true of the Check 2 ones only. Guide and reviewer FAQ say so. Test: `check1ReaskWording.test.ts` (the 17 lack the line; exactly 23 Check 2 Important bodies keep it).

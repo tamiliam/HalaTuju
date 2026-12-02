@@ -359,7 +359,8 @@
     "resolved_at",
     "vircle_expected",
     "decline_reasons",
-    "decline_list"
+    "decline_list",
+    "weight"
    ],
    "SemesterResultSerializer": [
     "id",

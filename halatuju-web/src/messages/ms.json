@@ -5324,31 +5324,31 @@
         "declined": "Pelajar menolak",
         "declinedReasons": {
           "epf": {
-            "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
-            "abroad": "Works abroad",
-            "cannot_get_now": "Has EPF, but cannot get the statement now",
-            "not_with_us": "Does not live with us, or we have no contact",
-            "other": "Other"
+            "no_epf_job": "Tidak bekerja dalam pekerjaan yang mencarum KWSP (contohnya bekerja sendiri, petani, kerja sambilan)",
+            "abroad": "Bekerja di luar negara",
+            "cannot_get_now": "Ada KWSP, tetapi tidak dapat mendapatkan penyatanya sekarang",
+            "not_with_us": "Tidak tinggal bersama kami, atau kami tiada hubungan dengannya",
+            "other": "Lain-lain"
           },
           "electricity_bill": {
-            "landlord_pays": "The landlord pays it, or it is in the rent",
-            "shared_meter": "We share a meter with another house",
-            "no_supply": "We have no electricity supply",
-            "lost_bill": "We lost the bill and cannot get a copy",
-            "other": "Other"
+            "landlord_pays": "Tuan rumah yang membayarnya, atau ia termasuk dalam sewa",
+            "shared_meter": "Kami berkongsi meter dengan rumah lain",
+            "no_supply": "Kami tiada bekalan elektrik",
+            "lost_bill": "Kami kehilangan bil dan tidak dapat mendapatkan salinannya",
+            "other": "Lain-lain"
           },
           "water_bill": {
-            "no_water_bill": "We use a well, river or hill water (no water bill)",
-            "landlord_pays": "The landlord pays it, or it is in the rent",
-            "shared_meter": "We share a meter with another house",
-            "lost_bill": "We lost the bill and cannot get a copy",
-            "other": "Other"
+            "no_water_bill": "Kami menggunakan air perigi, sungai atau bukit (tiada bil air)",
+            "landlord_pays": "Tuan rumah yang membayarnya, atau ia termasuk dalam sewa",
+            "shared_meter": "Kami berkongsi meter dengan rumah lain",
+            "lost_bill": "Kami kehilangan bil dan tidak dapat mendapatkan salinannya",
+            "other": "Lain-lain"
           },
           "school_leaving_cert": {
-            "not_given_yet": "The school has not given it to me yet",
-            "lost_asked_copy": "I lost it and I am asking for a copy",
-            "cannot_reach_school": "I cannot reach the school",
-            "other": "Other"
+            "not_given_yet": "Pihak sekolah belum memberikannya kepada saya",
+            "lost_asked_copy": "Saya kehilangannya dan sedang memohon salinan",
+            "cannot_reach_school": "Saya tidak dapat menghubungi pihak sekolah",
+            "other": "Lain-lain"
           },
           "general": {
             "not_have": "Saya tiada dokumen ini",
