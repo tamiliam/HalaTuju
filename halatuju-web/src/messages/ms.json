@@ -1635,7 +1635,6 @@
           "note": "Tambahan yang berguna — muat naik apa yang anda ada."
         }
       },
-      "choose": "Pilih fail",
       "replace": "Gantikan",
       "uploading": "Memuat naik…",
       "remove": "Buang",
@@ -1669,10 +1668,6 @@
         "unreadable": "Kami tidak dapat membaca dokumen ini secara automatik — tidak mengapa, pasukan kami akan menyemaknya secara manual."
       },
       "vision": {
-        "good": "Kelihatan baik — NRIC dan nama anda sepadan dengan gambar.",
-        "name-soft": "NRIC anda sepadan tetapi nama pada IC anda tidak. Sila kemas kini <link>profil</link> anda supaya sepadan dengan NRIC anda.",
-        "nric-bad": "Hmm — NRIC yang kami baca pada gambar tidak sepadan dengan yang anda masukkan. Sila semak semula.",
-        "unreadable": "Kami tidak dapat membaca gambar secara automatik — tidak mengapa, pasukan akan menyemak secara manual.",
         "note": "Hanya petunjuk — pasukan sentiasa menyemak dokumen anda."
       },
       "genuineness": {
@@ -1697,9 +1692,6 @@
         "fromTheirIc": "daripada IC mereka"
       },
       "incomeIcCheck": {
-        "linked": "Berkait dengan keluarga anda",
-        "nameMismatch": "Nama tidak sepadan — semak semula",
-        "reviewing": "Kami akan semak ini",
         "matchesProof": "Sepadan dengan {doc}",
         "proofMismatch": "Tidak sepadan dengan {doc}",
         "wrongCard": "Tidak sepadan dengan sijil kelahiran: kad salah, atau nombor tersalah baca"
@@ -1709,14 +1701,12 @@
         "icNo": "No. KP",
         "amount": "Jumlah",
         "period": "Tempoh",
-        "monthlyContribution": "Caruman bulanan",
         "avgContribution": "Purata caruman bulanan",
         "monthsAveraged": "Bilangan bulan dipuratakan",
         "statementDate": "Tarikh penyata",
         "address": "Alamat pada penyata",
         "totalAccumulated": "Jumlah simpanan (KWSP)",
         "year": "Tahun",
-        "notRead": "Tidak dibaca",
         "fromDoc": "daripada dokumen",
         "type": "Jenis",
         "date": "Tarikh",
@@ -1785,23 +1775,7 @@
       "semesterCheck": { "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
       "schoolLeavingCheck": { "type": "Jenis", "school": "Sekolah", "name": "Nama", "icNo": "No. KP", "behaviour": "Kelakuan" },
       "pathwayCheck": {
-        "name": "Nama",
-        "ic": "Nombor KP",
-        "programme": "Program",
-        "institution": "Institusi",
-        "issuer": "Dikeluarkan oleh",
-        "date": "Tarikh",
-        "address": "Alamat",
-        "fromLetter": "daripada surat anda",
-        "declaredNote": "Sebelum ini anda memilih:",
-        "status": {
-          "match": "Sepadan",
-          "partial": "Sepadan sebahagian",
-          "mismatch": "Tidak sepadan",
-          "unreadable": "Tidak dapat dibaca",
-          "pending": "Belum disemak",
-          "uncertain": "Tidak pasti"
-        }
+        "declaredNote": "Sebelum ini anda memilih:"
       },
       "unsupportedFormat": "Kami hanya menerima foto atau PDF. Sila muat naik foto atau PDF dokumen anda yang jelas."
     },

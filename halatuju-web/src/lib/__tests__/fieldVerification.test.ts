@@ -10,6 +10,14 @@ describe('fieldVerifications', () => {
     expect(fieldVerifications(app([]))).toEqual({})
   })
 
+  it('a not_str page with current_status current gives no str tick', () => {
+    const fv = fieldVerifications(app([
+      { doc_type: 'str', authenticity: { status: 'not_str', reason: 'x' },
+        str_check: { name: 'TEST STUDENT ONE', nric: '', name_status: 'match', nric_status: 'match', current_status: 'current' } },
+    ]))
+    expect(fv.str).toBeUndefined()
+  })
+
   it('ticks name + nric from a matched MyKad, sourced to mykad', () => {
     const fv = fieldVerifications(app([
       { doc_type: 'ic', vision_name_verdict: 'match', vision_nric_verdict: 'match' },

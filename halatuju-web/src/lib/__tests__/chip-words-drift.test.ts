@@ -14,7 +14,7 @@ import * as path from 'path'
 import { API_ROOT } from '@/test/apiSource'
 import {
   REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
-} from '@/app/admin/scholarship/[id]/view/docChipRow'
+} from '@/lib/reasonWords'
 
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'

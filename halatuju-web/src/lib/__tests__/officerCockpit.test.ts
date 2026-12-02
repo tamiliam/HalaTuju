@@ -400,6 +400,30 @@ describe('documentFacts', () => {
     }
   })
 
+  it('a wrong-type STR (not_str) caps Name, IC No and Status red; the Year keeps its own colour', () => {
+    const d = doc({ doc_type: 'str', authenticity: { status: 'not_str', reason: 'x' },
+      str_check: strCheck({ name: 'TEST STUDENT ONE', nric: '000000-00-0000', name_status: 'match', nric_status: 'match', current_status: 'current' }) })
+    const f = (k: string) => documentFacts(d).find((x) => x.key === k)!.status
+    expect(f('type')).toBe('not')
+    expect(f('recipient')).toBe('not')
+    expect(f('ic_no')).toBe('not')
+    expect(f('status')).toBe('not')
+    expect(f('current')).toBe('verified')   // the Year is not capped: it is judged by its own word
+  })
+
+  it('a real MySTR page with no approval (genuine + wrong_type) gets no Type fact', () => {
+    const facts = documentFacts(doc({ doc_type: 'str', authenticity: { status: 'genuine', reason: '' },
+      str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'wrong_type' }) }))
+    expect(facts.some((f) => f.key === 'type')).toBe(false)
+    expect(facts.find((f) => f.key === 'status')!.status).toBe('not')
+  })
+
+  it('no IC No fact when no number was read (nric empty)', () => {
+    const keys = documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '', name_status: 'match', current_status: 'current' }) }))
+      .map((f) => f.key)
+    expect(keys).toEqual(['recipient', 'status', 'current'])
+  })
+
   it('str Year chip (chip Sprint 4): dated this year green, any other read amber, never red; not an approval grey', () => {
     const cur = (s: StrStatus) =>
       documentFacts(doc({ doc_type: 'str', str_check: strCheck({ current_status: s }) }))

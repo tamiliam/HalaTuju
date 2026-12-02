@@ -74,7 +74,7 @@ function drawn(container: HTMLElement): Chip[] {
     const state = el.getAttribute('data-chip') ?? stateOf(el)
     if (el.tagName === 'P') {
       out.push({ key: 'genuineness', status: STATUS[state], state, student_action: 'none', kind: 'note', label: el.textContent ?? '' })
-    } else if (!el.hasAttribute('data-chip')) {            // SupportingDocChip: icon, then words
+    } else if (!el.hasAttribute('data-chip')) {            // the served soft chip: icon, then words
       const label = el.lastElementChild?.textContent ?? ''
       const key = label.startsWith('scholarship.docs.assist.') ? 'assist' : 'match'
       out.push({ key, status: STATUS[state], state, student_action: 'none', kind: 'fact', label })
@@ -111,7 +111,7 @@ describe('student screens draw the served chips (the shared parity fixture)', ()
   })
 })
 
-// The types that keep SupportingDocChip by design: it is the one soft chip the server serves them too.
+// The types that have a checklist (the soft chip is drawn only for a document with none).
 const CHECKLIST_TYPES = ['offer_letter', 'parent_ic', 'salary_slip', 'epf', 'str', 'water_bill', 'electricity_bill', 'birth_certificate', 'guardianship_letter']
 
 describe('a student document with no served chips draws no chips and no pill', () => {
@@ -141,5 +141,20 @@ describe('a student document with no served chips draws no chips and no pill', (
     expect(drawn(container)).toEqual([])
     expect(container.querySelectorAll('[data-chip-action]')).toHaveLength(0)
     expect(container.querySelector('[data-pill]')).toBeNull()
+  })
+})
+
+// Finish 5 round 2 (B2, parked, TD-856): a second read IC (doc_type ic, not drawn by ICChecklist) keeps its
+// web-computed soft chip and the genuineness note, as before Finish 5. Other types with no checklist draw only served chips.
+describe('a second read identity card keeps the parked web chip and note', () => {
+  const ic = { id: 1, doc_type: 'ic', chips: [], vision_name_match: 'not_found', authenticity: { status: 'suspect', doc_seen: 'ic' } } as unknown as ApplicantDocument
+  test('the chip and the note are drawn though the server sent nothing', () => {
+    const { container } = render(<DocChecks doc={ic} t={t} token={null} lazyHigher={false} />)
+    expect(container.textContent).toContain('scholarship.docs.match.name-missing')
+    expect(container.textContent).toContain('scholarship.docs.genuineness')
+  })
+  test('another type with no chips served draws nothing', () => {
+    const { container } = render(<DocChecks doc={{ ...ic, doc_type: 'other' } as ApplicantDocument} t={t} token={null} lazyHigher={false} />)
+    expect(container.textContent).toBe('')
   })
 })

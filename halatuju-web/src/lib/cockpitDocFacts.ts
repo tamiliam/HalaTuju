@@ -65,7 +65,7 @@ export function factStatus(s: string | undefined | null): FactStatus {
  * (`current_status`; rules in `doc_chips.str_rows`, kept in step by the parity fixture). Status: an
  * approval read green; not an approval red; status not read amber; another year's page / not read yet
  * grey. Year: this year green; no date / earlier / later / not read amber, never red; n/a grey.
- * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity.test.ts
+ * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity-ticks.test.ts
  */
 const STR_STATUS: Record<string, FactStatus> = {
   current: 'verified', unconfirmed: 'verified', rejected: 'not', wrong_type: 'not', not_approved: 'not', unreadable: 'partial',

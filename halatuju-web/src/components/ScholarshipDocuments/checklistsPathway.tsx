@@ -12,10 +12,10 @@ import type { ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 
 import { CHIP_SYMBOL, STATE_COLOURS, type ChipState } from '@/lib/docChips'
-import { offerActionKey } from '@/lib/offerStudentChips'
+import { knownOfferChips, offerActionKey } from '@/lib/offerStudentChips'
 import { servedChips } from './servedChips'
 
-import { chipRows } from './checklists'
+import { NoteBox, chipRows } from './checklists'
 
 // ── Offer-letter chips (chip S7, 1 Dec 2026) ─────────────────────────────
 // ONE rule for both screens: the SERVED chips are drawn
@@ -29,7 +29,7 @@ export function OfferLetterChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
   const chk = doc.pathway_check
   if (!chk) return null
 
-  const chips = servedChips(doc)
+  const chips = knownOfferChips(servedChips(doc))
   const value: Record<string, string | undefined> = { name: chk.candidate_name, icNo: chk.candidate_nric, reportingDate: '' }
   const row = (label: string, text: string) => (
     <div className="flex items-start justify-between gap-2 py-1.5">
@@ -79,7 +79,9 @@ export function startYearLine(years: number[] | undefined, t: (key: string) => s
   )
 }
 
-// ── Supporting-doc soft chip (name/address presence, S) ──────────────────
+// ── Supporting-doc soft chip, web-computed (PARKED, TD-856) ──
+// Kept only for the cards.tsx IncomeProofCard fallback (no application loaded) and the second read IC
+// (doc_type ic) in DocChecks, until the owner rules (TD-856). Do not use it anywhere else.
 
 function supportingChipVariant(doc: ApplicantDocument): 'good' | 'name-missing' | 'address-missing' | 'unreadable' | null {
   const nm = doc.vision_name_match
@@ -122,4 +124,30 @@ export function SupportingDocChip({ doc, t }: { doc: ApplicantDocument; t: (key:
   const variant = supportingChipVariant(doc)
   if (!variant) return null
   return chip(variant, t(`scholarship.docs.match.${variant}`))
+}
+
+// ── The soft chip a not-read supporting document is served (Finish 5, B1) ──────
+
+/** Draws ONLY what the server sent for a document that has no checklist: its soft chip (`assist` / `match`,
+ *  the word is the served `label`) and its served genuineness note. The web works out neither. Nothing
+ *  served = nothing drawn. */
+export function ServedSoftChips({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
+  const chips = servedChips(doc)
+  const soft = chips.filter((c) => (c.key === 'assist' || c.key === 'match') && c.label)
+  const notes = chips.filter((c) => c.kind === 'note' && c.label)
+  if (soft.length === 0 && notes.length === 0) return null
+  return (
+    <>
+      {soft.map((c) => (
+        <div className="mt-2" key={c.key}>
+          <span className={`inline-flex items-start gap-1.5 rounded-full px-3 py-1.5 text-xs ring-1 ${STATE_COLOURS[c.state as ChipState].chip}`}>
+            {CHIP_SYMBOL[c.state as ChipState] && <span aria-hidden>{CHIP_SYMBOL[c.state as ChipState]}</span>}
+            <span>{t(c.label as string)}</span>
+          </span>
+          <p className="mt-1 text-xs text-ground-400">{t('scholarship.docs.vision.note')}</p>
+        </div>
+      ))}
+      {notes.map((c) => <NoteBox key={c.key} text={t(c.label as string)} />)}
+    </>
+  )
 }

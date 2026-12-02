@@ -9,8 +9,8 @@
  * Birth certificate: Type (shown first, only when the genuineness check says anything but genuine), Child,
  * Mother, Father. A wrong type (`not_*`) caps Child, Mother and Father red. Guardianship letter: Guardian,
  * Ward, no Type chip. Nothing read at all: every name chip is amber (reason `unreadable`). A certificate
- * that names no father shows Father grey (reason `no_father`). `factStatus` comes in as a parameter, as in
- * `incomeProofChips`, so this leaf never imports `cockpitDocFacts` (which imports it).
+ * that names no father shows Father grey (reason `no_father`). `factStatus` comes in as a parameter, so this
+ * leaf never imports `cockpitDocFacts` (which imports it).
  */
 import type { ChipState, DocChipData } from '@/lib/docChips'
 import type { FactStatusFn, Status } from '@/lib/incomeChecks'

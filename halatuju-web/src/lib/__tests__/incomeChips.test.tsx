@@ -13,7 +13,6 @@ import { render } from '@testing-library/react'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
-import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { factStatus } from '@/lib/cockpitDocFacts'
 import { INCOME_DOC_CURRENT_MONTHS, parseBillingMonth, slipDateStatus } from '@/lib/incomeChecks'
 import { incomeActionKey } from '@/lib/incomeStudentChips'
@@ -30,13 +29,6 @@ function lookup(messages: unknown, key: string): unknown {
 }
 
 const t = (key: string) => key
-
-const slip = (o: Record<string, unknown> = {}, auth?: string, extra: Record<string, unknown> = {}) => ({
-  id: 1, doc_type: 'salary_slip',
-  income_proof_check: { name: 'SAMPLE EARNER', nric: '', name_status: 'match', nric_status: 'no_ref',
-    points: [{ key: 'amount', value: '1500' }, { key: 'period', value: '05/2099' }], ...o },
-  authenticity: auth ? { status: auth, reason: '' } : null, ...extra,
-}) as unknown as AdminApplicantDocument
 
 describe('close', () => {
   test('factStatus reads close amber', () => {

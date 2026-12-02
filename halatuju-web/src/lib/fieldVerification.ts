@@ -4,9 +4,10 @@ import type { AdminApplicantDocument, AdminScholarshipDetail } from './admin-api
 /**
  * Field-level "verified" ticks for the officer cockpit (owner 2026-07-15). Purely a DISPLAY
  * projection of the document-matching the engines already do: a field is "verified" only when its
- * typed value MATCHES an uploaded, machine-read document — the same green truth the Documents
- * drawer chips show (`documentFacts`). We deliberately reuse that helper so the tick can never
- * disagree with the chip. No backend / no MODEL_VERSION involvement — read-only, additive.
+ * typed value MATCHES an uploaded, machine-read document. The ticks read `documentFacts`; the drawer
+ * and the student screen draw the chips the SERVER serves. The two are kept in step by the tick parity
+ * test (`doc-chip-parity-ticks.test.ts`) against the shared fixture, except the named known
+ * disagreements (TD-858). No backend / no MODEL_VERSION involvement — read-only, additive.
  *
  * Rules are CONSERVATIVE: a tick shows only on the engine's strongest "clean match" (`verified`)
  * state. Partial / mismatch / no-document → no tick (absence = "not corroborated"; the drawer's red
@@ -69,7 +70,7 @@ export function shownInstitution(
   return (offer?.pathway_check?.institution || '').trim()
 }
 
-/** True when the document's own distilled facts (drawer chips) mark `factKey` as a clean match. */
+/** True when the document's own distilled facts mark `factKey` as a clean match. */
 function factVerified(doc: AdminApplicantDocument, factKey: string): boolean {
   // Profile ticks still use the old rules (owner pick s9a = a). To move them onto served chips, change this one place.
   return documentFacts(doc).some((f) => f.key === factKey && f.status === 'verified')
@@ -111,7 +112,8 @@ export function fieldVerifications(
   // 2026-11-06, app 262: a typed subject not on the slip was flagged, yet the grades still ticked).
   set('grades', 'results_slip', ['subjects', 'results'], 'resultsSlip')
   // A Matriculation / Asasi / Diploma student's CGPA entered against the CGPA read off her results
-  // (owner 2026-11-06) — the drawer's own CGPA chip (`higherResultsFacts`), so they cannot disagree.
+  // (owner 2026-11-06) — the `documentFacts` cgpa fact. It can disagree with the served chip on a wrong-type slip: see
+  // src/lib/__tests__/doc-chip-parity-ticks.test.ts and its named known disagreements (TD-858).
   set('higherCgpa', 'higher_results', 'cgpa', 'higherResults')
 
   // Pathway (all three offer-based ticks). An offer is USABLE for verification unless it's a

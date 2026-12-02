@@ -10,7 +10,7 @@
  * served one. A chip dropped, re-ordered, re-coloured or left without English words goes red.
  *
  * Chip Sprint 9 B1 deleted the officer fallback rules (`documentPill`, `incomePlainChips`, the drawer's
- * old drawing). `relationshipChips` stays, because the profile ticks still use it (owner pick s9a = a).
+ * old drawing). `relationshipChips` stays as the old reference; no profile tick reads birth-certificate or guardianship facts.
  */
 import { createElement } from 'react'
 import { render } from '@testing-library/react'

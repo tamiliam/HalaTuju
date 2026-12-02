@@ -221,7 +221,7 @@ export function GenuinenessNote({ doc, t }: { doc: ApplicantDocument; t: (key: s
   return <NoteBox text={t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))} />
 }
 
-function NoteBox({ text }: { text: string }) {
+export function NoteBox({ text }: { text: string }) {
   return (
     <div className="mt-2 flex items-start gap-2 rounded-xl border border-caution-200 bg-caution-50 px-3 py-2.5">
       <svg className="mt-0.5 h-4 w-4 shrink-0 text-caution-700" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>

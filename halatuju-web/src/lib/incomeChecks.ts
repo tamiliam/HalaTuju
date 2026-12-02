@@ -11,7 +11,7 @@
  * (EPF) are plain values; the EPF statement date is a plain value too, because the engine never checks
  * it. A wrong type caps Name and IC No red and drops the values. The Date is never red.
  */
-import type { ChipState, DocChipData } from '@/lib/docChips'
+import type { DocChipData } from '@/lib/docChips'
 
 export type Status = DocChipData['status']
 type Fact = { key: string; status: Status }

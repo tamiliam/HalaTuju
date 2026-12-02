@@ -10305,6 +10305,10 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-01 (chip-fu review, nit 3; lead: log it, not in this train).** In `halatuju-web/src/lib/strPanel.ts` the extra cards that the TD-809 rule lists skip a card whose check is `deferred` (a half read). The main card the panel shows is not filtered on `deferred`. The two paths treat a half read differently. Older than chip-fu; display only, no verdict moves. **Fix:** decide one rule for a half-read card (show "Not shown" on both paths, or show both) and pin it with a jest case for the main card. *(W-S)*
 
-### [TD-NEW (number at landing)] Offer letter: name and IC shown on the student screen when the chip is red - low
+### [TD-854] Offer letter: name and IC shown on the student screen when the chip is red - low
 
 Offer letter: when the Name or IC No chip is red (mismatch), the student screen still shows the name and IC read from the letter. Old behaviour. Owner to decide: hide them as a small change of its own.
+
+### [TD-856] SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
+
+SupportingDocChip still web-computed, only in the IncomeProofCard fallback (cards.tsx); waits for the owner's ruling. Also drawn for any IC that DocChecks draws (doc_type ic: a second read IC or an unread one), as before Finish 5. Fix once the owner rules: serve the chip from the API and draw ServedSoftChips there too; then delete SupportingDocChip, supportingChipVariant, assistTone. *(Finish 5 round 2)*

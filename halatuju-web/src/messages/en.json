@@ -1635,7 +1635,6 @@
           "note": "Helpful extras — add what you have."
         }
       },
-      "choose": "Choose file",
       "replace": "Replace",
       "uploading": "Uploading…",
       "remove": "Remove",
@@ -1669,10 +1668,6 @@
         "unreadable": "We couldn't read this document automatically — that's fine, the team will check it manually."
       },
       "vision": {
-        "good": "Looks good — your NRIC and name match the photo.",
-        "name-soft": "Your NRIC matches but the name on your IC does not. Please update your <link>profile</link> to match your NRIC.",
-        "nric-bad": "Hmm — the NRIC we read on the photo doesn't match what you entered. Please re-check.",
-        "unreadable": "We couldn't read the photo automatically — that's fine, the team will check it manually.",
         "note": "Just a hint — the team always reviews your documents."
       },
       "genuineness": {
@@ -1697,9 +1692,6 @@
         "fromTheirIc": "from their IC"
       },
       "incomeIcCheck": {
-        "linked": "Linked to your family",
-        "nameMismatch": "Name doesn't match — re-check",
-        "reviewing": "We'll review this",
         "matchesProof": "Matches the {doc}",
         "proofMismatch": "Doesn't match the {doc}",
         "wrongCard": "Doesn't fit the birth certificate: wrong card, or the number was misread"
@@ -1709,14 +1701,12 @@
         "icNo": "IC No",
         "amount": "Amount",
         "period": "Period",
-        "monthlyContribution": "Monthly contribution",
         "avgContribution": "Avg monthly contribution",
         "monthsAveraged": "Months averaged",
         "statementDate": "Statement date",
         "address": "Address on statement",
         "totalAccumulated": "Total saved (EPF)",
         "year": "Year",
-        "notRead": "Not read",
         "fromDoc": "from the document",
         "type": "Type",
         "date": "Date",
@@ -1785,23 +1775,7 @@
       "semesterCheck": { "name": "Name", "icNo": "IC No", "cgpa": "CGPA" },
       "schoolLeavingCheck": { "type": "Type", "school": "School", "name": "Name", "icNo": "IC No", "behaviour": "Behaviour" },
       "pathwayCheck": {
-        "name": "Name",
-        "ic": "IC number",
-        "programme": "Programme",
-        "institution": "Institution",
-        "issuer": "Issued by",
-        "date": "Date",
-        "address": "Address",
-        "fromLetter": "from your letter",
-        "declaredNote": "Earlier you'd chosen:",
-        "status": {
-          "match": "Match",
-          "partial": "Partial match",
-          "mismatch": "Doesn't match",
-          "unreadable": "Couldn't read",
-          "pending": "Not checked yet",
-          "uncertain": "Not sure"
-        }
+        "declaredNote": "Earlier you'd chosen:"
       },
       "unsupportedFormat": "We can only accept a photo or a PDF. Please upload a clear photo or PDF of your document."
     },

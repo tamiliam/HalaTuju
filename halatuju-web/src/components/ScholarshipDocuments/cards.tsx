@@ -26,7 +26,7 @@ import {
   AcademicChecklist,
   ACADEMIC_TYPES,
 } from './checklists'
-import { OfferLetterChecklist, SupportingDocChip } from './checklistsPathway'
+import { OfferLetterChecklist, ServedSoftChips, SupportingDocChip } from './checklistsPathway'
 import { servedChips } from './servedChips'
 import { LazyHigherDetails, LazyKindLine, LazySlipHigherNote } from './LazyHigherResults'
 import { DocSample } from '@/components/DocSample'
@@ -278,8 +278,8 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
     ) : lazyHigher && d.doc_type === 'higher_results' && d.higher_check ? (
       <LazyHigherDetails doc={d} chk={d.higher_check} token={token} onChanged={onChanged} />
     ) : null}
-    {served || lazyOwn || bare ? null : own ? <Checklist doc={d} t={t} /> : <SupportingDocChip doc={d} t={t} />}
-    {served || bare || (own && TYPE_CARRIES_NOTE.has(d.doc_type)) || typeNote ? null : <GenuinenessNote doc={d} t={t} />}
+    {served || lazyOwn || bare ? null : own ? <Checklist doc={d} t={t} /> : d.doc_type === 'ic' ? <SupportingDocChip doc={d} t={t} /> : <ServedSoftChips doc={d} t={t} />}
+    {served || bare || !(own || lazyOwn || d.doc_type === 'ic') || (own && TYPE_CARRIES_NOTE.has(d.doc_type)) || typeNote ? null : <GenuinenessNote doc={d} t={t} />}
     </>
   )
 }
@@ -575,6 +575,7 @@ export function IncomeProofCard({
                   </button>
                 )}
               </div>
+              {/* PARKED (TD-856): the web-computed chip, kept until the owner rules */}
               <SupportingDocChip doc={d} t={t} />
               <DocumentHelpCoach doc={d} token={token} t={t} lang={lang} />
             </li>

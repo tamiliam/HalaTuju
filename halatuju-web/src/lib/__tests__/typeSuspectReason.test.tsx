@@ -10,7 +10,7 @@ import DocChecksPanel, { type DocChecks } from '@/components/DocChecksPanel'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
-import { REASON_WORDS, reasonWordsFor } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { REASON_WORDS, reasonWordsFor } from '@/lib/reasonWords'
 
 const t = (key: string) => key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en) as string
 jest.mock('@/lib/i18n', () => ({

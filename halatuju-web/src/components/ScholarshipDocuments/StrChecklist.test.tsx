@@ -13,9 +13,8 @@ import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import { StrChecklist } from './checklists'
 import type { ApplicantDocument, StrCheck } from '@/lib/api'
-import type { AdminApplicantDocument } from '@/lib/admin-api'
 import type { DocChipData } from '@/lib/docChips'
-import { factStatus, strFact } from '@/lib/cockpitDocFacts'
+import { strFact } from '@/lib/cockpitDocFacts'
 import { STR_REASON_WORDS, reasonWordsFor } from '@/lib/reasonWords'
 
 const t = (key: string) => key
@@ -33,47 +32,6 @@ const STATUS: Record<string, DocChipData['status']> = { green: 'verified', amber
 const chip = (key: string, state: string, student_action: string, reason = ''): DocChipData => ({
   key, state: state as DocChipData['state'], status: STATUS[state], student_action, reason, kind: 'fact', label: `scholarship.docs.strCheck.${key}`,
 })
-const officer = (d: ApplicantDocument) => drawerChips(d as unknown as AdminApplicantDocument).map((c) => `${c.key}:${c.state}`)
-
-describe('the STR chips, both screens', () => {
-  test('approved and dated this year: all green', () => {
-    expect(officer(strDoc('current'))).toEqual(['recipient:green', 'ic_no:green', 'status:green', 'current:green'])
-  })
-
-  test('approved with no date: Year amber, asks for this year\'s dated page', () => {
-    expect(officer(strDoc('unconfirmed')).slice(2)).toEqual(['status:green', 'current:amber'])
-  })
-
-  test('another year\'s page: Status grey, Year amber, never red', () => {
-    for (const w of ['stale', 'future'] as const) {
-      expect(officer(strDoc(w)).slice(2)).toEqual(['status:grey', 'current:amber'])
-    }
-  })
-
-  test('not an approval: Status red (show a payslip instead), Year grey', () => {
-    for (const w of ['rejected', 'not_approved', 'wrong_type'] as const) {
-      expect(officer(strDoc(w)).slice(2)).toEqual(['status:red', 'current:grey'])
-    }
-  })
-
-  test('unreadable: Status and Year amber on both screens, re-upload', () => {
-    expect(officer(strDoc('unreadable')).slice(2)).toEqual(['status:amber', 'current:amber'])
-  })
-
-  test('a real MySTR page with no approval gets no Type chip; Name and IC No stay matched', () => {
-    expect(officer(strDoc('wrong_type', {}, 'genuine'))).toEqual(['recipient:green', 'ic_no:green', 'status:red', 'current:grey'])
-  })
-
-  test('a wrong type caps Name, IC No and Status red; the Year keeps its colour', () => {
-    expect(officer(strDoc('current', {}, 'not_str'))).toEqual(['type:red', 'recipient:red', 'ic_no:red', 'status:red', 'current:green'])
-  })
-
-  test('no number read: no IC No chip', () => {
-    expect(officer(strDoc('current', { nric: '' })).map((c) => c.split(':')[0])).toEqual(['recipient', 'status', 'current'])
-  })
-
-})
-
 describe('the student STR checklist', () => {
   test('field names only, an action line under each amber / red chip, values kept', () => {
     const doc = { ...strDoc('not_approved', { status: 'Permohonan Diterima' }), chips: [

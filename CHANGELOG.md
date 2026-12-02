@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 
+### refactor: chip Finish 5 - last clean-up (web + one API comment, branch chip-s9d, not pushed)
+- **Tick parity nits:** test and code comments fixed; skipped rows in `doc-chip-parity-ticks.test.ts` now assert the known disagreement, so a stale entry fails (TD-858).
+- **N2/N4 (round 2):** a student document with no checklist draws its soft chip and note from the server only (`ServedSoftChips`); if the server sends none, nothing shows. Two spots are PARKED and keep the old web-computed chip: the IncomeProofCard fallback in `cards.tsx` (no application loaded) and any IC that `DocChecks` draws (doc_type ic: a second read IC or an unread one; chip plus genuineness note, as before Finish 5). `SupportingDocChip`, `supportingChipVariant` and `assistTone` stay in `checklistsPathway.tsx` for those two uses only, until the owner rules (TD-856). No word key had to be restored (assist, match and vision.note are all still there).
+- **Offer chip kinds tied to the code:** `OFFER_CHIP_KEYS` (fact: type, name, icNo, pathway, reportingDate; plain: programme, institution, issuer, date, address; note: genuineness) and `knownOfferChips` in `offerStudentChips.ts`; `OfferLetterChecklist` draws only known keys. New test `offerChipKeys.test.ts` fails if the server catalog sends an offer chip key the web does not know.
+- **offerChecks.ts:** no always-empty row found. Every row reads a field that `pathway_engine.py` still sends (checked by the new test), so nothing was removed.
+- **API:** comment only above `_IC` in `doc_chips_offer.py` (the two meanings of the `pending` word).
+- **TD-854** numbered in `docs/technical-debt.md` (text unchanged). **TD-856** added: SupportingDocChip still web-computed, waits for the owner's ruling.
+- **Test removed:** `pathwayStatusLabels.test.ts` (nothing draws `pathwayCheck.status.*`; the keys are gone). The stale line in `halatuju_api/docs/document-chip-standard.md` says so.
+- **offerChipKeys.test.ts:** the Checks-panel part now reads the keys of the dict `student_offer_check` returns (`pathway_engine.py`); only `switched_from` (added by the serializer) is exempt.
+- **Deleted i18n keys (24; Sol: drop the same lines in ms and ta, they are already gone in this branch's three files):**
+  - `scholarship.docs.choose`
+  - `scholarship.docs.vision.good`
+  - `scholarship.docs.vision.name-soft`
+  - `scholarship.docs.vision.nric-bad`
+  - `scholarship.docs.vision.unreadable`
+  - `scholarship.docs.incomeIcCheck.linked`
+  - `scholarship.docs.incomeIcCheck.nameMismatch`
+  - `scholarship.docs.incomeIcCheck.reviewing`
+  - `scholarship.docs.incomeProofCheck.monthlyContribution`
+  - `scholarship.docs.incomeProofCheck.notRead`
+  - `scholarship.docs.pathwayCheck.name`
+  - `scholarship.docs.pathwayCheck.ic`
+  - `scholarship.docs.pathwayCheck.programme`
+  - `scholarship.docs.pathwayCheck.institution`
+  - `scholarship.docs.pathwayCheck.issuer`
+  - `scholarship.docs.pathwayCheck.date`
+  - `scholarship.docs.pathwayCheck.address`
+  - `scholarship.docs.pathwayCheck.fromLetter`
+  - `scholarship.docs.pathwayCheck.status.match`
+  - `scholarship.docs.pathwayCheck.status.partial`
+  - `scholarship.docs.pathwayCheck.status.mismatch`
+  - `scholarship.docs.pathwayCheck.status.unreadable`
+  - `scholarship.docs.pathwayCheck.status.pending`
+  - `scholarship.docs.pathwayCheck.status.uncertain`
+- **Kept because another branch uses it:** none. Checked committed diffs (merge-base to tip) of chip-fix4v2, income-s1/s1b/s2/s2b, ocr19-owed, every misc-* branch, semester-method/-p3/-results-build/-results-study, plus the uncommitted changes in their worktrees: no branch adds a use of any of the 24 keys. (Older branches still show the keys in their unchanged base files; they must take this deletion when they rebase.) Keys those branches add (mismatchHelp, groupImportant, groupUseful, usefulFold, updateHouseholdOnProfile, officerClosing) were never in the deletion set.
+- **Kept on purpose:** `pathwayCheck.declaredNote`, `vision.note`, `incomeProofCheck.*` rows still drawn, and every dynamic family (`status.${...}` prefixes elsewhere, chip_words catalog labels).
+- Bundle: net client size still down (git diff --stat 445b1c33f..HEAD): checklistsPathway.tsx grows (+33 -5; the parked chip is kept and ServedSoftChips added), cards.tsx +1 line (+4 -3), each of the three message files +1 -27 (net -26), offerStudentChips.ts +17 lines, no new imports beyond already-bundled modules.
+
 ### refactor: chip S9 B1 - officer screen draws only served chips (branch chip-s9b1, not pushed)
 The officer drawer no longer has client-side fallback rules: `drawerChips` reads `d.chips ?? []` and `drawerPill` reads `d.chip_pill ?? NO_CHIPS_PILL` (a document with no chips shows a grey Unread pill and no chips; owner pick s9b = a, one constant in `docChipRow.tsx`). Deleted `documentPill` and `incomePlainChips`. Kept `documentFacts` and `relationshipChips` for the profile ticks (owner pick s9a = a). The officer assertions removed with the fallback (StrChecklist officer lines, the incomeChips / billChips wrong-type and income tests) are now covered by the Python chip tests and the shared parity fixture `doc_chip_parity.json`. Review round 1: the cockpit tests that built documents with no chips (TD-323, TD-220, TD-158, STPM year chip, slip extra subject) now hand them the served chips and pill (`buildServedDocument`, `servedChip` in `src/test/adminApplicationDetail.ts`), every assertion kept. Web only; no new words.
 
@@ -13,6 +51,8 @@ The officer drawer no longer has client-side fallback rules: `drawerChips` reads
 - Round 1 review fix. Visible change (only when the server sends no chips): a bill, slip, EPF, STR, parent IC, birth certificate, guardianship letter or offer letter with no served chips now draws nothing (no chip, no status, no genuineness note); before, it drew a soft chip worked out in the browser. The values are not drawn alone, as the checklist rows have no value-only drawing. A parent IC not yet read still draws nothing.
 - Round 2 review fix. The checklist types with no served chips also draw nothing. The IC card draws its amber genuineness note only from the served note chip (key `genuineness`, kind `note`), with that chip's own words; before, it read the raw `authenticity` field. A non-text IC number on the income IC checklist no longer breaks the card. Test IC numbers are now zeros.
 - Shared parity fixture: new student case, an STR whose IC number is not a string (12345) draws no IC No chip (the STR card no longer crashes on it) (expected chips taken from `doc_chips_student.chips_for`). The no-chips tests now catch any drawn status. Unused exports removed (`kindToState` deleted), stale comments and test data tidied.
+
+### test: chip S9 merge follow-up - tests restored for the STR wrong-type cap (documentFacts and the str tick), a tick parity pin against the shared fixture (`doc-chip-parity-ticks.test.ts`, six named known disagreements), and tidy-ups (unused helper and imports, three stale comments). Tests and comments only.
 
 ### fix: chip follow-ups (web) - TD-803, 804, 805, 808, 811, 812 (branch chip-fu-web, not pushed)
 

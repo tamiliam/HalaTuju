@@ -16,7 +16,6 @@ import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import type { ApplicantDocument } from '@/lib/api'
 import type { DocChipData } from '@/lib/docChips'
-import { offerStudentChips } from '@/lib/offerStudentChips'
 import { OfferLetterChecklist } from '@/components/ScholarshipDocuments/checklistsPathway'
 import { reasonWordsFor } from '@/lib/reasonWords'
 import { ChipLine, chipFieldName, drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
@@ -93,7 +92,8 @@ describe('the offer letter Checks panel', () => {
   })
 
   it('a green official Reporting date shows its date on the student row', () => {
-    const d = { id: 1, doc_type: 'offer_letter', pathway_check: { ...CHECK, reporting_date: '20 Jul 2026', reporting_official: true } } as unknown as ApplicantDocument
+    const served = [{ key: 'reportingDate', status: 'verified', state: 'green', student_action: 'none', reason: '', kind: 'fact', value: '20 Jul 2026', label: 'scholarship.docs.offerCheck.reportingDate' }] as DocChipData[]
+    const d = { id: 1, doc_type: 'offer_letter', pathway_check: { ...CHECK, reporting_date: '20 Jul 2026', reporting_official: true }, chips: served } as unknown as ApplicantDocument
     const { container } = render(createElement(OfferLetterChecklist, { doc: d, t: tFor(en) }))
     expect(container.textContent).toContain('20 Jul 2026')
   })
@@ -101,12 +101,6 @@ describe('the offer letter Checks panel', () => {
   it('a plain Reporting date chip is named by its field in the drawer', () => {
     const c = { key: 'reportingDate', status: 'unknown', state: 'grey', student_action: 'none', reason: '', kind: 'plain', value: '20 Jul 2026' } as DocChipData
     expect(chipFieldName(c, (k: string) => k)).toBe('admin.scholarship.docsDrawer.fact.reportingDate')
-  })
-
-  it('a plain student offer chip has no reason when the payload carries no served chips', () => {
-    const d = { id: 1, doc_type: 'offer_letter', pathway_check: { ...CHECK, reporting_official: false }, authenticity: null } as unknown as ApplicantDocument
-    const rd = offerStudentChips(d).find((c) => c.key === 'reportingDate')
-    expect([rd?.kind, rd?.reason]).toEqual(['plain', ''])
   })
 
   it.each([['en', en], ['ms', ms], ['ta', ta]])('every reason word and panel label exists (%s)', (_l, file) => {
