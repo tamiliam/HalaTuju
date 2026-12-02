@@ -347,7 +347,9 @@ class AdminAssignableAdminsView(_AdminBase):
 
     TD-851 (2026-12-02): the plain reply (no `for`, or an empty one) is the assign picker's list and
     sits behind the assign door (`surface_gates.may_assign`, `students.edit`), checked AFTER the `for`
-    dispatch: without the key it is 403, as `AdminAssignReviewerView`."""
+    dispatch: without the key it is 403, as `AdminAssignReviewerView`. A non-super of no organisation is
+    403 too (`surface_gates.org_less_non_super`, the rule `may_hand_to` asks, TD-627): the organisation
+    filter below would otherwise read "no organisation" as a tenant. A super of no organisation keeps it."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
@@ -359,6 +361,8 @@ class AdminAssignableAdminsView(_AdminBase):
         if purpose is not None:
             return self._filter_reply(request, admin, purpose)
         if not surface_gates.may_assign(admin):   # TD-851: the plain reply is the assign picker's list
+            return self._deny_role()
+        if surface_gates.org_less_non_super(admin):   # TD-851 round 1: as `may_hand_to` (TD-627)
             return self._deny_role()
         from django.db.models import Q
         from apps.courses import public as courses_public, staff_permissions

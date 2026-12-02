@@ -88,6 +88,13 @@ def may_assign(admin):
     return staff_tables.opens_door(admin, 'assign')
 
 
+def org_less_non_super(admin):
+    """A non-super of NO organisation (TD-627): `assignment.may_hand_to` hands such a caller nobody, and the
+    plain assign picker list (`AdminAssignableAdminsView`, TD-851) refuses them, so its organisation filter
+    never reads "no organisation" as a tenant of its own. A super of no organisation is not one."""
+    return not admin.is_super and admin.owning_organisation_id is None
+
+
 def may_work_students(admin):
     """Nudge a student, the parent-call filter, correct a guardian, write notes for the reviewer:
     `students.edit` (M3b G5)."""

@@ -183,3 +183,63 @@ class EveryoneElseIsRefusedTest(TestCase):
 
     def test_the_full_lead_of_the_same_organisation_still_reads_it(self):
         self.assertEqual(authed_client(self.lead).get(ASSIGNABLE).status_code, 200)
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class AnOrgLessNonSuperIsRefusedTest(TestCase):
+    """TD-851 review round 1 (lead decision): a NON-super of NO organisation who holds the assign key passes
+    `may_assign`, but the plain list's organisation filter would read "no organisation" as a tenant and name
+    the other organisation-less staff. So the plain reply refuses them (403), the same rule `may_hand_to`
+    asks (TD-627, `surface_gates.org_less_non_super`). On ce9b3ffae these callers got 200: they hold the key
+    (pinned below), and that commit's only fence was `may_assign`. `?for=filter` is not touched."""
+
+    @classmethod
+    def setUpTestData(cls):
+        def person(role, name):                                   # no `owning_org`: organisation-less
+            return make_working_admin(role, name=name, email=_email(name))
+
+        cls.callers = {
+            'org admin of no organisation': person('org_admin', 'ZZ Orgless Lead'),
+            'team member of no organisation, granted the key': _grant(person('admin', 'ZZ Orgless Member'),
+                                                                      'students.edit'),
+        }
+        cls.colleague = person('reviewer', 'ZZ Orgless Reviewer')   # what the old list named to them
+        cls.case = make_application('submitted', cohort=make_cohort(programme=make_programme(
+            organisation=make_org(code='zz-td851-orgless'))))
+
+    def test_the_fixtures_hold_the_key_and_no_organisation(self):
+        for shape, who in self.callers.items():
+            with self.subTest(shape):
+                self.assertTrue(surface_gates.may_assign(who))              # so ce9b3ffae answered 200
+                self.assertFalse(who.is_super)
+                self.assertIsNone(who.owning_organisation_id)
+                self.assertTrue(surface_gates.org_less_non_super(who))
+        self.assertIsNone(self.colleague.owning_organisation_id)
+
+    def test_the_plain_reply_is_refused(self):
+        for shape, who in self.callers.items():
+            for query in ('', '?for=', f'?application={self.case.pk}', f'?for=&application={self.case.pk}'):
+                with self.subTest(shape, query=query):
+                    r = authed_client(who).get(ASSIGNABLE + query)
+                    self.assertEqual((r.status_code, r.json()), (403, ROLE_REFUSAL))
+
+    def test_the_filter_reply_is_unchanged(self):
+        # As before TD-851 round 1: both read the filter (`see_all`, the list's own fence), and an unknown
+        # purpose is still 400. Pinned, not changed.
+        for shape, who in self.callers.items():
+            with self.subTest(shape):
+                r = authed_client(who).get(ASSIGNABLE + '?for=filter')
+                self.assertEqual(r.status_code, 200, r.content[:300])
+                self.assertEqual(set(r.json()), {'reviewers', 'past_assignees'})
+                self.assertEqual(authed_client(who).get(ASSIGNABLE + '?for=xyz').status_code, 400)
+
+    def test_the_rule_is_the_hand_off_rule(self):
+        # The same people `may_hand_to` hands nobody (TD-627); an organisation-less SUPER is not one.
+        from apps.scholarship.services import assignment
+        for shape, who in self.callers.items():
+            with self.subTest(shape):
+                self.assertFalse(assignment.may_hand_to(who, self.colleague))
+        orgless_super = make_working_admin(super_admin=True, name='ZZ Orgless Super',
+                                           email=_email('ZZ Orgless Super'))
+        self.assertFalse(surface_gates.org_less_non_super(orgless_super))
+        self.assertEqual(authed_client(orgless_super).get(ASSIGNABLE).status_code, 200)
