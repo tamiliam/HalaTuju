@@ -1751,7 +1751,8 @@
           "addDoc": "Add a document that shows this is a real offer letter",
           "fixName": "Check the name you entered",
           "fixIc": "Check the IC number you entered",
-          "weCheck": "We will check this for you"
+          "weCheck": "We will check this for you",
+          "mismatchHelp": "If we read it wrongly, upload a clearer copy. If it is not your letter, upload your own."
         }
       },
       "strCheck": {

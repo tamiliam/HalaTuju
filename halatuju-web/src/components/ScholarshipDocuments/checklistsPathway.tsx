@@ -30,7 +30,7 @@ export function OfferLetterChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
   if (!chk) return null
 
   const chips = knownOfferChips(servedChips(doc))
-  const value: Record<string, string | undefined> = { name: chk.candidate_name, icNo: chk.candidate_nric, reportingDate: '' }
+  const value: Record<string, string | undefined> = { name: chk.candidate_name ?? '', icNo: chk.candidate_nric ?? '', reportingDate: '' }
   const row = (label: string, text: string) => (
     <div className="flex items-start justify-between gap-2 py-1.5">
       <p className="min-w-0 text-xs text-ground-700">
@@ -44,10 +44,18 @@ export function OfferLetterChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
   // red (owner's chip table, 2026-11-02: a different pathway is not a fault in the letter), and it is NEVER a
   // block: Cikgu Gopal reassures, and the student confirms which is final when they submit (Check 2).
   const isMismatch = chk.pathway === 'mismatch'
+  // Fix 4 v2: ONE helper straight after the IC No row when Name or IC No is red; none under a red Type (the cap hides the values).
+  const rows = chipRows(chips, t, value, offerActionKey, 'scholarship.docs.offerCheck.')
+  // `chipRows` returns one row per fact chip, in the same order as `facts`; the split after IC No relies on that.
+  const facts = chips.filter((c) => c.kind === 'fact')
+  const help = !chips.some((c) => c.key === 'type' && c.state === 'red') && facts.some((c) => (c.key === 'name' || c.key === 'icNo') && c.state === 'red')
+  const cut = Math.max(facts.findIndex((c) => c.key === 'icNo'), facts.findIndex((c) => c.key === 'name')) + 1
 
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chipRows(chips, t, value, offerActionKey, 'scholarship.docs.offerCheck.')}
+      {rows.slice(0, cut)}
+      {help ? <p className="py-1.5 text-[11px] text-ground-600" data-offer-mismatch-help>{t('scholarship.docs.offerCheck.action.mismatchHelp')}</p> : null}
+      {rows.slice(cut)}
       {chips.filter((c) => c.kind === 'plain').map((c) => <div key={c.key}>{row(t(c.label ?? `scholarship.docs.offerCheck.${c.key}`), String(c.value ?? ''))}</div>)}
       {isMismatch && (chk.declared_programme || chk.declared_institution) ? (
         <p className="py-1.5 text-xs text-caution-700">

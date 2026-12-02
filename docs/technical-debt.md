@@ -10305,9 +10305,11 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-01 (chip-fu review, nit 3; lead: log it, not in this train).** In `halatuju-web/src/lib/strPanel.ts` the extra cards that the TD-809 rule lists skip a card whose check is `deferred` (a half read). The main card the panel shows is not filtered on `deferred`. The two paths treat a half read differently. Older than chip-fu; display only, no verdict moves. **Fix:** decide one rule for a half-read card (show "Not shown" on both paths, or show both) and pin it with a jest case for the main card. *(W-S)*
 
-### [TD-854] Offer letter: name and IC shown on the student screen when the chip is red - low
+### ~~[TD-854] Offer letter: name and IC shown on the student screen when the chip is red - low~~ — CLOSED 2026-12-02 by chip Fix 4 v2 (branch chip-fix4v2b)
 
 Offer letter: when the Name or IC No chip is red (mismatch), the student screen still shows the name and IC read from the letter. Old behaviour. Owner to decide: hide them as a small change of its own.
+
+**Closed by Fix 4 v2 (owner ruling 2 Dec 2026, 08:58: show the read values with one helper line, do not hide).** The student keeps seeing the name and IC read from the letter on a SERVED red Name / IC No chip, and ONE helper line sits straight after the IC No row ("If we read it wrongly, upload a clearer copy. If it is not your letter, upload your own.", `offerCheck.action.mismatchHelp`). No helper under a red Type chip (the cap hides the values there). Officer screen unchanged.
 
 ### [TD-856] SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
 

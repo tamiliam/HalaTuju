@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 
+### feat: chip Fix 4 v2 - student sees the read name and IC on an offer mismatch, with a helper line (rework on the landing base, branch chip-fix4v2b, not pushed)
+
+Display only. Migration: none. Services: web. Phone check: owner (a student offer letter with a red Name or IC No chip shows the read name and IC plus one helper line; Name and IC both red = 3 lines, the two fix lines + the helper; no helper under a red Type chip).
+- Owner ruling 2 Dec 08:58: show the read values, do not hide. The old branch chip-fix4v2 (fceb4905f, 9b71399ee, 835309d5f) is brought onto the landing base (Doc 6 + Sprint 9 Finish 1-5) by cherry-pick. The Finish 3 / Finish 5 structure stays as it is: the offer card draws only the SERVED chips (B1), `ServedSoftChips`, and the parked `SupportingDocChip` (TD-856).
+- `checklistsPathway.tsx` (`OfferLetterChecklist`): ONE helper line straight after the IC No row (after Name when no IC No chip is served) when a served Name or IC No chip is red and the served Type chip is not red. The read values were already drawn from `pathway_check.candidate_name` / `candidate_nric` via `chipRows`; the existing cap under a red Type still hides them. API and officer screen untouched.
+- `checklistsPathway.mismatch.test.tsx`: new (replaces the old branch's cases), served chips only (the old fallback cases are gone with the web fallback). Fake values only.
+- Review nits: the red-Type check for the helper now matches the cap (any served chip, any kind); a missing read name or IC shows the dash; tests pin B1 (pathway_check cannot raise a helper), red IC No under red Type, amber Type plus red Name, a non-fact red Type, and the dash.
+- **Debt:** TD-854 closed (show the read values with one helper line, do not hide).
+- **Tests to run:** `src/components/ScholarshipDocuments/checklistsPathway.mismatch.test.tsx`, `checklistsPathway.notPrinted.test.tsx`, `__tests__/student-chip-parity.test.tsx`; tsc (new test file).
+- **For Sol (first drafts, ms and ta):** `scholarship.docs.offerCheck.action.mismatchHelp`.
+
 ### refactor: chip Finish 5 - last clean-up (web + one API comment, branch chip-s9d, not pushed)
 - **Tick parity nits:** test and code comments fixed; skipped rows in `doc-chip-parity-ticks.test.ts` now assert the known disagreement, so a stale entry fails (TD-858).
 - **N2/N4 (round 2):** a student document with no checklist draws its soft chip and note from the server only (`ServedSoftChips`); if the server sends none, nothing shows. Two spots are PARKED and keep the old web-computed chip: the IncomeProofCard fallback in `cards.tsx` (no application loaded) and any IC that `DocChecks` draws (doc_type ic: a second read IC or an unread one; chip plus genuineness note, as before Finish 5). `SupportingDocChip`, `supportingChipVariant` and `assistTone` stay in `checklistsPathway.tsx` for those two uses only, until the owner rules (TD-856). No word key had to be restored (assist, match and vision.note are all still there).

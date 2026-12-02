@@ -1751,7 +1751,8 @@
           "addDoc": "Tambah dokumen yang menunjukkan ini surat tawaran sebenar",
           "fixName": "Semak nama yang anda masukkan",
           "fixIc": "Semak nombor KP yang anda masukkan",
-          "weCheck": "Kami akan menyemak perkara ini untuk anda"
+          "weCheck": "Kami akan menyemak perkara ini untuk anda",
+          "mismatchHelp": "Jika kami tersalah baca, muat naik salinan yang lebih jelas. Jika ini bukan surat anda, muat naik surat anda sendiri."
         }
       },
       "strCheck": {
