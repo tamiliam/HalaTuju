@@ -211,14 +211,14 @@ def _join_line(meeting_url, lang='en'):
 
 
 
-def _send_plain(to_email, subject, body):
+def _send_plain(to_email, subject, body, reply_to=None):
     if not to_email:
         return False
     _meter_email()
     try:
         EmailMessage(subject=subject, body=body,
                      from_email=_P.interview_from,
-                     to=[to_email], reply_to=[_P.interview_reply_to],
+                     to=[to_email], reply_to=reply_to or [_P.interview_reply_to],
                      headers=_interview_unsub_headers()).send()
         return True
     except Exception as exc:
