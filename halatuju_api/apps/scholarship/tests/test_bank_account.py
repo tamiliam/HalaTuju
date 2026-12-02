@@ -42,7 +42,7 @@ class _Base(TestCase):
 
     def _make(self, uid, status='awarded'):
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name=_STUDENT, nric='080214-08-1234',
+            supabase_user_id=uid, name=_STUDENT, nric='030303-14-0218',
             preferred_state='Perak', household_income=1500, household_size=4,
             receives_str=False, receives_jkm=False,
         )

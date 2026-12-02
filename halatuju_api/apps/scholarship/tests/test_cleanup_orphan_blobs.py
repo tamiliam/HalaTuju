@@ -25,7 +25,7 @@ class TestCleanupOrphanBlobs(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        cls.profile = StudentProfile.objects.create(supabase_user_id='u1', nric='030101-14-1234')
+        cls.profile = StudentProfile.objects.create(supabase_user_id='u1', nric='030303-14-0216')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted')
         # One known doc the DB references.

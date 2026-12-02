@@ -23,7 +23,7 @@ def _mk_app(*, route='str', earner='father', size=4, uid):
                                               per_capita_ceiling=1584)
     profile = StudentProfile.objects.create(
         supabase_user_id=f'sic-{uid}', name='DIVASHINI A/P MURUGAN',
-        nric='080115-05-0132', household_size=size)
+        nric='030303-14-0270', household_size=size)
     return ScholarshipApplication.objects.create(
         cohort=cohort, profile=profile, status='shortlisted',
         income_route=route, income_earner=earner)

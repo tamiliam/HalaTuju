@@ -491,7 +491,7 @@ def authed_client(admin_or_uid, client=None):
 
 
 # ── The household's own STR ─────────────────────────────────────────────────────────────────
-def matched_str_pair(application, *, name='AROON A/L SAMY', nric='700101-14-5003', member='',
+def matched_str_pair(application, *, name='AROON A/L SAMY', nric='030303-14-0201', member='',
                      year='2026', status='Lulus', source_type=None):
     """A parent's IC and the household STR, both READ and naming the same person — what a real
     family's upload leaves. Since the owner's ruling of 2026-10-25 an STR is income proof at the

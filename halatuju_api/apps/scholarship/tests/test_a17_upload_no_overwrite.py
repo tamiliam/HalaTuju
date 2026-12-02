@@ -68,7 +68,7 @@ class _Base(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='a17', name='B40', year=2026)
-        cls.student = make_student(supabase_user_id=STUDENT, nric='030101-14-1717')
+        cls.student = make_student(supabase_user_id=STUDENT, nric='030303-14-0211')
         cls.app = make_application('shortlisted', cohort=cls.cohort, student=cls.student)
         cls.org = PartnerOrganisation.objects.create(code='a17-org', name='Org A17')
         cls.org_admin = PartnerAdmin.objects.create(
