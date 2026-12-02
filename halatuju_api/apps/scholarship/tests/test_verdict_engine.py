@@ -219,7 +219,7 @@ class TestAcademicGrades(_Base):
         self.assertIn('academic_grade_mismatch', _codes(f['unresolved']))
 
     def test_clean_slip_with_not_found_name_match_is_not_unreadable(self):
-        # Regression (Sharvani): a perfectly-read slip (sv='ok') whose supporting-doc
+        # Regression (Nirosha): a perfectly-read slip (sv='ok') whose supporting-doc
         # vision_name_match happens to be 'not_found' must NOT be flagged "could not be
         # read". The slip's OWN sv-authoritative name check governs → verified.
         self.profile.grades = {'bm': 'A-', 'eng': 'A+', 'math': 'A', 'hist': 'B+'}
@@ -235,7 +235,7 @@ class TestAcademicGrades(_Base):
         self.assertEqual(f['status'], 'verified')
 
     def test_not_found_name_with_missing_subject_is_review_not_unreadable(self):
-        # Sharvani exactly: clean read + one subject not entered → review with the
+        # Nirosha exactly: clean read + one subject not entered → review with the
         # missing-subjects nudge ONLY; never the contradictory "could not be read".
         self.profile.grades = {'bm': 'A-'}
         self.profile.save()

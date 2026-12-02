@@ -284,7 +284,7 @@ class TestBandCrossCheck(SimpleTestCase):
         self.assertEqual(d['bands'], {'matematik': 'A'})
 
     def test_band_resolves_dropped_modifier_to_a_match(self):
-        # The Theepicaa case: OCR dropped the "+" so the letter reads A, but the band
+        # The Vaishnavi case: OCR dropped the "+" so the letter reads A, but the band
         # "Cemerlang Tertinggi" = A+. The band wins → the slip grade is A+, which MATCHES
         # the student's typed A+ (no flag) — not the wrong "our read shows A".
         slip = read_slip(_doc({'results': [{'subject': 'Matematik', 'grade': 'A', 'band': 'Cemerlang Tertinggi'}]}))
@@ -464,7 +464,7 @@ class TestParseSpmSlip(SimpleTestCase):
         self.assertEqual(sains['band'], 'kepujian tertinggi')
 
     def test_subject_codes_and_noise_resolved(self):
-        # Theepicaa's slip shape: subject CODES + watermark/OCR noise + an oral-test row.
+        # Vaishnavi's slip shape: subject CODES + watermark/OCR noise + an oral-test row.
         # The parser resolves each row to the subject it IS, not the literal text.
         rows = [
             ('1103 BAHASA MELAYU', 'A+', 'CEMERLANG TERTINGGI'),
@@ -484,7 +484,7 @@ class TestParseSpmSlip(SimpleTestCase):
         self.assertEqual(sum(1 for r in out['results'] if r['subject'] == 'Bahasa Melayu'), 1)
 
     def test_band_is_authoritative_over_letter(self):
-        # The Theepicaa case: OCR read the letter as "A" but the band "Cemerlang
+        # The Vaishnavi case: OCR read the letter as "A" but the band "Cemerlang
         # Tertinggi" = A+. The BAND wins — so a student who typed A+ matches the slip,
         # rather than being wrongly told "our read shows A".
         rows = [('BAHASA MELAYU', 'A', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)

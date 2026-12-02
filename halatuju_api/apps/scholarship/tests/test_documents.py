@@ -1006,7 +1006,7 @@ class TestRequestOwnedSlots(TestCase):
     """A reviewer-requested document lands in its OWN slot, keyed by the officer request
     code (doc_type, household_member, request_code). So multiple 'Other' docs — and a
     cross-person income doc — coexist instead of overwriting each other. Plus the 'other'
-    per-application cap. Regression for the live data loss (Theepicaa: 5 requests, 1 stored)."""
+    per-application cap. Regression for the live data loss (Vaishnavi: 5 requests, 1 stored)."""
     USER = 'ros-user'
 
     @classmethod

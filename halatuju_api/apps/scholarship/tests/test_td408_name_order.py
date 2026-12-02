@@ -64,13 +64,13 @@ class AReversedPatronymicIsAnotherPerson(SimpleTestCase):
                     self.assertEqual(match(a, b), want)
 
     def test_a_glued_or_split_token_inside_one_part_still_matches(self):
-        self.assertEqual(name_match('LAKSHMI A/P VIJAYAN', 'LAKSHMIA/P VIJAYAN'), 'match')      # #48 glue
-        self.assertEqual(name_match('RUSHAIND RA A/P KUMAR', 'RUSHAINDRA A/P KUMAR'), 'match')  # OCR space
+        self.assertEqual(name_match('KOGILA A/P GOVINDAN', 'KOGILAA/P GOVINDAN'), 'match')      # #48 glue
+        self.assertEqual(name_match('SANGEET HA A/P KUMAR', 'SANGEETHA A/P KUMAR'), 'match')  # OCR space
 
     def test_the_tolerant_matcher_still_folds_within_each_part(self):
-        self.assertEqual(relationship_name_match('SARAVANAN A/L SUPRAMANIAM', 'SARAWANAN A/L SUPRAMANIAM'),
+        self.assertEqual(relationship_name_match('DEVARAJAN A/L SINNATHAMBY', 'DEWARAJAN A/L SINNATHAMBY'),
                          'match')
-        self.assertEqual(name_match('SARAVANAN A/L SUPRAMANIAM', 'SARAWANAN A/L SUPRAMANIAM'), 'mismatch')
+        self.assertEqual(name_match('DEVARAJAN A/L SINNATHAMBY', 'DEWARAJAN A/L SINNATHAMBY'), 'mismatch')
 
 
 class ANameWithoutAConnectorIsUnchanged(SimpleTestCase):

@@ -15,8 +15,8 @@ class TestFindValue(SimpleTestCase):
                          '030303-14-0236')
 
     def test_falls_to_next_non_empty_line_when_label_alone(self):
-        text = 'Nama\n\nRUSHAINDRA KUMARI A/P JAYARAM\n'
-        self.assertEqual(find_value(text, r'nama'), 'RUSHAINDRA KUMARI A/P JAYARAM')
+        text = 'Nama\n\nSANGEETHA PUSHPAM A/P VEERAPPAN\n'
+        self.assertEqual(find_value(text, r'nama'), 'SANGEETHA PUSHPAM A/P VEERAPPAN')
 
     def test_case_insensitive_and_trims(self):
         self.assertEqual(find_value('STATUS:   Berjaya  ', r'status'), 'Berjaya')

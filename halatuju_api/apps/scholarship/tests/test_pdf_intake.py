@@ -162,16 +162,16 @@ class TestIcUnreadableRemap(TestCase):
         return app
 
     def test_name_mismatch_does_not_block_when_nric_matches(self):
-        # Harish case: NRIC verified, but the name OCR'd as a locality. The NRIC is
+        # Dinesh case: NRIC verified, but the name OCR'd as a locality. The NRIC is
         # the hard key, so the name mismatch must NOT block consent.
-        app = self._app_with_read_ic(vnric='080923-06-0355', vname='TAMAN SRI LAYANG',
-                                     pnric='080923-06-0355', pname='Harish Rish')
+        app = self._app_with_read_ic(vnric='080923-06-0355', vname='TAMAN SRI CONTOH',
+                                     pnric='080923-06-0355', pname='Dinesh Nesh')
         self.assertNotIn('ic_name_mismatch', ic_identity_blockers(app))
 
     def test_name_mismatch_blocks_when_nric_also_fails(self):
         # No NRIC verification → a disjoint name still blocks (genuine wrong-IC risk).
         app = self._app_with_read_ic(vnric='111111-11-1111', vname='SOMEONE ELSE',
-                                     pnric='080923-06-0355', pname='Harish Rish')
+                                     pnric='080923-06-0355', pname='Dinesh Nesh')
         blockers = ic_identity_blockers(app)
         self.assertIn('ic_nric_mismatch', blockers)
         self.assertIn('ic_name_mismatch', blockers)

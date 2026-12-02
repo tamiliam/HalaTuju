@@ -345,7 +345,7 @@ class TestConsentApi(TestCase):
         # the name) must NOT block a student whose NRIC verified.
         self._make_ready(self.app_adult, self.adult)
         ic = self._ic_doc(self.app_adult)
-        ic.vision_name = 'TAMAN SRI LAYANG'            # name OCR miss; NRIC still matches
+        ic.vision_name = 'TAMAN SRI CONTOH'            # name OCR miss; NRIC still matches
         ic.save()
         self._auth(ADULT)
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')

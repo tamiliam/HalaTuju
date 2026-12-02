@@ -60,7 +60,7 @@ def _norm_house_no(tok: str) -> str:
 
 def _house_numbers(s: str) -> set:
     """The leading house/lot number(s) — the alnum chunks containing a digit that sit BEFORE the
-    first road word. 'No 3 Jalan…'→{'3'}; '7 Jln Gangsa 9'→{'7'} (the road number '9' is after
+    first road word. 'No 9 Jalan…'→{'9'}; '5 Jln Contoh 9'→{'5'} (the road number '9' is after
     'jalan'); '100-3-3 Puncak Jalan…'→{'100_3_3'}."""
     out = set()
     for raw in re.findall(r'[a-z0-9][a-z0-9/\-]*', (s or '').lower()):
@@ -74,7 +74,7 @@ def _house_numbers(s: str) -> set:
 def _street_name_tokens(s: str) -> set:
     """Distinctive street/taman NAME tokens: abbrev-normalised, alnum (road numbers like '9' /
     '5','8' from '5/8' / '3a' kept), generic road words dropped — so only the road NAME + taman
-    name + numbers remain ('Jalan Sultan Abdul Samad 11' → {sultan, abdul, samad, 11})."""
+    name + numbers remain ('Jalan Contoh Abdul Rekaan 11' → {contoh, abdul, rekaan, 11})."""
     toks = {_addr_norm(t) for t in re.findall(r'[a-z0-9]+', (s or '').lower())}
     return {t for t in toks if t and t not in _ADDR_GENERIC}
 

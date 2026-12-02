@@ -190,7 +190,7 @@ describe('relationshipDocFor + wizardComplete', () => {
 
 describe('hasPatronymic — Malaysian parentage connectors', () => {
   it('detects A/L · A/P · S/O · D/O · bin · binti · @ (incl. spaced slash)', () => {
-    expect(hasPatronymic('SHAARVESHWAAR A/L SARAWANAN')).toBe(true)
+    expect(hasPatronymic('SHAARVESHWAAR A/L DEWARAJAN')).toBe(true)
     expect(hasPatronymic('DIVASHINI A / P MURUGAN')).toBe(true)
     expect(hasPatronymic('AHMAD BIN ALI')).toBe(true)
     expect(hasPatronymic('SITI BINTI OSMAN')).toBe(true)

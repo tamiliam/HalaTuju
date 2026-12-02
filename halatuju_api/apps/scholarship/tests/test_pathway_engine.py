@@ -44,7 +44,7 @@ YESWINDRAN_OFFER = {
     'issuer': 'Universiti Teknikal Malaysia Melaka',
     'offer_date': '23 Mei 2026',
     'intake': 'Sesi 2026/2027',
-    'candidate_address': '7, JALAN GANGSA 9, TAMAN SRI PUTRI, 81300 SKUDAI, JOHOR',
+    'candidate_address': '5, JALAN CONTOH 9, TAMAN SRI REKAAN, 81300 SKUDAI, JOHOR',
 }
 
 
@@ -129,16 +129,16 @@ class TestStudentOfferCheck(SimpleTestCase):
 
     def test_ocr_doubled_letter_offer_name_still_matches(self):
         # #48: the offer name is OCR-flaky too — image-Gemini echoed a letter
-        # ("LAKSMITHAA A/P VIJAYAN" for LAKSMITHA). The name_match mismatch is rescued by the
+        # ("KOGILAA A/P GOVINDAN" for KOGILA). The name_match mismatch is rescued by the
         # tolerant same-person matcher (the _nric_close counterpart for the name), so the
         # student's own letter never raises a false wrong-person flag.
-        fields = dict(YESWINDRAN_OFFER, candidate_name='LAKSMITHAA A/P VIJAYAN',
+        fields = dict(YESWINDRAN_OFFER, candidate_name='KOGILAA A/P GOVINDAN',
                       candidate_nric='')
-        chk = student_offer_check(_offer_doc(fields, pname='LAKSMITHA A/P VIJAYAN',
+        chk = student_offer_check(_offer_doc(fields, pname='KOGILA A/P GOVINDAN',
                                              pnric='080725-04-0054'))
         self.assertEqual(chk['name'], 'match')
         # a genuinely different person is STILL a mismatch (no over-rescue).
-        chk2 = student_offer_check(_offer_doc(YESWINDRAN_OFFER, pname='LAKSMITHA A/P VIJAYAN',
+        chk2 = student_offer_check(_offer_doc(YESWINDRAN_OFFER, pname='KOGILA A/P GOVINDAN',
                                               pnric='080725-04-0054'))
         self.assertEqual(chk2['name'], 'mismatch')
 

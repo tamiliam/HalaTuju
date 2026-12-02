@@ -245,7 +245,7 @@ describe('the name, glued — ScholarshipConsent.tsx vs vision/names.py', () => 
 
   // KNOWN EXCEPTION D (not income, but a name gate): the api strips MORE noise before comparing —
   // bt / bte / anak / ak, the honorifics (sdri, encik, puan, dr, datuk …), a slash with stray spaces
-  // ("A / P"), and a marker glued to a name ("LAKSMITHAA/P"). The web strips the original nine tokens
+  // ("A / P"), and a marker glued to a name ("KOGILAA/P"). The web strips the original nine tokens
   // only. So a name the api reads as equal can read as unequal on the consent form. The web errs
   // towards "does not match" (the safe side). Owner decides whether to widen it; pinned as it is.
   it('KNOWN EXCEPTION D: the web strips fewer noise tokens than the api', () => {

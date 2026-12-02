@@ -115,7 +115,7 @@ class TestFatherNameFromIc(SimpleTestCase):
         self.assertEqual(father_name_from_ic('SHARVIN A/L MARAN'), 'MARAN')
 
     def test_spaced_connector(self):
-        self.assertEqual(father_name_from_ic('SHARVANI A / P KANAGEVELLU'), 'KANAGEVELLU')
+        self.assertEqual(father_name_from_ic('NIROSHA A / P BALASUBRAMANIAM'), 'BALASUBRAMANIAM')
 
     def test_bin_and_binti(self):
         self.assertEqual(father_name_from_ic('AHMAD BIN ALI'), 'ALI')
@@ -172,7 +172,7 @@ class TestRelationshipChecks(SimpleTestCase):
     def test_father_link_patronymic_wins_ignores_bc(self):
         # A normal applicant (has a patronymic) is unaffected — the BC is never consulted.
         self.assertEqual(
-            father_link('SHAARVESHWAAR A/L SARAVANAN', 'SARAWANAN A/L SUPRAMANIAM'), 'match')
+            father_link('SHAARVESHWAAR A/L DEVARAJAN', 'DEWARAJAN A/L SINNATHAMBY'), 'match')
 
     def test_father_link_mononym_uses_bc(self):
         self.assertEqual(
@@ -224,18 +224,18 @@ class TestRelationshipChecks(SimpleTestCase):
 class TestNameTransliterationTolerance(SimpleTestCase):
     """#2 (2026-06-11) — relationship / cross-document name matching tolerates Malaysian-
     Tamil/Indian romanisation + OCR variance, so a real family link is not falsely red-flagged
-    (the 'Sarawanan A/L Supramaniam' call). It is STRICTLY more lenient than the exact identity
+    (the 'Dewarajan A/L Sinnathamby' call). It is STRICTLY more lenient than the exact identity
     matcher — it can only turn a mismatch into a match, never the reverse."""
 
     def test_father_v_w_transliteration_matches(self):
-        # Student IC patronymic 'SARAVANAN' (v) vs the father's own IC 'SARAWANAN' (w) is ONE
+        # Student IC patronymic 'DEVARAJAN' (v) vs the father's own IC 'DEWARAJAN' (w) is ONE
         # name — it must NOT read as a mismatch.
         self.assertEqual(
-            father_relationship('SHAARVESHWAAR A/L SARAVANAN', 'SARAWANAN A/L SUPRAMANIAM'),
+            father_relationship('SHAARVESHWAAR A/L DEVARAJAN', 'DEWARAJAN A/L SINNATHAMBY'),
             'match')
 
     def test_matcher_folds_w_v_doubles_and_trailing_h(self):
-        self.assertNotEqual(relationship_name_match('SARAVANAN', 'SARAWANAN'), 'mismatch')     # v/w
+        self.assertNotEqual(relationship_name_match('DEVARAJAN', 'DEWARAJAN'), 'mismatch')     # v/w
         self.assertNotEqual(relationship_name_match('LETCHUMANAN', 'LECHUMANAN'), 'mismatch')  # 1-char
         self.assertNotEqual(relationship_name_match('VINOTH', 'VINOT'), 'mismatch')            # silent h
 
@@ -1444,22 +1444,22 @@ class TestHolderNameReconciliation(SimpleTestCase):
         # bill reads it cleanly → 'THANA BALAN'. Both rows should report the clean name.
         docs = [_bill('water_bill', {'amount': '89', 'name': 'HANA BALAN A/L NARAYANAN'}),
                 _bill('electricity_bill', {'amount': '67', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L SARAWANAN')
+        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L DEWARAJAN')
         self.assertEqual(utility_check(docs[0])['name'], 'THANA BALAN A/L NARAYANAN')   # water row
         self.assertEqual(utility_check(docs[1])['name'], 'THANA BALAN A/L NARAYANAN')   # elec row
 
     def test_holder_unknown_flag_quotes_the_clean_name(self):
         docs = [_bill('water_bill', {'amount': '89', 'name': 'HANA BALAN A/L NARAYANAN'}),
                 _bill('electricity_bill', {'amount': '67', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L SARAWANAN')
+        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L DEWARAJAN')
         self.assertEqual(utility_holder_unknown(app), 'THANA BALAN A/L NARAYANAN')
 
     def test_two_genuinely_different_holders_never_merge(self):
         # Father's bill vs a stranger's bill — different people, so neither is rewritten.
-        docs = [_bill('water_bill', {'amount': '50', 'name': 'SARAWANAN A/L SUPRAMANIAM'}),
+        docs = [_bill('water_bill', {'amount': '50', 'name': 'DEWARAJAN A/L SINNATHAMBY'}),
                 _bill('electricity_bill', {'amount': '50', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L SARAWANAN')
-        self.assertEqual(utility_check(docs[0])['name'], 'SARAWANAN A/L SUPRAMANIAM')
+        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L DEWARAJAN')
+        self.assertEqual(utility_check(docs[0])['name'], 'DEWARAJAN A/L SINNATHAMBY')
         self.assertEqual(utility_check(docs[1])['name'], 'THANA BALAN A/L NARAYANAN')
 
     def test_single_bill_unchanged(self):
