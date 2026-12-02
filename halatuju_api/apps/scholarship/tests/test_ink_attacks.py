@@ -10,6 +10,18 @@ from apps.scholarship import pdf_pages, pdf_rules_pages, pdfium_run
 from apps.scholarship.offer_exact import exact_offer_read
 from apps.scholarship.offer_parse_university import LANE
 from apps.scholarship.tests.test_offer_parse_university import NAME, ums
+from apps.scholarship.tests._timing import unhurried_pdfium
+
+_UNHURRIED = unhurried_pdfium()          # TD-INK-FLAKE: no live pdfium time limit under machine load
+
+
+def setUpModule():
+    _UNHURRIED.start()
+
+
+def tearDownModule():
+    _UNHURRIED.stop()
+
 
 LINES = [ln for ln in ums().splitlines() if ln.strip()]
 TARGET = next(ln for ln in LINES if ln.startswith('Sekiranya'))

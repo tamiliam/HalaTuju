@@ -54,7 +54,7 @@ class _Base(TestCase):
         prof = StudentProfile.objects.create(
             supabase_user_id=f'inst-{self.id()}-{_Base._seq}',
             name=over.pop('name', 'LAKSMITHA A/P VIJAYAN'),
-            nric=over.pop('nric', '080725-04-0054'))
+            nric=over.pop('nric', '030303-14-0274'))
         defaults = dict(cohort=self.cohort, profile=prof, status='profile_complete',
                         chosen_pathway='', pre_u_institution='', pre_u_track='',
                         pathway_certainty='uncertain', chosen_programme={})

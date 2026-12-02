@@ -107,8 +107,8 @@ def record_usage(service, *, model='', source=None, quantity=1,
             input_tokens=_int_or_none(input_tokens),
             output_tokens=_int_or_none(output_tokens),
         )
-    except Exception:  # noqa: BLE001 — a metering failure must NEVER surface
-        logger.warning('usage metering failed (service=%s)', service, exc_info=True)
+    except Exception as exc:  # noqa: BLE001 — a metering failure must NEVER surface
+        logger.warning('usage metering failed (service=%s): %s', service, type(exc).__name__)
 
 
 def gemini_tokens(resp):

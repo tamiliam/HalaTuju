@@ -21,7 +21,7 @@ class TestComprehensionPass(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
 
     def _make(self, uid, status='awarded'):
-        p = StudentProfile.objects.create(supabase_user_id=uid, name='X A/P Y', nric='080214-08-1234',
+        p = StudentProfile.objects.create(supabase_user_id=uid, name='X A/P Y', nric='030303-14-0218',
             preferred_state='Perak', household_income=1500, household_size=4)
         return ScholarshipApplication.objects.create(cohort=self.cohort, profile=p, status=status,
             profile_completed_at=timezone.now())

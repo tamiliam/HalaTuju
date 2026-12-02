@@ -44,7 +44,7 @@ class TestReviewerAssignment(TestCase):
         )
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya',
+            supabase_user_id='stud', nric='030303-14-0216', name='Priya',
         )
 
     def setUp(self):
@@ -373,7 +373,9 @@ class TestReviewerAssignment(TestCase):
             assign_notify.send_pending()             # the assign-emails cron
         m.assert_called_once_with(
             to_email='rev@example.com', reviewer_name='Reviewer',
-            ref=pool_ref(self.app.id), programme='B40', review_by=ANY)
+            ref=pool_ref(self.app.id), programme='B40', review_by=ANY,
+            # The owner changed the rule on 29 Nov 2026: a reply goes to the admin who assigned.
+            reply_to=['super@example.com'])
 
     def test_unassign_sends_no_email(self):
         self.app.assigned_to = self.reviewer

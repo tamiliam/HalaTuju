@@ -120,7 +120,7 @@ class TestConsentReconcilesRoute(_Base):
 
     def test_consent_switches_str_to_salary(self):
         app = self._app(route='str', uid='consent-uid')
-        app.profile.nric = '850101-01-5555'   # clear the NRIC gate (adult, unverified)
+        app.profile.nric = '030303-14-0269'   # clear the NRIC gate (adult, unverified)
         app.profile.save(update_fields=['nric'])
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("consent-uid")}')

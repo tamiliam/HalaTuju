@@ -23,7 +23,7 @@ from apps.scholarship.models import ApplicantDocument, ScholarshipApplication, S
 from apps.scholarship.tests.contract_helpers import brightpath_org, flagship, make_deployable
 from apps.scholarship.tests.test_sponsorship import _token, TEST_JWT_SECRET
 
-GUAR_NAME, GUAR_NRIC, GUAR_PHONE = 'Rahmah Binti Ahmad', '700101-10-5555', '013-1112222'
+GUAR_NAME, GUAR_NRIC, GUAR_PHONE = 'Rahmah Binti Ahmad', '030303-14-0227', '013-1112222'
 
 
 def _deploy(version='2026-v1'):

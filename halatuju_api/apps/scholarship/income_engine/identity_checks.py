@@ -11,6 +11,7 @@ import logging
 from types import SimpleNamespace
 
 from ..document_snapshot import latest_doc, live_docs
+from ..doc_parse_epf import epf_shown_balance, epf_shown_date
 from ..read_errors import ic_second_opinion_deferred
 from ..vision import nric_close, relationship_name_match as name_match
 from .buckets import _name_bucket, _nric_bucket
@@ -493,8 +494,9 @@ def student_income_proof_check(doc):
         avg = (f.get('avg_monthly_contribution') or f.get('monthly_contribution') or '').strip()
         raw_points = [('avgContribution', avg),
                       ('monthsAveraged', f.get('months_counted')),
-                      ('totalAccumulated', f.get('latest_balance')),
-                      ('statementDate', f.get('statement_date') or f.get('year') or f.get('last_contribution')),
+                      ('totalAccumulated', epf_shown_balance(f.get('latest_balance'))),   # TD-EPF-DISPLAY: old reads
+                      ('statementDate', epf_shown_date(f.get('statement_date')) or f.get('year')
+                       or f.get('last_contribution')),
                       ('address', f.get('address'))]
     points = [{'key': k, 'value': (v or '').strip()} for k, v in raw_points if (v or '').strip()]
 

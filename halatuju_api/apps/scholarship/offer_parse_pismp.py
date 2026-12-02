@@ -36,6 +36,11 @@ Review round 2 (27 Nov): the specialism is a closed, lane-local allow-list (`_SU
 PISMP rows): every word known, exactly one subject; the none-words (`_NO_BIDANG`, `_says_none`) refuse a specialism
 and a campus name. There is no closed list of IPG campuses: a campus word that wraps onto the first address line
 still reads as a shorter campus (owed: the owner's campus list, before the lane goes on).
+
+OCR-19 owed items (1 Dec): the subject list is closed to the catalogue's PISMP subjects; a word outside every subject
+phrase must be a filler (one subject by half a phrase refuses); a campus name with DAN refuses. Review round 1 of
+that build: KHAS is no filler; BAHASA, KEDUA, KEBANGSAAN and MENENGAH are fillers only in context (`_FILLER_AFTER`);
+AND, SERTA, DENGAN join two campuses too (`_CAMPUS_JOIN`). Refuses more only, against 2.9.0.
 """
 import re
 
@@ -85,25 +90,35 @@ _NO_BIDANG = re.compile(
 #: word below, and it names exactly ONE subject (longest phrase first; TESL is BAHASA INGGERIS). Built from the
 #: catalogue's 73 PISMP rows (`courses.json`, 50PD*) and the 3 measured 2026 letters (27 Nov, counts only): 66 of 73
 #: names read, the 7 ELEKTIF (a second subject) refuse; the 3 letters read. PENDIDIKAN, SEKOLAH, RENDAH and the school
-#: types are fillers, never a subject. An unknown word or subject refuses (safe).
+#: types are fillers, never a subject. An unknown word or subject refuses (safe). OCR-19 owed (2): the subjects are
+#: CLOSED to the catalogue: the 19 the non-ELEKTIF 50PD* names name, no other (a test derives them from
+#: `courses.json` and fails when the catalogue moves), so only a specialism the PISMP course match can know locks.
 _SUBJECTS = {
-    'MATEMATIK': 'MATEMATIK', 'SAINS': 'SAINS', 'SAINS KOMPUTER': 'SAINS KOMPUTER', 'BAHASA MELAYU': 'BAHASA MELAYU',
+    'MATEMATIK': 'MATEMATIK', 'SAINS': 'SAINS', 'BAHASA MELAYU': 'BAHASA MELAYU',
     'BAHASA INGGERIS': 'BAHASA INGGERIS', 'TESL': 'BAHASA INGGERIS', 'BAHASA TAMIL': 'BAHASA TAMIL',
     'BAHASA CINA': 'BAHASA CINA', 'BAHASA ARAB': 'BAHASA ARAB', 'PENDIDIKAN ISLAM': 'PENDIDIKAN ISLAM',
-    'PENDIDIKAN MORAL': 'PENDIDIKAN MORAL', 'PENDIDIKAN JASMANI': 'PENDIDIKAN JASMANI',
-    'PENDIDIKAN KESIHATAN': 'PENDIDIKAN KESIHATAN', 'MUZIK': 'MUZIK', 'SENI VISUAL': 'SENI VISUAL',
-    'PENDIDIKAN KHAS': 'PENDIDIKAN KHAS', 'PRASEKOLAH': 'PRASEKOLAH', 'SEJARAH': 'SEJARAH',
+    'PENDIDIKAN JASMANI': 'PENDIDIKAN JASMANI', 'MUZIK': 'MUZIK', 'SENI VISUAL': 'SENI VISUAL', 'SEJARAH': 'SEJARAH',
     'REKA BENTUK DAN TEKNOLOGI': 'REKA BENTUK DAN TEKNOLOGI', 'BIMBINGAN DAN KAUNSELING': 'BIMBINGAN DAN KAUNSELING',
-    'KAJIAN SOSIAL': 'KAJIAN SOSIAL', 'GEOGRAFI': 'GEOGRAFI', 'BAHASA IBAN': 'BAHASA IBAN',
-    'PENDIDIKAN AWAL KANAK KANAK': 'PENDIDIKAN AWAL KANAK KANAK',
+    'BAHASA IBAN': 'BAHASA IBAN', 'PENDIDIKAN AWAL KANAK KANAK': 'PENDIDIKAN AWAL KANAK KANAK',
     **{f'{k}MASALAH {m}': f'MASALAH {m}' for k in ('', 'PENDIDIKAN KHAS ')
        for m in ('PEMBELAJARAN', 'PENDENGARAN', 'PENGLIHATAN')},
 }
-_FILLER = frozenset({'PENDIDIKAN', 'PENGAJARAN', 'SEKOLAH', 'RENDAH', 'MENENGAH', 'DAN', 'SEBAGAI', 'BAHASA', 'KEDUA',
-                     'KEBANGSAAN', 'JENIS', 'SK', 'SJK', 'SJKC', 'SJKT', 'C', 'T', 'KHAS'})
-_BIDANG_WORDS = _FILLER | {w for phrase in _SUBJECTS for w in phrase.split()}
+#: OCR-19 owed, review round 1: KHAS is not a filler (every catalogue KHAS is inside a "PENDIDIKAN KHAS MASALAH ..."
+#: phrase), so "PENDIDIKAN KHAS MATEMATIK" refuses as it did at 2.9.0.
+_FILLER = frozenset({'PENDIDIKAN', 'PENGAJARAN', 'SEKOLAH', 'RENDAH', 'DAN', 'SEBAGAI', 'JENIS', 'SK', 'SJK', 'SJKC',
+                     'SJKT', 'C', 'T'})
+#: A filler only straight after one of these words (OCR-19 owed, review round 1): BAHASA outside a subject phrase
+#: only in "SEBAGAI BAHASA", KEDUA only in "SEBAGAI BAHASA KEDUA", KEBANGSAAN only after SEKOLAH or JENIS,
+#: MENENGAH only after SEKOLAH or PENDIDIKAN. Anywhere else ("... DAN BAHASA KEBANGSAAN", "... DAN BAHASA KEDUA")
+#: the word names a second subject by half a phrase: it refuses.
+_FILLER_AFTER = {'BAHASA': ('SEBAGAI',), 'KEDUA': ('SEBAGAI BAHASA',), 'KEBANGSAAN': ('SEKOLAH', 'JENIS'),
+                 'MENENGAH': ('SEKOLAH', 'PENDIDIKAN')}
+_BIDANG_WORDS = _FILLER | set(_FILLER_AFTER) | {w for phrase in _SUBJECTS for w in phrase.split()}
 #: A campus name word that names no campus (review round 2: KAMPUS MALAYSIA, KAMPUS PENDIDIKAN, KAMPUS X).
 _CAMPUS_GENERIC = frozenset({'MALAYSIA', 'PENDIDIKAN', 'UMUM', 'BARU', 'LAMA', 'UTAMA', 'CAWANGAN', 'NEGERI'})
+#: A campus name word that joins two campuses (review round 3: DAN; OCR-19 owed review round 1: AND, SERTA, DENGAN;
+#: an "&" is refused too, though `_CAMPUS` cannot hold one today).
+_CAMPUS_JOIN = frozenset({'DAN', 'AND', 'SERTA', 'DENGAN'})
 _SESSION = re.compile(r'^(20\d{2})/(20\d{2})$')
 _CAMPUS = re.compile(r"^INSTITUT PENDIDIKAN GURU (KAMPUS [A-Z][A-Z'.\-]*(?: [A-Z][A-Z'.\-]*){0,5})$")
 _ADDRESS = re.compile(r"^[A-Z0-9][A-Z0-9 ,./'()&\-]*$")
@@ -194,7 +209,8 @@ def _says_none(value: str) -> bool:
 
 def bidang_subjects(value: str):
     """The subjects ``value`` names (`_SUBJECTS`, longest phrase first), or None when a word of it is not in the
-    lane's closed vocabulary (`_BIDANG_WORDS`)."""
+    lane's closed vocabulary (`_BIDANG_WORDS`), or when a word left outside every subject phrase is not a filler
+    there (`_filler_at`; review round 3: "BAHASA TAMIL DAN CINA" names a second subject by half a phrase)."""
     words = re.findall(r'[A-Z]+', value.upper())
     if any(w not in _BIDANG_WORDS for w in words):
         return None
@@ -203,8 +219,16 @@ def bidang_subjects(value: str):
         n = next((n for n in range(longest, 0, -1) if ' '.join(words[k:k + n]) in _SUBJECTS), 0)
         if n:
             found.add(_SUBJECTS[' '.join(words[k:k + n])])
+        elif not _filler_at(words, k):
+            return None
         k += n or 1
     return found
+
+
+def _filler_at(words, k: int) -> bool:
+    """True when ``words[k]`` is a filler there: always (`_FILLER`), or straight after its words (`_FILLER_AFTER`)."""
+    return words[k] in _FILLER or any(words[max(0, k - len(b.split())):k] == b.split()
+                                      for b in _FILLER_AFTER.get(words[k], ()))
 
 
 def _bidang_ok(value: str) -> bool:
@@ -214,11 +238,13 @@ def _bidang_ok(value: str) -> bool:
 
 
 def _campus_ok(campus: str) -> bool:
-    """The campus ("KAMPUS <name>") reads: the name has no none-word (a second KAMPUS among them) and at least one
-    word of two or more letters that is not generic (`_CAMPUS_GENERIC`)."""
+    """The campus ("KAMPUS <name>") reads: the name has no none-word (a second KAMPUS among them), no joining word
+    (`_CAMPUS_JOIN`; review round 3: "KAMPUS PERLIS DAN KEDAH" is two campuses; campus only, as DAN is a specialism
+    filler) and at least one word of two or more letters that is not generic (`_CAMPUS_GENERIC`)."""
     name = campus.split(' ', 1)[1] if ' ' in campus else ''
     real = [w for w in re.findall(r"[A-Z]+", name) if len(w) > 1 and w not in _CAMPUS_GENERIC]
-    return bool(name) and not _says_none(name) and bool(real)
+    joined = '&' in name or not _CAMPUS_JOIN.isdisjoint(re.findall(r'[A-Z]+', name.upper()))
+    return bool(name) and not _says_none(name) and not joined and bool(real)
 
 
 def _pismp_row(line: str):

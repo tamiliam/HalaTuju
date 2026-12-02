@@ -58,8 +58,7 @@ class Command(BaseCommand):
                     continue
                 self.stdout.write(
                     f"  [dry-run] would remind app #{app.pk} "
-                    f"({n_open} open, {sla['days_left']}d left) -> "
-                    f"{app.notify_email or '(no email)'}")
+                    f"({n_open} open, {sla['days_left']}d left)")
                 n += 1
             self.stdout.write(self.style.SUCCESS(f"Query reminders: {n} would be sent"))
             return

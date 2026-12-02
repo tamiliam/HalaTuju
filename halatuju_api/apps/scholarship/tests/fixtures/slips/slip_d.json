@@ -1,6 +1,6 @@
 {
- "student": "Synthetic-redacted prod slip (2-column digital PDF — GRED column detached)",
- "note": "Real prod slip #66/doc912. JUMLAH MATA PELAJARAN SEPULUH (10). The GRED column is a separate right-hand block, so the flattened OCR splits each grade from its subject. The positional parser must NOT trust a partial read here — it should return None so the Gemini IMAGE reader (which handles the 2-D table) reads all 10. True grades: BM A-, BI A, Moral A-, Sejarah A, Matematik A+, Sains A, Prinsip Perakaunan A+, Perniagaan A, Ekonomi A, Tamil A.",
+ "student": "Synthetic-PELAJAR slip (2-column digital PDF — GRED column detached)",
+ "note": "Synthetic slip, two-column layout. JUMLAH MATA PELAJARAN SEPULUH (10). The GRED column is a separate right-hand block, so the flattened OCR splits each grade from its subject. The positional parser must NOT trust a partial read here — it should return None so the Gemini IMAGE reader (which handles the 2-D table) reads all 10. True grades: BM A-, BI A, Moral A-, Sejarah A, Matematik A+, Sains A, Prinsip Perakaunan A+, Perniagaan A, Ekonomi A, Tamil A.",
  "declared_subjects": 10,
  "expected_fallback": true,
  "words": [
@@ -75,7 +75,7 @@
    "a": 2.0
   },
   {
-   "t": "REDACTED",
+   "t": "PELAJAR",
    "cx": 258.0,
    "cy": 451.0,
    "h": 28,
@@ -103,7 +103,7 @@
    "a": 3.4
   },
   {
-   "t": "REDACTED",
+   "t": "PELAJAR",
    "cx": 465.0,
    "cy": 459.0,
    "h": 30,
@@ -208,7 +208,7 @@
    "a": 1.9
   },
   {
-   "t": "REDACTED",
+   "t": "PELAJAR",
    "cx": 805.0,
    "cy": 582.0,
    "h": 26,
@@ -222,14 +222,14 @@
    "a": 2.6
   },
   {
-   "t": "REDACTED",
+   "t": "PELAJAR",
    "cx": 943.5,
    "cy": 586.5,
    "h": 23,
    "a": 1.6
   },
   {
-   "t": "REDACTED",
+   "t": "PELAJAR",
    "cx": 1067.5,
    "cy": 590.5,
    "h": 27,
