@@ -25,7 +25,8 @@ from apps.scholarship.tests.factories import (
 FIXTURE = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'doc_chip_parity.json'
 CHIP_KEYS = {'key', 'status', 'state', 'student_action', 'reason', 'kind'}
 _ACADEMIC = ('results_slip', 'higher_results', 'semester_result', 'school_leaving_cert')
-_PINNED_REASON = _ACADEMIC + ('birth_certificate', 'guardianship_letter')   # S6: the relationship reasons too
+_PINNED_REASON = _ACADEMIC + ('birth_certificate', 'guardianship_letter',   # S6: the relationship reasons too
+                                'offer_letter')                               # S7: the offer reasons too
 
 
 def _cases():
@@ -107,7 +108,7 @@ _FIELDS = (
     'name', 'ic', 'nric', 'name_status', 'nric_status', 'display_name_status', 'display_nric_status',
     'current_status', 'readable', 'wrong_card', 'display_wrong_card', 'member', 'higher_kind', 'subjects',
     'results', 'kind_status', 'cgpa', 'cgpa_status', 'grades_status', 'pathway', 'pathway_set_by_offer',
-    'reporting_date', 'switched_from', 'points', 'unreadable', 'child_status', 'mother_status',
+    'reporting_date', 'reporting_official', 'switched_from', 'points', 'unreadable', 'child_status', 'mother_status',
     'display_mother_status', 'father_status', 'guardian_status', 'ward_status', 'kelakuan_status',
     'school_status', 'school', 'read_status', 'amount', 'address_status', 'reasonable_status', 'outstanding_status',
     'exam_year', 'exam_year_status', 'intake_year', 'intake_year_status',
@@ -261,7 +262,7 @@ class ServedPayloadTests(TestCase):
                     self.assertIn(str(d.pk), line)
                     self.assertIn('ValueError', line)
                     self.assertNotIn('SECRET', line)
-                    self.assertNotIn('900101', line)
+                    self.assertNotIn('000101-01', line)
 
     def test_n6_the_fallback_logs_once_per_exception_type_and_always_counts(self):
         d = self.doc('ic')

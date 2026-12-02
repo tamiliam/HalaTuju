@@ -36,6 +36,8 @@ document: Type, Name, IC No, the slip's Date, and the copied figures as plain va
 Sprint 5 (academic) moved the results slip and the higher results (Phase A), and the semester result and
 the school-leaving certificate (Phase B), to ``doc_chips_academic`` (one rule for both audiences); the
 year chip stays here.
+
+Chip S7 moved the offer letter to ``doc_chips_offer`` (one rule for both audiences); ``intakeYear`` stays here.
 """
 import datetime
 
@@ -205,30 +207,12 @@ def _parent_ic(doc, gf, cap):
 
 
 def _offer_letter(doc):
-    """``offerFacts``: the owner's offer chip table. No Genuine chip; 'Official' carries it."""
-    c = _check_obj(doc, 'pathway_check')
-    if c is None:
-        return []
-    auth = _get(_get(doc, 'authenticity'), 'status')
-    fake = isinstance(auth, str) and auth.startswith('not_')
-
-    def identity(s):
-        return 'partial' if s == 'unreadable' else fact_status(s)
-
-    name, ic = _get(c, 'name'), _get(c, 'ic')
-    chips = [_chip('name', identity(name), name), _chip('ic_no', identity(ic), ic)]
-    pathway = _get(c, 'pathway')
-    if _truthy(pathway):
-        green = not fake and (pathway == 'match' or _truthy(_get(c, 'pathway_set_by_offer')))
-        chips.append(_chip('pathway', 'verified' if green else 'partial', pathway))
-    if _truthy(auth):
-        chips.append(_chip('official', 'verified' if auth == 'genuine' else ('not' if fake else 'partial'), auth))
-    if not (name == 'pending' and ic == 'pending'):
-        dated = bool(_trim(_get(c, 'reporting_date')))
-        chips.append(_chip('reportingDate', 'verified' if dated else 'partial', 'read' if dated else 'not_printed'))
-    if _truthy(_get(c, 'switched_from')):
-        chips.append(_chip('switched', 'partial', 'switched_from'))
-    return chips
+    """Chip S7: Type (the genuineness chip, shown first), Name, IC No, Pathway, Reporting date; the rule
+    lives in ``doc_chips_offer`` (one rule for both audiences). The year chip ``intakeYear`` stays here."""
+    from . import doc_chips_offer
+    rows = doc_chips_offer.rows_for(doc)
+    return [] if rows is None else [_chip(k, st, why, kind=kind, value=value)
+                                    for k, st, why, _, kind, value in rows]
 
 
 _STR_OFFICER_KEY = {'name': 'recipient', 'ic': 'ic_no', 'status': 'status', 'year': 'current'}

@@ -52,16 +52,18 @@ class StudentParityFixtureTests(SimpleTestCase):
                 with self.subTest(case['name'], key=chip['key']):
                     want = {'key', 'status', 'state', 'student_action', 'reason', 'kind', 'label'}
                     self.assertEqual(set(chip) - {'value'}, want)
-                    if 'value' in chip:                       # only a plain chip carries a value
-                        self.assertEqual(chip['kind'], 'plain')
+                    if 'value' in chip:                       # a plain chip, or (S7 r1 nit 4) the offer's
+                        self.assertTrue(chip['kind'] == 'plain' or  # Reporting date status chip
+                                        (case['doc'].get('doc_type'), chip['key']) == ('offer_letter', 'reportingDate'))
                         self.assertEqual(chip['value'], chip['value'].strip())
                     if chip['kind'] == 'plain':
                         self.assertEqual(chip['reason'], '')      # the web fallback serves the same
-                    # Sprint 2 / 3 / 4 / 5 / S6: the bills, slips, EPF, STR, academic and relationship documents ask the student
+                    # Sprint 2 / 3 / 4 / 5 / S6 / S7: the bills, slips, EPF, STR, academic and relationship documents ask the student
                     # to act on an amber / red chip.
                     if case['doc'].get('doc_type') in ('water_bill', 'electricity_bill', 'salary_slip', 'epf', 'str',
                                                        'results_slip', 'higher_results', 'semester_result',
-                                                       'school_leaving_cert', 'birth_certificate', 'guardianship_letter'):
+                                                       'school_leaving_cert', 'birth_certificate', 'guardianship_letter',
+                                                       'offer_letter'):
                         self.assertIn(chip['student_action'], doc_chips.STUDENT_ACTIONS)
                     else:
                         self.assertEqual(chip['student_action'], 'none')

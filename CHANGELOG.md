@@ -35,6 +35,35 @@ All notable changes to this project will be documented in this file.
 - **Left open (TD-838, review round 3 passed with these logged, not built):** two texts read as studying and could be argued the other way: "form 5, not working" (a school leaver with no job; no payslip exists, so no harm) and "full time at college" ("full time" beside a place word could describe a job there). Both go on the later word list in `docs/technical-debt.md`, with the honest student texts that still keep the ask.
 - **Tests:** `test_sibling_studying.py` (the reader: every required True, False and blocker row, each harmless phrase alone and beside a study word, an unknown word appended to every True row, the lists kept apart, the levels 0 to 9; review round 2: the joined Tamil words, years and numbers outside 1 to 12, qualifications without a study word, every closed Tamil word alone, the two-word joins both ways, and a property test that gluing a shop, van, driver or digit to any word of a Tamil True row, or adding the word for shop, turns it False) and `test_sibling_studying_roster.py` (the only-removes table against a copy of the old decision with brother, sister and guardian mixed, sibling counts at 0 and above, missing keys and non-dict entries; the same for the EPF ask; the informal answer differs only for a studying sibling before an informal one; junk entries; the working-tick pin; "no income" alone keeps the ask; two siblings in both orders, three siblings, all studying with the household-size tick, #864, guardian, parent, and four Check 2 sync cases).
 
+### fix: chip S7 API - owner s7a (pending IC on a read letter is amber) and review r2 nits (branch chip-s7-api, not pushed)
+
+Display only: no engine, ladder, verdict, band, award, MODEL_VERSION or digest change. Migration: none. Services: api.
+- **Owner decision s7a (owner chose (a), 2 Dec):** on a read letter (Name not pending) IC `pending` (no IC on the profile) is amber, reason `pending`, so the pill reads Check on both screens. Officer word: new web key `offerIcNoProfile` (ms/ta pending for Sol). Student action: we_check, the same as the offer's and the STR's amber IC (re-uploading cannot supply a profile IC; fix_entry is the red action). Unchanged: `not_printed` grey, no reason; Name and IC both pending stays Unread; IC unreadable amber; Name pending alone grey.
+- **Review r2 nits:** the docs now say a greyed Reporting date under a red Type keeps its value on the student chip, and that an empty `{}` check gives no STATUS chips while the student still sees the plain copied values (pill Unread); a new subtest pins that with `{'programme': 'SAMPLE'}`. No text still offers option (b).
+- **Parity fixture:** officer 7710 and 7722, student 9048, 9710 and 9723 changed (IC No amber, pill Check where the case has one); nothing else moved.
+
+### fix: chip S7 offer letter - review round 1 nits (server, branch chip-s7-api, not pushed)
+
+Display only: no engine, ladder, verdict, band, award, MODEL_VERSION or digest change. Migration: none. Services: api.
+- **Nit 2:** under a red Type the Reporting date status chip goes grey (`reportingDate` joins `Q1_TYPE_RED_GREYS`), so a blank date no longer shows amber `not_shown` / we_check beside the Type chip's reupload. A plain date stays plain.
+- **Nit 3:** a check with no `name` and no `ic` key (an empty `{}`) is unread: no chips (a Type that has spoken stays), pill Unread, both screens.
+- **Nit 4:** the green (official) Reporting date carries the date as the student chip's value (the officer fact chip keeps the standard shape).
+- **Open owner question (finding 1, code unchanged):** a read letter with IC pending (no IC on file) shows a grey IC No chip and the pill reads Verified when Name is green (same for Name pending with IC green). Closed 2 Dec: owner chose (a), amber (see the entry above). Owner phone check owed: offer letter chips on a profile with no IC on file.
+- **Parity fixture:** officer 81 and 7701 changed, 7721 / 7722 new; student 9050, 9700-9716 and 9720 changed, 9721-9723 new. The web parity tests need the web to follow (fact chip value, red-Type date grey, empty check).
+- **Test data:** an IC-like string in `test_doc_chips.py` swapped for an obvious fake.
+
+### feat: chip S7 offer letter - one chip rule for both screens (Phase A, server only, branch chip-s7-api, not pushed)
+
+Display only: no engine, ladder, verdict, band, award, MODEL_VERSION, digest or API shape change. Migration: none. Services: api.
+- **New `apps/scholarship/doc_chips_offer.py`:** Type (hidden when genuine / likely genuine, suspect amber, not an offer letter red, first), Name, IC No (not printed = grey, no reason), Pathway (student label Course; mismatch amber, never red), Reporting date. Name and IC red only on mismatch (pinned against `verdict_ladder._OFFER_CHIP_RED`). Unread letter = all grey, pill Unread. `intakeYear` unchanged.
+- **Owner answers (all (a), 1 Dec), each its own rule:** Q1 under a red Type Name / IC keep their colours, Pathway grey; Q2 a course switch folds into an amber Pathway chip (reason switched), no Switched chip; Q3 Reporting date green only when official, else the plain date; blank = amber `not_shown`.
+- **Student:** the same chips with an action line on amber / red; the copied values (programme, institution, issuer, date, address) are plain values with no "from your letter" tag; the offerSuspect / offerNotOffer note gives way to a Type chip (the sample note stays). Labels `scholarship.docs.offerCheck.*` (web Phase B adds the words).
+- **Retired officer keys:** `official` (now `type`) and `switched` (folded into `pathway`).
+- **Fences:** `doc_chips_offer` joins the import fence and the chip dry run's guard.
+- **Parity fixture:** 9 officer and 7 student offer cases changed; 21 + 21 new S7 cases. The web parity tests fail on these until Phase B.
+- **Dry run (test database):** bands identical, no chip fallback; officer pills move only for likely genuine (Check -> Verified) and the unread letter (Check -> Unread).
+- **Tests:** `test_doc_chips_offer.py` (every state of every chip on both screens, the action table, not printed, red only on mismatch, notes, unread, Q1 / Q2 / Q3 each with its (b) variant, the dry run).
+
 ### fix: OCR-19 owed items - the PISMP specialism list closed to the catalogue, a second subject by half a phrase and a campus with DAN refuse (offer_parse 2.10.0, lane OFF, 2026-12-01)
 
 - **Catalogue-backed subject list (owed item 2):** `offer_parse_pismp._SUBJECTS` now holds only the 19 subjects that the non-ELEKTIF PISMP catalogue names (`courses.json`, 50PD*) name. Seven subjects with no PISMP course were dropped (SAINS KOMPUTER, PENDIDIKAN MORAL, PENDIDIKAN KESIHATAN, bare PENDIDIKAN KHAS, PRASEKOLAH, KAJIAN SOSIAL, GEOGRAFI): such a specialism is not read, so the lock fails and the AI read stays. A test derives the set from the catalogue and fails when the catalogue moves. The live course match (`offer_pathway.pismp_courses_for_bidang`, AI path too) is unchanged.
