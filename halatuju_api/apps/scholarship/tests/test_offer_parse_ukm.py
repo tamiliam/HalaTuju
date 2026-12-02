@@ -117,7 +117,7 @@ class UkmIcTest(SimpleTestCase):
     def test_ic_shapes_in_its_row_refuse(self):
         """The IC row's raw value must be 12 plain digits: a hyphen, an en dash, a minus, a slash, a space, a
         whitespace run or a line split refuses."""
-        for ic in (NRIC, '030303 14 5678', '9901 0114 5678', '030303–14–5678', '030303−14−5678', '030303/14/5678', '030303   14   5678', '030303\t14\t5678',
+        for ic in (NRIC, '030303 14 5678', '0303 0314 5678', '030303–14–5678', '030303−14−5678', '030303/14/5678', '030303   14   5678', '030303\t14\t5678',
                    '03030314567', '0303031456789', '030303-14-5678 030303-14-5678', 'TIDAK BERKAITAN'):
             with self.subTest(ic=ic):
                 d = run(layout(rows=rows_with('NO. KAD PENGENALAN', ic)))

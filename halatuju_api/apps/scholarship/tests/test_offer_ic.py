@@ -45,7 +45,7 @@ class LabelledIcTest(SimpleTestCase):
 
     def test_one_digit_off_the_profile_is_kept_like_the_name_ic_check(self):   # reconciles _nric_close
         self.assertEqual(guard('030303-10-5679')[2], 'kept_profile')
-        self.assertEqual(guard('080192-10-5678')[2], 'kept_profile')            # day 92: malformed, one digit off
+        self.assertEqual(guard('030393-10-5678')[2], 'kept_profile')            # day 93: malformed, one digit off
 
     def test_another_well_formed_ic_is_kept_because_it_is_a_wrong_person_letter(self):
         self.assertEqual(guard(OTHER), (OTHER, 'label', 'kept_well_formed'))
