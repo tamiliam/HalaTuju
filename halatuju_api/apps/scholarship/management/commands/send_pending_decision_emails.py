@@ -52,8 +52,7 @@ class Command(BaseCommand):
         for app in qs:
             if dry:
                 self.stdout.write(
-                    f"  [dry-run] would release app #{app.pk}: {app.verdict} "
-                    f"-> {app.notify_email or '(no email)'}"
+                    f"  [dry-run] would release app #{app.pk}: {app.verdict}"
                 )
                 released += 1
                 continue
@@ -65,10 +64,10 @@ class Command(BaseCommand):
                     released += 1
                 else:
                     skipped += 1
-            except Exception:
+            except Exception as exc:
                 skipped += 1
-                logger.error('send_pending_decision_emails: app %s — the release raised.',
-                             app.pk, exc_info=True)
+                logger.error('send_pending_decision_emails: app %s — the release raised %s.',
+                             app.pk, type(exc).__name__)
 
         self.stdout.write(self.style.SUCCESS(
             f"Decisions: {released} {'would be ' if dry else ''}released, {skipped} skipped"
