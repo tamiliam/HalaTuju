@@ -50,12 +50,12 @@ class Command(BaseCommand):
                 # run does not follow.
                 action, nxt = reminder_due(app, now, cache)
                 if action == 'close':
-                    self.stdout.write(f"  [dry-run] would CLOSE app #{app.pk} -> {app.notify_email or '(no email)'}")
+                    self.stdout.write(f"  [dry-run] would CLOSE app #{app.pk}")
                     close += 1
                     continue
                 if action == 'remind':
                     days = _elapsed_days_local(now, app.reminder_anchor_at)
-                    self.stdout.write(f"  [dry-run] would send R{nxt} (day {days}) to app #{app.pk} -> {app.notify_email or '(no email)'}")
+                    self.stdout.write(f"  [dry-run] would send R{nxt} (day {days}) to app #{app.pk}")
                     remind += 1
             self.stdout.write(self.style.SUCCESS(f"Reminders: {remind} would be sent, {close} would be closed"))
             return
