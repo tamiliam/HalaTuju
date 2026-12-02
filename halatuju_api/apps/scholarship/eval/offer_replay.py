@@ -63,7 +63,7 @@ _API_ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))      # halatuj
 if _API_ROOT not in sys.path:                  # run as a script with -I: reach the app package
     sys.path.insert(0, _API_ROOT)
 from apps.scholarship import offer_parse
-from apps.scholarship.offer_exact import exact_read, merge_over, page1_text_layer
+from apps.scholarship.offer_exact import exact_read, ipg_campus_names, merge_over, page1_text_layer
 from apps.scholarship.eval import offer_read_check as orc
 from apps.scholarship.genuineness import assess
 from apps.scholarship.genuineness.bands import stored_status
@@ -180,13 +180,16 @@ def parser_diagnosis(text, route='vision', page1_layer='', profile_nric='', page
     """Why the Exact read locks or not — {detected, titled, empty_required, guard, locked, fields}.
     The parser's own walk (`offer_parse.diagnose`), then `offer_exact.exact_read` as production derives
     its inputs (a text-layer ``route`` reads the identity from ``page1_layer``): guard `no_page1_layer`
-    when that page has none, `ic_guard` when the IC guard refuses the parser's IC. Never a copy of the rules."""
+    when that page has none, `ic_guard` when the IC guard refuses the parser's IC. Never a copy of the rules.
+    A PISMP text layer reads the closed IPG campus list once and gives both walks the same list (TD-841)."""
     from_layer = route == 'text_layer'
+    campuses = ipg_campus_names() if from_layer and offer_parse.family_of(text) == 'pismp' else ()
     d = offer_parse.diagnose(text, page1_layer if from_layer else None, page1_layout if from_layer else '',
-                             page_texts if from_layer else None, blank_page2=bool(blank_page2) and from_layer)
+                             page_texts if from_layer else None, blank_page2=bool(blank_page2) and from_layer,
+                             ipg_campuses=campuses)
     ex = exact_read(text, from_text_layer=from_layer, page1_layer=page1_layer, profile_nric=profile_nric,
                     page1_layout=page1_layout, page_texts=page_texts, blank_page2=blank_page2,
-                    profile_name=profile_name)               # UMS C2: as production
+                    profile_name=profile_name, ipg_campuses=campuses)   # UMS C2: as production
     guard = ('no_page1_layer' if from_layer and not (page1_layer or '').strip() and d['locked'] else
              d['guard'] or ('ic_guard' if d['locked'] and ex is None else None))
     return {'detected': d['family'], 'titled': d['titled'], 'empty_required': d['empty_required'],
