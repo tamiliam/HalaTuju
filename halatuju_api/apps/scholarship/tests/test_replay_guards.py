@@ -274,7 +274,7 @@ class SessionTest(TestCase):
 
     def test_an_error_is_recorded_by_class_name_never_its_message(self):
         def boom():
-            raise ValueError('Siti binti Ahmad 010203141234')
+            raise ValueError('Siti binti Ahmad 000101141234')
         rec = guards.run_case(boom)
         self.assertEqual(rec, {'error': 'ValueError'})
         self.assertNotIn('Siti', json.dumps(rec))
@@ -336,7 +336,7 @@ class ScrubTest(SimpleTestCase):
                           'eligible': True, 'row': None, 'total': '1200.00'})
 
     def test_names_ics_phones_addresses_dates_and_free_text_are_dropped(self):
-        for value in ('Siti binti Ahmad', 'AHMAD', 'Probable', '010203141234', '010203-14-1234', 10203141234,
+        for value in ('Siti binti Ahmad', 'AHMAD', 'Probable', '000101141234', '000101-14-1234', 101141234,
                       '0123456789', 123456789, 'a.person@example.test', 'No 1, Jalan Mawar', 'A+',
                       datetime.date(2006, 1, 2), b'bytes', 'RM 3000', float('nan'), {'nested': 'Two Words'}):
             out = scrub.scrub({'status': value})
@@ -345,7 +345,7 @@ class ScrubTest(SimpleTestCase):
                 self.assertNotIn(value, json.dumps(out))
 
     def test_lowercase_names_ics_phones_and_passports_never_leave_as_written(self):
-        for value in ('siti', 'ahmad.bin.ali', 'ic:010203-14-1234', 'applications/123/010203-14-1234',
+        for value in ('siti', 'ahmad.bin.ali', 'ic:000101-14-1234', 'applications/123/000101-14-1234',
                       'tel:012-3456789', 'A12345678', 'muthusamy', 'defaced', 'kumar_a_l_raju'):
             out = scrub.scrub({'status': value, 'unresolved': [value]})
             self.assertNotIn(value, json.dumps(out), value)
@@ -374,7 +374,7 @@ class ScrubTest(SimpleTestCase):
         self.assertEqual(scrub.scrub(scrub.error_record(KeyError('x'))), {'error': 'KeyError'})
         self.assertEqual(scrub.scrub({'event': 'fatal', 'error': 'WriteRefused'}),
                          {'event': 'fatal', 'error': 'WriteRefused'})
-        for rec in ({'error': 'Siti binti Ahmad 0102'}, {'error': 'Muthusamy'}, {'error': 'muthusamy'},
+        for rec in ({'error': 'Siti binti Ahmad 0001'}, {'error': 'Muthusamy'}, {'error': 'muthusamy'},
                     {'status': {'error': 'Muthusamy'}}, {'unresolved': [{'error': 'Muthusamy'}]}):
             self.assertNotIn('uthusamy', json.dumps(scrub.scrub(rec)), rec)
             self.assertNotIn('Siti', json.dumps(scrub.scrub(rec)), rec)
@@ -382,7 +382,7 @@ class ScrubTest(SimpleTestCase):
         self.assertTrue(mixed['error'].startswith(scrub.SCRUB_HASH_PREFIX))
 
     def test_a_decimal_or_float_at_or_above_the_cap_is_dropped(self):
-        for value in (Decimal('990101145678'), Decimal('-990101145678'), 990101145678.0, Decimal('100000000'),
+        for value in (Decimal('30303145678'), Decimal('-30303145678'), 30303145678.0, Decimal('100000000'),
                       Decimal('99999999.999'), Decimal('1E+30')):
             out = scrub.scrub({'amount': value})
             self.assertEqual(out, {'amount': scrub.DROPPED}, repr(value))
@@ -406,7 +406,7 @@ class ScrubTest(SimpleTestCase):
                     {'unresolved': [{'event': 'start', 'old_commit': 'a12345678'}]},
                     {'event': 'start', 'fields': {'event': 'start', 'new_commit': 'a12345678'}}):
             self.assertNotIn('a12345678', json.dumps(scrub.scrub(rec)), rec)       # nested or not `start`
-        for digits in ('123456789012', '0102031412'):
+        for digits in ('123456789012', '0001011412'):
             out = scrub.scrub({'event': 'start', 'old_commit': digits})
             self.assertNotIn(digits, json.dumps(out), digits)              # all digits is never a commit
 
@@ -414,28 +414,28 @@ class ScrubTest(SimpleTestCase):
         kept = {'event': 'counts', 'applications': 12, 'records': 3, 'exit': -9, 'key': [278, 1],
                 'same': 4, 'app': 278}
         self.assertEqual(scrub.scrub(kept), kept)
-        for rec in ({'status': 41234567}, {'unresolved': [990101, 14, 5678]}, {'row': 12},
-                    {'fields': {'status': 123}}, {'sum': (990101, 14)}, {'unresolved': {41234567}}):
+        for rec in ({'status': 41234567}, {'unresolved': [30303, 14, 5678]}, {'row': 12},
+                    {'fields': {'status': 123}}, {'sum': (30303, 14)}, {'unresolved': {41234567}}):
             out = scrub.scrub(rec)
             self.assertGreater(scrub.count_dropped(out), 0, rec)
-            for n in ('41234567', '990101', '5678', '123'):
+            for n in ('41234567', '30303', '5678', '123'):
                 self.assertNotIn(n, json.dumps(out), rec)
         self.assertEqual(scrub.scrub(41234567), scrub.DROPPED)                 # not under any key
-        self.assertEqual(scrub.scrub({'key': [{'status': 990101}]}), {'key': [{'status': scrub.DROPPED}]})
+        self.assertEqual(scrub.scrub({'key': [{'status': 30303}]}), {'key': [{'status': scrub.DROPPED}]})
 
     def test_the_dropped_keys_count_is_capped_like_any_int(self):
-        out = scrub.scrub({'!dropped_keys': 990101145678, 'ok': 1})
-        self.assertNotIn('990101145678', json.dumps(out))
+        out = scrub.scrub({'!dropped_keys': 30303145678, 'ok': 1})
+        self.assertNotIn('30303145678', json.dumps(out))
         self.assertLess(out['!dropped_keys'], scrub.MAX_INT)
         self.assertEqual(scrub.scrub({'!dropped_keys': scrub.MAX_INT - 1, 'siti': 1})['!dropped_keys'],
                          scrub.MAX_INT - 1)
         self.assertEqual(scrub.scrub({'!dropped_keys': 2, 'siti': 1}), {'!dropped_keys': 3})
 
     def test_the_registry_refuses_ic_phone_passport_and_long_number_shapes(self):
-        for bad in ('010203141234', '010203-14-1234', 'ic:010203-14-1234', 'tel:012-3456789', '0123456789',
+        for bad in ('000101141234', '000101-14-1234', 'ic:000101-14-1234', 'tel:012-3456789', '0123456789',
                     '+60123456789', 'A12345678', 'a12345678', 'pp:A1234567', '123456', '99999999',
-                    'ic_010203_14_1234', 'ic.010203.14.1234', 'ic/010203/14/1234', 'AB1234567', 'ab12345678',
-                    'tel:012-345-6789', 'tel_03_4123_4567', 'd010203', 'x.0102.03', 'UP6500001',
+                    'ic_000101_14_1234', 'ic.000101.14.1234', 'ic/000101/14/1234', 'AB1234567', 'ab12345678',
+                    'tel:012-345-6789', 'tel_03_4123_4567', 'd000101', 'x.0001.01', 'UP6500001',
                     'pp_ab_1234_567'):
             with self.assertRaises(ValueError, msg=bad):
                 scrub.register_codes([bad])

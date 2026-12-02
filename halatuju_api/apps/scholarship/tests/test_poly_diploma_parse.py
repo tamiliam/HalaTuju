@@ -74,7 +74,7 @@ def transcript(sems=SEMS, training=9, title='ACADEMIC TRANSCRIPT (PROVISIONAL)',
     bx = boxes(sems, training)
     programme = programme if programme is not None else bx[-1][3]
     lines = ['PROVISIONAL', title, ' : SITI AMINAH BINTI ALINAME', ' : 21DAG21F1001REG.NO',
-             ' : 030101-12-1234IC NO', 'PROGRAMME', 'INTAKE SESSION', f'STATUS  : {status}',
+             ' : 030303-12-1234IC NO', 'PROGRAMME', 'INTAKE SESSION', f'STATUS  : {status}',
              ' : DIPLOMA AGROTECHNOLOGY', ' : I : 2021/2022', 'POLITEKNIK CONTOH SABAH',
              'JALAN CONTOH, 90000, SANDAKAN, SABAH', 'JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI',
              'CODE COURSE CREDIT GRADE REMARK']
@@ -109,7 +109,7 @@ class TestTheReader(SimpleTestCase):
     def test_a_polytechnic_transcript_reads_exact(self):
         got = poly_diploma_parse.read_poly_transcript(transcript())
         self.assertEqual((got['candidate_name'], got['nric'], got['reg_no'], got['cgpa']),
-                         ('SITI AMINAH BINTI ALI', '030101121234', '21DAG21F1001', '3.55'))
+                         ('SITI AMINAH BINTI ALI', '030303121234', '21DAG21F1001', '3.55'))
         self.assertEqual((got['institution'], got['cgpa_label'], got['exam']),
                          ('POLITEKNIK CONTOH SABAH', 'CGPA', 'ACADEMIC TRANSCRIPT (PROVISIONAL)'))
         subjects = [r['subject'] for r in got['results']]
@@ -179,7 +179,7 @@ class TestTheReader(SimpleTestCase):
     def test_the_header(self):
         self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript(edit={'BINTI ALINAME': 'BINTI ALI PEREMPUANNAME'})))
         self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript(edit={'21DAG21F1001REG.NO': '21DAG21REG.NO'})))
-        self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript() + NL + 'SAKSI 800101-01-5555'))
+        self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript() + NL + 'SAKSI 000101-01-5555'))
         self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript(edit={'POLITEKNIK CONTOH SABAH': 'KOLEJ CONTOH'})))
         self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript(edit={
             'POLITEKNIK CONTOH SABAH': 'POLITEKNIK CONTOH SABAH' + NL + 'POLITEKNIK LAIN'})))
@@ -247,10 +247,10 @@ class TestEveryRuleOnItsOwn(SimpleTestCase):
                 ' : DIPLOMA AGROTECHNOLOGY': prog})), prog)
 
     def test_the_ic_is_a_date(self):
-        self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript(edit={'030101-12-1234': '031301-12-1234'})))
+        self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript(edit={'030303-12-1234': '031303-12-1234'})))
 
     def test_another_ic_with_spaces_refuses(self):
-        self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript() + NL + 'SAKSI 800101 01 5555'))
+        self.assertIsNone(poly_diploma_parse.read_poly_transcript(transcript() + NL + 'SAKSI 000101 01 5555'))
 
     def test_semesters_in_order(self):
         text = transcript().replace('FIRST SEMESTER', 'TMP SEMESTER').replace(
@@ -318,7 +318,7 @@ UITM = (f'ACADEMIC MINI TRANSCRIPT{NL}FAKULTI SAINS PENTADBIRAN DAN PENGAJIAN PO
 
 class TestTheWiring(TestCase):
     def _doc(self):
-        student = make_student(name='Siti Aminah', nric='030101-12-1234', exam_type='diploma',
+        student = make_student(name='Siti Aminah', nric='030303-12-1234', exam_type='diploma',
                                results_exam_type='diploma', higher_cgpa=3.55,
                                completed_qualifications=['spm', 'diploma'])
         app = make_application('shortlisted', student=student)

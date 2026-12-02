@@ -80,7 +80,7 @@ class _OfferBase(TestCase):
     def setUp(self):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'arm-{self.id()}', name='HARINISHA A/P ANANDAN',
-            nric='080219-10-1512', household_income=1800, household_size=4,
+            nric='030303-10-1512', household_income=1800, household_size=4,
         )
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
@@ -123,11 +123,11 @@ class TestPathwaySwitch(_OfferBase):
         self._offer(fields={'programme': 'Asasi Teknologi Kejuruteraan',
                             'institution': 'Politeknik Nilai',
                             'candidate_name': 'HARINISHA A/P ANANDAN',
-                            'candidate_nric': '080219101512'}, superseded=True)
+                            'candidate_nric': '030303101512'}, superseded=True)
         return self._offer(fields={'programme': 'DSPD - Diploma Sains Komputer',
                                    'institution': 'Universiti Teknologi Malaysia',
                                    'candidate_name': 'HARINISHA A/P ANANDAN',
-                                   'candidate_nric': '080219101512'},
+                                   'candidate_nric': '030303101512'},
                            authenticity=live_auth)
 
     def test_switch_detected_any_to_any(self):

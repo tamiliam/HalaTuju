@@ -25,18 +25,18 @@ class N1ShortConfirmations(SimpleTestCase):
     def test_five_and_six_line_confirmations_are_not_genuine(self):
         for text, p in (
                 ('POLITEKNIK X\nKEMENTERIAN PENDIDIKAN TINGGI\nRUJ 1 1 JUN 2026\n'
-                 'PENGESAHAN PELAJAR NAMA ALI 080808105566 PROGRAM DIPLOMA X\nYANG BENAR', 0.17),
+                 'PENGESAHAN PELAJAR NAMA ALI 030303105566 PROGRAM DIPLOMA X\nYANG BENAR', 0.17),
                 ('POLITEKNIK X\nKEMENTERIAN PENDIDIKAN TINGGI\nRujukan : 1\nTarikh : 1 Jun 2026\n'
-                 'PENGESAHAN PELAJAR\nNama : Ali 080808105566 Program Diploma X\nYang benar', 0.17),
+                 'PENGESAHAN PELAJAR\nNama : Ali 030303105566 Program Diploma X\nYang benar', 0.17),
                 ('KOLEJ TINGKATAN ENAM X\nKEMENTERIAN PENDIDIKAN MALAYSIA\nRujukan : 1\nTarikh : 1 Jun 2026\n'
-                 'PENGESAHAN BELAJAR\nNama : Ali\nNo KP : 080808105566\nBidang : Sains\nYang benar', 0.2),
+                 'PENGESAHAN BELAJAR\nNama : Ali\nNo KP : 030303105566\nBidang : Sains\nYang benar', 0.2),
                 ('UNIVERSITI MALAYSIA SABAH\nRujukan : 1\nTarikh : 1 Jun 2026\nPENGESAHAN PELAJAR\nNama : Ali\n'
-                 'No KP : 080808105566\nProgram : Ijazah\nYang benar', 0.3)):
+                 'No KP : 030303105566\nProgram : Ijazah\nYang benar', 0.3)):
             with self.subTest(head=text.splitlines()[0]):
                 self.assertNotEqual(_conf(text, p), 'genuine')
 
     def test_the_title_line_may_not_carry_the_name_and_ic(self):
-        lines = _folded_lines('PENGESAHAN PELAJAR NAMA ALI 080808105566\n' * 1)
+        lines = _folded_lines('PENGESAHAN PELAJAR NAMA ALI 030303105566\n' * 1)
         from apps.scholarship.genuineness.offer_rulings import _own_identity_lines, _CONFIRM_TITLES
         self.assertFalse(_own_identity_lines(lines, _CONFIRM_TITLES))
 
@@ -132,7 +132,7 @@ class ConfirmationsStillQualify(SimpleTestCase):
         text = ('POLITEKNIK CONTOH\nKEMENTERIAN PENDIDIKAN TINGGI\nJalan Contoh, 93050 Kuching\nTel : 082-000000\n'
                 'Rujukan : PO/600-1/2\nTarikh : 1 Jun 2026\nKEPADA SESIAPA YANG BERKENAAN\nPENGESAHAN PELAJAR\n'
                 'Dengan ini disahkan bahawa penama berikut adalah pelajar kami:\nNama : Ali bin Abu\n'
-                'No. Kad Pengenalan : 080808-10-5566\nProgram : Diploma Kejuruteraan Contoh\nSemester : 3\n'
+                'No. Kad Pengenalan : 030303-10-5566\nProgram : Diploma Kejuruteraan Contoh\nSemester : 3\n'
                 'Sesi : 2026/2027\nSekian, terima kasih.\nYang benar,\nPENGARAH\nPoliteknik Contoh\n')
         self.assertEqual(confirmation_kind(text, 0.17), 'confirmation_polytechnic')
         self.assertEqual(_conf(text, 0.17), 'suspect')

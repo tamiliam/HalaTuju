@@ -54,13 +54,13 @@ _IMAGE = b'\xff\xd8\xff\xe0 not a real jpeg, never decoded'
 # 177's shape: the signature (5 words) is exactly the card; the profile was edited to 3 of them.
 CARD = 'NIRMALA DEVI A/P GANESAN MOORTHY'
 SHORT_EDIT = 'NIRMALA DEVI GANESAN'
-NRIC = '080515-10-4426'
-OTHER_NRIC = '080515-10-4427'          # one digit off: maybe not her card
+NRIC = '030303-10-4426'
+OTHER_NRIC = '030303-10-4427'          # one digit off: maybe not her card
 
 # 559's shape: a 7-word name on two card lines; the layout read kept only the first 4 words.
 FULL7 = 'THIVYA SHREE A/P MUNIANDY ARUMUGAM PILLAI KRISHNAN'
 FIRST4 = 'THIVYA SHREE A/P MUNIANDY'
-NRIC7 = '071203-08-5512'
+NRIC7 = '000101-08-5512'
 
 
 def _student(name, nric, **kw):
@@ -383,9 +383,9 @@ class WhenItDoesNotAlign(TestCase):
         """Second pass L2: the card's two name lines read swapped (MOORTHY first) are the same
         words, but not in the order she typed or signed: no write."""
         self._refused(_ic(self.app, name='MOORTHY NIRMALA DEVI A/P GANESAN'), identity.NO_NAME_MATCH)
-        profile = _student('GANESAN MOORTHY NIRMALA DEVI A/P', '080515-10-4400')
+        profile = _student('GANESAN MOORTHY NIRMALA DEVI A/P', '030303-10-4400')
         app = make_application(student=profile, declaration_name='GANESAN MOORTHY NIRMALA DEVI A/P')
-        self.assertEqual(identity.align_name_to_ic(_ic(app, nric='080515-10-4400')),
+        self.assertEqual(identity.align_name_to_ic(_ic(app, nric='030303-10-4400')),
                          identity.NO_NAME_MATCH)
         self.assertEqual(_name_of(profile), 'GANESAN MOORTHY NIRMALA DEVI A/P')
 
@@ -405,7 +405,7 @@ class WhenItDoesNotAlign(TestCase):
         for n, (typed, card) in enumerate(probes):
             with self.subTest(typed=typed, card=card):
                 self.assertEqual(vision.name_match(card, typed), 'match')     # the tolerance exists
-                nric = f'060707-07-71{n:02d}'
+                nric = f'000101-07-71{n:02d}'
                 profile = _student(typed, nric)
                 app = make_application(student=profile, declaration_name=typed)
                 doc = _ic(app, name=card, nric=nric)
@@ -413,13 +413,13 @@ class WhenItDoesNotAlign(TestCase):
                 self.assertEqual(_name_of(profile), typed)
 
     def test_only_case_spaces_and_marker_spacing_are_tidied(self):
-        profile = _student('nirmala  devi a / p ganesan moorthy', '060707-07-7180')
+        profile = _student('nirmala  devi a / p ganesan moorthy', '000101-07-7180')
         app = make_application(student=profile)
         profile.name = 'NIRMALA DEVI A/P GANESAN'                 # signed in full, edited short
         profile.save(update_fields=['name'])
         app.declaration_name = 'nirmala  devi a / p ganesan moorthy'
         app.save(update_fields=['declaration_name'])
-        doc = _ic(app, name=CARD, nric='060707-07-7180')
+        doc = _ic(app, name=CARD, nric='000101-07-7180')
         self.assertEqual(identity.align_name_to_ic(doc), identity.ALIGNED)
         self.assertEqual(_name_of(profile), CARD)
 
@@ -427,8 +427,8 @@ class WhenItDoesNotAlign(TestCase):
         """``name_match`` forgives an OCR space glued or split (MUHAMMAD AMIN ~ MUHAMMADAMIN); the
         alignment does not: it would rewrite a correctly typed name into the card's OCR spacing."""
         for typed, card, nric in (
-                ('MUHAMMAD AMIN BIN ZULKIFLI', 'MUHAMMADAMIN BIN ZULKIFLI', '060707-07-7072'),
-                ('MUHAMMADAMIN BIN ZULKIFLI', 'MUHAMMAD AMIN BIN ZULKIFLI', '060707-07-7073')):
+                ('MUHAMMAD AMIN BIN ZULKIFLI', 'MUHAMMADAMIN BIN ZULKIFLI', '000101-07-7072'),
+                ('MUHAMMADAMIN BIN ZULKIFLI', 'MUHAMMAD AMIN BIN ZULKIFLI', '000101-07-7073')):
             with self.subTest(typed=typed, card=card):
                 self.assertEqual(vision.name_match(card, typed), 'match')     # the tolerance exists
                 profile = _student(typed, nric)
@@ -569,7 +569,7 @@ class The559Shape(TestCase):
         from apps.scholarship.services import system_health
         _read(self.doc, name=FIRST4, nric=NRIC7, second={'nric': NRIC7, 'name': FULL7, 'address': ''})
         real_stamp = self.doc.vision_run_at
-        later = _ic(make_application(student=_student('ANOTHER INVENTED NAME', '010101-01-0101'),
+        later = _ic(make_application(student=_student('ANOTHER INVENTED NAME', '000101-01-0101'),
                                      cohort=make_cohort(code='c-req67-health')),
                     vf={'ic_second_opinion': 'ok', 'ic_second_reading': {'reused': True}})
         ApplicantDocument.objects.filter(pk=later.pk).update(
@@ -760,9 +760,9 @@ class NameChangeAllowed(TestCase):
 
     def test_name_match_tolerance_does_not_open_the_lock(self):
         """Review fix 5: 'match' forgives digits, reordering, punctuation and titles; the lock does not."""
-        profile = _student('SHARMILA RAJU', '060707-07-7190', nric_verified=True)
+        profile = _student('SHARMILA RAJU', '000101-07-7190', nric_verified=True)
         _ic(make_application(student=profile, declaration_name='SHARMILA A/P RAJU'),
-            name='SHARMILA A/P RAJU', nric='060707-07-7190')
+            name='SHARMILA A/P RAJU', nric='000101-07-7190')
         self.assertTrue(identity.name_change_allowed(profile, 'SHARMILA A/P RAJU'))
         for probe in ('SHARMILA 1204 RAJU', 'RAJU SHARMILA', 'RAJU A/P SHARMILA', 'SHARMILA A/P RAJU!!',
                       'SHARMILA. A/P RAJU', 'DATUK DR SHARMILA A/P RAJU', 'PUAN SHARMILA A/P RAJU'):
@@ -772,7 +772,7 @@ class NameChangeAllowed(TestCase):
     def test_only_her_own_well_read_genuine_card_speaks(self):
         """Review fix 3: the latest live card must be HERS (exact NRIC), cleanly read and genuine."""
         self.profile.name = SHORT_EDIT
-        cases = (('another person', {'name': 'SITI AMINAH BINTI YUSOF', 'nric': '991231-14-5550'},
+        cases = (('another person', {'name': 'SITI AMINAH BINTI YUSOF', 'nric': '000101-14-5550'},
                   'SITI AMINAH BINTI YUSOF'),
                  ('a misread number', {'nric': OTHER_NRIC}, CARD),
                  ('never scored genuine', {'vf': {'authenticity': {}}}, CARD),
@@ -841,7 +841,7 @@ class TheProfilePut(TestCase):
         """Review fix 3: a genuine card with someone else's number, uploaded as the latest live IC,
         cannot be used to take that person's name."""
         app = ApplicantDocument.objects.filter(application__profile=self.profile).first().application
-        _ic(app, name='SITI AMINAH BINTI YUSOF', nric='991231-14-5550')
+        _ic(app, name='SITI AMINAH BINTI YUSOF', nric='000101-14-5550')
         r = self._put(name='SITI AMINAH BINTI YUSOF')
         self.assertEqual(r.status_code, 403)
         self.assertEqual(r.json()['code'], 'name_locked')
@@ -932,8 +932,8 @@ class TheBackfillCommand(TestCase):
         self.drift = _student(SHORT_EDIT, NRIC)                         # 177's shape: will align
         self.drift_app = make_application(student=self.drift, declaration_name=CARD)
         _ic(self.drift_app)
-        self.other = _student('SITI AMINAH BINTI YUSOF', '060707-07-7070')   # card number differs
-        _ic(make_application(student=self.other), name='SITI AMINAH BINTI YUSOF', nric='060707-07-7071')
+        self.other = _student('SITI AMINAH BINTI YUSOF', '000101-07-7070')   # card number differs
+        _ic(make_application(student=self.other), name='SITI AMINAH BINTI YUSOF', nric='000101-07-7071')
 
     def _run(self, *args):
         out = StringIO()
@@ -945,7 +945,7 @@ class TheBackfillCommand(TestCase):
         self.assertIn(f'app {self.drift_app.id}: name would align', out)
         self.assertIn('[dry-run] ic name alignment: 2 checked, 1 to align', out)
         self.assertIn('nric_differs 1', out)
-        for secret in (CARD, SHORT_EDIT, NRIC, 'SITI', '060707'):
+        for secret in (CARD, SHORT_EDIT, NRIC, 'SITI', self.other.nric[:6]):
             self.assertNotIn(secret, out.upper())
         self.assertEqual(_name_of(self.drift), SHORT_EDIT)
 
@@ -964,7 +964,7 @@ class TheBackfillCommand(TestCase):
         self.assertIn('2 checked, 0 aligned', out)
         self.assertIn('failed 1', out)
         self.assertIn('nric_differs 1', out)                     # the other row was still checked
-        for secret in (CARD, SHORT_EDIT, NRIC, 'SITI', '060707', 'BOOM'):
+        for secret in (CARD, SHORT_EDIT, NRIC, 'SITI', self.other.nric[:6], 'BOOM'):
             self.assertNotIn(secret, out.upper())
 
     def test_apply_writes_once_and_a_second_run_finds_it_already_done(self):
@@ -993,7 +993,7 @@ AT_SHAPES = (('LIM MEI LING @ AISYAH', 'LIM MEI LING @AISYAH'),       # 190
              ('NUR AINA@SOFEA BINTI HAMID', 'NUR AINA @SOFEA BINTI HAMID'))   # 306
 # A 177 shape whose card is ALSO glued: short profile, the signature correct, the card "…DEVIA/P …".
 GLUED_CARD = 'NIRMALA DEVIA/P GANESAN MOORTHY'
-NRIC_B = '090909-09-0901'
+NRIC_B = '030303-09-0901'
 
 
 class TheCardsSpacingIsNotANewName(TestCase):
@@ -1018,7 +1018,7 @@ class TheCardsSpacingIsNotANewName(TestCase):
     def test_the_at_shapes_leave_the_typed_name_alone(self):
         for n, (typed, card) in enumerate(AT_SHAPES):
             with self.subTest(typed=typed, card=card):
-                profile, app, doc = self._case(typed, card, f'090909-09-091{n}')
+                profile, app, doc = self._case(typed, card, f'030303-09-091{n}')
                 self._assert_already(profile, app, doc, typed)
 
     def test_already_wins_with_nothing_signed(self):
@@ -1030,7 +1030,7 @@ class TheCardsSpacingIsNotANewName(TestCase):
         shapes = ((TYPED_AL, GLUED_AL),) + AT_SHAPES
         for n, (typed, card) in enumerate(shapes):
             with self.subTest(typed=typed, card=card):
-                profile, _, _ = self._case(typed, card, f'090909-09-092{n}', locked=True)
+                profile, _, _ = self._case(typed, card, f'030303-09-092{n}', locked=True)
                 self.assertFalse(identity.name_card_takeable(profile))
                 # name_change_allowed is unchanged: she may still type the card's own letters.
                 self.assertTrue(identity.name_change_allowed(profile, card))
@@ -1099,7 +1099,7 @@ class TheBackfillCountsTheSpacingShapesAsAlready(TestCase):
         drift_app = make_application(student=drift, declaration_name=CARD)
         _ic(drift_app)
         for n, (typed, card) in enumerate(((TYPED_AL, GLUED_AL),) + AT_SHAPES):
-            nric = f'090909-09-093{n}'
+            nric = f'030303-09-093{n}'
             _ic(make_application(student=_student(typed, nric), declaration_name=typed,
                                  cohort=make_cohort(code=f'c-req67b-{n}')), name=card, nric=nric)
         out = StringIO()
@@ -1277,7 +1277,7 @@ class TheReviewRound(TestCase):
                                            ('KAVINRAJ A/LSELVADURAI', TYPED_AL),
                                            (GLUED_AL, GLUED_AL))):       # both glued: tidied too
             with self.subTest(typed=typed, card=card):
-                profile, app, doc = self._case(typed, card, f'090909-09-094{n}', signed=False)
+                profile, app, doc = self._case(typed, card, f'030303-09-094{n}', signed=False)
                 self.assertEqual(identity.name_alignment(doc)[0], identity.ALIGNED)
                 self.assertEqual(identity.align_name_to_ic(doc), identity.ALIGNED)
                 self.assertEqual(_name_of(profile), TYPED_AL)
@@ -1288,7 +1288,7 @@ class TheReviewRound(TestCase):
     def test_the_four_prod_shapes_stay_already(self):
         for n, (typed, card) in enumerate(((TYPED_AL, GLUED_AL),) + AT_SHAPES):
             with self.subTest(typed=typed, card=card):
-                profile, app, doc = self._case(typed, card, f'090909-09-095{n}')
+                profile, app, doc = self._case(typed, card, f'030303-09-095{n}')
                 self.assertEqual(identity.align_name_to_ic(doc), identity.ALREADY)
                 self.assertEqual(_name_of(profile), typed)
                 self.assertFalse(StudentActivity.objects.filter(
@@ -1345,7 +1345,7 @@ class TheReviewRound(TestCase):
                     ({'error': 'could not fetch image'}, identity.READ_NOT_CLEAN),
                     ({'vf': pending}, identity.READ_NOT_CLEAN))):
                 with self.subTest(typed=typed, outcome=outcome, m=m):
-                    nric = f'080515-10-44{n}{m}'
+                    nric = f'030303-10-44{n}{m}'
                     kw = dict(kw)
                     card_nric = kw.pop('nric', nric)
                     profile = _student(typed, nric)

@@ -41,7 +41,7 @@ class TestQcGate(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='s1', nric='030101-14-0001', name='Aisha')
+        p = make_student(supabase_user_id='s1', nric='030303-14-0001', name='Aisha')
         # An AWAITING-QC case on the RECOMMEND road: the reviewer verify-accepted it.
         self.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
@@ -178,7 +178,7 @@ class TestQcGate(TestCase):
 
     def test_qc_can_review_its_assigned_case(self):
         # A senior qc assigned a case can act on it (reviewer write) — e.g. the mentoring flag.
-        p = make_student(supabase_user_id='s-qc-rev', nric='030101-14-0007', name='Q')
+        p = make_student(supabase_user_id='s-qc-rev', nric='030303-14-0007', name='Q')
         app = make_application('interviewing', cohort=self.cohort, student=p,
                                reviewer=self.qc)
         self._auth('qc-uid')
@@ -188,7 +188,7 @@ class TestQcGate(TestCase):
 
     def test_qc_cannot_qc_its_own_reviewed_case(self):
         # An awaiting-QC case the qc themselves reviewed → self-QC guard blocks it (403).
-        p = make_student(supabase_user_id='s-qc-own', nric='030101-14-0008', name='O')
+        p = make_student(supabase_user_id='s-qc-own', nric='030303-14-0008', name='O')
         app = make_application('awaiting_qc', outcome='recommend', cohort=self.cohort,
                                student=p, reviewer=self.qc)
         self._auth('qc-uid')
@@ -227,7 +227,7 @@ class TestPublishBoundToQc(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='pq1', nric='030101-14-0003', name='Devi')
+        p = make_student(supabase_user_id='pq1', nric='030303-14-0003', name='Devi')
         # A case awaiting QC whose profile the reviewer PREPARED but did not publish.
         self.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
@@ -306,7 +306,7 @@ class TestDeclineToQc(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='sd1', nric='030101-14-0009', name='Nila')
+        p = make_student(supabase_user_id='sd1', nric='030303-14-0009', name='Nila')
         # A DECLINE verdict recorded and not yet submitted — the case is still 'interviewing'.
         self.app = make_application(
             'verdict_recorded', outcome='decline', cohort=self.cohort, student=p,
@@ -403,7 +403,7 @@ class TestQcGapFloor(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='sgf', nric='030101-14-0005', name='Mala')
+        p = make_student(supabase_user_id='sgf', nric='030303-14-0005', name='Mala')
         self.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
             reviewer=self.reviewer)

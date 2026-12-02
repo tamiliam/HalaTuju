@@ -12,20 +12,20 @@ from apps.scholarship.income_engine.match_bands import (
     AMBER, BLUE, CLOSE, EXACT, FAR, GREEN, GREY, MISSING, RED,
 )
 
-STUDENT_IC = '050312101234'
-MOTHER_IC = '780405105678'
+STUDENT_IC = '030303101234'
+MOTHER_IC = '000101105678'
 
 
 # --- the two cells --------------------------------------------------------------------------
 
 @pytest.mark.parametrize('read, ref, level', [
     (STUDENT_IC, STUDENT_IC, EXACT),
-    ('050312-10-1234', STUDENT_IC, EXACT),
-    ('050312101236', STUDENT_IC, CLOSE),          # one digit substituted
-    ('05031210123', STUDENT_IC, CLOSE),           # a dropped digit (owner ruling 23 Nov 2026)
-    ('0503121012345', STUDENT_IC, CLOSE),         # an added digit
-    ('050312101299', STUDENT_IC, FAR),            # two digits
-    ('0503121012', STUDENT_IC, FAR),              # two dropped
+    ('030303-10-1234', STUDENT_IC, EXACT),
+    ('030303101236', STUDENT_IC, CLOSE),          # one digit substituted
+    ('03030310123', STUDENT_IC, CLOSE),           # a dropped digit (owner ruling 23 Nov 2026)
+    ('0303031012345', STUDENT_IC, CLOSE),         # an added digit
+    ('030303101299', STUDENT_IC, FAR),            # two digits
+    ('0303031012', STUDENT_IC, FAR),              # two dropped
     ('', STUDENT_IC, MISSING),
     (STUDENT_IC, '', MISSING),
 ])
@@ -77,13 +77,13 @@ def test_case_177_child_row_is_green():
 
 
 def test_exact_name_far_number_is_amber_not_match():
-    row = mb.score_row('ARUN KUMAR', '990101109999', 'ARUN KUMAR', STUDENT_IC)
+    row = mb.score_row('ARUN KUMAR', '000101109999', 'ARUN KUMAR', STUDENT_IC)
     assert row['band'] == AMBER
     assert mb.chip_status(row) == 'check'
 
 
 def test_both_far_is_red():
-    row = mb.score_row('BALA SUNDRAM', '990101109999', 'ARUN KUMAR', STUDENT_IC)
+    row = mb.score_row('BALA SUNDRAM', '000101109999', 'ARUN KUMAR', STUDENT_IC)
     assert row['band'] == RED and mb.chip_status(row) == 'mismatch'
 
 
@@ -179,10 +179,10 @@ def test_guardianship_uses_the_same_bands():
     rows = mb.guardian_link_rows('SITI AMINAH', MOTHER_IC, 'ARUN KUMAR', ('ARUN KUMAR',),
                                  'SITI AMINAH', MOTHER_IC)
     assert rows['link'] == GREEN
-    far = mb.guardian_link_rows('SITI AMINAH', '990101109999', 'ARUN KUMAR', ('ARUN KUMAR',),
+    far = mb.guardian_link_rows('SITI AMINAH', '000101109999', 'ARUN KUMAR', ('ARUN KUMAR',),
                                 'SITI AMINAH', MOTHER_IC)
     assert far['parent']['band'] == AMBER and far['link'] == AMBER
-    red = mb.guardian_link_rows('BALA SUNDRAM', '990101109999', 'ARUN KUMAR', ('ARUN KUMAR',),
+    red = mb.guardian_link_rows('BALA SUNDRAM', '000101109999', 'ARUN KUMAR', ('ARUN KUMAR',),
                                 'SITI AMINAH', MOTHER_IC)
     assert red['link'] == RED
 
@@ -212,7 +212,7 @@ def test_an_unread_ward_has_no_say_as_before():
     # decides the link, as review F1 left it.
     rows = mb.guardian_link_rows('SITI AMINAH', '', '', ('ARUN KUMAR',), 'SITI AMINAH', '')
     assert rows['child']['band'] == GREY and rows['link'] == GREEN
-    rows = mb.guardian_link_rows('SITI AMINAH', '990101109999', '', ('ARUN KUMAR',),
+    rows = mb.guardian_link_rows('SITI AMINAH', '000101109999', '', ('ARUN KUMAR',),
                                  'SITI AMINAH', MOTHER_IC)
     assert rows['link'] == AMBER                       # exact name + far number, the ward unread
     rows = mb.guardian_link_rows('BALA SUNDRAM', '', '', ('ARUN KUMAR',), 'SITI AMINAH', '')
@@ -300,7 +300,7 @@ def test_father_path_father_row_is_unchanged():
     assert father_link('ARUN A/L MURUGAN', FATHER, 'BALA', 'OTHERMAN', _fnums('')) == 'match'
 
 
-@pytest.mark.parametrize('child_nric', [STUDENT_IC, STUDENT_IC[:-1], '990101109999', ''])
+@pytest.mark.parametrize('child_nric', [STUDENT_IC, STUDENT_IC[:-1], '000101109999', ''])
 @pytest.mark.parametrize('child', ['DIVYA', 'DIVYAA', 'DIVYA KUMARI'])
 def test_father_path_no_child_row_that_passes_today_turns_red(child, child_nric):
     from apps.scholarship.income_engine.relationships import father_via_bc
