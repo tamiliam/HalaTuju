@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-862 - the courses app logs and responses hold exception class names only (2026-12-02)
+
+- **What went wrong:** outside the invitation path the courses app still logged tracebacks (`exc_info`, `logger.exception`) and raw error text, and `course_data_check` returned `str(e)[:300]` to the browser. Provider response bodies were logged by the Supabase helpers and the set-password view.
+- **Fix:** the log lines in `views_admin.py`, `views_staff.py`, `supabase_admin.py`, `staff_activity_hook.py`, `views/verification.py`, `views/quiz.py`, `apps.py` and two management commands now hold ids, the HTTP status and the exception class. The `course_data_check` response keeps its `error` key with the fixed sentence `The check could not run (<ExceptionClass>).` Status codes and control flow are unchanged.
+- **Not changed:** the self-made quiz `ValueError` text, the console output of management commands, the other apps (listed in the TD-862 entry for the lead).
+- **Tests:** `apps/courses/tests/test_td862_courses_leaks.py`; `test_log_severity.py` updated for the new message.
+
 ### fix: TD-860 - the invitation logs and the stored send error no longer repeat the invitee's address (2026-12-02)
 
 - **What went wrong:** three warnings in `courses/views_admin.py` (record, close and load of a staff invitation) logged the admin's address or a traceback. The three invitation senders returned `str(e)[:300]`, which was stored as `Invitation.last_send_error` and shown to staff; a provider error can repeat the address.

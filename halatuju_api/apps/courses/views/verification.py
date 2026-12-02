@@ -83,8 +83,8 @@ class SendVerificationView(APIView):
             profile_claim.send_verification_email(
                 email, VERIFICATION_EMAIL_SUBJECTS[lang],
                 VERIFICATION_EMAIL_BODIES[lang].format(url=verify_url))
-        except Exception:
-            logger.warning('Verification email failed for profile %s', profile.pk, exc_info=True)
+        except Exception as exc:
+            logger.warning('Verification email failed for profile %s: %s', profile.pk, type(exc).__name__)
 
         return Response({'status': 'sent'})
 

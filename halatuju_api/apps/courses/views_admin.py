@@ -558,8 +558,8 @@ def _fetch_auth_data(user_ids, purpose='CSV export'):
                 uid: {'email': email or '', 'last_sign_in': lsi or ''}
                 for uid, email, lsi in cur.fetchall()
             }
-    except Exception:
-        logger.exception('Failed to fetch auth.users data for %s', purpose)
+    except Exception as exc:   # noqa: BLE001
+        logger.error('Failed to fetch auth.users data for %s: %s', purpose, type(exc).__name__)   # TD-862
         return {}
 
 
@@ -686,7 +686,7 @@ class AdminSetPasswordView(PartnerAdminMixin, APIView):
         except Exception:  # noqa: BLE001
             return Response({'error': 'supabase_unreachable'}, status=502)
         if pr.status_code not in (200, 201):
-            logger.error('set-password failed: %s %s', pr.status_code, pr.text)
+            logger.error('set-password failed: %s', pr.status_code)   # TD-862: no provider body
             return Response({'error': 'set_password_failed'}, status=502)
         return Response({'ok': True})
 
@@ -762,7 +762,7 @@ class AdminCourseDataCheckView(PartnerAdminMixin, APIView):
         try:
             call_command('course_data_check', stdout=io.StringIO())
         except Exception as e:  # noqa: BLE001 — report, never 500 the dashboard
-            import logging
-            logging.getLogger(__name__).warning('course_data_check failed: %s', e, exc_info=True)
-            return Response({'error': str(e)[:300], **_course_data_payload()}, status=200)
+            logger.warning('course_data_check failed: %s', type(e).__name__)   # TD-862: class only
+            return Response({'error': f'The check could not run ({type(e).__name__}).',
+                             **_course_data_payload()}, status=200)
         return Response(_course_data_payload())

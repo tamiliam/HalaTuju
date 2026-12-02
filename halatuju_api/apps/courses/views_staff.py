@@ -153,9 +153,9 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
         try:   # M1a: 403 `self`, and `{"archive": true}` for a person with records (`staff_archive`)
             return (staff_archive.before_delete(admin, admin_id, request.data)
                     or self._delete_locked(admin, admin_id, staff_footprint, staff_lifecycle))
-        except DatabaseError:
-            logger.exception('staff delete of %s failed in the database; nothing was removed',
-                             admin_id)
+        except DatabaseError as exc:
+            logger.error('staff delete of %s failed in the database; nothing was removed (%s)',
+                         admin_id, type(exc).__name__)   # TD-862: class only, no traceback
             return Response({'error': 'Could not delete them just now. Nothing was removed; try '
                              'again.', 'code': 'delete_failed'}, status=503)
 

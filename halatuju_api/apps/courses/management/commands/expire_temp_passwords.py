@@ -85,8 +85,8 @@ class Command(BaseCommand):
                 # TD-322: the flag and its clock live in app_metadata; a pre-release account still
                 # carries them in user_metadata, and is expired from there exactly as before.
                 source, meta = password_change_flag.rotation_state(r.json() or {})
-            except Exception:  # noqa: BLE001 — one bad user must not stop the sweep
-                logger.warning('expire_temp_passwords: could not read user %s', uid, exc_info=True)
+            except Exception as exc:  # noqa: BLE001 — one bad user must not stop the sweep
+                logger.warning('expire_temp_passwords: could not read user %s: %s', uid, type(exc).__name__)
                 continue
 
             if source is None:
@@ -115,9 +115,9 @@ class Command(BaseCommand):
                 if pr.status_code in (200, 201):
                     expired += 1
                 else:
-                    logger.warning('expire_temp_passwords: rotate failed %s %s', pr.status_code, pr.text)
-            except Exception:  # noqa: BLE001 — one failed rotation is logged and must not stop the rest of the batch
-                logger.warning('expire_temp_passwords: rotate errored for %s', uid, exc_info=True)
+                    logger.warning('expire_temp_passwords: rotate failed %s', pr.status_code)
+            except Exception as exc:  # noqa: BLE001 — one failed rotation is logged and must not stop the rest of the batch
+                logger.warning('expire_temp_passwords: rotate errored for %s: %s', uid, type(exc).__name__)
 
         ttls = ', '.join(f'{v}d' for v in sorted(set(ttl_cache.values()))) or '-'
         self.stdout.write(f'expire_temp_passwords: checked {checked}, expired {expired} (TTLs {ttls})')
