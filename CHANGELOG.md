@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-861 - staff read plain words in the AI notes, not field keys (display only, 2026-12-02)
+
+- **fix (TD-861):** old stored AI notes that name a field by its code ("candidate_nric is missing") now show to staff in words ("IC number is missing"). New `vision/warning_words.py` (a map for the six readers plus an underscore fallback), called in the shared `ApplicantDocumentSerializer.to_representation` after `shown_warnings`, officer payload only (`chip_audience == 'officer'`). A copy is served; the stored read, the write path and the student payload are unchanged (student copy: TD-848). Tests: `test_warning_words.py`.
+
 ### docs: TD-857 - PISMP course match limit accepted (TD-841 item 2, 2026-12-02)
 
 - **docs (TD-857):** the live PISMP course match does not take the canonical specialism; a bare subject or TESL falls back to the aliran picker. Logged as a known limit (decision A). Reopen only if students get stuck at the picker.
