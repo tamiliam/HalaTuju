@@ -195,7 +195,16 @@ export const roleReviewer: ManualChapter = {
         changes the verdict and never holds the case back from a reviewer.
         A water or electricity bill is asked for only as an <strong>optional</strong> extra, worded &ldquo;only if you
         have one&rdquo;; the student may decline it, so a bill left open or declined in <strong>Outstanding</strong> is
-        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is no longer asked for a parent who is unemployed.</>
+        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is no longer asked for a parent who is unemployed.
+        Any other document request can be declined too: the student taps <strong>I don&rsquo;t have this</strong> and
+        picks a reason (with a note for &ldquo;Other&rdquo;). The request closes and is not asked again;
+        <strong> Outstanding</strong> and the fact card show <strong>Student declined</strong> with her reason and note.
+        A decline changes nothing else: a missing payslip is still missing on the verdict, so judge the reason yourself.
+        Every ask is <strong>Important</strong> (worded firmly, shown first) or <strong>Useful</strong> (an EPF
+        statement, a newer payslip, a school-leaving certificate or a bill: worded &ldquo;only if you have one&rdquo;,
+        shown after, left out of her progress bar). In <strong>Outstanding</strong> a Useful ask carries a small
+        <strong> Useful</strong> tag and can be declined like any other; the tier changes only wording and order, and an
+        open bill ask still holds the case.</>
       ),
       img: '/reviewer-guide/step6-outstanding.png',
       alt: 'The Outstanding box and the raise-a-query controls',

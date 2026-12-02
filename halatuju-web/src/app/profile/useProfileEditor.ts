@@ -18,6 +18,9 @@ import type { ProfileForm } from './useProfileForm'
 
 export type EditingSection = 'identity' | 'contactDetails' | 'contact' | 'family' | 'application' | null
 
+/** The profile links that open a section in edit mode: the hash to the section it opens. */
+const HASH_SECTIONS: Record<string, NonNullable<EditingSection>> = { '#pathway': 'application', '#household': 'family' }
+
 export function useProfileEditor(f: ProfileForm) {
   const router = useRouter()
   const { t } = useT()
@@ -190,7 +193,12 @@ export function useProfileEditor(f: ProfileForm) {
   useEffect(() => {
     if (loading || pathwayHashDone || typeof window === 'undefined') return
     setPathwayHashDone(true)
-    if (window.location.hash === '#pathway') startEditing('application')
+    // Income S2b: `/profile#household` (the Action Centre household-size card) opens the family section.
+    const section = HASH_SECTIONS[window.location.hash]
+    if (!section) return
+    startEditing(section)
+    // The data loads after the browser's own jump to the hash, so scroll once the section is open.
+    window.setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.({ block: 'start' }), 0)
   }, [loading, pathwayHashDone, startEditing])
 
   const cancelEditing = () => {

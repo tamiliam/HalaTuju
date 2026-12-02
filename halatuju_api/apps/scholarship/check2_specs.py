@@ -131,6 +131,20 @@ _MEMBER_PENSION_CODE = {
 # → ask for it: `_missing` (not on file) or `_unreadable` (on file, needed field unread — F-C).
 _STR_IC_CODE = {(m, k): f'{m}_ic_for_str_{k}' for m in _MEMBER_PROOF_CODE for k in ('missing', 'unreadable')}
 DOC_SPECS.update({c: {'member': m, 'doc_type': 'parent_ic'} for (m, _k), c in _STR_IC_CODE.items()})
+# Income Sprint 2 (owner-approved tier table, 2 Dec 2026, docs/plans/income/income_s2_tier_table.md
+# section A): every Check 2 document ask is Important (firm tone, shown first) or Useful (light tone,
+# muted and folded; left out of the student's progress bar). The tier changes tone, order and fold
+# ONLY: never a verdict, a stage, a score or whether a case is held. A new DOC_SPECS code is
+# Important until the owner says otherwise; test_ask_tiers pins every approved row and fails on a
+# code the approved table does not name, so a new ask cannot ship untiered. See ask_tiers.py.
+IMPORTANT, USEFUL = 'important', 'useful'
+_USEFUL_DOC_CODES = frozenset({
+    'income_doc_stale',
+    *_MEMBER_EPF_CODE.values(), 'unemployment_epf_missing', 'epf_statement_missing',
+    'school_leaving_cert_missing',
+    'water_bill_recheck', 'electricity_bill_recheck', 'utility_bill_missing',
+})
+DOC_TIERS = {code: (USEFUL if code in _USEFUL_DOC_CODES else IMPORTANT) for code in DOC_SPECS}
 # Only a PARENT slot can be blank (→ a status clarify); other-members always carry an occupation.
 _PARENT_STATUS_CODE = {'father': 'father_status_unknown', 'mother': 'mother_status_unknown'}
 

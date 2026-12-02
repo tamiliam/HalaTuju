@@ -4,6 +4,40 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Wording - Check 1 re-asks drop "This helps your case a lot" (owner-approved, 2026-12-02)
+
+- The 17 Check 1 system re-asks (MyKad, results slip, income proof, earner IC, birth certificate, guardianship letter, STR not current, offer letter, higher results) no longer end with "This helps your case a lot" (en, ms, ta), because those documents are required and the line sent a mixed message. Check 2 Important asks keep it. The Income Sprint 2 line below said every Important ask ends with the sentence; that is now true of the Check 2 ones only. Guide and reviewer FAQ say so. Test: `check1ReaskWording.test.ts` (the 17 lack the line; exactly 23 Check 2 Important bodies keep it).
+
+### Income Sprint 2b - the student Action Centre groups and fold (income roadmap Sprint 2b, 2026-12-02)
+
+- **Owner decision (2 Dec 08:05):** the mock's Useful fold approved. Owner 08:25: no student-facing wording changes in code until the owner approves the full wording list (en first); the 40 Important title rewordings, the offer-letter body, the sweep fixes and the officer closing line wait for that ([TD-INCOME-S2] point 2).
+- **Web, groups and fold:** `ActionCentre.tsx` drops the interim join and draws an Important group (amber dot heading), then the Useful asks under a "Useful" heading inside a closed fold ("{count} optional items"), then Sent and Done. Useful cards are muted (`ActionCard` `muted`: softer title and icon, no "To do" pill) with ghost upload buttons (`UploadButtons` `ghost`); the sample link and every action stay. Progress counts Important only (unchanged `computeProgress`: 2 done of 6 reads "2 of 6", 33%). The unused `documentsTab.actionCentre.section.needs` key is removed (en, ms, ta).
+- **Web, profile links (owner item B):** every document card with a sample shows its sample link in both groups (already so; now pinned by a test). The household-size confirm card ("update it on your profile") gains an "Update on your profile" link to `/profile#household`, which opens the household section; the pathway picker links now end `#pathway`, which opens the application section. `SectionCard` takes an `anchor`; `useProfileEditor` maps `#pathway` and `#household` to their sections. New key `scholarship.actionCentre.updateHouseholdOnProfile` (en, ms, ta).
+- **API, twin asks (owner item C):** not hidden before. `ask_tiers.hide_covered_twins` drops a Useful document ask from the STUDENT's open list when an open Important document ask names the same `doc_type` (and the same household member, when that ask names one). Display only: the twin stays open, the reviewer sees both, an upload for that member clears both as before; no verdict, hold, reviewer assignment or `_NON_HOLDING_CODES` change.
+- **Tests:** `test_ask_tiers_twins.py` (the rule, member match and mismatch, questions cover nothing, only the student list view calls it, the view end to end); web (written, not run in the build worktree): `ActionCentre.fold.test.tsx` (groups, closed fold, muted cards, ghost buttons, sample links in both groups, 2 of 6 / 33%, Done after the fold, household and pathway profile links), `ActionCentre.sections.test.tsx` and `actionCentre.test.ts` updated.
+
+### Income Sprint 2 - Important and Useful tiers (income roadmap Sprint 2, 2026-12-02)
+
+- **Owner decision (2 Dec):** the tier table `docs/plans/income/income_s2_tier_table.md` approved as proposed (53 rows: 41 Important, 12 Useful, incl. the 5 unsure rows); reviewer screen approved; the student phone screen waits for a visual yes ([TD-INCOME-S2]).
+- **API:** `check2_specs.DOC_TIERS` gives every Check 2 document ask its tier; `ask_tiers.weight_for` reads Useful only for a Check 2 document ask with a Useful code (an officer request, a system ticket, a question and a post-award task are Important). `ResolutionItemSerializer.weight` serves it to the student and the reviewer alike. Nothing on the server reads it: no verdict, stage, score, status or hold changes; `_NON_HOLDING_CODES` unchanged, bills stay asked and an open bill ask still holds the case. No migration.
+- **Web:** `lib/actionCentre.ts` sorts by tier first, kind second; `computeProgress` leaves Useful items out of both done and total; `splitSections` returns a `useful` section. `ActionCentre.tsx` shows that section straight after the Important items until the grouped, folded screen is approved (nothing hidden meanwhile). Both `ResolutionItem` mirrors carry `weight`.
+- **Reviewer:** Outstanding shows a small "Useful" tag (with a tip) on a Useful ask; an Important ask has no tag.
+- **Words (en, ms, ta):** the 12 Useful asks read "Optional: ... only if you have one" and end "If you don't have one, that is fine."; the 40 Important asks' bodies end "This helps your case a lot."; new group headings, fold count and the reviewer tag. Email titles in `query_item_titles.py` kept in step (drift test).
+- **Guide + FAQ:** reviewer guide step 6 (doc and in-app chapter) and a new reviewer FAQ "What does the small Useful tag in Outstanding mean?".
+- **Tests:** `test_ask_tiers.py` (every row of the approved table, the totals, the table equals DOC_SPECS, only the serializer reads the tier, the tier served on the item, a declined Useful ask keeps its tier); web (written, not run in the build worktree): `actionCentre.test.ts` (a 2 Important + 5 Useful fixture: order, sections, progress), `OutstandingPanel.useful.test.tsx`.
+
+### feat: TD-INCOME-S1B - "I don't have this" on every Check 2 document ask (income roadmap Sprint 1b, 2026-12-02)
+
+- **What:** the H7 button now shows on every document ask the student sees: a system document ticket, an officer's document request and a Check 2 document query (`optional_asks.is_declinable`). The four optional documents keep their own reason lists; every other document reads one general list (does not have it, cannot get it now, chooses not to give it, Other + a required note). The post-award tasks (bank details, Vircle) refuse by a named list (`POST_AWARD_CODES`); an ask the student cannot see refuses too (closes TD-651).
+- **Read first (step 4):** no verdict, stage, score or status reads an open or declined ask. The verdict and anomaly engines never read `ResolutionItem`; the AI prompts skip an empty `resolution_text` (the reason lives on `params`); interview agenda ownership covers clarify codes only. A decline does release `queries_sla.is_ready_for_assignment`'s hold and stops the query reminder emails, like an upload (intended). `_NON_HOLDING_CODES` is unchanged.
+- **Never re-asked:** `sync_check2_queries` already skipped a declined item; `resolution.after_document_deleted` now skips one too (it re-opened a resolved system ticket after a deletion, a declined one included); `sync_resolution_items` never re-opens a resolved ticket. `higher_owed`: a declined higher-results ask still owns its card, so a decline raises no second ask for the same document and no S3 ticket beside it.
+- **Served:** `ResolutionItemSerializer.decline_list` (the reason list's label key; a37 pin and both web mirrors updated); a decline stores `params.declined_list`. The officer's Ask again clears it with the reason and note.
+- **Reviewer:** Outstanding shows "Student declined" with the reason and note (label was "Student does not have this"); the fact card shows the same line under a finding whose system ticket was declined. Student: the existing button, no new component (`lib/declineList.ts` picks the label list).
+- **Words (en, ms, ta):** the general list and the new label, in both copies (student and officer) which a test keeps equal.
+- **Guide + FAQ:** reviewer guide step 6 (doc and in-app chapter), new reviewer FAQ "What if the student says they don't have it?". `faq-reviewer.tsx` (597 lines) was split first, moves only, into `faq-reviewer-later.tsx`.
+- **Not changed:** the verdict, the stage, the Check 1 submit gate, eligibility, model versions (no digest file touched). No migration.
+- **Tests:** `test_decline_any_doc_ask.py` (system, officer and Check 2 declines; every DOC_SPECS ask declinable; post-award and hidden asks refuse; a question refuses; verdict and stage unchanged; both syncs never re-open; the higher-results card; Check 1 still needs its documents), `test_optional_asks.py` (updated for the general list), `test_td079_resolution_reads_and_deletes.py` (a deletion never re-opens a declined ticket); web: `OutstandingPanel.declined.test.tsx`, `declineList.test.ts`.
+
 ### docs: TD-857 - PISMP course match limit accepted (TD-841 item 2, 2026-12-02)
 
 - **docs (TD-857):** the live PISMP course match does not take the canonical specialism; a bare subject or TESL falls back to the aliran picker. Logged as a known limit (decision A). Reopen only if students get stuck at the picker.
@@ -16,6 +50,7 @@ All notable changes to this project will be documented in this file.
 ### fix: TD-EPF-DISPLAY - old EPF reads show no leading colon or bare RM (display only, 2026-12-01)
 
 - **fix (TD-EPF-DISPLAY):** EPF statements read before parser 1.3.0 no longer show a leading colon on the statement date or a bare "RM" as the balance. Cleaned at display time in `identity_checks.student_income_proof_check` through `doc_parse_epf.epf_shown_date` / `epf_shown_balance`; stored data, parser verdicts, freshness and income unchanged. Tests: `test_epf_display.py`.
+
 ### feat: TD-INCOME-S1 - quieter bill and EPF asks, plainer words (income roadmap Sprint 1, 2026-12-01)
 
 - **Owner rule (28 Nov):** bills STAY asked and no bill ask is removed; only the wording changes. The roadmap is committed to `docs/plans/income/` (six notes, checked for names, IC numbers and contacts first: none).

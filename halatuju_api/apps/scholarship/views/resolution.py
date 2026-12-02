@@ -68,7 +68,10 @@ class ResolutionItemListView(APIView):
         _is_review_auto = item_set_aside
 
         items = [i for i in app.resolution_items.all() if _student_visible(i)]
-        openq = [i for i in items if i.status == 'open']
+        # Income S2b (owner item C): a Useful ask an open Important ask already covers (same document,
+        # same member) is not shown twice. Display only: it stays open, the reviewer sees both.
+        from ..ask_tiers import hide_covered_twins
+        openq = hide_covered_twins([i for i in items if i.status == 'open'])
         resolved = [i for i in items if i.status == 'resolved'][:10]
         # Recommended onward: lift the OPEN review-phase items out of the actionable queue into a
         # SET-ASIDE bucket (the FE renders them struck-through amber). Resolved items stay as they
@@ -108,7 +111,8 @@ class ResolutionItemResolveView(APIView):
         # here.)
         if item.code != VIRCLE_CODE and querying_locked(item.application):
             return Response({'error': 'querying_closed'}, status=status.HTTP_400_BAD_REQUEST)
-        # H7: "I don't have this" - a reason (+ note) closes an OPTIONAL document ask. A required one refuses.
+        # H7 + income S1b: "I don't have this" - a reason (+ note) closes any Check 2 document ask the
+        # student can see (system, officer or check2). A post-award task or a non-document ask refuses.
         if 'reason' in request.data:
             from .. import optional_asks
             err = optional_asks.decline(item, request.data.get('reason'), request.data.get('note'))

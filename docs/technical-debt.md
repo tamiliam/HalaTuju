@@ -9328,7 +9328,9 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 by the student-help review. No money effect.** `views/document_lock.py` `doc_type_open` keeps the late higher-results types open by doc type + status, not by whether an ask for that type is actually open, so a student can upload one the case never asked for. Fix: also require an open ask.
 *(A - S)*
 
-### [TD-651] A Check 2 item hidden while its flag is off can still be declined through the API - low
+### [TD-651] A Check 2 item hidden while its flag is off can still be declined through the API - low ✅ RESOLVED (income Sprint 1b, 2026-12-02)
+
+**Resolved:** `optional_asks.is_declinable` refuses a decline for an item `resolution.item_student_visible` hides; `test_decline_any_doc_ask.py::test_an_ask_the_student_cannot_see_refuses` pins it (system and Check 2 asks refuse with the flag off; an officer ask, always shown, still declines).
 
 **Raised 2026-11-17 by the student-help review. No money effect.** `optional_asks.decline` does not test `CHECK2_STUDENT_QUERIES_ENABLED`, so a student who knows the item id can decline a Check 2 ask the screen does not show. Fix: refuse a decline for an item the student cannot see (`resolution.item_student_visible`).
 *(A - S)*
@@ -10282,3 +10284,21 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 ### [TD-857] PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low
 
 **Raised 2026-12-02 (lead decision A on TD-841 item 2).** The closed PISMP specialism list is lane-local. It is not passed into the live course match offer_pathway.pismp_courses_for_bidang (the AI path uses it too). A locked specialism whose words differ from the catalogue name (a bare subject, or TESL) finds no course and falls back to the aliran picker. **Decision: A, known limit.** The student still gets the aliran picker; nothing is wrong, only less exact. **Reopen (option B: pass the canonical subject into the course match)** only if the owner reports students stuck at the picker. B touches eligibility: Opus build plus adversarial review, as its own sprint.
+
+### [TD-INCOME-S1B] "I don't have this" on every document ask: what Sprint 1b leaves open - low
+
+**Raised 2026-12-02 (income roadmap Sprint 1b).** A decline now closes any Check 2 document ask (system, officer, Check 2). Left open, none with a money or verdict effect:
+(1) the fact-card line (`VerificationVerdict.tsx`) matches a declined ticket to a verdict finding by the SAME code, so it shows for system tickets only; a declined Check 2 ask (its own code, e.g. `father_income_proof_missing`) shows in Outstanding but not on the fact card. A code map would close it. No web test drives the fact-card line yet (web tests were not run in the build worktree).
+(2) `higher_owed`: a declined higher-results ask keeps owning the card (no second ask, no S3 ticket beside it); if the student later moves from "declared" back to "undeclared" (not a path the form offers today) the declare ask would be raised fresh.
+(3) the officer's "Ask again" clears a decline on any ask; a second decline is then possible and overwrites the first reason (by design since H7, now on every document ask).
+(4) `queries_sla._NON_HOLDING_CODES` is untouched (owner question open); a decline releases the assignment hold like an upload does, which is intended.
+*(A - S)*
+
+### [TD-INCOME-S2] Important and Useful tiers: the student screen waits for the owner's visual yes - low
+
+**Raised 2026-12-02 (income roadmap Sprint 2).** The API serves `weight` ('important' / 'useful') on every resolution item, `lib/actionCentre.ts` sorts by it, leaves Useful items out of the progress bar and splits them into their own section, and the reviewer's Outstanding panel tags a Useful ask. Left open, none with a money or verdict effect:
+(1) the student Action Centre does not yet draw the two groups (Important first, Useful muted and folded behind "{count} optional items"): the phone screen waits for the owner's visual yes. Until then `components/ActionCentre.tsx` renders the Useful section straight after the Important items in the one list (an interim two-line join), so nothing is hidden; the new heading and fold keys (`scholarship.actionCentre.groupImportant`, `groupUseful`, `usefulFold`) are in the message files but unused.
+(2) Important wording: every Important ask's body now ends "This helps your case a lot." (appended to today's reviewed text); the titles were not rewritten to the table's exact phrasing. An officer request (its own words) carries no closing line, since that needs component code.
+(3) web tests were written, not run, in the build worktree (`actionCentre.test.ts`, `OutstandingPanel.useful.test.tsx`).
+**Fix:** after the owner approves the phone screen, build the groups, muted style and fold in `ActionCentre.tsx` (and drop the interim join), with a test. *(A - S)*
+**Update 2026-12-02 (Income Sprint 2b):** point (1) done: the groups, muted cards and fold are built (`ActionCentre.fold.test.tsx`); the twin Useful ask is hidden when an officer asks for the same document. Point (2) stays open: the owner asked (08:25) for the full student-facing wording list first (en), and no wording changes in code until it is approved; then the 40 Important titles, the offer-letter body, the sweep fixes and an officer closing line (new key), with ms and ta. Point (3) now also covers `ActionCentre.fold.test.tsx` (written, not run in the build worktree).
