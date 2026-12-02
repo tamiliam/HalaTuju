@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **`capture_parent_ic_text --doc-type epf` (TD-EPF-CAPTURE, 2026-12-02):** the one-off Cloud Vision text capture can now run on the live EPF (KWSP) statements (`--doc-type parent_ic`, the default, is unchanged byte for byte). Same selection (live, a file, no stored text, not queued), page 1 only, same limit, cap and stops; meter source `epf_capture`; output names the doc type. Dry run: `manage.py capture_parent_ic_text --doc-type epf`; capture: `manage.py capture_parent_ic_text --doc-type epf --run --limit 100 --max-cost-usd 0.50` (US$0.0015 a document, upper bound). Run by the lead after the owner's yes. Tests: `test_epf_text_capture.py`.
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.

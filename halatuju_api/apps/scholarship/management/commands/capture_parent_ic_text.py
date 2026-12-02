@@ -34,6 +34,14 @@ that fails is counted under a reason code and, short of the three stops above, n
 
     python manage.py capture_parent_ic_text                                         # dry run
     python manage.py capture_parent_ic_text --run --limit 600 --max-cost-usd 1.00   # the capture
+
+``--doc-type epf`` (default ``parent_ic``) runs the same capture on the live EPF (KWSP) statements, so the free
+EPF reader can be measured on real text. Same selection (live, a storage path, no stored text, not waiting in
+the read queue), same single Vision call per document (page 1 only), same limit, cap and three stops; its
+meter rows carry the source ``epf_capture``. With no ``--doc-type`` nothing changes.
+
+    python manage.py capture_parent_ic_text --doc-type epf                                         # dry run
+    python manage.py capture_parent_ic_text --doc-type epf --run --limit 100 --max-cost-usd 0.50   # the capture
 """
 import logging
 from decimal import Decimal, InvalidOperation
@@ -49,6 +57,12 @@ logger = logging.getLogger(__name__)
 
 READER = 'capture_parent_ic_text'
 USAGE_SOURCE = 'ocr15_parent_ic_capture'
+DEFAULT_DOC_TYPE = 'parent_ic'
+#: doc_type -> (meter source, plural label for output). ``parent_ic`` is the original behaviour, unchanged.
+DOC_TYPES = {
+    'parent_ic': (USAGE_SOURCE, 'parent ICs'),
+    'epf': ('epf_capture', 'EPF statements'),
+}
 #: Cloud Vision DOCUMENT_TEXT_DETECTION: US$1.50 per 1,000 units past the monthly free 1,000. The estimate
 #: and the cap ignore the free units, so they can only over-state the cost.
 UNIT_PRICE_USD = Decimal('0.0015')
@@ -66,25 +80,34 @@ OUTCOMES = (STORED, ALREADY_STORED, GONE, FETCH_FAILED, READ_FAILED, SERVICE_FAI
             ERROR)
 
 
+def live_docs(doc_type=DEFAULT_DOC_TYPE):
+    """The live documents of this type with a file to read."""
+    return ApplicantDocument.live(ApplicantDocument.objects.filter(doc_type=doc_type)).exclude(storage_path='')
+
+
 def live_parent_ics():
     """The live parent ICs with a file to read."""
-    return ApplicantDocument.live(ApplicantDocument.objects.filter(doc_type='parent_ic')).exclude(storage_path='')
+    return live_docs('parent_ic')
 
 
-def parent_ic_capture_ids():
+def capture_ids(doc_type=DEFAULT_DOC_TYPE):
     """The ids this capture would read, by id: no stored text, not waiting in the read queue."""
-    stored = ocr_keep.ids_with_kept_text(live_parent_ics().values('pk'))
-    return list(live_parent_ics().exclude(pk__in=stored).exclude(read_state='pending')
+    stored = ocr_keep.ids_with_kept_text(live_docs(doc_type).values('pk'))
+    return list(live_docs(doc_type).exclude(pk__in=stored).exclude(read_state='pending')
                 .order_by('pk').values_list('pk', flat=True))
 
 
-def capture_parent_ic(doc_id):
-    """Read one parent IC with Cloud Vision and keep its text. ``(outcome, Vision units charged)``; never
-    raises. A unit is charged whenever the file came back (an upper bound: a PDF that will not rasterise
-    makes no call), so the cap can only stop early."""
+def parent_ic_capture_ids():
+    return capture_ids('parent_ic')
+
+
+def capture_parent_ic(doc_id, doc_type=DEFAULT_DOC_TYPE):
+    """Read one document (a parent IC unless ``doc_type`` says otherwise) with Cloud Vision and keep its
+    text. ``(outcome, Vision units charged)``; never raises. A unit is charged whenever the file came back
+    (an upper bound: a PDF that will not rasterise makes no call), so the cap can only stop early."""
     units = 0
     try:
-        doc = live_parent_ics().filter(pk=doc_id).select_related('application').first()
+        doc = live_docs(doc_type).filter(pk=doc_id).select_related('application').first()
         if doc is None:
             return GONE, 0
         if ocr_keep.ids_with_kept_text([doc_id]):
@@ -92,7 +115,7 @@ def capture_parent_ic(doc_id):
         seen = []
         # A PLATFORM meter row: no application and no organisation, so this research never reaches a
         # partner's monthly usage. Nothing encloses this call to inherit an organisation from.
-        with usage.usage_context(source=USAGE_SOURCE):
+        with usage.usage_context(source=DOC_TYPES[doc_type][0]):
             image = vision._fetch_image_bytes(doc.storage_path)
             if not image:
                 return FETCH_FAILED, 0
@@ -145,12 +168,15 @@ def _counts_line(counts) -> str:
 
 
 class Command(BaseCommand):
-    help = ('OCR-15: one-off Cloud Vision capture of the live parent ICs\' text into the private store. '
-            'DRY RUN unless --run (which needs --limit and --max-cost-usd).')
+    help = ('OCR-15: one-off Cloud Vision capture of the live parent ICs (or, with --doc-type epf, EPF '
+            'statements) text into the private store. DRY RUN unless --run (which needs --limit and '
+            '--max-cost-usd).')
 
     def add_arguments(self, parser):
         parser.add_argument('--run', action='store_true',
                             help='Read with Cloud Vision and keep the text. Without it: counts only.')
+        parser.add_argument('--doc-type', choices=sorted(DOC_TYPES), default=DEFAULT_DOC_TYPE,
+                            help='Which live documents to capture (default parent_ic).')
         parser.add_argument('--limit', type=int, default=None,
                             help=f'At most this many documents (1 to {MAX_LIMIT}). Required with --run.')
         parser.add_argument('--max-cost-usd', default=None,
@@ -159,24 +185,36 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         limit, cap = self._checked(opts)
-        ids = parent_ic_capture_ids()
-        live = live_parent_ics()
+        doc_type = opts['doc_type']
+        label = DOC_TYPES[doc_type][1]
+        ids = capture_ids(doc_type)
+        live = live_docs(doc_type)
         out = self.stdout.write
-        out(f'capture_parent_ic_text: {"RUN" if opts["run"] else "DRY RUN (no download, no Vision call, no write)"}')
-        out(f'  live parent ICs: {live.count()}')
+        out(f'capture_parent_ic_text{self._tag(doc_type)}: '
+            f'{"RUN" if opts["run"] else "DRY RUN (no download, no Vision call, no write)"}')
+        out(f'  live {label}: {live.count()}')
         out(f'  already stored: {len(ocr_keep.ids_with_kept_text(live.values("pk")))}')
         out(f'  waiting in the read queue (skipped): {live.filter(read_state="pending").count()}')
         out(f'  without stored text: {len(ids)}')
         todo = ids[:limit] if limit else ids
         out(f'  to read{f" (limit {limit})" if limit else ""}: {len(todo)}')
         out(f'  estimated Vision units: {len(todo)} (1 per document, page 1 only)')
-        out(f'  estimated cost: up to US${_cost(len(todo))} at US$1.50 per 1,000 units '
+        out(f'  estimated cost{self._for(doc_type)}: up to US${_cost(len(todo))} at US$1.50 per 1,000 units '
             f'(US$0 while inside the monthly free 1,000)')
         has_key = bool(getattr(settings, 'GOOGLE_CLOUD_VISION_API_KEY', ''))
         out(f'  vision key: {"set" if has_key else "not set (Vision uses the job service account)"}')
         if not opts['run']:
             return
-        self._run(todo, cap)
+        self._run(todo, cap, doc_type)
+
+    @staticmethod
+    def _tag(doc_type):
+        """'' for the original parent IC capture (its output is unchanged); ' (epf)' etc. otherwise."""
+        return '' if doc_type == DEFAULT_DOC_TYPE else f' ({doc_type})'
+
+    @staticmethod
+    def _for(doc_type):
+        return '' if doc_type == DEFAULT_DOC_TYPE else f' for {DOC_TYPES[doc_type][1]}'
 
     def _checked(self, opts):
         limit, raw_cap = opts['limit'], opts['max_cost_usd']
@@ -194,7 +232,7 @@ class Command(BaseCommand):
             raise CommandError(f'--max-cost-usd must be above 0 and at most {MAX_COST_USD}.')
         return limit, cap
 
-    def _run(self, todo, cap):
+    def _run(self, todo, cap, doc_type=DEFAULT_DOC_TYPE):
         counts = dict.fromkeys(OUTCOMES, 0)
         failed_ids = {code: [] for code in OUTCOMES if code not in (STORED, ALREADY_STORED)}
         units, stopped = 0, ''
@@ -203,30 +241,32 @@ class Command(BaseCommand):
             if _cost(units + 1) > cap:
                 stopped = f'cost cap US${cap} (next read would pass it)'
                 break
-            code, used = capture_parent_ic(doc_id)
+            code, used = capture_parent_ic(doc_id, doc_type)
             units += used
             counts[code] += 1
             if code in failed_ids:
                 failed_ids[code].append(doc_id)
             stopped = _streak_stop(streak, code, used)
             if done % PROGRESS_EVERY == 0:
-                self._progress(done, len(todo), counts, units)
+                self._progress(done, len(todo), counts, units, doc_type)
             if stopped:
                 break
         out = self.stdout.write
-        out('capture_parent_ic_text: done' + (f' - STOPPED: {stopped}' if stopped else ''))
+        out(f'capture_parent_ic_text{self._tag(doc_type)}: done' + (f' - STOPPED: {stopped}' if stopped else ''))
         for code in OUTCOMES:
             out(f'  {code}: {counts[code]}')
         out(f'  not reached: {len(todo) - sum(counts.values())}')
-        out(f'  Vision units charged (upper bound): {units}; estimated cost up to US${_cost(units)}')
+        out(f'  Vision units charged (upper bound): {units}; '
+            f'estimated cost{self._for(doc_type)} up to US${_cost(units)}')
         for code, doc_ids in failed_ids.items():
             if doc_ids:
                 out(f'  {code} ids: {", ".join(str(i) for i in doc_ids)}')
         logger.info('capture_parent_ic_text: %s', {k: v for k, v in counts.items() if v})
 
-    def _progress(self, done, total, counts, units):
+    def _progress(self, done, total, counts, units, doc_type=DEFAULT_DOC_TYPE):
         """Counts only: a task killed mid-run (timeout, OOM) still leaves how far it got in the log."""
-        line = f'capture_parent_ic_text: progress {done} of {total}: {_counts_line(counts)}; units {units}'
+        line = (f'capture_parent_ic_text{self._tag(doc_type)}: progress {done} of {total}: '
+                f'{_counts_line(counts)}; units {units}')
         self.stdout.write(line)
         self.stdout.flush()
         logger.info(line)
