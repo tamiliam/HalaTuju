@@ -253,6 +253,45 @@ class TestReplayCorpus(SimpleTestCase):
             _assert_no_value(self, out.getvalue())
 
 
+class TestIpgCampusListReport(SimpleTestCase):
+    """TD-841 review r1: the replay and the dry run print the IPG list they ran against (counts and a digest, never a
+    name); an empty list makes the PISMP counts "not measured" instead of counting empty:campus refusals."""
+    NAMES = ('Institut Pendidikan Guru Kampus Zorbex', 'INSTITUT  PENDIDIKAN GURU KAMPUS QORVANE', 'IPG Kampus Talwyn')
+
+    def test_counts_digest_and_off_shape_never_a_name(self):
+        c = rp.campus_list_summary(self.NAMES)
+        self.assertEqual((c['count'], c['off_shape'], c['pismp_campus']), (3, 1, 'measured'))  # IPG ... is off the shape
+        self.assertEqual(c['digest'], rp.campus_list_summary(tuple(reversed(self.NAMES)))['digest'])   # order-free
+        self.assertNotEqual(c['digest'], rp.campus_list_summary(self.NAMES[:2])['digest'])
+        line = rp.campus_list_line(c)
+        for word in ('ZORBEX', 'QORVANE', 'TALWYN'):
+            self.assertNotIn(word, line.upper())
+
+    def test_an_empty_list_is_not_measured(self):
+        c = rp.campus_list_summary(())
+        self.assertEqual((c['count'], c['digest'], c['pismp_campus']), (0, '-', rp.NOT_MEASURED))
+        self.assertIn(rp.CAMPUS_NOT_MEASURED, rp.campus_list_line(c))
+
+    def _row(self, family):
+        return {'family': family, 'kind': 'text_pdf', 'stored_capture': 'deterministic', 'stored_status': 'unscored',
+                'reason': None, 'record': {'authenticity': None, 'replay': {
+                    'outcome': 'fallback', 'text_route': 'text_layer', 'guard': None, 'empty_required': ['campus']}}}
+
+    def test_the_summary_marks_pismp_not_measured_on_an_empty_list(self):
+        rows = [self._row('pismp'), self._row('pismp'), self._row('polytechnic')]
+        s = rp.replay_summary(rows, rp.campus_list_summary(()))
+        self.assertEqual(s['by_family']['pismp'], {rp.NOT_MEASURED: 2})
+        self.assertEqual(s['pismp_not_measured'], 2)
+        self.assertEqual(list(s['stored_deterministic_not_locked']), ['polytechnic text_pdf: empty campus'])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rp.print_summary(s, False)
+        self.assertIn(rp.CAMPUS_NOT_MEASURED, out.getvalue())
+        measured = rp.replay_summary(rows, rp.campus_list_summary(self.NAMES))
+        self.assertEqual(measured['by_family']['pismp'], {'fallback': 2})
+        self.assertEqual(measured['pismp_not_measured'], 0)
+
+
 class TestFailureKinds(SimpleTestCase):
     def _kind(self, field, outcome, read, answer=None, family='other_university', **kw):
         return fm.field_kind(field, outcome, answer or _answer(), read, family, **kw)

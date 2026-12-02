@@ -36,6 +36,14 @@ course column reads "not run". ``--catalogue-db <sqlite file>`` points Django at
 catalogue; nothing is written to it. Pre-U letters (STPM, matriculation) have no catalogue course
 ("n/a").
 
+THE IPG CAMPUS LIST (TD-841): the PISMP lane locks its campus only as one name of the catalogue's IPG
+list (``offer_exact.ipg_campus_names``, live Institution rows IPG-*: they move the lock with no version
+bump). The report prints the list the run read as counts only (``offer_replay.campus_list_summary``):
+its size, a 12-hex digest of the sorted names, and how many names are off the lane's campus shape
+(``offer_parse_pismp._CAMPUS``; such a row can never lock). BEFORE ua:PISMP goes on, a dry run against
+the live catalogue must show a non-empty list with 0 off the shape. With an empty list (no catalogue
+read) every PISMP letter reads empty:campus, so the pismp lane reads "not measured", never a Gate 1 count.
+
 THE ROW COUNTS: a lane's ``docs`` is every held-out document in it that has a hand-checked answer
 and is a real offer; the agreement is over the core-field cells of the documents the rules ANSWERED
 (a locked read). A blank, or a document the rules leave to the AI, is acceptable; a wrong value is
@@ -63,7 +71,7 @@ from apps.scholarship import doc_parse
 from apps.scholarship.eval import offer_read_check as orc
 from apps.scholarship.eval import offer_replay as rp
 from apps.scholarship.ocr_first_gate import GUARDED_FIELDS, lane_gate
-from apps.scholarship.offer_exact import exact_read
+from apps.scholarship.offer_exact import exact_read, ipg_campus_names
 
 DEFAULT_SNAP_DIR = os.path.join(HERE, 'snapshots')
 REAL_OFFER = ('yes', 'conditional')
@@ -410,18 +418,24 @@ def _pct(n, d):
     return f'{100.0 * n / d:.1f}%' if d else '-'
 
 
-def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None):
+def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None, campus=None):
+    """``campus``: `offer_replay.campus_list_summary` of the IPG list (None reads it now); an empty list makes the
+    pismp lane "not measured" (TD-841), never a Gate 1 count of the empty:campus refusals it caused."""
+    campus = campus if campus is not None else rp.campus_list_summary(ipg_campus_names())
     lanes = aggregate_offers(offer_records(eval_dir, split, split_file, matcher))
     offers = []
     for name, lane in sorted(lanes.items(), key=lambda kv: (-kv[1]['docs'], kv[0])):
         if not lane['docs']:                    # only controls / unanswered letters: no lane to judge
             continue
         status, why = gate_lane(lane, heldout=split == 'heldout')
+        if name == 'pismp' and campus['pismp_campus'] != 'measured':
+            status, why = rp.NOT_MEASURED, rp.CAMPUS_NOT_MEASURED
         offers.append({**lane, 'status': status, 'why': why,
                        'wrong': dict(lane['wrong']), 'course': {c: lane['course'][c] for c in COURSE},
                        'fields': {f: {o: lane['fields'][f][o] for o in orc.OUTCOMES} for f in orc.CORE},
                        'ai': {f: {b: lane['ai'][f][b] for b in AGREEMENT} for f in orc.CORE}})
-    return {'split': split, 'offers': offers, 'other': other_summary(snap_dir, truth_files) if snap_dir else []}
+    return {'split': split, 'ipg_campus_list': campus, 'offers': offers,
+            'other': other_summary(snap_dir, truth_files) if snap_dir else []}
 
 
 def _print_offer_lane(lane):
@@ -440,6 +454,7 @@ def _print_offer_lane(lane):
 
 def print_report(s):
     print(f"OCR-first dry run | split: {s['split']} | cached text only: no network, no model, no OCR")
+    print(rp.campus_list_line(s['ipg_campus_list']))
     print('\n== LANE TABLE (Gate 1: >=20 docs, >=98% core agreement, zero wrong name/IC/institution/'
           'course, course match never wrong)')
     print(f"  {'lane':<44}{'status':<30}{'docs':>5}{'locked':>8}{'coverage':>10}{'agree':>8}  why")

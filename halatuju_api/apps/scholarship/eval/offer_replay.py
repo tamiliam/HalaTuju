@@ -48,10 +48,18 @@ polytechnic) that does not lock, one rule-based category (`miss_reason`):
                     OCR'd values or their line order did not pair; or a guard tripped on Vision text
                     (guard `ic_guard`: the IC guard blanked the parser's IC, so it did not lock)
 
+THE IPG CAMPUS LIST (TD-841) — the PISMP lane locks its campus only as one name of the catalogue's IPG
+list (`offer_exact.ipg_campus_names`, live Institution rows IPG-*, which move with no version bump). The
+report prints the list the run read as counts only (`campus_list_summary`: size, a 12-hex digest of the
+sorted names, how many names the lane's campus shape cannot match), never a name. Run without Django
+(``python -I``) the read fails and the list is EMPTY: every PISMP letter then reads empty:campus, so the
+PISMP counts read "not measured" instead of counting those refusals.
+
 Usage:  python -I apps/scholarship/eval/offer_replay.py [--eval-dir DIR] [--write] [--json]
         (without --write it prints the counts and writes nothing)
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -63,6 +71,7 @@ _API_ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))      # halatuj
 if _API_ROOT not in sys.path:                  # run as a script with -I: reach the app package
     sys.path.insert(0, _API_ROOT)
 from apps.scholarship import offer_parse
+from apps.scholarship import offer_parse_pismp as pismp
 from apps.scholarship.offer_exact import exact_read, ipg_campus_names, merge_over, page1_text_layer
 from apps.scholarship.eval import offer_read_check as orc
 from apps.scholarship.genuineness import assess
@@ -73,6 +82,9 @@ REPLAY_SUFFIX = '.replay.json'
 MIN_TEXT = 25
 KNOWN = orc.KNOWN_FORMAT_FAMILIES
 MISS_REASONS = ('no_text', 'photo_ocr_noise', 'layout_variant', 'other')
+NOT_MEASURED = 'not measured'
+CAMPUS_NOT_MEASURED = ('not measured: the IPG campus list is empty (no catalogue read), so every PISMP letter '
+                       'reads empty:campus (TD-841)')
 _FAMILY_WORD = {'stpm': r'TINGKATAN\s+ENAM', 'matriculation': r'MATRIKULASI',
                 'polytechnic': r'POLITEKNIK'}
 #: The label each required field is anchored on, per family (what `offer_parse` reads it from).
@@ -292,6 +304,26 @@ def replay_corpus(eval_dir, write=False):
     return out
 
 
+def campus_list_summary(names):
+    """TD-841: the closed IPG campus list a run read, as counts only (never a name). ``count``: names;
+    ``digest``: the first 12 hex of sha256 over the sorted one-spaced, upper-cased names (the form
+    `offer_parse_pismp._campus_listed` compares), so two runs on the same list print the same digest;
+    ``off_shape``: names the lane's TEMPAT PENGAJIAN shape (`offer_parse_pismp._CAMPUS`) cannot match: such a
+    row can never lock its campus (before ua:PISMP goes on, the dry run must show 0 on the live list);
+    ``pismp_campus``: 'measured', or NOT_MEASURED when the list is empty."""
+    keys = sorted(pismp._one_space(n or '').upper() for n in names or ())
+    return {'count': len(keys),
+            'digest': hashlib.sha256('\n'.join(keys).encode('utf-8')).hexdigest()[:12] if keys else '-',
+            'off_shape': sum(1 for k in keys if not pismp._CAMPUS.match(k)),
+            'pismp_campus': 'measured' if keys else NOT_MEASURED}
+
+
+def campus_list_line(c):
+    """The one report line for `campus_list_summary` (counts and the digest only)."""
+    return (f"IPG campus list (TD-841): {c['count']} names | digest {c['digest']} | off the campus shape "
+            f"{c['off_shape']} | PISMP campus: " + (c['pismp_campus'] if c['count'] else CAMPUS_NOT_MEASURED))
+
+
 def _by(rows, dim):
     table = {}
     for r in rows:
@@ -299,16 +331,26 @@ def _by(rows, dim):
     return {g: dict(sorted(c.items())) for g, c in sorted(table.items())}
 
 
-def replay_summary(rows):
-    """Counts only — never a value."""
+def replay_summary(rows, campus=None):
+    """Counts only — never a value. ``campus``: `campus_list_summary` of the IPG list (None reads it now). With an
+    empty list the PISMP row of ``by_family`` reads {NOT_MEASURED: letters} and the PISMP letters are left out of
+    ``stored_deterministic_not_locked`` (``pismp_not_measured`` counts them): each would be an empty:campus refusal
+    the run caused, not the parser (TD-841)."""
+    campus = campus if campus is not None else campus_list_summary(ipg_campus_names())
+    measured = campus['pismp_campus'] == 'measured'
+    pismp_rows = [r for r in rows if r['family'] == 'pismp']
+    by_family = _by(rows, 'family')
+    if not measured and pismp_rows:
+        by_family['pismp'] = {NOT_MEASURED: len(pismp_rows)}
     kfa = [r for r in rows if r['family'] in KNOWN and r['stored_capture'] == 'ai']
     kfa_locked = [r for r in kfa if r['record']['replay']['outcome'] == 'locked']
     status = Counter((r['stored_status'], (r['record']['authenticity'] or {}).get('status') or 'no_signal')
                      for r in rows)
     return {
         'letters': len(rows),
+        'ipg_campus_list': campus, 'pismp_not_measured': 0 if measured else len(pismp_rows),
         'outcome': dict(sorted(Counter(r['record']['replay']['outcome'] for r in rows).items())),
-        'by_family': _by(rows, 'family'), 'by_input_kind': _by(rows, 'kind'),
+        'by_family': by_family, 'by_input_kind': _by(rows, 'kind'),
         'text_route': dict(sorted(Counter(r['record']['replay']['text_route'] for r in rows).items())),
         'stored_capture_vs_today': dict(sorted(Counter(
             f"{r['stored_capture']}->{r['record']['replay']['outcome']}" for r in rows).items())),
@@ -332,18 +374,24 @@ def replay_summary(rows):
                                               if r['record']['replay']['empty_required'] else
                                               r['record']['replay']['outcome'])
             for r in rows if r['stored_capture'] == 'deterministic'
-            and r['record']['replay']['outcome'] != 'locked').items())),
+            and r['record']['replay']['outcome'] != 'locked' and (measured or r['family'] != 'pismp')).items())),
     }
 
 
 def print_summary(s, wrote):
     print(f"Offer letters - today's free readers replayed on the cached text | letters: {s['letters']}"
           f" | caches {'written' if wrote else 'NOT written (add --write)'}")
+    print(campus_list_line(s['ipg_campus_list']))
     print('outcome: ' + '  '.join(f'{k} {v}' for k, v in s['outcome'].items()))
+    if s['pismp_not_measured']:
+        print(f"  ({s['pismp_not_measured']} PISMP letter(s) are in these counts as fallback: campus not measured)")
     print('text route: ' + '  '.join(f'{k} {v}' for k, v in s['text_route'].items()))
     for label in ('by_family', 'by_input_kind'):
         print(f'\n{label}  (locked / fallback / no_text)')
         for g, c in s[label].items():
+            if NOT_MEASURED in c:
+                print(f'  {g:<18} {c[NOT_MEASURED]} letter(s), {CAMPUS_NOT_MEASURED}')
+                continue
             print(f"  {g:<18} {c.get('locked', 0):>4} {c.get('fallback', 0):>9} {c.get('no_text', 0):>8}")
     print('\nstored capture -> today: ' + '  '.join(f'{k} {v}' for k, v in s['stored_capture_vs_today'].items()))
     k = s['known_format_ai']
@@ -370,7 +418,7 @@ def main(argv=None):
     if not orc.offer_keys(args.eval_dir):
         print(f'No offer letters in {args.eval_dir} - this measurement needs the local corpus.')
         return 2
-    s = replay_summary(replay_corpus(args.eval_dir, write=args.write))
+    s = replay_summary(replay_corpus(args.eval_dir, write=args.write))   # reads the IPG list once for the report
     if args.json:
         print(json.dumps(s, indent=1, sort_keys=True))
     else:
