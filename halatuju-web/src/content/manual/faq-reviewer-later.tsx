@@ -105,8 +105,8 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         it now, chooses not to give it, or <strong>Other</strong> with a note. The request closes and is never asked
         again by itself; <strong>Outstanding</strong> and the fact card show <strong>Student declined</strong> with the
         reason and note. A decline changes nothing else: the document is still missing, so the gap stays on the
-        verdict, and the case is no longer held for that request. Weigh the reason at interview. To ask again,
-        use <strong>Ask again</strong> on the request.</>,
+        verdict, and the case is no longer held for that request. Weigh the reason at interview. To ask for it
+        again, raise a new document request.</>,
     },
     {
       q: <>What does the small <strong>Useful</strong> tag in Outstanding mean?</>,

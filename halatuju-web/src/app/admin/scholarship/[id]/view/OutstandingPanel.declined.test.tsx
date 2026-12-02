@@ -44,10 +44,11 @@ describe('a declined optional ask on the reviewer panel', () => {
   })
 
   it('reads the general list for a payslip ask (income S1b)', () => {
-    panel({ ...ITEM({ declined_reason: 'choose_not_to_give', declined_list: 'general', declined_note: 'Paid in cash.' }),
+    // A note rides only with "other" (the app asks for words there alone).
+    panel({ ...ITEM({ declined_reason: 'choose_not_to_give', declined_list: 'general' }),
       code: 'father_income_proof_missing', doc_type: 'payslip' } as AdminResolutionItem)
     expect(screen.getByText('Student declined')).toBeTruthy()
-    expect(screen.getByText(/I choose not to give it: Paid in cash\./)).toBeTruthy()
+    expect(screen.getByText(/^I choose not to give it$/)).toBeTruthy()
   })
 
   it('shows nothing extra when nothing was declined', () => {

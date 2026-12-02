@@ -250,8 +250,9 @@ def _owning(application, codes) -> bool:
     from django.db.models import Q
 
     from .models import ResolutionItem
+    from .optional_asks import declined_q
     return ResolutionItem.objects.filter(application=application, source='check2', code__in=codes).filter(
-        Q(status='open') | Q(params__has_key='declined_reason')).exists()
+        Q(status='open') | declined_q()).exists()
 
 
 def ask_owns_higher_tickets(application) -> bool:

@@ -254,11 +254,13 @@ def after_document_deleted(application, doc_type):
                 if c in STUDENT_DOC_REQUEST_CODES and CODE_TO_TICKET[c].get('doc_type') == doc_type]
         # Only a ticket the SYSTEM or the STUDENT closed: an officer's hand resolution is a
         # decision ("awaiting UPU"), and its typed reason is the audit trail — kept (review fix).
-        # Income S1b: a ticket the student DECLINED ("I don't have this") is never re-asked.
+        # Income S1b: a ticket the student DECLINED ("I don't have this") is never re-asked, even once a
+        # later upload superseded the decline (review L3).
+        from .optional_asks import declined_q
         reopened = application.resolution_items.filter(
             source='system', status='resolved', resolved_by__in=('system', 'student'),
             code__in=back,
-        ).exclude(params__has_key='declined_reason').update(
+        ).exclude(declined_q()).update(
             status='open', resolved_by='', resolved_at=None, resolution_doc=None)
         if reopened:
             from .services import bump_query_notify_on_new_item
@@ -422,6 +424,9 @@ def resolve_doc_items_for_upload(application, doc):
                 held_any = True
                 continue
             resolve_item(item, doc=doc, by='student')
+        if verdict == 'ok':          # S1b review L3: an upload that answers a declined ask supersedes it
+            from .optional_asks import supersede_on_upload
+            supersede_on_upload(application, doc, rc, upload_member)
         if str_still_insufficient:
             # A valid-but-still-not-current STR: non-'ok' so the FE surfaces the Action-Centre coach's
             # detail advice, while the task stays open. NOT 'mismatch'/'unreadable' — the scan was fine.

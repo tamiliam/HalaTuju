@@ -64,8 +64,8 @@ the student can tap **I don't have this**; the ask closes and the reason shows i
 Since income Sprint 1b every other document request has the same button (a payslip, a letter, anything the
 system, Check 2 or you asked for), with a general reason list: does not have it, cannot get it now, chooses
 not to give it, or Other with a note. **Outstanding** and the fact card show **Student declined** with the reason
-and note. A decline closes the request and changes nothing else: the gap stays on the verdict. Use **Ask again**
-to re-open it.
+and note. A decline closes the request and changes nothing else: the gap stays on the verdict. To ask for it
+again, raise a new document request.
 Since income Sprint 2 every ask is **Important** or **Useful**. Important asks (a payslip, a MyKad, a results slip,
 anything you request by hand) are worded firmly and come first; the Check 2 ones end with "This helps your case a lot" (the Check 1 re-asks of a required document do not, because that document is required, not a bonus). Useful asks (an EPF
 statement, a newer payslip, a school-leaving certificate, a water or electricity bill) are worded lightly, "Optional:

@@ -14,8 +14,11 @@ the officer's verdict exactly as before; the decline only stops the asking. The 
 ``params`` (``declined_reason`` / ``declined_note`` / ``declined_list``), NOT in ``resolution_text``,
 so it never reaches the AI prompts that quote a student's typed answers. No sync re-opens a declined
 item (``check2_queries.sync_check2_queries`` and ``resolution.after_document_deleted`` ask
-``is_declined``; ``resolution.sync_resolution_items`` never re-opens a resolved item at all). Only an
-officer's "Ask again" re-opens one, on purpose.
+``is_declined``; ``resolution.sync_resolution_items`` never re-opens a resolved item at all). Only the
+admin API's reopen action re-opens one, on purpose (the web app has no button for it; the Guide tells
+a reviewer to raise a new document request). A later upload that answers the ask supersedes the
+decline (``supersede_on_upload``): the document is attached and the reason dropped, the item stays
+closed.
 """
 from django.utils import timezone
 
@@ -68,6 +71,19 @@ POST_AWARD_CODES = frozenset({BANK_DETAILS_CODE, VIRCLE_CODE})
 
 MAX_NOTE = 500
 
+#: The ``params`` keys a decline writes (and the admin reopen or a later answering upload drops).
+DECLINE_KEYS = ('declined_reason', 'declined_note', 'declined_list')
+#: Stamped when a later upload supersedes a decline (review L3). The reviewer no longer reads "Student
+#: declined" (every display keys on ``declined_reason``), but no sync re-asks the item: it still counts
+#: as declined for ``is_declined`` / ``declined_q``. The admin reopen clears it with the reason.
+SUPERSEDED = 'declined_superseded_at'
+
+
+def declined_q():
+    """The ORM filter for an item the student declined, superseded or not (never re-asked by a sync)."""
+    from django.db.models import Q
+    return Q(params__has_key='declined_reason') | Q(params__has_key=SUPERSEDED)
+
 
 def is_optional(item):
     """True when this item is a Check 2 document ask marked optional in ``DOC_SPECS`` (H7's four)."""
@@ -92,8 +108,10 @@ def is_declinable(item):
 
 
 def is_declined(item):
-    """True when the student closed this ask with "I don't have this" (no sync asks it again)."""
-    return bool((item.params or {}).get('declined_reason'))
+    """True when the student closed this ask with "I don't have this" (no sync asks it again), even
+    after a later upload superseded the decline."""
+    params = item.params or {}
+    return bool(params.get('declined_reason') or params.get(SUPERSEDED))
 
 
 def list_for(item):
@@ -108,9 +126,12 @@ def reasons_for(item):
 
 def decline(item, reason, note=''):
     """Close a document ask with the student's reason. Returns ``None`` on success, else the error
-    code: ``reason_not_allowed`` (not a declinable ask), ``invalid_reason``, or ``note_required``
-    ("Other" needs words). The caller has already checked the item is open and the student's own."""
+    code: ``reason_not_allowed`` (not a declinable ask, or one held for the officer), ``invalid_reason``,
+    or ``note_required`` ("Other" needs words). The caller has already checked the item is open and the
+    student's own."""
     if not is_declinable(item):
+        return 'reason_not_allowed'
+    if (item.params or {}).get('needs_officer_eye'):   # review L2: "our team is checking" - not hers to close
         return 'reason_not_allowed'
     key = list_for(item)
     reason = str(reason or '').strip()
@@ -119,8 +140,7 @@ def decline(item, reason, note=''):
     note = str(note or '').strip()[:MAX_NOTE]
     if reason == OTHER and not note:
         return 'note_required'
-    params = {k: v for k, v in (item.params or {}).items()
-              if k not in ('declined_reason', 'declined_note', 'declined_list')}
+    params = {k: v for k, v in (item.params or {}).items() if k not in DECLINE_KEYS}
     params['declined_reason'] = reason
     params['declined_list'] = key
     if note:
@@ -131,3 +151,29 @@ def decline(item, reason, note=''):
     item.resolved_at = timezone.now()
     item.save(update_fields=['params', 'status', 'resolved_by', 'resolved_at'])
     return None
+
+
+def supersede_on_upload(application, doc, request_code='', member=''):
+    """Review L3: the student declined an ask, then uploaded a document that answers it (the same match
+    ``resolution.resolve_doc_items_for_upload`` uses for an open ask: the request code, else the document
+    type; the household member; SPM vs a higher result). The decline is superseded: the upload is attached
+    as ``resolution_doc`` and the reason, note and list are dropped (``SUPERSEDED`` stamped), so the
+    reviewer no longer reads "Student declined" and no sync re-asks it (not even when the upload is later
+    deleted). The item stays closed: no status, verdict or stage moves. Returns the count."""
+    from .results_requests import answers
+    qs = application.resolution_items.filter(status='resolved', kind='doc', params__has_key='declined_reason')
+    qs = qs.filter(code=request_code) if request_code else qs.filter(doc_type=doc.doc_type)
+    done = 0
+    for item in qs:
+        item_member = ((item.params or {}).get('household_member') or '').strip()
+        if item_member and member and item_member != member:
+            continue
+        if not answers(doc, item):
+            continue
+        params = {k: v for k, v in (item.params or {}).items() if k not in DECLINE_KEYS}
+        params[SUPERSEDED] = timezone.now().isoformat()
+        item.params = params
+        item.resolution_doc = doc
+        item.save(update_fields=['params', 'resolution_doc'])
+        done += 1
+    return done

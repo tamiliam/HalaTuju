@@ -16,7 +16,7 @@ from apps.scholarship.models import ResolutionItem
 from apps.scholarship.resolution import BANK_DETAILS_CODE, VIRCLE_CODE, sync_resolution_items
 from apps.scholarship.serializers import ResolutionItemSerializer
 
-from .factories import TEST_JWT_SECRET, authed_client, make_application, make_student
+from .factories import TEST_JWT_SECRET, authed_client, create_document, make_application, make_student
 
 
 def _check2(app, code, **kw):
@@ -167,9 +167,140 @@ class TestADeclineMovesNothingElse(TestCase):
             self.assertFalse(higher_owed.ask_owns_higher_tickets(self.app))
 
     def test_check1_still_needs_its_documents(self):
-        from apps.scholarship.services import application_completeness
+        # Review L1: the decline really lands, and the Check 1 gates that block Submit and consent
+        # (`confirm_profile` -> `application_completeness`, `consent_blockers`) read exactly as before.
+        from apps.scholarship.services import (
+            IncompleteProfileError, application_completeness, confirm_profile, consent_blockers)
         app = make_application('shortlisted', student=make_student())
+        blockers = consent_blockers(app)
+        self.assertIn('offer_letter_missing', blockers)
         self.assertFalse(application_completeness(app)['documents_done'])
-        ic = _ask(app, 'system', 'ic_missing', doc_type='ic', fact='identity')
-        optional_asks.decline(ic, 'not_have')
+        offer = _ask(app, 'system', 'offer_letter_missing', doc_type='offer_letter', fact='pathway')
+        self.assertIsNone(optional_asks.decline(offer, 'not_have'))
+        offer.refresh_from_db()
+        self.assertEqual((offer.status, offer.params['declined_reason']), ('resolved', 'not_have'))
+        self.assertEqual(consent_blockers(app), blockers)
         self.assertFalse(application_completeness(app)['documents_done'])
+        with self.assertRaises(IncompleteProfileError):
+            confirm_profile(app)
+        app.refresh_from_db()
+        self.assertEqual(app.status, 'shortlisted')
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,
+                   CHECK2_STUDENT_QUERIES_ENABLED=True)
+class TestReviewRoundOneGuards(TestCase):
+    """Income S1b review round 1: L2 (a held ask refuses) and L3 (a later upload supersedes)."""
+
+    def setUp(self):
+        student = make_student()
+        self.app = make_application('profile_complete', student=student)
+        self.client = authed_client(student.supabase_user_id)
+
+    def test_an_ask_held_for_the_officer_refuses_a_decline(self):
+        item = _ask(self.app, 'officer', 'officer_1', doc_type='payslip', fact='income')
+        item.params = {'needs_officer_eye': True}
+        item.save(update_fields=['params'])
+        self.assertEqual(optional_asks.decline(item, 'not_have'), 'reason_not_allowed')
+        resp = self.client.post(f'/api/v1/scholarship/resolution-items/{item.id}/resolve/',
+                                {'reason': 'not_have'}, format='json')
+        self.assertEqual((resp.status_code, resp.json()['error']), (400, 'reason_not_allowed'))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.params), ('open', {'needs_officer_eye': True}))
+
+    def _doc(self, doc_type, member=''):
+        return create_document(self.app, doc_type, household_member=member,
+                               storage_path=f'{self.app.id}/{doc_type}/x')
+
+    def _resolve(self, doc):
+        from apps.scholarship.resolution import resolve_doc_items_for_upload
+        with patch('apps.scholarship.resolution.doc_match_verdict', return_value='ok'):
+            self.assertEqual(resolve_doc_items_for_upload(self.app, doc), 'ok')
+
+    def test_a_later_upload_supersedes_the_decline_and_moves_nothing_else(self):
+        from apps.scholarship.verdict_engine import build_verdict
+        item = _check2(self.app, 'father_income_proof_missing')
+        self.assertIsNone(optional_asks.decline(item, 'other', 'Paid in cash.'))
+        item.refresh_from_db()
+        doc = self._doc(item.doc_type, member=item.params['household_member'])
+        # the verdict reads the document itself; the supersede on top of it must move nothing
+        resolved_at, status, verdict = item.resolved_at, self.app.status, build_verdict(self.app)
+        self._resolve(doc)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at, item.resolution_doc_id),
+                         ('resolved', 'student', resolved_at, doc.id))
+        for key in optional_asks.DECLINE_KEYS:
+            self.assertNotIn(key, item.params)
+        self.assertIn(optional_asks.SUPERSEDED, item.params)
+        self.assertTrue(optional_asks.is_declined(item))          # still never re-asked by a sync
+        self.assertNotIn('declined_reason', ResolutionItemSerializer(item).data['params'])
+        self.app.refresh_from_db()
+        self.assertEqual((self.app.status, build_verdict(self.app)), (status, verdict))
+        with patch('apps.scholarship.check2_queries._gap_sets',
+                   return_value=(set(), {'father_income_proof_missing'})), \
+             patch('apps.scholarship.check2_queries.higher_owed.may_raise', return_value=True):
+            sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'resolved')
+
+    def test_another_members_upload_leaves_the_decline(self):
+        item = _check2(self.app, 'father_income_proof_missing')
+        self.assertIsNone(optional_asks.decline(item, 'not_have'))
+        self._resolve(self._doc(item.doc_type, member='mother'))
+        item.refresh_from_db()
+        self.assertEqual((item.params['declined_reason'], item.resolution_doc_id), ('not_have', None))
+
+    def test_a_superseded_decline_is_never_re_asked_by_a_deletion(self):
+        from apps.scholarship.resolution import after_document_deleted
+        item = _ask(self.app, 'system', 'offer_letter_missing', doc_type='offer_letter', fact='pathway')
+        self.assertIsNone(optional_asks.decline(item, 'not_have'))
+        doc = self._doc('offer_letter')
+        self._resolve(doc)
+        item.refresh_from_db()
+        self.assertEqual((item.resolution_doc_id, item.params.get('declined_reason')), (doc.id, None))
+        self.assertTrue(self.app.resolution_items.filter(optional_asks.declined_q(), pk=item.pk).exists())
+        doc.delete()
+        after_document_deleted(self.app, 'offer_letter')
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'resolved')
+
+
+#: Review M3: the "0 verdict change" test above cannot fail while the verdict never reads the asks.
+#: This guard fails the day the verdict engine or the anomaly engine starts to: a decline is meant to
+#: change nothing on the verdict, so neither may import or query ResolutionItem.
+_ASK_NAMES = {'ResolutionItem', 'resolution_items', 'resolutionitem_set'}
+_ASK_MODULES = {'resolution', 'optional_asks', 'check2_queries', 'resolution_postaward'}
+
+
+def _reads_the_asks(source):
+    """Every place `source` names a ResolutionItem / its related manager, or imports an ask module."""
+    import ast
+    hits = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name) and node.id in _ASK_NAMES:
+            hits.append(node.id)
+        elif isinstance(node, ast.Attribute) and node.attr in _ASK_NAMES:
+            hits.append(node.attr)
+        elif isinstance(node, ast.alias) and node.name.split('.')[-1] in _ASK_NAMES | _ASK_MODULES:
+            hits.append(node.name)
+        elif isinstance(node, ast.ImportFrom) and (node.module or '').split('.')[-1] in _ASK_MODULES:
+            hits.append(node.module)
+        elif isinstance(node, ast.Constant) and node.value in _ASK_NAMES:
+            hits.append(node.value)
+    return hits
+
+
+class TestTheVerdictNeverReadsTheAsks(TestCase):
+    def test_the_guard_catches_a_read(self):
+        for src in ('from .models import ResolutionItem', 'app.resolution_items.all()',
+                    'from . import optional_asks', "apps.get_model('scholarship', 'ResolutionItem')",
+                    'from .resolution import CODE_TO_TICKET'):
+            self.assertTrue(_reads_the_asks(src), src)
+
+    def test_no_verdict_or_anomaly_module_reads_the_asks(self):
+        from pathlib import Path
+        pkg = Path(optional_asks.__file__).parent
+        files = [pkg / 'verdict_engine.py', pkg / 'anomaly_engine.py', *sorted(pkg.glob('verdict_*.py'))]
+        self.assertGreater(len(files), 5)
+        for path in files:
+            self.assertEqual(_reads_the_asks(path.read_text(encoding='utf-8')), [], path.name)
