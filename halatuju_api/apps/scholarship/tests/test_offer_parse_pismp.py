@@ -803,7 +803,7 @@ class PismpInkAndLaneTest(SimpleTestCase):
             self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), (LANE, IC))
             why_ = {}
             self.assertIsNone(offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay,
-                                                     page_texts=[p1], profile_nric='000101-11-1111', why=why_))
+                                                     page_texts=[p1], profile_nric='000101-14-9999', why=why_))
             self.assertEqual(why_.get('lane'), LANE)
 
     def _offer_read(self, why_=None):
