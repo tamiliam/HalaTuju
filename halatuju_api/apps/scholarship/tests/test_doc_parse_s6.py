@@ -139,6 +139,31 @@ class TestTnbPhotoLane(SimpleTestCase):
         for label in ('No. Akaun', 'Tarikh Bil', 'Jumlah'):
             self._refuses(_PHOTO.replace('TAMAN TEST', f'TAMAN TEST\n{label}'))
 
+    # S6 item 4 rule (b): the OCR printed the Jumlah Bil figure BEFORE its label.
+    _TOTAL_FIRST = ('Penggenapan\nRM\n-0.02\nRM\n576.65\nJumlah Bil\nSila Bayar Sebelum',
+                    'Penggenapan\nRM\n-0.02\nJumlah Bil\nRM\n576.65\nSila Bayar Sebelum')
+
+    def _total_first(self, rounding='-0.02', total='576.65'):
+        before, after = self._TOTAL_FIRST
+        self.assertIn(after, _PHOTO)
+        return _PHOTO.replace(after, before.replace('-0.02', rounding).replace('576.65', total))
+
+    @_ON
+    def test_a_total_printed_before_its_label_locks(self):
+        self.assertEqual(parse_by_labels('electricity_bill', self._total_first()),
+                         parse_by_labels('electricity_bill', _PHOTO))
+
+    def test_a_total_before_its_label_that_does_not_reconcile_refuses(self):
+        self._refuses(self._total_first(total='577.65'))
+
+    def test_two_figures_before_the_label_with_no_rounding_figure_refuse(self):
+        # The first of the two must be rounding-sized; 1.00 + 575.63 is not "rounding, then total".
+        self._refuses(self._total_first(rounding='1.00', total='577.67'))
+
+    def test_a_figure_on_both_sides_of_the_label_refuses(self):
+        # The rule only fires when the Jumlah Bil zone is empty; a second total keeps the refusal.
+        self._refuses(self._total_first().replace('Jumlah Bil\n', 'Jumlah Bil\nRM\n576.65\n'))
+
 
 class TestLaneSwitchValues(SimpleTestCase):
     """Review round 1 (LOW-1): only a real True or the text '1' / 'true' / 'yes' turns a lane on."""

@@ -88,9 +88,14 @@ def _label_at(lines: list, pattern: str, start: int = 0) -> int:
     return next((k for k in range(start, len(lines)) if rx.match(lines[k])), -1)
 
 
+def _zone_figures(lines: list, lo: int, hi: int) -> list:
+    """Every money figure in ``lines[lo:hi]`` (commas stripped), in order."""
+    return [m.group(1).replace(',', '') for m in (_MONEY_RE.match(ln) for ln in lines[lo:hi]) if m]
+
+
 def _zone_figure(lines: list, lo: int, hi: int) -> Optional[str]:
-    """The ONE money figure in ``lines[lo:hi]`` (commas stripped), or None for zero or several."""
-    figs = [m.group(1).replace(',', '') for m in (_MONEY_RE.match(ln) for ln in lines[lo:hi]) if m]
+    """The ONE money figure in ``lines[lo:hi]``, or None for zero or several."""
+    figs = _zone_figures(lines, lo, hi)
     return figs[0] if len(figs) == 1 else None
 
 
@@ -106,6 +111,13 @@ def _summary(lines: list) -> Optional[tuple]:
                 and lines[k].upper() != 'RM'), min(j + 5, len(lines)))
     parts = [_zone_figure(lines, t + 1, c), _zone_figure(lines, c + 1, p),
              _zone_figure(lines, p + 1, j), _zone_figure(lines, j + 1, nxt)]
+    if parts[3] is None and not _zone_figures(lines, j + 1, nxt):
+        # S6 item 4 rule (b): the OCR put the total BEFORE its label, so the Penggenapan zone holds
+        # exactly two figures (rounding, then total) and the Jumlah Bil zone holds none. The first
+        # must be rounding-sized; the reconcile and the itemised check below still decide.
+        pz = _zone_figures(lines, p + 1, j)
+        if len(pz) == 2 and abs(float(pz[0])) <= 0.05:
+            parts[2], parts[3] = pz
     if None in parts:
         return None
     arrears, charge, rounding, total = (float(x) for x in parts)
