@@ -230,7 +230,7 @@ def _behaviour_row(c):
 def semester_rows(doc, c):
     """The semester result: Name, IC No (no genuineness check). A read CGPA is a plain value
     (``_plain_rows``), never coloured. Semester method Phase 2a: a wrong document (``type_rows``, Rule 2)
-    is a red Type and caps Name and IC No red; otherwise a semester-reader read adds its Institution and
+    is a red Type and caps Name and IC No red (and serves no plain CGPA or institution); otherwise a semester-reader read adds its Institution and
     CGPA rows (``_semester_detail_rows``). An old read serves neither, so it shows as before."""
     rows = [_id_row('name', c, 'name_status', 'name'), _id_row('ic', c, 'nric_status', 'nric')]
     types = type_rows(doc)
@@ -276,8 +276,9 @@ def leaving_rows(doc, c):
 def _plain_rows(doc, c):
     """(field, value) of the values copied from the document: the semester result's CGPA, when not blank,
     and (semester method Phase 2a, officer only) the institution read, when served and not blank.
-    None (a deferred read, review r4): no values."""
-    if c is None or _get(doc, 'doc_type') != 'semester_result':
+    None (a deferred read, review r4): no values. A wrong document (a red Type row, ``type_rows``, review
+    r3): no values on either screen, so nothing read off it is shown as if it were a result."""
+    if c is None or _get(doc, 'doc_type') != 'semester_result' or type_rows(doc):
         return []
     values = (('cgpa', _trim(_get(c, 'cgpa'))), ('institution', _trim(_get(c, 'institution'))))
     return [(field, v) for field, v in values if v]

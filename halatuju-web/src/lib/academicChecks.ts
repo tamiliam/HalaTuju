@@ -146,9 +146,10 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
     const wrong = (v: string) => (capped || c.kind_status === 'not_semester_result' ? '' : v)
     pair('name', wrong(shownName(c.name)), appName, 'name')
     pair('ic_no', wrong(nric(c.nric)), nric(app.nric), 'ic_no')
-    // A plain value: the semester CGPA is shown, never compared (no colour).
+    // A plain value: the semester CGPA is shown, never compared (no colour). Read off a wrong document it is
+    // blanked ("Not shown"), as the name, IC and institution are (review r3): never shown as a result.
     const cgpa = str(c.cgpa)
-    if (cgpa) add([{ labelKey: 'fact.cgpa', value: cgpa }])
+    if (cgpa) add([{ labelKey: 'fact.cgpa', value: wrong(cgpa) }])
     // Officer only: the institution the reader found (a plain value; its colour follows the Institution chip).
     // Read off a wrong document it is blanked ("Not shown"), as the name and IC are.
     const inst = str(c.institution)

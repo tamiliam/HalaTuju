@@ -250,6 +250,29 @@ class ChipTests(SimpleTestCase):
                                               ('icNo', 'red', 'not_semester_result', 'none')])
         self.assertEqual(A.type_rows(doc), [('type', 'not', 'not_semester_result', False)])
 
+    def test_rule_2_shows_no_cgpa_or_institution_read_off_the_wrong_document(self):   # review r3
+        fields = stored(semester_doc_kind='exam_slip', cgpa='', semester_cgpa_state='not_printed')
+        fields['cgpa'] = '9.87'   # stored with no CGPA's shape (a read stored before today's guard): still Rule 2
+        doc = payload(new_vf(fields, verdict='wrong_doc'))
+        c = doc['semester_check']
+        self.assertEqual((c['kind_status'], c['cgpa'], c['institution']),
+                         ('not_semester_result', '9.87', 'TEST UNIVERSITY'))
+        self.assertEqual(A._plain_rows(doc, c), [])
+        for chips in (O.chips_for(doc), S.chips_for(doc)):   # the drawer and the student card alike
+            self.assertEqual([x for x in chips if x['kind'] == 'plain'], [])
+            self.assertNotIn('9.87', json.dumps(chips))
+            self.assertNotIn('TEST UNIVERSITY', json.dumps(chips))
+        # The red Type row and its one ask are unchanged.
+        wrong = 'not_semester_result'
+        self.assertEqual(facts(O.chips_for(doc)), [('type', 'red', wrong), ('name', 'red', wrong), ('ic_no', 'red', wrong)])
+        self.assertEqual(student_facts(doc), [('type', 'red', wrong, 'reupload'), ('name', 'red', wrong, 'none'),
+                                              ('icNo', 'red', wrong, 'none')])
+        # Control: the right document keeps both plain values for the officer, and the CGPA for the student.
+        right = payload(new_vf(stored()))
+        self.assertEqual({x['key']: x['value'] for x in O.chips_for(right) if x['kind'] == 'plain'},
+                         {'cgpa': '3.50', 'institution': 'TEST UNIVERSITY'})
+        self.assertEqual([x['value'] for x in S.chips_for(right) if x['kind'] == 'plain'], ['3.50'])
+
     def test_a_right_kind_with_a_name_problem_keeps_its_ask(self):   # control for the one-ask rule above
         for kind in ('semester_result', 'registration_slip'):   # the second: a wrong kind WITH a CGPA (no Rule 2)
             with self.subTest(kind):

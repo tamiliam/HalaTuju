@@ -167,6 +167,21 @@ describe('the Checks panel for an academic document', () => {
     expect(text(right, 'fact.institution')).toBe('ZZ TEST COLLEGE')
   })
 
+  test('semester method (review r3): a wrong document blanks the CGPA read; the red Type row stays; a right kind shows it', async () => {
+    const read = { cgpa: '9.87', institution: '' }
+    const redType = [chip('type', 'red', 'not_semester_result'), chip('name', 'red', 'not_semester_result')]
+    for (const [chips, extra] of [[redType, { kind_status: '' }],
+      [SEMESTER.slice(0, 2), { kind_status: 'not_semester_result' }]] as const) {
+      const c = await panel(semester([...chips], { ...read, ...extra }))
+      expect(c.textContent).not.toContain('9.87')
+      expect(text(c, 'fact.cgpa')).toBe('Not shown')
+    }
+    const red = await panel(semester(redType, { ...read, kind_status: 'not_semester_result' }))
+    expect(red.querySelectorAll('[data-check="red"]').length).toBe(redType.length)   // Type and Name stay red
+    const right = await panel(semester(SEMESTER.slice(0, 2), { ...read, kind_status: 'match' }))
+    expect(text(right, 'fact.cgpa')).toBe('9.87')
+  })
+
   test('school-leaving: School, Name, IC No and Behaviour in the Behaviour chip colour', async () => {
     const c = await panel(leaving([...LEAVING.slice(0, 3), chip('behaviour', 'amber', 'concern')], { kelakuan: 'Sederhana' }))
     expect(text(c, 'checks.academic.onDoc.school')).toBe('SMK SAMPLE DOC SCHOOL')

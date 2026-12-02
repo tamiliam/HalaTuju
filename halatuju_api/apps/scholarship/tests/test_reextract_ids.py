@@ -167,8 +167,22 @@ class ReextractIdsTests(TestCase):
     def test_ids_cut_by_a_smaller_limit_are_counted_loudly(self, mock_re):
         out = self._run('--ids', self._ids(*self.docs), '--limit', '2')
         self.assertEqual(mock_re.call_count, 2)
-        self.assertIn('--limit 2 left out 1 of the 3 listed ids', out)
-        self.assertIn('1 listed ids left out by --limit.', out)
+        self.assertIn('--limit 2 left out 1 of the 3 fresh ids (3 listed; not read this run)', out)
+        self.assertIn('1 fresh ids left out by --limit.', out)
+
+    @patch(RE, side_effect=_stamped)
+    def test_the_limit_line_counts_the_fresh_ids_not_every_listed_id(self, mock_re):   # review r3
+        old = create_document(application=self.app, doc_type='results_slip', storage_path='old')
+        ApplicantDocument.objects.filter(pk=old.pk).update(superseded_at=timezone.now())
+        out = self._run('--ids', f'{self._ids(old, *self.docs)},999999', '--limit', '2')
+        self.assertEqual(mock_re.call_count, 2)
+        self.assertIn('fresh=3', out)
+        self.assertIn(f'id {old.pk} left out: superseded', out)
+        self.assertIn('id 999999 left out: not_found_or_out_of_scope', out)
+        line = next(x for x in out.splitlines() if x.startswith('reextract: --limit'))
+        self.assertEqual(line, 'reextract: --limit 2 left out 1 of the 3 fresh ids (5 listed; not read this run)')
+        self.assertIn('1 fresh ids left out by --limit.', out)
+        self.assertNotIn('listed ids left out', out)
 
     @patch(RE, side_effect=_stamped)
     def test_no_cut_line_when_the_limit_covers_every_id(self, mock_re):

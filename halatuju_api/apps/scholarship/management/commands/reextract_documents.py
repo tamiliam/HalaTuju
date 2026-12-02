@@ -268,9 +268,11 @@ class Command(BaseCommand):
         cut = 0
         if limit is not None:
             cut = len(batch) - limit if ids is not None and len(batch) > limit else 0
-            if cut:      # a list of ids cut by a smaller --limit is never silent: say how many were left out
-                self.stdout.write(f'reextract: --limit {limit} left out {cut} of the {len(batch)} listed ids '
-                                  f'(not read this run)')
+            # A list of ids cut by a smaller --limit is never silent. The cut counts the FRESH listed ids (the
+            # ``fresh=`` count: listed, found and not left out above), never every listed id. Counts only.
+            if cut:
+                self.stdout.write(f'reextract: --limit {limit} left out {cut} of the {len(batch)} fresh ids '
+                                  f'({len(ids)} listed; not read this run)')
             batch = batch[:limit]
         if dry_run:
             for doc in batch:
@@ -311,4 +313,4 @@ class Command(BaseCommand):
         self.stdout.write(
             f'reextract: processed {done} ({errors} errors this run), {remaining} remaining, '
             f'{error_total} marked error total — re-attempt those with --retry-errors.'
-            + (f' {cut} listed ids left out by --limit.' if cut else ''))
+            + (f' {cut} fresh ids left out by --limit.' if cut else ''))
