@@ -46,13 +46,6 @@ MAX_OBJECTS = 20_000
 _PLAIN_OCG_PARAMS = sorted(k[1:] for k in PLAIN_OCG_KEYS)
 
 
-def hidden_pages(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool, reader=None) -> set:
-    """`judge`'s hidden pages, for a caller that cannot read pdfium's copy of a rebuilt file: then every judged page
-    is hidden (h, fail-safe). The S-visible read (`pdf_pages._layer_read`) calls `judge`."""
-    hidden, copy = judge(data, page_count, judged, oc_may_be_off, reader)
-    return hidden if copy is None else hidden | set(judged)
-
-
 def judge(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool, reader=None, copy_of=None) -> tuple:
     """(hidden, copy). ``hidden``: the page indices in ``judged`` ({page index: pypdf's text of it}) that pdfium
     says do not paint all their text (a-d above; e, fix round 6: a page outside `pdf_pdfium_load`'s whitelist).
@@ -65,9 +58,10 @@ def judge(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool, reade
     ``oc_may_be_off``: the document's optional-content configuration may switch a layer off
     (`pdf_layer_guards._doc_may_switch_off`). pdfium runs in ONE child process for the whole document.
     ``copy``: None, or (h, TD-REBUILD-HIDDEN) when pdfium or the long-tail model says the file was rebuilt, pdfium's
-    own copy of it (b'' when none came back), which the caller reads instead (`pdf_rebuild_text`). ``copy_of``: the
-    upload ``data`` is pdfium's copy of; its letters are then compared per page and its child charged to the
-    upload's budget."""
+    own copy of it (b'' when none came back), which the caller reads instead (`pdf_rebuild_text`); a caller that
+    cannot must hide every judged page then. The one production caller is the S-visible read
+    (`pdf_pages._layer_read`). ``copy_of``: the upload ``data`` is pdfium's copy of; its letters are then compared
+    per page and its child charged to the upload's budget."""
     from . import pdfium_run
     hidden, state = set(), {}
     for i in list(judged) if reader is not None else ():

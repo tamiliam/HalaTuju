@@ -261,9 +261,12 @@ class AnyRebuildTests(SimpleTestCase):
                 pdfium_run.memo_clear()
                 self.assertEqual(judge(pdf, 1, {0: words}, False, None, b'upload'), (want, None))
 
-    def test_a_caller_without_the_copy_hides_every_page(self):
+    def test_the_upload_judge_hands_back_the_copy(self):
+        """On the upload ``judge`` hides nothing itself; it hands back pdfium's copy, which the caller must read."""
         pdfium_run.memo_clear()
-        self.assertEqual(pdf_pdfium_check.hidden_pages(_doc(None, 'array', TAIL), 1, {0: 'GENUINE'}, False), {0})
+        hidden, copy = pdf_pdfium_check.judge(_doc(None, 'array', TAIL), 1, {0: 'GENUINE'}, False)
+        self.assertEqual(hidden, set())
+        self.assertTrue(copy.startswith(b'%PDF'))
 
     def test_no_copy_hides_every_page(self):
         """The save failed or the child failed: no page of the upload is trusted, nothing is refused."""

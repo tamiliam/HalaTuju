@@ -465,7 +465,7 @@ class TheHostileShapes(SimpleTestCase):
         data = _doc(b'/Fm1 Do ' * 23_000 + _show(SPM_TEXT), {6: form}, filtered=True,
                     page_res=b'/Resources << ' + FONT_RES + b' /XObject << /Fm1 6 0 R >> >>')
         pdf_pages._layer_memo_clear()
-        with patch('apps.scholarship.pdf_pdfium_check.hidden_pages', return_value=set()):
+        with patch('apps.scholarship.pdf_pdfium_check.judge', return_value=(set(), None)):
             self.assertIn('SIJIL', pdf_pages.pdf_text_layer(data))         # the walk and pypdf: within budget
         pdf_pages._layer_memo_clear()
         # The time is pypdf's extraction of the 23,000 calls, by design (2-4 s with pypdf 6.21.4 on a busy dev
@@ -498,7 +498,7 @@ class PdfiumJudgesEachObject(SimpleTestCase):
     """pdfium's own page objects judge every page pypdf read, even when the walk is fooled (patched here)."""
 
     def _leaks_without_pdfium(self, pdf):
-        with patch('apps.scholarship.pdf_pdfium_check.hidden_pages', return_value=set()):
+        with patch('apps.scholarship.pdf_pdfium_check.judge', return_value=(set(), None)):
             pdf_pages._layer_memo_clear()
             self.assertIn('DISAHKAN', pdf_pages.pdf_text_layer(pdf))      # the premise: the walk was fooled
         pdf_pages._layer_memo_clear()
@@ -529,18 +529,23 @@ class PdfiumJudgesEachObject(SimpleTestCase):
         with patch.object(pdf_pages, '_page_visibility', return_value=pdf_pages.DRAWN):
             self._leaks_without_pdfium(pdf)
 
-    def test_what_hidden_pages_judges(self):
-        from apps.scholarship.pdf_pdfium_check import hidden_pages
+    def test_what_judge_hides(self):
+        from apps.scholarship.pdf_pdfium_check import judge
         from apps.scholarship.tests.test_ocr_visible import SCANNED
-        self.assertEqual(hidden_pages(SCANNED, 1, {0: 'ABC'}, False), {0})       # letters, no text object
-        self.assertEqual(hidden_pages(SCANNED, 1, {0: ' - '}, False), set())     # no letters: nothing placed
-        self.assertEqual(hidden_pages(SCANNED, 1, {0: ' \n'}, False), set())     # blank: not judged
-        self.assertEqual(hidden_pages(DRAWN, 1, {0: 'SIJIL'}, False), set())
-        self.assertEqual(hidden_pages(DRAWN, 1, {0: 'SIJIL'}, True), set())      # no OC mark: nothing to switch
-        self.assertEqual(hidden_pages(DRAWN, 2, {0: 'SIJIL'}, False), {0})       # another page count
-        self.assertEqual(hidden_pages(b'%PDF-1.4 nonsense', 1, {0: 'SIJIL'}, False), {0})   # pdfium cannot open
+
+        def hidden(*args):     # none of these files is rebuilt: no copy comes back
+            hidden, copy = judge(*args)
+            self.assertIsNone(copy)
+            return hidden
+        self.assertEqual(hidden(SCANNED, 1, {0: 'ABC'}, False), {0})       # letters, no text object
+        self.assertEqual(hidden(SCANNED, 1, {0: ' - '}, False), set())     # no letters: nothing placed
+        self.assertEqual(hidden(SCANNED, 1, {0: ' \n'}, False), set())     # blank: not judged
+        self.assertEqual(hidden(DRAWN, 1, {0: 'SIJIL'}, False), set())
+        self.assertEqual(hidden(DRAWN, 1, {0: 'SIJIL'}, True), set())      # no OC mark: nothing to switch
+        self.assertEqual(hidden(DRAWN, 2, {0: 'SIJIL'}, False), {0})       # another page count
+        self.assertEqual(hidden(b'%PDF-1.4 nonsense', 1, {0: 'SIJIL'}, False), {0})   # pdfium cannot open
         with patch('apps.scholarship.pdf_pdfium_check.MAX_OBJECTS', 0):
-            self.assertEqual(hidden_pages(DRAWN, 1, {0: 'SIJIL'}, False), {0})   # past the object cap
+            self.assertEqual(hidden(DRAWN, 1, {0: 'SIJIL'}, False), {0})   # past the object cap
 
     def test_a_plain_layer_that_is_on_keeps_the_layer_for_pdfium_too(self):
         pdf_pages._layer_memo_clear()

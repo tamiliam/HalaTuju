@@ -12,23 +12,36 @@ from .pdf_layer_guards import page_tree_refusal
 logger = logging.getLogger(__name__)
 
 
-def pdf_rules_page_texts(data: bytes, max_pages: int) -> list:
-    """`pdf_page_texts` for a rules lane (UMS, owner words review round 2): [] — no page texts, so no lock —
-    when the PDF is encrypted or its page tree's counts disagree (`page_tree_refusal`), or it cannot be opened."""
+def _tree_refusal(data: bytes) -> str:
     try:
-        why = page_tree_refusal(pdf_pages._open_pdf(data))
+        return page_tree_refusal(pdf_pages._open_pdf(data))
     except Exception as e:  # unopenable is no page texts, so no lock
-        why = f'unreadable ({type(e).__name__})'
+        return f'unreadable ({type(e).__name__})'
+
+
+def pdf_rules_page_texts(data: bytes, max_pages: int) -> list:
+    """`pdf_page_texts` for every rules lane (owner words review round 2): [] — no page texts, so no lock —
+    when the PDF is encrypted or its page tree's counts disagree (`page_tree_refusal`), or it cannot be opened.
+    TD-REBUILD-HIDDEN (review round 2, L-B): a rebuilt file's texts are read from pdfium's copy
+    (`pdf_rebuild_text.copy_source`), so the copy's page tree must pass too; no copy, or no telling, is [] as well.
+    Asked only when a page has text (then the S-visible read has already asked, so it is the child memo's answer)."""
+    why = _tree_refusal(data)
+    texts = [] if why else pdf_pages.pdf_page_texts(data, max_pages)
+    if not why and any(texts):
+        source = pdf_rebuild_text.copy_source(data)
+        if source is not data:
+            copy_why = _tree_refusal(source) if source else 'no copy'
+            why = f'copy: {copy_why}' if copy_why else ''
     if why:
         logger.warning('PDF page tree refused for a rules lane: %s', why)
         return []
-    return pdf_pages.pdf_page_texts(data, max_pages)
+    return texts
 
 
 def pdf_page1_layout(data: bytes) -> str:
     """Page 1's text in LAYOUT order (pypdf ``extraction_mode='layout'``: a label and its value on one line,
-    columns kept apart) — read by the UMS offer reader only (OCR-first S1, 2026-11-19), whose plain layer
-    glues the name into the address. '' unless page 1 passes the same visibility check as its plain layer
+    columns kept apart) — read by every rules lane (OCR-first S1, 2026-11-19; first the UMS offer reader, whose
+    plain layer glues the name into the address). '' unless page 1 passes the same visibility check as its plain layer
     (`pdf_page_texts`) AND the layout holds exactly the same characters as that checked layer (spacing
     aside), so the layout can never show text the visible-page check did not see. Any failure is ''.
     Layout mode pads each line by x-position, so it runs in the pdfium CHILD (op ``layout``, review round 1)

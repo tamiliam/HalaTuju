@@ -621,8 +621,8 @@ class GenuineShapesAreUnchanged(SimpleTestCase):
     def test_a_small_genuine_file_packed_in_object_streams_is_accepted_with_room(self):
         """Owner decision 23 Nov (cap 3x): 20 pages, ~1,100 objects packed 100 to a stream, used 87 % of the first
         cap. Under the 3x cap: 29 % (measured, the most any of its 4 readers used); pinned under 40 %.
-        offer_parse 2.9.3 (TD-REBUILD-HIDDEN): still 4 readers. Only a file pdfium REBUILDS opens a fifth (pypdf
-        on pdfium's saved copy, `pdf_rebuild_text`): the next test."""
+        offer_parse 2.9.3 (TD-REBUILD-HIDDEN): still 4 readers. Only a file pdfium REBUILDS opens more (pypdf on
+        pdfium's saved copy, `pdf_rebuild_text`): the next test."""
         data = _packed_pdf(20)
         self.assertLess(len(data), 60_000)
         verdict, readers, share = _upload_shares(data)
@@ -632,17 +632,20 @@ class GenuineShapesAreUnchanged(SimpleTestCase):
 
     def test_the_same_file_rebuilt_reads_pdfiums_copy_with_room(self):
         """offer_parse 2.9.3 (TD-REBUILD-HIDDEN): the same file with a 5,000-byte tail after %%EOF (pdfium rebuilds
-        it). Its visible text is read from pdfium's saved copy, so one more pypdf reader (5) opens, on rebuilt files
-        only; the share is per reader and stays 30 % (measured); every page keeps its text."""
+        it). Its visible text is read from pdfium's saved copy, so two more pypdf readers (6) open, on rebuilt files
+        only: the S-visible read of the copy, and (review round 2, L-B) the rules lanes' page-tree check of the copy;
+        the share is per reader and stays 30 % (measured before L-B); every page keeps its text, and the copy's page
+        tree passes."""
         data = _packed_pdf(20) + b' ' * 5000 + b'\n'
         verdict, readers, share = _upload_shares(data)
         self.assertEqual(verdict, (20, None))
-        self.assertEqual(readers, 5)
+        self.assertEqual(readers, 6)
         self.assertLess(share, 0.40)
-        from apps.scholarship import pdf_pages, pdfium_run
+        from apps.scholarship import pdf_pages, pdf_rules_pages, pdfium_run
         pdf_pages._layer_memo_clear()
         pdfium_run.memo_clear()
         self.assertTrue(all(pdf_pages.pdf_page_texts(data, 30)))
+        self.assertTrue(all(pdf_rules_pages.pdf_rules_page_texts(data, 3)))
 
     def test_a_few_short_lengths_read_as_pypdf_reads_them(self):
         """Owner's strict rule (round 3 part 2): a wrong /Length is refused, as pdfium may end the stream elsewhere

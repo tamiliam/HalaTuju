@@ -20,7 +20,8 @@ else the page is hidden (attack A: on the copy pypdf finds no font where pdfium 
 the original read hid stays hidden. The copy's child is charged to the upload's own pdfium budget.
 
 Fail-safe: no copy (the save failed, or past `max_copy`), a copy pdfium itself rebuilds again or of another page
-count, a page pdfium cannot read, or past `MAX_CHARS`: the pages are hidden (the Vision / AI read), never refused.
+count, a page pdfium cannot read, or past `MAX_CHARS`: the pages are hidden (the Vision / AI read). Every rules lane
+reads its page-1 layout, page tree and page-1 ink from the copy too (`copy_source`); no copy there: no lock.
 Files nobody says were rebuilt pay one flag read in the child they already run (no text page, no save).
 
 Rebuild only: on a file pdfium does not rebuild both readers follow the same rows (`pdf_xref_rows`,
@@ -132,8 +133,10 @@ def hidden(answer, judged: dict) -> set:
 
 def copy_source(data: bytes):
     """The bytes an upload's visible text was read from: ``data``, or pdfium's copy when the file was rebuilt; None
-    when that cannot be told (the child failed) or no copy came. For a reader that asks pypdf again (the UMS layout,
-    `pdf_rules_pages.pdf_page1_layout`): normally the child memo's answer, so nothing is spawned."""
+    when that cannot be told (the child failed) or no copy came. For a reader that asks pypdf or pdfium again outside
+    the S-visible read, for every rules lane: the page-1 layout (`pdf_rules_pages.pdf_page1_layout`), the page-tree
+    check (`pdf_rules_pages.pdf_rules_page_texts`) and the page-1 ink (`offer_exact._not_inked`). Normally the child
+    memo's answer, so nothing is spawned."""
     from . import pdfium_run
     got = pdfium_run.ask(data, [save_op(data)])
     copy = copy_of(got[0]) if got else b''
