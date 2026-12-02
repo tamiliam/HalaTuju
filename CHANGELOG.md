@@ -11,6 +11,13 @@ All notable changes to this project will be documented in this file.
 - **Kept:** no IC number, verdict, money value, date or assert logic changed. LICENSE, migrations, git history, live data files and lines only about the copyright holder are untouched; see TD-885 in docs/technical-debt.md.
 - **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
 
+### fix: TD-884 part 2 - the last test names and addresses in test_vision.py are invented ones (tests only, NOT YET RUN, 2026-12-03)
+
+- **What:** the names and addresses TD-884 part 1 left open in `test_vision.py` (name matching, MyKad name reading and utility-bill address tests) may have come from real cases. Each is now an invented one, one new value per old person or address.
+- **Where:** `halatuju_api/apps/scholarship/tests/test_vision.py` lines 80-355.
+- **Kept:** no IC number, verdict, money value, date or assert changed. Split, glued, spaced and romanised name pairs and the bill address pairs keep the same kind and size of difference, so each assert gives the same outcome; see TD-884 in docs/technical-debt.md.
+- **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
+
 ### fix: TD-884 - more test names and addresses that may be real are replaced by invented ones (tests only, NOT YET RUN, 2026-12-02)
 
 - **What:** more person names and street addresses that may belong to real people (live-case mothers, a live-case student, a family from cases #45 and #63, a name on a slip, and two street addresses) sat in two test files. Each is now an invented name or address, one new name per old name across both files.
