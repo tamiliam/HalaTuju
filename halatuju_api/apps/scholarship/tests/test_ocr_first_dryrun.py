@@ -142,6 +142,39 @@ class IpgCampusListTests(SimpleTestCase):
         self.assertNotEqual(self.pismp(s)['status'], rp.NOT_MEASURED)
 
 
+class SetupDjangoDatabaseTests(SimpleTestCase):
+    """Review r3 (owner-approved round 4): ``setup_django`` replaces the default database entry BEFORE
+    ``django.setup()`` (whose ``ready()`` reads the courses tables). Without ``--catalogue-db`` it is an in-memory
+    sqlite database, so a DATABASE_URL in the shell can never point the dry run at a server database."""
+    SERVER = {'ENGINE': 'django.db.backends.postgresql', 'NAME': 'postgres', 'HOST': 'db.invalid.example'}
+
+    def _setup(self, catalogue_db):
+        from django.conf import settings
+        seen = {}
+
+        def fake_setup():               # what ready() would connect to, captured at setup time
+            seen.update(settings.DATABASES['default'])
+        # a copy of the settings: the test runner's own database entry is never touched
+        with mock.patch.object(settings, 'DATABASES', {'default': dict(self.SERVER)}), \
+                mock.patch.dict(os.environ, {'DATABASE_URL': 'postgresql://u:p@db.invalid.example:5432/postgres'}), \
+                mock.patch('django.setup', side_effect=fake_setup) as setup:
+            got = dr.setup_django(catalogue_db)
+        setup.assert_called_once_with()
+        return got, seen
+
+    def test_no_catalogue_db_runs_on_an_in_memory_database_whatever_the_database_url(self):
+        got, seen = self._setup(None)
+        self.assertIsNone(got)
+        self.assertEqual(seen, {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'})
+
+    def test_a_catalogue_db_is_that_sqlite_file_whatever_the_database_url(self):
+        db = os.path.join(tempfile.gettempdir(), 'catalogue_never_opened.sqlite3')
+        with mock.patch('apps.scholarship.offer_course_match.match_offer_course') as matcher:
+            got, seen = self._setup(db)
+        self.assertIs(got, matcher)
+        self.assertEqual(seen, {'ENGINE': 'django.db.backends.sqlite3', 'NAME': os.path.abspath(db)})
+
+
 class GateLaneTests(SimpleTestCase):
     """`gate_lane` on hand-made lane totals: course not measured, and the split."""
 

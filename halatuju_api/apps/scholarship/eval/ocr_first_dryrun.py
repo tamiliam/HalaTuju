@@ -39,12 +39,13 @@ catalogue; nothing is written to it. Pre-U letters (STPM, matriculation) have no
 THE IPG CAMPUS LIST (TD-841): the PISMP lane locks its campus only as one name of the catalogue's IPG
 list (``offer_exact.ipg_campus_names``, live Institution rows IPG-*: they move the lock with no version
 bump). The report prints the list the run read as counts only (``offer_replay.campus_list_summary``):
-its size, a 12-hex digest of the sorted names, and how many names are off the lane's campus shape
-(``offer_parse_pismp._CAMPUS``; such a row can never lock). BEFORE ua:PISMP goes on, a dry run against
-the live catalogue must show a non-empty list with 0 off the shape. The list is read ONCE, and only with
-``--catalogue-db`` (a dry run touches no database without it); every letter and the report use that same
-list. Without it the list is empty: every PISMP letter reads empty:campus, so the pismp lane reads "not
-measured", never a Gate 1 count.
+its size, a 12-hex digest of the sorted names, and how many names CANNOT LOCK (``offer_replay.cannot_lock``:
+off the lane's campus shape ``offer_parse_pismp._CAMPUS``, refused by ``_campus_ok``, a duplicate row, or
+the leading words of a longer listed name). BEFORE ua:PISMP goes on, a dry run against the live catalogue
+must show a non-empty list with 0 that cannot lock. The list is read ONCE, and only with
+``--catalogue-db``; without it Django runs on an in-memory sqlite database (``setup_django``), so a dry run
+touches no real database; every letter and the report use that same list. Without it the list is empty:
+every PISMP letter reads empty:campus, so the pismp lane reads "not measured", never a Gate 1 count.
 
 THE ROW COUNTS: a lane's ``docs`` is every held-out document in it that has a hand-checked answer
 and is a real offer; the agreement is over the core-field cells of the documents the rules ANSWERED
@@ -90,15 +91,23 @@ COURSE = ('unique', 'none', 'refused', 'n/a', 'not_run')
 
 # ── The course match (needs the catalogue) ───────────────────────────────────────────────────
 def setup_django(catalogue_db=None):
-    """Configure Django (the parsers import models), and point it at ``catalogue_db`` (a sqlite
-    file) when one is named. Returns ``match_offer_course``, or None when no catalogue is named
-    (the course column then reads "not run"). Nothing is ever written to the catalogue."""
+    """Configure Django (the parsers import models) and return ``match_offer_course``, or None when
+    no catalogue is named (the course column then reads "not run").
+
+    ``django.setup()`` runs ``apps/courses/apps.py`` ``ready()``, which READS CourseRequirement,
+    CourseTag and Institution from the default database. So BEFORE setup (before any connection is
+    made) the default database entry is REPLACED whole, never only its NAME, so a ``DATABASE_URL`` in
+    the shell (already parsed into the settings) cannot leave a server engine in place:
+      * with ``catalogue_db``: that sqlite file (read; nothing is ever written to it);
+      * without it: an in-memory sqlite database (``:memory:``), empty and gone when the run ends.
+        No server database is reached and no sqlite file is created; ``ready()`` finds no tables and
+        logs a warning, and the IPG list is never read (``main``), so the run touches no real database."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'halatuju.settings.development')
     import django
     from django.conf import settings
-    if catalogue_db:                    # BEFORE setup: the app registry reads the catalogue at start
-        # the whole entry, not only NAME: a DATABASE_URL in the shell must not leave a server engine in place
-        settings.DATABASES['default'] = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': os.path.abspath(catalogue_db)}
+    # BEFORE setup: the app registry reads the default database at start
+    settings.DATABASES['default'] = {'ENGINE': 'django.db.backends.sqlite3',
+                                     'NAME': os.path.abspath(catalogue_db) if catalogue_db else ':memory:'}
     django.setup()
     if not catalogue_db:
         return None
@@ -503,7 +512,9 @@ def main(argv=None):
     ap.add_argument('--eval-dir', default=orc.DEFAULT_EVAL_DIR, help='the offer corpus folder')
     ap.add_argument('--snap-dir', default=DEFAULT_SNAP_DIR, help="the other types' snapshots/ folder")
     ap.add_argument('--split-file', default=orc.SPLIT_PATH)
-    ap.add_argument('--catalogue-db', default=None, help='a sqlite file holding the catalogue')
+    ap.add_argument('--catalogue-db', default=None,
+                    help='a sqlite file holding the catalogue (without it Django runs on an in-memory sqlite '
+                         'database: no real database is touched)')
     ap.add_argument('--truth', action='append', default=[], metavar='TYPE=FILE',
                     help='a truth file for electricity_bill, birth_certificate or str (default: '
                          '<snap-dir>/_answer_keys/<tnb|bc|str>_truth.json); repeatable')

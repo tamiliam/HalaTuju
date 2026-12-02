@@ -55,8 +55,9 @@ report prints the list the run read as counts only (`campus_list_summary`: size,
 sorted names, how many names can never lock), never a name. The list is read ONCE per run and every letter
 uses it; ``--write`` puts its digest in each PISMP record's replay block (``ipg_campus_digest``), so
 `offer_read_check` / `offer_failure_map` tell a measured campus from one that was not. Run without Django
-(``python -I``) the read fails and the list is EMPTY: every PISMP letter then reads empty:campus, so the
-PISMP counts read "not measured" instead of counting those refusals.
+(``python -I``: the apps are not loaded) the read is SKIPPED (`run_campus_list`; no traceback) and the list is
+EMPTY: every PISMP letter then reads empty:campus, so the PISMP counts read "not measured" instead of counting
+those refusals.
 
 Usage:  python -I apps/scholarship/eval/offer_replay.py [--eval-dir DIR] [--write] [--json]
         (without --write it prints the counts and writes nothing)
@@ -316,6 +317,17 @@ def replay_corpus(eval_dir, write=False, campuses=None):
     return out
 
 
+def run_campus_list() -> tuple:
+    """The IPG list a `main` run uses (TD-841), read ONCE. When the Django apps are not loaded (a plain ``python -I``
+    run) the catalogue cannot be read, so the read is SKIPPED: the list is empty ("campus not measured"), with no
+    database touch and no logged traceback. With the apps loaded, `ipg_campus_names` reads it."""
+    try:
+        from django.apps import apps
+    except ImportError:
+        return ()
+    return ipg_campus_names() if apps.ready else ()
+
+
 def campus_list_summary(names):
     """TD-841: the closed IPG campus list a run read, as counts only (never a name). ``count``: names;
     ``digest``: the first 12 hex of sha256 over the sorted one-spaced, upper-cased names (the form
@@ -440,7 +452,7 @@ def main(argv=None):
     if not orc.offer_keys(args.eval_dir):
         print(f'No offer letters in {args.eval_dir} - this measurement needs the local corpus.')
         return 2
-    campuses = ipg_campus_names()     # TD-841: read ONCE; the letters and the report use the same list
+    campuses = run_campus_list()      # TD-841: read ONCE; the letters and the report use the same list
     s = replay_summary(replay_corpus(args.eval_dir, write=args.write, campuses=campuses),
                        campus_list_summary(campuses))
     if args.json:

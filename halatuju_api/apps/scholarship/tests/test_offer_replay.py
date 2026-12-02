@@ -261,6 +261,23 @@ class TestReplayCorpus(SimpleTestCase):
             names.assert_called_once_with()                     # TD-841 review r2: the list is read ONCE a run
             _assert_no_value(self, out.getvalue())
 
+    def test_without_the_django_apps_the_list_read_is_skipped_with_no_traceback(self):
+        """Review r3 (owner-approved round 4): a plain ``python -I`` run has no Django apps loaded; `main` skips the
+        list read (empty list: "campus not measured") instead of logging a traceback from a failed read."""
+        from django.apps import apps
+        out = io.StringIO()
+        never = mock.MagicMock(side_effect=AssertionError('the list was read without the apps'))
+        with mock.patch.object(apps, 'ready', False), mock.patch.object(rp, 'ipg_campus_names', never), \
+                self.assertNoLogs('apps.scholarship', level='ERROR'), contextlib.redirect_stdout(out):
+            self.assertEqual(rp.run_campus_list(), ())
+            self.assertEqual(rp.main(['--eval-dir', self.c.dir]), 0)
+        never.assert_not_called()
+        self.assertIn(rp.CAMPUS_NOT_MEASURED, out.getvalue())
+        _assert_no_value(self, out.getvalue())
+        with mock.patch.object(rp, 'ipg_campus_names', return_value=IPG_NAMES) as names:   # apps loaded: read
+            self.assertEqual(rp.run_campus_list(), IPG_NAMES)
+        names.assert_called_once_with()
+
 
 class TestIpgCampusListReport(SimpleTestCase):
     """TD-841 review r1: the replay and the dry run print the IPG list they ran against (counts and a digest, never a
@@ -496,7 +513,7 @@ class TestFailureKinds(SimpleTestCase):
                          'campus not measured')                                  # TD-841: no IPG list digest
         self.assertEqual(fm.field_tag('institution', ans, 'pismp', {'replay': {
             'outcome': 'fallback', 'ipg_campus_digest': '0123456789ab'}}), 'ai, S3')
-        locked ={'replay': {'outcome': 'locked'}, 'fields': {'institution': SECRET_COLLEGE}}
+        locked = {'replay': {'outcome': 'locked'}, 'fields': {'institution': SECRET_COLLEGE}}
         self.assertEqual(fm.field_tag('institution', ans, 'matriculation', locked), 'old read')
         locked['fields']['institution'] = 'Kolej Lain'
         self.assertEqual(fm.field_tag('institution', ans, 'matriculation', locked), 'today too')
@@ -519,7 +536,7 @@ class TestFailureMapRun(SimpleTestCase):
                       answer=_answer(institution_as_printed='Universiti Qorvane Perlak', stream=None,
                                      programme='Program Matrikulasi', family='other_university'))
         rp.replay_corpus(self.c.dir, write=True, campuses=())
-        self.split =os.path.join(self.c.dir, 'split.json')
+        self.split = os.path.join(self.c.dir, 'split.json')
         with open(self.split, 'w', encoding='utf-8') as f:
             json.dump({'heldout': []}, f)
 
