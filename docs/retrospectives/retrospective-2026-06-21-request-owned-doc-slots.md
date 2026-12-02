@@ -20,7 +20,7 @@ deliverable: stop live document data loss when a reviewer requests multiple extr
   cross-person income no-overwrite, the 10-cap, resolve-by-code.
 
 ## What Went Well
-- Root cause confirmed against live data *before* coding (per Iron Law): a DB audit showed Theepicaa
+- Root cause confirmed against live data *before* coding (per Iron Law): a DB audit showed Vaishnavi
   (app 4) 5 "Other" requests → 1 stored, Divashini (18) 2→1 — not a hypothesis, a measured loss.
 - One field unified two symptoms (multi-Other collapse + cross-person overwrite) — both were the same
   missing dimension in the slot key.

@@ -48,7 +48,7 @@ monthly payment run, sign it off (Admin → Org Admin), and send it to Vircle.
    - **TAANUSIYA A/P MUGINDRAN** (app 10) and **DIVASHINI A/P MURUGAN** (app 18) were paid
      RM300 instead of RM200 → pay **RM100 on the 1 Aug 2026 run**, then RM200/month from
      1 Sep 2026.
-   - **SHAARVESHWAAR A/L SARAWANAN** (app 61, UA diploma/university, reports 19 July) was paid
+   - **SHAARVESHWAAR A/L DEWARAJAN** (app 61, UA diploma/university, reports 19 July) was paid
      RM200 before starting his programme → **skip the 1 Aug 2026 run**, resume RM200/month
      from 1 Sep 2026.
 8. **Vircle ID capture:** today's IDs come from the owner's CSV (one-off import). In future the

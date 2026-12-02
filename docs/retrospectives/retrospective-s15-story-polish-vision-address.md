@@ -16,7 +16,7 @@ Composite sprint after S14 ship. Six commits, four discrete pieces:
      BELOW postcode in Vision's text order, my walk stopped AT the
      postcode line).
    - Pass 2: state picked up via a Malaysian-state allow-list, but
-     `TAMAN SEMANGAT` got filtered out as "looks like the name" (my
+     `TAMAN CONTOH` got filtered out as "looks like the name" (my
      all-caps no-digit filter was too aggressive — many address parts
      have that shape: TAMAN/KAMPUNG/BANDAR/LORONG X).
    - Pass 3: replaced the name filter with a parentage-marker filter
@@ -102,7 +102,7 @@ Composite sprint after S14 ship. Six commits, four discrete pieces:
    - **Symptom:** I wrote pure-function tests against synthetic OCR text
      before deploying. Tests passed. User uploaded real MyKad → output
      was missing the state. Re-uploaded after fix #1 → output was
-     missing TAMAN SEMANGAT. Third deploy got it right.
+     missing TAMAN CONTOH. Third deploy got it right.
    - **Root cause:** My synthetic test fixtures didn't match the actual
      visual order Vision produces on a real MyKad layout. I'd assumed
      "address ends at the postcode line" (so the state below was outside
