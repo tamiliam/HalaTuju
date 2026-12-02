@@ -1,9 +1,9 @@
 """TD-843 guard: IC-like numbers in these test files must be obviously fake.
 
-A Malaysian IC is YYMMDD-SS-NNNN. An IC-shaped run (6-2-4 digits, optional single
-dash or space) with a valid date is allowed only when it is an agreed fake:
-  - birth date 030303 or 000101 (any state, any serial); or
-  - state code 14, serial starting with 0, date YY0101 or YYMM01.
+A Malaysian IC is YYMMDD-SS-NNNN. An IC-shaped run (6-2-4 digits, with up to three
+non-digit characters between the parts) with a month of 01-12 and a day of 01-31 is
+allowed only when it is an agreed fake: birth date 030303 or 000101 (any state, any
+serial). A file in EXCEPTIONS may keep a set count of other numbers; each has its reason.
 Failures print file:line only, never the digits. Later chunks add their files here.
 """
 import re
@@ -262,12 +262,13 @@ EXCEPTIONS = {
     'test_offer_parse_ukm.py': 2,
     'test_offer_parse_umk.py': 1,
     # Chunk 6: the parent-IC files keep parents older than the student (the 15-year rule, so a 000101
-    # parent cannot sit beside a 030303 student), the household-member card keeps a real age gap, and
-    # one number is a deliberate fullwidth copy kept to test non-ASCII digits.
+    # parent cannot sit beside a 030303 student), one father's card in the name-alignment file goes
+    # through the same parent read (2 hits, one person), and one number is a deliberate fullwidth copy
+    # kept to test non-ASCII digits.
     'test_offer_ums_round3.py': 1,
     'test_parent_ic_dryrun.py': 6,
     'test_req59_parent_ic_second_opinion.py': 18,
-    'test_req67_ic_name_alignment.py': 3,
+    'test_req67_ic_name_alignment.py': 2,
 }
 
 _RUN = re.compile(r'(?<!\d)(\d{2})(\d{2})(\d{2})\D{0,3}(\d{2})\D{0,3}(\d{4})(?!\d)')

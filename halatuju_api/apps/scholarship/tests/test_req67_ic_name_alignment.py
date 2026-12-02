@@ -791,7 +791,7 @@ class NameChangeAllowed(TestCase):
         """Second pass L6: a newer household member's card is never her live card (``latest_live_ic``,
         as /profile's flags). A card an officer asked for IS hers: see
         ``ThroughARealUpload.test_a_card_an_officer_asked_for_is_her_card``."""
-        father = _ic(self.app, name='GANESAN A/L MOORTHY', nric='700101-10-5511', member='father')
+        father = _ic(self.app, name='GANESAN A/L MOORTHY', nric='000101-10-5511', member='father')
         self.assertEqual(identity.latest_live_ic(self.profile).pk, self.card.pk)
         self.assertLess(self.card.pk, father.pk)
         self.assertFalse(identity.name_change_allowed(self.profile, 'GANESAN A/L MOORTHY'))
