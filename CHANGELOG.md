@@ -4,7 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-- docs: chip Finish 4 F2 - the reviewer Guide and FAQ chip paragraph now says the server sends the document chips and the pill, and names the two notes still worked out on screen (the supporting-document chip and the genuineness note). Pin in manual.test.ts updated.
+### docs: chip Finish 4 F2 - Guide and FAQ name what the student screen still works out (web only, branch chip-f2, not pushed)
+- The reviewer Guide and FAQ chip paragraph now says the server sends the document chips and the pill. It names the three things the student screen still works out itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. Pin in manual.test.ts updated.
 
 
 ### fix: TD-858 wrong-type higher-results page / school-leaving certificate no longer ticks (web only, branch chip-td858, not pushed)

@@ -265,11 +265,11 @@ describe('reviewer guide scheduling screenshots (TD-126)', () => {
 })
 
 describe('chip standard S9 C: the Guide and FAQ describe the served chips', () => {
-  test('both say the server decides the chips and a no-chip document is a grey Unread pill on the officer screen and no status on the student screen', () => {
+  test('both say the server sends the chips, name what the student screen still works out, and a no-chip document is a grey Unread pill on the officer screen', () => {
     for (const f of ['basics-four-checks.tsx', 'faq-reviewer.tsx']) {
       const src = readWeb(`src/content/manual/${f}`, 'the chip pill passage').replace(/\s+/g, ' ')
-      expect(src).toContain('Document chips and the pill come from the server. Two small notes are still worked out on screen: the supporting-document chip and the genuineness note. When the server sends no chips, the officer screen shows a grey')
-      expect(src).toContain('and the student screen shows no status.')
+      expect(src).toContain('Document chips and the pill come from the server. The student screen still works out three things itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. When the server sends no chips, the officer screen shows a grey')
+      expect(src).toContain('and the student screen shows no status apart from those three.')
       expect(src).not.toMatch(/fallback/i)
       expect(src).not.toMatch(/B40/)
     }
