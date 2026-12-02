@@ -128,6 +128,14 @@ class ViewsAdminTest(TestCase):
         self.assertEqual(cm.records[0].levelname, 'ERROR')
         _clean(self, cm)
 
+    def test_mentor_link_failure_logs_the_class_and_admin_id_only(self):
+        admin = make_admin('reviewer')
+        staff = (None, None, SimpleNamespace(end_if_self=_boom))
+        with mock.patch.object(views_admin, '_scholarship_staff_modules', return_value=staff), \
+                self.assertLogs('apps.courses.views_admin', level='ERROR') as cm:
+            views_admin._mentor_linked(SimpleNamespace(pk=admin.pk, mentor=None))
+        _clean(self, cm, ident=admin.pk)
+
     def test_set_password_failed_logs_the_status_not_the_body(self):
         admin = make_admin('reviewer')
         with mock.patch('apps.courses.views_admin.http_requests.get', return_value=_answer(200)), \

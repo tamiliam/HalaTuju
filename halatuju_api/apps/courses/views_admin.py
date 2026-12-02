@@ -617,8 +617,8 @@ def _mentor_linked(admin):
     try:
         mentoring = _scholarship_staff_modules()[2]
         mentoring.end_if_self(admin.mentor, by='')
-    except Exception:   # a sign-in must never fail on this
-        logging.getLogger('apps.courses.views_admin').exception('end_if_self failed (admin %s)', admin.pk)
+    except Exception as exc:   # a sign-in must never fail on this
+        logger.error('end_if_self failed (admin %s): %s', admin.pk, type(exc).__name__)
 
 
 class AdminSetPasswordView(PartnerAdminMixin, APIView):
