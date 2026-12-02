@@ -43,7 +43,7 @@ class _SlipBase(TestCase):
     def setUp(self):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'slip-{self.id()}', name='HARISH A/L SANGGAR',
-            nric='080101-10-1234', grades={'bm': 'A'})       # declared ONLY Bahasa Melayu
+            nric='030303-14-0212', grades={'bm': 'A'})       # declared ONLY Bahasa Melayu
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
             profile_completed_at=timezone.now())

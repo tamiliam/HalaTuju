@@ -44,7 +44,7 @@ class TestReviewerAssignment(TestCase):
         )
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya',
+            supabase_user_id='stud', nric='030303-14-0216', name='Priya',
         )
 
     def setUp(self):

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
+
+- **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
+- **Review nits fixed:** the guard now accepts only the fixed fake dates 030303 and 000101 and catches any 0-3 character non-digit separator; two billing tests moved to 030303-14 fakes; two real-looking 12-digit account numbers, the exam index numbers and the 11-digit and 8-digit runs in the slip fixtures swapped for obvious placeholders; the slip_d provenance note reworded.
+- **Review reminder for later chunks:** every fake shares date 030303 and state 14, so check `test_birth_state*.py` and any age or state tests as each chunk lands; the chunk that changes `doc_chip_parity.json` must change the web tests that read it in the same push.
+
 ### docs: TD-857 - PISMP course match limit accepted (TD-841 item 2, 2026-12-02)
 
 - **docs (TD-857):** the live PISMP course match does not take the canonical specialism; a bare subject or TESL falls back to the aliran picker. Logged as a known limit (decision A). Reopen only if students get stuck at the picker.
