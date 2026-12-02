@@ -69,11 +69,11 @@ edit was needed — they remain accurate.
 
 ## Rollout — OWNER-GATED (not executed)
 
-1. Smoke as the owner's org_admin test account (`elanjelian@me.com`): assign a reviewer; open an
+1. Smoke as the owner's org_admin test account (`owner.admin@example.com`): assign a reviewer; open an
    unassigned application (the three boxes act, the QC box shows); record-then-QC on the same
    case is refused (`self_verdict_qc_forbidden`); Administration shows no Revoke on a sole tenant
    admin.
-2. Owner then reverts `elanjelian@me.com` → `reviewer` (Supabase MCP) and briefs Suresh.
+2. Owner then reverts `owner.admin@example.com` → `reviewer` (Supabase MCP) and briefs Suresh.
 
 ## Carry / follow-ups
 

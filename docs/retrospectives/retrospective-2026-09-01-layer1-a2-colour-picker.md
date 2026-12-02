@@ -153,7 +153,7 @@ mode — the main button on student and admin screens alike. Not jarring, and it
 already ruled correct, but it is the first Layer 1 deploy a person could notice. Say so rather than
 repeating "nothing a visitor sees changes".
 
-Post-check: sign in as the BrightPath `org_admin` (**elanjelian@me.com**, not the super account),
+Post-check: sign in as the BrightPath `org_admin` (**owner.admin@example.com**, not the super account),
 open Programme → Colours, confirm the palette draws and the six checks pass on the current colour.
 **Change nothing.**
 

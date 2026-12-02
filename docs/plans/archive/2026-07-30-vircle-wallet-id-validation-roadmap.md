@@ -21,7 +21,7 @@ Investigating the two reported cases surfaced **a third student nobody had repor
 | App | Student | Stored (wrong) | Corrected to |
 |-----|---------|----------------|--------------|
 | 36 | Thavasri A/P Kumarasamy | `8000400171003` | `8000400176805` |
-| 27 | Sanjana A/P Kalianakumar | `8000400171009` | `8000400177350` |
+| 27 | Lavanya A/P Rajakumar | `8000400171009` | `8000400177350` |
 | 75 | Pravin A/L Kannan | `8000400171001` | `8000400176929` |
 
 All three were corrected in production on 2026-07-30 via guarded `UPDATE` (old value in the
@@ -46,7 +46,7 @@ whose **first 13 digits are the student's e-Wallet ID**:
 
 The Action Centre asks for the **last 4 digits**, prefixing `800040017`. A student reading
 the DuitNow field types its final four — `1003` — producing `8000400171003`. That is
-exactly the value that was stored. Sanjana (`1009`) and Pravin (`1001`) match the same
+exactly the value that was stored. Lavanya (`1009`) and Pravin (`1001`) match the same
 shape, all three ending `100x` from sub-accounts `0100x`.
 
 **So this was never "the student supplied a rival identifier".** It was an 18-digit number

@@ -9,7 +9,7 @@ roadmap is further along, per the push-deploy rule). Plan:
 **The problem.** The coordinator opened a shortlisted application to *scattered*
 signals — Vision chips per document, a flag list, eight raw uploads — and had to
 re-assemble the picture in their head. The intelligence existed; the *synthesis*
-didn't. (Driven by a real session reviewing Melinda Joti Rose A/P S.Michael.)
+didn't. (Driven by a real session reviewing Anjali Malar Devi A/P S.Prakash.)
 
 **Sprint 1 — Verdict engine + officer scorecard.** New deterministic
 `verdict_engine.py` rolls the existing signals (Vision matchers, doc-assist,
@@ -39,7 +39,7 @@ is the student's, complete, and accurate. No migration (grades in `vision_fields
   *composition*. `_ic_identity_blockers` (the consent gate) became the Identity
   signal source, so the verdict and the gate can't disagree.
 - **Real-data validation at each close.** A throwaway preview ran the real engine
-  on Melinda's actual stored signals → Identity *Verified* (name truncation
+  on Anjali's actual stored signals → Identity *Verified* (name truncation
   auto-resolved), Income *Recommend* (STR claimed, no letter), Academic "8 of 10,
   missing Moral + Tamil Literature" — matching the hand-analysis exactly.
 - **Completeness works on legacy data.** `read_slip` supports the old

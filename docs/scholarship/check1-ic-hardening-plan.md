@@ -19,8 +19,8 @@ Academic / Income / Pathway document Check-1 in later passes).
 
 1. **Name truncation — ✅ DONE (branch `check1/identity`, commit 68afd50, not deployed).**
    When `extract_mykad`'s name line ENDS with a parentage marker (A/P, A/L, BIN, BINTI,
-   S/O, D/O), the surname spilled to the next OCR line → append it. *"MELINDA JOTI ROSE
-   A/P" → "MELINDA JOTI ROSE A/P S.MICHAEL"*. Deterministic; 29 vision tests (+2). Side
+   S/O, D/O), the surname spilled to the next OCR line → append it. *"ANJALI MALAR DEVI
+   A/P" → "ANJALI MALAR DEVI A/P S.PRAKASH"*. Deterministic; 29 vision tests (+2). Side
    effect: the verdict's Identity now reads a clean "Name match" instead of the
    "OCR truncated it…" workaround.
 

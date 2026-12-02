@@ -1417,7 +1417,7 @@ record. Migration `0165` applied migrate-first (ledger through 0165, no gap). Re
 - ⛔ **TD-347 MUST be fixed before anyone sets `BURSARY_AGREEMENT_ENABLED`** (an accept deadline can
   lapse while the offer waits for a parent call). Also before the flip: prompt every awarded student
   to check the parent phone on /profile (retro §4).
-- Owner actions open: Record a call for #116, #62, #125, and #25 (Kavinaya — Vircle phone, the flag
+- Owner actions open: Record a call for #116, #62, #125, and #25 (Meera — Vircle phone, the flag
   cannot see her); not #20. Malay/Tamil strings are first drafts. Label "Own number confirmed" is
   read as situation B (parent's own number) — confirm wording with the ms/ta review.
 - ⚠ **Advisory tables are now READ-ONLY to students via the public key** (decisions.md 2026-10-05).
@@ -11860,8 +11860,8 @@ digital PDFs it left blank + detects mis-slotted uploads.
 **▶ SHIPPED 2026-06-11 — capture-layer follow-ons (Sprint 2; NO migration; retro
 `docs/retrospectives/retrospective-capture-followons.md`).** Three items: **(1) IC leading-name-break fix** — `vision._extract_name`
 gains `_LEADING_PARENTAGE`+`_preceding_givenname`+`_with_broken_name_parts`: when the chosen name line STARTS with a
-parentage marker, the given name spilled onto the PREVIOUS line is prepended ("DEWARAJAN"\n"A/L SINNATHAMBY" →
-"DEWARAJAN A/L SINNATHAMBY"). Shared across `ic`+`parent_ic`; both break directions regression-tested; **validated on the
+parentage marker, the given name spilled onto the PREVIOUS line is prepended ("SELWARAJAN"\n"A/L PONNUSAMY" →
+"SELWARAJAN A/L PONNUSAMY"). Shared across `ic`+`parent_ic`; both break directions regression-tested; **validated on the
 2 real prod ICs** (#61/#31, rendered + Vision-OCR'd). **(2) P6 water-bill parser** — shared Malay labels (Bil Semasa /
 Baki Terdahulu / Tunggakan); Air Selangor PDFs parse, other companies + photos defer to Gemini (SOFT signal). **(3)
 Cockpit capture-confidence badge** — "Exact read" (deterministic) vs "AI read" (Gemini) on each doc row from
@@ -11879,10 +11879,10 @@ clean.
 submission — only a compulsory salary-route slip gates (`services.document_red_blockers`); Gopal's
 `income_proof_person_mismatch` copy is earner-aware (names the STR recipient, "optional on STR — none needed", advises
 removal). **(#2)** `vision.relationship_name_match` folds Tamil/Indian romanisation (w↔v, doubles, trailing-h, 1-char
-slip) — fixes *Devarajan/Dewarajan*; aliased into `income_engine` for all SAME-person cross-doc matches; **identity
+slip) — fixes *Selvarajan/Selwarajan*; aliased into `income_engine` for all SAME-person cross-doc matches; **identity
 keeps exact `name_match`** (strictly more lenient → never weakens identity; 0 false merges across 16 prod earners).
 **(#3)** `vision.address_present` falls back to a strong street-token overlap (+`_address_tokens`) when a bill omits the
-postcode (Kavinaya). **(#1)** the income wizard's roster→`income_working_members` default is now reactive (a `useEffect`
+postcode (Meera). **(#1)** the income wizard's roster→`income_working_members` default is now reactive (a `useEffect`
 re-seeds until the student customises). **(#5)** `_str_currency` accepts an approved STR **without a year** as current
 (MySTR pages print no year — "Semasa" = current; fixed 5/14 false `unconfirmed`); STR extraction gains a closed-set
 `source_type` (letter/semakan_status/dashboard) + Tarikh-Kredit year reading. Gates: 1007 scholarship + 1063

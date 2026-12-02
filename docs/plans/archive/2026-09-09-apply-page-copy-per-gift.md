@@ -381,7 +381,7 @@ wrong occurrence of an identical line and only the still-red suite caught it).
 4. **Nothing a current student sees changes** — BrightPath's `apply_copy` is `{}`, so its page is
    byte-identical. Prove it by reading the served page back, not by assuming.
 
-**Owner post-check** (as the BrightPath `org_admin`, elanjelian@me.com):
+**Owner post-check** (as the BrightPath `org_admin`, owner.admin@example.com):
 1. **The flagship's tab exists and its text is a placeholder.** Programme → Configuration →
    **How it's advertised** on BrightPath: the boxes are there and blank, naming today's default
    underneath. Nothing a student sees changes — its round is closed, so the words wait for the next

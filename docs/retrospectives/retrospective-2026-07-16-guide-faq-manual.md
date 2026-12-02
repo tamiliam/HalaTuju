@@ -63,7 +63,7 @@ for them ("you'll see only the applicants assigned to you"). Now:
 
 ## Rollout / carry
 
-- **elanjelian@me.com STAYS org_admin** until the screenshot pass (it's the only account that can
+- **owner.admin@example.com STAYS org_admin** until the screenshot pass (it's the only account that can
   show the org-admin surfaces); the owner reverts it to `reviewer` afterwards.
 - Owner screenshot pass per the manifest → PNGs into `/public/manual/` → docs-only follow-up commit
   (rides the next push).

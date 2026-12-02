@@ -24370,7 +24370,7 @@ pill. Deployed `50149446` (api+web) + `06e38dee` (api hardening); NO migration; 
   Live, no re-extraction. (2) **Parser rejects a garbage cert name** — #66's deterministic read was a
   bare ":" (a multi-column-layout label misread) that showed as a Name mismatch; the parser now
   strips a stray leading ":"/index, requires a real name (≥4 letters), else defers to Gemini
-  (#66 re-extracted → "THARUN A/L JAYAKUMAR", green).
+  (#66 re-extracted → "PRAVEEN A/L RAMESH", green).
 
 ## Rejection record shows the decision trail (reviewer → QC reopen → decline) — 2026-07-15
 
@@ -25046,7 +25046,7 @@ A live review of applicant #117 surfaced four defects, three of them systemic. N
 - **A bill in the DECLARED father/mother name no longer triggers a "whose bill?" query.** The
   holder-name check (`_utility_name_unrelated`) compared the bill only against the student's name
   and any uploaded parent-IC docs — so a bill in the father's name, with no IC on file, was
-  treated as a stranger and asked about (the SIVAKUMAR A/L KALIAPPAN over-ask). It now checks the
+  treated as a stranger and asked about (the GANESAN A/L MUNIANDY over-ask). It now checks the
   declared roster names (father / mother / named guardian / siblings) FIRST, so the query fires
   only when the holder truly matches no one in the household.
 - **Per-bill re-upload requests (missing / stale / unreadable).** The old single `utility_bill_missing`
@@ -27334,8 +27334,8 @@ pytest + 455 jest**; golden masters intact.
   (Gopal's existing `slip_subjects_missing` `/profile` nudge, the Academic tile `review` + `academic_missing_subjects`,
   and Check-2 follow-up). A NAME or GRADE (results) mismatch still blocks.
 - **Leaked `NAMA :` field-label no longer causes a false slip name_mismatch.** A genuine slip whose extracted
-  candidate name carried a `NAMA :`/`NAME -`/`CALON ` prefix (e.g. `NAMA : SANJANA A/P KALIANA KUMAR` vs the typed
-  `SANJANA A/P KALIANAKUMAR`) is now stripped before the token-set match. (Surname OCR spacing was already handled by
+  candidate name carried a `NAMA :`/`NAME -`/`CALON ` prefix (e.g. `NAMA : LAVANYA A/P RAJA KUMAR` vs the typed
+  `LAVANYA A/P RAJAKUMAR`) is now stripped before the token-set match. (Surname OCR spacing was already handled by
   `name_match`'s glued-equal fallback.)
 
 ### Added (cont.)
@@ -28211,7 +28211,7 @@ pytest + 455 jest**; golden masters intact.
 - **IC name LEADING-break — the given name on the line ABOVE the `A/L` marker is no longer dropped (no migration).**
   `vision._extract_name`/`_with_trailing_surname` reassembled a surname spilled AFTER the marker
   ("ANJALI MALAR DEVI A/P" → "…A/P S.PRAKASH") but NOT a given name spilled onto the PREVIOUS line — so app #61's father
-  IC ("DEWARAJAN"\n"A/L SINNATHAMBY") captured only "A/L SINNATHAMBY". New mirror helpers `_LEADING_PARENTAGE` +
+  IC ("SELWARAJAN"\n"A/L PONNUSAMY") captured only "A/L PONNUSAMY". New mirror helpers `_LEADING_PARENTAGE` +
   `_preceding_givenname` + `_with_broken_name_parts` prepend the given-name line when the chosen name line STARTS with a
   parentage marker. `_extract_name` is the SHARED extractor for the applicant `ic` AND every `parent_ic`, so one fix
   covers all relationships; both break directions are regression-tested. **Validated on the two real prod ICs** (#61
@@ -28232,7 +28232,7 @@ pytest + 455 jest**; golden masters intact.
     against a mother's BC. The deterministic BC-father *match* is folded into the capture sprint (needs JPN-BC capture).
   - **Cockpit income optional bucket canonically ordered** (salary → EPF → BC → guardian → utilities) to mirror the
     student wizard, so both surfaces read the same. +7 jest (297 web total); `next build` clean.
-  - **(interim) App #61's father-IC name hand-corrected** ("A/L SINNATHAMBY" → "DEWARAJAN A/L SINNATHAMBY"); the general
+  - **(interim) App #61's father-IC name hand-corrected** ("A/L PONNUSAMY" → "SELWARAJAN A/L PONNUSAMY"); the general
     IC leading-name-break OCR rule is folded into the capture sprint.
 - **Verification-accuracy pass (5 live-testing fixes; no migration).** Upstream gaps the owner surfaced while
   reviewing real applicants:
@@ -28245,12 +28245,12 @@ pytest + 455 jest**; golden masters intact.
     advises removing the wrong file (replacing the misleading hardcoded "father's payslip" example).
   - **(#2) Transliteration-tolerant relationship name matching.** New `vision.relationship_name_match` folds
     Malaysian-Tamil/Indian romanisation (w↔v, doubled letters, trailing silent h) + a single-char OCR slip on longer
-    tokens, fixing the false `mismatch` on *Devarajan* vs *Dewarajan* (the "Dewarajan A/L Sinnathamby" call).
+    tokens, fixing the false `mismatch` on *Selvarajan* vs *Selwarajan* (the "Selwarajan A/L Ponnusamy" call).
     `income_engine` uses it for every name comparison (relationships, earner-IC↔proof, STR-recipient↔IC, BC names) —
     all the SAME person across two documents; **identity (student IC vs typed name) still uses the exact matcher**, so
     it is never weakened. Differential audit on prod earners: 0 false merges across 16 distinct names.
   - **(#3) Utility-bill address match tolerates a missing postcode.** A real bill often omits the 5-digit postcode
-    (Kavinaya's water bill), which made `address_present` return `not_found` despite the street + city matching. It now
+    (Meera's water bill), which made `address_present` return `not_found` despite the street + city matching. It now
     falls back to a strong overlap of distinctive **street** tokens (road name + numbers + taman) + the city, via a new
     address-aware tokenizer that keeps numbers and drops generic road words (jalan/jln/taman/tmn/no). Soft, never gates.
   - **(#1) The salary-route "who works" default stays reactive to the family roster.** The income wizard seeded
@@ -29749,7 +29749,7 @@ Two polish items continuing the 2.16.x admin/apply pass.
 
 Three fixes from reviewing an applicant whose card showed a username, no email, and a too-low merit:
 
-- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "KAVINAYA A/P ODAYAPPAN") in preference to `profile.name`, which is often the Google display name/handle ("Kavinaya 1204"). New `_full_name()` helper used by both admin serializers.
+- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "MEERA A/P SUBRAMANIAM") in preference to `profile.name`, which is often the Google display name/handle ("Meera 2207"). New `_full_name()` helper used by both admin serializers.
 - **Email** — the Contact card now shows the applicant's **login/comms email** (`notify_email`, captured at submit from their Google account) when the optional `contact_email` is blank. (The applicant *did* log in with an email; it just wasn't being surfaced.) `notify_email` added to the admin serializer.
 - **Merit-score bug** — `get_merit_score` scored grades directly from `profile.grades`, which stores History under the key `hist`, while the engine's core expects `history`. So **History was read as a fail (G)** and merit was understated (e.g. 62.6 → **68.9** once History is counted). Fixed by applying the same `hist`→`history` rename the eligibility flow uses. Affects every applicant's displayed merit.
 - Additive only — no migration. Backend test covers all three; golden masters unchanged; jest 155; `next build` clean.
@@ -29762,7 +29762,7 @@ On the admin applicant detail, the chosen programme + each top-3 course choice a
 
 Refines the complete-profile admin view (2.16.1) per review — reordered, de-cluttered, pathway-context-aware.
 
-- **Box order** now Contact · Academic · Plans · Family & finances · Support (then Story/Funding when filled). Title shows the student's full name (`profile.name`, e.g. "KRISHA VYSNAVI A/P MUTHUKKUMAAR") — confirmed already correct.
+- **Box order** now Contact · Academic · Plans · Family & finances · Support (then Story/Funding when filled). Title shows the student's full name (`profile.name`, e.g. "NALINI DEVI A/P ILANGOVAN") — confirmed already correct.
 - **Contact:** removed the duplicate name (the title shows it) and "Referred by"; order is NRIC · Phone (now `formatPhone`-formatted) · Email · Address · Call language.
 - **Academic:** replaced "SPM A" + "CoQ score" with a single **Merit score** — the course-guide ranking number (new `merit_score` serializer field: SPM = computed academic+CoQ merit via the engine; STPM = PNGK). Removed the "income: per-capita …" shortlist-reason line. Still SPM/STPM-aware (MUET + STPM grades for STPM).
 - **Plans** (renamed from "My Plans"): now **pathway-context-aware** — institution pathways (matric/STPM) show Pre-U track + institution; programme pathways (asasi, university, …) show the chosen programme and hide the N/A Pre-U track. Removed "Intends tertiary" + "Decided?" (intermediate steps) and the empty "Other scholarships". **UPU status** now shows a readable label (e.g. `public_other` → "Public institution (not via UPU)"). `pathways_considered` / uncertainty rows show only when present.
