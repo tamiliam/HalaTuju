@@ -428,7 +428,8 @@ class TestTheFinalReminderPromise(TestCase):
         from apps.scholarship.services import send_application_reminders
         out = io.StringIO()
         call_command('send_application_reminders', '--dry-run', stdout=out)
-        dry = {a.pk: f'would CLOSE app #{a.pk} ' in out.getvalue() for a in apps_}
+        # The id ends the line (TD-842 took the email off it), so the line end keeps #1 apart from #12.
+        dry = {a.pk: f'would CLOSE app #{a.pk}\n' in out.getvalue() for a in apps_}
         send_application_reminders()
         live = {a.pk: ScholarshipApplication.objects.get(pk=a.pk).status == 'expired'
                 for a in apps_}
