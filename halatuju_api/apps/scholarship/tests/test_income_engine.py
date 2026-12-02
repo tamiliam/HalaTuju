@@ -250,7 +250,7 @@ class TestNameTransliterationTolerance(SimpleTestCase):
         # too (it only ADDS matches) — so the untouched identity path is never weakened.
         pairs = [('MURUGAN', 'MURUGAN A/L KESAVAN'), ('AHMAD BIN ALI', 'ALI BIN OSMAN'),
                  ('KAMALA A/P RAMAN', 'KAMALA A/P RAMAN'), ('SARAVANAN', 'SUPPIAH'),
-                 ('VASAGI A/P SADAYEL', 'VASAGI A/P SADAYEL')]
+                 ('MALARVIZHI A/P SELLAIYAH', 'MALARVIZHI A/P SELLAIYAH')]
         for a, b in pairs:
             if name_match(a, b) != 'mismatch':
                 self.assertNotEqual(relationship_name_match(a, b), 'mismatch', f'{a} vs {b}')

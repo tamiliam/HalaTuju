@@ -203,7 +203,7 @@ class _Base(TestCase):
     def _app(self, **over):
         prof = StudentProfile.objects.create(
             supabase_user_id=f'op-{self.id()}-{over.get("tag", "")}',
-            name=over.pop('name', 'SWETHA A/P PILAAPPARAO'),
+            name=over.pop('name', 'KAVINAYA A/P ODAYAPPAN'),
             nric=over.pop('nric', '081011-01-1416'))
         defaults = dict(cohort=self.cohort, profile=prof, status='profile_complete',
                         chosen_pathway='', pre_u_institution='', pre_u_track='',

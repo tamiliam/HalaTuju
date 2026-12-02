@@ -290,7 +290,7 @@ def name_match(extracted: str, profile_name: str) -> str:
 
 def _fold_name_token(tok: str) -> str:
     """Conservative romanisation folding so two spellings of ONE Tamil/Indian name agree:
-    w→v, collapse a doubled letter (Pilaapparao≈Pilaaparao), drop a trailing silent 'h'."""
+    w→v, collapse a doubled letter (Odayappan≈Odayapan), drop a trailing silent 'h'."""
     t = tok.replace('w', 'v')
     folded = []
     for ch in t:
