@@ -68,7 +68,7 @@ export const basicsFourChecks: ManualChapter = {
         green), <strong>Check</strong> (something is amber and needs your eye), <strong>Problem</strong> (red:
         at least one check failed), or <strong>Unread</strong> (nothing could be checked yet). Each check on a
         document is a small chip with a symbol: a tick (&#10003;) is green, an exclamation mark (!) is amber and a
-        cross (&#10005;) is red. A grey chip has no symbol: it means not checked yet, or nothing to compare. A plain value is the value shown with no colour. The server decides every chip and the pill. When the server sends no chips, the officer screen shows a grey <strong>Unread</strong> pill and no chips, and the student screen shows no status. Under the
+        cross (&#10005;) is red. A grey chip has no symbol: it means not checked yet, or nothing to compare. A plain value is the value shown with no colour. Document chips and the pill come from the server. The student screen still works out three things itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. When the server sends no chips, the officer screen shows a grey <strong>Unread</strong> pill and no chips, and the student screen shows no status apart from those three. Under the
         file name the drawer shows when the document was last read (for example &ldquo;read 25 Nov, 09:12&rdquo;;
         the year appears only when it is not this year) or &ldquo;not read yet&rdquo;. Open a document and the
         <strong> Checks</strong> panel beside it lists every check with the full read and upload times.
@@ -112,6 +112,16 @@ export const basicsFourChecks: ManualChapter = {
         the chips only: open the page and the <strong> Checks</strong> panel gives the reason under each amber or red chip (when
         the Type chip is red, its reason explains the chips it turns red), and sets the name and IC No on the page beside the IC on file for
         the family member it was checked against, with the status word and the year read.
+        <br /><br /><strong>The student&rsquo;s own IC</strong> shows <strong>Type</strong> (only when the card may not be a
+        genuine IC: amber when doubtful, red when it is another document), <strong>Name</strong> and <strong>IC No</strong>,
+        read against the application. Each is green for a match, red for a mismatch and amber when the card could not be read
+        (the student is asked to upload it again); Name is also amber for a partial match, and grey when nothing was read. A red Type
+        turns Name and IC No red too. The address is a plain value on the student screen only.
+        <strong> A parent&rsquo;s or guardian&rsquo;s IC</strong> shows <strong>Name</strong> and <strong>IC No</strong>, read
+        against that person&rsquo;s income document: green for a match, red for a mismatch, grey when there is nothing to
+        compare and amber when the card could not be read. A card that looks like another family member&rsquo;s shows both
+        amber with a reason line; the student sees &ldquo;We will check this for you&rdquo;. The drawer gives one reason line under each
+        amber or red chip, with no names or numbers: open the card and the <strong>Checks</strong> panel shows them.
         <br /><br /><strong>A birth certificate</strong> shows <strong>Type</strong> (only when the page may not be a
         genuine birth certificate: amber when doubtful, red when it is another document), <strong>Child</strong>,{' '}
         <strong>Mother</strong> and <strong>Father</strong>. Each is green for a match, amber when it needs your eye
