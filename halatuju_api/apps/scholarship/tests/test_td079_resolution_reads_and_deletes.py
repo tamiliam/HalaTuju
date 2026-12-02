@@ -45,7 +45,7 @@ class _Case(TestCase):
         cohort = make_cohort(programme=make_programme(organisation=self.org),
                              owning_organisation=self.org)
         self.student = make_student(name='THERESA ARUL MARY A/P A.PHILIPS',
-                                    nric='080115-05-0132')
+                                    nric='030303-05-0132')
         self.app = make_application('profile_complete', cohort=cohort, student=self.student)
         self.client = authed_client(self.student)
 

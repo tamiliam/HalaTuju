@@ -95,7 +95,7 @@ def _degree_course():
 
 def _app(profile, plan, stage='shortlisted'):
     _degree_course()
-    student = make_student(name='Priya', nric='030101-14-1234', **profile)
+    student = make_student(name='Priya', nric='030303-14-1234', **profile)
     return make_application(stage, student=student, **plan)
 
 

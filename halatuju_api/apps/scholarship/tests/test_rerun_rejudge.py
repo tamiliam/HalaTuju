@@ -435,9 +435,9 @@ class OfferLettersAndStrangersAreNeverPromotedByAReRun(_Slot):
     promoted, though ``should_promote`` would promote a rejected one ('news') before any usable or
     TD-409 check; a matched rejected copy is promoted exactly as the upload promotes it."""
 
-    FATHER, FATHER_NRIC = 'Ravindran A/L Kannappan', '700101-10-5111'
-    MOTHER, MOTHER_NRIC = 'Malathi A/P Rajendran', '720202-10-5222'
-    STRANGER, STRANGER_NRIC = 'Hasnul Bin Omarudin', '800303-10-5333'
+    FATHER, FATHER_NRIC = 'Ravindran A/L Kannappan', '030303-10-5111'
+    MOTHER, MOTHER_NRIC = 'Malathi A/P Rajendran', '000101-10-5222'
+    STRANGER, STRANGER_NRIC = 'Hasnul Bin Omarudin', '000101-10-5333'
 
     def test_an_offer_letter_is_skipped(self):
         live = create_document(self.app, 'offer_letter', storage_path='test/offer/live', content_type='image/jpeg')
@@ -498,8 +498,8 @@ class ACopyTheUploadWouldFileUnderAnotherMemberStaysWhereItIs(_Slot):
     upload never judges it in this slot. A Re-run never re-tags: it skips, one logged line, every row
     as it was. Each case has a control where the read names the slot's own member (or no one)."""
 
-    FATHER, FATHER_NRIC = 'Ravindran A/L Kannappan', '700101-10-5111'
-    MOTHER, MOTHER_NRIC = 'Malathi A/P Rajendran', '720202-10-5222'
+    FATHER, FATHER_NRIC = 'Ravindran A/L Kannappan', '030303-10-5111'
+    MOTHER, MOTHER_NRIC = 'Malathi A/P Rajendran', '000101-10-5222'
 
     def _household(self, route, *, ics=('father', 'mother'), earner=''):
         app = make_application(

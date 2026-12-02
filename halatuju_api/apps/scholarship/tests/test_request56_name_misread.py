@@ -100,7 +100,7 @@ class TestTheRule(SimpleTestCase):
 
 def _app(held, plan, name=OWN):
     _degree_course()
-    student = make_student(name=name, nric='030101-14-1234', school='SMK X',
+    student = make_student(name=name, nric='030303-14-1234', school='SMK X',
                            student_signals={'field_interest': {'it': 5}}, address='No. 1 Jalan ABC',
                            postal_code='62100', city='Putrajaya', household_income=2500,
                            receives_str=True, **held)
