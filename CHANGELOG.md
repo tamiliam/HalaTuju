@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-883 - test names that may be real are replaced by invented names (tests only, NOT YET RUN, 2026-12-02)
+
+- **What:** three person names (a student, a mother and a father) that may belong to real people sat beside IC-shaped numbers in two test files. Each is now an invented name, one new name per old name across both files.
+- **Where:** `halatuju_api/apps/scholarship/tests/test_vision.py` lines 384, 392, 398, 401, 411, 450 and 492; `test_verdict_engine.py` lines 1801, 1809, 1811-1813, 1820, 1827, 1829, 1846, 1858, 1871, 1882, 1884, 1892, 1894, 1906, 1917 and 1929.
+- **Kept:** the IC numbers were already fakes (brought from TD-843 chunk 8 in the commit before). No number, verdict, money value or assert changed; the father's first name still equals the student's patronymic, so no test changes meaning.
+- **Not yet run:** the targeted tests are run by the lead after this commit.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.

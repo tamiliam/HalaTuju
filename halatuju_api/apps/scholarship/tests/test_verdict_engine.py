@@ -1798,7 +1798,7 @@ class TestRelationshipChecklists(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'rel-{self.id()}', name='ATHIAN SANKAR A/L ELANJELIAN',
+            supabase_user_id=f'rel-{self.id()}', name='MUGILAN ARIVAN A/L KAVINDRAN',
             nric='030303-02-0919', household_size=4)
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
@@ -1806,27 +1806,27 @@ class TestRelationshipChecklists(TestCase):
 
     def test_bc_check_child_mother_father(self):
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'VANITHA A/P MOHAN', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
-                              'bc_mother_name': 'VANITHA A/P MOHAN', 'bc_mother_nric': '030303-02-5230',
-                              'bc_father_name': 'ELANJELIAN A/L VENUGOPAL'})
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
+                              'bc_mother_name': 'SEVANTHI A/P KUMARAVEL', 'bc_mother_nric': '030303-02-5230',
+                              'bc_father_name': 'KAVINDRAN A/L SELVAPATHI'})
         chk = student_bc_check(bc)
         # ⚠ CHANGED TWICE, deliberately. #23 (2026-09-08) made a name with no number amber; the
         # owner's #78 ruling (23 Nov 2026) puts it back: NO NUMBER ON THE DOCUMENT = THE NAME
         # ALONE, as the decision has always read it. The child name matches → green.
         self.assertEqual(chk['child_status'], 'match')      # child name matches; no number read
         self.assertEqual(chk['mother_status'], 'match')     # mother name+NRIC = the mother IC
-        # father vs the student's patronymic (A/L ELANJELIAN → ELANJELIAN). Name-only by
+        # father vs the student's patronymic (A/L KAVINDRAN → KAVINDRAN). Name-only by
         # construction — there is no father NRIC reference — so it is untouched by the one-cell
         # rule and stays green; whether it should is the owner's open question.
         self.assertEqual(chk['father_status'], 'match')
 
     def test_bc_mother_mismatch(self):
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'VANITHA A/P MOHAN', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'STRANGER WOMAN', 'bc_mother_nric': '000101-11-3456'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'mismatch')
 
@@ -1843,7 +1843,7 @@ class TestRelationshipChecklists(TestCase):
         _parent_ic(self.app, 'AGATHAKANAAGAMALOR A/P ARULANANDAN',
                    member='mother', nric='000101-14-5030')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'AGATHA KANAGA MALAR A/P ARULANANDAN',
                               'bc_mother_nric': '000101-14-5030'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check_name')
@@ -1855,7 +1855,7 @@ class TestRelationshipChecklists(TestCase):
         from apps.scholarship.income_engine import student_bc_check
         _parent_ic(self.app, 'KAVITA N. SURE NIAM', member='mother', nric='000101-10-6789')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'KAVITA N. SUBRAMANIAM',
                               'bc_mother_nric': '000101-10-6789'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check_name')
@@ -1868,7 +1868,7 @@ class TestRelationshipChecklists(TestCase):
         from apps.scholarship.income_engine import student_bc_check
         _parent_ic(self.app, 'JEGATHAMBAL A/P ARUMUGAM', member='mother', nric='030303-08-6434')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'PERMANSURY A/P VALAUTHAN',
                               'bc_mother_nric': '6106928'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'mismatch')
@@ -1879,9 +1879,9 @@ class TestRelationshipChecklists(TestCase):
         close number + far name is AMBER ('check_both': both cells read, a person reads the row),
         no longer red — only both far, or far + missing, blocks."""
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'VANITHA A/P MOHAN', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'STRANGER WOMAN',
                               'bc_mother_nric': '030303-02-5231'})   # one digit out
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check_both')
@@ -1889,9 +1889,9 @@ class TestRelationshipChecklists(TestCase):
     def test_a_differing_name_with_NO_nric_read_stays_red(self):
         """Nothing to vouch with. An unread number must not be treated as agreement."""
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'VANITHA A/P MOHAN', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'STRANGER WOMAN', 'bc_mother_nric': ''})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'mismatch')
 
@@ -1903,7 +1903,7 @@ class TestRelationshipChecklists(TestCase):
         from apps.scholarship.income_engine import student_bc_check
         _parent_ic(self.app, 'MAGESWARY A/P RAJAGOPAL', member='mother', nric='000101-10-5692')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'MAGESWARY A/P RAJAGOPAL',
                               'bc_mother_nric': '000101-10-5693'})  # AI misread: 2 → 3
         self.assertEqual(student_bc_check(bc)['mother_status'], 'match')
@@ -1914,7 +1914,7 @@ class TestRelationshipChecklists(TestCase):
         from apps.scholarship.income_engine import student_bc_check
         _parent_ic(self.app, 'MAGESWARY A/P RAJAGOPAL', member='mother', nric='000101-10-5692')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'ATHIAN SANKAR A/L ELANJELIAN',
+                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
                               'bc_mother_name': 'MAGESWARY A/P RAJAGOPAL',
                               'bc_mother_nric': '030303-10-1234'})  # wholly different number
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check')
@@ -1926,7 +1926,7 @@ class TestRelationshipChecklists(TestCase):
         _parent_ic(self.app, 'RAJA A/L KUMAR', member='guardian', nric='000101-05-5555')
         g = _add_doc(self.app, 'guardianship_letter', student_verdict='ok',
                      fields={'guardian_name': 'RAJA A/L KUMAR', 'guardian_nric': '000101-05-5555',
-                             'ward_name': 'ATHIAN SANKAR A/L ELANJELIAN', 'doc_kind': 'court_order'})
+                             'ward_name': 'MUGILAN ARIVAN A/L KAVINDRAN', 'doc_kind': 'court_order'})
         chk = student_guardianship_check(g)
         self.assertEqual(chk['guardian_status'], 'match')   # guardian name+NRIC = the guardian IC
         self.assertEqual(chk['ward_status'], 'match')       # ward = the student
