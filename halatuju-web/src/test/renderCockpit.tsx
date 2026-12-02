@@ -78,13 +78,16 @@ export interface CockpitAuth {
   /** The served permission list (#39). Defaults to the role's PRESET, as `/admin/role/` serves it;
    *  pass a list to mount a person with a saved CUSTOM set. */
   permissions?: string[]
+  /** The served `page_keys` (the doors the page reads). Defaults to the role's preset; pass the preset plus
+   *  a key to mount a team member GRANTED it, as `GET /admin/role/` serves them (TD-851). */
+  pageKeys?: string[]
 }
 
 /** The id a QC or org_admin signs in as by default — deliberately NOT the assignee's, because a
  *  `qc` who reviewed the case may not QC it (the cockpit hides the panel; the backend refuses). */
 export const OTHER_ADMIN_ID = 43
 
-function authFor({ role, adminId, token = 'test-token', permissions }: CockpitAuth) {
+function authFor({ role, adminId, token = 'test-token', permissions, pageKeys }: CockpitAuth) {
   const own = adminId !== undefined
     ? adminId
     : (role === 'reviewer' || role === 'admin' ? ASSIGNED_ADMIN_ID : OTHER_ADMIN_ID)
@@ -95,7 +98,7 @@ function authFor({ role, adminId, token = 'test-token', permissions }: CockpitAu
       is_super_admin: role === 'super',
       role,
       permissions: permissions ?? servedPermissions(role),
-      page_keys: servedPageKeys(role),   // M3c: the cockpit reads the server's doors
+      page_keys: pageKeys ?? servedPageKeys(role),   // M3c: the cockpit reads the server's doors
       admin_id: own,
       admin_name: 'Test Officer 04',
       org_name: 'Test Organisation',
