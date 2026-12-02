@@ -21,7 +21,7 @@ real tables (known gaps: ``docs/document-chip-standard.md``).
 import json
 import pathlib
 
-from .. import doc_chips, doc_chips_academic, doc_chips_offer as O, doc_chips_relationship
+from .. import doc_chips, doc_chips_academic, doc_chips_identity as ID, doc_chips_offer as O, doc_chips_relationship
 from .. import doc_chips_student as student
 
 CATALOG_PATH = pathlib.Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' / 'chip_words.json'
@@ -99,17 +99,19 @@ def _families():
                             (_D + 'genuineness.sampleDoc', _D + 'genuineness.offerNotOffer',
                              _D + 'genuineness.offerSuspect', _D + 'genuineness.askFinal',
                              _D + 'genuineness.notResults', _D + 'genuineness.note')),
+        # chip Doc 7 (doc_chips_identity): Type, Name, IC No (the field names only), the address read as a
+        # plain value; the own IC keeps its sample / not-genuine note where no Type chip says it
         'identity_card': _fam(
-            ('name', 'ic_no') + _GEN_KEYS, ('icNo', 'name', 'address', 'genuineness'),
+            ('name', 'ic_no') + _GEN_KEYS, ('type', 'icNo', 'name', 'address', 'genuineness'),
             _s(_ENGINE, gen),
-            [_D + 'icCheck.' + w for w in ('match', 'partial', 'mismatch', 'unreadable', 'none')]
-            + [_D + 'icCheck.fromIc', _D + 'icCheck.notGenuine']),
+            [_D + 'icCheck.' + k for k in ('type', 'icNo', 'name', 'address', 'notGenuine')]
+            + [_D + 'genuineness.sampleDoc']),
         'parent_ic': _fam(
-            ('name', 'ic_no', 'wrong_card', 'relationship') + _GEN_KEYS, ('icNo', 'name', 'address'),
-            # doc_chips._parent_ic literals: readable / not_readable / wrong_card; student: the match words
-            _s(_ENGINE, gen, ('readable', 'not_readable', 'wrong_card')),
-            [_D + 'icCheck.fromTheirIc', _D + 'incomeIcCheck.wrongCard', _D + 'incomeIcCheck.matchesProof',
-             _D + 'incomeIcCheck.proofMismatch']),
+            ('name', 'ic_no', 'relationship') + _GEN_KEYS, ('type', 'icNo', 'name', 'address'),
+            # doc_chips_identity: not_readable / wrong_card (owner D: the wrong-card chip is retired, Name and
+            # IC No go amber with this reason), the proof words match / mismatch / no_ref
+            _s(_ENGINE, gen, (ID.NOT_READABLE_REASON, ID.WRONG_CARD_REASON)),
+            [_D + 'icCheck.' + k for k in ('type', 'icNo', 'name', 'address')]),
         'offer_letter': _fam(
             tuple(O.OFFER_KEYS) + ('switched',) + _GEN_KEYS + tuple(
                 k for _t, c, _f, k in doc_chips._YEAR_SOURCES if c == 'pathway_check'),

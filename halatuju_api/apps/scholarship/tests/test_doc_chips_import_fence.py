@@ -2,8 +2,9 @@
 
 The chip modules are ``doc_chips`` (the officer's chips), ``doc_chips_student`` (the student's,
 chip standard S1) and ``doc_chips_academic`` (the results slip, higher results,
-semester result and school-leaving certificate, both audiences, S5), ``doc_chips_relationship`` (S6)
-and ``doc_chips_offer`` (the offer letter, both audiences, S7). Five locks, because no single one is enough here:
+semester result and school-leaving certificate, both audiences, S5), ``doc_chips_relationship`` (S6),
+``doc_chips_offer`` (the offer letter, both audiences, S7) and ``doc_chips_identity`` (the own and the
+earner's IC, both audiences, Doc 7). Five locks, because no single one is enough here:
 
 1. DIRECT (static, lazy imports included): no engine file names a chip module at all: imported,
    named as code (N1: a ``doc_chips`` / ``chips_for`` / ``pill_for`` Name or Attribute), or named in
@@ -54,7 +55,7 @@ _NOT_ENGINES = {'tests', 'migrations', 'management', 'views', 'views_admin', 'em
 ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py',
                      'apps/scholarship/eval/chip_words_catalog.py'}   # Sprint 9 Phase A: eval-only, builds the catalog
 _CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
-                 'doc_chips_offer'}   # Sprint 5: + academic; S6: + relationship; S7: + offer
+                 'doc_chips_offer', 'doc_chips_identity'}   # Sprint 5: + academic; S6: + relationship; S7: + offer; Doc 7: + identity
 # The chip family itself (the student module imports the officer one), by FULL path: a file elsewhere
 # that merely shares the name is still scanned.
 _CHIP_PATHS = {f'apps/scholarship/{m}.py' for m in _CHIP_MODULES}

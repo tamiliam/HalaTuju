@@ -19,13 +19,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -43,13 +45,15 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_name"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     }
    ],
    "pill": "check"
@@ -67,19 +71,21 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
   },
   {
-   "name": "ic wrong type caps",
+   "name": "ic wrong type caps, type first",
    "doc": {
     "id": 4,
     "doc_type": "ic",
@@ -93,28 +99,31 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_ic"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "ic suspect keeps reads",
+   "name": "ic suspect keeps reads, type first",
    "doc": {
     "id": 5,
     "doc_type": "ic",
@@ -128,22 +137,25 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "genuine",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_near"
     }
    ],
    "pill": "check"
@@ -163,22 +175,25 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "final_owed"
+    },
+    {
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_read"
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "finalOwed",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_ref"
     }
    ],
    "pill": "unread"
@@ -197,21 +212,24 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "relationship",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -230,18 +248,20 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     }
    ],
-   "pill": "verified"
+   "pill": "unread"
   },
   {
    "name": "parent ic brother check_both",
@@ -257,27 +277,30 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "relationship",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_both"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "parent ic unreadable",
+   "name": "parent ic unreadable: name and number amber",
    "doc": {
     "id": 10,
     "doc_type": "parent_ic",
@@ -290,27 +313,30 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     },
     {
      "key": "relationship",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unknown"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "parent ic wrong card display flag",
+   "name": "parent ic wrong card display flag: name and number amber",
    "doc": {
     "id": 11,
     "doc_type": "parent_ic",
@@ -325,21 +351,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "wrong_card"
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrong_card",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "wrong_card"
     }
    ],
    "pill": "check"
@@ -360,27 +382,30 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "relationship",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "parent ic legacy wrong card",
+   "name": "parent ic legacy wrong card: name and number amber",
    "doc": {
     "id": 13,
     "doc_type": "parent_ic",
@@ -393,21 +418,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "wrong_card"
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrong_card",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "wrong_card"
     }
    ],
    "pill": "check"
@@ -430,22 +451,25 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_ic"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     }
    ],
    "pill": "check"
@@ -2997,15 +3021,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     }
    ],
    "pill": "check"
@@ -3334,13 +3360,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -3361,18 +3389,20 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     }
    ],
-   "pill": "verified"
+   "pill": "unread"
   },
   {
    "name": "parent_ic readable 1, wrong_card an empty object",
@@ -3387,21 +3417,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "wrong_card"
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrong_card",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "wrong_card"
     }
    ],
    "pill": "check"
@@ -9309,6 +9335,243 @@
     }
    ],
    "pill": "check"
+  },
+  {
+   "name": "ic name unreadable is amber",
+   "doc": {
+    "id": 9704,
+    "doc_type": "ic",
+    "vision_name_verdict": "unreadable",
+    "vision_nric_verdict": "match",
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "ic number unreadable, likely genuine shows no type",
+   "doc": {
+    "id": 9705,
+    "doc_type": "ic",
+    "vision_name_verdict": "match",
+    "vision_nric_verdict": "unreadable",
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "parent ic matches the proof",
+   "doc": {
+    "id": 9706,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "030303-14-0101",
+     "name_status": "match",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "parent ic proof mismatch is red",
+   "doc": {
+    "id": 9707,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "030303-14-0102",
+     "name_status": "match",
+     "proof_name_status": "mismatch",
+     "proof_nric_status": "mismatch"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "parent ic no proof yet is grey",
+   "doc": {
+    "id": 9708,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "030303-14-0103",
+     "name_status": "match",
+     "display_proof_name_status": "no_ref",
+     "display_proof_nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "no_ref"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "no_ref"
+    }
+   ],
+   "pill": "unread"
+  },
+  {
+   "name": "parent ic no number read: ic no amber",
+   "doc": {
+    "id": 9709,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "",
+     "name_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "parent ic suspect: type first, no relationship chip",
+   "doc": {
+    "id": 9710,
+    "doc_type": "parent_ic",
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "readable": true,
+     "member": "father",
+     "nric": "030303-14-0104",
+     "name_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "check"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -9337,7 +9600,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -9345,7 +9608,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "address",
@@ -9353,7 +9616,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.icCheck.fromIc"
+     "label": "scholarship.docs.icCheck.address"
     }
    ]
   },
@@ -9379,22 +9642,22 @@
      "key": "icNo",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.mismatch"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.partial"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student ic unreadable and pending",
+   "name": "student ic unreadable amber and pending grey",
    "doc": {
     "id": 9003,
     "doc_type": "ic",
@@ -9413,24 +9676,24 @@
    "chips": [
     {
      "key": "icNo",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.none"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.unreadable"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student ic suspect shows the ic note",
+   "name": "student ic suspect shows the type chip",
    "doc": {
     "id": 9004,
     "doc_type": "ic",
@@ -9448,12 +9711,20 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
      "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -9461,15 +9732,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.icCheck.notGenuine"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -9497,7 +9760,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -9505,7 +9768,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "genuineness",
@@ -9536,12 +9799,20 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
      "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -9549,7 +9820,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "genuineness",
@@ -9596,7 +9867,8 @@
      "address": "SAMPLE ADDRESS 1",
      "proof_kind": "str",
      "proof_name_status": "match",
-     "proof_nric_status": "match"
+     "proof_nric_status": "match",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -9611,7 +9883,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.matchesProof"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -9619,7 +9891,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.matchesProof"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "address",
@@ -9627,7 +9899,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.address"
     }
    ]
   },
@@ -9643,7 +9915,8 @@
      "address": "",
      "proof_kind": "salary_slip",
      "proof_name_status": "mismatch",
-     "proof_nric_status": "mismatch"
+     "proof_nric_status": "mismatch",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -9656,22 +9929,22 @@
      "key": "icNo",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.proofMismatch"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.proofMismatch"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student parent ic wrong card",
+   "name": "student parent ic wrong card: both amber, we check",
    "doc": {
     "id": 9010,
     "doc_type": "parent_ic",
@@ -9683,7 +9956,8 @@
      "proof_kind": "",
      "proof_name_status": "no_ref",
      "proof_nric_status": "mismatch",
-     "display_wrong_card": true
+     "display_wrong_card": true,
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -9694,19 +9968,19 @@
    "chips": [
     {
      "key": "icNo",
-     "status": "not",
-     "state": "red",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.wrongCard"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -9722,7 +9996,8 @@
      "address": "",
      "proof_kind": "",
      "proof_name_status": "no_ref",
-     "proof_nric_status": "no_ref"
+     "proof_nric_status": "no_ref",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -9732,12 +10007,20 @@
    },
    "chips": [
     {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
      "key": "name",
      "status": "unknown",
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -9754,7 +10037,8 @@
      "proof_kind": "str",
      "proof_name_status": "mismatch",
      "proof_nric_status": "no_ref",
-     "display_proof_name_status": "match"
+     "display_proof_name_status": "match",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -9769,7 +10053,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -9777,7 +10061,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.matchesProof"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -9793,7 +10077,8 @@
      "address": "",
      "proof_kind": "",
      "proof_name_status": "no_ref",
-     "proof_nric_status": "no_ref"
+     "proof_nric_status": "no_ref",
+     "readable": true
     },
     "authenticity": {
      "status": "suspect",
@@ -20080,6 +20365,177 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student ic wrong type caps red",
+   "doc": {
+    "id": 9807,
+    "doc_type": "ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "vision_name": "TEST STUDENT ONE",
+    "vision_nric": "030303-14-0105",
+    "vision_address": "",
+    "vision_name_verdict": "match",
+    "vision_nric_verdict": "match",
+    "authenticity": {
+     "status": "not_ic",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student ic name mismatch fix entry",
+   "doc": {
+    "id": 9808,
+    "doc_type": "ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "vision_name": "TEST STUDENT ONE",
+    "vision_nric": "030303-14-0106",
+    "vision_address": "",
+    "vision_name_verdict": "mismatch",
+    "vision_nric_verdict": "match",
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic not readable: reupload",
+   "doc": {
+    "id": 9809,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "name": "",
+     "nric": "",
+     "address": "",
+     "readable": false,
+     "proof_kind": "",
+     "proof_name_status": "no_ref",
+     "proof_nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic suspect: type chip, no note",
+   "doc": {
+    "id": 9810,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "030303-14-0107",
+     "address": "",
+     "readable": true,
+     "proof_kind": "str",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   }

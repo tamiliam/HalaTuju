@@ -246,16 +246,16 @@
         "address",
         "genuineness",
         "icNo",
-        "name"
+        "name",
+        "type"
       ],
       "student_labels": [
-        "scholarship.docs.icCheck.fromIc",
-        "scholarship.docs.icCheck.match",
-        "scholarship.docs.icCheck.mismatch",
-        "scholarship.docs.icCheck.none",
+        "scholarship.docs.genuineness.sampleDoc",
+        "scholarship.docs.icCheck.address",
+        "scholarship.docs.icCheck.icNo",
+        "scholarship.docs.icCheck.name",
         "scholarship.docs.icCheck.notGenuine",
-        "scholarship.docs.icCheck.partial",
-        "scholarship.docs.icCheck.unreadable"
+        "scholarship.docs.icCheck.type"
       ]
     },
     "income_proof": {
@@ -470,8 +470,7 @@
         "name",
         "relationship",
         "type",
-        "wrongType",
-        "wrong_card"
+        "wrongType"
       ],
       "reasons": [
         "",
@@ -522,7 +521,6 @@
         "partial",
         "pending",
         "read",
-        "readable",
         "rejected",
         "stale",
         "suspect",
@@ -535,13 +533,14 @@
       "student_keys": [
         "address",
         "icNo",
-        "name"
+        "name",
+        "type"
       ],
       "student_labels": [
-        "scholarship.docs.icCheck.fromTheirIc",
-        "scholarship.docs.incomeIcCheck.matchesProof",
-        "scholarship.docs.incomeIcCheck.proofMismatch",
-        "scholarship.docs.incomeIcCheck.wrongCard"
+        "scholarship.docs.icCheck.address",
+        "scholarship.docs.icCheck.icNo",
+        "scholarship.docs.icCheck.name",
+        "scholarship.docs.icCheck.type"
       ]
     },
     "relationship": {
