@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: Clean 1 / TD-843 - the fake-IC guard reads the test folders by a glob (tests only, NOT YET RUN, 2026-12-02)
+
+- **What changed:** `test_fake_ics_guard.py` no longer keeps a list of 284 file names. It now guards every text file (`.py`, `.json`, `.html`, `.txt`, `.csv`) in `apps/scholarship/tests/` and `apps/courses/tests/`, with their fixture sub-folders: 947 files today (901 Python, 21 JSON, 25 HTML). A new test file or fixture is guarded from its first commit, with no list to update.
+- **Nothing the old list guarded is lost:** all 284 old entries are still guarded. Eight of them are JSON fixtures, which is why the glob takes more than `.py` files. One is `apps/reports/tests/test_views.py`, outside the two folders; it stays as a named extra file (`EXTRA_FILES`). The rest of `apps/reports/tests/` is not added.
+- **No file needed a clean-up:** the 663 files that were not on the list were scanned by script first. Every one has 0 hits. So the switch adds no exception. EXCEPTIONS is unchanged (142 in 27 files).
+- **Two new checks:** each guarded folder must give at least one test file (a moved or renamed folder fails, it does not pass with nothing to check), and every file named in EXCEPTIONS must be a guarded file (an exception for a file that is gone fails).
+- **Not in scope:** the 18 non-test source files stay out. Binary fixtures are not read (none exist today).
+- **Check by script (not pytest):** 947 files, 0 mismatches between each file's count and its allowance; the three plain tests pass when called directly.
+
 ### test: Clean 1 / TD-843 chunk 8 - scholarship tests (td378 reverify ic to whatsapp) use obvious fake ICs (tests only, NOT YET RUN, 2026-12-02)
 
 - **Scope:** 34 files in `apps/scholarship/tests/`, `test_td378_reverify_ic.py` to `test_whatsapp.py`; 33 changed, `test_vircle.py` is only added to the guard. One file outside the 34 follows: `test_split_combined_results.py:107` (the no-leak token `'030101'` to `'030303'`, following `test_third_route_s4.py`). Rule as in chunks 1 to 7: the 6-digit date becomes 030303, or 000101 for a second person; state digits, serial and separators stay; one person keeps one number in every shape (dash-less, glued, masked, in letter text, in expected values, as no-leak tokens). No verdict, status, band, amount, count or year was changed. Scan: 34 files / 297 hits to 4 / 20 (4 / 18 after review round 1, below).
