@@ -141,7 +141,7 @@ describe('W-A incomeRequirements — what the student is asked for', () => {
     // TestEachWayAlone.test_way1_usable_payslip / TestHouseholdShapes.test_blank_wizard_...).
     // The drift is BENIGN in direction — the extra card is optional, so nobody is newly blocked —
     // but a file whose header says "Pure mirror … Keep the two in lockstep" has been out of
-    // lockstep since the #55 / DIVIYA fix, and nothing would have said so.
+    // lockstep since the #55 / NIRMALA fix, and nothing would have said so.
     const mononym = incomeRequirements(
       { income_route: 'salary', income_working_members: ['father'] },
       { studentHasPatronymic: false })

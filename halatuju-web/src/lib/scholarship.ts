@@ -590,7 +590,7 @@ export function applyFormError(form: ApplyFormState, examType?: Qualification): 
   if (!form.declarationName.trim()) return 'declaration'
   // The full name is entered twice (About Me + declaration signature); they MUST
   // match before submitting. This forces a real legal name into About Me — which
-  // otherwise pre-fills with the Google handle (e.g. 'Sharmila 1204'). Hard block.
+  // otherwise pre-fills with the Google handle (e.g. 'Anita 1204'). Hard block.
   if (declarationNameMismatch(form)) return 'declarationMismatch'
   return null
 }

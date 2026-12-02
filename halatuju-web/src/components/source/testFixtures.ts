@@ -14,18 +14,18 @@ import type {
 const GIFT = { code: 'flag', name: 'Harapan Bursary' }
 
 export const PROFILE: SourceProfile = {
-  user: { name: 'Audrey Koh Sui Ean', email: 'muetmyway@example.org' },
-  source: { name: 'MUETMyWay', code: 'muet', contact_person: 'Audrey Koh Sui Ean',
-            contact_email: 'muetmyway@example.org', phone: '016-845 1270', organisation: 'Harapan' },
+  user: { name: 'Meena Koh Sui Ean', email: 'muetmyway@example.org' },
+  source: { name: 'MUETMyWay', code: 'muet', contact_person: 'Meena Koh Sui Ean',
+            contact_email: 'muetmyway@example.org', phone: '010-000 0000', organisation: 'Harapan' },
 }
 
 /** `admin/me/` for the same source user (common profile S1). */
 export const ME: AdminMe = {
-  id: 9, name: 'Audrey Koh Sui Ean', email: 'muetmyway@example.org', role: 'source_partner', is_super: false,
+  id: 9, name: 'Meena Koh Sui Ean', email: 'muetmyway@example.org', role: 'source_partner', is_super: false,
   organisation: { id: 2, name: 'Harapan' }, source: { id: 3, name: 'MUETMyWay' }, referral_partner: null,
   programmes: [{ id: 5, code: 'flag', name: 'Flagship' }], permissions: [],
   first_seen_at: '2026-10-30T09:00:00Z', last_seen_at: '2026-10-31T08:00:00Z',
-  job_title: '', highest_position: '', about: '', phone: '016-845 1270', share_phone_with_team: false,
+  job_title: '', highest_position: '', about: '', phone: '010-000 0000', share_phone_with_team: false,
   share_phone_with_students: true, photo_url: null,
 }
 

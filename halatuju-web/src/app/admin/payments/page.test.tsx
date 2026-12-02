@@ -224,7 +224,7 @@ describe('several gifts and none chosen', () => {
 
   it('⚠ an ADMIN (no gift cards on the Programmes page) is ASKED here, never sent there', async () => {
     // The defect's own role. `maySeeGifts` on the Programmes page is super + org_admin, so a
-    // redirect would land Kulaly on a page with no gift to click.
+    // redirect would land Rani on a page with no gift to click.
     asRole('admin')
     inScope()
     expect(await screen.findByTestId('choose-programme')).toBeTruthy()

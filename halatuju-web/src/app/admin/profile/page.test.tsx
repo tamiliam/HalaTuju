@@ -406,7 +406,7 @@ describe('a source user', () => {
     const both = screen.getAllByDisplayValue('muetmyway@example.org') as HTMLInputElement[]
     expect(both.map((i) => i.disabled)).toEqual([true, false])
     expect(save().disabled).toBe(true)
-    fireEvent.change(screen.getByDisplayValue('016-845 1270'), { target: { value: '0168451271' } })
+    fireEvent.change(screen.getByDisplayValue('010-000 0000'), { target: { value: '0100000001' } })
     expect(save().disabled).toBe(false)
     expect(mockApi.getAdminProfile).not.toHaveBeenCalled()
   })
@@ -415,12 +415,12 @@ describe('a source user', () => {
     mockApi.updateSourceProfile.mockResolvedValue({
       ...PROFILE, source: { ...PROFILE.source, contact_person: 'Kavi' } })
     render(<ProfilePage />)
-    const person = (await screen.findAllByDisplayValue('Audrey Koh Sui Ean'))[1]
+    const person = (await screen.findAllByDisplayValue('Meena Koh Sui Ean'))[1]
     fireEvent.change(person, { target: { value: 'Kavi' } })
     fireEvent.click(save())
     await waitFor(() => expect(mockApi.updateSourceProfile).toHaveBeenCalledWith({
       source: { name: 'MUETMyWay', contact_person: 'Kavi', contact_email: 'muetmyway@example.org',
-                phone: '016-845 1270' },
+                phone: '010-000 0000' },
     }, { token: 'tok' }))
     expect(await screen.findByText('admin.profileUpdated')).toBeTruthy()
     expect(mockApi.updateAdminMe).not.toHaveBeenCalled()
@@ -429,10 +429,10 @@ describe('a source user', () => {
 
   it('a changed own name goes through admin/me (S2) and refreshes the header', async () => {
     render(<ProfilePage />)
-    const own = (await screen.findAllByDisplayValue('Audrey Koh Sui Ean'))[0]
-    fireEvent.change(own, { target: { value: 'Audrey K' } })
+    const own = (await screen.findAllByDisplayValue('Meena Koh Sui Ean'))[0]
+    fireEvent.change(own, { target: { value: 'Meena K' } })
     fireEvent.click(save())
-    await waitFor(() => expect(mockApi.updateAdminMe).toHaveBeenCalledWith({ name: 'Audrey K' }, { token: 'tok' }))
+    await waitFor(() => expect(mockApi.updateAdminMe).toHaveBeenCalledWith({ name: 'Meena K' }, { token: 'tok' }))
     expect(mockApi.updateSourceProfile).not.toHaveBeenCalled()
     await waitFor(() => expect(refreshRole).toHaveBeenCalled())
   })
@@ -441,8 +441,8 @@ describe('a source user', () => {
     mockApi.getSourceProfile.mockResolvedValue({ ...PROFILE, source: { ...PROFILE.source, phone: '12' } })
     mockApi.updateSourceProfile.mockResolvedValue(PROFILE)
     render(<ProfilePage />)
-    const own = (await screen.findAllByDisplayValue('Audrey Koh Sui Ean'))[0]
-    fireEvent.change(own, { target: { value: 'Audrey K' } })
+    const own = (await screen.findAllByDisplayValue('Meena Koh Sui Ean'))[0]
+    fireEvent.change(own, { target: { value: 'Meena K' } })
     expect(save().disabled).toBe(false)
     expect(screen.queryByText('profile.invalidPhone')).toBeNull()
     // …but an EDITED bad phone still does.
@@ -462,7 +462,7 @@ describe('a source user', () => {
   it('L10: a refusal sits beside Save and takes the focus', async () => {
     mockApi.updateSourceProfile.mockRejectedValue(Object.assign(new Error('x'), { code: 'bad_email' }))
     render(<ProfilePage />)
-    fireEvent.change(await screen.findByDisplayValue('016-845 1270'), { target: { value: '0168451271' } })
+    fireEvent.change(await screen.findByDisplayValue('010-000 0000'), { target: { value: '0100000001' } })
     fireEvent.click(save())
     const alert = await screen.findByRole('alert')
     expect(alert.parentElement).toBe(save().parentElement)
@@ -473,7 +473,7 @@ describe('a source user', () => {
     'shows the %s refusal in its own words', async (code) => {
       mockApi.updateSourceProfile.mockRejectedValue(Object.assign(new Error(code), { code }))
       render(<ProfilePage />)
-      fireEvent.change(await screen.findByDisplayValue('016-845 1270'), { target: { value: '0168451271' } })
+      fireEvent.change(await screen.findByDisplayValue('010-000 0000'), { target: { value: '0100000001' } })
       fireEvent.click(save())
       const words = code === 'odd' ? 'generic' : code
       await waitFor(() => expect(screen.getByRole('alert').textContent)

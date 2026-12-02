@@ -205,7 +205,7 @@ describe('patronymic connectors (name_order.CONNECTOR_RE vs incomeWizard PATRONY
   })
 
   it('a mononym carries none, on both sides', () => {
-    expect(hasPatronymic('DIVIYA')).toBe(false)
+    expect(hasPatronymic('NIRMALA')).toBe(false)
     expect(hasPatronymic('')).toBe(false)
   })
 })

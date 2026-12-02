@@ -1674,7 +1674,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       recommended_by_name: '',
       recommended_at: null,
       rejected_by: 'suresh@example.com',
-      rejected_by_name: 'Suresh Thirugnanam',
+      rejected_by_name: 'Kumar Sample',
       rejected_at: '2026-07-23T00:00:00Z',
       last_decision_reopen: null,
       ...over,
@@ -1692,7 +1692,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
     }))
     expect(steps).toEqual([
       { kind: 'reviewerDeclined', name: 'Sevanthi', date: '2026-07-22T00:00:00Z' },
-      { kind: 'qcAcceptedDecline', name: 'Suresh Thirugnanam', date: '2026-07-23T00:00:00Z' },
+      { kind: 'qcAcceptedDecline', name: 'Kumar Sample', date: '2026-07-23T00:00:00Z' },
     ])
   })
 
@@ -1700,7 +1700,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
       verdict_decided_by: 'Suresh@Example.com',   // case-insensitive match
-      verdict_decided_by_name: 'Suresh Thirugnanam',
+      verdict_decided_by_name: 'Kumar Sample',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
     expect(steps.map((s) => s.kind)).toEqual(['reviewerDeclined', 'declined'])
@@ -1709,7 +1709,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('keeps the one-line record for a rejection with no recorded verdict', () => {
     // Engine buckets (merit/need/ineligible) and the org-admin reject at shortlisted.
     expect(rejectionTrail(rejected())).toEqual([
-      { kind: 'declined', name: 'Suresh Thirugnanam', date: '2026-07-23T00:00:00Z' },
+      { kind: 'declined', name: 'Kumar Sample', date: '2026-07-23T00:00:00Z' },
     ])
   })
 
@@ -1721,7 +1721,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
         reopened_by: 'suresh@example.com',
-        reopened_by_name: 'Suresh Thirugnanam',
+        reopened_by_name: 'Kumar Sample',
         reviewer_name: 'Kaneswaran',
         reason: 'Merit is 5A-, not selected.',
         created_at: '2026-07-23T00:00:00Z',
@@ -1741,7 +1741,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       verdict_decided_by_name: 'Sevanthi',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
-        reopened_by: 'suresh@example.com', reopened_by_name: 'Suresh Thirugnanam',
+        reopened_by: 'suresh@example.com', reopened_by_name: 'Kumar Sample',
         reviewer_name: 'Sevanthi', reason: 'Confirm with the student first.',
         created_at: '2026-07-22T06:00:00Z',
       },
@@ -1756,7 +1756,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       verdict_decided_by_name: 'Divya Adinarayanan',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       recommended_by: 'suresh@example.com',
-      recommended_by_name: 'Suresh Thirugnanam',
+      recommended_by_name: 'Kumar Sample',
       recommended_at: '2026-07-23T00:00:00Z',
     }))
     expect(steps.map((s) => s.kind)).toEqual([

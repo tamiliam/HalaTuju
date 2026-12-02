@@ -24,7 +24,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/lib/admin-api')
 
 const mockApi = api as jest.Mocked<typeof api>
-const SIG = { name: 'Kulaly Maker', email: 'k@x.com', at: '2026-10-19T02:00:00Z' }
+const SIG = { name: 'Rani Maker', email: 'k@x.com', at: '2026-10-19T02:00:00Z' }
 
 const run = (over: Partial<api.PaymentRunDetail> = {}): api.PaymentRunDetail => ({
   id: 3, reference: 'PR-2026-11-01', payment_date: '2026-11-01', period_month: '2026-11-01',

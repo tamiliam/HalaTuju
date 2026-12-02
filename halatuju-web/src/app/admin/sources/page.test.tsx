@@ -215,7 +215,7 @@ describe('inviting a source, and the edit lock once it has joined', () => {
   const three = [
     { ...SOURCES[0], sign_in: 'none', user_count: 0 },
     { ...SOURCES[0], id: 2, code: 'learnifi', name: 'LearnifAI', sign_in: 'invited', user_count: 1 },
-    { ...SOURCES[0], id: 3, code: 'muet', name: 'MUETMyWay', contact_person: 'Audrey',
+    { ...SOURCES[0], id: 3, code: 'muet', name: 'MUETMyWay', contact_person: 'Meena',
       sign_in: 'joined', user_count: 1 },
   ] as unknown as api.SourceItem[]
 
@@ -278,12 +278,12 @@ describe('inviting a source, and the edit lock once it has joined', () => {
  * table): the same confirm wording, the same endpoint (`revokeSourceUser`), a banner, then a re-read.
  */
 describe('the source\'s person, and Remove (I2)', () => {
-  const AUDREY = { id: 42, name: 'Audrey Koh', email: 'muet@example.org', joined_at: '2026-10-20T00:00:00Z',
-    manageable: true, phone: '016-845 1270' }
-  const rows = (person: Partial<api.SourcePerson> | null = AUDREY) => [
+  const MEENA = { id: 42, name: 'Meena Koh', email: 'muet@example.org', joined_at: '2026-10-20T00:00:00Z',
+    manageable: true, phone: '010-000 0000' }
+  const rows = (person: Partial<api.SourcePerson> | null = MEENA) => [
     { ...SOURCES[0], sign_in: 'none', user_count: 0, person: null },
     { ...SOURCES[0], id: 3, code: 'muet', name: 'MUETMyWay', sign_in: 'joined', user_count: 1,
-      person: person && { ...AUDREY, ...person } },
+      person: person && { ...MEENA, ...person } },
   ] as unknown as api.SourceItem[]
   let confirm: jest.SpyInstance
 
@@ -304,9 +304,9 @@ describe('the source\'s person, and Remove (I2)', () => {
     await shown()
     for (const where of ['row', 'card']) {
       const block = screen.getByTestId(`source-person-${where}-muet`)
-      expect(block.textContent).toContain('Audrey Koh')
+      expect(block.textContent).toContain('Meena Koh')
       expect(block.textContent).toContain('muet@example.org')
-      expect(block.textContent).toContain('016-845 1270')
+      expect(block.textContent).toContain('010-000 0000')
       expect(within(block).getByText('admin.sources.person.remove').className).toContain('text-critical-600')
     }
     expect(screen.getByTestId('sign-in-muet').textContent).toContain('admin.sources.signIn.joined')
@@ -318,7 +318,7 @@ describe('the source\'s person, and Remove (I2)', () => {
     confirm.mockReturnValueOnce(false)
     await shown()
     fireEvent.click(removeLink())
-    expect(confirm).toHaveBeenCalledWith('admin.sources.person.removeConfirm|Audrey Koh,MUETMyWay')
+    expect(confirm).toHaveBeenCalledWith('admin.sources.person.removeConfirm|Meena Koh,MUETMyWay')
     expect(mockApi.revokeSourceUser).not.toHaveBeenCalled()
   })
 
@@ -331,7 +331,7 @@ describe('the source\'s person, and Remove (I2)', () => {
   })
 
   it.each([
-    ['not_active', 'admin.sources.person.notActive|Audrey Koh'],
+    ['not_active', 'admin.sources.person.notActive|Meena Koh'],
     ['surprise', 'admin.sources.person.removeFailed'],
   ])('a Remove refused %s says so in plain words, and re-reads', async (code, words) => {
     mockApi.revokeSourceUser.mockRejectedValueOnce(Object.assign(new Error(code), { code }))
@@ -344,7 +344,7 @@ describe('the source\'s person, and Remove (I2)', () => {
   it('offers no Remove where the server says the person is not this viewer\'s to manage', async () => {
     mockApi.getSources.mockResolvedValue({ sources: rows({ manageable: false }) })
     await shown()
-    expect(screen.getByTestId('source-person-row-muet').textContent).toContain('Audrey Koh')
+    expect(screen.getByTestId('source-person-row-muet').textContent).toContain('Meena Koh')
     expect(screen.queryByText('admin.sources.person.remove')).toBeNull()
   })
 
