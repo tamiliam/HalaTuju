@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 - **Cause:** both files read real PDFs through the pdfium child (`pdfium_run`), which the live code kills at 20 s (and 20 s in all per document). On a busy machine a child past that is killed, the page then has no layout (`read_no_layout`), and a test expecting a lock or `not_inked` fails. Reproduced by shrinking the limit to 0.25 s: 80 failures. Live limits unchanged (the safe answer is right in production).
 - **Fix (tests only):** `tests/_timing.unhurried_pdfium()` lifts `TIMEOUT_S`, `DOC_BUDGET_S` and `DOC_WAIT_S` for `test_ink_attacks.py` and `test_pdf_gate_lookup_work.py` (setUpModule/tearDownModule).
 
+### fix: TD-EPF-DISPLAY - old EPF reads show no leading colon or bare RM (display only, 2026-12-01)
+
+- **fix (TD-EPF-DISPLAY):** EPF statements read before parser 1.3.0 no longer show a leading colon on the statement date or a bare "RM" as the balance. Cleaned at display time in `identity_checks.student_income_proof_check` through `doc_parse_epf.epf_shown_date` / `epf_shown_balance`; stored data, parser verdicts, freshness and income unchanged. Tests: `test_epf_display.py`.
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
