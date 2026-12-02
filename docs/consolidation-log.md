@@ -18,6 +18,7 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-02 7d0169180 5f5c5bab8 0bf256095 c43e418aa fix: TD-842 step 1 - job logs hold ids, counts and exception class names only, no personal data - api, seven management commands (backfill_admin_seen, backfill_invitations, grandfather_sponsor_terms, import_vircle_csv, send_application_nudges, send_application_reminders, stuck_report)
 - 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
 - 2026-12-02 b751d980c cffa3243c a9b43eec0 af942ae0d 1047b5472 c406bc9f6 fix: Reviewer Fix A - a never-signed-in invitee is not working staff (rule B: still listed on the Reviewers table and page, labelled Not signed in yet); plain words in the Assigned column (TD-844) - api + web, staff_permissions.py, staff_languages.py, staff_notifications.py, views_admin/reviewers.py, AssignListPicker.tsx, TeamTables.tsx
+- 2026-12-02 bf5d6d6dd 97dad4ba9 af79f4d57 a5498f77f 063afb41e fix: Reviewer Fix B - the Applications Assigned-to filter reads its own list, per gift (TD-850) - api + web, assignee_filter.py, views_admin/lifecycle.py, views_admin/base.py, scholarship/page.tsx
 
 
 ## Sprints since the last review

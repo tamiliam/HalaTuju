@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Reviewer Fix B (TD-850) - the Applications "Assigned to" filter reads its own list, per gift (2026-12-02)
+
+- **What it does:** the "Assigned to" filter on the Applications list no longer borrows the assign picker's list. It reads its own list: `assignable-admins/?for=filter`, per gift (`?programme=`). It names the current reviewers with access to that gift, and the past assignees of that gift (people who still hold one of its cases but are not current reviewers of it; a never-signed-in holder is labelled "(not signed in yet)"). The per-case assign picker and the QC pickers are unchanged.
+- **Where:** `scholarship/assignee_filter.py` (new), `AdminAssignableAdminsView` in `views_admin/lifecycle.py`, `_case_list_fence` in `views_admin/base.py` (one home for the Applications list's read fence; the list itself now calls it), `lib/admin-api/assigneeFilter.ts` and `app/admin/scholarship/page.tsx`.
+- **The fence:** the filter list sits behind the Applications list's own fence. Partner and finance get 403 on `?for=filter`, as the list does. More than one `for` value is 400 (`unknown_purpose`), and that 400 comes before the 403 check. A single empty `for=` gives the plain reply, as before. An unknown gift, or another tenant's gift, is 404. A reviewer with the "assigned" scope gets only the holders of their own cases under Past reviewers.
+- **Person id from the URL:** normalised on the web side (`assigned=007` becomes 7 in the state, the select, the API call and the address bar). A value that is not a safe whole number means no filter.
+- **Decision (lead, 2 Dec 2026):** Past reviewers stays strict. A holder is listed only for a case of the holder's own organisation, so a super admin with no organisation who holds a case is not listed there. This is a decision, not a gap.
+- **No "Anyone" over a filtered list:** while the names load, or once the gift changes, the filter never shows "Anyone" while the list is filtered by a person. The old gift's names go at once; a person the new gift lacks is dropped from the filter once the names are in.
+- **Reviews:** three rounds. Round 1 failed (three guard tests went red and the filter list skipped the list's per-role fence; no cross-organisation leak was found); all of it was fixed in the branch. Round 2 passed with fixes (all round 1 findings closed). Round 3 passed with no findings.
+- **Tests:** new `test_assignee_filter.py` (groups per gift, one `for` only, the fence, archived holder, the plain and per-case replies pinned for an org-less super over two organisations); `page.assigneeFilter.test.tsx` extended; the other list page tests moved to the new call; the archive-reader census lists the two new readers.
+- **Release note:** no migration. Services: api + web. Owner phone check after it is live: an org admin opens Applications, picks a gift, opens "Assigned to", and sees only that gift's reviewers and past assignees.
+- **Known limits (TD-850):** see the register entry. The plain reply of the same endpoint had no role gate: that is a separate item, TD-851.
+- **New message keys (en / ms / ta), for the translation owner to check ms and ta:**
+  - `admin.scholarship.pastNotSignedIn` (new): "{name} (not signed in yet)" / "{name} (belum log masuk)" / "{name} (இன்னும் உள்நுழையவில்லை)"
+  - No other key was added. The sandbox page needed no new key.
+
 ### fix: Reviewer Fix A (TD-844) - a staff person who never signed in is not working staff; the Assigned column uses plain words (2026-12-02)
 
 - **The rule (owner, 2 Dec 2026):** a staff person who was invited and never signed in (`first_seen_at` is empty) is a pending invitee. They are not working staff and cannot be picked: not in the assign lists, the gift report, the Team Admins tab, or the organisation-admin side of case-note notices. The Team candidates list still shows them, with the label "Not signed in yet", by design.
