@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: the phone test warms every page in Malay and Tamil too (TD-889, test suite only, 2026-12-03)
+
+- **Problem:** a full `npm run mobile-check` on a busy machine lost 76 of 848 cells. All were Malay or Tamil cells, and all timed out on the network-idle wait. The English cells passed.
+- **Cause:** the warm-up (`halatuju-web/mobile-check/warmup.ts`) opened each page once, in English. Malay and Tamil come as lazy message slices (`src/lib/messageChunks.ts`), and `next dev` compiles a slice the first time a page asks for it. So those compiles ran inside the measured cells.
+- **Fix:** the warm-up now makes three serial passes: English (compiles the routes), then Malay, then Tamil. It sets the language the same way the measured cell does (the `halatuju_locale` localStorage key). On each Malay and Tamil visit it waits for `<html lang>` to change and for the network to go quiet. A page that fails to warm is still not an error: the measured visit reports it.
+- **Not changed:** no app code. The measured cells keep their 30 s step timeouts, retries (0) and workers. The warm-up takes about three times as long as before.
+- **Gate:** one full mobile-check run through the test queue on this branch. The result is in the hand-back to the lead.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
