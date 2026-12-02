@@ -49,14 +49,18 @@ IDENTITY SIDE EFFECT (read before the EPF run): after this capture these EPF sta
 like a statement uploaded since OCR-2 does. On a later parent IC read they may then count as confirming
 documents for that parent's IC number (rule 1.2.1: ``vision/ic.py`` ``_corroborating_sources`` with
 ``vision/parent_ic_checks.py`` ``KEPT_TEXT_REQUIRED``), where today an EPF with no kept text can only veto.
-Measure it before and after the run with the free corpus dry run, from ``halatuju_api/``:
-
-    python -I apps/scholarship/eval/parent_ic_dryrun.py
-
-(it reads the local corpus only, so the "after" figure moves only once the corpus holds the captured text).
+The corpus dry run (``eval/parent_ic_dryrun.py``) CANNOT show this effect: it reads the local corpus, which
+already holds cached text for all of its EPF statements, so it prints the same figures before and after.
+Instead, before any paid run the lead runs a read-only count on live data (counts only, never a number or
+a name): the live parent ICs that are not confirmed today, AND have an EPF for the same family member that
+is genuine, has no stored text and carries the same 12-digit IC, AND have no other confirming document.
+That count is the most cards the run can newly let through; the owner sees it before saying yes.
 
     python manage.py capture_parent_ic_text --doc-type epf                                         # dry run
-    python manage.py capture_parent_ic_text --doc-type epf --run --limit 100 --max-cost-usd 0.50   # the capture
+    python manage.py capture_parent_ic_text --doc-type epf --run --limit 100 --max-cost-usd 0.15   # the capture
+
+(100 documents are at most 100 units, US$0.15, so a cap of 0.15 lets all 100 through; a digital PDF
+costs 0 units, anything else 1, page 1 only.)
 """
 import logging
 from decimal import Decimal, InvalidOperation

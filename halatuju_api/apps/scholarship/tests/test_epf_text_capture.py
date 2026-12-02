@@ -2,8 +2,8 @@
 
 Every Vision seam is mocked; no network, no live database. The text is made up. Pins: the default is still
 the parent IC capture (rows, meter source, output); epf selects only live EPF rows with a file, no stored text
-and not waiting in the read queue; its meter source is ``epf_capture``; the limit and the cost cap hold; the
-dry run reads nothing; output names the doc type and carries ids and counts only.
+and not waiting in the read queue; its meter source is ``epf_capture``; the limit, the cost cap and the in-a-row stops
+hold (a free text-layer read resets the fetch-failure count); the dry run reads nothing; output names the doc type and carries ids and counts only.
 """
 from io import StringIO
 from unittest import mock
@@ -204,6 +204,41 @@ class TestEpfCapture(TestCase):
         self.assertEqual(fetch.call_count, 1)
         self.assertIn('STOPPED: cost cap', out)
         self.assertEqual([bool(self.kept(d)) for d in images], [True, False, False])
+
+    def run_fetches(self, fetched):
+        """One fetch answer per selected EPF, in id order (b'' = a failed fetch, a PDF = a free text-layer
+        read). Every Vision seam must stay unused."""
+        with mock.patch(V + '_fetch_image_bytes', side_effect=fetched) as fetch, \
+                mock.patch(V + '_pdf_text_layer', return_value=PDF_LAYER_TEXT), \
+                _vision() as seam, mock.patch('google.cloud.vision.ImageAnnotatorClient') as client, \
+                _now_on_commit():
+            out = self.run_cmd('--doc-type', 'epf', '--run', '--limit', '10', '--max-cost-usd', '1')
+        seam.assert_not_called()
+        client.assert_not_called()
+        return out, fetch
+
+    def test_five_fetch_failures_in_a_row_stop_an_epf_run(self):
+        for _ in range(7):
+            self.pdf_doc()
+        out, fetch = self.run_fetches([b''] * 7)
+        self.assertEqual(fetch.call_count, 5)
+        self.assertIn('STOPPED: 5 fetches in a row failed', out)
+        self.assertIn('fetch_failed: 5\n', out)
+        self.assertIn('not reached: 2\n', out)
+
+    def test_a_free_text_layer_read_resets_the_fetch_failure_count(self):
+        """Four failed fetches, one digital PDF read from its text layer (0 units), four more failed
+        fetches: never five in a row, so the run does not stop."""
+        docs = [self.pdf_doc() for _ in range(9)]
+        out, fetch = self.run_fetches([b''] * 4 + [b'%PDF-1.4 made up'] + [b''] * 4)
+        self.assertEqual(fetch.call_count, 9)
+        self.assertNotIn('STOPPED', out)
+        self.assertIn('fetch_failed: 8\n', out)
+        self.assertIn('stored: 1\n', out)
+        self.assertIn('not reached: 0\n', out)
+        self.assertIn('Vision units charged (upper bound): 0;', out)
+        self.assertEqual([bool(self.kept(d)) for d in docs], [False] * 4 + [True] + [False] * 4)
+        self.assertEqual(self.kept(docs[4]).source, 'pdf_text_layer')
 
     def test_an_image_epf_is_one_unit_and_no_mykad_read(self):
         doc = self.doc()
