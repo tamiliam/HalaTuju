@@ -3,8 +3,9 @@
 A Malaysian IC is YYMMDD-SS-NNNN. An IC-shaped run (6-2-4 digits, with up to three
 non-digit characters between the parts) with a month of 01-12 and a day of 01-31 is
 allowed only when it is an agreed fake: birth date 030303 or 000101 (any state, any
-serial). A file in EXCEPTIONS may keep a set count of other numbers; each has its reason.
-Failures print file:line only, never the digits. Later chunks add their files here.
+serial). A file in EXCEPTIONS may keep up to a set count of other numbers; each has
+its reason. Failures print file:line only, never the digits. Later chunks add their
+files here.
 """
 import re
 from pathlib import Path
