@@ -15,6 +15,9 @@ dates and serials (wave 1 used an unreal code 17, which the place-code check ref
 no visible FAKE mark - the manifest names the fakes. No network, no paid API. Deterministic (no clock, no
 random): re-running gives the same bytes.
 
+Eval tool only. It sits in eval/ with the other eval tools. No app code imports it;
+the live service never runs it.
+
 Run (from halatuju_api):  python -m apps.scholarship.eval.make_fake_set
 Output: eval/fixtures/fake_set/*.pdf, *.png and manifest.json. The tests read the COMMITTED files and never
 regenerate them. The paid run (eval_genuineness_38) needs the owner's yes and is not wired in here.
