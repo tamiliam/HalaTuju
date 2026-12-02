@@ -1,0 +1,3 @@
+# Fake test set (TD-FAKE-SET): the PDFs hold byte offsets, so git must never change their line endings.
+*.pdf binary
+*.png binary

@@ -43,7 +43,7 @@ def _parse_batch_date(raw):
             return datetime.strptime(raw, fmt).date()
         except ValueError:
             continue
-    raise CommandError(f'Unrecognised Batch date: {raw!r}')
+    raise CommandError('Unrecognised Batch date (column Batch)')
 
 
 def _monthly_amount(raw):
@@ -62,7 +62,7 @@ def _monthly_amount(raw):
     try:
         return money.parse_money(raw, blank_as='0', quantize=True, allow_negative=False)
     except money.MoneyError:
-        raise CommandError(f'Unrecognised Monthly amount: {raw!r}')
+        raise CommandError('Unrecognised Monthly amount (column Monthly)')
 
 
 class Command(BaseCommand):
@@ -78,9 +78,16 @@ class Command(BaseCommand):
         dry = opts['dry_run']
         try:
             with open(path, encoding='utf-8-sig', newline='') as fh:
-                rows = [r for r in csv.DictReader(fh) if any((v or '').strip() for v in r.values())]
+                reader = csv.DictReader(fh)
+                rows = []
+                for r in reader:
+                    # reader.line_num is read right after the row is produced, so it is the
+                    # physical file line where the row ENDS (a quoted cell spanning lines
+                    # reports its last line). The header is line 1.
+                    if any((v or '').strip() for v in r.values()):
+                        rows.append((reader.line_num, r))
         except OSError as e:
-            raise CommandError(f'Cannot read {path}: {e}')
+            raise CommandError(f'Cannot read the CSV file: {type(e).__name__}')
 
         # Build the NRIC → application map once (only applications that have a profile+NRIC).
         by_nric = {}
@@ -91,23 +98,26 @@ class Command(BaseCommand):
                 by_nric.setdefault(nric, app)
 
         parsed, unmatched = [], []
-        for r in rows:
+        for line_no, r in rows:
             nric = digits_only(r.get('Student NRIC'))
             app = by_nric.get(nric)
             if app is None:
-                unmatched.append((r.get('No'), r.get('Student NRIC')))
+                unmatched.append(line_no)
                 continue
             # TD-261: say WHICH row. A whole-file refusal that names only the offending value
             # leaves the owner grepping a PII spreadsheet for it.
+            # CSV line N = the physical file line (spreadsheet row number). Messages never carry a cell
+            # (shifted columns can put a name there).
             try:
                 monthly = _monthly_amount(r.get('Monthly'))
+                batch = _parse_batch_date(r.get('Batch'))
             except CommandError as exc:
-                raise CommandError(f'Row {r.get("No") or "?"}: {exc}')
+                raise CommandError(f'CSV line {line_no}: {exc}')
             parsed.append({
                 'app': app,
                 'vircle_id': digits_only(r.get('Vircle ID')),
                 'monthly': monthly,
-                'batch': _parse_batch_date(r.get('Batch')),
+                'batch': batch,
             })
 
         # ── reconciliation summary ────────────────────────────────────────────
@@ -116,8 +126,8 @@ class Command(BaseCommand):
             if p['batch'] and p['monthly'] > 0:
                 batches.setdefault(p['batch'], []).append(p)
         self.stdout.write(f'Rows: {len(rows)} · matched: {len(parsed)} · unmatched: {len(unmatched)}')
-        for no, nr in unmatched:
-            self.stdout.write(self.style.WARNING(f'  UNMATCHED row {no}: NRIC {nr}'))
+        for no in unmatched:
+            self.stdout.write(self.style.WARNING(f'  UNMATCHED CSV line {no}: no application matches the NRIC'))
         for bd in sorted(batches):
             group = batches[bd]
             total = sum((p['monthly'] for p in group), Decimal('0'))

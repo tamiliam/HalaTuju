@@ -62,7 +62,7 @@ class TestSwitchNoteEndToEnd(TestCase):
 
     def _offer(self, institution, superseded):
         vf = {'fields': {'programme': 'Diploma Sains Komputer', 'institution': institution,
-                         'candidate_nric': '080219101512'}, 'warnings': [], 'error': ''}
+                         'candidate_nric': '030303140276'}, 'warnings': [], 'error': ''}
         return ApplicantDocument.objects.create(
             application=self.app, doc_type='offer_letter',
             storage_path=f'{self.app.id}/offer/{"old" if superseded else "live"}',

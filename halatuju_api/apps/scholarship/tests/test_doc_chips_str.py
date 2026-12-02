@@ -27,7 +27,7 @@ TABLE = {
 
 
 def strdoc(cur='current', auth=None, **c):
-    check = {'name': 'SAMPLE EARNER', 'nric': '700101010001', 'status': 'Lulus', 'year': '2099',
+    check = {'name': 'SAMPLE EARNER', 'nric': '030303140235', 'status': 'Lulus', 'year': '2099',
              'member': 'father', 'name_status': 'match', 'nric_status': 'match', 'current_status': cur,
              'ic_present': True, **c}
     return {'doc_type': 'str', 'str_check': check,

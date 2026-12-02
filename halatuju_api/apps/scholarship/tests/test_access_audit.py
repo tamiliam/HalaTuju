@@ -38,7 +38,7 @@ class AccessAuditTest(TestCase):
         )
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         prof = StudentProfile.objects.create(
-            supabase_user_id='s1', name='Shuhan Raj A/L Loganathen', nric='080918-08-1813',
+            supabase_user_id='s1', name='Shuhan Raj A/L Loganathen', nric='030303-14-0215',
         )
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=prof, status='shortlisted', bucket='A',

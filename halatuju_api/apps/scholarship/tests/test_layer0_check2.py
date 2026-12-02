@@ -31,7 +31,7 @@ class _Check2Case(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'c2-{self.id()}', name='Priya Devi', nric='030101-14-1234',
+            supabase_user_id=f'c2-{self.id()}', name='Priya Devi', nric='030303-14-0216',
             household_income=1200, household_size=3)
         # Submitted, NO snapshot (so the live catalogue governs — the shape of a row backfilled
         # before an override, or a test that wants to move the configuration under it).
