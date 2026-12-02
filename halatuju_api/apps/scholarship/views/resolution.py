@@ -68,7 +68,10 @@ class ResolutionItemListView(APIView):
         _is_review_auto = item_set_aside
 
         items = [i for i in app.resolution_items.all() if _student_visible(i)]
-        openq = [i for i in items if i.status == 'open']
+        # Income S2b (owner item C): a Useful ask an open Important ask already covers (same document,
+        # same member) is not shown twice. Display only: it stays open, the reviewer sees both.
+        from ..ask_tiers import hide_covered_twins
+        openq = hide_covered_twins([i for i in items if i.status == 'open'])
         resolved = [i for i in items if i.status == 'resolved'][:10]
         # Recommended onward: lift the OPEN review-phase items out of the actionable queue into a
         # SET-ASIDE bucket (the FE renders them struck-through amber). Resolved items stay as they

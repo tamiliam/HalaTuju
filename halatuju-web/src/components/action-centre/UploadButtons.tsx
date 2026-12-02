@@ -8,8 +8,10 @@ import { useT } from '@/lib/i18n'
  * just opens its file picker). Both hand the chosen file to `onFile`. `sr-only` inputs, never `hidden`:
  * several Android browsers refuse to open the picker for a display:none input behind a label.
  */
-export function UploadButtons({ busy, onFile, uploadKey = 'scholarship.actionCentre.upload' }: {
+export function UploadButtons({ busy, onFile, uploadKey = 'scholarship.actionCentre.upload', ghost = false }: {
   busy: boolean; onFile: (file: File) => void
+  /** Income S2b: a Useful (optional) card's quieter pair, both outlined (no filled button). */
+  ghost?: boolean
   /** The first button's words: `Upload` by default, `Replace` on a sent / done document (H6). */
   uploadKey?: string
 }) {
@@ -22,11 +24,11 @@ export function UploadButtons({ busy, onFile, uploadKey = 'scholarship.actionCen
   const face = 'flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-info-500 focus-within:ring-offset-2'
   return (
     <div className="grid grid-cols-2 gap-2">
-      <label className={`${face} bg-brand-fill text-brand-fill-ink hover:bg-brand-fill-hover ${busy ? 'opacity-50' : ''}`}>
+      <label className={`${face} ${ghost ? 'border border-ground-300 text-ground-700 hover:bg-ground-50' : 'bg-brand-fill text-brand-fill-ink hover:bg-brand-fill-hover'} ${busy ? 'opacity-50' : ''}`}>
         {busy ? t('scholarship.actionCentre.uploading') : t(uploadKey)}
         <input type="file" accept="image/*,.pdf" className="sr-only" disabled={busy} onChange={pick} />
       </label>
-      <label className={`${face} border border-brand-shape text-primary-600 hover:bg-primary-50 ${busy ? 'opacity-50' : ''}`}>
+      <label className={`${face} ${ghost ? 'border border-ground-300 text-ground-700 hover:bg-ground-50' : 'border border-brand-shape text-primary-600 hover:bg-primary-50'} ${busy ? 'opacity-50' : ''}`}>
         {t('documentsTab.actionCentre.takePhoto')}
         <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={pick} />
       </label>

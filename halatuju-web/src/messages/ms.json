@@ -2573,6 +2573,7 @@
         "holderMismatch": "Akaun ini bukan atas nama anda. Biasiswa hanya boleh dibayar ke akaun bank milik anda sendiri."
       },
       "updatePathwayOnProfile": "Kemas kini di profil anda",
+      "updateHouseholdOnProfile": "Kemas kini di profil anda",
       "addStpmSubjects": "Tambah subjek STPM saya",
       "confirmStpmKoko": "Sahkan markah saya",
       "enterHigherResults": "Isi keputusan saya",
@@ -10483,7 +10484,6 @@
     "actionCentre": {
       "takePhoto": "Ambil gambar",
       "section": {
-        "needs": "Perlu tindakan anda",
         "sent": "Dihantar, kami sedang menyemak",
         "done": "Selesai"
       },

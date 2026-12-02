@@ -21,6 +21,7 @@ import {
   latestDocFor,
   needsOfficerEye,
   profilePickerHref,
+  HOUSEHOLD_PROFILE_HREF,
   onboardingAskFor,
   whyKeyFor,
   type ConfirmTarget,
@@ -60,6 +61,7 @@ export function ActionCard({
   limits = null,
   docsLocked = false,
   openDocTypes = [],
+  muted = false,
 }: {
   /** H5: the documents stage lock (served with the list). Locked hides Upload and Take a photo,
    *  unless this item's type is one of `openDocTypes` (the post-lock asks stay uploadable). */
@@ -88,6 +90,9 @@ export function ActionCard({
    *  two tasks for the same earner don't render duplicate coaches. */
   showClusterCoach?: boolean
   limits?: DocumentLimits | null   // served upload limits; the docs tab's early refusal, loaded on a pick (M4)
+  /** Income S2b: a Useful (optional) ask inside the fold. A quieter card: softer title and icon,
+   *  no "To do" pill, ghost upload buttons. The sample link and every action stay. */
+  muted?: boolean
 }) {
   const { t, locale } = useT()
   const src = titleSourceFor(item)
@@ -271,18 +276,20 @@ export function ActionCard({
   if (needsOfficerEye(item)) return <OfficerHoldCard fromLabel={fromLabel} />
 
   return (
-    <div className={PHONE_SECTION}>
+    <div className={PHONE_SECTION} data-muted={muted ? 'true' : undefined}>
       <div className="flex items-start gap-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-shape">
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${muted ? 'bg-ground-100' : 'bg-brand-shape'}`}>
           <KindIcon icon={iconFor(item.kind)} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-ground-400">{fromLabel}</p>
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-semibold text-ground-900 whitespace-pre-line">{title}</h3>
-            <span className={`shrink-0 rounded-full bg-caution-100 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-caution-800 ${PHONE_PILL_SM}`}>
-              {t('scholarship.actionCentre.toDo')}
-            </span>
+            <h3 className={`whitespace-pre-line ${muted ? 'font-medium text-ground-700' : 'font-semibold text-ground-900'}`}>{title}</h3>
+            {!muted && (
+              <span className={`shrink-0 rounded-full bg-caution-100 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-caution-800 ${PHONE_PILL_SM}`}>
+                {t('scholarship.actionCentre.toDo')}
+              </span>
+            )}
           </div>
           {/* A returned document: it is back in "Needs you" with the reason (owner 15 Nov: the bar and
               the list show the true state). The reason is the retry note; with a coach verdict but no
@@ -301,7 +308,7 @@ export function ActionCard({
           <div className="mt-4">
             {item.kind === 'doc' && (
               <>
-                {!declining && !(docsLocked && !openDocTypes.includes(item.doc_type)) && <UploadButtons busy={busy} onFile={onFile} />}
+                {!declining && !(docsLocked && !openDocTypes.includes(item.doc_type)) && <UploadButtons busy={busy} onFile={onFile} ghost={muted} />}
                 {/* The server refuses "I don't have this" once querying is locked (querying_closed), whatever the
                     type, so it is hidden whenever documents are locked (not only for non-open types). */}
                 {!docsLocked && (
@@ -406,6 +413,16 @@ export function ActionCard({
                         ? 'scholarship.actionCentre.confirmPathwaySwitchYes'
                         : 'scholarship.actionCentre.confirmPathwayYes')}
               </button>
+            )}
+            {/* Income S2b (owner item B): the card says "update your household size on your profile", so it
+                links there, opening the household (family) section. */}
+            {item.code === 'household_size_confirm' && (
+              <a
+                href={HOUSEHOLD_PROFILE_HREF}
+                className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-brand-shape px-4 py-2.5 text-center text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50"
+              >
+                {t('scholarship.actionCentre.updateHouseholdOnProfile')}
+              </a>
             )}
 
             {/* Pre-submit only: a `confirm` ticket jumps the student to the form tab

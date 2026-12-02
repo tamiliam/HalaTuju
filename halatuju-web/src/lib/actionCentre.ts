@@ -431,8 +431,13 @@ export function confirmTargetFor(fact: string): ConfirmTarget {
  *  student's likely school type (TD-161). Falls back to bare /profile with no hint. */
 export function profilePickerHref(item: Pick<ResolutionItem, 'params'>): string {
   const hint = typeof item.params?.aliran_hint === 'string' ? item.params.aliran_hint : ''
-  return hint ? `/profile?aliran=${encodeURIComponent(hint)}` : '/profile'
+  // Income S2b (owner item B): `#pathway` opens the profile section holding the picker (useProfileEditor).
+  return hint ? `/profile?aliran=${encodeURIComponent(hint)}#pathway` : '/profile#pathway'
 }
+
+/** Income S2b (owner item B): the household-size card says "update it on your profile", so it links to
+ *  the profile's household (family) section, opened for editing. */
+export const HOUSEHOLD_PROFILE_HREF = '/profile#household'
 
 /** STPM CGPA C4: the Check-2 asks a student answers on an ONBOARDING page, not by typing — the page
  *  and the button's i18n key. The card shows that button instead of a reply box; the page's own

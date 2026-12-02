@@ -267,11 +267,11 @@ describe('localiseParams', () => {
 
 describe('profilePickerHref (TD-161 aliran hand-off)', () => {
   it('carries the inferred aliran as ?aliran so the picker pre-selects it', () => {
-    expect(profilePickerHref({ params: { aliran_hint: 'sjkt' } })).toBe('/profile?aliran=sjkt')
+    expect(profilePickerHref({ params: { aliran_hint: 'sjkt' } })).toBe('/profile?aliran=sjkt#pathway')
   })
   it('falls back to bare /profile with no hint', () => {
-    expect(profilePickerHref({ params: {} })).toBe('/profile')
-    expect(profilePickerHref({ params: null } as never)).toBe('/profile')
+    expect(profilePickerHref({ params: {} })).toBe('/profile#pathway')
+    expect(profilePickerHref({ params: null } as never)).toBe('/profile#pathway')
   })
 })
 

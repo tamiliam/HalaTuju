@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Income Sprint 2b - the student Action Centre groups and fold (income roadmap Sprint 2b, 2026-12-02)
+
+- **Owner decision (2 Dec 08:05):** the mock's Useful fold approved. Owner 08:25: no student-facing wording changes in code until the owner approves the full wording list (en first); the 40 Important title rewordings, the offer-letter body, the sweep fixes and the officer closing line wait for that ([TD-INCOME-S2] point 2).
+- **Web, groups and fold:** `ActionCentre.tsx` drops the interim join and draws an Important group (amber dot heading), then the Useful asks under a "Useful" heading inside a closed fold ("{count} optional items"), then Sent and Done. Useful cards are muted (`ActionCard` `muted`: softer title and icon, no "To do" pill) with ghost upload buttons (`UploadButtons` `ghost`); the sample link and every action stay. Progress counts Important only (unchanged `computeProgress`: 2 done of 6 reads "2 of 6", 33%). The unused `documentsTab.actionCentre.section.needs` key is removed (en, ms, ta).
+- **Web, profile links (owner item B):** every document card with a sample shows its sample link in both groups (already so; now pinned by a test). The household-size confirm card ("update it on your profile") gains an "Update on your profile" link to `/profile#household`, which opens the household section; the pathway picker links now end `#pathway`, which opens the application section. `SectionCard` takes an `anchor`; `useProfileEditor` maps `#pathway` and `#household` to their sections. New key `scholarship.actionCentre.updateHouseholdOnProfile` (en, ms, ta).
+- **API, twin asks (owner item C):** not hidden before. `ask_tiers.hide_covered_twins` drops a Useful document ask from the STUDENT's open list when an open Important document ask names the same `doc_type` (and the same household member, when that ask names one). Display only: the twin stays open, the reviewer sees both, an upload for that member clears both as before; no verdict, hold, reviewer assignment or `_NON_HOLDING_CODES` change.
+- **Tests:** `test_ask_tiers_twins.py` (the rule, member match and mismatch, questions cover nothing, only the student list view calls it, the view end to end); web (written, not run in the build worktree): `ActionCentre.fold.test.tsx` (groups, closed fold, muted cards, ghost buttons, sample links in both groups, 2 of 6 / 33%, Done after the fold, household and pathway profile links), `ActionCentre.sections.test.tsx` and `actionCentre.test.ts` updated.
+
 ### Income Sprint 2 - Important and Useful tiers (income roadmap Sprint 2, 2026-12-02)
 
 - **Owner decision (2 Dec):** the tier table `docs/plans/income/income_s2_tier_table.md` approved as proposed (53 rows: 41 Important, 12 Useful, incl. the 5 unsure rows); reviewer screen approved; the student phone screen waits for a visual yes ([TD-INCOME-S2]).

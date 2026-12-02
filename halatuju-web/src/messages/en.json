@@ -2573,6 +2573,7 @@
         "holderMismatch": "This account is not in your name. The bursary can only be paid into a bank account that belongs to you."
       },
       "updatePathwayOnProfile": "Update on your profile",
+      "updateHouseholdOnProfile": "Update on your profile",
       "addStpmSubjects": "Add my STPM subjects",
       "confirmStpmKoko": "Confirm my score",
       "enterHigherResults": "Enter my results",
@@ -10488,7 +10489,6 @@
       "replaceLimit": "You have used all 3 replaces for this document. If it is still wrong, your reviewer will ask you for what is needed.",
       "replaceLimitSupport": "You have sent this document as many times as we can take before you submit. Please write to us at {supportEmail} and we will help.",
       "section": {
-        "needs": "Needs you",
         "sent": "Sent, we are checking",
         "done": "Done"
       },
