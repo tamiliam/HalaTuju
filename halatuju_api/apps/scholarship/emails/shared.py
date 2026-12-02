@@ -59,14 +59,19 @@ _TEAM_MS = _P.team_signoff('ms')     # 'Pasukan Program Bursari BrightPath'
 logger = logging.getLogger('apps.scholarship.emails')
 
 
-def _log_send_failure(kind, exc):
-    """TD-842 step 2: the one failed-send warning. The text still begins ``Failed to send`` (the
-    scrape metric counts it). It holds the mail kind, the application id when a usage context
-    names one, and the exception CLASS only: never the address, never ``exc_info`` (provider
-    errors repeat the recipient). Look the record up by its id."""
+def _log_send_failure(kind, exc, *, app_id=None, ref=None):
+    """TD-842 steps 2 and 3: the one failed-send warning. The text still begins ``Failed to send``
+    (the scrape metric counts it). It holds the mail kind, the record it is about and the
+    exception CLASS only: never the address, never ``exc_info`` (provider errors repeat the
+    recipient). The record is, in this order: an explicit ``app_id``; a short ``ref`` (a label and
+    a record id such as ``invitation 12``, never an address or a name); the application id the
+    usage context names; else ``-``. Look the record up by its id."""
     from .. import usage
-    logger.warning('Failed to send %s (application %s): %s', kind,
-                   usage.current_context().get('app_id') or '-', type(exc).__name__)
+    if app_id is None and ref:
+        where = ref
+    else:
+        where = f"application {app_id or usage.current_context().get('app_id') or '-'}"
+    logger.warning('Failed to send %s (%s): %s', kind, where, type(exc).__name__)
 
 
 _DEFAULT_NAME = {'en': 'applicant', 'ms': 'pemohon', 'ta': 'விண்ணப்பதாரர்'}

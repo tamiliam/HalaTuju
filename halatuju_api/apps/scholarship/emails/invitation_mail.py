@@ -6,7 +6,7 @@ was added with source sign-in S2 (2026-10-30).
 """
 from django.core.mail import EmailMessage
 from .reviewer_mail import _invite_render, _welcome_access_block
-from .shared import _P, _PROG_EN, logger
+from .shared import _P, _PROG_EN, _log_send_failure
 
 
 def build_sponsor_invitation_email(*, org_name='', note='', code='', invited_by=''):
@@ -95,7 +95,8 @@ def build_source_invitation_email(*, org_name='', contact_person='', login_link=
     return f'Access to the {_PROG_EN} for {org}', body
 
 
-def send_sponsor_invitation_email(to_email, *, org_name='', note='', code='', invited_by=''):
+def send_sponsor_invitation_email(to_email, *, org_name='', note='', code='', invited_by='',
+                                  ref=None):
     """Best-effort send of the above. Returns (ok, error) so the invitation can record BOTH —
     a bounce is usually the whole explanation for an invitation nobody acted on."""
     if not to_email:
@@ -113,12 +114,12 @@ def send_sponsor_invitation_email(to_email, *, org_name='', note='', code='', in
                      to=[to_email], reply_to=[_P.sponsor_reply_to]).send()
         return True, ''
     except Exception as e:  # noqa: BLE001 — a failed send is logged and reported to the caller, never raised
-        logger.warning('Failed to send sponsor invitation to %s', to_email, exc_info=True)
+        _log_send_failure('sponsor invitation', e, ref=ref)
         return False, str(e)[:300]
 
 
 def send_source_invitation_email(to_email, *, name='', source_name='', temp_password=None,
-                                 google=False):
+                                 google=False, ref=None):
     """Invite a SOURCE's person to sign in (source sign-in S2). Returns ``(ok, error)``, so the
     invitation records both, like the sponsor letter.
 
@@ -139,7 +140,7 @@ def send_source_invitation_email(to_email, *, name='', source_name='', temp_pass
                      to=[to_email], reply_to=[_P.email_support]).send()
         return True, ''
     except Exception as e:
-        logger.warning('Failed to send the source invitation to %s', to_email, exc_info=True)
+        _log_send_failure('source invitation', e, ref=ref)
         return False, str(e)[:300]
 
 
@@ -180,7 +181,7 @@ def build_mentor_invitation_email(*, org_name='', name='', login_link='', access
 
 
 def send_mentor_invitation_email(to_email, *, name='', org_name='', temp_password=None,
-                                 google=False):
+                                 google=False, ref=None):
     """Invite a MENTOR to sign in (S7a). Returns ``(ok, error)``, so the invitation records both.
     THE ONLY SENDER of `build_mentor_invitation_email`; replies go to support, as for a staff
     invitation (somebody who cannot get in needs the people who can let them in)."""
@@ -194,5 +195,5 @@ def send_mentor_invitation_email(to_email, *, name='', org_name='', temp_passwor
                      to=[to_email], reply_to=[_P.email_support]).send()
         return True, ''
     except Exception as e:
-        logger.warning('Failed to send the mentor invitation to %s', to_email, exc_info=True)
+        _log_send_failure('mentor invitation', e, ref=ref)
         return False, str(e)[:300]

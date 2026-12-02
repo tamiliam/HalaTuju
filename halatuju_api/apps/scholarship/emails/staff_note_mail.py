@@ -56,4 +56,4 @@ def build_staff_note_email(*, from_side, ref='', application_id):
 def send_staff_note_email(to_email, *, from_side, ref='', application_id):
     """Tell one person on the other side that there is a new note on a case. Never the text."""
     subject, body = build_staff_note_email(from_side=from_side, ref=ref, application_id=application_id)
-    return _send_plain(to_email, subject, body)
+    return _send_plain(to_email, subject, body, app_id=application_id)
