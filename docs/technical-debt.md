@@ -10290,3 +10290,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 ### [TD-860] Two places still repeat an invitee's address after TD-842 step 3 - low
 
 **Raised 2026-12-02 (TD-842 step 3 review). OPEN.** (a) `courses/views_admin.py` (about line 231, `_record_invitation`) logs the invitee address with `exc_info` when the invitation record fails on the invite path; this is in the courses app, outside step 3. (b) `emails/invitation_mail.py` (about lines 118, 144 and 199) return `str(e)[:300]` to the caller, which stores it on the invitation row; that is stored data, not a log line, but a provider error can repeat the address there. **Fix:** planned after step 3 lands: log ids and the exception class only in (a); store the exception class name (or a fixed phrase) instead of the raw text in (b), and show the same on the invitation screen. *(TD-842 step 3 review)*
+
+### [TD-873] Two sponsor-mail log lines still hold a traceback, one with the recipient address - low
+
+**Raised 2026-12-02 (TD-842 step 3 review round 2). OPEN. Logged, not scheduled.** `apps/scholarship/sponsor_notify.py`: the warning at about line 93 ("Sponsor email ... to ... failed") logs the recipient address with `exc_info=True`; the warning at about line 104 ("could not be attempted") logs with `exc_info=True`. Step 3 changed another line in this file and missed these two. **Fix:** send line 93 through `emails/shared._log_send_failure` with a sponsor reference, and log the exception class name only at line 104; one test in the step 3 style. *(TD-842 step 3 review)*
