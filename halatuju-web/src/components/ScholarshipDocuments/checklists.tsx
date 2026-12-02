@@ -13,99 +13,62 @@ import type { ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 import { formatNric } from '@/lib/scholarship'
 import { DocChip } from '@/components/DocChip'
-import { servedChip, type DocChipData } from '@/lib/docChips'
+import type { DocChipData } from '@/lib/docChips'
 import { incomeActionKey } from '@/lib/incomeStudentChips'
 import { servedChips } from './servedChips'
 
-// ── Vision OCR chip (S13 — soft signal under the IC upload) ──────────────
+// ── The identity cards (chip Doc 7): the SERVED chips only ──────────────────
 
-/** Per-item IC checklist (replaces the old single chip): IC No / Name / Address, each
- *  with the value Vision READ and its status — so the student sees what PASSED too.
- *  Address is a SOFT data point: the MyKad address is often outdated and there are other
- *  sources, so it is NEVER a hard "mismatch"/blocker — just shown for reference. Cikgu
- *  Gopal (rendered below) gives the detailed "what to do" only when there's a real problem. */
-export function ICChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
-  if (!doc.vision_run_at) return null
+const IC = 'scholarship.docs.icCheck.'
 
-  // The SERVED chip (state + word) for this row; none served, none drawn (chip S9 B2).
-  const badge = (key: string) => {
-    const sc = servedChip(doc, key)
-    return sc ? <DocChip spoken={false} state={sc.state}>{t(sc.label ?? '')}</DocChip> : null
-  }
+/** The i18n key for a student action line on an IC chip. Your own IC is checked against what you entered;
+ *  the earner's IC against their income document, so its lines say "their". */
+function icActionKey(c: DocChipData, earner: boolean): string {
+  const a = c.student_action
+  if (a === 'we_check') return IC + 'action.weCheck'
+  if (a === 'fix_entry') return IC + 'action.' + (earner ? 'fixProof' : c.key === 'icNo' ? 'fixIc' : 'fixName')
+  return IC + 'action.' + (earner ? 'reuploadTheirs' : 'reupload')
+}
 
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
-  // Genuineness: the amber note the SERVER served (kind 'note', its own words: not genuine or a sample
-  // copy); none served, none drawn (chip S9 B2). Never blocks; "Replace" is the re-upload path.
-  const suspect = servedChips(doc).find((c) => c.key === 'genuineness' && c.kind === 'note') ?? null
-
+/** The served IC checklist: the Type chip (only when the card is not genuine), IC No and Name chips (the
+ *  field name only), each amber / red one with the line saying what the student does next; the Address
+ *  plain (a MyKad address is often old, so it is never checked); then the served note (not a real MyKad,
+ *  or a sample copy). `doc_chips_identity` decides every state and action; this draws them in order. */
+function IdentityRows({ doc, t, value, earner }: { doc: ApplicantDocument; t: (key: string) => string
+  value: Record<string, string | undefined>; earner: boolean }) {
+  const chips = servedChips(doc)
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
+  const notes = chips.filter((c) => c.kind === 'note')
+  const plain = capped ? [] : chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key]))
+  if (!chips.some((c) => c.kind === 'fact') && !plain.length && !notes.length) return null
   return (
     <>
       <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-        {row(t('scholarship.docs.icCheck.icNo'), typeof doc.vision_nric === 'string' && doc.vision_nric ? formatNric(doc.vision_nric) : formatNric(''), badge('icNo'))}
-        {row(t('scholarship.docs.icCheck.name'), doc.vision_name, badge('name'))}
-        {doc.vision_address
-          ? row(
-              t('scholarship.docs.icCheck.address'),
-              doc.vision_address,
-              null,
-            )
-          : null}
+        {chipRows(chips, t, value, (c) => icActionKey(c, earner), IC)}
+        {plain.map((c) => <div key={c.key}>{row(t(c.label ?? IC + c.key), String(c.value ?? value[c.key]))}</div>)}
       </div>
-      {suspect && (
-        <div className="mt-2 flex items-start gap-2 rounded-xl border border-caution-200 bg-caution-50 px-3 py-2.5">
-          <svg className="mt-0.5 h-4 w-4 shrink-0 text-caution-700" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-          </svg>
-          <p className="text-xs text-caution-800">{t(suspect.label ?? '')}</p>
-        </div>
-      )}
+      {notes.map((c, i) => <NoteBox key={`${c.key}-${i}`} text={t(c.label ?? '')} />)}
     </>
   )
 }
 
-/** Income earner IC checklist (Check-1 Income) — the SAME standard as the Identity IC
- *  card (IC No / Name / Address, each with the value Vision READ), but the verdict is the
- *  RELATIONSHIP, not an identity match against the student: the NRIC is the EARNER's, so it
- *  is shown for reference only; the Name carries a "links to your family" / "doesn't match"
- *  badge (father/brother/sister via the shared patronymic, mother via birth cert, guardian
- *  via letter). Cikgu Gopal (below) gives the "what to do" only on a real mismatch. */
-export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string, vars?: Record<string, string>) => string }) {
+const nricOf = (v: unknown) => (typeof v === 'string' && v ? formatNric(v) : '')
+
+/** Your own IC (chip Doc 7): IC No and Name are checked against what you entered. */
+export function ICChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
+  if (!doc.vision_run_at) return null
+  const value = { icNo: nricOf(doc.vision_nric), name: doc.vision_name, address: doc.vision_address }
+  return <IdentityRows doc={doc} t={t} value={value} earner={false} />
+}
+
+/** The earner's IC (chip Doc 7): IC No and Name are checked against that person's income document (the STR or
+ *  the payslip): green when they match, red when they clash, grey when there is no income document yet, amber
+ *  when the card could not be read or looks like another family member's card. */
+export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.income_ic_check
   if (!chk || !doc.vision_run_at) return null
-
-  // The point of the earner IC is to MATCH the cluster's income proof (STR / salary slip): the SERVED chip
-  // says so (green "Matches the STR document", red on a clash, grey "from their IC"); none served, none drawn.
-  const proofDoc = chk.proof_kind ? t(`scholarship.docs.type.${chk.proof_kind}`) : ''
-  const matchTag = (key: string) => {
-    const sc = servedChip(doc, key)
-    return sc ? <DocChip spoken={false} state={sc.state}>{t(sc.label ?? '', { doc: proofDoc })}</DocChip> : null
-  }
-  const row = (label: string, value: string, right?: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
-  return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chk.nric ? row(t('scholarship.docs.icCheck.icNo'), typeof chk.nric === 'string' ? formatNric(chk.nric) : '', matchTag('icNo')) : null}
-      {row(t('scholarship.docs.icCheck.name'), chk.name, matchTag('name'))}
-      {chk.address ? row(t('scholarship.docs.icCheck.address'), chk.address) : null}
-    </div>
-  )
+  const value = { icNo: nricOf(chk.nric), name: chk.name, address: chk.address }
+  return <IdentityRows doc={doc} t={t} value={value} earner />
 }
 
 /** One checklist row: the field name, the value read (none on a Type or capped row), the chip, and the
@@ -192,7 +155,7 @@ export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: 
 /** Shared honest genuineness note for the standardised supporting documents (STR / results
  *  slip / BC / EPF) — verification-assurance Sprint 2. Shows an amber "this doesn't look like
  *  a genuine document" note when the fingerprint is low-confidence or wrong-type. Never blocks;
- *  re-upload via the card's existing controls. (The IC has its own note in ICChecklist.) */
+ *  re-upload via the card's existing controls. (Both ICs draw their served notes in their own checklists.) */
 /** What the higher-results check says a page IS when the owner ruled it does not count (2026-10-29,
  *  `genuineness/matric_poly_doc.py`, served as `final_owed`): a NON-FINAL page — a semester result
  *  slip, a polytechnic's student portal, a transcript printing an in-progress status — asks for the
@@ -218,6 +181,8 @@ export function genuinenessNoteKey(docSeen: string | undefined, docType = '', st
 export function GenuinenessNote({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const s = doc.authenticity?.status
   if (!s || s === 'genuine') return null   // show for any non-genuine canonical status (suspect / not_<type>)
+  // chip Doc 7: an earner's IC with a served Type chip says it there, never this note too (a card not read yet keeps it)
+  if (doc.doc_type === 'parent_ic' && servedChips(doc).some((c) => c.key === 'type')) return null
   return <NoteBox text={t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))} />
 }
 

@@ -24,12 +24,15 @@ const t = (key: string) => key
 
 function icDoc(nameStatus: string): ApplicantDocument {
   const income_ic_check = {
-    member: 'father', name: 'RAVIN A/L CONTOH', nric: '700101-14-5003', address: '',
+    member: 'father', name: 'TEST PARENT ONE', nric: '030303-14-0002', address: '',
     name_status: nameStatus, readable: true, proof_kind: 'salary_slip',
     proof_name_status: 'match', proof_nric_status: 'match', cluster_status: '',
   } as unknown as IncomeIcCheck
+  // chip Doc 7: the card draws the SERVED chips, and the server serves the same ones for match and pending
+  const chips = ['icNo', 'name'].map((key) => ({ key, status: 'verified', state: 'green', student_action: 'none',
+    reason: 'match', kind: 'fact', label: `scholarship.docs.icCheck.${key}` }))
   return { id: 7, doc_type: 'parent_ic', household_member: 'father', vision_run_at: '2026-11-29T00:00:00Z',
-    income_ic_check } as unknown as ApplicantDocument
+    income_ic_check, chips } as unknown as ApplicantDocument
 }
 
 describe('a marker-only pending changes nothing the student sees off the parent card', () => {

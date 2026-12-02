@@ -13,6 +13,7 @@ import type { AcademicSource } from '@/lib/academicChecks'
 import { AcademicBlock, AcademicSection } from '@/components/AcademicChecksBlock'
 import { relationshipChecksFor } from '@/lib/relationshipChecks'
 import { offerChecksFor } from '@/lib/offerChecks'
+import { identityChecksFor } from '@/lib/identityChecks'
 import { DocChip, DocPill } from '@/components/DocChip'
 import { chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
 import { reasonWordsFor } from '@/lib/reasonWords'
@@ -36,6 +37,8 @@ export interface DocChecks {
   relationship?: AcademicSource
   /** An offer letter (chip S7): the name, IC No, course and dates read, built here (`lib/offerChecks.ts`). */
   offer?: AcademicSource
+  /** An IC or an earner's IC (chip Doc 7): the Name and IC No read beside what they were compared with, built here (`lib/identityChecks.ts`). */
+  identity?: AcademicSource
   /** The AI's free-text warnings for this document (any type), one per line (TD-817): read only here, never in the drawer row. */
   notes?: string[]
   /** The document's type: the panel picks its reason words from it (`lib/reasonWords.ts`, this lazy chunk); the shared ones when absent. */
@@ -171,6 +174,11 @@ function RelationshipSection({ source, chips }: { source: AcademicSource; chips:
   return rel ? <AcademicBlock academic={rel} chips={chips} /> : null
 }
 
+function IdentitySection({ source, chips }: { source: AcademicSource; chips: DocChipData[] }) {
+  const id = useMemo(() => identityChecksFor(source, chips), [source, chips])
+  return id ? <AcademicBlock academic={id} chips={chips} /> : null
+}
+
 export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
@@ -211,6 +219,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       {checks.academic && <AcademicSection source={checks.academic} chips={checks.chips} />}
       {checks.relationship && <RelationshipSection source={checks.relationship} chips={checks.chips} />}
       {checks.offer && <OfferSection source={checks.offer} chips={checks.chips} />}
+      {checks.identity && <IdentitySection source={checks.identity} chips={checks.chips} />}
       {checks.notes && checks.notes.length > 0 && (
         <div className="mt-4 border-t border-ground-100 pt-3" data-ai-notes>
           <h4 className="text-[11px] font-semibold uppercase tracking-widest text-ground-400">{t(`${p}checks.aiNotes`)}</h4>

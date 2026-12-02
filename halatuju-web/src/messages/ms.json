@@ -1657,7 +1657,9 @@
         "address_mismatch": "Alamat pada bil ini tidak sepadan dengan alamat rumah anda. Sila pastikan ia bil yang betul.",
         "wrong_doc": "Ini nampaknya bukan jenis dokumen yang betul. Sila semak fail yang anda muat naik.",
         "unreadable": "Kami tidak dapat membaca dokumen ini dengan jelas — pasukan kami akan menyemaknya secara manual.",
-        "review_manually": "Diterima — pasukan kami akan menyemak dokumen ini."
+        "review_manually": "Diterima — pasukan kami akan menyemak dokumen ini.",
+        "incomplete": "Kami telah membaca dokumen ini, tetapi beberapa butiran tidak jelas. Sila muat naik salinan yang lebih jelas.",
+        "read": "Diterima — kami telah membaca dokumen ini."
       },
       "file_too_large": "Setiap fail mestilah di bawah {mb} MB. Sila muat naik gambar yang lebih kecil atau lebih jelas.",
       "doc_limit_reached": "Anda telah mencapai bilangan dokumen maksimum. Sila buang mana-mana yang anda tidak perlukan lagi.",
@@ -1679,22 +1681,19 @@
         "offerNotOffer": "Ini tidak boleh diterima sebagai surat tawaran daripada institusi awam (contohnya, tawaran kolej swasta, atau dokumen yang bukan surat tawaran). Sila muat naik surat tawaran anda daripada universiti awam, politeknik, kolej atau institut kemahiran."
       },
       "icCheck": {
+        "type": "Jenis",
         "icNo": "No. KP",
         "name": "Nama",
         "address": "Alamat",
-        "fromIc": "daripada KP anda",
         "notGenuine": "Ini tidak kelihatan seperti foto MyKad sebenar. Sila muat naik semula foto MyKad sebenar anda yang jelas. Tiada apa-apa disekat.",
-        "match": "Sepadan",
-        "partial": "Sepadan sebahagian",
-        "mismatch": "Tidak sepadan — semak semula",
-        "unreadable": "Tidak dapat dibaca",
-        "none": "Belum dibaca",
-        "fromTheirIc": "daripada IC mereka"
-      },
-      "incomeIcCheck": {
-        "matchesProof": "Sepadan dengan {doc}",
-        "proofMismatch": "Tidak sepadan dengan {doc}",
-        "wrongCard": "Tidak sepadan dengan sijil kelahiran: kad salah, atau nombor tersalah baca"
+        "action": {
+          "reupload": "Muat naik foto KP anda yang jelas",
+          "reuploadTheirs": "Muat naik foto KP mereka yang jelas",
+          "fixName": "Semak nama yang anda masukkan",
+          "fixIc": "Semak nombor KP yang anda masukkan",
+          "fixProof": "Pastikan ini orang yang sama seperti pada dokumen pendapatan mereka",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda"
+        }
       },
       "incomeProofCheck": {
         "name": "Nama",
@@ -5431,7 +5430,10 @@
           "offerIcNoProfile": "Profil pelajar tiada No. KP untuk dibandingkan.",
           "offerPathwayMismatch": "Kursus berbeza daripada pilihan pelajar. Pelajar mengesahkannya semasa penghantaran.",
           "offerPathwaySwitched": "Menggantikan tawaran terdahulu untuk kursus yang berbeza.",
-          "offerDateNotShown": "Tarikh lapor diri tidak dinyatakan pada surat."
+          "offerDateNotShown": "Tarikh lapor diri tidak dinyatakan pada surat.",
+          "icNotIc": "Bukan KP.",
+          "icProofMismatch": "Tidak sepadan dengan dokumen pendapatan mereka.",
+          "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",
@@ -5528,6 +5530,9 @@
             "address": "Alamat pada surat",
             "noIcPrinted": "Pengeluar ini tidak mencetak No. KP",
             "theAppIc": "nombor KP pada permohonan"
+          },
+          "identity": {
+            "theProof": "dokumen pendapatan mereka"
           }
         },
         "pill": {

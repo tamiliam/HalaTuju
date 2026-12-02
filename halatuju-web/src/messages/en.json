@@ -1657,7 +1657,9 @@
         "address_mismatch": "The address on this bill doesn't match your home address. Please check it's the right bill.",
         "wrong_doc": "This doesn't look like the right kind of document. Please check the file you uploaded.",
         "unreadable": "We couldn't read this document clearly — our team will check it manually.",
-        "review_manually": "Received — our team will review this document."
+        "review_manually": "Received — our team will review this document.",
+        "incomplete": "We read this document, but some details weren't clear. Please upload a clearer copy.",
+        "read": "Received — we have read this document."
       },
       "file_too_large": "Each file must be under {mb} MB. Please upload a smaller or clearer photo.",
       "doc_limit_reached": "You've reached the maximum number of documents. Please remove any you no longer need.",
@@ -1679,22 +1681,19 @@
         "offerNotOffer": "This can't be accepted as an offer letter from a public institution (for example, a private college's offer, or a document that is not an offer letter). Please upload your offer letter from a public university, polytechnic, college or skills institute."
       },
       "icCheck": {
+        "type": "Type",
         "icNo": "IC No",
         "name": "Name",
         "address": "Address",
-        "fromIc": "from your IC",
         "notGenuine": "This doesn't look like a photo of a real MyKad. Please re-upload a clear photo of your actual MyKad. Nothing is blocked.",
-        "match": "Match",
-        "partial": "Partial match",
-        "mismatch": "Mismatch — re-check",
-        "unreadable": "Couldn't read",
-        "none": "Not read yet",
-        "fromTheirIc": "from their IC"
-      },
-      "incomeIcCheck": {
-        "matchesProof": "Matches the {doc}",
-        "proofMismatch": "Doesn't match the {doc}",
-        "wrongCard": "Doesn't fit the birth certificate: wrong card, or the number was misread"
+        "action": {
+          "reupload": "Upload a clear photo of your IC",
+          "reuploadTheirs": "Upload a clear photo of their IC",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "fixProof": "Check this is the same person as on their income document",
+          "weCheck": "We will check this for you"
+        }
       },
       "incomeProofCheck": {
         "name": "Name",
@@ -5431,7 +5430,10 @@
           "offerIcNoProfile": "The student's profile has no IC No to compare it with.",
           "offerPathwayMismatch": "Course differs from the student's choice. The student confirms it at submission.",
           "offerPathwaySwitched": "Replaces an earlier offer for a different course.",
-          "offerDateNotShown": "Reporting date not shown on the letter."
+          "offerDateNotShown": "Reporting date not shown on the letter.",
+          "icNotIc": "Not an IC.",
+          "icProofMismatch": "Doesn't match their income document.",
+          "icWrongCard": "May be another family member's card, or the number was misread."
         },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",
@@ -5528,6 +5530,9 @@
             "address": "Address on the letter",
             "noIcPrinted": "This issuer prints no IC",
             "theAppIc": "the IC number on the application"
+          },
+          "identity": {
+            "theProof": "their income document"
           }
         },
         "pill": {

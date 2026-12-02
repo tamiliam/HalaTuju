@@ -41,6 +41,14 @@ describe('tick parity: the facts that feed a profile tick agree with the served 
     const fact = documentFacts(c.doc as unknown as AdminApplicantDocument).find((f) => f.key === key)
     const chip = c.chips.find((ch) => ch.key === key && ch.kind === 'fact')
     // A tick fires ONLY on a clean match, so the pin is: the fact is verified exactly when the served chip is green.
+    // ONE WAY for the earner's IC name (chip Doc 7): the chip now compares the card with that person's income
+    // document, while the parentName profile tick stays on its old rule (guardian_ic_name_match, the card read).
+    // So a card with no income document yet is a grey chip beside a verified fact; only a green chip on a fact
+    // that is not verified would mean a tick the chip contradicts.
+    if (c.doc.doc_type === 'parent_ic' && key === 'name') {
+      if (chip?.state === 'green') expect(fact?.status).toBe('verified')
+      return
+    }
     expect(fact?.status === 'verified').toBe(chip?.state === 'green')
   })
 })

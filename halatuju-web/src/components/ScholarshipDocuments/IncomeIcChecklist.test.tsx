@@ -1,10 +1,11 @@
 /**
  * @jest-environment jsdom
  *
- * TD-742 linkage Phase 1 (owner ruling 25 Nov 2026, adversarial review round 1): the parent IC card
- * the student sees. A clash with the income proof shows on the PROOF, so the card stays neutral;
- * but a truly wrong card (`display_wrong_card`) stays red on the card's own rows, said against the
- * birth certificate. `t` echoes its key, so the assertions read against i18n keys. Fake values only.
+ * The earner's IC card the student sees (chip Doc 7; was TD-742 linkage Phase 1). The server serves the
+ * chips (`doc_chips_student`, shared parity fixture student_cases): IC No and Name compared with that person's
+ * income document. A match is green; a clash is red with "check this is the same person as on their income
+ * document"; a possible wrong card is amber, "we will check this for you"; no income document yet is grey with
+ * no line. `t` echoes its key, so the assertions read against i18n keys. Fake values only.
  */
 import { render, screen } from '@testing-library/react'
 import { IncomeIcChecklist } from './checklists'
@@ -12,18 +13,18 @@ import type { ApplicantDocument, IncomeIcCheck } from '@/lib/api'
 
 const t = (key: string) => key
 
-// The chips the server serves for the card (`doc_chips_student`, shared parity fixture student_cases).
-const I = 'scholarship.docs.'
-const chip = (key: string, state: string, label: string, reason = '') => ({
+const I = 'scholarship.docs.icCheck.'
+const chip = (key: string, state: string, student_action: string, reason = '') => ({
   key, status: ({ green: 'verified', amber: 'partial', red: 'not', grey: 'unknown' } as Record<string, string>)[state],
-  state, student_action: 'none', reason, kind: 'fact', label: I + label,
+  state, student_action, reason, kind: 'fact', label: I + key,
 })
-const WRONG_CARD = [chip('icNo', 'red', 'incomeIcCheck.wrongCard', 'mismatch'), chip('name', 'red', 'incomeIcCheck.wrongCard', 'mismatch')]
-const NEUTRAL = [chip('icNo', 'grey', 'icCheck.fromTheirIc', 'no_ref'), chip('name', 'grey', 'icCheck.fromTheirIc', 'no_ref')]
+const WRONG_CARD = [chip('icNo', 'amber', 'we_check', 'wrong_card'), chip('name', 'amber', 'we_check', 'wrong_card')]
+const CLASH = [chip('icNo', 'red', 'fix_entry', 'mismatch'), chip('name', 'red', 'fix_entry', 'mismatch')]
+const NO_PROOF = [chip('icNo', 'grey', 'none', 'no_ref'), chip('name', 'grey', 'none', 'no_ref')]
 
 function icDoc(extra: Partial<IncomeIcCheck>, chips: object[]): ApplicantDocument {
   const income_ic_check = {
-    member: 'mother', name: 'SAMPLE PARENT', nric: '000000-00-0000', address: '',
+    member: 'mother', name: 'TEST PARENT ONE', nric: '030303-14-0002', address: '',
     name_status: 'match', readable: true, proof_kind: 'str',
     proof_name_status: 'mismatch', proof_nric_status: 'mismatch', chain_verified: true, wrong_card: true,
     ...extra,
@@ -31,25 +32,28 @@ function icDoc(extra: Partial<IncomeIcCheck>, chips: object[]): ApplicantDocumen
   return { id: 1, doc_type: 'parent_ic', vision_run_at: '2026-11-25T00:00:00Z', income_ic_check, chips } as unknown as ApplicantDocument
 }
 
-describe('IncomeIcChecklist — the wrong card (TD-742 ruling 3)', () => {
-  test('a truly wrong card shows red rows on the card, named as a wrong card', () => {
-    render(<IncomeIcChecklist doc={icDoc({ display_wrong_card: true, display_proof_name_status: 'mismatch',
-      display_proof_nric_status: 'mismatch' }, WRONG_CARD)} t={t} />)
-    expect(screen.getAllByText('scholarship.docs.incomeIcCheck.wrongCard')).toHaveLength(2)
-    expect(screen.queryByText('scholarship.docs.icCheck.fromTheirIc')).toBeNull()
+describe('IncomeIcChecklist draws the served chips', () => {
+  test('a possible wrong card: both rows amber, "we will check this for you"', () => {
+    const { container } = render(<IncomeIcChecklist doc={icDoc({ display_wrong_card: true }, WRONG_CARD)} t={t} />)
+    expect([...container.querySelectorAll('[data-chip]')].map((e) => e.getAttribute('data-chip'))).toEqual(['amber', 'amber'])
+    expect(screen.getAllByText(I + 'action.weCheck')).toHaveLength(2)
   })
 
-  test('a clash that belongs to the proof leaves the card neutral', () => {
-    render(<IncomeIcChecklist doc={icDoc({ display_wrong_card: false, display_proof_name_status: 'no_ref',
-      display_proof_nric_status: 'no_ref' }, NEUTRAL)} t={t} />)
-    expect(screen.queryByText('scholarship.docs.incomeIcCheck.wrongCard')).toBeNull()
-    expect(screen.queryByText('scholarship.docs.incomeIcCheck.proofMismatch')).toBeNull()
-    expect(screen.getAllByText('scholarship.docs.icCheck.fromTheirIc')).toHaveLength(2)
+  test('a clash with the income document: red, check it is the same person', () => {
+    render(<IncomeIcChecklist doc={icDoc({ display_wrong_card: false }, CLASH)} t={t} />)
+    expect(screen.getAllByText(I + 'action.fixProof')).toHaveLength(2)
+  })
+
+  test('no income document yet: grey, no action line, the values read still shown', () => {
+    const { container } = render(<IncomeIcChecklist doc={icDoc({ display_proof_name_status: 'no_ref',
+      display_proof_nric_status: 'no_ref' }, NO_PROOF)} t={t} />)
+    expect(container.querySelectorAll('[data-chip-action]')).toHaveLength(0)
+    expect(container.textContent).toContain('TEST PARENT ONE')
+    expect(container.textContent).toContain('030303-14-0002')
   })
 
   test('a non-text IC number does not break the card (chip S9 B2 round 2)', () => {
-    const d = icDoc({ display_wrong_card: false, display_proof_name_status: 'no_ref', display_proof_nric_status: 'no_ref',
-      nric: 12345 as unknown as string }, NEUTRAL)
+    const d = icDoc({ nric: 12345 as unknown as string }, NO_PROOF)
     expect(() => render(<IncomeIcChecklist doc={d} t={t} />)).not.toThrow()
   })
 })
