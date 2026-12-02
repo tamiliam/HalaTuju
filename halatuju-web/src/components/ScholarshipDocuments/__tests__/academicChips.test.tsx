@@ -14,9 +14,10 @@ import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import { readApi } from '@/test/apiSource'
 import { DocChecks } from '../cards'
+import { ACADEMIC_REASON_WORDS, reasonWordsFor } from '@/lib/reasonWords'
 import { ACADEMIC_TYPES } from '../checklists'
 import {
-  ACADEMIC_REASON_WORDS, ChipLine, chipFieldName, reasonWordsFor,
+  ChipLine, chipFieldName,
 } from '../../../app/admin/scholarship/[id]/view/docChipRow'
 
 const t = (key: string) => key

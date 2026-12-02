@@ -79,6 +79,15 @@ describe('document chip parity (today\'s web vs the shared fixture)', () => {
       expect(documentPill(doc)).toBe(c.pill)
       return
     }
+    if (doc.doc_type === 'offer_letter') {
+      // Chip S7: the fallback must reproduce the served offer chips, reasons and copied values included.
+      const got = drawerChips(doc).map((x) => ({ key: x.key, ...(x.kind === 'year' ? {} : { status: x.status }), state: x.state,
+        kind: x.kind, ...(x.value !== undefined ? { value: String(x.value) } : {}), reason: x.reason }))
+      expect(got).toEqual(c.chips.map((ch) => ({ key: ch.key, ...(ch.kind === 'year' ? {} : { status: ch.status }), state: ch.state,
+        kind: ch.kind, ...(ch.value !== undefined ? { value: ch.value } : {}), reason: ch.reason })))
+      expect(documentPill(doc)).toBe(c.pill)
+      return
+    }
     const web: Chip[] = drawerChips(doc).map((c) => (c.kind === 'year'
       ? { key: c.key, state: c.state, kind: 'year', value: String(c.value) }
       : c.kind === 'plain'

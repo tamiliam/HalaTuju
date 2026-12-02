@@ -52,6 +52,27 @@ Display only: no engine, ladder, verdict, band, award, MODEL_VERSION or digest c
 - **Parity fixture:** officer 81 and 7701 changed, 7721 / 7722 new; student 9050, 9700-9716 and 9720 changed, 9721-9723 new. The web parity tests need the web to follow (fact chip value, red-Type date grey, empty check).
 - **Test data:** an IC-like string in `test_doc_chips.py` swapped for an obvious fake.
 
+### fix: chip S7 web - follow the server: s7a, red-Type date, empty check, date value (branch chip-s7-web, not pushed)
+
+Display only. Migration: none. Services: web. Phone check: owner (offer letter: IC pending on a read letter shows amber and pill Check).
+- **Owner s7a (2 Dec):** on a READ offer letter an IC `pending` (the profile has no IC to compare) is amber on both screens, so the pill reads Check. The officer reason is a new word, `admin.scholarship.docsDrawer.reason.offerIcNoProfile` ("The student's profile has no IC No to compare it with."); the student line is the existing "We will check this for you" (`we_check`). An unread letter (Name and IC both pending) stays all grey, pill Unread.
+- **Fallback in step with the server's review-round fixes:** `lib/offerFacts.ts`: an empty check `{}` draws no chips (only a Type chip that has spoken), pill Unread; a red Type greys a Reporting date status chip (reason `not_offer_letter`), a plain date stays plain; the official date rides on its row as a value (the officer chip keeps the standard shape). `lib/offerStudentChips.ts` carries that value on the student's Reporting date chip (green, and grey under a red Type).
+- **One date source:** the student checklist draws the Reporting date read ONLY from its chip's `value`, no longer from `pathway_check.reporting_date`; `chipRows` draws a value a fact chip carries as served (only the offer's Reporting date carries one), red Type or not.
+- **Guide and FAQ:** IC No amber when the profile has no IC; a red Type greys a Reporting date chip too.
+- **Tests:** the shared parity fixture is the server's (chip-s7-api); `student-chip-parity.test.tsx` reads the value drawn on the Reporting date row and pins that no other fact chip carries a value.
+- **For Sol (first drafts, ms and ta):** `admin.scholarship.docsDrawer.reason.offerIcNoProfile`.
+
+### feat: chip S7 offer letter - the same chips on the three web screens (Phase B, web only, branch chip-s7-web, not pushed)
+
+Display only. Migration: none. Services: web. `halatuju_api/` and `lib/api/documents.ts` untouched.
+- **Fallback in step with the server:** `lib/offerFacts.ts` is now a port of `doc_chips_offer.py` (Type first and only when not genuine; Name, IC No, Pathway, Reporting date; the three owner answers; unread letter all grey). The drawer fallback (`docChipRow.tsx`) now carries the reason and the plain value, and the year chip carries its status word.
+- **Student checklist:** new `lib/offerStudentChips.ts` (served chips, else a fallback); `checklistsPathway.tsx` draws them through `chipRows` (exported from `checklists.tsx`, export only). Pathway reads "Course"; copied values show the value only. The offer note under the card is not drawn twice when a Type chip already says it.
+- **Officer drawer and Checks panel:** `OFFER_REASON_WORDS` and an `offer_letter` branch in `reasonWordsFor`; new `lib/offerChecks.ts` plus an `offer` block in `DocChecksPanel.tsx` and an `offer` source in `DocumentsDrawer.tsx`. Names, IC numbers, schools and addresses appear in the panel only. An issuer that prints no IC shows "This issuer prints no IC"; a course switch shows the earlier course and the one now live; nothing is shown for a letter not read yet.
+- **Words:** `scholarship.docs.offerCheck.*`, the ten offer reason words and `checks.offer.*` in en, ms and ta. Guide (`basics-four-checks.tsx`) and reviewer FAQ (`faq-reviewer.tsx`) describe the offer chips.
+- **Tests:** `doc-chip-parity.test.ts` has an offer branch (key, status, state, kind, reason, value); `officerCockpit.test.ts` offer pins rewritten for the new rules; `checklistsPathway.notPrinted.test.tsx` uses the "IC No" label; new `offerChecksPanel.test.tsx`.
+- **Review fixes (rounds 1 and 2):** the Guide says the pill reads Check when an amber Type chip shows on an unread letter; the `offerFacts.ts` header says which chips an unread letter draws grey; new tests pin the Reporting date on the student row, the drawer field name for a plain Reporting date chip, and an empty reason on a plain chip with no served chips; test names and IC numbers in the touched suites are now placeholders.
+- **Not run in this worktree:** `next build` and `npm run bundle-budget` (no `.env.local`; the build is the lead's gate).
+
 ### feat: chip S7 offer letter - one chip rule for both screens (Phase A, server only, branch chip-s7-api, not pushed)
 
 Display only: no engine, ladder, verdict, band, award, MODEL_VERSION, digest or API shape change. Migration: none. Services: api.

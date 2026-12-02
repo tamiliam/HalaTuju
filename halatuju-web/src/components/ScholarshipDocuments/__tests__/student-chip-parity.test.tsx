@@ -30,7 +30,7 @@ import { DocChecks } from '../cards'
 type Chip = { key: string; status: string; state: string; student_action: string; kind: string; label: string; value?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[] }
 
-const RELATIONSHIP = ['birth_certificate', 'guardianship_letter']
+const RELATIONSHIP = ['birth_certificate', 'guardianship_letter', 'offer_letter']
 const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
 
 /** The doc as the card gets it: an academic one carries its served chips (Phase C), the rest do not. */
@@ -61,12 +61,23 @@ function stateOf(el: Element): string {
 
 function rowKey(badge: Element): string {
   const label = badge.parentElement?.querySelector('span.font-medium')?.textContent ?? ''
-  return label.replace(/:\s*$/, '').replace(/\s*\(.*$/, '').split('.').pop() ?? ''
+  const k = label.replace(/:\s*$/, '').replace(/\s*\(.*$/, '').split('.').pop() ?? ''
+  return k === 'course' ? 'pathway' : k   // the offer's Pathway chip is labelled "Course" for the student
 }
 
 /** The action line a bill chip's row draws (`data-chip-action`), 'none' when the row has none. */
 function actionOf(badge: Element): string {
   return badge.closest('div[class*="py-1.5"]')?.parentElement?.querySelector('[data-chip-action]')?.getAttribute('data-chip-action') ?? 'none'
+}
+
+/** Chip S7: the ONE fact chip that may carry a value (the offer's Reporting date read); any other must not. */
+const VALUE_ON_FACT = 'reportingDate'
+
+/** The value drawn on a fact chip's row, read off the DOM: only for the Reporting date chip, and only when one is drawn. */
+function factValue(badge: Element, key: string): { value?: string } {
+  if (key !== VALUE_ON_FACT) return {}
+  const v = badge.parentElement?.querySelector('span.break-words')?.textContent ?? ''
+  return v && v !== '—' ? { value: v } : {}
 }
 
 /** Every badge, in screen order, as the server's chip shape. */
@@ -81,7 +92,9 @@ function drawn(container: HTMLElement): Chip[] {
       const key = label.startsWith('scholarship.docs.assist.') ? 'assist' : 'match'
       out.push({ key, status: STATUS[state], state, student_action: 'none', kind: 'fact', label })
     } else {
-      out.push({ key: rowKey(el), status: STATUS[state], state, student_action: actionOf(el), kind: 'fact', label: (el.textContent ?? '').replace(/^[✓!✕]/, '') })
+      const key = rowKey(el)
+      out.push({ key, status: STATUS[state], state, student_action: actionOf(el), kind: 'fact',
+        label: (el.textContent ?? '').replace(/^[✓!✕]/, ''), ...factValue(el, key) })
     }
   })
   return out
@@ -92,6 +105,12 @@ const cases: Case[] = JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_ch
 describe("student chip parity (today's student checklists vs the shared fixture)", () => {
   test('the fixture is big enough to mean something', () => {
     expect(cases.length).toBeGreaterThanOrEqual(50)
+  })
+
+  test('only the Reporting date fact chip carries a value', () => {
+    const withValue = cases.flatMap((c) => c.chips.filter((x) => x.kind === 'fact' && x.value !== undefined).map((x) => x.key))
+    expect(withValue.length).toBeGreaterThan(0)
+    expect([...new Set(withValue)]).toEqual([VALUE_ON_FACT])
   })
 
   test.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {

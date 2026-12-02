@@ -27,6 +27,10 @@ export interface DocumentFactLabel {
   /** i18n key suffix under admin.scholarship.docsDrawer.fact.* */
   key: string
   status: FactStatus
+  /** Chip S7 (offer letter only): the reason word, and the plain value of a copied value. */
+  reason?: string
+  kind?: 'fact' | 'plain'
+  value?: string
 }
 
 /** Map the assorted check-status enums onto a single fact tone. */
@@ -205,7 +209,7 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     return facts
   }
   if (dt === 'higher_results') return higherResultsFacts(doc.higher_check, factStatus, gf)   // S3b; + Genuine chip (STPM S3)
-  if (dt === 'offer_letter') return offerFacts(doc, factStatus)   // offer exact-read S6: its own leaf
+  if (dt === 'offer_letter') return offerFacts(doc)   // offer exact-read S6: its own leaf
   if (dt === 'str') {
     // Chip Sprint 4: Type (the genuineness chip) · Name · IC No (only when a number was read) · Status ·
     // Year (keys recipient / ic_no / status / current). A wrong type caps all but the Year red.

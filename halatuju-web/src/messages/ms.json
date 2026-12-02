@@ -1745,6 +1745,25 @@
         "type": "Jenis",
         "action": { "fixEntry": "Semak nama dan nombor KP yang anda masukkan", "reupload": "Muat naik salinan penuh dokumen yang jelas", "reuploadBc": "Muat naik sijil kelahiran anda" }
       },
+      "offerCheck": {
+        "type": "Jenis",
+        "name": "Nama",
+        "icNo": "No. KP",
+        "course": "Kursus",
+        "reportingDate": "Tarikh lapor diri",
+        "programme": "Program",
+        "institution": "Institusi",
+        "issuer": "Dikeluarkan oleh",
+        "date": "Tarikh",
+        "address": "Alamat",
+        "action": {
+          "reupload": "Muat naik salinan surat tawaran anda yang jelas",
+          "addDoc": "Tambah dokumen yang menunjukkan ini surat tawaran sebenar",
+          "fixName": "Semak nama yang anda masukkan",
+          "fixIc": "Semak nombor KP yang anda masukkan",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda"
+        }
+      },
       "strCheck": {
         "recipient": "Nama",
         "icNo": "No. KP",
@@ -5422,7 +5441,18 @@
           "relCheckName": "Ejaan berbeza. No. IC sama.",
           "relCheckBoth": "Ejaan berbeza. No. IC berbeza satu digit.",
           "relCheckOne": "Hanya nama atau No. IC dapat dibandingkan. Semak dengan mata.",
-          "relNotBc": "Bukan sijil kelahiran."
+          "relNotBc": "Bukan sijil kelahiran.",
+          "offerNotOffer": "Bukan surat tawaran daripada institusi awam.",
+          "offerSuspect": "Nampak luar biasa untuk surat tawaran. Semak sendiri pada surat.",
+          "offerNameMismatch": "Nama pada surat tidak sepadan dengan pelajar.",
+          "offerNameNear": "Nama hampir sepadan. Semak sendiri pada surat.",
+          "offerNameUnreadable": "Nama tidak dapat dibaca.",
+          "offerIcMismatch": "No. KP pada surat milik orang lain.",
+          "offerIcUnreadable": "No. KP tidak dapat dibaca.",
+          "offerIcNoProfile": "Profil pelajar tiada No. KP untuk dibandingkan.",
+          "offerPathwayMismatch": "Kursus berbeza daripada pilihan pelajar. Pelajar mengesahkannya semasa penghantaran.",
+          "offerPathwaySwitched": "Menggantikan tawaran terdahulu untuk kursus yang berbeza.",
+          "offerDateNotShown": "Tarikh lapor diri tidak dinyatakan pada surat."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",
@@ -5508,6 +5538,17 @@
             "notChecked": "Dimasukkan, belum disemak",
             "notRecognised": "Subjek tidak dikenali",
             "gradePair": "{subject}: {typed} dimasukkan, {slip} pada dokumen"
+          },
+          "offer": {
+            "programme": "Program pada surat",
+            "institution": "Institusi pada surat",
+            "declared": "Dipilih oleh pelajar",
+            "switchedFrom": "Bertukar daripada",
+            "issuer": "Dikeluarkan oleh",
+            "date": "Tarikh surat",
+            "address": "Alamat pada surat",
+            "noIcPrinted": "Pengeluar ini tidak mencetak No. KP",
+            "theAppIc": "nombor KP pada permohonan"
           }
         },
         "pill": {

@@ -12,7 +12,7 @@ import { documentFacts, documentPill } from '@/lib/officerCockpit'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { formatReadTime, type ChipPillWord, type ChipState, type DocChipData } from '@/lib/docChips'
 import { DocChip } from '@/components/DocChip'
-import { INCOME_DOC_TYPES, incomePlainChips, plain } from '@/lib/incomeChecks'
+import { incomePlainChips, plain } from '@/lib/incomeChecks'
 
 import type { T } from './shared'
 
@@ -32,7 +32,7 @@ export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
   if (servedChips(d)) return d.chips
   const out: DocChipData[] = documentFacts(d).map((f) => ({
     key: f.key, status: f.status, state: FACT_STATE[f.status] ?? 'grey', student_action: 'none',
-    reason: '', kind: 'fact',
+    reason: f.reason ?? '', kind: f.kind ?? 'fact', ...(f.kind === 'plain' ? { value: f.value } : {}),
   }))
   const y: [string, string, string, string | undefined, string | undefined][] = [
     ['results_slip', 'examYear', 'academic', d.academic_check?.exam_year, d.academic_check?.exam_year_status],
@@ -48,7 +48,8 @@ export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
   const hit = y.find((r) => r[0] === d.doc_type && r[3])
   if (hit) {
     out.push({ key: hit[1], status: 'unknown', state: (typeof hit[4] === 'string' && YEAR_STATE[hit[4]]) || 'grey',
-      student_action: 'none', reason: '', kind: 'year', value: hit[3] })
+      student_action: 'none', reason: d.doc_type === 'offer_letter' && typeof hit[4] === 'string' ? hit[4] : '',
+      kind: 'year', value: hit[3] })
   }
   return out
 }
@@ -76,7 +77,7 @@ export function chipText(c: DocChipData, t: T): string {
 /** The field name a plain chip needs because its value alone says nothing (the EPF statement date, the
  *  semester CGPA), else null. The drawer hides it (screen readers only); the Checks panel shows it. */
 export function chipFieldName(c: DocChipData, t: T): string | null {
-  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
+  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa' || c.key === 'reportingDate') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
 }
 
 export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
@@ -94,106 +95,6 @@ export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {
       })}
     </p>
   )
-}
-
-/** FIXED reason words per chip key + served reason code -> i18n key, so a raw engine word is never
- *  shown. Chip Sprint 2 fills the bill words (owner 2026-11-28); the family sprints add theirs. */
-const R = 'admin.scholarship.docsDrawer.reason.'
-export const REASON_WORDS: Record<string, string> = {
-  'type.not_water_bill': `${R}notWaterBill`,
-  'type.not_electricity_bill': `${R}notElectricityBill`,
-  'name.unrelated': `${R}billOtherName`,
-  'address.mismatch': `${R}billAddressMismatch`,
-  'address.unconfirmed': `${R}billAddressUnchecked`,
-  'address.unreadable': `${R}billAddressUnchecked`,
-  'address.not_found': `${R}billAddressUnchecked`,
-  'date.ageing': `${R}billDateAgeing`,
-  'date.stale': `${R}billDateStale`,
-  'date.unknown': `${R}billDateUnknown`,
-}
-
-/** Officer reason words for the income chips, keyed `<chip key>.<served reason>` (owner lines). */
-export const INCOME_REASON_WORDS: Record<string, string> = {
-  'type.not_salary_slip': `${R}incomeNotSalarySlip`,
-  'type.not_epf': `${R}incomeNotEpf`,
-  'name.mismatch': `${R}incomeNameMismatch`,
-  ...Object.fromEntries(['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']
-    .map((w) => [`name.${w}`, `${R}incomeNameNear`])),
-  'ic_no.mismatch': `${R}incomeIcMismatch`,
-  ...Object.fromEntries(['check', 'check_near', 'check_one', 'check_both']
-    .map((w) => [`ic_no.${w}`, `${R}incomeIcNear`])),
-  'ic_no.unreadable': `${R}incomeIcUnreadable`,
-  'ic_no.wrong_doc': `${R}incomeIcUnreadable`,
-  'amount.figure_refused': `${R}incomeAmountMisread`,
-  'contribution.figure_refused': `${R}incomeAmountMisread`,
-  'date.older': `${R}incomeDateOlder`,
-  'date.unknown': `${R}incomeDateUnknown`,
-  'evidence.unread': `${R}incomeEvidenceUnread`,
-}
-
-/** Officer reason words for the STR chips (chip Sprint 4, owner lines). The server serves only match /
- *  mismatch / no_ref / not_read for the STR Name and IC No, so there are no "near" words here. */
-export const STR_REASON_WORDS: Record<string, string> = {
-  'type.not_str': `${R}strNotStr`,
-  'recipient.mismatch': `${R}strNameMismatch`,
-  'ic_no.mismatch': `${R}strIcMismatch`,
-  'status.unreadable': `${R}strStatusUnreadable`,
-  'status.not_approved': `${R}strNotApproved`,
-  'status.wrong_type': `${R}strWrongType`,
-  'status.rejected': `${R}strRejected`,
-  'current.unconfirmed': `${R}strYearUnconfirmed`,
-  'current.stale': `${R}strYearStale`,
-  'current.future': `${R}strYearFuture`,
-  'current.unreadable': `${R}strYearUnreadable`,
-}
-
-/** Officer reason words for the four academic documents (chip Sprint 5 Phase C), keyed `<chip key>.<served
- *  reason>`. The content words are shared (the chip label already names the field); a content chip capped
- *  by a wrong-type Type chip carries the cap word, so it reads "Not checked: wrong document". */
-const NOT_TYPE: Record<string, string> = { not_results_slip: 'NotSlip', not_higher_results: 'NotHigher',
-  not_semester_result: 'NotSemester', not_school_leaving_cert: 'NotLeaving' }
-export const ACADEMIC_REASON_WORDS: Record<string, string> = {
-  ...Object.fromEntries(['name', 'subjects', 'results', 'kind', 'cgpa', 'ic_no', 'school', 'behaviour'].flatMap((k) => [
-    ...['mismatch', 'partial', 'unreadable', 'uncertain', 'pending'].map((w) => [`${k}.${w}`, `${R}acad${w[0].toUpperCase()}${w.slice(1)}`]),
-    ...Object.keys(NOT_TYPE).map((w) => [`${k}.${w}`, `${R}acadCapped`])])),
-  ...Object.fromEntries(Object.entries(NOT_TYPE).map(([w, v]) => [`type.${w}`, `${R}acad${v}`])),
-  'type.higher_kind': `${R}acadHigherKind`,
-  'type.final_owed': `${R}acadFinalOwed`,
-  'type.suspect': `${R}acadSuspect`,
-  'kind.different': `${R}acadKindDifferent`,
-  'kind.spm': `${R}acadKindSpm`,
-  'kind.kind_unknown': `${R}acadKindUnknown`,
-  'cgpa.unknown_label': `${R}acadCgpaLabel`,
-  'behaviour.bad': `${R}acadBehaviourBad`,
-  'behaviour.concern': `${R}acadBehaviourConcern`,
-  'behaviour.unclassified': `${R}acadBehaviourUnclassified`,
-}
-
-/** Officer reason words for the birth certificate and the guardianship letter (chip S6), keyed `<chip key>.<served
- *  reason>`. The chip label names the field, so a word never repeats it. A name chip capped by a wrong-type
- *  Type chip carries the cap word; nothing read = amber "could not be read" on every name chip. */
-const REL_KEYS = ['child', 'mother', 'father', 'guardian', 'ward']
-const REL_WORDS: [string, string][] = [['mismatch', 'relMismatch'], ['check', 'relCheckNumber'], ['check_near', 'relCheckNear'],
-  ['check_name', 'relCheckName'], ['check_both', 'relCheckBoth'], ['check_one', 'relCheckOne'],
-  ['partial', 'acadPartial'], ['close', 'acadPartial'], ['uncertain', 'acadUncertain'], ['pending', 'acadPending'],
-  ['unreadable', 'acadUnreadable'], ['not_birth_certificate', 'acadCapped']]
-export const REL_REASON_WORDS: Record<string, string> = {
-  ...Object.fromEntries(REL_KEYS.flatMap((k) => REL_WORDS.map(([w, v]) => [`${k}.${w}`, `${R}${v}`]))),
-  'type.not_birth_certificate': `${R}relNotBc`,
-  'type.suspect': `${R}acadSuspect`,
-  // legacy Type words an older payload may still carry
-  'type.wrong_type': `${R}relNotBc`,
-  'type.not_an_ic': `${R}relNotBc`,
-  'type.low_confidence': `${R}acadSuspect`,
-}
-
-/** The reason words for one document: an income document's (or the STR's) words win over the shared
- *  ones (its Name, IC No and Date say something different from a bill's). Chip Sprints 3 and 4. */
-export function reasonWordsFor(docType: string | undefined): Record<string, string> {
-  if (docType === 'str') return { ...REASON_WORDS, ...STR_REASON_WORDS }
-  if (docType === 'birth_certificate' || docType === 'guardianship_letter') return { ...REASON_WORDS, ...REL_REASON_WORDS }
-  if (docType && ACADEMIC_DOC_TYPES.includes(docType)) return { ...REASON_WORDS, ...ACADEMIC_REASON_WORDS }
-  return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
 }
 
 /** The active language for dates. `useT` throws outside the provider (a bare render in a unit test);

@@ -124,6 +124,22 @@ export const basicsFourChecks: ManualChapter = {
         compared with: Mother and Guardian with the IC uploaded for them, Child with the student&rsquo;s name and IC
         number, Ward with the student&rsquo;s name, and Father with the student&rsquo;s name. It gives the reason under
         each amber or red chip.
+        <br /><br /><strong>An offer letter</strong> shows <strong>Type</strong> (only when the letter may not be a genuine
+        offer: amber when it looks unusual, red when it is not an offer letter from a public institution),{' '}
+        <strong>Name</strong>, <strong>IC No</strong>, <strong>Pathway</strong> and <strong>Reporting date</strong>. Name
+        and IC No are green for a match, amber when they need your eye or could not be read, and red only when they do
+        not match. <strong>IC No</strong> is also amber when the letter was read but the student&rsquo;s profile has no IC
+        to compare it with (so the pill reads <strong>Check</strong> unless another chip is red). It is grey, with no symbol, when the issuer prints no IC on its letters: that is
+        not a fault. <strong>Pathway</strong> is green when the course is the student&rsquo;s choice, amber when it
+        differs or when the letter replaces an earlier offer for another course (the Checks panel shows the course it
+        switched from), grey when there is nothing to compare, and never red. A red Type turns Pathway and a Reporting date chip grey, and leaves Name and IC No with their own colours.
+        <strong> Reporting date</strong> is green only when the letter carries an official registration summons;
+        otherwise it is the plain date, and amber when the letter shows none. A letter not read yet shows Name, IC No, Pathway and Reporting date grey
+        (a Type chip still shows once the genuineness check has spoken) and the pill reads <strong>Unread</strong> (<strong>Check</strong> when an amber Type chip shows); a red
+        Type, or a Name or IC No mismatch, makes it <strong>Problem</strong>. The drawer
+        shows no names, schools or addresses: open the document and the <strong>Checks</strong> panel shows the name and
+        IC No on the letter, the course, the institution, who issued it, its date and its address, with the reason under
+        each amber or red chip.
         <br /><br /><strong>Results slips, higher results, semester results and school-leaving certificates</strong>{' '}
         carry the academic chips. A results slip shows <strong>Name</strong>, <strong>Subjects</strong>,{' '}
         <strong>Results</strong> and the exam year (such as <strong>SPM 2025</strong>); a higher result (STPM,

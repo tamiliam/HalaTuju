@@ -162,13 +162,15 @@ function row(label: string, val: string | undefined, right?: ReactNode, below?: 
 
 /** Chip Sprints 2-5: ONE drawing of the fact chips (served, or a type's fallback) as checklist rows, in
  *  order: the field name, the value read (none on the Type or under a red Type), the chip, and the action
- *  line on an amber / red one. No per-type rule here. */
-function chipRows(chips: DocChipData[], t: (key: string) => string, value: Record<string, string | undefined>,
+ *  line on an amber / red one. No per-type rule here. A value the chip itself carries (chip S7: only the
+ *  offer's Reporting date) is the one the server chose to show, so it is drawn as served, red Type or not. */
+export function chipRows(chips: DocChipData[], t: (key: string) => string, value: Record<string, string | undefined>,
   actionKey: (c: DocChipData) => string, prefix = ''): ReactNode[] {
   const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   return chips.filter((c) => c.kind === 'fact').map((c) => {
     const label = t(c.label ?? prefix + c.key)
-    return <div key={c.key}>{row(label, c.key === 'type' || capped ? undefined : value[c.key],
+    const val = c.value !== undefined && c.value !== null ? String(c.value) : c.key === 'type' || capped ? undefined : value[c.key]
+    return <div key={c.key}>{row(label, val,
       <DocChip state={c.state}>{label}</DocChip>, c.student_action !== 'none'
         ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(actionKey(c))}</p>
         : null)}</div>

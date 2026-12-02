@@ -21,8 +21,9 @@ import { INCOME_DOC_CURRENT_MONTHS, parseBillingMonth, slipDateStatus } from '@/
 import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
 import { IncomeProofChecklist } from '@/components/ScholarshipDocuments/checklists'
 import type { ApplicantDocument } from '@/lib/api'
+import { INCOME_REASON_WORDS, reasonWordsFor, REASON_WORDS } from '@/lib/reasonWords'
 import {
-  ChipLine, INCOME_REASON_WORDS, drawerChips, reasonWordsFor, REASON_WORDS,
+  ChipLine, drawerChips,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 function lookup(messages: unknown, key: string): unknown {

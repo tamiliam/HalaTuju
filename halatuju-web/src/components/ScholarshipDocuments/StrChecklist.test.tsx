@@ -15,7 +15,8 @@ import { StrChecklist, strChips } from './checklists'
 import type { ApplicantDocument, StrCheck } from '@/lib/api'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { factStatus, strFact } from '@/lib/cockpitDocFacts'
-import { STR_REASON_WORDS, drawerChips, reasonWordsFor } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { STR_REASON_WORDS, reasonWordsFor } from '@/lib/reasonWords'
 
 const t = (key: string) => key
 const lookup = (m: unknown, key: string): unknown =>

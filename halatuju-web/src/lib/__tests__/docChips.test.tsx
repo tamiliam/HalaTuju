@@ -5,9 +5,10 @@ import { render, screen } from '@testing-library/react'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import { CHIP_SYMBOL, PILL_COLOURS, STATE_COLOURS, formatReadTime, kindToState, servedChip, type DocChipData } from '@/lib/docChips'
 import { DocChip, DocPill } from '@/components/DocChip'
+import { REASON_WORDS } from '@/lib/reasonWords'
 import DocChecksPanel from '@/components/DocChecksPanel'
 import {
-  ChipLine, NotesIcon, REASON_WORDS, ReadTime, drawerChips, drawerPill, readTimeShows,
+  ChipLine, NotesIcon, ReadTime, drawerChips, drawerPill, readTimeShows,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
 import { OfferLetterChecklist } from '@/components/ScholarshipDocuments/checklistsPathway'
 
@@ -203,19 +204,19 @@ describe('round 3 review fixes', () => {
       issuer: '', offer_date: '', intake: '', address: '' } } as unknown as Parameters<typeof OfferLetterChecklist>[0]['doc']
     const { container } = render(<OfferLetterChecklist doc={doc} t={(k: string) => k.split('.').slice(-1)[0]} />)
     const chips = container.querySelectorAll('[data-chip]')
-    expect(chips[0].textContent).toBe('✓match')   // aria-hidden symbol + the result word, nothing more
-    expect(chips[0].querySelector('[data-chip-state]')).toBeNull()
+    expect(chips[0].textContent).toBe('✓namegreen')   // symbol + the field name + the spoken state (S7 chips)
+    expect(chips[0].querySelector('[data-chip-state]')?.textContent).toBe('green')
     expect(chips[1].querySelector('[data-chip-state]')?.textContent).toBe('grey')
   })
-  test('the served IC chip (label pathwayCheck.ic) draws its label and speaks its state', () => {
+  test('the served IC No chip (label offerCheck.icNo) draws its label and speaks its state', () => {
     const doc = { id: 10, doc_type: 'offer_letter',
-      chips: [chip('ic', 'grey', { reason: 'not_printed', label: 'scholarship.docs.pathwayCheck.ic' })],
+      chips: [chip('icNo', 'grey', { reason: 'not_printed', label: 'scholarship.docs.offerCheck.icNo' })],
       pathway_check: {
         name: 'match', ic: 'not_printed', candidate_name: '', candidate_nric: '', programme: '', institution: '',
         issuer: '', offer_date: '', intake: '', address: '' } } as unknown as Parameters<typeof OfferLetterChecklist>[0]['doc']
     const { container } = render(<OfferLetterChecklist doc={doc} t={(k: string) => k.split('.').slice(-1)[0]} />)
-    const icChip = container.querySelectorAll('[data-chip]')[1]
+    const icChip = container.querySelectorAll('[data-chip]')[0]
     expect(icChip.getAttribute('data-chip')).toBe('grey')
-    expect(icChip.textContent).toBe('icgrey')   // the served label + the spoken state word; grey has no symbol
+    expect(icChip.textContent).toBe('icNogrey')   // the served label + the spoken state word; grey has no symbol
   })
 })

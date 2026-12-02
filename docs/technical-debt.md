@@ -10282,3 +10282,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 ### [TD-857] PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low
 
 **Raised 2026-12-02 (lead decision A on TD-841 item 2).** The closed PISMP specialism list is lane-local. It is not passed into the live course match offer_pathway.pismp_courses_for_bidang (the AI path uses it too). A locked specialism whose words differ from the catalogue name (a bare subject, or TESL) finds no course and falls back to the aliran picker. **Decision: A, known limit.** The student still gets the aliran picker; nothing is wrong, only less exact. **Reopen (option B: pass the canonical subject into the course match)** only if the owner reports students stuck at the picker. B touches eligibility: Opus build plus adversarial review, as its own sprint.
+
+### [TD-NEW (number at landing)] Offer letter: name and IC shown on the student screen when the chip is red - low
+
+Offer letter: when the Name or IC No chip is red (mismatch), the student screen still shows the name and IC read from the letter. Old behaviour. Owner to decide: hide them as a small change of its own.

@@ -12,7 +12,8 @@ import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
-import { ChipLine, REASON_WORDS, drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { REASON_WORDS } from '@/lib/reasonWords'
+import { ChipLine, drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 function lookup(messages: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), messages)

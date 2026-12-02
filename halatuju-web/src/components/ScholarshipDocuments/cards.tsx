@@ -29,6 +29,7 @@ import {
   ACADEMIC_TYPES,
 } from './checklists'
 import { OfferLetterChecklist, SupportingDocChip } from './checklistsPathway'
+import { offerStudentChips } from '@/lib/offerStudentChips'
 import { LazyHigherDetails, LazyKindLine, LazySlipHigherNote } from './LazyHigherResults'
 import { DocSample } from '@/components/DocSample'
 import { docDone } from './docDone'
@@ -283,6 +284,9 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
         || (d.doc_type === 'birth_certificate' && d.bc_check
           && relationshipChips(d, factStatus).some((c) => c.key === 'type')
           && genuinenessNoteKey(d.authenticity?.doc_seen, d.doc_type, d.authenticity?.status ?? '') === 'scholarship.docs.genuineness.note')
+        // chip S7: the offer letter's Type chip gives way to the offer note; the sample-copy note stays
+        || (d.doc_type === 'offer_letter' && d.pathway_check && offerStudentChips(d).some((c) => c.key === 'type')
+          && /genuineness\.offer(Suspect|NotOffer)$/.test(genuinenessNoteKey(d.authenticity?.doc_seen, d.doc_type, d.authenticity?.status ?? '')))
         ? null : <GenuinenessNote doc={d} t={t} />}
     </>
   )

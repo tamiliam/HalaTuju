@@ -17,7 +17,7 @@ const tFor = (file: unknown) => (key: string): string =>
   String(key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], file) ?? key)
 
 const CHECK: PathwayCheck = {
-  name: 'match', ic: 'not_printed', candidate_name: 'Anbu A/L Raj', candidate_nric: '', programme: 'Ijazah Sarjana Muda',
+  name: 'match', ic: 'not_printed', candidate_name: 'Nama Contoh', candidate_nric: '', programme: 'Ijazah Sarjana Muda',
   institution: 'Universiti Contoh', issuer: '', offer_date: '', intake: '2024', address: '',
 }
 
@@ -29,10 +29,10 @@ describe('the offer IC chip when the issuer prints no IC', () => {
     const { container } = render(<OfferLetterChecklist doc={offer} t={t} />)
     const chips = Array.from(container.querySelectorAll('span.rounded-full'))
     const icChip = chips[1]
-    expect(icChip.textContent).toBe(t('scholarship.docs.pathwayCheck.ic'))
+    expect(icChip.textContent).toBe(t('scholarship.docs.offerCheck.icNo'))
     expect(icChip.className).toContain('bg-ground-50')
     expect(icChip.className).not.toMatch(/caution|critical|positive/)
-    expect(container.textContent).not.toContain('scholarship.docs.pathwayCheck')
+    expect(container.textContent).not.toContain('scholarship.docs.offerCheck')
     expect(container.textContent?.toLowerCase()).not.toContain('not printed')
   })
 })

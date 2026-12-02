@@ -322,6 +322,15 @@ export const REVIEWER_FAQ: QA[] = [
         icon with a count shows instead, and you open the document to read them under <strong>AI notes</strong>.</>,
     },
     {
+      q: <>An offer letter shows <strong>IC No</strong> grey, <strong>Pathway</strong> amber, or a red <strong>Type</strong>. What does each mean?</>,
+      a: <><strong>IC No grey with no symbol</strong>: the issuer prints no IC on its letters, so there was nothing to compare; it is not
+        a fault. <strong>IC No amber</strong>: the IC could not be read, or the student&rsquo;s profile has no IC to compare it with. <strong>Pathway amber</strong>: the course differs from the student&rsquo;s choice, or the letter replaces an earlier
+        offer for another course (the Checks panel shows the course it switched from); the student confirms the final course on
+        submitting. Pathway is never red. <strong>A red Type</strong>: the page is not an offer letter from a public institution, so
+        Pathway and a Reporting date chip go grey; Name and IC No keep their own colours. The names, IC numbers, schools and addresses are not in the
+        drawer: open the document and the <strong>Checks</strong> panel shows them, with the reason under each amber or red chip.</>,
+    },
+    {
       q: <>A birth certificate shows <strong>Father</strong> grey, or every name amber, or a red <strong>Type</strong>. What does each mean?</>,
       a: <><strong>Father grey</strong>: the certificate names no father, so there was nothing to compare; it is not
         a fault. <strong>Every name amber</strong>: nothing could be read off the page (the old single &ldquo;Could not
