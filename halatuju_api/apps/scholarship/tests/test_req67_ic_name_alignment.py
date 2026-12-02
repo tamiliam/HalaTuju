@@ -58,8 +58,8 @@ NRIC = '080515-10-4426'
 OTHER_NRIC = '080515-10-4427'          # one digit off: maybe not her card
 
 # 559's shape: a 7-word name on two card lines; the layout read kept only the first 4 words.
-FULL7 = 'THIVYA SHREE A/P MUNIANDY ARUMUGAM PILLAI KRISHNAN'
-FIRST4 = 'THIVYA SHREE A/P MUNIANDY'
+FULL7 = 'KAVINAYA SHREE A/P ODAYAPPAN SELLAIYAH PILLAI KUMARAVEL'
+FIRST4 = 'KAVINAYA SHREE A/P ODAYAPPAN'
 NRIC7 = '071203-08-5512'
 
 
@@ -622,7 +622,7 @@ class The559Shape(TestCase):
 
     def test_a_second_reading_that_is_not_her_name_is_not_taken(self):
         g = _read(self.doc, name=FIRST4, nric=NRIC7,
-                  second={'nric': NRIC7, 'name': 'THIVYA SHREE A/P MUNIANDY RAJAN', 'address': ''})
+                  second={'nric': NRIC7, 'name': 'KAVINAYA SHREE A/P ODAYAPPAN RAJAN', 'address': ''})
         g.assert_called_once()
         self.assertEqual(self.doc.vision_name, FIRST4)             # the deterministic read stands
 

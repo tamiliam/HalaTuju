@@ -39,9 +39,9 @@ class TestProfileNewFields:
         # Owner 2026-07-16: names are normalised to CAPS at the write boundary so every
         # reader shows them consistently.
         p = StudentProfile.objects.create(supabase_user_id='test-name-caps',
-                                          name='Shaarveshwaar A/L Dewarajan')
+                                          name='Tharanesh A/L Siwakumar')
         p.refresh_from_db()
-        assert p.name == 'SHAARVESHWAAR A/L DEWARAJAN'
+        assert p.name == 'THARANESH A/L SIWAKUMAR'
         # a later edit is also normalised
         p.name = 'navitha a/p nadaraj'
         p.save()

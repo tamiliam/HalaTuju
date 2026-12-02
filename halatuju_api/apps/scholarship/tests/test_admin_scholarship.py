@@ -472,12 +472,12 @@ class TestAdminScholarship(TestCase):
                     'phy': 'A', 'chem': 'A', 'bio': 'A', 'addmath': 'A'},
         )
         ScholarshipApplication.objects.filter(pk=self.app.id).update(
-            declaration_name='SHARMILA A/P SANGGAR', notify_email='login@example.com',
+            declaration_name='DEVIKA A/P SUNDRAM', notify_email='login@example.com',
         )
         self._auth(ADMIN)
         body = self.client.get(f'/api/v1/admin/scholarship/applications/{self.app.id}/').json()
         # declaration signature wins over the profile handle
-        self.assertEqual(body['name'], 'SHARMILA A/P SANGGAR')
+        self.assertEqual(body['name'], 'DEVIKA A/P SUNDRAM')
         # email falls back to the captured login email when contact_email is blank
         self.assertEqual(body['notify_email'], 'login@example.com')
         # all-A core (incl. History via the hist->history rename) → high merit

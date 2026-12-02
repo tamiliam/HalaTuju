@@ -130,14 +130,14 @@ BAPA
 Nama : MUGINDRAN A/L ATHIAH
 No. Kad Pengenalan : 800419-14-5221
 IBU
-Nama : THAVAMALAR A/P VIJAYAN
-No. Kad Pengenalan : 821001-14-6094
+Nama : KALAISELVI A/P MANIMARAN
+No. Kad Pengenalan : 000101-14-2468
 No. Daftar : BZ 46718
 Disahkan bahawa maklumat di atas adalah seperti yang dicatat dalam Daftar Kelahiran
 PENDAFTAR BESAR KELAHIRAN DAN KEMATIAN MALAYSIA
 """
 # A typed fake BC — names + NRICs + Ibu/Bapa labels only, no official furniture (the a16 pattern).
-TYPED_FAKE_BC = "Kavindran A/L Selvapathi\nGUNAMANI A/P P. Ganeson\n480805-02-0505\nIbu\nVenugopal A/L Sankaranaidu\n440216-02-0909\nBapa\n"
+TYPED_FAKE_BC = "Kavindran A/L Selvapathi\nPONMALAR A/P R. Krishnan\n030303-14-1357\nIbu\nSelvapathi A/L Ramasamy\n000101-14-2459\nBapa\n"
 # Only the lower third in frame (cropped/zoomed — the a27 pattern): IBU section + certification.
 CROPPED_BC = "IBU\nNama : THAMARAI A/P VEERASINGAM\nNo. Kad Pengenalan : 860419-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
 
@@ -165,11 +165,11 @@ def test_cropped_bc_is_flagged_not_genuine():
 # ── EPF (KWSP Penyata Ahli) — same approach + band; catches wrong-type mis-slots ──
 GENUINE_EPF = """KWSP EPF
 SULIT DAN PERSENDIRIAN
-NADARAJ A/L MUTHU
-NO 3 SOLOK 11, 42000 PELABUHAN KLANG, Selangor
+THINAGARAN A/L PERIASAMY
+NO 1 JALAN CONTOH 1/1, 50000 KUALA LUMPUR
 PENYATA AHLI TAHUN 2026
 No. Ahli KWSP : 5174701   Tarikh Penyata : 13/06/2026
-No. Kad Pengenalan : 620601105949
+No. Kad Pengenalan : 000101141235
 No. Majikan : 000000000
 JUMLAH SIMPANAN: RM47,522.80
 RINGKASAN AKAUN
@@ -466,8 +466,8 @@ SALINAN_COPY = """LHDN MALAYSIA
 KERAJAAN MALAYSIA
 SUMBANGAN TUNAI RAHMAH (STR)
 MAKLUMAT PEMOHON
-Nama : MURALY A/L JAYARAMAN
-No. MyKad : 781026025199
+Nama : SARAVANAN A/L PUSPANATHAN
+No. MyKad : 000101143579
 SALINAN
 """
 

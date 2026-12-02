@@ -16,8 +16,8 @@ def _admin_name_by_email(email):
 def _full_name(application):
     """The applicant's full legal name, UPPER-CASED for the admin views (students
     type their signature inconsistently — some lowercase). Prefer the declaration
-    signature (typed at submit, e.g. 'SHARMILA A/P SANGGAR') over profile.name —
-    the latter is often the Google display name / handle ('Sharmila 1204').
+    signature (typed at submit, e.g. 'DEVIKA A/P SUNDRAM') over profile.name —
+    the latter is often the Google display name / handle ('Devika 1204').
 
     ⚠ THIS READS THE SIGNATURE, SO NORMALISING `profile.name` DOES NOT REACH THIS SURFACE.
     Application #20 typed 'NIROSHA A/ P BALASUBRAMANIAM'; her canonical name was corrected to the

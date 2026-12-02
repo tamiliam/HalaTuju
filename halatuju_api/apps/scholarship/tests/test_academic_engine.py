@@ -414,10 +414,10 @@ def _slip_words(header, rows, *, first_row_y=400, row_gap=40):
 
 class TestParseSpmSlip(SimpleTestCase):
     HEADER = [('SIJIL PELAJARAN MALAYSIA', 200),
-              ('SHARMILA A/P SANGGAR', 250), ('060412-06-0320', 300)]
-    # Sharmila's real slip — the bottom three rows are exactly what the Gemini read
+              ('DEVIKA A/P SUNDRAM', 250), ('000101-14-0246', 300)]
+    # Devika's slip (modelled on a real one) — the bottom three rows are exactly what the Gemini read
     # transposed (PERTANIAN↔PERNIAGAAN↔TAMIL). A positional parse must NOT.
-    SHARMILA = [
+    DEVIKA = [
         ('BAHASA MELAYU', 'A-', 'CEMERLANG'),
         ('BAHASA INGGERIS', 'C+', 'KEPUJIAN ATAS'),
         ('PENDIDIKAN MORAL', 'A+', 'CEMERLANG TERTINGGI'),
@@ -430,7 +430,7 @@ class TestParseSpmSlip(SimpleTestCase):
     ]
 
     def _parse(self, rows=None, header=None):
-        return parse_spm_slip(_slip_words(header or self.HEADER, rows or self.SHARMILA))
+        return parse_spm_slip(_slip_words(header or self.HEADER, rows or self.DEVIKA))
 
     def test_every_row_paired_correctly(self):
         # Subjects come back as canonical SPM names (matched, not literal OCR text).
@@ -447,12 +447,12 @@ class TestParseSpmSlip(SimpleTestCase):
         # #121: the slip prints the form label "NAMA" on the same line as the value
         # ("NAMA SUVENAA A/P …") — it must be stripped so the candidate name is clean.
         out = self._parse(header=[('SIJIL PELAJARAN MALAYSIA', 200),
-                                  ('NAMA SHARMILA A/P SANGGAR', 250), ('060412-06-0320', 300)])
-        self.assertEqual(out['candidate_name'], 'SHARMILA A/P SANGGAR')
+                                  ('NAMA DEVIKA A/P SUNDRAM', 250), ('000101-14-0246', 300)])
+        self.assertEqual(out['candidate_name'], 'DEVIKA A/P SUNDRAM')
 
     def test_parse_is_order_independent(self):
         # Reverse the OCR word order — positional grouping must still pair by geometry.
-        words = list(reversed(_slip_words(self.HEADER, self.SHARMILA)))
+        words = list(reversed(_slip_words(self.HEADER, self.DEVIKA)))
         got = {r['subject']: r['grade'] for r in parse_spm_slip(words)['results']}
         self.assertEqual(got['Pertanian'], 'A')
         self.assertEqual(got['Perniagaan'], 'B')
@@ -487,7 +487,7 @@ class TestParseSpmSlip(SimpleTestCase):
         # The Vaishnavi case: OCR read the letter as "A" but the band "Cemerlang
         # Tertinggi" = A+. The BAND wins — so a student who typed A+ matches the slip,
         # rather than being wrongly told "our read shows A".
-        rows = [('BAHASA MELAYU', 'A', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
+        rows = [('BAHASA MELAYU', 'A', 'CEMERLANG TERTINGGI')] + self.DEVIKA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
         bm = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Bahasa Melayu')
         self.assertEqual(bm['grade'], 'A+')   # band-derived, not the letter "A"
         self.assertEqual(bm['band'], 'cemerlang tertinggi')
@@ -495,30 +495,30 @@ class TestParseSpmSlip(SimpleTestCase):
     def test_split_plus_letter_reassembled(self):
         # The OCR splits "A+" into "A" "+" — the letter is reassembled (and the band
         # agrees), so the grade is A+, not A.
-        rows = [('BAHASA MELAYU', 'A +', 'CEMERLANG TERTINGGI')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
+        rows = [('BAHASA MELAYU', 'A +', 'CEMERLANG TERTINGGI')] + self.DEVIKA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
         bm = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Bahasa Melayu')
         self.assertEqual(bm['grade'], 'A+')
 
     def test_band_only_row_uses_band_grade(self):
         # Letter unreadable, band present → grade derived from the band.
-        rows = [('BAHASA MELAYU', '', 'CEMERLANG')] + self.SHARMILA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
+        rows = [('BAHASA MELAYU', '', 'CEMERLANG')] + self.DEVIKA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)
         bm = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Bahasa Melayu')
         self.assertEqual(bm['grade'], 'A-')
 
     def test_tidak_hadir_is_th(self):
-        rows = self.SHARMILA[:5] + [('SAINS', '', 'TIDAK HADIR')]   # 1.4.0: the four compulsory
+        rows = self.DEVIKA[:5] + [('SAINS', '', 'TIDAK HADIR')]   # 1.4.0: the four compulsory
         sains = next(r for r in self._parse(rows)['results'] if r['subject'] == 'Sains')
         self.assertEqual(sains['grade'], 'TH')
 
     def test_name_and_exam_extracted(self):
         out = self._parse()
-        self.assertEqual(out['candidate_name'], 'SHARMILA A/P SANGGAR')
+        self.assertEqual(out['candidate_name'], 'DEVIKA A/P SUNDRAM')
         self.assertIn('SIJIL PELAJARAN MALAYSIA', out['exam'])
 
     def test_name_row_not_parsed_as_a_grade(self):
         # The "A/P" in the name must never be mistaken for an "A" grade row.
         subjects = {r['subject'] for r in self._parse()['results']}
-        self.assertNotIn('SHARMILA', subjects)
+        self.assertNotIn('DEVIKA', subjects)
 
     def test_non_spm_returns_none(self):
         self.assertIsNone(parse_spm_slip([_word('STPM', 100, 100), _word('SLIP', 200, 100)]))
@@ -529,13 +529,13 @@ class TestParseSpmSlip(SimpleTestCase):
         # possibly-mis-graded read must NOT be emitted — return None → Gemini image read.
         # 1.4.0: the 5 rows hold all four compulsory subjects, so only the total check can refuse it.
         header = self.HEADER + [('JUMLAH MATA PELAJARAN : SEPULUH', 350)]
-        self.assertIsNone(self._parse(rows=self.SHARMILA[:5], header=header))
-        self.assertIsNotNone(self._parse(rows=self.SHARMILA[:5]))
+        self.assertIsNone(self._parse(rows=self.DEVIKA[:5], header=header))
+        self.assertIsNotNone(self._parse(rows=self.DEVIKA[:5]))
 
     def test_recovered_meets_declared_total_parses(self):
         # Declared total met (9 of 9) → trust the positional read, no needless fallback.
         header = self.HEADER + [('JUMLAH MATA PELAJARAN : SEMBILAN', 350)]
-        out = self._parse(rows=self.SHARMILA, header=header)
+        out = self._parse(rows=self.DEVIKA, header=header)
         self.assertIsNotNone(out)
         self.assertEqual(len(out['results']), 9)
 
@@ -547,4 +547,4 @@ class TestParseSpmSlip(SimpleTestCase):
         self.assertIsNone(_declared_subject_count('no such line here'))
 
     def test_too_few_rows_returns_none(self):
-        self.assertIsNone(self._parse(self.SHARMILA[:2]))
+        self.assertIsNone(self._parse(self.DEVIKA[:2]))

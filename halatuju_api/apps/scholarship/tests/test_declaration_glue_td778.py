@@ -122,7 +122,7 @@ class GluedStaysMismatchTests(SimpleTestCase):
                          ('KAVITHAL RAJAN', MOTHER), ('KAVITHAALE RAJAN', MOTHER),
                          ('KAVITHANL RAJAN', MOTHER), ('KAVITHASO RAJAN', 'KAVITHA D/O RAJAN'),
                          ('KAVITHA ALL RAJAN', MOTHER), ('KAVITHAALL RAJAN', MOTHER),
-                         ('KUMARIAL RAJAN', 'KUMARI A/P RAJAN'), (MOTHER, 'KAVITHAAL RAJAN')):
+                         ('KUMARIAL ODAYAPPAN', 'KUMARI A/P ODAYAPPAN'), (MOTHER, 'KAVITHAAL RAJAN')):
             self.assertFalse(near_miss(read, ic), (read, ic))
 
     def test_a_sibling_sharing_the_fathers_name(self):
@@ -144,8 +144,8 @@ class GluedStaysMismatchTests(SimpleTestCase):
         # Review round 2: once a glued connector splits off, the stem must equal the IC part (after
         # folding) or be the overlap where AP/AL took the last letter; it gets no edit allowance.
         for read, ic in (('JAYPAL RAJAN', 'JAYA A/L RAJAN'),
-                         ('RAJAGOPAL MUNIANDY', 'RAJAGOPI A/L MUNIANDY'),
-                         ('RAJAGOPAL MUNIANDY', 'RAJAGOPU A/L MUNIANDY'),
+                         ('RAJAGOPAL VELLAICHAMY', 'RAJAGOPI A/L VELLAICHAMY'),
+                         ('RAJAGOPAL VELLAICHAMY', 'RAJAGOPU A/L VELLAICHAMY'),
                          ('KUMAREAL RAJAN', FATHER),
                          ('KUMARINAL RAJAN', FATHER),          # two edits in the stem (was close in round 1)
                          ('KAVITAAP RAJAN', MOTHER),           # one edit in the stem (was close in round 1)
@@ -163,7 +163,7 @@ class GluedStaysMismatchTests(SimpleTestCase):
         self.assertFalse(near_miss('KAVITHAP RAJAN', 'KAVITHA RAJAN'))
 
     def test_only_one_split_at_the_end_of_a_part_never_the_front_or_the_last_part(self):
-        for read, ic in (('KUMARAN ALRAJAN', FATHER), ('DEVI APARUMUGAM', 'DEVI A/P ARUMUGAM'),
+        for read, ic in (('KUMARAN ALRAJAN', FATHER), ('DEVI APARIVAN', 'DEVI A/P ARIVAN'),
                          ('KUMARAN RAJANAL', FATHER), ('KUMARANAL RAJANAL', FATHER),
                          ('KUMARANAL A/L RAJAN', FATHER), ('KUMARANAL ALE RAJAN', FATHER)):
             self.assertFalse(near_miss(read, ic), (read, ic))

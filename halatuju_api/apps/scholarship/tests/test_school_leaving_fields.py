@@ -153,7 +153,7 @@ class TestSchoolLeavingCheck(TestCase):
         # "THEVENTHIRAJAN MANICKAM" against "THEVENDRAN A/L R MANICKAM" — too far to rescue,
         # correctly a human's call).
         c = student_school_leaving_check(self._doc({
-            'name': 'SITI NURHALIZA BINTI TARUDIN', 'nric': '080114-10-1495',
+            'name': 'NURUL HUDA BINTI KAMARUDDIN', 'nric': '080114-10-1495',
             'school': 'SMK SEKSYEN 10 KOTA DAMANSARA', 'kelakuan': 'TERPUJI'}))
         self.assertEqual(c['name_status'], 'mismatch')
 

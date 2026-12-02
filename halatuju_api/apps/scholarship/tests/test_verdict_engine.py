@@ -3,7 +3,7 @@
 Real-ORM fixtures (not SimpleNamespace) so every attribute the engine reads
 resolves to a real value — lesson #55. One+ case per fact status, the two
 design rules that bite (name-truncation auto-resolve; STR-gated income), plus a
-full Melinda-shaped integration check.
+full Prema-shaped integration check.
 """
 from django.test import TestCase
 from django.utils import timezone
@@ -31,7 +31,7 @@ class _Base(TestCase):
     def setUp(self):
         self.profile = make_student(
             supabase_user_id=f'verdict-{self.id()}',
-            name='MELINDA JOTI ROSE A/P S.MICHAEL',
+            name='PREMA LATHA JOY A/P S.ANTONY',
             nric='030303-05-0132',
             preferred_state='Melaka',
             household_income=1800,
@@ -88,7 +88,7 @@ class TestIdentity(_Base):
     def test_name_truncation_auto_resolves_to_verified(self):
         # The key rule: OCR read only line 1 of the name (patronymic on line 2
         # dropped). The typed name is a SUPERSET → resolved, NOT a mismatch.
-        _add_ic(self.app, nric=self.profile.nric, name='MELINDA JOTI ROSE A/P')
+        _add_ic(self.app, nric=self.profile.nric, name='PREMA LATHA JOY A/P')
         f = _facts(self.app)['identity']
         self.assertEqual(f['status'], 'verified')
         self.assertEqual(f['unresolved'], [])
@@ -639,7 +639,7 @@ class TestIncomeSalary(_Base):
 
 class TestPathway(_Base):
     # An offer whose Name + IC match the applicant's profile.
-    _OWN_OFFER = {'candidate_name': 'MELINDA JOTI ROSE A/P S.MICHAEL',
+    _OWN_OFFER = {'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
                   'candidate_nric': '030303-05-0132',
                   'institution': 'KOLEJ MATRIKULASI MELAKA',
                   'programme': 'PROGRAM MATRIKULASI'}
@@ -879,7 +879,7 @@ class TestPathway(_Base):
     def test_offer_lone_ic_mismatch_is_probable(self):
         # A LONE IC mismatch (name matches) is likewise 1 red chip → −1 → 'review' (🔵 Probable).
         _add_doc(self.app, 'offer_letter', student_verdict='ok',
-                 fields={'candidate_name': 'MELINDA JOTI ROSE A/P S.MICHAEL',
+                 fields={'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
                          'candidate_nric': '999999-99-9999'})
         f = _facts(self.app)['pathway']
         self.assertEqual(f['status'], 'review')
@@ -945,16 +945,16 @@ class TestPathway(_Base):
         self.assertIn('offer_letter_missing', _codes(f['unresolved']))
 
 
-# ── Integration: the Melinda case ────────────────────────────────────────────
+# ── Integration: the Prema case ──────────────────────────────────────────────
 
-class TestMelindaIntegration(_Base):
+class TestPremaIntegration(_Base):
     def test_full_verdict_shape(self):
         # IC: NRIC matches, name truncated by OCR (line-2 patronymic dropped).
-        _add_ic(self.app, nric=self.profile.nric, name='MELINDA JOTI ROSE A/P',
+        _add_ic(self.app, nric=self.profile.nric, name='PREMA LATHA JOY A/P',
                 address='TB 456 JALAN CONTOH 4, 76460 ALOR GAJAH, MELAKA')
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
         _add_doc(self.app, 'offer_letter', student_verdict='ok',
-                 fields={'candidate_name': 'MELINDA JOTI ROSE A/P S.MICHAEL',
+                 fields={'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
                          'candidate_nric': '030303-05-0132',
                          'institution': 'KOLEJ MATRIKULASI MELAKA',
                          'programme': 'PROGRAM MATRIKULASI'})
@@ -1492,7 +1492,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
             'shortlisted', cohort=self.cohort, student=profile, **kw)
 
     def _documented_father(self, app, gross='1,450.00'):
-        _parent_ic(app, 'MURUGAN A/L SUBRAMANIAM', member='father')
+        _parent_ic(app, 'MURUGAN A/L VELLAICHAMY', member='father')
         return _add_doc(app, 'salary_slip', student_verdict='ok', member='father',
                         fields={'gross_income': gross})
 
@@ -1630,7 +1630,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
         app = self._app()
         self._documented_father(app)
         str_doc = _add_doc(app, 'str', student_verdict='ok', member='father',
-                           fields={'recipient_name': 'MURUGAN A/L SUBRAMANIAM',
+                           fields={'recipient_name': 'MURUGAN A/L VELLAICHAMY',
                                    'status': 'Lulus', 'year': '2026'})
         str_doc.vision_fields = dict(str_doc.vision_fields,
                                      authenticity={'status': 'suspect', 'probability': 0.5})
@@ -1646,7 +1646,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
         app = self._app()
         self._documented_father(app)
         _add_doc(app, 'str', student_verdict='ok', member='father',
-                 fields={'recipient_name': 'MURUGAN A/L SUBRAMANIAM', 'status': 'Lulus'})
+                 fields={'recipient_name': 'MURUGAN A/L VELLAICHAMY', 'status': 'Lulus'})
         f = _facts(app)['income']
         self.assertIn('str_verified', _codes(f['evidence']))
 
@@ -2078,7 +2078,7 @@ class TestGenuinenessLadder(_Base):
 
     # ── Reporting-date BONUS (owner 2026-07-08) ──
     _BONUS_FIELDS = {'reporting_date': '9 Jun 2026', 'reporting_date_label': 'Tarikh Mendaftar',
-                     'candidate_name': 'MELINDA JOTI ROSE A/P S.MICHAEL',
+                     'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
                      'candidate_nric': '030303-05-0132',
                      'institution': 'UNIVERSITI PENDIDIKAN SULTAN IDRIS', 'programme': 'Diploma X'}
 
@@ -2124,7 +2124,7 @@ class TestGenuinenessLadder(_Base):
         # S6: fake(−2) alone = 🟡 Unsure (was −3 Fail with the Pathway chip); it still blocks (rule 1).
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
                      fields={'reporting_date': '19 September 2026', 'reporting_date_label': 'Tarikh',
-                             'candidate_name': 'MELINDA JOTI ROSE A/P S.MICHAEL',
+                             'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
                              'candidate_nric': '030303-05-0132',
                              'institution': 'UNIVERSITI ANTARABANGSA MAIWP', 'programme': 'Foundation'})
         d.vision_fields = dict(d.vision_fields, authenticity={
@@ -2139,7 +2139,7 @@ class TestGenuinenessLadder(_Base):
         self.app.chosen_pathway = 'stpm'           # same family as the Tingkatan Enam offer (place clash)
         self.app.pre_u_institution = 'SMK Mentakab'; self.app.save()
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
-                     fields={'candidate_name': 'MELINDA JOTI ROSE A/P S.MICHAEL',
+                     fields={'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
                              'candidate_nric': '030303-05-0132',
                              'institution': 'SMK Temerloh', 'programme': 'Tingkatan Enam'})
         self._auth(d, 'suspect')
