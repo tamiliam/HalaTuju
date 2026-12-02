@@ -85,7 +85,7 @@ def parent_ic_rows(doc, c, officer=False):
     return rows
 
 
-def student_action(key, state, reason, capped):
+def ic_student_action(key, state, reason, capped):
     """What the student does about an amber / red IC chip ('none' on green / grey / plain)."""
     if state not in ('amber', 'red'):
         return 'none'

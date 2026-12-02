@@ -132,7 +132,7 @@ def _identity_chips(rows):
     for key, status, reason, capped in rows:
         skey = _IC_STUDENT_KEY[key]
         chip = _chip(skey, status, reason, _IC + skey)
-        chip['student_action'] = I.student_action(key, chip['state'], chip['reason'], capped)
+        chip['student_action'] = I.ic_student_action(key, chip['state'], chip['reason'], capped)
         chips.append(chip)
     return sorted(chips, key=lambda c: _IC_ORDER.index(c['key']))
 

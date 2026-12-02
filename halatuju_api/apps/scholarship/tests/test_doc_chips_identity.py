@@ -178,7 +178,7 @@ class StandardTests(SimpleTestCase):
                         self.assertEqual(c['student_action'], 'none')
                     else:
                         self.assertNotEqual(c['student_action'], 'none')
-        self.assertEqual(I.student_action('name', 'amber', 'wrong_card', False), 'we_check')
+        self.assertEqual(I.ic_student_action('name', 'amber', 'wrong_card', False), 'we_check')
 
     def test_no_name_or_ic_value_in_any_chip(self):
         docs = (own(vision_address='1 TEST ROAD'), own(auth='not_ic'), parent(), parent(display_wrong_card=True),

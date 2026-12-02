@@ -184,7 +184,7 @@ def _fc(key, cap, gf, status, reason):
 
 # ── per document type (documentFacts) ───────────────────────────────────────────────────────
 
-def _identity(doc):
+def _ic_chips(doc):
     """Chip Doc 7: the own IC (Type, Name, IC No) and an earner's IC (Type, Name, IC No, Relationship); the
     rule lives in ``doc_chips_identity`` (one rule for both audiences). An earner's IC with no check: []."""
     from . import doc_chips_identity as I
@@ -396,7 +396,7 @@ def fact_chips(doc):
     gf = _genuineness_chip(doc)
     cap = gf is not None and gf['status'] == 'not'
     if dt in ('ic', 'parent_ic'):                    # chip Doc 7: the identity rules
-        return _identity(doc)
+        return _ic_chips(doc)
     if dt in _ACADEMIC_TYPES:                        # Sprint 5: the academic rules live in their own module
         from . import doc_chips_academic
         return doc_chips_academic.officer_chips(doc)

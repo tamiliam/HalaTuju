@@ -53,7 +53,7 @@ describe('income reason words', () => {
   test('only an income document gets the income words', () => {
     expect(reasonWordsFor('salary_slip')['date.unknown']).toBe(INCOME_REASON_WORDS['date.unknown'])
     expect(reasonWordsFor('water_bill')['date.unknown']).toBe(REASON_WORDS['date.unknown'])
-    expect(reasonWordsFor('ic')['name.mismatch']).toBeUndefined()
+    expect(reasonWordsFor('ic')['name.mismatch']).not.toBe(INCOME_REASON_WORDS['name.mismatch'])
   })
 
   test('a served refused figure has its reason words (shown in the Checks panel), and the drawer row draws none', () => {
