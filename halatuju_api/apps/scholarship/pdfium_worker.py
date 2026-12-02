@@ -506,7 +506,7 @@ def _ink(pdf, req):
 _OPS ={'count': lambda pdf, req, blobs: {'count': len(pdf)}, 'paints': _op_paints, 'render': _op_render,
         'stack': _op_stack, 'words': _op_words, 'layout': _op_layout, 'ink': _op_ink,
         'empty': lambda pdf, req, blobs: _pl.empty_pages(__import__('pypdfium2.raw').raw, pdf, req),
-        'letters': lambda pdf, req, blobs: _rb.op_letters(__import__('pypdfium2.raw').raw, pdf, req)}   # rebuild
+        'letters': lambda pdf, req, blobs: _rb.op_letters(__import__('pypdfium2.raw').raw, pdf, req, blobs)}   # rebuild
 #: The request's PDF bytes, for an operation that reads them with pypdf (``layout``, ``ink``).
 _DATA = [b'']
 

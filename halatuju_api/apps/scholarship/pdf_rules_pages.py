@@ -6,7 +6,7 @@ import logging
 import re
 from collections import Counter
 
-from . import pdf_pages, pdfium_run
+from . import pdf_pages, pdf_rebuild_text, pdfium_run
 from .pdf_layer_guards import page_tree_refusal
 
 logger = logging.getLogger(__name__)
@@ -35,10 +35,13 @@ def pdf_page1_layout(data: bytes) -> str:
     under its time limit, memory cap and the document's budget: no answer, no layout, no lock."""
     texts = pdf_pages.pdf_page_texts(data, 1)
     plain = texts[0] if texts else ''
-    if not plain:
+    # TD-REBUILD-HIDDEN: a rebuilt file's plain layer is pdfium's copy's, so its layout is the copy's too (pypdf
+    # would otherwise follow the upload's rows to an object pdfium never drew: a hidden 'cm' moves a value a row)
+    source = pdf_rebuild_text.copy_source(data) if plain else None
+    if not source:
         return ''
     from .pdf_ink import ink_ops                 # S-visible 2: page 1's ink in the same child (`pdf_ink.page1_ink`)
-    got = pdfium_run.ask(data, [{'op': 'layout'}] + ink_ops(data))
+    got = pdfium_run.ask(source, [{'op': 'layout'}] + ink_ops(source), **({} if source is data else {'account': data}))
     layout = (got[0] or {}).get('text') if got else ''
     if not isinstance(layout, str) or not layout:
         return ''

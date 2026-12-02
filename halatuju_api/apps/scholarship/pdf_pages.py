@@ -386,11 +386,12 @@ class _LayerRead(NamedTuple):
     texts: Optional[tuple]
 
 
-def _layer_read(data: bytes, per_page: int = 0, opened: Optional[list] = None) -> _LayerRead:
+def _layer_read(data: bytes, per_page: int = 0, opened: Optional[list] = None, copy_of=None) -> _LayerRead:
     """Walk (`_visibilities`) and, only when the PDF is `visible` (or ``per_page`` and within budget),
     extract its drawn pages — once — and have pdfium judge each drawn page's own objects (`pdf_pdfium_check`):
     a page it does not paint in full becomes `HIDDEN` (page 1 so: the PDF is not `visible`). ``opened``: a
-    list holding the reader once opened, so one call chain opens and parses the PDF once."""
+    list holding the reader once opened, so one call chain opens and parses the PDF once. A file pdfium rebuilds
+    is read again from pdfium's own copy (TD-REBUILD-HIDDEN, `pdf_rebuild_text`; ``copy_of``: the upload)."""
     try:
         opened = [] if opened is None else opened
         if not opened:
@@ -413,11 +414,19 @@ def _layer_read(data: bytes, per_page: int = 0, opened: Optional[list] = None) -
         oc_off = _doc_may_switch_off(reader)
     except Exception:  # an unreadable optional-content dictionary may switch anything off
         oc_off = True
-    flipped = pdf_pdfium_check.hidden_pages(data, n, {i: t for i, t, v in zip(pages, texts, seen) if v == DRAWN},
-                                            oc_off, reader)
+    flipped, copy = pdf_pdfium_check.judge(data, n, {i: t for i, t, v in zip(pages, texts, seen) if v == DRAWN},
+                                           oc_off, reader, copy_of)
     if reader._counted.refused:           # OCR-20 r1: refused by the gate's meter (a pypdf path may have swallowed it)
         logger.warning('PDF text layer refused: %s', reader._counted.refused)
         return _LayerRead(n, False, seen, ('',) * len(seen))
+    if copy is not None:                  # TD-REBUILD-HIDDEN: rebuilt; pdfium's copy is read, these flips kept
+        read = _layer_read(copy, per_page, None, data) if copy else None
+        if read is None or read.pages != n:
+            flipped = set(pages)
+        elif OVER_BUDGET in read.seen or read.texts is None or not (read.visible or per_page):
+            return read
+        else:
+            seen, texts, visible = read.seen, read.texts, read.visible
     if flipped:
         logger.warning('PDF text that pdfium does not paint: %d page(s)', len(flipped))
         seen = tuple(HIDDEN if i in flipped else v for i, v in zip(pages, seen))
