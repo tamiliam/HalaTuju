@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-842 step 2 - the failed-send logs no longer hold the address or the raw error (2026-12-02)
+
+- **What went wrong:** the failed-mail warnings in `emails/sending.py` (interview, HTML, reviewer interview) and in `emails/student_decisions.py` (the completion reminders, application-closed notice and other student mail) wrote the recipient address and a full traceback, and a provider error often repeats the address too. The usage-metering failure warning also wrote a traceback.
+- **Fix:** one helper, `emails/shared._log_send_failure`, writes `Failed to send <mail kind> (application <id>): <ExceptionClass>`. The line still begins `Failed to send` at WARNING level, so the log scrape metric still counts it. The application id comes from the usage context when the caller set one (the reminder sweep and the close do), else `-`. The metering warning now holds the service and the exception class only. Mail and WhatsApp sending behaviour is unchanged.
+- **What an operator loses:** the failed-send log no longer shows the address or the provider's error text. Look the record up by the application id in the line, or find the mail kind and time and check the application. The caller is not named in the log any more.
+- **Checked, left alone:** `ic_read_members` and its `near_miss` list hold ROLE keys (father, mother, guardian, brother, sister) from `_MEMBER_ORDER`, never names; a small test pins that. The `AUDIT application_closed ... by=` line in `closure.py` keeps the staff actor on purpose: it names the staff member who acted, not a student (an existing test pins it). The other mail modules with the same failed-send pattern are left for step 3.
+- **Dry runs (F):** the dry-run lines of `send_due_query_emails`, `send_pending_decision_emails` and `send_query_reminders` now show `app #<id>` only (no address, no `(no email)`); the decision command's failed-release error line names the exception class, not the message or traceback. An operator who read the address off a dry run looks the application up by its id.
+- Tests: `tests/test_td842_step2_log_leaks.py`.
+
 ### fix: Check 2 pick 4a (TD-838) - a sibling whose typed occupation says they study is not chased for a salary slip (2026-12-01)
 
 - **What went wrong:** the profession list has no "student" code, so a studying brother or sister lands on "Other" and the student types what they do ("student", "pelajar", the Tamil word). Check 2 never read that text, so it chased the sibling for a payslip unless a sibling was counted as studying (#864), and a studying sibling listed first could also decide the KIND of ask for a working one.
