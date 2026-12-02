@@ -10297,6 +10297,14 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (lead decision A on TD-841 item 2).** The closed PISMP specialism list is lane-local. It is not passed into the live course match offer_pathway.pismp_courses_for_bidang (the AI path uses it too). A locked specialism whose words differ from the catalogue name (a bare subject, or TESL) finds no course and falls back to the aliran picker. **Decision: A, known limit.** The student still gets the aliran picker; nothing is wrong, only less exact. **Reopen (option B: pass the canonical subject into the course match)** only if the owner reports students stuck at the picker. B touches eligibility: Opus build plus adversarial review, as its own sprint.
 
+### [TD-881] Income S1, S1b and S2 closed without a green full suite - process - low
+
+**Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. Three tests were already red at income-train head 7cc700c71, before the merge of live c5f17f85c: the A37 serializer pin (S2 added `weight`, 14bb81cd4), the Action Centre emitter guard (S1 step 0 moved the ask catalogue, 85493def9) and the ms/ta decline-reasons equality test (S1b r1, c277f57b2). So those sprints closed on targeted tests only. The seam fix made them green. **Fix (process):** an income sprint does not close until the full API suite and the web jest run are green on its head.
+
+### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low
+
+**Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. `ReverifyIcCard.tsx` (line ~19) imports `needsIcReverify` back from `LazyReverifyIcCard.tsx`, which imports the card. Harmless today (the wrapper is in the page's main bundle), but a loop. **Fix:** move `needsIcReverify` into a small file of its own. Also: `/admin/scholarship/[id]` first-load JS is 249.987 kB against the 250 kB ceiling (0.013 kB headroom), so the next small addition to that page goes over. No budget or ledger change, ever: the next change there must make the route lighter.
+
 ### [TD-INCOME-S1B] "I don't have this" on every document ask: what Sprint 1b leaves open - low
 
 **Raised 2026-12-02 (income roadmap Sprint 1b).** A decline now closes any Check 2 document ask (system, officer, Check 2). Left open, none with a money or verdict effect:
