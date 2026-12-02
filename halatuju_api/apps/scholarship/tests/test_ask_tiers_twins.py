@@ -95,7 +95,7 @@ class TestStudentListHidesTheTwin(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.profile = make_student(supabase_user_id='twin-stu', nric='030101-14-1234', name='Test Student')
+        self.profile = make_student(supabase_user_id='twin-stu', nric='000101-14-1234', name='Test Student')
         self.app = make_application('profile_complete', cohort=self.cohort, student=self.profile)
         self.app.profile_completed_at = timezone.now()
         self.app.save(update_fields=['profile_completed_at'])
