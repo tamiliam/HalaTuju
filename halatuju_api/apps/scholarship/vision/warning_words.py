@@ -16,13 +16,14 @@ import re
 #: Field key -> the words staff already see for it (British English, short).
 FIELD_WORDS = {
     # offer letter
-    'candidate_name': 'name', 'candidate_nric': 'IC number',
+    'candidate_name': 'candidate name', 'candidate_nric': 'IC number',
     'candidate_nric_source': 'where the IC number is printed', 'candidate_address': 'address',
     'programme_code': 'programme code', 'reporting_venue': 'reporting venue', 'offer_date': 'offer date',
     'reporting_date': 'reporting date', 'reporting_date_label': 'reporting date label',
     'bidang_pengkhususan': 'specialisation',
     # STR
-    'recipient_name': 'name', 'recipient_nric': 'IC number', 'source_type': 'kind of STR proof',
+    'recipient_name': 'STR recipient name', 'recipient_nric': "STR recipient's IC number",
+    'source_type': 'kind of STR proof',
     # salary slip
     'gross_income': 'gross income', 'net_income': 'net income', 'gross_income_ytd': 'year-to-date gross income',
     # EPF

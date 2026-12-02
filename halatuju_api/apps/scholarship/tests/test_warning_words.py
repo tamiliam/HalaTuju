@@ -67,7 +67,12 @@ class PlainWarningsTests(SimpleTestCase):
 
     def test_two_keys_in_one_note(self):
         self.assertEqual(plain_warnings(['candidate_name and candidate_nric are missing']),
-                         ['name and IC number are missing'])
+                         ['candidate name and IC number are missing'])
+
+    def test_the_applicant_and_the_str_recipient_read_differently(self):
+        self.assertEqual(plain_warnings(['candidate_name is blank', 'recipient_name is blank']),
+                         ['candidate name is blank', 'STR recipient name is blank'])
+        self.assertNotEqual(plain_warnings(['candidate_nric is blank']), plain_warnings(['recipient_nric is blank']))
 
     def test_a_file_name_or_address_is_left_alone(self):
         for note in ('see bill_2026.pdf for details', 'see /files/water_bill/page', 'mail a_b@example.test',
@@ -116,6 +121,22 @@ class ServedPayloadTests(TestCase):
         doc = self.doc('water_bill', {'warnings': ['unpaid_balance is missing'], 'fields': {}}, 'test/bill')
         data = AdminApplicantDocumentSerializer(doc).data
         self.assertEqual(data['vision_fields']['warnings'], ['unpaid balance is missing'])
+
+    def test_a_non_list_warnings_value_is_served_untouched_for_staff(self):
+        for stored in ('candidate_nric is missing', {'a_key': 'candidate_nric is missing'}):
+            with self.subTest(stored=type(stored).__name__):
+                doc = self.doc(vision_fields={'warnings': stored, 'fields': {}}, path=f'test/{type(stored).__name__}')
+                data = AdminApplicantDocumentSerializer(doc).data
+                self.assertEqual(data['vision_fields']['warnings'], stored)
+                self.assertEqual(doc.vision_fields['warnings'], stored)
+
+    def test_the_new_step_does_not_mutate_a_shared_nested_warning_item(self):
+        nested = {'text': 'candidate_nric is missing', 'tags': ['recipient_name']}
+        doc = self.doc(vision_fields={'warnings': ['candidate_nric is missing', nested, 7, None], 'fields': {}})
+        before = copy.deepcopy(doc.vision_fields)
+        AdminApplicantDocumentSerializer(doc).data
+        self.assertEqual(doc.vision_fields, before)
+        self.assertEqual(nested, {'text': 'candidate_nric is missing', 'tags': ['recipient_name']})
 
     def test_a_document_with_no_warnings_is_served_as_before(self):
         doc = self.doc(vision_fields={'warnings': [], 'fields': {}})
