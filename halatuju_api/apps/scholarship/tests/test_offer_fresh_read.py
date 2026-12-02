@@ -17,7 +17,7 @@ from apps.scholarship.profile_engine import MODEL_CASCADE
 
 #: Invented values. None may appear in any printed output.
 SECRET_NAME = 'ZORBEX A/L QUENTARO'
-SECRET_NRIC = '010203-14-5678'
+SECRET_NRIC = '030303-14-5678'
 SECRET_INST = 'UNIVERSITI QORVANE PERLAK'
 SECRET_PROG = 'IJAZAH SARJANA MUDA ZANTHARION'
 

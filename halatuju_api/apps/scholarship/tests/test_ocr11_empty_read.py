@@ -29,7 +29,7 @@ from apps.scholarship.tests.test_offer_reader import text_pdf
 from apps.scholarship.vision.field_extraction import _build_read_result
 from apps.scholarship.vision.judge import BOOKKEEPING_FIELDS, doc_student_verdict
 
-FAKE_IC = '010203-14-5678'
+FAKE_IC = '030303-14-5678'
 #: What a model answers for a white page: every offer field blank, the IC source 'none'.
 EMPTY_OFFER = {**{f: '' for f in orr._FIELDS}, 'candidate_nric_source': 'none', 'warnings': []}
 

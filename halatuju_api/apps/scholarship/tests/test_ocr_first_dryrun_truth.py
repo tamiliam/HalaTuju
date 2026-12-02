@@ -13,7 +13,7 @@ from django.test import SimpleTestCase
 from apps.scholarship.eval import ocr_first_dryrun as dr
 
 SECRET_NAME = 'ZZQX FAKENAME BIN TESTER'
-SECRET_NRIC = '010203-04-0506'
+SECRET_NRIC = '030303-04-0506'
 SECRET_AMT = 'RM 1,234.50'
 
 FAKE_READ = {'name': SECRET_NAME, 'amount': '1234.5', 'bill_date': '03/02/2025', 'address': 'Jalan Palsu 1'}
@@ -110,7 +110,7 @@ class TruthReaderTests(SimpleTestCase):
     def test_normalisers(self):
         self.assertEqual(dr._tidy_amount(SECRET_AMT), dr._tidy_amount('1234.5'))
         self.assertNotEqual(dr._tidy_amount('12.00'), dr._tidy_amount('12.01'))
-        self.assertEqual(dr._tidier('recipient_nric')('010203-04-0506'), '010203040506')
+        self.assertEqual(dr._tidier('recipient_nric')('030303-04-0506'), '030303040506')
         self.assertEqual(dr._tidier('year')('Tahun 2025'), '2025')
         self.assertEqual(dr._tidier('bc_child_dob')('3 Feb 2025'), dr._tidier('bc_child_dob')('03/02/2025'))
         self.assertEqual(dr._guard_key('bc_father_nric'), 'nric')
@@ -146,8 +146,8 @@ class TruthReaderTests(SimpleTestCase):
         self.assertEqual(r['electricity_bill']['status'], 'truth set')
 
     def test_wrong_ic_lands_in_nric_bucket_and_fails_gate(self):
-        read = {'recipient_nric': '990101-01-0001', 'recipient_name': 'FAKE ONE'}
-        self.truth('str', 'docs', {'k__a1__d1': _doc(fields={'recipient_nric': '880202-02-0002',
+        read = {'recipient_nric': '000101-01-0001', 'recipient_name': 'FAKE ONE'}
+        self.truth('str', 'docs', {'k__a1__d1': _doc(fields={'recipient_nric': '030303-02-0002',
                                                               'recipient_name': 'FAKE ONE'})})
         self.text('k__a1__d1')
         h = self.counts('str', read=read)['heldout']
@@ -173,12 +173,12 @@ class TruthReaderTests(SimpleTestCase):
             self.assertNotIn('k__a1__d1', buf.getvalue())
 
     def test_pass_case_twenty_heldout_clean(self):
-        docs = {f'k__a{i}__d{i}': _doc(fields={'recipient_name': 'FAKE ONE', 'recipient_nric': '990101-01-0001',
+        docs = {f'k__a{i}__d{i}': _doc(fields={'recipient_name': 'FAKE ONE', 'recipient_nric': '000101-01-0001',
                                                 'amount': '100'}) for i in range(21)}
         self.truth('str', 'docs', docs)
         for k in docs:
             self.text(k)
-        read = {'recipient_name': 'FAKE ONE', 'recipient_nric': '990101010001', 'amount': 'RM 100.00'}
+        read = {'recipient_name': 'FAKE ONE', 'recipient_nric': '000101010001', 'amount': 'RM 100.00'}
         h = self.counts('str', read=read)['heldout']
         self.assertEqual((h['locked'], h['core_total'], h['core_right']), (21, 63, 63))
         self.assertEqual(dr.truth_gate(h), ('pass', ''))
