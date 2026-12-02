@@ -160,15 +160,15 @@ class TestLaneSwitchValues(SimpleTestCase):
 class TestLaneStamp(SimpleTestCase):
     def test_existing_format_a_and_b_lanes(self):
         from apps.scholarship.tests.test_doc_parse import _TNB
-        self.assertEqual(rules_parser_version('electricity_bill', _TNB), 'electricity_parse tnb_a 1.1.0')
+        self.assertEqual(rules_parser_version('electricity_bill', _TNB), 'electricity_parse tnb_a 1.2.0')
         express = ("myTNB\nExpress Payment\n1. Verify Your Account\n220000000000\n"
                    "2, JLN UJIAN, TMN TEST, 40400,\nSHAH ALAM, Selangor.\nMY AMOUNT DUE\n12.05\n")
-        self.assertEqual(rules_parser_version('electricity_bill', express), 'electricity_parse tnb_b 1.1.0')
+        self.assertEqual(rules_parser_version('electricity_bill', express), 'electricity_parse tnb_b 1.2.0')
 
     @_ON
     def test_photo_lane_stamp(self):
         self.assertEqual(rules_parser_version('electricity_bill', _PHOTO),
-                         'electricity_parse tnb_a_photo 1.1.0')
+                         'electricity_parse tnb_a_photo 1.2.0')
 
     def test_no_stamp_for_an_unread_bill_or_another_type(self):
         self.assertEqual(rules_parser_version('electricity_bill', 'CamScanner'), '')
@@ -180,7 +180,7 @@ class TestLaneStamp(SimpleTestCase):
         doc = SimpleNamespace(doc_type='electricity_bill')
         with mock.patch.object(fe, '_read_approval', side_effect=lambda d, ex, t, f: ex):
             ex = fe._read_labelled_doc(doc, {'error': '', 'text': _TNB}, None)
-        self.assertEqual(ex['parser_version'], 'electricity_parse tnb_a 1.1.0')
+        self.assertEqual(ex['parser_version'], 'electricity_parse tnb_a 1.2.0')
 
     def test_a_gemini_filled_mixed_read_is_not_stamped(self):
         # Review round 1 (LOW-2): the unread EPF table filled by Gemini is not a rules read.

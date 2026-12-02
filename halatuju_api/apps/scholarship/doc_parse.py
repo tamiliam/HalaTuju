@@ -24,7 +24,8 @@ from typing import Callable, Optional
 
 # ── text + label helpers — moved to the leaf `doc_parse_text` (review F3) ───────
 from .doc_parse_text import _NRIC_RE, _first_rm_figure, _lines, find_value, first_nric, has
-from .doc_parse_tnb import PHOTO_SWITCH, lane_on, parse_tnb_photo
+from .doc_parse_tnb import (PDF_BAKI, PDF_CAJ, PHOTO_SWITCH, lane_on, parse_tnb_photo, pdf_address,
+                            pdf_bill_date, pdf_skip_figures)
 from .name_guard import pick_name
 from .str_application_page import is_application_details
 from .str_status_read import ambiguous_tidak_lulus, one_line_per_break, status_value
@@ -226,7 +227,7 @@ def _parse_electricity(text: str) -> Optional[dict]:
 
 
 #: The electricity reader's version, stored as ``parser_version`` beside a rules read (OCR-first S6).
-ELECTRICITY_PARSER_VERSION = '1.1.0'
+ELECTRICITY_PARSER_VERSION = '1.2.0'
 
 
 def _electricity_with_lane(text: str) -> tuple:
@@ -257,14 +258,16 @@ def _parse_electricity_ab(text: str) -> Optional[dict]:
             end = next((k for k in range(idx + 1, len(lines))
                         if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
             block = [ln for ln in lines[idx + 1:end] if ln]
-            if block:
-                name, address_lines = block[0], block[1:]
-        amount = _first_rm_figure(find_value(text, r'caj\s+semasa\s*\(?\s*rm\s*\)?'))
+            if block:                        # S6 item 1: the address stops at its postcode / state line
+                name, address_lines = block[0], pdf_address(block[1:])
+        amount = _first_rm_figure(find_value(text, PDF_CAJ))
         if not (name or amount):             # didn't lock onto the bill → Gemini
             return None
-        return {'name': name, 'address': ', '.join(address_lines), 'amount': amount,
-                'unpaid_balance': _first_rm_figure(find_value(text, r'baki\s+terdahulu\s*\(?\s*rm\s*\)?')),
-                'billing_period': find_value(text, r'tempoh\s+bil')}
+        # S6 item 2: a figure two lines below its label, only when the summary reconciles to the sen.
+        amount, unpaid = pdf_skip_figures(lines, amount, _first_rm_figure(find_value(text, PDF_BAKI)))
+        period = find_value(text, r'tempoh\s+bil')
+        return {'name': name, 'address': ', '.join(address_lines), 'amount': amount, 'unpaid_balance': unpaid,
+                'billing_period': period, 'bill_date': pdf_bill_date(lines, period)}   # S6 item 3: Tarikh Bil
 
     # Format B — the myTNB "Express Payment / Verify Your Account" screenshot. Students often
     # submit this instead of the full bill; it has only the account number, address, and a

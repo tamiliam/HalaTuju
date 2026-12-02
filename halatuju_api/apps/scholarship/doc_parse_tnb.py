@@ -181,6 +181,126 @@ def _billing_period(lines: list) -> str:
     return ''
 
 
+# ── Format A (the PDF text layer) helpers, OCR roadmap S6 (OCR-18, 2026-12-02) ──────────────────
+# `doc_parse._parse_electricity_ab` calls these; they live here because doc_parse.py is on the
+# code-standards oversize list.
+
+#: The format A money labels (the same patterns `doc_parse` passes to `find_value`).
+PDF_CAJ = r'caj\s+semasa\s*\(?\s*rm\s*\)?'
+PDF_BAKI = r'baki\s+terdahulu\s*\(?\s*rm\s*\)?'
+#: A money label that may sit between a label and its figure (the skip-read below).
+_PDF_ROUNDING = r'(?:pelarasan\s+)?penggenapan'
+_PDF_MONEY_LABEL_RE = re.compile(r'^(?:caj\s+semasa|baki\s+terdahulu|' + _PDF_ROUNDING + r')\b[^\d]*$', re.IGNORECASE)
+_PDF_JUMLAH_RE = re.compile(r'^jumlah\s+bil(?:\s+anda)?\s*\(?\s*rm\s*\)?$', re.IGNORECASE)
+_DMY_RE = re.compile(r'^(\d{2})\.(\d{2})\.(20\d{2})$')
+
+
+def pdf_address(lines: list) -> list:
+    """Item 1: the address lines up to and including the FIRST postcode line, plus the next line
+    only when it is a state. The PDF text layer runs the "Sila ... Tenaga" notice, a digits line
+    and the "Jumlah Bil (RM)" label and figure on after the state line, before TARIKH BIL. No
+    postcode line → the lines as given (the old read)."""
+    post = next((k for k, ln in enumerate(lines) if _POSTCODE_RE.match(ln)), -1)
+    if post < 0:
+        return lines
+    end = post + 1
+    if end < len(lines) and lines[end].upper().startswith(_STATES):
+        end += 1
+    return lines[:end]
+
+
+def _pdf_read(lines: list, label: str) -> tuple:
+    """``(kind, label_index, figure_index)`` for the FIRST line carrying ``label`` (as `find_value`
+    finds it, ``lines`` without blanks): 'plain' (the value sits on the label line or the next
+    line holds digits: `find_value`'s read), 'skip' (the next line is another money label with no
+    digits and the line after it is a whole money figure), or '' (no label, or neither shape)."""
+    rx = re.compile(label, re.IGNORECASE)
+    for k, ln in enumerate(lines):
+        m = rx.search(ln)
+        if not m:
+            continue
+        if ln[m.end():].lstrip(' \t:=-').strip():
+            return 'plain', k, k
+        if k + 1 < len(lines) and re.search(r'\d', lines[k + 1]):
+            return 'plain', k, k + 1
+        if k + 2 < len(lines) and _PDF_MONEY_LABEL_RE.match(lines[k + 1]) and _MONEY_RE.match(lines[k + 2]):
+            return 'skip', k, k + 2
+        return '', k, -1
+    return '', -1, -1
+
+
+def _cents(value: str) -> Optional[int]:
+    """'RM-12.34' / '1,234.5' → cents, or None."""
+    m = re.fullmatch(r'(?:RM)?(-?)(\d+)(?:\.(\d{1,2}))?', (value or '').replace(',', '').strip(), re.IGNORECASE)
+    if not m:
+        return None
+    cents = int(m.group(2)) * 100 + int((m.group(3) or '0').ljust(2, '0'))
+    return -cents if m.group(1) else cents
+
+
+def _pdf_total(lines: list) -> Optional[int]:
+    """The "Jumlah Bil Anda (RM)" figure in cents: exactly one whole-line label, a whole money
+    figure on the next line. None otherwise."""
+    at = [k for k, ln in enumerate(lines) if _PDF_JUMLAH_RE.match(ln)]
+    if len(at) != 1 or at[0] + 1 >= len(lines):
+        return None
+    m = _MONEY_RE.match(lines[at[0] + 1])
+    return _cents(m.group(1)) if m else None
+
+
+def pdf_skip_figures(lines: list, amount: str, unpaid: str) -> tuple:
+    """Item 2: ``(amount, unpaid)`` with a BLANK one filled from a figure printed two lines below
+    its label ("Caj Semasa (RM)", "Penggenapan Sen", <caj>, <rounding>), but ONLY when the read
+    proves itself: the Caj and Baki reads use different lines, the skip-read figure is not itself
+    rounding-sized, exactly one other figure (the rounding, |r| <= 0.05) sits in the same block
+    beside a Penggenapan label, and Baki + Caj + rounding = the Jumlah Bil figure TO THE SEN.
+    Anything else → the plain reads unchanged (a blank, never a wrong figure). The sum cannot tell
+    a swapped pair apart, so a plain read is never replaced and a label whose own next line holds
+    a figure is never skip-read. ``lines`` may hold blanks."""
+    nz = [ln for ln in lines if ln]
+    reads = {'amount': (_pdf_read(nz, PDF_CAJ), amount), 'unpaid': (_pdf_read(nz, PDF_BAKI), unpaid)}
+    figs = [r[2] for r, _ in reads.values()]
+    if all(r[0] != 'skip' for r, _ in reads.values()) or min(figs) < 0 or figs[0] == figs[1]:
+        return amount, unpaid
+    got, cents = {}, {}
+    for field, ((kind, _, at), plain) in reads.items():
+        if kind == 'skip' and plain:                    # never replace a plain read
+            return amount, unpaid
+        got[field] = 'RM' + _MONEY_RE.match(nz[at]).group(1).replace(',', '') if kind == 'skip' else plain
+        cents[field] = _cents(got[field])
+        if cents[field] is None or (kind == 'skip' and abs(cents[field]) <= 5):
+            return amount, unpaid                       # unread, or a rounding-sized skip figure
+    lo, hi = min(r[1] for r, _ in reads.values()), min(max(figs) + 2, len(nz))
+    others = [k for k in range(lo, hi) if k not in figs and _MONEY_RE.match(nz[k])]
+    if len(others) != 1 or not any(re.match(r'^' + _PDF_ROUNDING + r'\b', nz[k], re.IGNORECASE) for k in range(lo, hi)):
+        return amount, unpaid
+    rounding, total = _cents(_MONEY_RE.match(nz[others[0]]).group(1)), _pdf_total(nz)
+    if rounding is None or total is None or abs(rounding) > 5:
+        return amount, unpaid
+    if cents['amount'] + cents['unpaid'] + rounding != total:
+        return amount, unpaid
+    return got['amount'], got['unpaid']
+
+
+def pdf_bill_date(lines: list, period: str) -> str:
+    """Item 3: the format A Tarikh Bil. The line after a whole-line "TARIKH BIL" must be exactly
+    ``dd.mm.20yy``, a real date, 0-31 days after the Tempoh Bil END (the photo lane's `_bill_date`
+    rule). '' otherwise, and '' with no readable period. `income_engine.utilities._bill_as_of`
+    dates a bill by this FIRST, so a misread must stay blank. ``lines`` may hold blanks."""
+    nz = [ln for ln in lines if ln]
+    k = _label_at(nz, r'tarikh\s+bil\s*:?')
+    nxt = nz[k + 1] if 0 <= k < len(nz) - 1 else ''
+    m, p = _DMY_RE.match(nxt), _PERIOD_RE.search(period or '')
+    if not m or not p:
+        return ''
+    try:
+        issued = datetime.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        ends = datetime.datetime.strptime(p.group(2), '%d.%m.%Y').date()
+    except ValueError:
+        return ''
+    return nxt if 0 <= (issued - ends).days <= 31 else ''
+
+
 def parse_tnb_photo(text: str) -> Optional[dict]:
     """The photo-layout TNB full bill (the module docstring's rules), or None → Gemini."""
     if not has(text, *_TNB_RE) or has(text, *_NOT_TNB_RE) or not all(has(text, p) for p in _GRAMMAR):
