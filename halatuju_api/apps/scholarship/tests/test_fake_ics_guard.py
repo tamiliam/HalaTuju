@@ -82,7 +82,7 @@ GUARDED_FILES = [
     'test_slip_fixtures.py',
 ]
 
-#: Explicit exceptions: {file: allowed count of non-fake runs}. None for chunk 1.
+#: Explicit exceptions: {file: allowed count of non-fake runs}. Chunk 1 has none.
 #: Chunk 2: these ICs go through the claim endpoint's age check (15-23 by calendar year), so a
 #: 2003 fake stops passing on 1 January 2027 and a 2000 fake fails now. They stay until that
 #: check can be given a fixed "today" in tests (TD-843 chunk 2 note).
