@@ -343,7 +343,7 @@ class TestParseVircleImport(_Table):
 
     def test_the_table(self):
         bad = lambda v: Raises(import_vircle_csv.CommandError,  # noqa: E731 — short local helper in a test
-                               message=f'Unrecognised Monthly amount: {v!r}')
+                               message='Unrecognised Monthly amount (column Monthly)')
         self.check(_fn(import_vircle_csv, '_monthly_amount', '_money'), [
             (None, Decimal('0.00')),
             ('', Decimal('0.00')),
@@ -389,7 +389,7 @@ class TestParseVircleImport(_Table):
                 with self.assertRaises(import_vircle_csv.CommandError) as caught:
                     amount(value)
                 self.assertEqual(str(caught.exception),
-                                 f'Unrecognised Monthly amount: {value!r}')
+                                 'Unrecognised Monthly amount (column Monthly)')
 
 
 # ── The four tables above go through ONE function. This is that function, asked directly. ────

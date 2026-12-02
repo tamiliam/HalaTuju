@@ -43,7 +43,7 @@ class _Base(TestCase):
     def _app(self, status, *, assigned=None):
         profile = StudentProfile.objects.create(
             supabase_user_id=f'p-{status}-{bool(assigned)}', name='KAVITHA A/P SURESH',
-            nric='080214-08-1234', preferred_state='Perak', household_income=1500,
+            nric='030303-14-0218', preferred_state='Perak', household_income=1500,
             household_size=4, receives_str=False, receives_jkm=False,
         )
         return ScholarshipApplication.objects.create(

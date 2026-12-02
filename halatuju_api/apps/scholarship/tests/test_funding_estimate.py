@@ -11,7 +11,7 @@ from apps.scholarship.models import (
 class _Base(TestCase):
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'fe-{self.id()}', nric='030101-14-1234', name='Priya')
+            supabase_user_id=f'fe-{self.id()}', nric='030303-14-0216', name='Priya')
         self._n = 0
 
     def _app(self, **kw):

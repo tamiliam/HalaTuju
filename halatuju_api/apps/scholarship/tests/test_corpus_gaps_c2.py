@@ -20,7 +20,7 @@ from apps.scholarship.tests import test_corpus_gaps_c1 as c1
 from apps.scholarship.tests import test_doc_signatures as fixtures
 from apps.scholarship.tests.factories import make_application, make_student
 
-STUDENT, STUDENT_NRIC = 'Nurul Ain Binti Hamzah', '080909-12-5566'
+STUDENT, STUDENT_NRIC = 'Nurul Ain Binti Hamzah', '030303-14-0228'
 
 _UITM_BODY = """SURAT TAWARAN
 Sukacita dimaklumkan bahawa anda ditawarkan tempat untuk mengikuti program di UiTM seperti berikut:
