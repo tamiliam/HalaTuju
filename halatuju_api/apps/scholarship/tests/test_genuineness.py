@@ -24,7 +24,7 @@ class _Base(TestCase):
     def setUp(self):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'gen-{self.id()}', name='ELANJELIAN A/L VENUGOPAL',
-            nric='710829-02-5709')
+            nric='030303-14-0263')
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
             profile_completed_at=timezone.now())

@@ -134,7 +134,10 @@ class TestWhatActuallyRenders(_Base):
         with _patch_send('_send_html') as templated:
             fn()
         self.assertTrue(templated.called, 'the template path did not run')
-        _to, subject, html, text = templated.call_args[0][:4]
+        # Keyword bodies since the swap fix (the old call passed the two bodies in the wrong order).
+        subject = templated.call_args[0][1]
+        html = templated.call_args.kwargs['html_body']
+        text = templated.call_args.kwargs['text_body']
         return subject, html, text
 
     def test_no_placeholder_survives_rendering(self):
@@ -175,7 +178,7 @@ class TestTheQcsOwnWords(_Base):
         with _patch_send('_send_html') as templated:
             emails.send_qc_returned_email(
                 REVIEWER, 'Anand', ref='SC-7', applicant_name='Siti', qc_comments=comments)
-        return templated.call_args[0][3]
+        return templated.call_args.kwargs['text_body']   # keyword since the swap fix
 
     def test_the_comments_reach_the_reviewer_verbatim(self):
         self.seed()

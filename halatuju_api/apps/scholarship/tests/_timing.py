@@ -48,3 +48,21 @@ def assert_linear(test, fn, make, n, msg=''):
         _out, big = calls(fn, make(2 * n))
     test.assertLessEqual(big, 2.5 * small, f'{msg}: {small} calls at size {n}, {big} at size {2 * n}')
     return small, big
+
+
+#: TD-INK-FLAKE: the seconds a pdfium child may run in a test that is about WHAT the page says, not how fast pdfium is.
+UNHURRIED_S = 600.0
+
+
+def unhurried_pdfium():
+    """A patcher (call ``.start()`` in ``setUpModule``, ``.stop()`` in ``tearDownModule``) that lifts the live pdfium
+    child time limits (`pdfium_run.TIMEOUT_S`, `DOC_BUDGET_S`, `DOC_WAIT_S`) for a test file that reads real PDFs.
+
+    On a loaded machine (a full suite, several agents' gates) a child that takes 1 s on a quiet one can pass the live
+    20 s limit; it is then killed, `pdfium_run.ask` answers None, and the page reads as having no layout
+    (``read_no_layout``) where the test expects a lock or ``not_inked``. The live limits are right for production
+    (the safe answer); a test pinned to them is pinned to this machine's speed (TD-693). Only a hang is still caught:
+    by the pytest run itself, and by `WALL_BACKSTOP_S` where a test uses it."""
+    from unittest import mock
+    from apps.scholarship import pdfium_run
+    return mock.patch.multiple(pdfium_run, TIMEOUT_S=UNHURRIED_S, DOC_BUDGET_S=UNHURRIED_S, DOC_WAIT_S=UNHURRIED_S)

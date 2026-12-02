@@ -303,6 +303,19 @@ def _balance_figure(m) -> Optional[str]:
     return None
 
 
+def epf_shown_date(value) -> str:
+    """An EPF statement date as it is SHOWN: a leading ':' / '=' / '-' and spaces dropped (TD-EPF-DISPLAY).
+    One rule for the parser (1.3.0) and for the display of documents read before it. Display only."""
+    return str(value or '').lstrip(' 	:=-').strip()
+
+
+def epf_shown_balance(value) -> str:
+    """An EPF balance as it is SHOWN: a value with no digit at all (a bare 'RM', '-') is blank, which the
+    screens read as 'not shown'. A real figure comes back unchanged. Display only (TD-EPF-DISPLAY)."""
+    text = str(value or '').strip()
+    return text if any(ch.isdigit() for ch in text) else ''
+
+
 def _epf_balance(text: str) -> str:
     """The "JUMLAH SIMPANAN" balance → ``RM<n>`` (commas stripped), or '' when it is not certain.
 
@@ -372,7 +385,7 @@ def _parse_epf(text: str) -> Optional[dict]:
     # TD-EPF (1.3.0): "Tarikh Penyata" alone on its line makes `find_value` return the NEXT line,
     # which it does not strip, so ': dd/mm/yyyy' (or ':' alone) was stored. Strip it here, not in
     # the shared `find_value`; nothing left after the strip falls back to the year, as before.
-    statement_date = find_value(text, r'tarikh\s+penyata').lstrip(' \t:=-').strip() or year
+    statement_date = epf_shown_date(find_value(text, r'tarikh\s+penyata')) or year
     if not (name or nric or found_balance):
         return None
     # The CONTRIBUTION signal: average the months shown (steadier than one row), and

@@ -59,7 +59,7 @@ class TestStorageIsMeasuredFromSupabasesFiles(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='acc-org', name='Acc Org')
         cohort = ScholarshipCohort.objects.create(code='acc-c', name='c', year=2026,
                                                   owning_organisation=cls.org)
-        prof = StudentProfile.objects.create(supabase_user_id='acc-s', nric='010101-14-0009', name='S')
+        prof = StudentProfile.objects.create(supabase_user_id='acc-s', nric='030303-14-0009', name='S')
         app = ScholarshipApplication.objects.create(cohort=cohort, profile=prof)
         ApplicantDocument.objects.create(application=app, doc_type='ic',
                                          storage_path=f'{app.id}/ic/x', size=1000)
