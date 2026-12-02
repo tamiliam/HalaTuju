@@ -1,9 +1,9 @@
 # Semester results: method build (sprint plan)
 
 **Date:** 2026-12-01
-**Lane:** Misc (lane 3). **Branch:** `semester-results-build`. **Base:** `origin/main` at `9c9d445f6`.
+**Lane:** Misc (lane 3). **Branch:** `semester-results-build`. **Base:** `8ce233ca0` (the plan was written at `9c9d445f6`).
 **Source of truth:** `docs/semester-results-study.md`, Part 3. The owner approved choices 1a to 5a on 2026-12-01.
-**Status:** PLAN ONLY. No code until the lead says ok.
+**Status:** BUILT and reviewed in three rounds (fixes made after each). Head before the docs commit: `fd4cb8631`. Not pushed. The real re-read (Phase 4) has NOT been run; it needs the owner's yes. Debt: TD-846, TD-847, TD-848, TD-842.
 
 ## 1. What we build, in plain words
 

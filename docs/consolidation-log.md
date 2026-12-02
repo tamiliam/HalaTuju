@@ -14,6 +14,7 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
 - 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
 - 2026-12-01 5d2e380ad 33321f38e cff938c9b fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (TD-838) - api, income_engine/studying.py, gaps.py, informal.py, epf_evidence.py
+- 2026-12-02 93b187fc6 ebdf1ae54 92f7c4952 23040243a b611e4445 35ba3de15 360a000ea 505f91381 1a539b567 0eaf9262b 7468b3e5c fd4cb8631 feat: semester results method - a reader for the slip (page 1 first), honest statuses and words, a re-read job that takes ids; the real re-read not run (TD-846, TD-847, TD-848, TD-842) - api + web, vision/semester_read.py, semester_status.py, doc_chips_academic.py, reextract_documents.py
 
 
 ## Sprints since the last review

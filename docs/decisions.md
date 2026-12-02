@@ -1,5 +1,21 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-02 - Semester results method: the owner's choices 1a to 5a and the lead's calls through three review rounds
+
+The method reads a semester result slip from the page picture (page 1 first) and says how it got each answer. The owner chose option (a) on all five questions on 1 Dec 2026 (`docs/semester-results-study.md`, 3.6). The lead made the calls below during the build and its reviews (2 Dec 2026). Plan: `docs/plans/2026-12-01-semester-results-build.md`.
+- **1a - A slip with no name and no IC never counts as proof by itself.** It stays amber "cannot tell whose it is" and the student is asked for the full slip. An officer may still accept it by hand. A matching CGPA is not enough: it is easy to copy.
+- **2a - Re-read the stored semester results, less the decided cases, through the service's own job.** Decided cases keep their old read and words. The run itself is a paid live action and the owner is asked again, with the count of decided cases, when it is due. It has NOT been run.
+- **3a - Page 1 as a picture at high detail plus its text layer; later pages in a second call only for blanks.** A text read cannot see a logo, a crop or a garbled text layer.
+- **4a - "Institution not shown" alone is an officer note.** The student is asked to do nothing.
+- **5a - A file that is not a semester result is stored as a wrong document,** so the "semester result missing" ask comes back. This changes what a student is asked, so the adversarial review and the owner's phone check apply before it is live.
+- **Phase 3 (the re-read job): the lead accepted the changed defaults (a) to (e)** and said yes to the personal-data log fix with tests (the job prints ids and presence flags only, and the error class only; `reextract_offers` got the same fix).
+- **The pass-stamp window is a debt line, not a fix now** (TD-847).
+- **Phase 2b calls (2 Dec):** the API alone decides the student ask: a wrong document serves no action on the capped Name and IC No rows, and the web draws what the API serves with no override; every label key the API can serve must have words in en, ms and ta (a test collects them from the code). Reviewer Guide and FAQ lines stay English only.
+- **The officer Checks panel blanking is kept:** on a wrong document the panel shows no read value for Name and IC (and, from round 2, the Institution; from round 3, the CGPA).
+- **Review round 2 calls:** (A) blank the Institution value on the officer Checks panel when the Type row is red. (B) A CGPA printed as a fraction over the scale ("3.50/4.00") is read as 3.50 when the second part is 4, 4.0 or 4.00; "3.50/5.00", "4.50/4.00" and "/4.00" stay not legible; the reader digest is re-pinned in place at 1.0.0 (allowed because 1.0.0 has not shipped). (C) Change nothing about three asks on a wrong document; the owner is asked at the phone check: is three too many? (the red Type ask, the "semester result missing" ask, and the coach with the sample link). The student door drops the institution and its state; the re-read job says what `--limit` left out.
+- **Review round 3 call (the last round): A.** Fix findings 1 (a wrong document shows the officer no institution), 2 (and no CGPA) and 4 (the `--limit` line says what it counts), leave finding 3 (a CGPA written with commas such as "3,50/4,00" reads blank; it needs a digest re-pin) in TD-846, and put finding 5 (free-text warnings reach the student) in TD-848. The fixes are verified by tests and gates, with no fourth review.
+- **Log leaks of the same kind elsewhere:** TD-842 (three steps; step 1 done on another branch).
+
 ## 2026-11-28 — TD-799: a spending row's direction comes from its DuitNow type alone
 
 Vircle's export swapped the TX Type words around 16 Nov 2026: a payment to a shop arrives as "Received" (Entry Type DEBIT) and money in from a person as "Spend" (CREDIT). Older files carry the old, correct words, and Entry Type has drifted too. The DuitNow type is the one column that has meant the same thing in every export.
