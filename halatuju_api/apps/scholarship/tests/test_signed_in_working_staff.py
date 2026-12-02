@@ -1,8 +1,9 @@
 """2026-12-01 (owner): a never-signed-in invitee is not working staff.
 
 Lead ruling B (2026-12-02, keeping the owner's 23 Nov ruling): they stay LISTED on the Reviewers table
-and page, labelled "Not signed in yet" (`signed_in` False), and are never pickable. They are never Active, never counted as working staff, never offered in a pick list (LIST / DISPLAY
-filters only: no write path refuses them). ONE rule serves every list: `staff_permissions.signed_in` for a
+and page, labelled "Not signed in yet" (`signed_in` False), and are never pickable. They are never Active, never counted as working staff, never offered in a pick list.
+Some writes DO refuse them: Pause and the gift save answer 404 (the Reviewers actionable read applies the
+filter), and assigning them a new case is refused with not_signed_in. ONE rule serves every list: `staff_permissions.signed_in` for a
 queryset, its twin `staff_lifecycle.has_signed_in` for one row in hand. A case they already hold keeps its
 "assigned to" label. Synthetic names only.
 """

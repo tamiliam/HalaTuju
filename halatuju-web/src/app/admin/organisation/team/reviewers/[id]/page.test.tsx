@@ -488,6 +488,15 @@ describe('lead ruling B (2026-12-02): an invitee who never signed in has a page,
     expect(screen.queryByTestId('person-not-signed-in')).toBeNull()
     expect(screen.getByTestId('gifts-edit-5')).toBeTruthy()
   })
+
+  it('a paused invitee who never signed in reads Paused, and still has no gift edit (the save 404s)', async () => {
+    await loaded({ signed_in: false, pausable: false, paused: true, paused_at: '2026-07-30T00:00:00Z',
+      programmes: TWO_GIFTS, gifts: [] })
+    expect(screen.getByTestId('person-status').textContent).toBe('admin.reviewers.status.paused')
+    expect(screen.queryByTestId('person-not-signed-in')).toBeNull()
+    expect(screen.getByTestId('gifts-5').textContent).toBe('admin.reviewers.gifts.every')
+    expect(screen.queryByTestId('gifts-edit-5')).toBeNull()
+  })
 })
 
 /* Mobile M8 follow-up (owner's iPhone, 2026-11-04): four figures in one unwrapped row ran 70 px past the card at

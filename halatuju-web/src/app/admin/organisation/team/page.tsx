@@ -177,9 +177,10 @@ export default function AdminReviewersList() {
   // revoked person (who sits at no table but must keep their Restore), and by the label for a payload
   // from before T2 (no `tables`).
   // 2026-12-01 (owner): an ACTIVE person who has never signed in (`first_seen_at` null) is a pending
-  // invitee — they show only under Invitations, never on a group table (the server's Reviewers list
-  // leaves them out by `staff_permissions.signed_in`; this is the same rule for the Admins table, whose
-  // shared /admin/admins/ payload also feeds the platform screens and Resend). A revoked row stays.
+  // invitee. Lead ruling B (2026-12-02): the server's Reviewers list KEEPS them (labelled "Not signed in
+  // yet" by `signed_in` false, never pickable), but they sit on no Admins table row: this filter keeps
+  // the Admins table to signed-in people, because its shared /admin/admins/ payload also feeds the
+  // platform screens and Resend. A revoked row stays.
   const adminRows = byCategory(admins).reviewers.concat(byCategory(admins).admins).filter((a) =>
     (a.is_active === false || a.first_seen_at !== null)
     && (a.is_active && a.tables ? a.tables.includes('admins')

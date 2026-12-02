@@ -106,7 +106,9 @@ export default function PersonHeader({ data, token, mayManage, actions, mentorFi
             <div className="text-sm text-ground-500 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{t('admin.reviewers.detail.giftLabel')}</span>
               <ReviewerGiftsCell reviewer={reviewer} options={reviewer.programmes} token={token}
-                canEdit={mayManage && !pendingReviewer /* the gift write 404s for them, as Pause does */}
+                // The gift save 404s for anyone never signed in, Paused or not (the "Not signed in yet"
+                // label shows only over Active), so the edit asks the real field, not the label.
+                canEdit={mayManage && reviewer.signed_in !== false}
                 onSaved={(gifts) => onPatch((d) => ({ ...d, reviewer: d.reviewer && { ...d.reviewer, gifts } }))} />
             </div>
           )}

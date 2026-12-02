@@ -245,9 +245,11 @@ def signed_in(staff=None):
     A never-signed-in invitee (`first_seen_at` NULL) is never Active, never counted as working staff,
     never offered in a pick list (lead ruling B, 2026-12-02: the Reviewers table and page still list them,
     labelled "Not signed in yet"). ``signed_in()`` is the `Q` (to OR with
-    another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset; it is a LIST /
-    DISPLAY / PICK filter only, never a refusal on a write path. Callers keep their own membership-then-
-    role checks first and ADD this one.
+    another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset. It IS also a
+    refusal on some write paths: the Reviewers surface's actionable read (`_reviewers` without
+    ``include_revoked``) applies it, so Pause and the gift save answer 404 for a pending person, and
+    `assign_reviewer` refuses ``not_signed_in`` through the one-row twin below. Callers keep their own
+    membership-then-role checks first and ADD this one.
 
     Its twin for ONE row already in hand is `apps.scholarship.staff_lifecycle.has_signed_in` (the M2d A1
     home of the same `first_seen_at` fact); this queryset form lives here because courses may not import
