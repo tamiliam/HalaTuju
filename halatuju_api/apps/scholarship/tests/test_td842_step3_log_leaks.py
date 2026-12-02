@@ -107,13 +107,14 @@ class InvitationLogTest(_Base, TestCase):
 
 
 @override_settings(ADMIN_NOTIFY_EMAIL=EMAIL)
-class OrgRequestLogTest(_Base, SimpleTestCase):
+class OrgRequestLogTest(_Base, TestCase):
     def _req(self):
         org = SimpleNamespace(name='ZZ Org')
         return SimpleNamespace(
             pk=77, title='ZZ title', description='ZZ text', organisation=org,
             submitted_by=SimpleNamespace(name=NAME, email=EMAIL),
-            get_kind_display=lambda: 'Request')
+            get_kind_display=lambda: 'Request',
+            quote_note='ZZ note', quote_hours=8.5)
 
     def test_submitted(self):
         self._fails(lambda: org_request_mail.send_org_request_submitted_email(self._req()),
@@ -123,15 +124,25 @@ class OrgRequestLogTest(_Base, SimpleTestCase):
         self._fails(lambda: org_request_mail.send_sponsor_interest_admin_email(
             NAME, EMAIL, 'ZZ Org', 'hello', ref='sponsor 9'), expect='sponsor 9')
 
-    def test_the_other_four_use_the_helper(self):
-        # their bodies need a full request row; the shape is the same as `submitted`
-        import inspect
-        src = inspect.getsource(org_request_mail)
-        self.assertNotIn('exc_info', src)
-        self.assertEqual(src.count("_log_send_failure('org-request"), 5)
+    def test_questions(self):
+        self._fails(lambda: org_request_mail.send_org_request_questions_email(
+            self._req(), ['ZZ question?']), expect='org request 77',
+            kind='org-request questions email')
+
+    def test_answered(self):
+        self._fails(lambda: org_request_mail.send_org_request_answered_email(self._req()),
+                    expect='org request 77', kind='org-request answered email')
+
+    def test_quote(self):
+        self._fails(lambda: org_request_mail.send_org_request_quote_email(self._req()),
+                    expect='org request 77', kind='org-request quote email')
+
+    def test_accepted(self):
+        self._fails(lambda: org_request_mail.send_org_request_accepted_email(self._req()),
+                    expect='org request 77', kind='org-request accepted email')
 
 
-class StudentMailLogTest(_Base, SimpleTestCase):
+class StudentMailLogTest(_Base, TestCase):
     def test_request_info_reads_the_usage_context(self):
         with usage.usage_context(application_id=4242):
             self._fails(lambda: student_queries.send_request_info_email(
@@ -168,7 +179,7 @@ class StudentMailLogTest(_Base, SimpleTestCase):
 
 
 @override_settings(ADMIN_NOTIFY_EMAIL=EMAIL, VIRCLE_PAYMENTS_EMAIL=EMAIL)
-class AlertAndMoneyLogTest(_Base, SimpleTestCase):
+class AlertAndMoneyLogTest(_Base, TestCase):
     def _run(self):
         return SimpleNamespace(
             id=5, pk=5, reference='RUN-X', period_month=date(2026, 7, 1),
@@ -255,7 +266,7 @@ class TemplateRenderLogTest(TestCase):
         _assert_clean(self, cm, expect='invite_mentor', sent=False)
 
 
-class DeclineReleaseLogTest(SimpleTestCase):
+class DeclineReleaseLogTest(TestCase):
     def test_a_failed_release_logs_the_class_and_no_traceback(self):
         fake = mock.MagicMock()
         fake.objects.filter.return_value.exclude.return_value.values_list.return_value = [99]

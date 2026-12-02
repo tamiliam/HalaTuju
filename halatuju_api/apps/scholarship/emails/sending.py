@@ -76,7 +76,7 @@ def _interview_unsub_headers(branding=None):
     return {'List-Unsubscribe': f'<mailto:{b.email_support}?subject={subject}>'}
 
 
-def _send_bilingual(to_email, subject, en, bm, app_id=None):
+def _send_bilingual(to_email, subject, en, bm):
     """Send one EN+BM email (the booking-flow pattern), with Reply-To = the interview
     alias so replies route there. Best-effort → bool."""
     if not to_email:
@@ -93,7 +93,7 @@ def _send_bilingual(to_email, subject, en, bm, app_id=None):
         ).send()
         return True
     except Exception as exc:
-        _log_send_failure('interview email', exc, app_id=app_id)
+        _log_send_failure('interview email', exc)
         return False
 
 
@@ -113,7 +113,7 @@ def english_only_email(application) -> bool:
 
 
 def _send_html(to_email, subject, text_body, html_body, reply_to=None, ics=None, from_email=None,
-               attachments=None, app_id=None):
+               attachments=None):
     """Send a multipart email — HTML primary + plain-text fallback. From/Reply-To default to
     the interview alias (interview emails are the main caller); pass ``from_email`` +
     ``reply_to`` for a general (non-interview) email, e.g. the info@ sender. ``ics`` (a
@@ -140,7 +140,7 @@ def _send_html(to_email, subject, text_body, html_body, reply_to=None, ics=None,
         msg.send()
         return True
     except Exception as exc:
-        _log_send_failure('HTML email', exc, app_id=app_id)
+        _log_send_failure('HTML email', exc)
         return False
 
 
