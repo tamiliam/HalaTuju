@@ -9,7 +9,7 @@ from io import StringIO
 from unittest import mock
 
 from django.core.management import CommandError, call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship import ocr_keep, usage
@@ -19,6 +19,9 @@ from apps.scholarship.tests.factories import create_document, make_application, 
 
 V = 'apps.scholarship.vision.'
 STATEMENT_TEXT = 'PENYATA AHLI\nMADE UP MEMBER\nMADE UP EMPLOYER\n'
+#: A made-up digital statement's text layer: long and word-like enough to be read in place of Vision.
+PDF_LAYER_TEXT = ('KUMPULAN WANG SIMPANAN PEKERJA\nPENYATA AHLI TAHUNAN\nMADE UP MEMBER\n'
+                  'MADE UP EMPLOYER SENDIRIAN BERHAD\nJUMLAH SIMPANAN\n')
 
 
 def _vision(text=STATEMENT_TEXT):
@@ -157,3 +160,97 @@ class TestEpfCapture(TestCase):
             out = self.run_cmd('--doc-type', 'epf', '--run', '--limit', '10', '--max-cost-usd', '1')
         self.assertIn('STOPPED: 5 saves in a row failed', out)
         self.assertIn('write_failed: 5', out)
+
+    def test_the_epf_progress_line_carries_the_epf_tag(self):
+        self.doc(), self.doc()
+        with mock.patch.object(cmd, 'PROGRESS_EVERY', 2):
+            out, _, _ = self.run_capture('--doc-type', 'epf', '--limit', '10', '--max-cost-usd', '1')
+        self.assertIn('capture_parent_ic_text (epf): progress 2 of 2: stored 2; units 2\n', out)
+
+    def pdf_doc(self):
+        return self.doc(content_type='application/pdf')
+
+    def run_pdf_capture(self, *args):
+        """A digital PDF: the fetched bytes are a PDF and its text layer is usable. Every Vision seam is a
+        mock that must stay unused, and the MyKad read must not run."""
+        with mock.patch(V + '_fetch_image_bytes', return_value=b'%PDF-1.4 made up'), \
+                mock.patch(V + '_pdf_text_layer', return_value=PDF_LAYER_TEXT), \
+                _vision() as seam, mock.patch(V + '_vision_words') as words, \
+                mock.patch(V + 'extract_mykad') as mykad, \
+                mock.patch('google.cloud.vision.ImageAnnotatorClient') as client, _now_on_commit():
+            out = self.run_cmd('--doc-type', 'epf', '--run', *args)
+        for unused in (seam, words, mykad, client):
+            unused.assert_not_called()
+        return out
+
+    def test_a_digital_pdf_epf_is_free_and_makes_no_vision_call(self):
+        doc = self.pdf_doc()
+        out = self.run_pdf_capture('--limit', '10', '--max-cost-usd', '1')
+        row = self.kept(doc)
+        self.assertEqual((row.text, row.source, row.reader), (PDF_LAYER_TEXT, 'pdf_text_layer', cmd.READER))
+        self.assertFalse(UsageEvent.objects.exists())
+        self.assertIn('stored: 1\n', out)
+        self.assertIn('Vision units charged (upper bound): 0; estimated cost for EPF statements up to US$0.0000', out)
+        self.assertNotIn('MADE UP MEMBER', out)
+
+    def test_the_cost_cap_counts_a_text_layer_read_as_free(self):
+        """A cap of one unit lets every digital PDF through (each charges 0) but only one image."""
+        pdfs = [self.pdf_doc() for _ in range(3)]
+        out = self.run_pdf_capture('--limit', '10', '--max-cost-usd', '0.0015')
+        self.assertNotIn('STOPPED', out)
+        self.assertTrue(all(self.kept(d) for d in pdfs))
+        images = [self.doc() for _ in range(3)]   # the PDFs now hold text, so only these are selected
+        out, fetch, _ = self.run_capture('--doc-type', 'epf', '--limit', '10', '--max-cost-usd', '0.0015')
+        self.assertEqual(fetch.call_count, 1)
+        self.assertIn('STOPPED: cost cap', out)
+        self.assertEqual([bool(self.kept(d)) for d in images], [True, False, False])
+
+    def test_an_image_epf_is_one_unit_and_no_mykad_read(self):
+        doc = self.doc()
+        with mock.patch(V + '_fetch_image_bytes', return_value=b'IMG'), _vision() as seam, \
+                mock.patch(V + 'extract_mykad') as mykad, _now_on_commit():
+            out = self.run_cmd('--doc-type', 'epf', '--run', '--limit', '10', '--max-cost-usd', '1')
+        seam.assert_called_once()
+        mykad.assert_not_called()
+        self.assertEqual(self.kept(doc).source, 'vision_ocr')
+        self.assertIn('Vision units charged (upper bound): 1; estimated cost for EPF statements up to US$0.0015', out)
+
+    @override_settings(GOOGLE_CLOUD_VISION_API_KEY='')
+    def test_the_parent_ic_run_output_is_unchanged_in_full(self):
+        """The whole output of a parent-IC-only run, line for line, as before --doc-type existed. An EPF
+        row is present and must not show anywhere."""
+        self.doc('parent_ic'), self.doc()
+
+        def mykad(image, content_type, text_out=None):
+            text_out.append('MADE UP CARD TEXT')
+            return {'nric': '', 'name': '', 'address': '', 'error': None}
+
+        with mock.patch(V + '_fetch_image_bytes', return_value=b'IMG'), \
+                mock.patch(V + 'extract_mykad', side_effect=mykad), _now_on_commit():
+            dry = self.run_cmd()
+            out = self.run_cmd('--run', '--limit', '10', '--max-cost-usd', '1')
+        head = ('  live parent ICs: 1\n'
+                '  already stored: 0\n'
+                '  waiting in the read queue (skipped): 0\n'
+                '  without stored text: 1\n'
+                '{to_read}'
+                '  estimated Vision units: 1 (1 per document, page 1 only)\n'
+                '  estimated cost: up to US$0.0015 at US$1.50 per 1,000 units '
+                '(US$0 while inside the monthly free 1,000)\n'
+                '  vision key: not set (Vision uses the job service account)\n')
+        self.assertEqual(dry, 'capture_parent_ic_text: DRY RUN (no download, no Vision call, no write)\n'
+                         + head.format(to_read='  to read: 1\n'))
+        self.assertEqual(out, 'capture_parent_ic_text: RUN\n'
+                         + head.format(to_read='  to read (limit 10): 1\n')
+                         + 'capture_parent_ic_text: done\n'
+                           '  stored: 1\n'
+                           '  already_stored: 0\n'
+                           '  gone: 0\n'
+                           '  fetch_failed: 0\n'
+                           '  read_failed: 0\n'
+                           '  service_error: 0\n'
+                           '  no_text: 0\n'
+                           '  write_failed: 0\n'
+                           '  error: 0\n'
+                           '  not reached: 0\n'
+                           '  Vision units charged (upper bound): 1; estimated cost up to US$0.0015\n')

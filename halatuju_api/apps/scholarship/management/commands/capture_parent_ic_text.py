@@ -8,9 +8,10 @@ page 1 of a PDF rasterised, one Cloud Vision DOCUMENT_TEXT_DETECTION call), and 
 ``ocr_keep.keep`` (source ``vision_ocr``, reader ``capture_parent_ic_text``). The fields it parses are thrown
 away.
 
-Selected: live (``superseded_at IS NULL``) ``parent_ic`` rows with a storage path and no stored text, that are
-not waiting in the read queue (``read_state='pending'``: that read keeps its own text). By id. Idempotent: a
-re-run skips every document already stored, and each one is checked again just before its read.
+Selected: live (``superseded_at IS NULL``) rows of the chosen ``--doc-type`` (``parent_ic`` by default, or
+``epf``) with a storage path and no stored text, that are not waiting in the read queue
+(``read_state='pending'``: that read keeps its own text). By id. Idempotent: a re-run skips every document
+already stored, and each one is checked again just before its read.
 
 DRY RUN BY DEFAULT: counts only (how many would be read, the Vision units, the estimated cost); no download,
 no Vision call, no write. ``--run`` reads, and needs ``--limit`` (documents, at most ``MAX_LIMIT``) and
@@ -25,8 +26,8 @@ file (a PDF that will not rasterise, a HEIC, a blank photo) never stops it. Ever
 Writes ONLY through ``ocr_keep.keep``, and asks which documents already have text only through
 ``ocr_keep.ids_with_kept_text`` (ids, never text). Never Gemini; never the document, its vision_fields, verdicts,
 genuineness or statuses. The one other row is the Vision seam's own billing meter (``usage.record_usage``,
-one ``UsageEvent`` per call, as every Vision call logs), tagged ``source='ocr15_parent_ic_capture'``. That row
-is a PLATFORM row (no organisation, no application): this is the platform's own research, so it must not land
+one ``UsageEvent`` per call, as every Vision call logs), tagged ``source='ocr15_parent_ic_capture'`` for the
+parent IC capture and ``source='epf_capture'`` for ``--doc-type epf``. That row is a PLATFORM row (no organisation, no application): this is the platform's own research, so it must not land
 in a partner organisation's monthly usage (``usage.monthly_usage``) for its admins to see.
 
 PRIVATE: prints and logs counts and document ids at most; never a name, an IC number or the text. A document
@@ -37,8 +38,22 @@ that fails is counted under a reason code and, short of the three stops above, n
 
 ``--doc-type epf`` (default ``parent_ic``) runs the same capture on the live EPF (KWSP) statements, so the free
 EPF reader can be measured on real text. Same selection (live, a storage path, no stored text, not waiting in
-the read queue), same single Vision call per document (page 1 only), same limit, cap and three stops; its
-meter rows carry the source ``epf_capture``. With no ``--doc-type`` nothing changes.
+the read queue), same limit, cap and three stops; its meter rows carry the source ``epf_capture``. It reads
+each statement as the live EPF read does (``vision.ocr._text_and_source``), not as a MyKad: a PDF whose text
+layer is usable is read from that layer (every drawn page, no Vision call, 0 units, kept with source
+``pdf_text_layer``); anything else is one Vision call on the image (a PDF's page 1 rasterised; 1 unit, kept
+with source ``vision_ocr``). No MyKad parse. The cap is checked before each read as if it cost 1 unit (an
+upper bound) and adds the units each read really charged. With no ``--doc-type`` nothing changes.
+
+IDENTITY SIDE EFFECT (read before the EPF run): after this capture these EPF statements carry kept text,
+like a statement uploaded since OCR-2 does. On a later parent IC read they may then count as confirming
+documents for that parent's IC number (rule 1.2.1: ``vision/ic.py`` ``_corroborating_sources`` with
+``vision/parent_ic_checks.py`` ``KEPT_TEXT_REQUIRED``), where today an EPF with no kept text can only veto.
+Measure it before and after the run with the free corpus dry run, from ``halatuju_api/``:
+
+    python -I apps/scholarship/eval/parent_ic_dryrun.py
+
+(it reads the local corpus only, so the "after" figure moves only once the corpus holds the captured text).
 
     python manage.py capture_parent_ic_text --doc-type epf                                         # dry run
     python manage.py capture_parent_ic_text --doc-type epf --run --limit 100 --max-cost-usd 0.50   # the capture
@@ -102,52 +117,73 @@ def parent_ic_capture_ids():
 
 
 def capture_parent_ic(doc_id, doc_type=DEFAULT_DOC_TYPE):
-    """Read one document (a parent IC unless ``doc_type`` says otherwise) with Cloud Vision and keep its
-    text. ``(outcome, Vision units charged)``; never raises. A unit is charged whenever the file came back
-    (an upper bound: a PDF that will not rasterise makes no call), so the cap can only stop early."""
-    units = 0
+    """Read one document (a parent IC unless ``doc_type`` says otherwise) and keep its text.
+    ``(outcome, Vision units charged)``; never raises. See ``_capture``."""
+    code, units, _fetched = _capture(doc_id, doc_type)
+    return code, units
+
+
+def _capture(doc_id, doc_type=DEFAULT_DOC_TYPE):
+    """``(outcome, Vision units charged, fetched)``; never raises. ``fetched``: the file came back (also
+    True when the read raised, as before), which is what the stop streaks need; for the parent IC it is exactly
+    ``bool(units)``, as before.
+
+    Parent IC: one Cloud Vision MyKad read (``vision.extract_mykad``), unchanged. A unit is charged whenever
+    the file came back (an upper bound: a PDF that will not rasterise makes no call).
+
+    Other types (EPF): the live read's own text step (``vision.ocr._text_and_source``): a usable PDF text
+    layer is free (0 units, source ``pdf_text_layer``); otherwise one Vision call (1 unit, ``vision_ocr``).
+    No MyKad parse. A read that raises is charged 1 unit (upper bound), so the cap can only stop early."""
+    units, fetched = 0, False
     try:
         doc = live_docs(doc_type).filter(pk=doc_id).select_related('application').first()
         if doc is None:
-            return GONE, 0
+            return GONE, 0, False
         if ocr_keep.ids_with_kept_text([doc_id]):
-            return ALREADY_STORED, 0   # a live read kept it since the list was made
+            return ALREADY_STORED, 0, False   # a live read kept it since the list was made
         seen = []
         # A PLATFORM meter row: no application and no organisation, so this research never reaches a
         # partner's monthly usage. Nothing encloses this call to inherit an organisation from.
         with usage.usage_context(source=DOC_TYPES[doc_type][0]):
             image = vision._fetch_image_bytes(doc.storage_path)
             if not image:
-                return FETCH_FAILED, 0
-            units = 1
-            result = vision.extract_mykad(image, doc.content_type, text_out=seen)
+                return FETCH_FAILED, 0, False
+            units, fetched = 1, True
+            if doc_type == DEFAULT_DOC_TYPE:
+                result = vision.extract_mykad(image, doc.content_type, text_out=seen)
+                source = ocr_keep.VISION_OCR
+            else:
+                result, source = vision.ocr._text_and_source(doc, image)
+                if source == ocr_keep.PDF_TEXT_LAYER:
+                    units = 0   # the PDF's own text layer: no Vision call
+                seen.append(result.get('text') or '')
         err = result.get('error')
         if err:
-            return (SERVICE_FAILED if is_ocr_service_error(err) else READ_FAILED), units
+            return (SERVICE_FAILED if is_ocr_service_error(err) else READ_FAILED), units, fetched
         text = ''.join(seen)
         if not text.strip():
-            return NO_TEXT, units
-        ocr_keep.keep(doc, text, source=ocr_keep.VISION_OCR, reader=READER)
+            return NO_TEXT, units, fetched
+        ocr_keep.keep(doc, text, source=source, reader=READER)
         kept = bool(ocr_keep.ids_with_kept_text([doc_id], reader=READER))
-        return (STORED if kept else WRITE_FAILED), units
+        return (STORED if kept else WRITE_FAILED), units, fetched
     except Exception as e:   # one document never stops the run; the type only, never the message
         logger.warning('capture_parent_ic_text: doc %s failed (%s)', doc_id, type(e).__name__)
-        return ERROR, max(units, 1)
+        return ERROR, max(units, 1), True
 
 
 def _cost(units) -> Decimal:
     return (UNIT_PRICE_USD * units).quantize(Decimal('0.0001'))
 
 
-def _streak_stop(streak, code, used):
+def _streak_stop(streak, code, fetched):
     """Move the three in-a-row counters on one outcome; the reason to stop, or ''. A fetch failure counts
     toward the Storage streak and a Vision service error toward the service streak; a document that was
-    fetched (``used``) and read any other way resets the streak it broke. A failed save (``write_failed``
+    fetched (``fetched``, even a free text-layer read) and read any other way resets the streak it broke. A failed save (``write_failed``
     or ``error``) counts toward the save streak and only a stored document resets it. A skipped document
     (gone, already stored) moves none, and an ordinary bad file never counts."""
     if code == FETCH_FAILED:
         streak[FETCH_FAILED] += 1
-    elif used:
+    elif fetched:
         streak[FETCH_FAILED] = 0
         streak[SERVICE_FAILED] = streak[SERVICE_FAILED] + 1 if code == SERVICE_FAILED else 0
     if code in SAVE_FAILURES:
@@ -198,7 +234,11 @@ class Command(BaseCommand):
         out(f'  without stored text: {len(ids)}')
         todo = ids[:limit] if limit else ids
         out(f'  to read{f" (limit {limit})" if limit else ""}: {len(todo)}')
-        out(f'  estimated Vision units: {len(todo)} (1 per document, page 1 only)')
+        if doc_type == DEFAULT_DOC_TYPE:
+            out(f'  estimated Vision units: {len(todo)} (1 per document, page 1 only)')
+        else:
+            out(f'  estimated Vision units: up to {len(todo)} (0 for a PDF with a usable text layer, '
+                f'else 1, page 1 only)')
         out(f'  estimated cost{self._for(doc_type)}: up to US${_cost(len(todo))} at US$1.50 per 1,000 units '
             f'(US$0 while inside the monthly free 1,000)')
         has_key = bool(getattr(settings, 'GOOGLE_CLOUD_VISION_API_KEY', ''))
@@ -241,12 +281,12 @@ class Command(BaseCommand):
             if _cost(units + 1) > cap:
                 stopped = f'cost cap US${cap} (next read would pass it)'
                 break
-            code, used = capture_parent_ic(doc_id, doc_type)
+            code, used, fetched = _capture(doc_id, doc_type)
             units += used
             counts[code] += 1
             if code in failed_ids:
                 failed_ids[code].append(doc_id)
-            stopped = _streak_stop(streak, code, used)
+            stopped = _streak_stop(streak, code, fetched)
             if done % PROGRESS_EVERY == 0:
                 self._progress(done, len(todo), counts, units, doc_type)
             if stopped:
