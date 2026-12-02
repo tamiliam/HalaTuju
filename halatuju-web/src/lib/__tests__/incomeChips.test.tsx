@@ -19,7 +19,7 @@ import { incomeActionKey } from '@/lib/incomeStudentChips'
 import { IncomeProofChecklist } from '@/components/ScholarshipDocuments/checklists'
 import type { ApplicantDocument } from '@/lib/api'
 import type { DocChipData } from '@/lib/docChips'
-import { INCOME_REASON_WORDS, reasonWordsFor, REASON_WORDS } from '@/lib/reasonWords'
+import { IC_REASON_WORDS, INCOME_REASON_WORDS, reasonWordsFor, REASON_WORDS } from '@/lib/reasonWords'
 import {
   ChipLine,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
@@ -53,6 +53,8 @@ describe('income reason words', () => {
   test('only an income document gets the income words', () => {
     expect(reasonWordsFor('salary_slip')['date.unknown']).toBe(INCOME_REASON_WORDS['date.unknown'])
     expect(reasonWordsFor('water_bill')['date.unknown']).toBe(REASON_WORDS['date.unknown'])
+    expect(IC_REASON_WORDS['name.mismatch']).toBeDefined()
+    expect(reasonWordsFor('ic')['name.mismatch']).toBe(IC_REASON_WORDS['name.mismatch'])
     expect(reasonWordsFor('ic')['name.mismatch']).not.toBe(INCOME_REASON_WORDS['name.mismatch'])
   })
 
