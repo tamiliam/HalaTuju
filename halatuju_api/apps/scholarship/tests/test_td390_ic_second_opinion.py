@@ -25,8 +25,8 @@ _402 = ("All AI models failed: gemini-2.5-flash: 402 RESOURCE_EXHAUSTED. Your pr
         "depleted.; gemini-2.5-flash-lite: 402 RESOURCE_EXHAUSTED.")
 _REJECTED = 'No model could read this document: gemini-2.5-flash: 400 Unable to process input image.'
 _IMAGE = b'\xff\xd8\xff\xe0 not a real jpeg, never decoded'
-STUDENT_NRIC = '050101-14-1234'
-MISREAD_NRIC = '050101-14-1284'          # one glare-blurred digit
+STUDENT_NRIC = '030303-14-1234'
+MISREAD_NRIC = '030303-14-1284'          # one glare-blurred digit
 STUDENT_NAME = 'Kavitha A/P Rajan'
 
 
@@ -306,7 +306,7 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
         self.assertTrue(read_errors.ic_second_opinion_deferred(mother))
         self.assertFalse(read_errors.ic_second_opinion_deferred(father))
         _doc(app, 'str', household_member='father', vision_fields={
-            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '650303-07-5123',
+            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '000101-07-5123',
                        'status': 'Lulus', 'year': '2026', 'source_type': 'semakan_status'},
             'student_verdict': 'ok', 'error': ''})
         return app, mother
@@ -347,7 +347,7 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
             _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
                  vision_name='SITI BINTI AHMAD', vision_nric='710202-14-5682')
         _doc(app, 'str', household_member='father', vision_fields={
-            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '650303-07-5123',
+            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '000101-07-5123',
                        'status': 'Lulus', 'year': '2026', 'source_type': 'semakan_status'},
             'student_verdict': 'ok', 'error': ''})
         return app

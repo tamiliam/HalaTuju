@@ -26,7 +26,7 @@ from apps.scholarship.tests.test_income_evidence_homes import (
     FATHER_NAME, FATHER_NRIC, IncomeHomesBase, _doc, _str_doc)
 
 MOTHER_NAME = 'Kamala A/P Suppiah'
-MOTHER_NRIC = '750808-14-5002'
+MOTHER_NRIC = '000101-14-5002'
 _SLIP = {'gross_income': 'RM 1,800.00', 'net_income': 'RM 1,800.00', 'period': '08/2026'}
 #: Five people described against a stated household size of two → `household_size_confirm`.
 _CROWD = [{'relationship': 'grandmother'}, {'relationship': 'uncle'}, {'relationship': 'cousin'}]

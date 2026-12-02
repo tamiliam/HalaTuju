@@ -15,7 +15,7 @@ from django.utils import timezone
 from apps.scholarship import vircle_airtable
 from apps.scholarship.tests.factories import make_application, make_student
 
-NRIC = '080214-08-1234'
+NRIC = '030303-08-1234'
 WALLET = '8000400184348'
 
 
@@ -94,5 +94,5 @@ class ActivateDnqrPayloadTest(TestCase):
         line = '\n'.join(logs.output)
         self.assertIn('NO activation', line)
         self.assertIn('keys=NRIC,Status,Wallet ID', line)
-        for value in ('080214', WALLET, 'Pending'):
+        for value in ('030303', WALLET, 'Pending'):
             self.assertNotIn(value, line)   # names only — never a student's NRIC or wallet

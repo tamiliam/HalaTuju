@@ -266,6 +266,40 @@ GUARDED_FILES = [
     'test_td115_slot_constraint.py',
     'test_td119_non_earner_str_card.py',
     'test_td229_contract_per_gift.py',
+    'test_td378_reverify_ic.py',
+    'test_td390_ic_second_opinion.py',
+    'test_td401_td402_gate_holes.py',
+    'test_td403_str_this_year.py',
+    'test_td404_name_forms.py',
+    'test_td407_reread_guard.py',
+    'test_td408_name_order.py',
+    'test_td409_unmatched_str.py',
+    'test_td410_suspect_income_proof.py',
+    'test_td411_text_layer.py',
+    'test_td473_pre_u_letter_level.py',
+    'test_td613_departed_holder.py',
+    'test_td718_str_application_page.py',
+    'test_td718_str_household_keep.py',
+    'test_td718_str_not_approved.py',
+    'test_td718_str_tidak_lulus.py',
+    'test_td742_link_display.py',
+    'test_third_route_s3.py',
+    'test_third_route_s4.py',
+    'test_transcript_year.py',
+    'test_upload_read.py',
+    'test_usage_attribution.py',
+    'test_utility_context_once.py',
+    'test_verdict_audit.py',
+    'test_verdict_engine.py',
+    'test_vircle.py',
+    'test_vircle_activation_signal.py',
+    'test_vircle_airtable.py',
+    'test_vision.py',
+    'test_vision_match.py',
+    'test_vision_outage.py',
+    'test_vision_split_pins.py',
+    'test_water_signatures.py',
+    'test_whatsapp.py',
 ]
 
 #: Explicit exceptions: {file: allowed count of non-fake runs}. Chunk 1 has none.
@@ -310,6 +344,14 @@ EXCEPTIONS = {
     # Chunk 7: one number is a deliberate minor (born 2010) for the under-18 sponsorship rules, which no
     # agreed fake date can carry.
     'test_sponsorship.py': 1,
+    # Chunk 8: six td390 numbers are parents read through the real parent read (the 15-75 year rule) or the
+    # numbers compared with them; one vircle file tests the born-2008 edge of registering (12 hits, one
+    # default number and its birth-year cases); one airtable number is a 2009 minor; one WhatsApp hit is a
+    # phone number that only looks like an IC.
+    'test_td390_ic_second_opinion.py': 6,
+    'test_vircle.py': 12,
+    'test_vircle_airtable.py': 1,
+    'test_whatsapp.py': 1,
 }
 
 _RUN = re.compile(r'(?<!\d)(\d{2})(\d{2})(\d{2})\D{0,3}(\d{2})\D{0,3}(\d{4})(?!\d)')
