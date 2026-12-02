@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: TD-870 - web tests on the born-2003 IC edge pin the clock (tests only, NOT YET RUN, 2026-12-02)
+
+- **What went wrong:** `validateIc` accepts ages 15 to 23 by calendar year. A test IC with a born-2003 date part is accepted in 2026 but refused from 1 Jan 2027 (age 24), so those tests would have failed and blocked every release.
+- **Fix (tests only):** one per-file date pin (jest 30 `useFakeTimers` with `now` 2026-06-15 and every timer, microtask and `performance` in `doNotFake`, so only `Date` is faked; real timers restored in `afterAll`). No change to `validateIc`, any product code, any IC value or any expected value; no global clock.
+- **Files:** `halatuju-web/src/components/AuthGateModal.claim.test.tsx` (8 cases). Sweep found no other web test that sends a born-2003 IC through `validateIc` and expects it accepted; no born-2004 or later cases exist.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
