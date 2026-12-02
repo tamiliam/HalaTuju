@@ -91,7 +91,7 @@ class EngineStatusTests(SimpleTestCase):
         self.assertEqual((c['name_status'], c['nric_status']), ('no_ref', 'no_ref'))
 
     def test_the_engine_words_on_a_read_value_do_not_move(self):
-        c = check(new_vf(stored(name='ANOTHER PERSON ENTIRELY', nric='111111-11-1111')))
+        c = check(new_vf(stored(name='ANOTHER PERSON ENTIRELY', nric='030303-11-1111')))
         self.assertEqual((c['name_status'], c['nric_status']), ('mismatch', 'mismatch'))
 
     def test_rule_1_institution_not_shown_name_and_ic_read(self):

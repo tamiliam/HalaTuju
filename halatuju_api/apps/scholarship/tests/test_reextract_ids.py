@@ -28,7 +28,7 @@ def _stamped(doc):
 class ReextractIdsTests(TestCase):
     def setUp(self):
         self.cohort = make_cohort()
-        self.app = self._app('s1', '030101-14-1111')
+        self.app = self._app('s1', '030303-14-1111')
         self.docs = [create_document(application=self.app, doc_type='results_slip', storage_path=f'r{i}')
                      for i in range(3)]
 
@@ -76,7 +76,7 @@ class ReextractIdsTests(TestCase):
 
     @patch(RE, side_effect=_stamped)
     def test_decided_case_skipped_by_default_neighbour_still_read(self, mock_re):
-        dd = create_document(application=self._app('s2', '030101-14-2222', decided=True),
+        dd = create_document(application=self._app('s2', '030303-14-2222', decided=True),
                              doc_type='results_slip', storage_path='dd')
         out = self._run('--ids', self._ids(dd, self.docs[0]))
         self.assertEqual(self._got(mock_re), [self.docs[0].pk])
@@ -86,13 +86,13 @@ class ReextractIdsTests(TestCase):
 
     @patch(RE, side_effect=_stamped)
     def test_include_decided_reads_the_decided_case(self, mock_re):
-        dd = create_document(application=self._app('s2', '030101-14-2222', decided=True),
+        dd = create_document(application=self._app('s2', '030303-14-2222', decided=True),
                              doc_type='results_slip', storage_path='dd')
         self._run('--ids', str(dd.pk), '--include-decided')
         self.assertEqual(self._got(mock_re), [dd.pk])
 
     def test_decided_between_pick_and_read_is_still_skipped(self):
-        other = self._app('s3', '030101-14-3333')
+        other = self._app('s3', '030303-14-3333')
         o = create_document(application=other, doc_type='results_slip', storage_path='o')
 
         def read_first_then_decide_the_other(doc):
@@ -109,7 +109,7 @@ class ReextractIdsTests(TestCase):
     def test_superseded_and_in_programme_left_out_normal_row_read(self, mock_re):
         old = create_document(application=self.app, doc_type='results_slip', storage_path='old')
         ApplicantDocument.objects.filter(pk=old.pk).update(superseded_at=timezone.now())
-        ip = create_document(application=self._app('s4', '030101-14-4444'),
+        ip = create_document(application=self._app('s4', '030303-14-4444'),
                              doc_type='results_slip', storage_path='ip')
         ApplicantDocument.objects.filter(pk=ip.pk).update(request_code='in_programme')
         out = self._run('--ids', self._ids(old, ip, self.docs[0]))
