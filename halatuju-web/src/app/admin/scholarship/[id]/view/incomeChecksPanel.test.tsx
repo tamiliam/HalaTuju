@@ -157,9 +157,9 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
     // The card's check reads the tag, else the declared earner: here the earner is the slip's member.
     const card = ic(3, '', { income_ic_check: { member: 'father', name: 'x', nric: 'x' } })
     expect(pairedIc('father', [card], { income_route: 'str', income_earner: 'father' }))
-      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '030303-01-0003' })
+      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '000101-01-0003' })
     expect(pairedIc('father', [card], { income_route: '', income_earner: 'father' }))
-      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '030303-01-0003' })
+      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '000101-01-0003' })
   })
   test('an untagged card with no earner named is "Not shown": its wrong-card check was not made for the slip member', async () => {
     // Blank route, no earner: the engine compares this card with the father slip, but the card's own

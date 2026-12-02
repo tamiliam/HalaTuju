@@ -287,25 +287,45 @@ describe('identity section', () => {
     expect(claimMock).not.toHaveBeenCalled()
   })
 
-  it('refuses an IC that belongs to someone else and never sends confirm', async () => {
-    claimMock.mockResolvedValue({ status: 'exists' })
-    await mount({ nric_locked: false })
-    editSection(0)
-    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
-    await save()
-    expect(claimMock).toHaveBeenCalledWith('030303-03-3033', false, { token: 'tkn' })
-    expect(mockToast.showToast).toHaveBeenCalledWith('profile.icTaken', 'error')
-    expect(updateMock).not.toHaveBeenCalled()
-  })
+  describe('with a valid-by-age IC typed in', () => {
+    // TD-870 edge: validateIc takes the age from new Date().getFullYear(). The fake IC below is
+    // born 2003 (age 23 in 2026), so pin the clock to 2026 or these two cases would start to fail
+    // on 1 January 2027. Only Date is faked: every timer stays real, so waitFor and the async
+    // save keep working.
+    beforeAll(() => {
+      jest.useFakeTimers({
+        now: new Date('2026-06-15T12:00:00'),
+        doNotFake: [
+          'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
+          'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate',
+          'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
+        ],
+      })
+    })
+    afterAll(() => {
+      jest.useRealTimers()
+    })
 
-  it('a server refusal of the IC is a flat refusal', async () => {
-    claimMock.mockRejectedValue(new Error('403'))
-    await mount({ nric_locked: false })
-    editSection(0)
-    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
-    await save()
-    expect(mockToast.showToast).toHaveBeenCalledWith('profile.icRefused', 'error')
-    expect(updateMock).not.toHaveBeenCalled()
+    it('refuses an IC that belongs to someone else and never sends confirm', async () => {
+      claimMock.mockResolvedValue({ status: 'exists' })
+      await mount({ nric_locked: false })
+      editSection(0)
+      fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
+      await save()
+      expect(claimMock).toHaveBeenCalledWith('030303-03-3033', false, { token: 'tkn' })
+      expect(mockToast.showToast).toHaveBeenCalledWith('profile.icTaken', 'error')
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('a server refusal of the IC is a flat refusal', async () => {
+      claimMock.mockRejectedValue(new Error('403'))
+      await mount({ nric_locked: false })
+      editSection(0)
+      fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
+      await save()
+      expect(mockToast.showToast).toHaveBeenCalledWith('profile.icRefused', 'error')
+      expect(updateMock).not.toHaveBeenCalled()
+    })
   })
 
   it('saves the whole profile payload without the nric, then refreshes and leaves the editor', async () => {
