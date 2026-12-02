@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Wording - Check 1 re-asks drop "This helps your case a lot" (owner-approved, 2026-12-02)
 
-- The 17 Check 1 system re-asks (MyKad, results slip, income proof, earner IC, birth certificate, guardianship letter, STR not current, offer letter, higher results) no longer end with "This helps your case a lot" (en, ms, ta), because those documents are required and the line sent a mixed message. Check 2 Important asks keep it. The Income Sprint 2 line below said every Important ask ends with the sentence; that is now true of the Check 2 ones only. Guide and reviewer FAQ say so. Test: `actionCentre.test.ts`.
+- The 17 Check 1 system re-asks (MyKad, results slip, income proof, earner IC, birth certificate, guardianship letter, STR not current, offer letter, higher results) no longer end with "This helps your case a lot" (en, ms, ta), because those documents are required and the line sent a mixed message. Check 2 Important asks keep it. The Income Sprint 2 line below said every Important ask ends with the sentence; that is now true of the Check 2 ones only. Guide and reviewer FAQ say so. Test: `check1ReaskWording.test.ts` (the 17 lack the line; exactly 23 Check 2 Important bodies keep it).
 
 ### Income Sprint 2b - the student Action Centre groups and fold (income roadmap Sprint 2b, 2026-12-02)
 

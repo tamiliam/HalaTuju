@@ -27,6 +27,13 @@ describe('Check 1 re-asks do not end with the Important closing line', () => {
         expect(item[k].desc.endsWith(' ')).toBe(false)
       }
       expect(item.sister_ic_for_str_missing.desc.endsWith(LINE[loc] + '.')).toBe(true)
+      // All 23 Check 2 Important bodies keep the line, and nothing else has it.
+      const keep = Object.keys(item).filter(
+        (k) => typeof item[k]?.desc === 'string' && item[k].desc.includes(LINE[loc]),
+      )
+      expect(keep).toHaveLength(23)
+      for (const k of keep) expect(item[k].desc.endsWith(LINE[loc] + '.')).toBe(true)
+      for (const k of CHECK1) expect(keep).not.toContain(k)
     })
   }
 })
