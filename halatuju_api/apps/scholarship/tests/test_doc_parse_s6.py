@@ -456,3 +456,103 @@ class TestTnbRoundTwo(SimpleTestCase):
                 self.assertTrue(lane_on(PHOTO_SWITCH))
             with mock.patch.dict('os.environ', {PHOTO_SWITCH: ''}):
                 self.assertFalse(lane_on(PHOTO_SWITCH))
+
+
+class TestTnbFormatAReviewFixes(SimpleTestCase):
+    """OCR-18 S6 Opus review (PASS with conditions): M1, M2, L1, L3 and the nits. Synthetic text."""
+
+    @staticmethod
+    def _read(text):
+        return parse_by_labels('electricity_bill', text)
+
+    @staticmethod
+    def _tnb(old, new):
+        from apps.scholarship.tests.test_doc_parse import _TNB
+        assert old in _TNB, old
+        return _TNB.replace(old, new)
+
+    _MONEY = 'Baki Terdahulu (RM)\n268.45\nCaj Semasa (RM)\n308.22\n'
+
+    # ── M1: both figures from the skip shape could be a swapped pair → no fill ──
+    def test_m1_two_skip_reads_fill_nothing(self):
+        from apps.scholarship.doc_parse_tnb import pdf_skip_figures
+        both = ('Baki Terdahulu (RM)\nPenggenapan\n268.45\n'
+                'Caj Semasa (RM)\nPelarasan Penggenapan\n308.22\n-0.02\n')   # 268.45 + 308.22 - 0.02
+        r = self._read(self._tnb(self._MONEY, both))
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('', ''))
+        lines = self._tnb(self._MONEY, both).splitlines()
+        self.assertEqual(pdf_skip_figures(lines, '', ''), ('', ''))
+
+    def test_m1_one_skip_read_beside_a_plain_read_still_fills(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        r = self._read(self._tnb(self._MONEY, _skip_money()))
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('RM308.22', 'RM268.45'))
+
+    # ── M2: the Tempoh Bil must run forward 20-62 days before it can date the bill ──
+    def test_m2_a_backwards_period_gives_no_bill_date(self):
+        txt = self._tnb('TEMPOH BIL\n04.04.2026 - 03.05.2026', 'TEMPOH BIL\n04.06.2026 - 03.05.2026')
+        self.assertEqual(self._read(txt)['bill_date'], '')
+
+    def test_m2_a_multi_year_period_gives_no_bill_date(self):
+        txt = self._tnb('TEMPOH BIL\n04.04.2026 - 03.05.2026', 'TEMPOH BIL\n04.04.2024 - 03.05.2026')
+        self.assertEqual(self._read(txt)['bill_date'], '')
+
+    def test_m2_a_too_short_period_gives_no_bill_date(self):
+        txt = self._tnb('TEMPOH BIL\n04.04.2026 - 03.05.2026', 'TEMPOH BIL\n25.04.2026 - 03.05.2026')
+        self.assertEqual(self._read(txt)['bill_date'], '')
+
+    def test_m2_the_span_bounds_still_date_the_bill(self):
+        from apps.scholarship.doc_parse_tnb import pdf_bill_date
+        lines = ['TARIKH BIL', '05.05.2026']
+        self.assertEqual(pdf_bill_date(lines, '13.04.2026 - 03.05.2026'), '05.05.2026')   # 20 days
+        self.assertEqual(pdf_bill_date(lines, '02.03.2026 - 03.05.2026'), '05.05.2026')   # 62 days
+        self.assertEqual(pdf_bill_date(lines, '14.04.2026 - 03.05.2026'), '')             # 19 days
+        self.assertEqual(pdf_bill_date(lines, '01.03.2026 - 03.05.2026'), '')             # 63 days
+
+    def test_tarikh_bil_followed_by_a_label_or_a_due_date_is_not_the_bill_date(self):
+        # Guards: the line after TARIKH BIL must itself be the date.
+        for after in ('TARIKH BIL\nTEMPOH BIL\n', 'TARIKH BIL\nTARIKH AKHIR BAYARAN\n25.05.2026\n',
+                      'TARIKH BIL\nSila bayar sebelum 25.05.2026\n', 'TARIKH BIL\n05.05.2026 25.05.2026\n'):
+            with self.subTest(after=after):
+                txt = self._tnb('TARIKH BIL\n05.05.2026\n', after)
+                self.assertEqual(self._read(txt)['bill_date'], '')
+
+    # ── L1: a five-digit house number is not the postcode line ──
+    def test_l1_a_five_digit_house_number_does_not_cut_the_address(self):
+        r = self._read(self._tnb('12 JALAN UJIAN\n', '12345 JALAN UJIAN\n'))
+        self.assertEqual(r['address'], '12345 JALAN UJIAN, TAMAN TEST, 50000 KUALA LUMPUR, WP KUALA LUMPUR')
+
+    def test_l1_with_no_state_the_last_postcode_line_ends_the_address(self):
+        from apps.scholarship.doc_parse_tnb import pdf_address
+        lines = ['12345 JALAN UJIAN', 'TAMAN TEST', '50000 BANDAR UJIAN', 'Sila jelaskan bil anda', '1234 5678']
+        self.assertEqual(pdf_address(lines), lines[:3])
+
+    def test_l1_a_postcode_line_naming_its_state_ends_the_address(self):
+        from apps.scholarship.doc_parse_tnb import pdf_address
+        lines = ['12345 JALAN UJIAN', 'TAMAN TEST', '75000 MELAKA', 'Sila jelaskan bil anda']
+        self.assertEqual(pdf_address(lines), lines[:3])
+
+    # ── L3: a skip-read Caj must be a positive charge ──
+    def test_l3_a_negative_skip_read_charge_is_not_filled(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        txt = self._tnb(self._MONEY, _skip_money(caj='-50.00')).replace(
+            'Jumlah Bil Anda (RM)\n576.65', 'Jumlah Bil Anda (RM)\n218.43')            # 268.45 - 50.00 - 0.02
+        r = self._read(txt)
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('', 'RM268.45'))
+
+    # ── nits: guards that may already pass ──
+    def test_two_jumlah_bil_labels_fill_nothing(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        txt = self._tnb(self._MONEY, _skip_money() + 'Jumlah Bil Anda (RM)\n576.65\n')
+        self.assertEqual(self._read(txt)['amount'], '')
+
+    def test_no_penggenapan_label_in_range_fills_nothing(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        txt = self._tnb(self._MONEY, _skip_money(rounding_label='Caj Semasa Bulan Ini'))
+        self.assertEqual(self._read(txt)['amount'], '')
+
+    def test_more_state_spellings_end_the_address(self):
+        for state in ('PENANG', 'N. SEMBILAN', 'N.SEMBILAN', 'LABUAN', 'MALACCA'):
+            with self.subTest(state=state):
+                r = self._read(self._tnb('WP KUALA LUMPUR\n', state + '\nSila jelaskan bil anda\n'))
+                self.assertEqual(r['address'], f'12 JALAN UJIAN, TAMAN TEST, 50000 KUALA LUMPUR, {state}')

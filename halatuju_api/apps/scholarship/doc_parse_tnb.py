@@ -42,9 +42,10 @@ _GRAMMAR = (r'tarikh\s+bil', r'tunggakan', r'caj\s+semasa', r'penggenapan', r'ju
 _MONEY_RE = re.compile(r'^(?:RM\s*)?(-?[\d,]*\d\.\d{2})$', re.IGNORECASE)
 _NAME_BEFORE_RE = re.compile(r'^(?::\s*)?(?:\d{9,}|RM\s*[\d,]+\.\d{2}|:)$', re.IGNORECASE)
 _POSTCODE_RE = re.compile(r'^\d{5}\s+[A-Z]')
-_STATES = ('JOHOR', 'KEDAH', 'KELANTAN', 'MELAKA', 'NEGERI SEMBILAN', 'PAHANG', 'PERAK', 'PERLIS',
-           'PULAU PINANG', 'SELANGOR', 'TERENGGANU', 'WP KUALA LUMPUR', 'W.P. KUALA LUMPUR',
-           'KUALA LUMPUR', 'WILAYAH PERSEKUTUAN', 'PUTRAJAYA', 'WP PUTRAJAYA')
+_STATES = ('JOHOR', 'KEDAH', 'KELANTAN', 'MELAKA', 'MALACCA', 'NEGERI SEMBILAN', 'N. SEMBILAN',
+           'N.SEMBILAN', 'PAHANG', 'PERAK', 'PERLIS', 'PULAU PINANG', 'PENANG', 'SELANGOR', 'TERENGGANU',
+           'WP KUALA LUMPUR', 'W.P. KUALA LUMPUR', 'KUALA LUMPUR', 'WILAYAH PERSEKUTUAN', 'PUTRAJAYA',
+           'WP PUTRAJAYA', 'LABUAN')
 _MONTHS = (r'jan(?:uari)?|feb(?:ruari)?|mac|apr(?:il)?|mei|jun|jul(?:ai)?|ogos|sep(?:tember)?'
            r'|okt(?:ober)?|nov(?:ember)?|dis(?:ember)?')
 _BILL_DATE_RE = re.compile(r'^(0?[1-9]|[12]\d|3[01])\s+(' + _MONTHS + r')\s+(20[2-3]\d)$', re.IGNORECASE)
@@ -221,14 +222,23 @@ _PDF_JUMLAH_RE = re.compile(r'^jumlah\s+bil(?:\s+anda)?\s*\(?\s*rm\s*\)?$', re.I
 _DMY_RE = re.compile(r'^(\d{2})\.(\d{2})\.(20\d{2})$')
 
 
+def _states_after_postcode(lines: list, k: int) -> bool:
+    """The postcode line ``k`` names a state after its five digits, or the next line is a state."""
+    nxt = lines[k + 1].upper() if k + 1 < len(lines) else ''
+    return lines[k][5:].strip().upper().startswith(_STATES) or nxt.startswith(_STATES)
+
+
 def pdf_address(lines: list) -> list:
-    """Item 1: the address lines up to and including the FIRST postcode line, plus the next line
-    only when it is a state. The PDF text layer runs the "Sila ... Tenaga" notice, a digits line
-    and the "Jumlah Bil (RM)" label and figure on after the state line, before TARIKH BIL. No
+    """Item 1: the address lines up to and including the postcode line, plus the next line only
+    when it is a state. The PDF text layer runs the "Sila ... Tenaga" notice, a digits line and
+    the "Jumlah Bil (RM)" label and figure on after the state line, before TARIKH BIL. The
+    postcode line is the first one that carries a state (on it or on the next line), else the
+    LAST one (review L1: a five-digit house number "12345 JALAN ..." is not the postcode). No
     postcode line → the lines as given (the old read)."""
-    post = next((k for k, ln in enumerate(lines) if _POSTCODE_RE.match(ln)), -1)
-    if post < 0:
+    posts = [k for k, ln in enumerate(lines) if _POSTCODE_RE.match(ln)]
+    if not posts:
         return lines
+    post = next((k for k in posts if _states_after_postcode(lines, k)), posts[-1])
     end = post + 1
     if end < len(lines) and lines[end].upper().startswith(_STATES):
         end += 1
@@ -281,21 +291,25 @@ def pdf_skip_figures(lines: list, amount: str, unpaid: str) -> tuple:
     rounding-sized, exactly one other figure (the rounding, |r| <= 0.05) sits in the same block
     beside a Penggenapan label, and Baki + Caj + rounding = the Jumlah Bil figure TO THE SEN.
     Anything else → the plain reads unchanged (a blank, never a wrong figure). The sum cannot tell
-    a swapped pair apart, so a plain read is never replaced and a label whose own next line holds
-    a figure is never skip-read. ``lines`` may hold blanks."""
+    a swapped pair apart, so a plain read is never replaced, a label whose own next line holds a
+    figure is never skip-read, and EXACTLY ONE figure may come from the skip shape: the other must
+    be a plain read with a value (review M1: two skip reads could be a swapped pair). A skip-read
+    Caj must be a positive charge (review L3). ``lines`` may hold blanks."""
     nz = [ln for ln in lines if ln]
     reads = {'amount': (_pdf_read(nz, PDF_CAJ), amount), 'unpaid': (_pdf_read(nz, PDF_BAKI), unpaid)}
     figs = [r[2] for r, _ in reads.values()]
-    if all(r[0] != 'skip' for r, _ in reads.values()) or min(figs) < 0 or figs[0] == figs[1]:
+    if sorted(r[0] for r, _ in reads.values()) != ['plain', 'skip'] or min(figs) < 0 or figs[0] == figs[1]:
         return amount, unpaid
     got, cents = {}, {}
     for field, ((kind, _, at), plain) in reads.items():
-        if kind == 'skip' and plain:                    # never replace a plain read
-            return amount, unpaid
+        if kind == 'skip' and plain or kind == 'plain' and not plain:
+            return amount, unpaid                       # never replace a plain read; never two blanks
         got[field] = 'RM' + _MONEY_RE.match(nz[at]).group(1).replace(',', '') if kind == 'skip' else plain
         cents[field] = _cents(got[field])
         if cents[field] is None or (kind == 'skip' and abs(cents[field]) <= 5):
             return amount, unpaid                       # unread, or a rounding-sized skip figure
+        if kind == 'skip' and field == 'amount' and cents[field] <= 0:
+            return amount, unpaid                       # a current charge is never negative
     lo, hi = min(r[1] for r, _ in reads.values()), min(max(figs) + 2, len(nz))
     others = [k for k in range(lo, hi) if k not in figs and _MONEY_RE.match(nz[k])]
     if len(others) != 1 or not any(re.match(r'^' + _PDF_ROUNDING + r'\b', nz[k], re.IGNORECASE) for k in range(lo, hi)):
@@ -311,8 +325,10 @@ def pdf_skip_figures(lines: list, amount: str, unpaid: str) -> tuple:
 def pdf_bill_date(lines: list, period: str) -> str:
     """Item 3: the format A Tarikh Bil. The line after a whole-line "TARIKH BIL" must be exactly
     ``dd.mm.20yy``, a real date, 0-31 days after the Tempoh Bil END (the photo lane's `_bill_date`
-    rule). '' otherwise, and '' with no readable period. `income_engine.utilities._bill_as_of`
-    dates a bill by this FIRST, so a misread must stay blank. ``lines`` may hold blanks."""
+    rule). '' otherwise, and '' with no readable period, or a period that does not run forward
+    `_PERIOD_DAYS` (review M2: the photo lane's `_billing_period` rule; a backwards or multi-year
+    period proves nothing). `income_engine.utilities._bill_as_of` dates a bill by this FIRST, so
+    a misread must stay blank. ``lines`` may hold blanks."""
     nz = [ln for ln in lines if ln]
     k = _label_at(nz, r'tarikh\s+bil\s*:?')
     nxt = nz[k + 1] if 0 <= k < len(nz) - 1 else ''
@@ -321,8 +337,10 @@ def pdf_bill_date(lines: list, period: str) -> str:
         return ''
     try:
         issued = datetime.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-        ends = datetime.datetime.strptime(p.group(2), '%d.%m.%Y').date()
+        starts, ends = (datetime.datetime.strptime(g, '%d.%m.%Y').date() for g in p.groups())
     except ValueError:
+        return ''
+    if not _PERIOD_DAYS[0] <= (ends - starts).days <= _PERIOD_DAYS[1]:
         return ''
     return nxt if 0 <= (issued - ends).days <= 31 else ''
 

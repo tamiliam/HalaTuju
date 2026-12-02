@@ -206,8 +206,10 @@ _NOT_A_MODEL_VERSION = {
         'scorer. To register it, add it to MODELS.',
     'apps/scholarship/doc_parse.py:ELECTRICITY_PARSER_VERSION':
         'The OCR-first TNB bill field read (OCR to fields), stamped on the stored read. A reader, '
-        'not a scorer, and switched off for the photo lane; the genuineness cascade is its own '
-        "registered model ('electricity_doc'). To register it, add it to MODELS.",
+        'not a scorer. Format A (the PDF text layer) is live and its Tarikh Bil drives the bill '
+        'currency (`income_engine.utilities._bill_as_of`); the photo lane is switched off. The '
+        "genuineness cascade is its own registered model ('electricity_doc'). Registration "
+        'unchanged: to register it, add it to MODELS.',
     'apps/scholarship/doc_parse_epf.py:EPF_PARSER_VERSION':
         'The OCR-first EPF statement field read (OCR to fields), stamped on the stored read. A '
         'reader, not a scorer; the income engine decides from its figures. To register it, add '
