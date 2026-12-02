@@ -40,7 +40,7 @@ def _google_client_response():
 class TestEpfCapture(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.app = make_application(student=make_student(name='MADE UP STUDENT', nric='010101-01-0101'))
+        cls.app = make_application(student=make_student(name='MADE UP STUDENT'))
 
     def doc(self, doc_type='epf', **kw):
         kw.setdefault('storage_path', 'blob')
