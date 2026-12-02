@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Wording - Check 1 re-asks drop "This helps your case a lot" (owner-approved, 2026-12-02)
+
+- The 17 Check 1 system re-asks (MyKad, results slip, income proof, earner IC, birth certificate, guardianship letter, STR not current, offer letter, higher results) no longer end with "This helps your case a lot" (en, ms, ta), because those documents are required and the line sent a mixed message. Check 2 Important asks keep it. The Income Sprint 2 line below said every Important ask ends with the sentence; that is now true of the Check 2 ones only. Guide and reviewer FAQ say so. Test: `actionCentre.test.ts`.
+
 ### Income Sprint 2b - the student Action Centre groups and fold (income roadmap Sprint 2b, 2026-12-02)
 
 - **Owner decision (2 Dec 08:05):** the mock's Useful fold approved. Owner 08:25: no student-facing wording changes in code until the owner approves the full wording list (en first); the 40 Important title rewordings, the offer-letter body, the sweep fixes and the officer closing line wait for that ([TD-INCOME-S2] point 2).

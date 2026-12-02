@@ -111,8 +111,9 @@ export const REVIEWER_FAQ_LATER: QA[] = [
     {
       q: <>What does the small <strong>Useful</strong> tag in Outstanding mean?</>,
       a: <>Every ask is <strong>Important</strong> or <strong>Useful</strong>. Important asks (a payslip, a MyKad, a
-        results slip, anything you request by hand) are worded firmly, &ldquo;This helps your case a lot&rdquo;, and
-        the student sees them first. Useful asks (an EPF statement, a newer payslip, a school-leaving certificate, a
+        results slip, anything you request by hand) are worded firmly and
+        the student sees them first; the Check 2 ones end with &ldquo;This helps your case a lot&rdquo;, but the Check 1
+        re-asks of a required document do not, because that document is required, not a bonus. Useful asks (an EPF statement, a newer payslip, a school-leaving certificate, a
         water or electricity bill) are worded &ldquo;Optional: only if you have one&rdquo;, come after, and are left out
         of her progress bar. Only a Useful ask carries the tag. She may decline it with <strong>I don&rsquo;t have
         this</strong>, like any other. The tier changes wording and order only: no verdict, stage or score moves,

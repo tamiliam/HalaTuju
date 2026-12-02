@@ -2141,11 +2141,11 @@
       "item": {
         "ic_missing": {
           "title": "Upload your IC",
-          "desc": "We still need a clear photo or scan of your MyKad (front). Make sure your name and IC number are clearly visible — no glare or blur. This helps your case a lot."
+          "desc": "We still need a clear photo or scan of your MyKad (front). Make sure your name and IC number are clearly visible — no glare or blur."
         },
         "ic_unreadable": {
           "title": "Re-upload a clearer IC",
-          "desc": "The photo was blurry or cut off. Please upload a clearer one. This helps your case a lot."
+          "desc": "The photo was blurry or cut off. Please upload a clearer one."
         },
         "nric_mismatch": {
           "title": "Check your IC number",
@@ -2161,11 +2161,11 @@
         },
         "results_slip_missing": {
           "title": "Upload your results slip",
-          "desc": "We need your SPM (or STPM) results slip to confirm your grades. Upload the full official slip with your name and all subjects clearly visible. This helps your case a lot."
+          "desc": "We need your SPM (or STPM) results slip to confirm your grades. Upload the full official slip with your name and all subjects clearly visible."
         },
         "results_slip_unreadable": {
           "title": "Re-upload a clearer results slip",
-          "desc": "The scan was unclear. Please upload a clearer copy. This helps your case a lot."
+          "desc": "The scan was unclear. Please upload a clearer copy."
         },
         "results_slip_name_mismatch": {
           "title": "Check the name on your results slip",
@@ -2189,7 +2189,7 @@
         },
         "income_proof_missing": {
           "title": "Upload your STR document",
-          "desc": "Your household is on the STR route, so please upload your STR (Sumbangan Tunai Rahmah) document. This is the income proof we need — a salary slip or EPF statement won't replace it. This helps your case a lot."
+          "desc": "Your household is on the STR route, so please upload your STR (Sumbangan Tunai Rahmah) document. This is the income proof we need — a salary slip or EPF statement won't replace it."
         },
         "income_earner_undeclared": {
           "title": "Tell us about your family's income",
@@ -2197,15 +2197,15 @@
         },
         "earner_ic_missing": {
           "title": "Upload the IC for {members}",
-          "desc": "We use it to confirm the income documents (STR, salary slip, EPF) belong to your family. Make sure the name and IC number are clearly visible. This helps your case a lot."
+          "desc": "We use it to confirm the income documents (STR, salary slip, EPF) belong to your family. Make sure the name and IC number are clearly visible."
         },
         "earner_ic_unreadable": {
           "title": "Upload a clearer IC photo for {members}",
-          "desc": "We couldn't read it. A clear, flat, well-lit photo helps. This helps your case a lot."
+          "desc": "We couldn't read it. A clear, flat, well-lit photo helps."
         },
         "birth_cert_missing": {
           "title": "Upload your birth certificate",
-          "desc": "You're showing your mother's income, so we need your birth certificate to link her to you. This is an important one — we can't fully verify your application without it. This helps your case a lot."
+          "desc": "You're showing your mother's income, so we need your birth certificate to link her to you. This is an important one — we can't fully verify your application without it."
         },
         "birth_cert_not_genuine": {
           "title": "Upload your full birth certificate",
@@ -2213,7 +2213,7 @@
         },
         "birth_cert_unreadable": {
           "title": "Send your birth certificate again",
-          "desc": "We couldn't read anything from the copy you sent. Please photograph the whole certificate in good light, flat on a table, with all four corners showing. We need it to link your mother to you. This helps your case a lot."
+          "desc": "We couldn't read anything from the copy you sent. Please photograph the whole certificate in good light, flat on a table, with all four corners showing. We need it to link your mother to you."
         },
         "birth_cert_mismatch": {
           "title": "Check your birth certificate",
@@ -2225,7 +2225,7 @@
         },
         "guardianship_letter_missing": {
           "title": "Upload your guardianship letter",
-          "desc": "You're showing a guardian's income, so we need the guardianship letter or court order. This is an important one — we can't fully verify your application without it. This helps your case a lot."
+          "desc": "You're showing a guardian's income, so we need the guardianship letter or court order. This is an important one — we can't fully verify your application without it."
         },
         "guardianship_letter_not_genuine": {
           "title": "Upload the full guardianship letter",
@@ -2233,11 +2233,11 @@
         },
         "guardianship_letter_unreadable": {
           "title": "Send your guardianship letter again",
-          "desc": "We couldn't read anything from the copy you sent. Please photograph the whole letter in good light, flat on a table, with all four corners showing. We need it to link your guardian to you. This helps your case a lot."
+          "desc": "We couldn't read anything from the copy you sent. Please photograph the whole letter in good light, flat on a table, with all four corners showing. We need it to link your guardian to you."
         },
         "str_not_current": {
           "title": "Confirm your STR is approved and being paid",
-          "desc": "The STR screenshot you uploaded doesn't confirm your family is currently receiving STR payments. Please upload a MySTR *Semakan Status* screenshot showing: (1) the recipient's Nama, No. MyKad and Status Permohonan Semasa marked *Lulus*; and (2) the *Maklumat Pembayaran* tab that is open, clearly showing the payment dates. This helps your case a lot."
+          "desc": "The STR screenshot you uploaded doesn't confirm your family is currently receiving STR payments. Please upload a MySTR *Semakan Status* screenshot showing: (1) the recipient's Nama, No. MyKad and Status Permohonan Semasa marked *Lulus*; and (2) the *Maklumat Pembayaran* tab that is open, clearly showing the payment dates."
         },
         "str_recipient_mismatch": {
           "title": "Check your STR document",
@@ -2245,11 +2245,11 @@
         },
         "offer_unreadable": {
           "title": "Your offer letter was hard to read",
-          "desc": "The scan was unclear. Please upload a clearer copy. This helps your case a lot."
+          "desc": "The scan was unclear. Please upload a clearer copy."
         },
         "offer_no_identity": {
           "title": "Upload your personal offer letter",
-          "desc": "This letter doesn't show your name or IC — it looks like a general notice. Please upload the actual offer letter addressed to you. This helps your case a lot."
+          "desc": "This letter doesn't show your name or IC — it looks like a general notice. Please upload the actual offer letter addressed to you."
         },
         "offer_name_mismatch": {
           "title": "Check the name on your offer letter",
@@ -2265,7 +2265,7 @@
         },
         "offer_letter_missing": {
           "title": "Upload your offer letter",
-          "desc": "We can only support a confirmed place, so an offer letter is required. Please upload it in Documents. This helps your case a lot."
+          "desc": "We can only support a confirmed place, so an offer letter is required. Please upload it in Documents."
         },
         "offer_not_official": {
           "title": "Upload your offer letter from a public institution",
@@ -2513,11 +2513,11 @@
         },
         "higher_results_missing": {
           "title": "Upload your STPM, Matriculation, Asasi or Diploma results",
-          "desc": "We need your official results slip or transcript, showing your name and CGPA clearly. This helps your case a lot."
+          "desc": "We need your official results slip or transcript, showing your name and CGPA clearly."
         },
         "higher_results_unreadable": {
           "title": "Re-upload a clearer copy of your results",
-          "desc": "The scan was unclear. Please upload a clearer copy. This helps your case a lot."
+          "desc": "The scan was unclear. Please upload a clearer copy."
         },
         "higher_results_name_mismatch": {
           "title": "Check the name on your results",

@@ -67,7 +67,7 @@ not to give it, or Other with a note. **Outstanding** and the fact card show **S
 and note. A decline closes the request and changes nothing else: the gap stays on the verdict. Use **Ask again**
 to re-open it.
 Since income Sprint 2 every ask is **Important** or **Useful**. Important asks (a payslip, a MyKad, a results slip,
-anything you request by hand) are worded firmly, "This helps your case a lot", and come first. Useful asks (an EPF
+anything you request by hand) are worded firmly and come first; the Check 2 ones end with "This helps your case a lot" (the Check 1 re-asks of a required document do not, because that document is required, not a bonus). Useful asks (an EPF
 statement, a newer payslip, a school-leaving certificate, a water or electricity bill) are worded lightly, "Optional:
 only if you have one", come after, and do not count in the student's progress bar. In **Outstanding** a Useful ask
 carries a small **Useful** tag; an Important one has no tag. A Useful ask can be declined like any other. The tier
