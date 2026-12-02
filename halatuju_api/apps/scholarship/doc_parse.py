@@ -231,9 +231,8 @@ ELECTRICITY_PARSER_VERSION = '1.2.0'
 
 
 def _electricity_with_lane(text: str) -> tuple:
-    """``(fields | None, lane)``: format A (``tnb_a``) or, when its switch is on, the photo layout
-    of the full bill (``tnb_a_photo``, `doc_parse_tnb`). The Express Payment screen (the old
-    ``tnb_b``) is not a bill and never locks (S6 item 5)."""
+    """``(fields | None, lane)``: format A (``tnb_a``) or, when its switch is on, the photo layout of the
+    full bill (``tnb_a_photo``, `doc_parse_tnb`). The Express Payment screen (old ``tnb_b``) never locks."""
     fields = _parse_electricity_ab(text)
     if fields is not None:
         return fields, 'tnb_a'
@@ -249,37 +248,33 @@ def _is_format_a(text: str) -> bool:
 
 
 def _parse_electricity_ab(text: str) -> Optional[dict]:
-    # Format A — the full TNB "Bil Elektrik Anda" bill (name + itemised charges).
-    if _is_format_a(text):
-        lines = _lines(text)
-        name, address_lines = '', []
-        # The ALAMAT POS block: first line is the account holder, the rest the address, to TARIKH BIL.
-        idx = next((k for k, ln in enumerate(lines) if re.search(r'alamat\s+pos', ln, re.IGNORECASE)), -1)
-        if idx >= 0:
-            end = next((k for k in range(idx + 1, len(lines))
-                        if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
-            block = [ln for ln in lines[idx + 1:end] if ln]
-            if block:                        # S6 item 1: the address stops at its postcode / state line
-                name, address_lines = block[0], pdf_address(block[1:])
-        amount = _first_rm_figure(find_value(text, PDF_CAJ))
-        if not (name or amount):             # didn't lock onto the bill → Gemini
-            return None
-        # S6 item 2: a figure two lines below its label, only when the summary reconciles to the sen.
-        amount, unpaid = pdf_skip_figures(lines, amount, _first_rm_figure(find_value(text, PDF_BAKI)))
-        period = find_value(text, r'tempoh\s+bil')
-        return {'name': name, 'address': ', '.join(address_lines), 'amount': amount, 'unpaid_balance': unpaid,
-                'billing_period': period, 'bill_date': pdf_bill_date(lines, period)}   # S6 item 3: Tarikh Bil
-
-    # The old format B (the myTNB Express Payment screen) no longer locks: S6 item 5, owner
-    # 2026-12-02 decision A, it is NOT a bill. `not_the_bill_read` gives it a deterministic empty
-    # read at the door instead, so it never falls silently to Gemini either.
-    return None
+    # Format A only — the full TNB "Bil Elektrik Anda" bill (name + itemised charges). The old format
+    # B (myTNB Express Payment screen) is NOT a bill (S6 item 5, owner decision A): `not_the_bill_read`.
+    if not _is_format_a(text):
+        return None
+    lines = _lines(text)
+    name, address_lines = '', []
+    # The ALAMAT POS block: first line is the account holder, the rest the address, to TARIKH BIL.
+    idx = next((k for k, ln in enumerate(lines) if re.search(r'alamat\s+pos', ln, re.IGNORECASE)), -1)
+    if idx >= 0:
+        end = next((k for k in range(idx + 1, len(lines))
+                    if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
+        block = [ln for ln in lines[idx + 1:end] if ln]
+        if block:                            # S6 item 1: the address stops at its postcode / state line
+            name, address_lines = block[0], pdf_address(block[1:])
+    amount = _first_rm_figure(find_value(text, PDF_CAJ))
+    if not (name or amount):                 # didn't lock onto the bill → Gemini
+        return None
+    # S6 item 2: a figure two lines below its label, only when the summary reconciles to the sen.
+    amount, unpaid = pdf_skip_figures(lines, amount, _first_rm_figure(find_value(text, PDF_BAKI)))
+    period = find_value(text, r'tempoh\s+bil')
+    return {'name': name, 'address': ', '.join(address_lines), 'amount': amount, 'unpaid_balance': unpaid,
+            'billing_period': period, 'bill_date': pdf_bill_date(lines, period)}   # S6 item 3: Tarikh Bil
 
 
 def not_the_bill_read(doc_type: str, text: str) -> Optional[dict]:
-    """S6 item 5: the read of a myTNB Express Payment screen in the electricity bill slot: no fields,
-    no Gemini (the AI misread these screens), stamped with its lane. Empty fields give the existing
-    'wrong_doc' verdict, and the bill chips then ask for the full bill. None for anything else."""
+    """S6 item 5: a myTNB Express Payment screen in the bill slot reads empty, no Gemini (the AI misread
+    them), lane-stamped; the existing 'wrong_doc' verdict + bill chips ask for the full bill. Else None."""
     try:
         if doc_type != 'electricity_bill' or _is_format_a(text) or not is_express_payment(text):
             return None
