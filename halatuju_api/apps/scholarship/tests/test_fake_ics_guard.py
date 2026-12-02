@@ -15,7 +15,23 @@ TESTS_DIR = Path(__file__).resolve().parent
 
 #: Files already cleaned. Add each new chunk's files here (a later chunk switches this to a folder glob).
 GUARDED_FILES = [
+    '../../courses/tests/test_a35_views_split_pinning.py',
+    '../../courses/tests/test_admin_export.py',
+    '../../courses/tests/test_auth.py',
+    '../../courses/tests/test_email_verification.py',
+    '../../courses/tests/test_nric_claim.py',
+    '../../courses/tests/test_nric_gate.py',
+    '../../courses/tests/test_nric_gate_integration.py',
+    '../../courses/tests/test_outcomes.py',
+    '../../courses/tests/test_phone_verification.py',
+    '../../courses/tests/test_profile_fields.py',
+    '../../courses/tests/test_quiz.py',
+    '../../courses/tests/test_saved_courses.py',
+    '../../courses/tests/test_student_search_filter.py',
+    '../../reports/tests/test_views.py',
     'factories.py',
+    'fixtures/a34_golden_verdicts.json',
+    'fixtures/a38_money_goldens.json',
     'fixtures/doc_chip_parity.json',
     'fixtures/slips/slip_a.json',
     'fixtures/slips/slip_b.json',
@@ -24,6 +40,9 @@ GUARDED_FILES = [
     'fixtures/slips/slip_e.json',
     'fixtures_epf.py',
     'test_a17_upload_no_overwrite.py',
+    'test_a34_golden_documents.py',
+    'test_a34_golden_verdicts.py',
+    'test_a38_money_goldens.py',
     'test_academic_slip_fixes.py',
     'test_access_audit.py',
     'test_admin_detail_payload.py',
@@ -64,7 +83,13 @@ GUARDED_FILES = [
 ]
 
 #: Explicit exceptions: {file: allowed count of non-fake runs}. None for chunk 1.
-EXCEPTIONS = {}
+#: Chunk 2: these ICs go through the claim endpoint's age check (15-23 by calendar year), so a
+#: 2003 fake stops passing on 1 January 2027 and a 2000 fake fails now. They stay until that
+#: check can be given a fixed "today" in tests (TD-843 chunk 2 note).
+EXCEPTIONS = {
+    '../../courses/tests/test_nric_claim.py': 19,
+    '../../courses/tests/test_profile_fields.py': 6,
+}
 
 _RUN = re.compile(r'(?<!\d)(\d{2})(\d{2})(\d{2})\D{0,3}(\d{2})\D{0,3}(\d{4})(?!\d)')
 
