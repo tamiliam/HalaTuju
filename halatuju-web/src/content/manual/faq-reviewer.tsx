@@ -242,7 +242,7 @@ export const REVIEWER_FAQ: QA[] = [
         (amber) means nothing failed but something needs your eye. <strong>Verified</strong> means every check is
         green, and <strong>Unread</strong> means nothing could be checked yet. A chip shows a tick (green),
         an exclamation mark (amber) or a cross (red); a grey chip has no symbol and means not checked yet, or
-        nothing to compare. A plain value is the value shown with no colour. The server decides every chip and the pill. When the server sends no chips, the officer screen shows a grey Unread pill and no chips, and the student screen shows no status. The drawer shows when the document was read (the year only when it is not
+        nothing to compare. A plain value is the value shown with no colour. Document chips and the pill come from the server. The student screen still works out three things itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. When the server sends no chips, the officer screen shows a grey Unread pill and no chips, and the student screen shows no status apart from those three. The drawer shows when the document was read (the year only when it is not
         this year), and the <strong>Checks</strong> panel beside an opened document lists every check with the
         full read and upload times. The reading is a starting point: a person decides.</>,
     },
