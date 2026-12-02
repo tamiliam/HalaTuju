@@ -151,5 +151,6 @@ class ModelVersionTest(SimpleTestCase):
         # A2.7a shipped 1.27.0; student help H1 bumped it to 1.28.0, help H2 to 1.29.0 (2026-11-15);
         # #823 takes 1.30.0 (offer-scan-ocr), S-visible 1.31.0 (2026-11-18), OCR-11 1.32.0 (2026-11-21),
         # TD-701 1.36.0, OCR-16 1.37.0 (2026-11-28, the QR + crest read behind GENUINENESS_MODEL),
-        # #1057 1.38.0 (2026-11-30, IIUM's short English offer).
-        self.assertEqual(MODEL_VERSION, '1.38.0')
+        # #1057 1.38.0 (2026-11-30, IIUM's short English offer),
+        # semester method 1.39.0 (2026-12-01, the semester_* keys are bookkeeping).
+        self.assertEqual(MODEL_VERSION, '1.39.0')
