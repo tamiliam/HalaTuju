@@ -161,7 +161,7 @@ def _utility_name_unrelated(application, bill_name):
 
     Owner 2026-07-08: the DECLARED father/mother names (from 'My family') are now checked FIRST,
     so a bill in the father's name no longer triggers a 'whose bill?' query just because no parent
-    IC happens to be on file (the SIVAKUMAR A/L KALIAPPAN over-ask)."""
+    IC happens to be on file (the GANESAN A/L MUNIANDY over-ask)."""
     bill = (bill_name or '').strip()
     if not bill:
         return False

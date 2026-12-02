@@ -3,7 +3,7 @@ Academic verification (Sprint 2 of the verification-verdict roadmap).
 
 Two checks the officer otherwise does by eye, against the results slip:
   - **Completeness** — is every subject ON the slip entered in the system?
-    (Melinda entered 8 of her 10 — missing Moral + Tamil Literature.)
+    (One student entered 8 of her 10 — missing Moral + Tamil Literature.)
   - **Accuracy** — for the subjects entered, do the TYPED grades match the
     grades printed on the slip? Typed and OCR'd are two independent readings;
     agreement is strong verification, disagreement pinpoints the one cell.
@@ -378,7 +378,7 @@ def _slip_name(rows):
 # The SPM exam YEAR must be read from the exam TITLE / foot label — never a stray 20xx elsewhere on
 # the page. A downloaded slip prints the DOWNLOAD timestamp at the very top ("12/04/2026, 07:25 …"),
 # so a naive "first 20xx in the text" grabs the print year (2026), not the exam year (2025) — #8
-# YESWINDRAN read "TAHUN 2026" off a 2025 slip → a false amber "off-cohort" chip. Anchor to the
+# One case read "TAHUN 2026" off a 2025 slip → a false amber "off-cohort" chip. Anchor to the
 # label; return '' rather than a wrong year (better no chip than a lie).
 _EXAM_YEAR_ANCHORS = (
     r'PELAJARAN\s+MALAYSIA\s+TAHUN\s+(20\d{2})',   # "SIJIL PELAJARAN MALAYSIA TAHUN 2025" (slip+cert)
@@ -482,7 +482,7 @@ def parse_spm_slip(words):
     # The slip's measured tilt (0.0 when upright; ~±90 for a sideways photo). Surfaced so the
     # help coach can give POINTED advice — "your slip was at an angle, retake it flat" — but
     # ONLY when the skew actually coincides with a doubtful read (a cleanly-read rotated slip
-    # like Pavalaharasi's must not be nagged). The verdict layer decides; this just reports it.
+    # like Yazhini's must not be nagged). The verdict layer decides; this just reports it.
     usable = [w for w in (words or []) if (w.get('text') or '').strip()]
     skew = round(_dominant_angle(usable), 1)
     # _debug_rows: the raw grouped OCR lines (top-to-bottom) — a temporary diagnostic so

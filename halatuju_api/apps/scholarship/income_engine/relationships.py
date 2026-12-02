@@ -16,7 +16,7 @@ from ..vision import _split_glued_markers, relationship_name_match as name_match
 
 # ── Father's name from the student's IC patronymic ───────────────────────────
 # A Malaysian full name carries the FATHER's given name after the relationship
-# connector: "DIVASHINI A/P MURUGAN" → father "MURUGAN"; "AHMAD BIN ALI" → "ALI".
+# connector: "THENMOZHI A/P KUMARAN" → father "KUMARAN"; "AHMAD BIN ALI" → "ALI".
 # TD-408: the ONE connector list (`name_order.CONNECTOR_RE`) — so a bare ANAK / AK (Iban, Bidayuh,
 # Kadazan: "MARY ANAK JOHNNY" → "JOHNNY") and BT / BTE for BINTI derive the father too.
 _PATRONYMIC_RE = CONNECTOR_RE
@@ -183,7 +183,7 @@ def mother_relationship(bc_child_name: str, bc_mother_name: str,
 def father_via_bc(bc_child_name: str, bc_father_name: str,
                   student_name: str, earner_ic_name: str, nums=None) -> str:
     """Mononym fallback for the FATHER link: when the student's name carries no patronymic,
-    father_relationship can't read the father off it (#55, DIVIYA) — so the Birth Certificate
+    father_relationship can't read the father off it (#55, HARINI) — so the Birth Certificate
     ties the earner (father) to the student instead: its child must be the student AND its
     FATHER must be the earner's IC. The child row is the shared row score (#78); the father row
     stays the name alone. Either side disjoint → mismatch; both agree → match; else pending."""

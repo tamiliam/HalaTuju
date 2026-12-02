@@ -9,7 +9,7 @@ from ..name_order import patronymic_reversed
 # Stripped before name comparison — common MyKad name suffixes / parentage markers.
 _NAME_NOISE = re.compile(
     # MyKad parentage tokens + Malay/English honorifics that prefix a name on official
-    # letters (e.g. an offer addressed to "SDRI VAISHNAVI …") — stripped so the name
+    # letters (e.g. an offer addressed to "SDRI HARINI …") — stripped so the name
     # matches the profile name regardless of the title.
     # The slash markers tolerate stray whitespace around the slash ("A/ P", "A / P",
     # "A /P") — a student who types their name that way otherwise leaves orphan single
@@ -282,15 +282,15 @@ def name_match(extracted: str, profile_name: str) -> str:
 # typed (identity). But the income/relationship checks compare the SAME real person's name
 # across TWO documents (the father's name in the student's IC patronymic vs the father's own
 # IC; an STR recipient vs the earner's IC), where Malaysian-Tamil/Indian romanisation legit-
-# imately varies — De**v**arajan vs De**w**arajan (v/w), a doubled letter, a trailing silent
+# imately varies — De**v**akumar vs De**w**akumar (v/w), a doubled letter, a trailing silent
 # 'h', or a single-character OCR slip. A false 'mismatch' there wrongly red-flags a real
-# family link (the "Dewarajan A/L Sinnathamby" call), so those comparisons use the tolerant
+# family link (the "Dewakumar A/L Muthusamy" call), so those comparisons use the tolerant
 # matcher below. It is STRICTLY more lenient than name_match (it can only turn a mismatch into
 # a match, never the reverse), so identity — which keeps using name_match — is never weakened.
 
 def _fold_name_token(tok: str) -> str:
     """Conservative romanisation folding so two spellings of ONE Tamil/Indian name agree:
-    w→v, collapse a doubled letter (Odayappan≈Odayapan), drop a trailing silent 'h'."""
+    w→v, collapse a doubled letter (Karuppaiyah≈Karupaiyah), drop a trailing silent 'h'."""
     t = tok.replace('w', 'v')
     folded = []
     for ch in t:

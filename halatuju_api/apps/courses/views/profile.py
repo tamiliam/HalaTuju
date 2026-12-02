@@ -346,7 +346,7 @@ class ProfileSyncView(APIView):
         )
 
         # Seed-only name. This browser sync pre-fills the name from the Google sign-in
-        # display name (which can be a handle like "Sharmila 1204"). It may SEED a blank
+        # display name (which can be a handle like "Devika 1204"). It may SEED a blank
         # profile, but must never OVERWRITE a name already on file — the real legal name
         # is set deliberately at apply submit (the declaration signature), and a later
         # re-sign-in through the auth gate must not clobber it back to the Google handle.
