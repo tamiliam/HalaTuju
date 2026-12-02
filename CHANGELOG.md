@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - **What went wrong:** `validateIc` accepts ages 15 to 23 by calendar year. A test IC with a born-2003 date part is accepted in 2026 but refused from 1 Jan 2027 (age 24), so those tests would have failed and blocked every release.
 - **Fix (tests only):** one per-file date pin (jest 30 `useFakeTimers` with `now` 2026-06-15 and every timer, microtask and `performance` in `doNotFake`, so only `Date` is faked; real timers restored in `afterAll`). No change to `validateIc`, any product code, any IC value or any expected value; no global clock.
-- **Files:** `halatuju-web/src/components/AuthGateModal.claim.test.tsx` (8 cases). Sweep found no other web test that sends a born-2003 IC through `validateIc` and expects it accepted; no born-2004 or later cases exist.
+- **Files:** `halatuju-web/src/components/AuthGateModal.claim.test.tsx` (8 cases). One more file fails from 1 Jan 2027: `halatuju-web/src/lib/__tests__/ic-utils.test.ts` (3 cases). The TD-843 chunk 1 branch pins that file, so this branch must land together with it and not alone. The sweep found no other web test that fails in 2027; tests with born-2005, born-2006 and born-2008 ICs first fail in 2029 or later.
 
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
