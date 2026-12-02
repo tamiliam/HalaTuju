@@ -52,12 +52,12 @@ class FullNameMatchRuleTest(TestCase):
         self.assertEqual(name_contradicts_tag(app, brother_ic), '')
 
     def test_the_80_112_correction_still_happens_on_a_full_name(self):
-        app = self._app(father='RAVI A/L PERIAKARUPPAN', mother='SELVI A/P VELLAYAN')
+        app = self._app(father='RAVI A/L PERIAKARUPPAN', mother='LALITHA A/P KUPPUSAMY')
         fathers_doc_on_mother = _doc(app, 'mother', 'RAVI A/L PERIAKARUPPAN')
         self.assertEqual(name_contradicts_tag(app, fathers_doc_on_mother), 'father')
 
     def test_a_fathers_ic_on_the_brothers_card_is_still_corrected(self):
-        app = self._app(father='RAJU A/L MUNUSAMY', mother='SELVI A/P VELLAYAN')
+        app = self._app(father='RAJU A/L MUNUSAMY', mother='LALITHA A/P KUPPUSAMY')
         fathers_ic = _doc(app, 'brother', 'RAJU A/L MUNUSAMY')
         self.assertEqual(name_contradicts_tag(app, fathers_ic), 'father')
 
@@ -69,7 +69,7 @@ class FullNameMatchRuleTest(TestCase):
     def test_a_partial_still_counts_toward_ambiguity(self):
         # Full match on the father AND a partial on a named brother "Ravi": two members, so the
         # tag stands, exactly as before. The new rule only ever REFUSES corrections.
-        app = self._app(father='RAVI A/L PERIAKARUPPAN', mother='SELVI A/P VELLAYAN',
+        app = self._app(father='RAVI A/L PERIAKARUPPAN', mother='LALITHA A/P KUPPUSAMY',
                         others=[{'name': 'Ravi', 'relationship': 'brother'}])
         doc = _doc(app, 'mother', 'RAVI A/L PERIAKARUPPAN')
         self.assertEqual(name_contradicts_tag(app, doc), '')
@@ -171,7 +171,7 @@ class FullNameMatchThroughTheUploadViewTest(TestCase):
         self.app.income_route = 'salary'
         self.app.save(update_fields=['income_route'])
 
-    def _roster(self, father, mother='SELVI A/P VELLAYAN'):
+    def _roster(self, father, mother='LALITHA A/P KUPPUSAMY'):
         self.app.father_name, self.app.mother_name = father, mother
         self.app.save(update_fields=['father_name', 'mother_name'])
 

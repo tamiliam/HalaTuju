@@ -561,8 +561,8 @@ describe('formatAddress', () => {
   })
   it('title-cases ALL-CAPS input while preserving numbers and short codes', () => {
     // all-caps, no spaces after commas → clean, title-cased
-    expect(formatAddress(['TB 456,JALAN KEJORA 4,TAMAN KEJORA', '78000 ALOR GAJAH', 'MELAKA']))
-      .toBe('TB 456, Jalan Kejora 4, Taman Kejora, 78000 Alor Gajah, Melaka')
+    expect(formatAddress(['TB 456,JALAN CONTOH 4,TAMAN CONTOH', '78000 ALOR GAJAH', 'MELAKA']))
+      .toBe('TB 456, Jalan Contoh 4, Taman Contoh, 78000 Alor Gajah, Melaka')
     // short all-caps road codes (TBK) and number tokens (2/5) are kept verbatim
     expect(formatAddress(['No.363, Jalan TBK 2/5, Taman Bukit Kepayang', '70200 Seremban', 'Negeri Sembilan']))
       .toBe('No.363, Jalan TBK 2/5, Taman Bukit Kepayang, 70200 Seremban, Negeri Sembilan')

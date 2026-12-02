@@ -1681,17 +1681,17 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
     }
   }
 
-  // The #56 case: Vanitha interviewed and recorded the decline, Suresh QC-accepted it. Before
+  // The #56 case: Sevanthi interviewed and recorded the decline, Suresh QC-accepted it. Before
   // this, the card read a lone "Declined by Suresh" — the reviewer had vanished from the record.
   it('shows reviewer-declined then QC-accepted-the-decline (the #56 case)', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'vanitha@example.com',
-      verdict_decided_by_name: 'Vanitha',
+      verdict_decided_by: 'sevanthi@example.com',
+      verdict_decided_by_name: 'Sevanthi',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
     expect(steps).toEqual([
-      { kind: 'reviewerDeclined', name: 'Vanitha', date: '2026-07-22T00:00:00Z' },
+      { kind: 'reviewerDeclined', name: 'Sevanthi', date: '2026-07-22T00:00:00Z' },
       { kind: 'qcAcceptedDecline', name: 'Suresh Thirugnanam', date: '2026-07-23T00:00:00Z' },
     ])
   })
@@ -1737,12 +1737,12 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('threads a reopened DECLINE: declined → reopened → QC accepted the decline', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'vanitha@example.com',
-      verdict_decided_by_name: 'Vanitha',
+      verdict_decided_by: 'sevanthi@example.com',
+      verdict_decided_by_name: 'Sevanthi',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
         reopened_by: 'suresh@example.com', reopened_by_name: 'Suresh Thirugnanam',
-        reviewer_name: 'Vanitha', reason: 'Confirm with the student first.',
+        reviewer_name: 'Sevanthi', reason: 'Confirm with the student first.',
         created_at: '2026-07-22T06:00:00Z',
       },
     }))

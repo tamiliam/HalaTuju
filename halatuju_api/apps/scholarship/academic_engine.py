@@ -3,7 +3,7 @@ Academic verification (Sprint 2 of the verification-verdict roadmap).
 
 Two checks the officer otherwise does by eye, against the results slip:
   - **Completeness** — is every subject ON the slip entered in the system?
-    (Theresa entered 8 of her 10 — missing Moral + Tamil Literature.)
+    (Melinda entered 8 of her 10 — missing Moral + Tamil Literature.)
   - **Accuracy** — for the subjects entered, do the TYPED grades match the
     grades printed on the slip? Typed and OCR'd are two independent readings;
     agreement is strong verification, disagreement pinpoints the one cell.

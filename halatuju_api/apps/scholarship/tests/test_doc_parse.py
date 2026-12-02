@@ -812,7 +812,7 @@ TESTMOTHER A/P TESTGRANDM
 No. Kad Pengenalan 030303 - 14 - 0258
 """
 
-# LM05 with a MONONYM child (the #55 / JAYASHREE shape).
+# LM05 with a MONONYM child (the #55 / HARINI shape).
 _BC_MONONYM = """JPN. LM05
 SIJIL KELAHIRAN
 Nama

@@ -157,8 +157,8 @@ class TestApplicationIntakeFields:
         assert 'school' in s.errors
 
     def test_create_serializer_accepts_normal_length_name(self):
-        """A realistic long full name (e.g. POVIENTHIRAN A/L R MARIMUTU) is fine."""
+        """A realistic long full name (e.g. THEVENDRAN A/L R MANICKAM) is fine."""
         s = ApplicationCreateSerializer(data={
-            'consent_to_contact': True, 'name': 'POVIENTHIRAN A/L R MARIMUTU', 'school': 'SMK Bandar Puteri Klang',
+            'consent_to_contact': True, 'name': 'THEVENDRAN A/L R MANICKAM', 'school': 'SMK Bandar Puteri Klang',
         })
         assert s.is_valid(), s.errors

@@ -63,7 +63,7 @@ KOD NAMA MATA PELAJARAN GRED
 
 # A typed/fabricated "slip" — plain text, none of the official furniture.
 TYPED_FAKE = """Sijil Pelajaran Malaysia Tahun 2025
-Elanjelian A/L Venugopal
+Kavindran A/L Selvapathi
 710829-02-5709
 Bahasa Melayu A
 Biologi B
@@ -137,7 +137,7 @@ Disahkan bahawa maklumat di atas adalah seperti yang dicatat dalam Daftar Kelahi
 PENDAFTAR BESAR KELAHIRAN DAN KEMATIAN MALAYSIA
 """
 # A typed fake BC — names + NRICs + Ibu/Bapa labels only, no official furniture (the a16 pattern).
-TYPED_FAKE_BC = "Elanjelian A/L Venugopal\nGUNAMANI A/P P. Ganeson\n480805-02-0505\nIbu\nVenugopal A/L Sankaranaidu\n440216-02-0909\nBapa\n"
+TYPED_FAKE_BC = "Kavindran A/L Selvapathi\nGUNAMANI A/P P. Ganeson\n480805-02-0505\nIbu\nVenugopal A/L Sankaranaidu\n440216-02-0909\nBapa\n"
 # Only the lower third in frame (cropped/zoomed — the a27 pattern): IBU section + certification.
 CROPPED_BC = "IBU\nNama : THAMARAI A/P VEERASINGAM\nNo. Kad Pengenalan : 860419-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
 

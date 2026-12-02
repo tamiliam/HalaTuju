@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-885 - names that may be real are replaced in the other tracked files (tests, comments and docs, NOT YET RUN, 2026-12-03)
+
+- **What:** the people TD-883 and TD-884 replaced in two test files were also named in other tracked files. Each hit now uses the same invented name as before for that person; an issuer fixture in a web test is now wholly invented.
+- **Where:** api tests (`test_sponsor_terms`, `test_doc_signatures`, `test_family_profile_link`, `test_genuineness`, `test_help_engine`, `test_pathway_engine`, `test_signature_genuineness_wiring`, `test_academic_engine`, `test_invoice_parsers`, `test_reviewers_surface`, `test_req67_ic_layout`, `test_resolution`, `test_td079_resolution_reads_and_deletes`, `test_documents`, `test_superseded_documents`, `test_tag_override_full_name`, `test_doc_parse`, `test_intake_fields`, `test_school_leaving_fields`); web tests (`IssuerDetailsTab`, `SponsorTermsWizard`, `sponsorTable`, admin requests and payments pages, `officerCockpit`, `StaffAdmin`, `scholarship`); comments or docstrings in `sponsor_terms.py`, `academic_engine.py`, `vision/mykad.py`; the sponsor portal prototype; a few doc lines.
+- **Kept:** no IC number, verdict, money value, date or assert logic changed. LICENSE, migrations, git history, live data files and lines only about the copyright holder are untouched; see TD-885 in docs/technical-debt.md.
+- **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
+
 ### fix: TD-884 - more test names and addresses that may be real are replaced by invented ones (tests only, NOT YET RUN, 2026-12-02)
 
 - **What:** more person names and street addresses that may belong to real people (live-case mothers, a live-case student, a family from cases #45 and #63, a name on a slip, and two street addresses) sat in two test files. Each is now an invented name or address, one new name per old name across both files.
@@ -22354,7 +22361,7 @@ backend change (both facts were already on the admin payload and simply weren't 
   The card rendered a lone "✗ Declined by {rejected_by}", crediting the whole decision to the QC and
   erasing the reviewer who interviewed the student — while an ACCEPTED case (#123) named both. New
   pure `officerCockpit.rejectionTrail(app)` returns the ordered steps and the card renders them:
-  **"✗ Interviewed and declined by Vanitha Mohan · 23/07/2026" → "✗ Rejection accepted by Suresh
+  **"✗ Interviewed and declined by (name removed) · 23/07/2026" → "✗ Rejection accepted by Suresh
   Thirugnanam · 23/07/2026"**, mirroring the accept card. It also covers the paths the old
   single-branch code got wrong: a reopened DECLINE previously read "Interviewed and **recommended**
   by …", and a post-award contractual decline dropped the recommend + QC-accept history entirely.

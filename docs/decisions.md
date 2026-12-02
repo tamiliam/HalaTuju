@@ -9670,8 +9670,8 @@ never refused.**
 
 **Why not refuse a mismatch.** The bursary flow does have `parent_ic_name_mismatch`, but that check
 exists because there is an IC DOCUMENT to compare against. A sponsor has no IC on file (that is
-TD-192), so the only comparison available is against a name they typed at registration — and "Ve.
-Elanjelian" versus "Elanjelian Venugopal" is the same person. An acceptance screen that tells
+TD-192), so the only comparison available is against a name they typed at registration — and "Se.
+Kavindran" versus "Kavindran Selvapathi" is the same person. An acceptance screen that tells
 someone their own name is wrong is a worse failure than a stored difference an admin can see.
 
 **Alternatives considered:** a tick-box — rejected by the owner, and rightly: typing a name is a

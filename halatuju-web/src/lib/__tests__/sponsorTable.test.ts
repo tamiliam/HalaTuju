@@ -22,7 +22,7 @@ const PROD = [
       created_at: '2026-07-21T00:00:00Z' }),
   s({ id: 2, name: 'Kalaiyarasi a/p Gurusamy', given: '0.00', students: 0, status: 'rejected',
       created_at: '2026-06-15T00:00:00Z' }),
-  s({ id: 1, name: 'Ve. Elanjelian', given: '2000.00', students: 0, status: 'approved',
+  s({ id: 1, name: 'Se. Kavindran', given: '2000.00', students: 0, status: 'approved',
       created_at: '2026-05-31T00:00:00Z', last_seen_at: '2026-07-28T00:00:00Z' }),
 ]
 
@@ -80,11 +80,11 @@ describe('status', () => {
 
 describe('last seen', () => {
   it('keeps the eight with no sign-in recorded at the bottom, both directions', () => {
-    // Only Ve. Elanjelian has a stamp; the column started recording on 2026-07-27, so the rest
+    // Only Se. Kavindran has a stamp; the column started recording on 2026-07-27, so the rest
     // are UNKNOWN rather than dormant-since-forever.
-    expect(names(sortSponsors(PROD, 'lastSeen', 'desc'))[0]).toBe('Ve. Elanjelian')
-    expect(names(sortSponsors(PROD, 'lastSeen', 'asc'))[0]).toBe('Ve. Elanjelian')
-    expect(names(sortSponsors(PROD, 'lastSeen', 'asc')).slice(-1)[0]).not.toBe('Ve. Elanjelian')
+    expect(names(sortSponsors(PROD, 'lastSeen', 'desc'))[0]).toBe('Se. Kavindran')
+    expect(names(sortSponsors(PROD, 'lastSeen', 'asc'))[0]).toBe('Se. Kavindran')
+    expect(names(sortSponsors(PROD, 'lastSeen', 'asc')).slice(-1)[0]).not.toBe('Se. Kavindran')
   })
 })
 

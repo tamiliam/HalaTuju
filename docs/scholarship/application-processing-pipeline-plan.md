@@ -86,7 +86,7 @@ failing item, never what *passed*, and (b) overlapped with Gopal). Layout:
 Identity card (IC)            [Replace]
 NRICF.pdf · 117 KB            [Remove]
 • IC No:   710829-02-5709                          [Match | Partial | Mismatch]
-• Name:    ELANJELIAN A/L VENUGOPAL                 [Match | Partial | Mismatch]
+• Name:    KAVINDRAN A/L SELVAPATHI                 [Match | Partial | Mismatch]
 • Address: C65B JALAN SEJATI, …, 08000 …, KEDAH     [data point — NOT a blocker]
   ↳ CIKGU GOPAL — detailed advice (only when there is a real problem)
 ```

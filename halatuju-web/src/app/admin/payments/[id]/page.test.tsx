@@ -48,7 +48,7 @@ const run = (over: Partial<api.PaymentRunDetail> = {}): api.PaymentRunDetail => 
       nric: '080923-06-0355', vircle_id: '8000400175166' },
     { ...ITEM, id: 3, application_id: 93, name: 'YESWINDRAN A/L MURALY',
       included: false, amount: '0', exclude_reason: 'deferred to next month' },
-    { ...ITEM, id: 4, application_id: 94, name: 'THERESA ARUL MARY', credit_applied: '150' },
+    { ...ITEM, id: 4, application_id: 94, name: 'MELINDA JOTI ROSE', credit_applied: '150' },
   ],
   skipped: [], signatures: [],
   // #39 S2: who may edit and cancel is the SERVER's answer now (Prepare, or the org admin).
@@ -73,7 +73,7 @@ async function mount() {
 describe('the phone card carries every row, and every state a row can be in', () => {
   it('draws one card per student, in the table’s order', async () => {
     await mount()
-    for (const n of ['THEEPICAA', 'HARISH', 'YESWINDRAN', 'THERESA']) {
+    for (const n of ['THEEPICAA', 'HARISH', 'YESWINDRAN', 'MELINDA']) {
       expect(within(cards()).getByText(new RegExp(n))).toBeTruthy()
     }
   })
@@ -94,7 +94,7 @@ describe('the phone card carries every row, and every state a row can be in', ()
 
   it('keeps the credit note', async () => {
     await mount()
-    expect(within(cardFor('THERESA')).getByText(/creditApplied/)).toBeTruthy()
+    expect(within(cardFor('MELINDA')).getByText(/creditApplied/)).toBeTruthy()
   })
 })
 

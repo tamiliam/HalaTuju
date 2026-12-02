@@ -490,7 +490,7 @@ class TestDocumentApi(TestCase):
         self.app_a.income_route = 'str'
         self.app_a.income_earner = 'mother'
         self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
-        self.app_a.mother_name = 'SELVI A/P VELLAYAN'
+        self.app_a.mother_name = 'LALITHA A/P KUPPUSAMY'
         self.app_a.profile_completed_at = timezone.now()          # post-consent → no force-tag
         self.app_a.save(update_fields=['income_route', 'income_earner', 'father_name',
                                        'mother_name', 'profile_completed_at'])
@@ -523,13 +523,13 @@ class TestDocumentApi(TestCase):
         """Guard is a no-op when the name agrees with the tag — the correct tag is never disturbed."""
         from django.utils import timezone
         self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
-        self.app_a.mother_name = 'SELVI A/P VELLAYAN'
+        self.app_a.mother_name = 'LALITHA A/P KUPPUSAMY'
         self.app_a.profile_completed_at = timezone.now()
         self.app_a.save(update_fields=['father_name', 'mother_name', 'profile_completed_at'])
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'SELVI A/P VELLAYAN'                  # matches the 'mother' tag
+            doc.vision_name = 'LALITHA A/P KUPPUSAMY'                  # matches the 'mother' tag
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
