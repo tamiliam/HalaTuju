@@ -49,7 +49,9 @@ describe('the offer letter Checks panel', () => {
   })
 
   it('the drawer row carries no name, IC No, school or address', () => {
-    const d = mk({})
+    const served = [{ key: 'name', status: 'verified', state: 'green', student_action: 'none', reason: '', kind: 'fact' },
+      { key: 'ic_no', status: 'verified', state: 'green', student_action: 'none', reason: '', kind: 'fact' }] as DocChipData[]
+    const d = { ...mk({}), chips: served } as AdminApplicantDocument
     const { container } = render(createElement(ChipLine, { chips: drawerChips(d), t: (k: string) => k }))
     const text = container.textContent ?? ''
     for (const v of ['NAMA', '000000', 'Contoh', 'Kemasukan', 'Jalan']) expect(text).not.toContain(v)
@@ -76,7 +78,8 @@ describe('the offer letter Checks panel', () => {
 
   it('a red Type drops the course reads but keeps the name and IC No', () => {
     const d = mk({}, { status: 'not_offer_letter', reason: '' })
-    const keys = offerChecksFor(d, drawerChips(d))!.groups.flat().map((r) => r.labelKey)
+    const redType = [{ key: 'type', status: 'not', state: 'red', student_action: 'none', reason: '', kind: 'fact' }] as DocChipData[]
+    const keys = offerChecksFor(d, redType)!.groups.flat().map((r) => r.labelKey)
     expect(keys).not.toContain('checks.offer.programme')
     expect(keys).toContain('checks.academic.onDoc')
   })

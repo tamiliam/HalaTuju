@@ -40,6 +40,7 @@ year chip stays here.
 Chip S7 moved the offer letter to ``doc_chips_offer`` (one rule for both audiences); ``intakeYear`` stays here.
 """
 import datetime
+import re
 
 STATES = {'verified': 'green', 'partial': 'amber', 'not': 'red', 'unknown': 'grey'}
 STUDENT_ACTIONS = ('none', 'reupload', 'fix_entry', 'add_doc', 'we_check')
@@ -233,18 +234,36 @@ def _slip_today():
     return datetime.date.today()
 
 
-def _slip_date_status(period):
+#: TD-806: a pay period more than this many months after the month the document was uploaded reads
+#: amber, reason 'future' (a mistyped year can make an old slip look current). Display only.
+SLIP_FUTURE_MONTHS = 1
+
+
+def _upload_month(uploaded):
+    """(year, month) of the served ``uploaded_at`` (ISO text, or a date), or None when missing or junk."""
+    if isinstance(uploaded, datetime.date):
+        return uploaded.year, uploaded.month
+    m = re.match(r'(\d{4})-(\d{2})', uploaded) if isinstance(uploaded, str) else None
+    return (int(m[1]), int(m[2])) if m and 1 <= int(m[2]) <= 12 else None
+
+
+def _slip_date_status(period, uploaded=None):
     """Sprint 3 (owner 2026-11-28, "follow the engine; the chip invents no limit"): the salary slip's
     Date chip from its served pay period. Green within the engine's own limit
     (``income_engine.freshness._INCOME_DOC_CURRENT_MONTHS``, read here, never copied), amber older
     (NEVER red: the engine has no second line), amber when no date is shown or it cannot be read. The
-    age is worked out the way ``freshness._salary_period_age_months`` does (same parser, same sum), so
-    a future-dated slip is current, as it is to ``stale_income_proof``. Display only: no engine reads it."""
+    age is worked out the way ``freshness._salary_period_age_months`` does (same parser, same sum).
+    TD-806: a period more than ``SLIP_FUTURE_MONTHS`` after the upload month (``uploaded``, the served
+    ``uploaded_at``) is amber, reason 'future'; with no upload stamp it is judged by age alone, as
+    before. The engine (``stale_income_proof``) still counts it current. Display only: no engine reads it."""
     from .income_engine.freshness import _INCOME_DOC_CURRENT_MONTHS
     from .income_engine.utilities import _parse_billing_month
     ym = _parse_billing_month(period) if isinstance(period, str) else None
     if not ym:
         return 'partial', 'unknown'
+    up = _upload_month(uploaded)
+    if up and (ym[0] - up[0]) * 12 + (ym[1] - up[1]) > SLIP_FUTURE_MONTHS:
+        return 'partial', 'future'
     today = _slip_today()
     age = (today.year - ym[0]) * 12 + (today.month - ym[1])
     return ('verified', 'current') if age <= _INCOME_DOC_CURRENT_MONTHS else ('partial', 'older')
@@ -296,7 +315,8 @@ def _income_proof(doc, gf, cap):
     if ic is not None:
         chips.append(_fc('ic_no', cap, gf, *ic))
     if dt == 'salary_slip':
-        chips.append(_chip('date', *_slip_date_status(_income_point(c, 'period'))))   # never red
+        chips.append(_chip('date', *_slip_date_status(_income_point(c, 'period'),
+                                                      _get(doc, 'uploaded_at'))))   # never red
     if cap:
         return chips
     key, points = INCOME_VALUE[dt]

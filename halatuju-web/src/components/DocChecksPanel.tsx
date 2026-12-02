@@ -93,7 +93,7 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
   // A support document is compared with no IC (the engine has none for it), so no IC rows.
   const support = income.docType === 'income_support_doc'
   return (
-    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks data-doc-type={income.docType}>
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-doc-checks data-doc-type={income.docType}>
       <dl className="space-y-1.5">
         <Row label={t(`${P}checks.income.docName`)}>{income.docName || none}</Row>
         {!support && <Row label={t(`${P}checks.income.icName`)}>{income.icName || none}</Row>}
@@ -149,7 +149,7 @@ function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | unde
   if (failed) return <p role="alert" className="mt-4 text-sm text-critical-600">{t('admin.sourceConsole.loadFailed')}</p>
   if (done) return null
   return (
-    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks-loading aria-busy="true">
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-doc-checks-loading aria-busy="true">
       {[2, 2, 2, 2].map((n, i) => (
         <div key={i} className="space-y-1.5">
           {Array.from({ length: n }, (_, j) => (

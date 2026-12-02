@@ -41,7 +41,7 @@ describe('officer drawer', () => {
     const want = ['type.higher_kind', 'type.final_owed', 'type.suspect', 'type.not_results_slip', 'type.not_higher_results',
       'type.not_school_leaving_cert', 'name.mismatch', 'name.partial', 'name.unreadable', 'name.not_higher_results',
       'subjects.pending', 'subjects.uncertain', 'subjects.unreadable', 'results.mismatch', 'results.not_results_slip',
-      'kind.different', 'kind.spm', 'kind.kind_unknown', 'cgpa.unknown_label', 'cgpa.unreadable', 'cgpa.mismatch',
+      'kind.different', 'kind.spm', 'kind.kind_unknown', 'kind.kind_undeclared', 'cgpa.unknown_label', 'cgpa.unreadable', 'cgpa.mismatch',
       'ic_no.partial', 'ic_no.mismatch', 'school.partial', 'behaviour.bad', 'behaviour.concern', 'behaviour.unclassified',
       'behaviour.not_school_leaving_cert', 'type.not_semester_result']
     for (const dt of ACADEMIC_TYPES) for (const k of want) expect([dt, k, !!reasonWordsFor(dt)[k]]).toEqual([dt, k, true])

@@ -242,7 +242,7 @@ export const REVIEWER_FAQ: QA[] = [
         (amber) means nothing failed but something needs your eye. <strong>Verified</strong> means every check is
         green, and <strong>Unread</strong> means nothing could be checked yet. A chip shows a tick (green),
         an exclamation mark (amber) or a cross (red); a grey chip has no symbol and means not checked yet, or
-        nothing to compare. A plain value is the value shown with no colour. The drawer shows when the document was read (the year only when it is not
+        nothing to compare. A plain value is the value shown with no colour. The server decides every chip and the pill. When the server sends no chips, the officer screen shows a grey Unread pill and no chips, and the student screen shows no status. The drawer shows when the document was read (the year only when it is not
         this year), and the <strong>Checks</strong> panel beside an opened document lists every check with the
         full read and upload times. The reading is a starting point: a person decides.</>,
     },
@@ -385,7 +385,7 @@ export const REVIEWER_FAQ: QA[] = [
         <strong> QC</strong>. The student becomes visible to sponsors only once QC accepts it.</>,
     },
     {
-      q: <>I approved, but it says &ldquo;NOT sent to QC — still missing&rdquo;. What is checked?</>,
+      q: <>I recommended, but it says &ldquo;NOT sent to QC — still missing&rdquo;. What is checked?</>,
       a: <>Your verdict is saved; the case just cannot go to QC yet. Once the student has submitted and the case
         is at interview, only what the student can still fix in the Action Centre is checked: the
         <strong> documents</strong>, the <strong>consent form</strong> and the <strong>guardian&rsquo;s
@@ -395,16 +395,16 @@ export const REVIEWER_FAQ: QA[] = [
         interview) everything is still checked in full.</>,
     },
     {
-      q: <>What&rsquo;s the difference between rating Pass/Fail and approving?</>,
+      q: <>What&rsquo;s the difference between rating Pass/Fail and recommending?</>,
       a: <>The <strong>Pass/Fail</strong> on each fact records whether <em>that fact is right for the student</em>.
-        <strong> Approve / Decline</strong> is your actual recommendation. They&rsquo;re separate: you can Pass all
+        <strong> Recommend / Decline</strong> is your actual recommendation. They&rsquo;re separate: you can Pass all
         four facts and still <strong>Decline</strong> — for instance, income verified but above the gift&rsquo;s income cut-off.
         A Pass or Fail tap records the student&rsquo;s fact; it does not rate the AI. You are assessing
         the student: mark <strong>Pass</strong> if this fact is true for them, and <strong>Fail</strong> if it is
         not true or not proven. Every Fail asks <strong>Why?</strong>, with
-        <em> Other</em> already chosen; change it if a better reason fits. If you Approve
+        <em> Other</em> already chosen; change it if a better reason fits. If you Recommend
         while a fact is on Fail, you see a warning, but you can still go ahead. QC then takes a second look at
-        those facts (a Fail on a green fact, or a Fail you still approved) and may give their own
+        those facts (a Fail on a green fact, or a Fail you still recommended) and may give their own
         <strong> Pass</strong> or <strong>Fail</strong>; it is optional. Your decisions are counted as QC accepted or QC sent back; leads see
         those counts, to support reviewers, not to rank them. You do not see the AI prediction card yourself.</>,
     },
@@ -424,7 +424,7 @@ export const REVIEWER_FAQ: QA[] = [
         you pick another.</>,
     },
     {
-      q: <>Why is <strong>Approve</strong> greyed with &ldquo;Record the reporting date&rdquo;?</>,
+      q: <>Why is <strong>Recommend</strong> greyed with &ldquo;Record the reporting date&rdquo;?</>,
       a: <>A recommendation needs the date the student reports to her course. When the reporting-date box shows
         and no date is saved, enter it in that box (the <strong>Still to do</strong> line takes you there). Decline
         needs no date. If the offer letter&rsquo;s date can be read and is already saved, the box does not show and
@@ -552,7 +552,7 @@ export const REVIEWER_FAQ: QA[] = [
         proposes a few from this student&rsquo;s record; tap <strong>Generate more</strong> for others. A prompt,
         not a script: ask your own too, and jot <strong>one line</strong> per point before you submit. Every
         point needs an answer — <strong>Resolved</strong>, a short note (even &ldquo;See conclusion&rdquo;), or
-        <strong> Delete</strong> — or the submit is refused and Approve and Decline stay greyed out. Press either greyed button and the <strong>Still to do</strong> list names what is missing and links to it.</>,
+        <strong> Delete</strong> — or the submit is refused and Recommend and Decline stay greyed out. Press either greyed button and the <strong>Still to do</strong> list names what is missing and links to it.</>,
     },
     {
       q: <>Why is there always a &ldquo;Motivation &amp; grit&rdquo; point on the agenda?</>,

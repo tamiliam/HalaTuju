@@ -1,10 +1,10 @@
 /**
- * CHIP S6 RELATIONSHIP, the web FALLBACK: the birth certificate's and the guardianship letter's chips for
- * a payload with no served `chips` (an old cache). Display only; it mirrors
- * `halatuju_api/apps/scholarship/doc_chips_relationship.py` and the parity fixture keeps the two in step
- * (drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity.test.ts
- * and the student screen by student-chip-parity.test.tsx beside it).
- * Both screens draw these (`cockpitDocFacts` for the officer, `checklists.tsx` for the student).
+ * CHIP S6 RELATIONSHIP, the OFFICER-side rules: the birth certificate's and the guardianship letter's chips
+ * for a payload with no served `chips` (an old cache), used by `cockpitDocFacts` and the s9a tick helper.
+ * The student screen does NOT use this any more: since chip S9 B2 it draws only the chips the server serves.
+ * Display only; it mirrors `halatuju_api/apps/scholarship/doc_chips_relationship.py` and the parity fixture
+ * keeps the two in step (drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity.test.ts
+ * and nothing on the student screen).
  *
  * Birth certificate: Type (shown first, only when the genuineness check says anything but genuine), Child,
  * Mother, Father. A wrong type (`not_*`) caps Child, Mother and Father red. Guardianship letter: Guardian,

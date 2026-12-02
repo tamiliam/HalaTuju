@@ -60,11 +60,6 @@ export const PILL_STATE: Record<ChipPillWord, ChipState> = {
   verified: 'green', check: 'amber', problem: 'red', unread: 'grey',
 }
 
-/** The student checklists' badge kinds -> the one state vocabulary. Both greys are grey now. */
-export function kindToState(kind: 'match' | 'partial' | 'mismatch' | 'unreadable' | 'none'): ChipState {
-  return kind === 'match' ? 'green' : kind === 'partial' ? 'amber' : kind === 'mismatch' ? 'red' : 'grey'
-}
-
 const INTL_LOCALE: Record<string, string> = { en: 'en-GB', ms: 'ms-MY', ta: 'ta-IN' }
 
 /** "25 Nov, 09:12" in the active language, with the year ("25 Nov 2026, 09:12") only when it is not

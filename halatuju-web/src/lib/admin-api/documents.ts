@@ -35,7 +35,7 @@ export interface AdminApplicantDocument {
   vision_name: string
   vision_address: string
   vision_run_at: string | null
-  // Document chip standard: the SERVED chips, pill and read time (absent on an old payload).
+  // Document chip standard: the SERVED chips, pill and read time (the server always serves them: [] and 'unread' on an error).
   chips?: DocChipData[]
   chip_pill?: ChipPillWord
   read_at?: string | null

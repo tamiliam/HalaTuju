@@ -189,8 +189,8 @@ def _income_action(key, state, reason, capped):
         return 'none'
     if key == 'type' or capped:
         return 'reupload'                  # upload the right, whole document
-    if key == 'date':
-        return 'reupload' if reason == 'unknown' else 'add_doc'   # add a slip from the last 3 months
+    if key == 'date':                      # TD-806: a future period: we check it
+        return {'unknown': 'reupload', 'future': 'we_check'}.get(reason, 'add_doc')   # else a recent slip
     return _INCOME_ACTION.get((key, state), 'we_check')
 
 
@@ -215,7 +215,7 @@ def _income_proof_checklist(doc, c):
         rows.append(('icNo', ic))
     slip = _get(doc, 'doc_type') == 'salary_slip'
     if slip:
-        rows.append(('date', _slip_date_status(_income_point(c, 'period'))))
+        rows.append(('date', _slip_date_status(_income_point(c, 'period'), _get(doc, 'uploaded_at'))))
     for key, (status, reason) in rows:
         if cap and key != 'date':
             status, reason = 'not', gf['reason']

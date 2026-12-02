@@ -1799,7 +1799,8 @@
           "partial": "Partial match",
           "mismatch": "Doesn't match",
           "unreadable": "Couldn't read",
-          "pending": "Not checked yet"
+          "pending": "Not checked yet",
+          "uncertain": "Not sure"
         }
       },
       "unsupportedFormat": "We can only accept a photo or a PDF. Please upload a clear photo or PDF of your document."
@@ -5403,6 +5404,7 @@
           "incomeAmountMisread": "Amount looks misread.",
           "incomeDateOlder": "Older than 3 months.",
           "incomeDateUnknown": "Date not shown.",
+          "incomeDateFuture": "Pay period is more than a month after the upload date.",
           "incomeEvidenceUnread": "Document could not be read.",
           "strNotStr": "Not an STR document.",
           "strNameMismatch": "Name doesn't match any family IC.",
@@ -5424,6 +5426,7 @@
           "acadHigherKind": "A higher result was uploaded as the SPM slip.",
           "acadFinalOwed": "Not the final result. The final one is still owed.",
           "acadSuspect": "May not be genuine. Check it by eye.",
+          "typeSuspect": "The document looks unusual. Check it by eye.",
           "acadNotSlip": "Not an SPM results slip.",
           "acadNotHigher": "Not a higher results document.",
           "acadNotSemester": "Not a semester result.",
@@ -5431,6 +5434,7 @@
           "acadKindDifferent": "A different qualification from the one entered.",
           "acadKindSpm": "An SPM result, not a higher one.",
           "acadKindUnknown": "Qualification could not be told.",
+          "acadKindUndeclared": "Kind not declared by the student. Check it by eye.",
           "acadCgpaLabel": "Figure not clearly marked as the CGPA.",
           "acadBehaviourBad": "Poor behaviour rating.",
           "acadBehaviourConcern": "Behaviour rating needs a look.",

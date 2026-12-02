@@ -90,7 +90,7 @@ function open(doc: unknown, a: AdminScholarshipDetail = app(doc)) {
 /** The income block loads on demand: wait for its loading placeholder to go before reading the panel. */
 async function renderPanel(v: ViewerDoc) {
   const r = render(<DocChecksPanel checks={v.checks!} />)
-  await waitFor(() => expect(r.container.querySelector('[data-income-checks-loading]')).toBeNull())
+  await waitFor(() => expect(r.container.querySelector('[data-doc-checks-loading]')).toBeNull())
   return r
 }
 async function panel(doc: unknown, a?: AdminScholarshipDetail) {
@@ -279,6 +279,6 @@ describe('the Guide and FAQ income words', () => {
 describe('other documents', () => {
   test('draw no income block', () => {
     const { container } = render(<DocChecksPanel checks={{ chips: [], pill: 'unread', readAt: null }} />)
-    expect(container.querySelector('[data-income-checks]')).toBeNull()
+    expect(container.querySelector('[data-doc-checks]')).toBeNull()
   })
 })

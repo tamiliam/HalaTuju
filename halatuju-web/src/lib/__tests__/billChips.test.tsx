@@ -12,6 +12,7 @@ import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
+import type { DocChipData } from '@/lib/docChips'
 import { REASON_WORDS } from '@/lib/reasonWords'
 import { ChipLine, drawerChips } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
@@ -20,6 +21,10 @@ function lookup(messages: unknown, key: string): unknown {
 }
 
 const t = (key: string) => key
+
+/** Served chips (the server always sends them): a fact chip, or a plain value. */
+const served = (key: string, state: 'green' | 'red', kind: 'fact' | 'plain' = 'fact', value?: string) =>
+  ({ key, status: state === 'green' ? 'verified' : 'not', state, student_action: 'none', reason: '', kind, ...(value ? { value } : {}) }) as DocChipData
 
 const bill = (o: Record<string, unknown> = {}, auth?: string) => ({
   id: 1, doc_type: 'water_bill',
@@ -45,10 +50,11 @@ describe('bill reason words', () => {
 
 describe('the bill chip line in the drawer', () => {
   test('Name, Address, Date, then the amount as a plain value', () => {
-    const { container } = render(<ChipLine chips={drawerChips(bill())} t={t} />)
-    const chips = [...container.querySelectorAll('[data-chip]')]
-    expect(chips.map((c) => c.getAttribute('data-chip'))).toEqual(['green', 'green', 'green', 'plain'])
-    expect(chips[3].textContent).toBe('RM 84.20')
+    const chips = [served('name', 'green'), served('address', 'green'), served('date', 'green'), served('amount', 'green', 'plain', '84.20')]
+    const { container } = render(<ChipLine chips={chips} t={t} />)
+    const drawn = [...container.querySelectorAll('[data-chip]')]
+    expect(drawn.map((c) => c.getAttribute('data-chip'))).toEqual(['green', 'green', 'green', 'plain'])
+    expect(drawn[3].textContent).toBe('RM 84.20')
   })
 
   test('no name or address ever renders in the drawer chip line or its reason lines', () => {
@@ -59,11 +65,6 @@ describe('the bill chip line in the drawer', () => {
       expect(container.textContent).not.toContain('SAMPLE HOLDER')
       expect(container.textContent).not.toContain('SAMPLE ADDRESS')
     }
-  })
-
-  test('a wrong type caps the chips red and drops the amount', () => {
-    const chips = drawerChips(bill({}, 'not_water_bill'))
-    expect(chips.map((c) => [c.key, c.state])).toEqual([['type', 'red'], ['name', 'red'], ['address', 'red'], ['date', 'red']])
   })
 
   test('a served reason keeps its fixed words (shown in the Checks panel only)', () => {

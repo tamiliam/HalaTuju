@@ -15,6 +15,7 @@ const R = 'admin.scholarship.docsDrawer.reason.'
 export const REASON_WORDS: Record<string, string> = {
   'type.not_water_bill': `${R}notWaterBill`,
   'type.not_electricity_bill': `${R}notElectricityBill`,
+  'type.suspect': `${R}typeSuspect`,
   'name.unrelated': `${R}billOtherName`,
   'address.mismatch': `${R}billAddressMismatch`,
   'address.unconfirmed': `${R}billAddressUnchecked`,
@@ -41,6 +42,7 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   'contribution.figure_refused': `${R}incomeAmountMisread`,
   'date.older': `${R}incomeDateOlder`,
   'date.unknown': `${R}incomeDateUnknown`,
+  'date.future': `${R}incomeDateFuture`,   // TD-806
   'evidence.unread': `${R}incomeEvidenceUnread`,
 }
 
@@ -76,6 +78,7 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
   'kind.different': `${R}acadKindDifferent`,
   'kind.spm': `${R}acadKindSpm`,
   'kind.kind_unknown': `${R}acadKindUnknown`,
+  'kind.kind_undeclared': `${R}acadKindUndeclared`,
   'cgpa.unknown_label': `${R}acadCgpaLabel`,
   'behaviour.bad': `${R}acadBehaviourBad`,
   'behaviour.concern': `${R}acadBehaviourConcern`,

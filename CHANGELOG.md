@@ -4,6 +4,51 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+
+### refactor: chip S9 B1 - officer screen draws only served chips (branch chip-s9b1, not pushed)
+The officer drawer no longer has client-side fallback rules: `drawerChips` reads `d.chips ?? []` and `drawerPill` reads `d.chip_pill ?? NO_CHIPS_PILL` (a document with no chips shows a grey Unread pill and no chips; owner pick s9b = a, one constant in `docChipRow.tsx`). Deleted `documentPill` and `incomePlainChips`. Kept `documentFacts` and `relationshipChips` for the profile ticks (owner pick s9a = a). The officer assertions removed with the fallback (StrChecklist officer lines, the incomeChips / billChips wrong-type and income tests) are now covered by the Python chip tests and the shared parity fixture `doc_chip_parity.json`. Review round 1: the cockpit tests that built documents with no chips (TD-323, TD-220, TD-158, STPM year chip, slip extra subject) now hand them the served chips and pill (`buildServedDocument`, `servedChip` in `src/test/adminApplicationDetail.ts`), every assertion kept. Web only; no new words.
+
+### refactor: chip S9 B2 - student screens draw served chips only (web, branch chip-s9b2, not pushed)
+- The student document cards draw only the chips the server serves; the old student fallback rules (`utilityBillChips`, `strChips`, `incomeProofChips`, `offerStudentChips`, IC kind paths) are deleted. A document with no served chips draws no chips and no pill, as before. `documentFacts`, `relationshipChips` and the profile ticks are kept (owner pick s9a). The removed student fallback tests are covered by the Python student chip tests and the shared parity fixture (`student_cases`); the web fixtures now carry served chips. No server, engine, band or MODEL_VERSION change.
+- Round 1 review fix. Visible change (only when the server sends no chips): a bill, slip, EPF, STR, parent IC, birth certificate, guardianship letter or offer letter with no served chips now draws nothing (no chip, no status, no genuineness note); before, it drew a soft chip worked out in the browser. The values are not drawn alone, as the checklist rows have no value-only drawing. A parent IC not yet read still draws nothing.
+- Round 2 review fix. The checklist types with no served chips also draw nothing. The IC card draws its amber genuineness note only from the served note chip (key `genuineness`, kind `note`), with that chip's own words; before, it read the raw `authenticity` field. A non-text IC number on the income IC checklist no longer breaks the card. Test IC numbers are now zeros.
+- Shared parity fixture: new student case, an STR whose IC number is not a string (12345) draws no IC No chip (the STR card no longer crashes on it) (expected chips taken from `doc_chips_student.chips_for`). The no-chips tests now catch any drawn status. Unused exports removed (`kindToState` deleted), stale comments and test data tidied.
+
+### fix: chip follow-ups (web) - TD-803, 804, 805, 808, 811, 812 (branch chip-fu-web, not pushed)
+
+- **TD-803:** no 40px document retry button was found in the web app (the student's failed-save Try again is min-h-11, the Action Centre load-error retry is min-h-11, the drawer Re-run is min-h-11 on a phone). Both document retry controls are now pinned at 44px by a test (`retryTouchSize.test.tsx`). TD closed (owner 1 Dec: no 40px button; pinned by test).
+- **TD-804:** `scholarship.docs.pathwayCheck.status.uncertain` added in en ("Not sure"), ms and ta; `pathwayStatusLabels.test.ts` checks every pathway status has a label in all three locales.
+- **TD-805:** the reviewer Guide (`role-reviewer.tsx`) and FAQ (`faq-reviewer.tsx`) say Recommend where the button says Recommend (they are English only; the ms and ta button labels already read Syorkan and the Tamil word). `recommendWording.test.ts` pins it.
+- **TD-808:** `strPanel.ts` shows a family IC card only when its own `income_ic_check.member` equals the checked member (the `incomePanel.cardValues` guard); a card whose own check names no member (for example a legacy case with a blank earner) reads "Not shown". Test added.
+- **TD-811:** the Checks panel's lazy block and placeholder are now `data-doc-checks` and `data-doc-checks-loading` (were `data-income-checks`); tests updated.
+- **TD-812:** an amber (suspect) Type chip now shows a reason line: `type.suspect` in `REASON_WORDS` (new words `typeSuspect` in en, ms, ta; ms and ta are first drafts for Sol). Test: `typeSuspectReason.test.tsx`.
+
+### fix: chip follow-ups (server) - TD-802, 806, 809, 815 (branch chip-fu-api, not pushed)
+
+- **TD-802:** the student document payload never carries the reviewer-only `close` name word: the student serializer maps it to `mismatch` (`link_display.for_student`); the officer payload keeps it. `SHOW_CLOSE` stays off, so nothing on screen changes today. Display only; no verdict, band, digest or MODEL_VERSION change.
+- **TD-806:** a salary slip whose pay period is more than one month after its upload month shows an amber Date chip (reason `future`; student "we will check"; officer line in en/ms/ta), on the server ladder and the web fallback; the parity fixture has two new cases per audience. With no upload stamp the chip is judged by age alone. Display only; no verdict, band, digest or MODEL_VERSION change (income_engine untouched).
+- **TD-815:** the higher-results Kind chip on an unreadable upload (nothing usable read, a kind held) is amber `unreadable` like the other chips on that upload, not grey; the student is asked to upload a clearer copy. Two new parity cases per audience. Display only; no verdict, band, digest or MODEL_VERSION change.
+- **TD-809:** the officer STR Checks panel shows both family IC cards when the name and the IC number matched different members, or when the panel cannot tell whose number it is (IC No chip green, the checked member's card does not carry the number); web only (`lib/strPanel.ts`). Display only; no verdict, band, digest or MODEL_VERSION change (no engine change).
+
+### fix: chip TD-814 - an undeclared higher-results upload no longer reads Verified (2026-12-01)
+
+- **What went wrong:** on an undeclared higher-results upload (no kind declared, a kind detected, no CGPA entered, grades not compared) only the Name chip was green and the rest grey, so the pill read Verified while the Academic card is held at Unsure (`cap_undeclared`).
+- **Fix (owner 1 Dec, pick a; display only):** the Kind chip is now amber, reason `kind_undeclared`, student action `we_check` (`doc_chips_academic._kind_row` via the new `_kind_undeclared`), so the pill reads Check for officer and student. Officer reason line added (`acadKindUndeclared`, en/ms/ta). No engine, ladder, award or `MODEL_VERSION` change. Tests: `KindUndeclaredTests` and two parity fixture cases.
+
+### test: chip S9 C - chip word drift test, Guide and FAQ on served chips (2026-12-02)
+
+- **What:** a jest drift test (`chip-words-drift.test.ts`) reads the generated chip-words catalog and fails on any server chip key, reason word, student label, student action or pill with no web word in en, ms and ta. Display only; no server, engine or MODEL_VERSION change.
+- **Found:** two student labels the server can serve have no word in any language (`scholarship.docs.assist.incomplete`, `scholarship.docs.assist.read`); owed by Sol, pinned in the test. A baseline of server reason words with no officer reason line is also pinned.
+- **Guide and FAQ:** the reviewer Guide (Four Checks) and FAQ say the server decides every chip and the pill, and that a document with no chips shows a grey Unread pill and no chips.
+- **Catalog regenerated after Doc 6 (a4f2b6cba):** the chip-words catalog covers the offer words (`doc_chips_offer`), and the AST guard now walks that module.
+- **Review round 1 fixes:** the AST guard reads `_offer_row` arguments and the 4-tuples of `_q3_reporting_date_state`, and a test proves it goes red when an offer reason (`not_shown`) leaves the catalog. A test asserts that every `doc_chips*.py` file is in `CHIP_MODULES`, and a missing module now fails loudly. Stale catalog words removed (`switched_from`, a flag and not a reason; the nine hand-listed `pathwayCheck.*` offer labels, which the student never gets); the drift test drops its stale no-line words and checks that none is stale. Guide and FAQ wording: when the server sends no chips, the officer screen shows a grey Unread pill and no chips, and the student screen shows no status. The `ic_no.pending` offer reason words are added on another branch and are not here.
+
+### test: chip standard Sprint 9 Phase A - the chip-words catalog and its drift test (2026-12-01)
+
+- **What:** a generated list of every chip key, state, reason word, student action, pill and student label the server can emit, grouped per document family (`apps/scholarship/tests/fixtures/chip_words.json`, built by `apps/scholarship/eval/chip_words_catalog.py` from the real tables in `doc_chips*.py`). A new pytest (`tests/test_chip_words_catalog.py`) fails with the exact regenerate command when the code and the file disagree, checks that every chip the parity fixture produces is in the catalog, and checks both document serializers always serve `chips` + `chip_pill` (also when chip building raises). Review round 1 added an AST test over `doc_chips*.py` that checks every string literal the chip builders are handed (key, status, reason, kind, state, student action, label tail, tone-table check words) is in the catalog, and tightened the parity test (a document type with no family now fails; the junk-reason filter is proven to be used). The guard covers tables + AST literals + parity membership; it does NOT see words built at run time (`not_<doc type>`, the `assist.` / `icCheck.` / `pathwayCheck.status.` label tails, `str(value)` reasons, engine-served words), see the known gaps in `docs/document-chip-standard.md`.
+- **Why:** the web will drop its old fallback rules (Phase B), so a new server word must never reach a screen without a translation.
+- **No behaviour change:** no chip output, engine, band, verdict or MODEL_VERSION moved; the catalog modules are test/eval only (the import fence stays green). Regenerate with `python -m apps.scholarship.eval.chip_words_catalog` from `halatuju_api`.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
@@ -51,6 +96,7 @@ Display only: no engine, ladder, verdict, band, award, MODEL_VERSION or digest c
 - **Open owner question (finding 1, code unchanged):** a read letter with IC pending (no IC on file) shows a grey IC No chip and the pill reads Verified when Name is green (same for Name pending with IC green). Closed 2 Dec: owner chose (a), amber (see the entry above). Owner phone check owed: offer letter chips on a profile with no IC on file.
 - **Parity fixture:** officer 81 and 7701 changed, 7721 / 7722 new; student 9050, 9700-9716 and 9720 changed, 9721-9723 new. The web parity tests need the web to follow (fact chip value, red-Type date grey, empty check).
 - **Test data:** an IC-like string in `test_doc_chips.py` swapped for an obvious fake.
+
 
 ### fix: chip S7 web - follow the server: s7a, red-Type date, empty check, date value (branch chip-s7-web, not pushed)
 

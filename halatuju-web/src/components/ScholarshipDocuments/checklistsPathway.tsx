@@ -12,12 +12,13 @@ import type { ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 
 import { CHIP_SYMBOL, STATE_COLOURS, type ChipState } from '@/lib/docChips'
-import { offerActionKey, offerStudentChips } from '@/lib/offerStudentChips'
+import { offerActionKey } from '@/lib/offerStudentChips'
+import { servedChips } from './servedChips'
 
 import { chipRows } from './checklists'
 
 // ── Offer-letter chips (chip S7, 1 Dec 2026) ─────────────────────────────
-// ONE rule for both screens: the served chips (or the web fallback in `@/lib/offerStudentChips`) are drawn
+// ONE rule for both screens: the SERVED chips are drawn
 // as rows, in order: Type (only when the letter is not genuine), Name, IC No, Course, Reporting date (the
 // field name only; an amber / red one has the line saying what the student does next), then the values
 // copied off the letter (programme, institution, issued by, date, address) as plain values, the value only.
@@ -28,7 +29,7 @@ export function OfferLetterChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
   const chk = doc.pathway_check
   if (!chk) return null
 
-  const chips = offerStudentChips(doc)
+  const chips = servedChips(doc)
   const value: Record<string, string | undefined> = { name: chk.candidate_name, icNo: chk.candidate_nric, reportingDate: '' }
   const row = (label: string, text: string) => (
     <div className="flex items-start justify-between gap-2 py-1.5">

@@ -6823,73 +6823,6 @@
    "pill": "verified"
   },
   {
-   "name": "S5R2 higher undeclared kind detected stays grey",
-   "doc": {
-    "id": 7627,
-    "doc_type": "higher_results",
-    "higher_check": {
-     "exam_year": "2025",
-     "exam_year_status": "current",
-     "readable": true,
-     "cgpa_slip": 3.5,
-     "cgpa_entered": 3.5,
-     "name": "match",
-     "kind_held": "stpm",
-     "kind_detected": "stpm",
-     "kind_status": "",
-     "cgpa_status": "match",
-     "grades_status": "not_compared",
-     "unrecognised": [],
-     "uncertain": [],
-     "unchecked": []
-    },
-    "authenticity": {
-     "status": "genuine",
-     "reason": "",
-     "doc_seen": ""
-    }
-   },
-   "chips": [
-    {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact",
-     "reason": "match"
-    },
-    {
-     "key": "kind",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact",
-     "reason": ""
-    },
-    {
-     "key": "cgpa",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact",
-     "reason": "match"
-    },
-    {
-     "key": "results",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact",
-     "reason": "not_compared"
-    },
-    {
-     "key": "stpmExamYear",
-     "status": "verified",
-     "state": "green",
-     "kind": "year",
-     "value": "2025",
-     "reason": "current"
-    }
-   ],
-   "pill": "verified"
-  },
-  {
    "name": "S5R2 higher final owed is an amber type",
    "doc": {
     "id": 7628,
@@ -7853,6 +7786,348 @@
    "pill": "check"
   },
   {
+   "name": "TD806 slip period far after the upload is amber",
+   "doc": {
+    "id": 7701,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2026-01-15T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Okt 2099"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "TD806 slip period one month after the upload stays green",
+   "doc": {
+    "id": 7702,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2098-12-20T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Jan 2099"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "TD815 higher kind on an unreadable upload with a kind held is amber",
+   "doc": {
+    "id": 7801,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "TD815 higher kind on an unreadable upload with no kind held stays grey",
+   "doc": {
+    "id": 7802,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R2 higher undeclared kind detected is amber (TD-814)",
+   "doc": {
+    "id": 7627,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "match",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "kind_undeclared"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_compared"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025",
+     "reason": "current"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "TD-814 higher undeclared upload kind is amber kind_undeclared",
+   "doc": {
+    "id": 9701,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": null,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "kind_undeclared"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_compared"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025",
+     "reason": "current"
+    }
+   ],
+   "pill": "check"
+  },
+  {
    "name": "S7 offer suspect type amber first",
    "doc": {
     "id": 7700,
@@ -7912,7 +8187,7 @@
   {
    "name": "S7 offer not offer letter: type red, name ic keep, pathway grey",
    "doc": {
-    "id": 7701,
+    "id": 9702,
     "doc_type": "offer_letter",
     "pathway_check": {
      "name": "mismatch",
@@ -7969,7 +8244,7 @@
   {
    "name": "S7 offer likely genuine hides type",
    "doc": {
-    "id": 7702,
+    "id": 9703,
     "doc_type": "offer_letter",
     "pathway_check": {
      "name": "match",
@@ -15630,68 +15905,6 @@
    ]
   },
   {
-   "name": "student S5R2 higher undeclared kind detected stays grey",
-   "doc": {
-    "id": 9627,
-    "doc_type": "higher_results",
-    "higher_check": {
-     "exam_year": "2025",
-     "exam_year_status": "current",
-     "readable": true,
-     "cgpa_slip": 3.5,
-     "cgpa_entered": 3.5,
-     "name": "match",
-     "kind_held": "stpm",
-     "kind_detected": "stpm",
-     "kind_status": "",
-     "cgpa_status": "match",
-     "grades_status": "not_compared",
-     "unrecognised": [],
-     "uncertain": [],
-     "unchecked": []
-    },
-    "authenticity": {
-     "status": "genuine",
-     "reason": "",
-     "doc_seen": ""
-    }
-   },
-   "chips": [
-    {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.name"
-    },
-    {
-     "key": "kind",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.kind"
-    },
-    {
-     "key": "cgpa",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.cgpa"
-    },
-    {
-     "key": "results",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.results"
-    }
-   ]
-  },
-  {
    "name": "student S5R2 higher final owed is an amber type",
    "doc": {
     "id": 9628,
@@ -16900,6 +17113,366 @@
    ]
   },
   {
+   "name": "student TD806 slip period far after the upload",
+   "doc": {
+    "id": 9701,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2026-01-15T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Okt 2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1200"
+    }
+   ]
+  },
+  {
+   "name": "student TD806 slip period one month after the upload",
+   "doc": {
+    "id": 9702,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2098-12-20T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Jan 2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1200"
+    }
+   ]
+  },
+  {
+   "name": "student TD815 higher kind on an unreadable upload",
+   "doc": {
+    "id": 9801,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    }
+   ]
+  },
+  {
+   "name": "student TD815 higher kind unreadable with no kind held",
+   "doc": {
+    "id": 9802,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    }
+   ]
+  },
+  {
+   "name": "student S5R2 higher undeclared kind detected is amber (TD-814)",
+   "doc": {
+    "id": 9627,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "match",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "TD-814 higher undeclared upload kind is amber kind_undeclared",
+   "doc": {
+    "id": 9803,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": null,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
    "name": "S7 student offer suspect type amber first",
    "doc": {
     "id": 9700,
@@ -17019,7 +17592,7 @@
   {
    "name": "S7 student offer not offer letter: type red, name ic keep, pathway grey",
    "doc": {
-    "id": 9701,
+    "id": 9804,
     "doc_type": "offer_letter",
     "pathway_check": {
      "name": "mismatch",
@@ -17136,7 +17709,7 @@
   {
    "name": "S7 student offer likely genuine hides type",
    "doc": {
-    "id": 9702,
+    "id": 9805,
     "doc_type": "offer_letter",
     "pathway_check": {
      "name": "match",
@@ -19460,6 +20033,53 @@
      "kind": "plain",
      "label": "scholarship.docs.offerCheck.address",
      "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "student str non-string ic number draws no IC No chip",
+   "doc": {
+    "id": 9806,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": 12345,
+     "status": "Lulus",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
     }
    ]
   }

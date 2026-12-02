@@ -3,27 +3,26 @@
  */
 /**
  * Chip Sprint 3 (owner 2026-11-28): the salary slip, EPF and support-document chips.
- * - `close` reads amber in factStatus AND in documentPill;
+ * - `close` reads amber in factStatus;
  * - every income reason word exists in en, ms and ta, and carries no B40;
- * - the drawer draws Type, Name, IC No, the slip's Date, then plain values; a wrong type drops them;
+ * - the drawer draws the SERVED chips (Chip Sprint 9 B1: it has no fallback rules left), and the plain values;
  * - the slip's Date follows the engine's limit and is never red;
- * - the student fallback carries the owner's action table. All values are invented.
+ * - every student action line has words (the chips themselves are served: student-chip-parity). All values are invented.
  */
-import { readFileSync } from 'fs'
-import { join } from 'path'
 import { render } from '@testing-library/react'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
-import { documentPill, factStatus } from '@/lib/cockpitDocFacts'
+import { factStatus } from '@/lib/cockpitDocFacts'
 import { INCOME_DOC_CURRENT_MONTHS, parseBillingMonth, slipDateStatus } from '@/lib/incomeChecks'
-import { incomeActionKey, incomeProofChips } from '@/lib/incomeStudentChips'
+import { incomeActionKey } from '@/lib/incomeStudentChips'
 import { IncomeProofChecklist } from '@/components/ScholarshipDocuments/checklists'
 import type { ApplicantDocument } from '@/lib/api'
+import type { DocChipData } from '@/lib/docChips'
 import { INCOME_REASON_WORDS, reasonWordsFor, REASON_WORDS } from '@/lib/reasonWords'
 import {
-  ChipLine, drawerChips,
+  ChipLine,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 function lookup(messages: unknown, key: string): unknown {
@@ -39,22 +38,9 @@ const slip = (o: Record<string, unknown> = {}, auth?: string, extra: Record<stri
   authenticity: auth ? { status: auth, reason: '' } : null, ...extra,
 }) as unknown as AdminApplicantDocument
 
-const epf = (auth?: string) => ({
-  id: 2, doc_type: 'epf', authenticity: auth ? { status: auth, reason: '' } : null,
-  income_proof_check: { name: 'SAMPLE EARNER', nric: '', name_status: 'match', nric_status: 'no_ref',
-    points: [{ key: 'avgContribution', value: '180' }, { key: 'monthsAveraged', value: '6' },
-      { key: 'statementDate', value: '31/12/2001' }] },
-}) as unknown as AdminApplicantDocument
-
-const shape = (d: AdminApplicantDocument) => drawerChips(d).map((c) => `${c.key}:${c.state}`)
-
 describe('close', () => {
   test('factStatus reads close amber', () => {
     expect(factStatus('close')).toBe('partial')
-  })
-  test('documentPill reads a close name as check', () => {
-    expect(documentPill(slip({ name_status: 'mismatch', display_name_status: 'close' }))).toBe('check')
-    expect(documentPill(slip())).toBe('verified')
   })
 })
 
@@ -88,39 +74,22 @@ describe('income reason words', () => {
 })
 
 describe('the income chip line in the drawer', () => {
+  const served = [
+    { key: 'name', status: 'verified', state: 'green', student_action: 'none', reason: '', kind: 'fact' },
+    { key: 'date', status: 'verified', state: 'green', student_action: 'none', reason: '', kind: 'fact' },
+    { key: 'amount', status: 'unknown', state: 'grey', student_action: 'none', reason: 'read', kind: 'plain', value: '1500' },
+  ] as DocChipData[]
+
   test('slip: Name, Date, then the amount as a plain value', () => {
-    const { container } = render(<ChipLine chips={drawerChips(slip())} t={t} />)
+    const { container } = render(<ChipLine chips={served} t={t} />)
     const chips = [...container.querySelectorAll('[data-chip]')]
     expect(chips.map((c) => c.getAttribute('data-chip'))).toEqual(['green', 'green', 'plain'])
     expect(chips[2].textContent).toBe('RM 1500')
-    expect(container.textContent).not.toContain('SAMPLE EARNER')
   })
 
   test('a value that already says RM is not prefixed twice', () => {
-    const d = slip({ points: [{ key: 'amount', value: 'RM 1,800.00' }, { key: 'period', value: '05/2099' }] })
-    const { container } = render(<ChipLine chips={drawerChips(d)} t={t} />)
+    const { container } = render(<ChipLine chips={[{ ...served[2], value: 'RM 1,800.00' }]} t={t} />)
     expect(container.querySelector('[data-chip="plain"]')!.textContent).toBe('RM 1,800.00')
-  })
-
-  test('EPF: no Date chip; the contribution and the statement date are plain', () => {
-    expect(shape(epf())).toEqual(['name:green', 'contribution:grey', 'statementDate:grey'])
-    expect(drawerChips(epf()).slice(1).map((c) => c.kind)).toEqual(['plain', 'plain'])
-  })
-
-  test('a wrong type caps Name and IC No red and drops the values', () => {
-    expect(shape(slip({ nric: '700101010001', nric_status: 'match' }, 'not_salary_slip')))
-      .toEqual(['type:red', 'name:red', 'ic_no:red', 'date:green'])
-    expect(shape(epf('not_epf'))).toEqual(['type:red', 'name:red'])
-  })
-
-  test('IC No: mismatch red, unreadable amber, one key', () => {
-    expect(shape(slip({ nric: '700101010001', nric_status: 'mismatch' }))).toContain('ic_no:red')
-    expect(shape(slip({}, undefined, { vision_fields: { student_verdict: 'unreadable' } }))).toContain('ic_no:amber')
-  })
-
-  test('the support doc: Evidence amber when unread; the amount plain', () => {
-    const d = { id: 3, doc_type: 'income_support_doc', support_doc_check: { read_status: 'unread', amount: '650' } } as unknown as AdminApplicantDocument
-    expect(shape(d)).toEqual(['evidence:amber', 'amount:grey'])
   })
 })
 
@@ -133,6 +102,26 @@ describe('the slip Date', () => {
     expect(slipDateStatus('2030-07', today)[0]).toBe('verified')
     for (const p of ['Jan 2001', '', 'bulan lepas', '13/2030']) expect(slipDateStatus(p, today)[0]).toBe('partial')
   })
+  test('TD-806: more than a month after the upload is amber future; no upload stamp = age alone', () => {
+    const up = '2030-06-10T09:00:00+08:00'
+    expect(slipDateStatus('Ogo 2030', today, up)).toEqual(['partial', 'future'])
+    expect(slipDateStatus('Okt 2099', today, up)).toEqual(['partial', 'future'])
+    expect(slipDateStatus('Jul 2030', today, up)).toEqual(['verified', 'current'])
+    expect(slipDateStatus('Feb 2031', today, '2030-12-01')).toEqual(['partial', 'future'])
+    expect(slipDateStatus('Jan 2001', today, up)).toEqual(['partial', 'older'])
+    for (const u of [undefined, null, '', 'yesterday', 20300610, '2030-13-01']) {
+      expect(slipDateStatus('Okt 2099', today, u)).toEqual(['verified', 'current'])
+    }
+    // The student screen draws the served future-date chip (amber, we-check line); the server rule is
+    // pinned by the Python student chip tests (`slip_date_status`, reason 'future').
+    const d = { id: 3, doc_type: 'salary_slip', uploaded_at: up, income_proof_check: { name_status: 'match', nric_status: 'no_ref',
+      points: [{ key: 'period', value: 'Okt 2099' }] },
+      chips: [{ key: 'date', status: 'partial', state: 'amber', student_action: 'we_check', reason: 'future', kind: 'fact',
+        label: 'scholarship.docs.incomeProofCheck.date' }] }
+    const { container } = render(<IncomeProofChecklist doc={d as unknown as ApplicantDocument} t={t} />)
+    expect(container.querySelector('[data-chip="amber"]')).not.toBeNull()
+    expect(container.querySelector('[data-chip-action="we_check"]')).not.toBeNull()
+  })
   test('the month parser follows the engine', () => {
     expect(parseBillingMonth('Okt 2026')).toEqual([2026, 10])
     expect(parseBillingMonth('5/2026')).toEqual([2026, 5])
@@ -142,17 +131,6 @@ describe('the slip Date', () => {
 })
 
 describe('the student action table', () => {
-  const act = (d: AdminApplicantDocument) =>
-    Object.fromEntries(incomeProofChips(d as never, factStatus).map((c) => [c.key, c.student_action]))
-  test('the owner table', () => {
-    expect(act(slip({ name_status: 'mismatch' })).name).toBe('fix_entry')
-    expect(act(slip({ name_status: 'close' })).name).toBe('we_check')
-    expect(act(slip({ nric: '7', nric_status: 'mismatch' })).icNo).toBe('fix_entry')
-    expect(act(slip({ nric: '7', nric_status: 'check_both' })).icNo).toBe('reupload')
-    expect(act(slip({}, 'not_salary_slip')).type).toBe('reupload')
-    expect(act(slip({ points: [{ key: 'period', value: 'Jan 2001' }] })).date).toBe('add_doc')
-    expect(act(slip({ points: [] })).date).toBe('reupload')
-  })
   test('every action line has words in en, ms and ta', () => {
     const keys = ['reupload', 'fix_entry', 'add_doc', 'we_check'].flatMap((a) => ['name', 'icNo'].map((key) =>
       incomeActionKey({ key, student_action: a } as never)))
@@ -196,27 +174,9 @@ describe('the officer statement date', () => {
     for (const w of ['check', 'check_near', 'check_one', 'check_both']) expect(INCOME_REASON_WORDS[`ic_no.${w}`]).toBeDefined()
   })
   test('the chip line names the field for screen readers only', () => {
-    const { container } = render(<ChipLine chips={drawerChips(epf())} t={t} />)
+    const stated = [{ key: 'statementDate', status: 'unknown', state: 'grey', student_action: 'none', reason: 'read', kind: 'plain', value: '31/12/2001' }] as DocChipData[]
+    const { container } = render(<ChipLine chips={stated} t={t} />)
     const hidden = container.querySelector('.sr-only')
     expect(hidden?.textContent).toContain('admin.scholarship.docsDrawer.fact.statementDate')
-  })
-})
-
-describe('the student fallback against the parity fixture (income cases)', () => {
-  type Chip = Record<string, unknown>
-  const file = join(__dirname, '..', '..', '..', '..', 'halatuju_api', 'apps', 'scholarship', 'tests', 'fixtures', 'doc_chip_parity.json')
-  const cases = (JSON.parse(readFileSync(file, 'utf8')).student_cases as { name: string; doc: Record<string, unknown>; chips: Chip[] }[])
-    .filter((c) => c.doc.doc_type === 'salary_slip' || c.doc.doc_type === 'epf')
-  const FIELDS = ['key', 'status', 'state', 'student_action', 'kind', 'label', 'value', 'reason']
-  // The student payload serves no `reason`, so the fixture has none; every other field is compared.
-  const pick = (c: Chip, from: Chip) => Object.fromEntries(FIELDS.filter((k) => k in from).map((k) => [k, c[k]]))
-
-  test('the fixture has income cases', () => {
-    expect(cases.length).toBeGreaterThanOrEqual(5)
-  })
-  test.each(cases.map((c) => [c.name, c] as const))('%s', (_n, c) => {
-    const got = incomeProofChips(c.doc as never, factStatus) as unknown as Chip[]
-    expect(got).toHaveLength(c.chips.length)
-    expect(got.map((g, i) => pick(g, c.chips[i]))).toEqual(c.chips.map((x) => pick(x, x)))
   })
 })

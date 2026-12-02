@@ -71,6 +71,7 @@ export function shownInstitution(
 
 /** True when the document's own distilled facts (drawer chips) mark `factKey` as a clean match. */
 function factVerified(doc: AdminApplicantDocument, factKey: string): boolean {
+  // Profile ticks still use the old rules (owner pick s9a = a). To move them onto served chips, change this one place.
   return documentFacts(doc).some((f) => f.key === factKey && f.status === 'verified')
 }
 

@@ -1799,7 +1799,8 @@
           "partial": "Sepadan sebahagian",
           "mismatch": "Tidak sepadan",
           "unreadable": "Tidak dapat dibaca",
-          "pending": "Belum disemak"
+          "pending": "Belum disemak",
+          "uncertain": "Tidak pasti"
         }
       },
       "unsupportedFormat": "Kami hanya menerima foto atau PDF. Sila muat naik foto atau PDF dokumen anda yang jelas."
@@ -5403,6 +5404,7 @@
           "incomeAmountMisread": "Amaun mungkin tersalah baca.",
           "incomeDateOlder": "Lebih lama daripada 3 bulan.",
           "incomeDateUnknown": "Tarikh tidak ditunjukkan.",
+          "incomeDateFuture": "Tempoh gaji lebih sebulan selepas tarikh muat naik.",
           "incomeEvidenceUnread": "Dokumen tidak dapat dibaca.",
           "strNotStr": "Bukan dokumen STR.",
           "strNameMismatch": "Nama tidak sepadan dengan mana-mana KP keluarga.",
@@ -5424,6 +5426,7 @@
           "acadHigherKind": "Keputusan peringkat tinggi dimuat naik sebagai slip SPM.",
           "acadFinalOwed": "Bukan keputusan akhir. Keputusan akhir belum diserahkan.",
           "acadSuspect": "Mungkin tidak tulen. Semak sendiri.",
+          "typeSuspect": "Dokumen ini kelihatan luar biasa. Semak sendiri.",
           "acadNotSlip": "Bukan slip keputusan SPM.",
           "acadNotHigher": "Bukan dokumen keputusan peringkat tinggi.",
           "acadNotSemester": "Bukan keputusan semester.",
@@ -5431,6 +5434,7 @@
           "acadKindDifferent": "Kelayakan berbeza daripada yang dimasukkan.",
           "acadKindSpm": "Keputusan SPM, bukan peringkat tinggi.",
           "acadKindUnknown": "Kelayakan tidak dapat dikenal pasti.",
+          "acadKindUndeclared": "Jenis tidak diisytiharkan oleh pelajar. Semak sendiri pada dokumen.",
           "acadCgpaLabel": "Angka tidak jelas ditanda sebagai PNGK.",
           "acadBehaviourBad": "Penilaian kelakuan lemah.",
           "acadBehaviourConcern": "Penilaian kelakuan perlu dilihat.",

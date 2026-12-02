@@ -3,7 +3,6 @@ import {
   BAND_TONE,
   factBandOf,
   groupDocumentsByFact,
-  documentPill,
   documentFacts,
   utilityBillValues,
   schoolLeavingValues,
@@ -276,45 +275,6 @@ describe('spmExamYear', () => {
 
   it('falls back to no currency when the application has no cohort to compare against', () => {
     expect(spmExamYear([slip({ exam_year: '2024' })])).toEqual({ year: '2024', status: '' })
-  })
-})
-
-// ── documentPill (rolls up the fact colours) ──────────────────────────────────
-
-describe('documentPill', () => {
-  it('unread when no fact can be assessed', () => {
-    expect(documentPill(doc({ doc_type: 'ic' }))).toBe('unread')
-  })
-
-  it('verified when every assessable fact is verified', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'match', vision_name_verdict: 'match' }))).toBe('verified')
-  })
-
-  it('verified when only one fact is known and it matches', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'match', vision_name_verdict: '' }))).toBe('verified')
-  })
-
-  it('check when any fact mismatches', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'mismatch', vision_name_verdict: 'match' }))).toBe('check')
-  })
-
-  it('check when a fact is partial', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'match', vision_name_verdict: 'partial' }))).toBe('check')
-  })
-
-  it('earner IC is judged by its income relationship check — a readable IC is Verified, not the old false Unread', () => {
-    expect(documentPill(doc({ doc_type: 'parent_ic', income_ic_check: icCheck({ member: 'mother', readable: true }) }))).toBe('verified')
-  })
-
-  it('str pill rolls up recipient/IC/currency', () => {
-    expect(documentPill(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'current' }) }))).toBe('verified')
-    expect(documentPill(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'stale' }) }))).toBe('check')
-    // Nothing read (recipient/IC no_ref + current 'unknown') → unread, NOT a false Verified.
-    expect(documentPill(doc({ doc_type: 'str', str_check: strCheck({ current_status: 'unknown' }) }))).toBe('unread')
-  })
-
-  it('unread when the per-fact check has not run', () => {
-    expect(documentPill(doc({ doc_type: 'salary_slip' }))).toBe('unread')
   })
 })
 
@@ -730,17 +690,14 @@ describe('documentFacts', () => {
     expect([chip(blank, 'reportingDate'), reasonOf(blank, 'reportingDate')]).toEqual(['partial', 'not_shown'])
   })
 
-  it('offer letter: an unread letter draws every chip grey and the pill reads Unread', () => {
+  it('offer letter: an unread letter draws every chip grey and every fact is unknown', () => {
     const f = offer({ name: 'pending', ic: 'pending' })
     expect(f.map((x) => x.status)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
-    expect(documentPill(doc({ doc_type: 'offer_letter', pathway_check: pathCheck({ name: 'pending', ic: 'pending' }) }))).toBe('unread')
   })
 
   it('offer letter: only Name / IC mismatch and a not_offer_letter Type are ever red', () => {
     const f = offer({ name: 'unreadable', ic: 'match', pathway: 'mismatch', reporting_date: '' }, 'suspect')
     expect(f.filter((x) => x.status === 'not')).toEqual([])
-    expect(documentPill(doc({ doc_type: 'offer_letter', pathway_check: pathCheck({}),
-      authenticity: { status: 'suspect', reason: '' } }))).toBe('check')
   })
 
   it('offer letter: every chip key has a label in en / ms / ta', () => {

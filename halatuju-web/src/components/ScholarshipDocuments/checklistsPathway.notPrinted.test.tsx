@@ -21,7 +21,16 @@ const CHECK: PathwayCheck = {
   institution: 'Universiti Contoh', issuer: '', offer_date: '', intake: '2024', address: '',
 }
 
-const offer = { id: 1, doc_type: 'offer_letter', pathway_check: CHECK } as unknown as ApplicantDocument
+// The chips the server serves for this letter (`doc_chips_student.chips_for`): the IC No chip is grey with no
+// reason, and with no pathway in the payload the Course (pathway) chip is grey too (reason unknown).
+const fact = (key: string, state: string, label: string, student_action = 'none') => ({
+  key, status: ({ green: 'verified', amber: 'partial', grey: 'unknown' } as Record<string, string>)[state], state,
+  student_action, reason: '', kind: 'fact', label: `scholarship.docs.offerCheck.${label}`,
+})
+const CHIPS = [fact('name', 'green', 'name'), fact('icNo', 'grey', 'icNo'), fact('pathway', 'grey', 'course'),
+  fact('reportingDate', 'amber', 'reportingDate', 'we_check')]
+
+const offer = { id: 1, doc_type: 'offer_letter', pathway_check: CHECK, chips: CHIPS, chip_pill: 'check' } as unknown as ApplicantDocument
 
 describe('the offer IC chip when the issuer prints no IC', () => {
   it.each([['en', en], ['ms', ms], ['ta', ta]])('shows the field name in grey (%s)', (_lang, file) => {

@@ -32,7 +32,7 @@ const str = (current_status: string, chips: unknown[], extra: Record<string, unk
 })
 const card = (id: number, member: string, name: string, nric: string, extra: Record<string, unknown> = {}) => ({
   id, doc_type: 'parent_ic', household_member: member, vision_name: name, vision_nric: nric,
-  uploaded_at: '2026-10-01T00:00:00Z', superseded_at: null, ...extra,
+  uploaded_at: '2026-10-01T00:00:00Z', superseded_at: null, income_ic_check: { member }, ...extra,
 })
 const ICS = () => [card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002'),
   card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
@@ -53,7 +53,10 @@ async function panel(doc: unknown, ics?: unknown[]) {
   return r.container
 }
 
-const CURRENT = [chip('recipient', 'green'), chip('ic_no', 'green'), chip('status', 'green'), chip('current', 'green')]
+// The page's number (700101010001) is on no card here, so its IC No chip is red (TD-809: a green one
+// would mean the number is on another card, and the panel would list it too).
+const CURRENT = [chip('recipient', 'green'), chip('ic_no', 'red'), chip('status', 'green'), chip('current', 'green')]
+const SPLIT = [chip('recipient', 'green'), chip('ic_no', 'green'), chip('status', 'green'), chip('current', 'green')]
 
 describe('the Checks panel for an STR page', () => {
   test('the drawer row shows no name and no IC number', () => {
@@ -79,7 +82,7 @@ describe('the Checks panel for an STR page', () => {
     expect(viewer.checks!.income).toBeUndefined()
     expect(typeof viewer.checks!.loadIncome).toBe('function')
     const r = render(<DocChecksPanel checks={viewer.checks!} />)
-    expect(r.container.querySelector('[data-income-checks-loading]')).not.toBeNull()
+    expect(r.container.querySelector('[data-doc-checks-loading]')).not.toBeNull()
     await waitFor(() => expect(r.container.querySelector('[data-doc-type="str"]')).not.toBeNull())
   })
 
@@ -136,5 +139,80 @@ describe('the Checks panel for an STR page', () => {
     const c = await panel(str('current', CURRENT), [])
     expect(c.textContent).toContain('Not shown')
     expect(c.textContent).not.toContain('SAMPLE FATHER IC')
+  })
+
+  test('TD-808: an IC card whose own check names no member is not shown (a legacy blank-earner case)', async () => {
+    const ics = [card(9, '', 'SAMPLE UNTAGGED IC', '700101010009')]
+    const c = await panel(str('current', CURRENT), ics)
+    expect(c.textContent).toContain('Not shown')
+    expect(c.textContent).not.toContain('SAMPLE UNTAGGED IC')
+    expect(c.textContent).not.toContain('700101-01-0009')
+  })
+})
+
+describe('TD-809: the name and the IC No matched different members', () => {
+  const row = (c: HTMLElement, label: string) =>
+    [...c.querySelectorAll('[data-doc-type="str"] .text-xs')].find((r) => r.textContent?.startsWith(label))!.querySelector('dd')!.textContent
+
+  test('the number is on the other parent card: both cards, the checked member first', async () => {
+    const c = await panel(str('current', SPLIT, { nric: '720202-02-0002' }))
+    expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC · SAMPLE MOTHER IC')
+    expect(row(c, 'IC No on the IC')).toBe('700101-01-0009 · 720202-02-0002')
+    expect(c.textContent).not.toContain('SAMPLE OLD IC')
+  })
+
+  test('the number is on no card the panel sees (cannot tell): every other card is listed', async () => {
+    const ics = [...ICS(), card(12, 'guardian', 'SAMPLE GUARDIAN IC', '650505050005')]
+    const c = await panel(str('current', SPLIT), ics)
+    expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC · SAMPLE MOTHER IC · SAMPLE GUARDIAN IC')
+    expect(row(c, 'IC No on the IC')).toBe('700101-01-0009 · 720202-02-0002 · 650505-05-0005')
+  })
+
+  test('the number is on the checked member card: that card alone', async () => {
+    const c = await panel(str('current', SPLIT, { nric: '700101-01-0009' }))
+    expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
+    expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
+  })
+
+  test('a red or amber IC No chip never lists another card', async () => {
+    for (const st of ['red', 'amber', 'grey']) {
+      const chips = [chip('recipient', 'green'), chip('ic_no', st), chip('status', 'green'), chip('current', 'green')]
+      const c = await panel(str('current', chips, { nric: '720202020002' }))
+      expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
+      c.remove()
+    }
+  })
+
+  test('a wrong or half-read other card is never listed', async () => {
+    for (const flag of [{ display_wrong_card: true }, { deferred: true }]) {
+      const ics = [card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
+        card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002', { income_ic_check: { member: 'mother', ...flag } })]
+      const c = await panel(str('current', SPLIT, { nric: '720202020002' }), ics)
+      expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
+      expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
+      c.remove()
+    }
+  })
+
+  test('TD-808 with TD-809: another card whose own check names no member or another member is never listed', async () => {
+    for (const check of [{}, { member: 'father' }]) {
+      const ics = [card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
+        card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002', { income_ic_check: check })]
+      const c = await panel(str('current', SPLIT, { nric: '720202020002' }), ics)
+      expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
+      expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
+      c.remove()
+    }
+  })
+
+  test('no checked member card: Not shown, never the other card alone', async () => {
+    const c = await panel(str('current', SPLIT, { nric: '720202020002' }), [card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002')])
+    expect(row(c, 'Name on the IC')).toBe('Not shown')
+    expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
+  })
+
+  test('a wrong type (red Type chip) lists no other card', async () => {
+    const c = await panel(str('wrong_type', [chip('type', 'red', 'not_str'), ...SPLIT], { nric: '720202020002' }))
+    expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
   })
 })

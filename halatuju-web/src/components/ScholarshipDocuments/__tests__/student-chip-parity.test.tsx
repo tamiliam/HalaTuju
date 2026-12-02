@@ -1,24 +1,15 @@
 /**
  * @jest-environment jsdom
  *
- * Document chip standard S1: TODAY's student checklists against the SHARED parity fixture.
+ * Document chip standard, chip S9 B2: the student screens draw ONLY the chips and pill the server serves.
  *
- * The api's `doc_chips_student.chips_for` (halatuju_api/apps/scholarship/doc_chips_student.py) is
- * checked against the same `student_cases` by `test_doc_chips_student.py`. This half renders today's
- * student components (checklists.tsx, checklistsPathway.tsx) with a stub `t` that returns the i18n
- * key, and reads every badge off the DOM: its colour, its word, and the row it sits on. No component
- * change in the cases. So the server can only serve what the student sees today, or one side goes red.
- *
- * `checks` below renders the real `DocChecks` dispatch exported from `cards.tsx`; the identity card that
- * has been read takes `ICChecklist`. The lazy
- * higher-results components are not drawn here (the server does not port them either).
- *
- * Chip Sprint 5 Phase C: the four ACADEMIC documents (results slip, higher results, semester result,
- * school-leaving certificate) lost their web fallback rules; the card now draws only the chips the server
- * serves. So for those four the case hands the card the fixture doc PLUS its served `chips` (as the api
- * does), and this test checks the served drawing: every served chip drawn, in served order, with its
- * state, its label and its action line. It stays a real check: a chip dropped, re-ordered, re-coloured,
- * re-worded or given the wrong action still goes red. The other documents still get no chips here.
+ * The api's `doc_chips_student.chips_for` (halatuju_api/apps/scholarship/doc_chips_student.py) is checked
+ * against the same `student_cases` by `test_doc_chips_student.py`. This half hands the real student cards
+ * (`DocChecks` from cards.tsx, `ICChecklist` for a read identity card) each fixture document PLUS its served
+ * `chips`, as the api does, with a stub `t` that returns the i18n key, and reads every badge off the DOM:
+ * its colour, its word, the row it sits on and the action line under it. A chip dropped, re-ordered,
+ * re-coloured, re-worded or given the wrong action goes red. There are no web fallback rules any more: a
+ * document with no chips draws no chips and no pill (the student card never drew a pill; chip S9 B2).
  */
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -30,13 +21,9 @@ import { DocChecks } from '../cards'
 type Chip = { key: string; status: string; state: string; student_action: string; kind: string; label: string; value?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[] }
 
-const RELATIONSHIP = ['birth_certificate', 'guardianship_letter', 'offer_letter']
-const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
-
-/** The doc as the card gets it: an academic one carries its served chips (Phase C), the rest do not. */
+/** The doc as the card gets it from the server: the fixture document plus its served chips. */
 function served(c: Case): ApplicantDocument {
-  const d = c.doc as unknown as ApplicantDocument
-  return (ACADEMIC.includes(d.doc_type) ? { ...d, chips: c.chips } : d) as ApplicantDocument
+  return { ...(c.doc as unknown as ApplicantDocument), chips: c.chips } as ApplicantDocument
 }
 
 const t = (key: string) => key
@@ -102,7 +89,7 @@ function drawn(container: HTMLElement): Chip[] {
 
 const cases: Case[] = JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_chip_parity.json')).student_cases
 
-describe("student chip parity (today's student checklists vs the shared fixture)", () => {
+describe('student screens draw the served chips (the shared parity fixture)', () => {
   test('the fixture is big enough to mean something', () => {
     expect(cases.length).toBeGreaterThanOrEqual(50)
   })
@@ -115,16 +102,44 @@ describe("student chip parity (today's student checklists vs the shared fixture)
 
   test.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const { container } = render(<>{checks(served(c))}</>)
-    // Chip S6: the birth certificate and the guardianship letter are drawn BOTH ways, from the fallback rules
-    // (no chips on the payload, above) and from the served chips (below); the two must agree with the server.
-    if (RELATIONSHIP.includes((c.doc as { doc_type: string }).doc_type)) {
-      const servedToo = render(<>{checks({ ...(c.doc as unknown as ApplicantDocument), chips: c.chips } as ApplicantDocument)}</>)
-      expect(drawn(servedToo.container)).toEqual(c.chips.filter((x) => x.kind !== 'plain'))
-    }
     // The approved look draws a plain copied value as the value only (no "from the document" tag), so the
-    // plain chips are not drawn: every OTHER served chip is, in the same order, state and word.
+    // plain chips are not drawn as badges: every OTHER served chip is, in the same order, state, word and action.
     expect(drawn(container)).toEqual(c.chips.filter((x) => x.kind !== 'plain'))
-    // ...but the value of every served plain chip is on the screen (the fallback reads the same value).
+    expect(container.querySelector('[data-pill]')).toBeNull()
+    // ...but the value of every served plain chip is on the screen.
     for (const x of c.chips.filter((y) => y.kind === 'plain' && y.value)) expect(container.textContent).toContain(x.value)
+  })
+})
+
+// The types that keep SupportingDocChip by design: it is the one soft chip the server serves them too.
+const CHECKLIST_TYPES = ['offer_letter', 'parent_ic', 'salary_slip', 'epf', 'str', 'water_bill', 'electricity_bill', 'birth_certificate', 'guardianship_letter']
+
+describe('a student document with no served chips draws no chips and no pill', () => {
+  const noChips = cases.filter((c) => c.chips.length > 0 && CHECKLIST_TYPES.includes(c.doc.doc_type as string))
+    .map((c) => [c.name, c] as const)
+
+  test('the no-chips check has checklist cases to run on', () => {
+    expect(noChips.length).toBeGreaterThanOrEqual(20)
+  })
+
+  test.each(noChips)('%s: nothing drawn, no status, no pill', (_name, c) => {
+    const doc = { ...(c.doc as unknown as ApplicantDocument), chips: [] } as ApplicantDocument
+    const { container } = render(<>{checks(doc)}</>)
+    expect(drawn(container)).toEqual([])
+    expect(container.querySelectorAll('[data-chip-action]')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-pill]')).toHaveLength(0)
+  })
+
+  test('a checklist type with a vision verdict but no served chips still draws nothing', () => {
+    const doc = { id: 1, doc_type: 'water_bill', chips: [], vision_name_match: 'found', vision_fields: { student_verdict: 'ok' } } as unknown as ApplicantDocument
+    const { container } = render(<>{checks(doc)}</>)
+    expect(drawn(container)).toEqual([])
+  })
+
+  test('an old payload with no chips key at all is the same', () => {
+    const { container } = render(<>{checks({ id: 1, doc_type: 'str', str_check: { name: 'SAMPLE' } } as unknown as ApplicantDocument)}</>)
+    expect(drawn(container)).toEqual([])
+    expect(container.querySelectorAll('[data-chip-action]')).toHaveLength(0)
+    expect(container.querySelector('[data-pill]')).toBeNull()
   })
 })

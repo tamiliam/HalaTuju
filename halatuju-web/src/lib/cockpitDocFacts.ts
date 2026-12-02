@@ -226,8 +226,8 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
   }
   if (dt === 'salary_slip' || dt === 'epf') {
     // Chip Sprint 3 (owner 2026-11-28): Type (the genuineness chip) · Name · IC No · the slip's Date.
-    // The amount / contribution and the EPF statement date are plain values (the drawer's
-    // `drawerChips`). Period, balance and months averaged are not drawn in the drawer; they will show in the
+    // The amount / contribution and the EPF statement date are plain values (the server serves them,
+    // the drawer draws them). Period, balance and months averaged are not drawn in the drawer; they will show in the
     // opened-document Checks panel (Phase B). A wrong type caps
     // Name and IC No red. The rules live in `@/lib/incomeChecks`.
     return incomeFacts(doc, gf, cap, factStatus)
@@ -284,7 +284,7 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     // even if utility_check read some fields off the wrong document (those reads are then capped
     // red / dropped).
     // Chip Sprint 2 (owner 2026-11-28): Type (the genuineness chip) · Name · Address · Date. The amount
-    // is a plain value (the drawer's `drawerChips`); Reasonable and Outstanding are values in the
+    // is a plain value (the server serves it, the drawer draws it); Reasonable and Outstanding are values in the
     // opened document's Checks panel, never chips. A wrong type caps Name / Address / Date red.
     const tf: DocumentFactLabel[] = gf ? [{ ...gf, key: 'type' }] : []
     if (!c) return tf
@@ -446,23 +446,4 @@ export function schoolLeavingValues(doc: AdminApplicantDocument): UtilityValue[]
     out.push({ labelKey: 'behaviour', value: c.kelakuan.trim() })
   }
   return out
-}
-
-// ── Document pill (the row's aggregate badge) ────────────────────────────────
-
-export type DocumentPill = 'verified' | 'check' | 'unread'
-
-/**
- * The row's badge is the ROLL-UP of its fact colours:
- *   unread  — no fact could be assessed yet (the check hasn't run);
- *   verified— every assessable fact is verified;
- *   check   — at least one fact is partial or not-verified.
- * Deriving from documentFacts means the earner IC (parent_ic) is judged by its income
- * relationship check, not the student-identity verdict it never gets — which removes the
- * old "earner IC always Unread" bug.
- */
-export function documentPill(doc: AdminApplicantDocument): DocumentPill {
-  const facts = documentFacts(doc).filter((f) => f.status !== 'unknown')
-  if (facts.length === 0) return 'unread'
-  return facts.every((f) => f.status === 'verified') ? 'verified' : 'check'
 }

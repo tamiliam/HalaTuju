@@ -53,7 +53,7 @@ function pathwayPair(c: Check): Pair {
 }
 
 /** The offer letter's rows from the document's authenticity word and its `pathway_check`. */
-export function offerRows(authStatus: unknown, c: Check): OfferRow[] {
+function offerRows(authStatus: unknown, c: Check): OfferRow[] {
   const s = authStatus
   const type: Pair | null = !s || s === 'genuine' || s === 'likely_genuine' ? null
     : s === 'final_owed' ? ['unknown', s]

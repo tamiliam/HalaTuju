@@ -51,7 +51,8 @@ _ENGINE = re.compile(
     r'|resolution.*|genuineness|link_display|higher_results|income_str_ownership'
     r'|eligibility.*|pool|payments|.*_gift|gift_.*|.*_gifts)$')
 _NOT_ENGINES = {'tests', 'migrations', 'management', 'views', 'views_admin', 'emails', 'eval'}
-ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py'}
+ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py',
+                     'apps/scholarship/eval/chip_words_catalog.py'}   # Sprint 9 Phase A: eval-only, builds the catalog
 _CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
                  'doc_chips_offer'}   # Sprint 5: + academic; S6: + relationship; S7: + offer
 # The chip family itself (the student module imports the officer one), by FULL path: a file elsewhere
