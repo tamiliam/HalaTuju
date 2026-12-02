@@ -172,7 +172,7 @@ class TestTheSeedReportsTheTree(TestCase):
         self.assertIn('per_capita_ceiling=RM700', out.getvalue())
 
 
-SABAH_IC, SELANGOR_IC = '030303-12-1234', '030303-10-1234'
+SABAH_IC, SELANGOR_IC = '080505-12-1234', '080505-10-1234'
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

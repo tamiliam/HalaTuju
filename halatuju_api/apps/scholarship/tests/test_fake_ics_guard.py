@@ -127,13 +127,15 @@ EXCEPTIONS = {
     '../../courses/tests/test_nric_claim.py': 19,
     '../../courses/tests/test_profile_fields.py': 6,
     # Chunk 3: the minor-age cases need a birth year of 2009 or later and no agreed fake has one;
-    # the birth-state files push the numbers through the claim endpoint's 15-23 age check.
+    # the birth-state files and test_criteria_readers.py push the numbers through the claim
+    # endpoint's 15-23 age check.
     'test_anomaly_engine.py': 1,
     'test_birth_state.py': 2,
     'test_birth_state_followups.py': 3,
     'test_birth_state_td376_377.py': 7,
     'test_bursary_agreement.py': 1,
     'test_consent.py': 2,
+    'test_criteria_readers.py': 2,
     'test_details.py': 1,
 }
 
