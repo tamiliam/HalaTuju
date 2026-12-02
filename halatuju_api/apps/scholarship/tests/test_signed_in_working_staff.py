@@ -122,6 +122,20 @@ class SignedInWorkingStaffTest(TestCase):
         with self.assertNoLogs(notifications_logger, level='WARNING'):
             self.assertTrue(staff_notifications.org_admin_side(found_case))
 
+    def test_a_listed_pending_invitee_stays_fenced_to_their_own_organisation(self):
+        # Lead ruling B lists a pending invitee; the org-fence still holds. Another organisation's admin
+        # never sees them on the list and gets 404 (never 403) on their page; their own admin sees them.
+        other_org = PartnerOrganisation.objects.create(code='si-fence-org', name='Fence Org')
+        stranger = make_admin('org_admin', owning_org=other_org, uid='si-fence-lead', first_seen_at=timezone.now())
+        stranger_client = authed_client(stranger)
+        reply = stranger_client.get(REVIEWERS)
+        self.assertEqual(reply.status_code, 200, reply.content[:200])   # their own list opens
+        self.assertNotIn(self.pending.pk, {r['id'] for r in reply.json()['reviewers']})
+        r = stranger_client.get(f'{REVIEWERS}{self.pending.pk}/')
+        self.assertEqual(r.status_code, 404, r.content[:200])
+        own = {r['id']: r for r in authed_client(self.lead).get(REVIEWERS).json()['reviewers']}
+        self.assertIs(own[self.pending.pk]['signed_in'], False)
+
     def test_a_pending_invitee_reviewer_is_404_on_pause_and_programme_but_a_signed_in_one_is_not(self):
         # Lead ruling B (2026-12-02): the detail page now opens for them (test above); these two writes
         # stay working-staff only.
