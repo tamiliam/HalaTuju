@@ -48,7 +48,7 @@ monthly payment run, sign it off (Admin → Org Admin), and send it to Vircle.
    - **TAANUSIYA A/P MUGINDRAN** (app 10) and **DIVASHINI A/P MURUGAN** (app 18) were paid
      RM300 instead of RM200 → pay **RM100 on the 1 Aug 2026 run**, then RM200/month from
      1 Sep 2026.
-   - **SHAARVESHWAAR A/L DEWARAJAN** (app 61, UA diploma/university, reports 19 July) was paid
+   - **MUGILAN ARIVAN A/L KAVINDRAN** (app 61, UA diploma/university, reports 19 July) was paid
      RM200 before starting his programme → **skip the 1 Aug 2026 run**, resume RM200/month
      from 1 Sep 2026.
 8. **Vircle ID capture:** today's IDs come from the owner's CSV (one-off import). In future the
@@ -73,7 +73,7 @@ monthly payment run, sign it off (Admin → Org Admin), and send it to Vircle.
   `chosen_pathway`, and `award_amount` populated, and all 30 match the CSV by NRIC
   (digits-only comparison; 0 mismatches). Pathways: matric(12), stpm(5), poly(5), asasi(2),
   pismp(3), university(3). TAANUSIYA/DIVASHINI verified as STPM RM3,000 (awards stay as-is
-  under the 15-month rule); SHAARVESHWAAR verified as `university`, reporting 2026-07-19.
+  under the 15-month rule); MUGILAN verified as `university`, reporting 2026-07-19.
 - **Vircle ID is NOT in the database.** It exists only in the CSV (13 digits; all 30 share the
   prefix `8000400175`). New field + import + Action-Centre capture needed.
 - **Vircle confirmation** = `ResolutionItem(code='vircle_setup_pending', status='resolved')`
@@ -181,7 +181,7 @@ amount_due = clamp(RATE − payment_credit, 0, award_amount − paid_to_date)
 It is how the **July regularisation** is encoded once and consumed automatically:
 - TAANUSIYA (app 10): credit **100** → Aug run defaults to RM100, credit clears, Sep+ RM200. ✓
 - DIVASHINI (app 18): credit **100** → same. ✓
-- SHAARVESHWAAR (app 61): credit **200** (paid before starting) → Aug run defaults to RM0 —
+- MUGILAN (app 61): credit **200** (paid before starting) → Aug run defaults to RM0 —
   shown in the run as included-at-zero with the reason "credit from advance payment" — credit
   clears, Sep+ RM200. ✓
 
@@ -377,7 +377,7 @@ locks; a student resolving the Vircle task with a bad ID is rejected, with a goo
 Deploy api+web (the feature's single deploy). Run `import_vircle_csv` on prod (dry-run first,
 owner eyeballs the reconciliation, then live). Verify in prod: paid-to-date figures match the
 owner's sheet for all 30; create the real **1 Aug 2026 draft run** and check it shows RM100
-for TAANUSIYA and DIVASHINI, RM0/skip for SHAARVESHWAAR, RM200 for everyone else eligible.
+for apps 10 and 18, RM0/skip for MUGILAN (app 61), RM200 for everyone else eligible.
 Docs: CHANGELOG, `docs/scholarship/role-matrix.md` (payments powers), project CLAUDE.md
 Next-Sprint note, retrospective. `wat_lint` + sprint-close per workflow.
 

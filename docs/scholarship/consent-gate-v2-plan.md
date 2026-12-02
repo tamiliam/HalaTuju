@@ -10,7 +10,7 @@ dropped (route stays authoritative). ✅ The post-consent summary page + lock-at
 **DROPPED:** (a) the *document-first verdict* — it would make the route NON-authoritative, but the strict route-aware
 gate (S1) + the manual slotting already prevent the route/doc mismatch it was meant to fix; the route stays
 authoritative. (b) the *re-extraction backfill* — the user re-runs legacy docs by hand in the cockpit (the "Re-run"
-button, as done for Divashini/Yeswindran/Vaishnavi). No verdict-logic change, no new migration in either sprint.
+button, as done for three students). No verdict-logic change, no new migration in either sprint.
 
 ## Objective
 The consent/submission gate (`consent_blockers`) currently treats income proof as the old S23 rule —
@@ -90,7 +90,7 @@ Rare; accepted. A deliberate "informal, no letter" sub-path could be added later
   en/ms/ta parity.
 
 ## Knock-on effects
-- The four students we hand-slotted on 2026-06-05 get correct blockers: Dinesh & Sharmila → STR doc or switch to
+- The four students we hand-slotted on 2026-06-05 get correct blockers: two of them → STR doc or switch to
   salary; Divashini & Janani → birth certificate.
 - Existing `income_proof_missing` becomes an orphan code once replaced (remove from i18n/codepaths).
 - Interaction with the **document-first verdict** (the other half of TD-085): the gate decides *what must be uploaded*;
@@ -163,7 +163,7 @@ Untouched (no income docs to slot): #12, #13, #17, #19.
 | 10 | Taanusiya | `salary` / `['mother']`; docs tagged mother | mother owes BC (gross RM3,048) |
 | 11 | Nesha | `salary` / `['mother']`; docs tagged mother | salary slip unread; mother owes BC |
 
-STR validity (user manual check 2026-06-05): Vaishnavi = valid → STR; Yeswindran = invalid → salary. System copies
+STR validity (user manual check 2026-06-05): one student = valid → STR; another = invalid → salary. System copies
 still unread until the TD-085 re-extraction backfill (cosmetic for the cockpit, not the routing).
 
 ## ✅ SHIPPED 2026-06-07 — post-consent summary page + lock-at-Continue (retro `docs/retrospectives/retrospective-review-submit-flow.md`)
@@ -214,7 +214,7 @@ Proposed utility-bill fact labels (in `officerCockpit.documentFacts` + backend `
   same household verdict; reuses existing logic.)
 - **Outstanding** — shown ONLY when arrears > current charge (a genuine hardship signal); 🟢 when shown, hidden otherwise.
 - **Orange note** (like the salary-slip warning) when the bill is in someone else's name — account holder doesn't match
-  the student or any uploaded parent IC. (e.g. Vaishnavi's water bill is in "Rajeswari A/P Ramolingom".)
+  the student or any uploaded parent IC. (e.g. one student's water bill is in a relative's name.)
 
 Scope: `income_engine.utility_check` (+ a billing_period date parser) · `documentFacts` utility facts + conditional
 Outstanding · the orange name note in the cockpit `docRow` · i18n (Current/Reasonable/Outstanding labels + the note) ·

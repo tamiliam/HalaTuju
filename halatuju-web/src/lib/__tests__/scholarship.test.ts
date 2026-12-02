@@ -360,8 +360,8 @@ describe('applyFormError', () => {
     expect(applyFormError(baseForm({ consentToContact: false }))).toBe('consent')
   })
   it('hard-blocks when the declaration name does not match the About Me name', () => {
-    // Name entered twice and they differ → blocked (the Sharmila 1204 vs real-name case).
-    expect(applyFormError(baseForm({ name: 'Sharmila 1204', declarationName: 'Sharmila A/P Sanggar' }))).toBe('declarationMismatch')
+    // Name entered twice and they differ → blocked (the name-plus-number vs full-name case).
+    expect(applyFormError(baseForm({ name: 'Kavinaya 1204', declarationName: 'Kavinaya A/P Odayappan' }))).toBe('declarationMismatch')
     // Forgiving on case/whitespace — those never trap a genuine student.
     expect(applyFormError(baseForm({ name: 'Priya  Devi', declarationName: ' priya devi ' }))).toBeNull()
     // Checked after the declaration-present gate (an empty signature is 'declaration', not a mismatch).
@@ -564,12 +564,12 @@ describe('formatAddress', () => {
     expect(formatAddress(['TB 456,JALAN CONTOH 4,TAMAN CONTOH', '78000 ALOR GAJAH', 'MELAKA']))
       .toBe('TB 456, Jalan Contoh 4, Taman Contoh, 78000 Alor Gajah, Melaka')
     // short all-caps road codes (TBK) and number tokens (2/5) are kept verbatim
-    expect(formatAddress(['No.363, Jalan TBK 2/5, Taman Bukit Kepayang', '70200 Seremban', 'Negeri Sembilan']))
-      .toBe('No.363, Jalan TBK 2/5, Taman Bukit Kepayang, 70200 Seremban, Negeri Sembilan')
+    expect(formatAddress(['No.101, Jalan TCJ 2/5, Taman Contoh Jaya', '70200 Seremban', 'Negeri Sembilan']))
+      .toBe('No.101, Jalan TCJ 2/5, Taman Contoh Jaya, 70200 Seremban, Negeri Sembilan')
   })
   it('normalises comma spacing and collapses whitespace', () => {
-    expect(formatAddress(['No 2,  Laluan  Sri Pengkalan 14', '31450 Ipoh', 'Perak']))
-      .toBe('No 2, Laluan Sri Pengkalan 14, 31450 Ipoh, Perak')
+    expect(formatAddress(['No 1,  Laluan  Contoh Indah 14', '31450 Ipoh', 'Perak']))
+      .toBe('No 1, Laluan Contoh Indah 14, 31450 Ipoh, Perak')
   })
 })
 

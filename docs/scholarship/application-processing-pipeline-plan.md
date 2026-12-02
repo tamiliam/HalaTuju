@@ -210,7 +210,7 @@ batch (one deploy), separate from the bigger Check-2 state-machine sprint.
 
 1. **Cockpit layout overflow (REAL BUG).** The two-column grid
    (`admin/scholarship/[id]/page.tsx:427` `lg:grid-cols-[1fr_340px]`) breaks for
-   applicants with **long verdict-tile text** (Melinda, PAVALAHARASI, NESHA): the left
+   applicants with **long verdict-tile text** (three applicants; names removed): the left
    column has **no `min-w-0`**, so long unbreakable content stops it shrinking and pushes
    the **Record-verdict panel off-screen**. Fine for short-text applicants (VAISHNAVI).
    **Fix:** `min-w-0` on the left column (line 430) + the tile grid/tiles; wrap/clamp the

@@ -190,14 +190,14 @@ describe('relationshipDocFor + wizardComplete', () => {
 
 describe('hasPatronymic — Malaysian parentage connectors', () => {
   it('detects A/L · A/P · S/O · D/O · bin · binti · @ (incl. spaced slash)', () => {
-    expect(hasPatronymic('SHAARVESHWAAR A/L DEWARAJAN')).toBe(true)
-    expect(hasPatronymic('DIVASHINI A / P MURUGAN')).toBe(true)
+    expect(hasPatronymic('MUGILAN ARIVAN A/L KAVINDRAN')).toBe(true)
+    expect(hasPatronymic('KAVINAYA A / P ODAYAPPAN')).toBe(true)
     expect(hasPatronymic('AHMAD BIN ALI')).toBe(true)
     expect(hasPatronymic('SITI BINTI OSMAN')).toBe(true)
     expect(hasPatronymic('LEE WEI @ ALI')).toBe(true)
   })
-  it('is false for a mononym (the #55 / DIVIYA case) and blanks', () => {
-    expect(hasPatronymic('DIVIYA')).toBe(false)
+  it('is false for a mononym (the #55 case) and blanks', () => {
+    expect(hasPatronymic('NILA')).toBe(false)
     expect(hasPatronymic('')).toBe(false)
     expect(hasPatronymic(null)).toBe(false)
     expect(hasPatronymic('BINTANG')).toBe(false)   // not a bare "bin" token

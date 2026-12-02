@@ -18,9 +18,9 @@ const PROD = [
       created_at: '2026-07-08T00:00:00Z' }),
   s({ id: 6, name: 'chong lee ai', given: '20000.00', students: 1, status: 'approved',
       created_at: '2026-07-17T00:00:00Z' }),
-  s({ id: 8, name: 'Goban Arasu', given: '10000.00', students: 1, status: 'approved',
+  s({ id: 8, name: 'Darshan Contoh', given: '10000.00', students: 1, status: 'approved',
       created_at: '2026-07-21T00:00:00Z' }),
-  s({ id: 2, name: 'Kalaiyarasi a/p Gurusamy', given: '0.00', students: 0, status: 'rejected',
+  s({ id: 2, name: 'Kavitha a/p Contoh', given: '0.00', students: 0, status: 'rejected',
       created_at: '2026-06-15T00:00:00Z' }),
   s({ id: 1, name: 'Se. Kavindran', given: '2000.00', students: 0, status: 'approved',
       created_at: '2026-05-31T00:00:00Z', last_seen_at: '2026-07-28T00:00:00Z' }),
@@ -39,14 +39,14 @@ describe('the column set', () => {
 
   it('defaults to newest registration first — what the list did before it was sortable', () => {
     expect(DEFAULT_SORT).toEqual({ key: 'registered', dir: 'desc' })
-    expect(names(sortSponsors(PROD, 'registered', 'desc'))[0]).toBe('Goban Arasu')
+    expect(names(sortSponsors(PROD, 'registered', 'desc'))[0]).toBe('Darshan Contoh')
   })
 })
 
 describe('given', () => {
   it('sorts as money, so 100,000 leads and 9,000 does not beat 20,000', () => {
     expect(names(sortSponsors(PROD, 'given', 'desc'))[0]).toBe('Suresh Thiru')
-    expect(names(sortSponsors(PROD, 'given', 'asc'))[0]).toBe('Kalaiyarasi a/p Gurusamy')
+    expect(names(sortSponsors(PROD, 'given', 'asc'))[0]).toBe('Kavitha a/p Contoh')
   })
 })
 

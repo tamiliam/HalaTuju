@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-887 part 2 - web test fixtures and docs use invented names; TD-887 fixed, TD-890 logged (web tests and docs, NOT YET RUN, 2026-12-03)
+
+- **What:** names, addresses, IC numbers and e-wallet numbers in web tests that may belong to real people are now invented. Doc lines that named live students, or a partner contact, now use an invented name, an application number or a neutral phrase.
+- **Where:** web tests (`sponsorTable`, `scholarship`, `incomeWizard`, the admin payment run page, the source console fixtures, `SourceLists`, `SourceStudent`); docs (CHANGELOG, decisions, technical debt, two scholarship plans, two archived plans, two retrospectives).
+- **Kept:** each assert keeps its meaning; sort orders, the name-mismatch check and the address formatting cases work as before. No production code changed. Part 1 (65e4f0721) did the api tests.
+- **Logged:** TD-890 lists further names that may be real, by file and line only. Nothing was changed there; it is fixed after the audit.
+- **Not yet run:** tests not yet run at commit time; the lane runs them in the queue.
+
 ### docs: TD-885 part 2 - old names in docs are replaced by the invented ones; TD-887 logged (docs only, 2026-12-03)
 
 - **What:** older doc lines (CHANGELOG, sprint history, lessons, retrospectives, plans and technical debt) still named the people and streets from `test_vision.py` and `test_verdict_engine.py`. Each one now uses the same invented name or address the tests use. TD-884 and TD-885 are marked complete.
@@ -29463,7 +29471,7 @@ pytest + 455 jest**; golden masters intact.
   - **MyKad name extraction fixed — it was grabbing a locality as the name.** `_extract_name` used "longest all-caps
     line," so a locality (e.g. `TAMAN SRI CONTOH`) could out-run the real name → a false name mismatch. It now anchors
     on the **parentage marker** (A/L, A/P, S/O, D/O, BIN, BINTI), which appears in the name and never in an address;
-    falls back to the line right after the NRIC (e.g. Chinese names), then to longest. (Dinesh/Janani cases.)
+    falls back to the line right after the NRIC (e.g. Chinese names), then to longest. (Two live cases.)
   - **A name mismatch no longer hard-blocks consent when the NRIC matches.** The NRIC is the hard identity key, so a
     flaky name OCR shouldn't block an NRIC-verified student (`_ic_identity_blockers`); a name mismatch blocks only when
     the NRIC *also* fails (a genuine wrong-IC). The admin still sees the soft name-mismatch chip.
@@ -29741,7 +29749,7 @@ Two polish items continuing the 2.16.x admin/apply pass.
 
 Three fixes from reviewing an applicant whose card showed a username, no email, and a too-low merit:
 
-- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "SHARMILA A/P MAHADEVAN") in preference to `profile.name`, which is often the Google display name/handle ("Sharmila 1204"). New `_full_name()` helper used by both admin serializers.
+- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "KAVINAYA A/P ODAYAPPAN") in preference to `profile.name`, which is often the Google display name/handle ("Kavinaya 1204"). New `_full_name()` helper used by both admin serializers.
 - **Email** — the Contact card now shows the applicant's **login/comms email** (`notify_email`, captured at submit from their Google account) when the optional `contact_email` is blank. (The applicant *did* log in with an email; it just wasn't being surfaced.) `notify_email` added to the admin serializer.
 - **Merit-score bug** — `get_merit_score` scored grades directly from `profile.grades`, which stores History under the key `hist`, while the engine's core expects `history`. So **History was read as a fail (G)** and merit was understated (e.g. 62.6 → **68.9** once History is counted). Fixed by applying the same `hist`→`history` rename the eligibility flow uses. Affects every applicant's displayed merit.
 - Additive only — no migration. Backend test covers all three; golden masters unchanged; jest 155; `next build` clean.
