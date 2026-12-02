@@ -25,7 +25,7 @@ afterEach(() => {
   global.fetch = realFetch
 })
 
-const IC = '080918-08-1813'
+const IC = '030303-08-1813'
 const TAMIL = 'தமிழ்செல்வி'
 const MALAY = 'Nur Aisyah binti Abdullah'
 

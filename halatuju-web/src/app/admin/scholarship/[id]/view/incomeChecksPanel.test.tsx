@@ -30,7 +30,7 @@ jest.mock('@/lib/i18n', () => ({ useT: () => ({ t, locale: 'en' }) }))
 const base = { household_member: 'father', original_filename: 'x.pdf', storage_path: 'x', uploaded_at: '2026-10-30T00:00:00Z',
   superseded_at: null, download_url: 'https://example.test/x.pdf', content_type: 'application/pdf' }
 
-const proof = { name: 'SAMPLE EARNER SLIP', nric: '700101010001', member: 'father', ic_present: true,
+const proof = { name: 'SAMPLE EARNER SLIP', nric: '030303010001', member: 'father', ic_present: true,
   name_status: 'close', nric_status: 'match',
   points: [{ key: 'amount', value: '1500' }, { key: 'period', value: 'Jan 2001' }] }
 
@@ -71,8 +71,8 @@ const ic = (id: number, member: string, extra: Record<string, unknown> = {}) => 
   superseded_at: null, income_ic_check: { member, name: 'x', nric: 'x' }, ...extra,
 })
 
-const defaultIcs = () => [ic(9, 'father', { vision_name: 'SAMPLE FATHER IC', vision_nric: '700101010009' }),
-  ic(10, 'father', { vision_name: 'SAMPLE OLD IC', vision_nric: '700101010010', superseded_at: '2026-10-20T00:00:00Z' })]
+const defaultIcs = () => [ic(9, 'father', { vision_name: 'SAMPLE FATHER IC', vision_nric: '030303010009' }),
+  ic(10, 'father', { vision_name: 'SAMPLE OLD IC', vision_nric: '030303010010', superseded_at: '2026-10-20T00:00:00Z' })]
 
 const app = (doc: unknown, ics: unknown[] = defaultIcs(), extra: Record<string, unknown> = {}) => ({
   name: 'SAMPLE STUDENT', father_name: 'SAMPLE FATHER', mother_name: '', other_family_members: [],
@@ -109,7 +109,7 @@ const NOT_SHOWN = { name: '', nric: '' }
 describe('the drawer row for an income document', () => {
   test.each([['slip', slip], ['epf', epf], ['support', support]])('%s shows no name and no IC number', (_n, make) => {
     const text = open(make()).r.container.textContent || ''
-    for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '700101010001', '700101010009']) expect(text).not.toContain(s)
+    for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '030303010001', '030303010009']) expect(text).not.toContain(s)
   })
 })
 
@@ -117,7 +117,7 @@ describe('the Checks panel for a salary slip', () => {
   test('names and IC numbers side by side, no Rule line, the values with field names', async () => {
     const text = await panel(slip())
     for (const s of ['Name on the document', 'SAMPLE EARNER SLIP', 'Name on the IC', 'SAMPLE FATHER IC',
-      'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009',
+      'IC No on the document', '030303-01-0001', 'IC No on the IC', '030303-01-0009',
       'Pay period', 'Jan 2001',
       'Amount', 'RM 1500']) {
       expect(text).toContain(s)
@@ -157,21 +157,21 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
     // The card's check reads the tag, else the declared earner: here the earner is the slip's member.
     const card = ic(3, '', { income_ic_check: { member: 'father', name: 'x', nric: 'x' } })
     expect(pairedIc('father', [card], { income_route: 'str', income_earner: 'father' }))
-      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '700101-01-0003' })
+      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '030303-01-0003' })
     expect(pairedIc('father', [card], { income_route: '', income_earner: 'father' }))
-      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '700101-01-0003' })
+      .toEqual({ name: 'SAMPLE UNTAGGED IC 3', nric: '030303-01-0003' })
   })
   test('an untagged card with no earner named is "Not shown": its wrong-card check was not made for the slip member', async () => {
     // Blank route, no earner: the engine compares this card with the father slip, but the card's own
     // check has member '' so its display_wrong_card says nothing about the father (it may be another person).
-    const card = ic(3, '', { vision_nric: '991231149999', income_ic_check: { member: '', display_wrong_card: false } })
+    const card = ic(3, '', { vision_nric: '030303149999', income_ic_check: { member: '', display_wrong_card: false } })
     const c = pairedIc('father', [card], { income_route: '', income_earner: '' })
     expect(c.nric).toBe('')
     expect(c.name).toBe('')
     const doc = slip()
     const text = await panel(doc, app(doc, [card], { income_route: '', income_earner: '' }))
     expect(text).toContain('Not shown')
-    for (const s of ['SAMPLE UNTAGGED IC 3', '991231-14-9999']) expect(text).not.toContain(s)
+    for (const s of ['SAMPLE UNTAGGED IC 3', '030303-14-9999']) expect(text).not.toContain(s)
   })
   test('a tagged card whose check names another member is "Not shown"', () => {
     expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { member: 'mother' } })])).toEqual(NOT_SHOWN)
@@ -210,12 +210,12 @@ describe('the IC beside a slip is only the card the engine compared (_cluster_do
     expect(pairedIc('father', [ic(3, 'father', { income_ic_check: { member: 'father', deferred: true } })])).toEqual(NOT_SHOWN)
   })
   test('a junk name (an IC number, a label, stray marks) is "Not shown"', () => {
-    for (const vision_name of ['700101010003', '- :', 'Nm', 'NAMA :', 'PENERIMA', 'NAMA PENERIMA :', 'BIN', ': KAD PENGENALAN -']) {
+    for (const vision_name of ['030303010003', '- :', 'Nm', 'NAMA :', 'PENERIMA', 'NAMA PENERIMA :', 'BIN', ': KAD PENGENALAN -']) {
       expect(pairedIc('father', [ic(3, 'father', { vision_name })]).name).toBe('')
     }
   })
   test('a real name keeps only its name: the "NAMA :" label, a glued IC number and stray marks go', () => {
-    expect(pairedIc('father', [ic(3, 'father', { vision_name: 'NAMA : SAMPLE PERSON  BIN TEST 700101-01-0003 :' })]).name)
+    expect(pairedIc('father', [ic(3, 'father', { vision_name: 'NAMA : SAMPLE PERSON  BIN TEST 030303-01-0003 :' })]).name)
       .toBe('SAMPLE PERSON BIN TEST')
     expect(pairedIc('father', [ic(3, 'father', { vision_name: '- : Sample Nama' })]).name).toBe('Sample Nama')
   })

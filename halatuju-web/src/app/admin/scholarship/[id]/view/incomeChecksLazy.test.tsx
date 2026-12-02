@@ -28,7 +28,7 @@ jest.mock('@/lib/incomePanel', () => {
 const base = { household_member: 'father', original_filename: 'x.pdf', storage_path: 'x', uploaded_at: '2026-10-30T00:00:00Z',
   superseded_at: null, download_url: 'https://example.test/x.pdf', content_type: 'application/pdf', chips: [], chip_pill: 'verified' }
 const slip = { ...base, id: 5, doc_type: 'salary_slip', figure_refused: false,
-  income_proof_check: { name: 'SAMPLE EARNER SLIP', nric: '700101010001', member: 'father', ic_present: true,
+  income_proof_check: { name: 'SAMPLE EARNER SLIP', nric: '030303010001', member: 'father', ic_present: true,
     name_status: 'match', nric_status: 'match', points: [{ key: 'amount', value: '1500' }, { key: 'period', value: 'Jan 2001' }] } }
 const resultsSlip = { ...base, id: 8, doc_type: 'results_slip' }
 

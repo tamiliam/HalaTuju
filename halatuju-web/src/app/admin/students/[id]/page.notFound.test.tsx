@@ -43,7 +43,7 @@ const gone = () => {
 
 const STUDENT = {
   supabase_user_id: 'uid-1', name: 'Test Student 07', email: 's@example.test',
-  nric: '081119-05-0548', phone: null, grades: {}, stpm_grades: {}, student_signals: {},
+  nric: '030303-05-0548', phone: null, grades: {}, stpm_grades: {}, student_signals: {},
   created_at: '2026-01-01T00:00:00Z',
 } as unknown as api.StudentDetailData
 

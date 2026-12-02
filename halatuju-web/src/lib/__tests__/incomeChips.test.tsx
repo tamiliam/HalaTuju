@@ -107,13 +107,13 @@ describe('the income chip line in the drawer', () => {
   })
 
   test('a wrong type caps Name and IC No red and drops the values', () => {
-    expect(shape(slip({ nric: '700101010001', nric_status: 'match' }, 'not_salary_slip')))
+    expect(shape(slip({ nric: '030303010001', nric_status: 'match' }, 'not_salary_slip')))
       .toEqual(['type:red', 'name:red', 'ic_no:red', 'date:green'])
     expect(shape(epf('not_epf'))).toEqual(['type:red', 'name:red'])
   })
 
   test('IC No: mismatch red, unreadable amber, one key', () => {
-    expect(shape(slip({ nric: '700101010001', nric_status: 'mismatch' }))).toContain('ic_no:red')
+    expect(shape(slip({ nric: '030303010001', nric_status: 'mismatch' }))).toContain('ic_no:red')
     expect(shape(slip({}, undefined, { vision_fields: { student_verdict: 'unreadable' } }))).toContain('ic_no:amber')
   })
 

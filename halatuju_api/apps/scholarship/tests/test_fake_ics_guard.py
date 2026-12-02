@@ -16,6 +16,7 @@ TESTS_DIR = Path(__file__).resolve().parent
 #: Files already cleaned. Add each new chunk's files here (a later chunk switches this to a folder glob).
 GUARDED_FILES = [
     'factories.py',
+    'fixtures/doc_chip_parity.json',
     'fixtures/slips/slip_a.json',
     'fixtures/slips/slip_b.json',
     'fixtures/slips/slip_c.json',

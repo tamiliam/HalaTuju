@@ -78,7 +78,7 @@ const doc = (id: number, docType: string, member: string, extra: Record<string, 
 /** The mother's STR: it names her, the father's IC does not match, her IC is not on file. */
 const mothersStr = (missing: string[], unreadable: string[] = []) => doc(9, 'str', 'father', {
   str_check: {
-    name: 'Kamala A/P Suppiah', nric: '750808-14-5002', status: 'Lulus', year: '2026',
+    name: 'Kamala A/P Suppiah', nric: '030303-14-5002', status: 'Lulus', year: '2026',
     member: 'father', name_status: 'mismatch', nric_status: 'mismatch',
     current_status: 'current', ic_present: true, ic_slots: { missing, unreadable },
   },

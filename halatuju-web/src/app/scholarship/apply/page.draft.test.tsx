@@ -47,10 +47,10 @@ const submit = submitScholarshipApplication as jest.Mock
 
 const ONE_OPEN = { open: true, cohort_name: 'B40 2026', programme_code: 'bp', choices: [], apply_copy: {} }
 const ALLOWED = { allowed: true, reason: '', application_id: null }
-const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '080101-14-1234', nric_verified: true }
+const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '030303-14-1234', nric_verified: true }
 
 const complete: ApplyFormState = {
-  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '080101-14-1234', referringOrg: 'other',
+  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
   homeState: 'Selangor', phone: '012-345 6789',
   householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
   parentName: 'Rajan', parentPhone: '012-777 8888', callLanguage: '',
@@ -147,7 +147,7 @@ describe('review F1 — another account signs in (in another tab) while this for
     expect(sessionStorage.getItem(APPLY_DRAFT_KEY)).toBeNull()
 
     // ...then B's own profile arrives and seeds the form — on About Me, with B's name.
-    const profileB = { ...profile, name: 'Siti Contoh', nric: '090202-10-2222' }
+    const profileB = { ...profile, name: 'Siti Contoh', nric: '030303-10-2222' }
     view.rerender(ctx(B, profileB))
     expect(await screen.findByDisplayValue('Siti Contoh')).toBeTruthy()
     expect(stepLine()).toContain('scholarship.apply.section.personal')
@@ -246,7 +246,7 @@ describe('the submit doors (Mobile M4)', () => {
 // Step 4: back from "Results wrong? Edit them" with OTHER results, the draft's My Plans answers belong
 // to the old results — never sent. She answers My Plans again; everything else comes back.
 describe('the results changed on the detour', () => {
-  const STPM = { ...sandboxProfileStpm, results_held: 'stpm', nric: '080101-14-1234', nric_verified: true }
+  const STPM = { ...sandboxProfileStpm, results_held: 'stpm', nric: '030303-14-1234', nric_verified: true }
   const mountAs = (prof: object) => render(
     <AuthContext.Provider value={{ status: 'ready', profile: prof, token: 'tkn', session: testSession, showAuthGate: () => {} } as never}>
       <ScholarshipApplyPage />

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: Clean 1 / TD-843 parts 2-3 chunk 1 - the doc chip parity fixture and the web tests use obvious fakes (tests only, NOT YET RUN, 2026-12-02)
+
+- **Scope:** `doc_chip_parity.json` and 38 web test files (37 test and fixture files plus `ic-utils.test.ts`) swapped from real-looking IC numbers to fakes (030303 with the original state and serial, so masks, state and gender digit are unchanged). Nothing is derived from an IC in the fixture or its readers (the chips read only whether an IC is present), so no expected value changed. Scan: 295 files / 1672 hits to 257 / 1500.
+- **By hand:** `ic-utils.test.ts` (too-old case now born 2000, the invalid-day case uses day 32, the 14-digit truncation case follows the new value); `ScholarshipConsent.test.tsx` keeps two different people (student and guardian). One too-young (born 2012) case is left because no fake date can express it.
+- **Guard:** `fixtures/doc_chip_parity.json` added to `GUARDED_FILES`; the guard reads only the API tests folder, so the web files are not covered by it.
+
 ### test: TD-859 - the doc chip IC assert checks the real fake prefix (NOT YET RUN, 2026-12-02)
 
 - **Fix:** the last assert in `test_a_raise_in_the_chips_falls_back_and_logs_no_value` now checks the 030303-14 prefix that the test raises, so it can fail if the log ever carries the exception text. Logged in technical-debt.md as TD-859. Tests only.

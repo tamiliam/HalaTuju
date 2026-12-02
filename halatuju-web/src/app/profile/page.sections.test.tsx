@@ -59,7 +59,7 @@ const updateMock = updateProfile as jest.Mock
 const claimMock = claimNric as jest.Mock
 
 const BASE = {
-  name: 'TEST STUDENT', gender: 'female', nationality: 'malaysian', nric: '050202-02-2022',
+  name: 'TEST STUDENT', gender: 'female', nationality: 'malaysian', nric: '030303-02-2022',
   preferred_state: 'Kedah', address: '12 Jalan A', postal_code: '08000', city: 'Sungai Petani',
   household_income: 2500, household_size: 5, angka_giliran: 'AB123C456',
   contact_email: 'c@example.com', contact_email_verified: true, contact_phone: '012-345 6789',
@@ -269,10 +269,10 @@ describe('identity section', () => {
   })
 
   it('shows the card flags and what is fixable when the IC is editable', async () => {
-    await mount({ nric_locked: false, ic_flags: ['name_differs'], ic_card_nric: '050202-02-2023', ic_card_name: 'CARD NAME' })
+    await mount({ nric_locked: false, ic_flags: ['name_differs'], ic_card_nric: '030303-02-2023', ic_card_name: 'CARD NAME' })
     editSection(0)
     expect(screen.getByText('profile.icFlagTitle')).toBeTruthy()
-    expect(screen.getByText('050202-02-2023')).toBeTruthy()
+    expect(screen.getByText('030303-02-2023')).toBeTruthy()
     expect(screen.getByText('CARD NAME')).toBeTruthy()
   })
 
@@ -291,9 +291,9 @@ describe('identity section', () => {
     claimMock.mockResolvedValue({ status: 'exists' })
     await mount({ nric_locked: false })
     editSection(0)
-    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '060303-03-3033' } })
+    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
     await save()
-    expect(claimMock).toHaveBeenCalledWith('060303-03-3033', false, { token: 'tkn' })
+    expect(claimMock).toHaveBeenCalledWith('030303-03-3033', false, { token: 'tkn' })
     expect(mockToast.showToast).toHaveBeenCalledWith('profile.icTaken', 'error')
     expect(updateMock).not.toHaveBeenCalled()
   })
@@ -302,7 +302,7 @@ describe('identity section', () => {
     claimMock.mockRejectedValue(new Error('403'))
     await mount({ nric_locked: false })
     editSection(0)
-    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '060303-03-3033' } })
+    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
     await save()
     expect(mockToast.showToast).toHaveBeenCalledWith('profile.icRefused', 'error')
     expect(updateMock).not.toHaveBeenCalled()
