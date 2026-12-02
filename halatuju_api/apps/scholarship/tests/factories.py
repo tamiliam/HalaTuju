@@ -408,9 +408,10 @@ def make_working_admin(role='reviewer', **kw):
     """A ``make_admin`` row that has SIGNED IN (``first_seen_at`` set): WORKING staff.
 
     ⚠ Owner rule 2026-12-01: a person who has never signed in (``first_seen_at`` null) is a pending
-    invitee — shown only under Invitations, never on a staff list or picker and never counted as staff
-    (`staff_lifecycle.has_signed_in` / `staff_permissions.signed_in`). A plain ``make_admin`` row is
-    such an invitee on those lists, so a fixture person MEANT to be working staff is made here."""
+    invitee — never on a picker and never counted as staff; the Reviewers table and page list them
+    labelled "Not signed in yet" (lead ruling B, 2026-12-02) (`staff_lifecycle.has_signed_in` /
+    `staff_permissions.signed_in`). A plain ``make_admin`` row is such an invitee, so a fixture person
+    MEANT to be working staff is made here."""
     kw.setdefault('first_seen_at', timezone.now())
     return make_admin(role, **kw)
 

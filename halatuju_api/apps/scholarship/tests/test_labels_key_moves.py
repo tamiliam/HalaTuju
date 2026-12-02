@@ -192,8 +192,9 @@ class PauseIsOfferedOnlyWhereACaseCouldBeHanded(TestCase):
         cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def custom(self, role, keys=None):
-        # Signed in (working staff): the Reviewers person page does not serve a never-signed-in invitee
-        # (owner, 2026-12-01), so without this a 404 below would come from the sign-in, not the table.
+        # Signed in (working staff): Pause takes working staff only and the page's `pausable` says so
+        # (2026-12-01; lead ruling B 2026-12-02), so without this a refusal below would come from the
+        # sign-in, not the table.
         if keys is None:
             return make_working_admin(role, owning_org=self.org)
         return make_working_admin(role, owning_org=self.org, permissions=keys)

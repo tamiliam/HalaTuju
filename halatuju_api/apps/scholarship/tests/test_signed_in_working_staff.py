@@ -1,6 +1,7 @@
-"""2026-12-01 (owner): a never-signed-in invitee shows ONLY under Invitations/Pending.
+"""2026-12-01 (owner): a never-signed-in invitee is not working staff.
 
-They are never Active, never counted as working staff, never offered in a pick list (LIST / DISPLAY
+Lead ruling B (2026-12-02, keeping the owner's 23 Nov ruling): they stay LISTED on the Reviewers table
+and page, labelled "Not signed in yet" (`signed_in` False), and are never pickable. They are never Active, never counted as working staff, never offered in a pick list (LIST / DISPLAY
 filters only: no write path refuses them). ONE rule serves every list: `staff_permissions.signed_in` for a
 queryset, its twin `staff_lifecycle.has_signed_in` for one row in hand. A case they already hold keeps its
 "assigned to" label. Synthetic names only.
@@ -40,11 +41,34 @@ class SignedInWorkingStaffTest(TestCase):
         self.assertFalse(staff_lifecycle.has_signed_in(self.pending))
         self.assertFalse(hasattr(staff_permissions, 'has_signed_in'))   # one row rule, one home
 
-    def test_the_reviewers_list_leaves_a_pending_invitee_out_and_keeps_a_signed_in_one(self):
-        ids = self.ids(REVIEWERS, 'reviewers')
-        self.assertIn(self.here.pk, ids)
-        self.assertNotIn(self.pending.pk, ids)
-        self.assertIn(self.gone.pk, ids)   # a revoked row stays listed, with Restore
+    def test_the_reviewers_list_labels_a_pending_invitee_and_keeps_a_signed_in_one(self):
+        # Lead ruling B (2026-12-02): the pending invitee is LISTED, with `signed_in` False (the web's
+        # "Not signed in yet" in place of Active); a signed-in reviewer carries True.
+        rows = {r['id']: r for r in authed_client(self.lead).get(REVIEWERS).json()['reviewers']}
+        self.assertIs(rows[self.here.pk]['signed_in'], True)
+        self.assertIs(rows[self.pending.pk]['signed_in'], False)
+        self.assertIn(self.gone.pk, rows)   # a revoked row stays listed, with Restore
+
+    def test_the_reviewer_page_opens_for_a_pending_invitee_with_the_same_signal(self):
+        client = authed_client(self.lead)
+        for who, seen in ((self.pending, False), (self.here, True)):
+            r = client.get(f'{REVIEWERS}{who.pk}/')
+            self.assertEqual(r.status_code, 200, r.content[:200])
+            body = r.json()
+            self.assertEqual((body['signed_in'], body['person']['signed_in']), (seen, seen))
+            self.assertIs(body['pausable'], seen)   # Pause is for working staff only (endpoint below)
+
+    def test_a_listed_pending_invitee_is_still_never_picked(self):
+        from unittest.mock import patch
+        self.assertIn(self.pending.pk, self.ids(REVIEWERS, 'reviewers'))
+        self.assertNotIn(self.pending.pk, self.ids(ASSIGNABLE, 'admins'))
+        case = make_application('profile_complete', cohort=make_cohort(owning_organisation=self.org))
+        with patch('apps.scholarship.services.assignment.is_ready_for_assignment', return_value=True):
+            r = authed_client(self.lead).post(f'/api/v1/admin/scholarship/applications/{case.pk}/assign/',
+                                              {'reviewer_id': self.pending.pk}, format='json')
+        self.assertEqual((r.status_code, r.json().get('code')), (400, 'not_signed_in'), r.content[:200])
+        case.refresh_from_db()
+        self.assertIsNone(case.assigned_to_id)
 
     def test_the_assign_picker_leaves_a_pending_invitee_out_and_keeps_a_signed_in_one(self):
         ids = self.ids(ASSIGNABLE, 'admins')
@@ -66,8 +90,8 @@ class SignedInWorkingStaffTest(TestCase):
         detail = authed_client(self.lead).get(f'/api/v1/admin/scholarship/applications/{case.pk}/')
         self.assertEqual(detail.status_code, 200, detail.content[:300])
         self.assertEqual(detail.json()['assigned_to_name'], self.pending.name)
-        # The Reviewers list leaves the pending holder out without tripping on the case they hold.
-        self.assertNotIn(self.pending.pk, self.ids(REVIEWERS, 'reviewers'))
+        # The Reviewers list keeps the pending holder (lead ruling B) without tripping on the case they hold.
+        self.assertIn(self.pending.pk, self.ids(REVIEWERS, 'reviewers'))
 
     def test_the_gift_report_leaves_a_pending_invitee_out_and_keeps_a_signed_in_one(self):
         ids = set(staff_gift.unchosen_rows().values_list('pk', flat=True))
@@ -97,11 +121,13 @@ class SignedInWorkingStaffTest(TestCase):
         with self.assertNoLogs(notifications_logger, level='WARNING'):
             self.assertTrue(staff_notifications.org_admin_side(found_case))
 
-    def test_a_pending_invitee_reviewer_is_404_on_detail_pause_and_programme_but_a_signed_in_one_is_not(self):
+    def test_a_pending_invitee_reviewer_is_404_on_pause_and_programme_but_a_signed_in_one_is_not(self):
+        # Lead ruling B (2026-12-02): the detail page now opens for them (test above); these two writes
+        # stay working-staff only.
         client = authed_client(self.lead)
         for who, expected_404 in ((self.pending, True), (self.here, False)):
             base = f'{REVIEWERS}{who.pk}/'
-            replies = [client.get(base), client.post(base + 'pause/', {'paused': True}, format='json'),
+            replies = [client.post(base + 'pause/', {'paused': True}, format='json'),
                        client.post(base + 'programme/', {'programme_ids': []}, format='json')]
             for r in replies:
                 if expected_404:

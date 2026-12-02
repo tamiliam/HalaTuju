@@ -49,8 +49,8 @@ class _Base(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(
             code='pz-2026', name='PZ', year=2026, owning_organisation=cls.org)
 
-        # Working staff have SIGNED IN: the Reviewers list and person page leave a never-signed-in
-        # invitee out (owner, 2026-12-01), so each refusal below stays about the role or the fence.
+        # Working staff have SIGNED IN: Pause and gifts take working staff only (2026-12-01; a pending
+        # invitee is listed but labelled, lead ruling B), so each refusal below stays about the role or the fence.
         seen = timezone.now()
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='pz-oa', role='org_admin', is_active=True, first_seen_at=seen,

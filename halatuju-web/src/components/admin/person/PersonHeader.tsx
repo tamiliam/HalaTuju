@@ -5,7 +5,7 @@ import { setReviewerPaused } from '@/lib/admin-api'
 import { formatDate, formatDateTime } from '@/lib/formatDate'
 import { useT } from '@/lib/i18n'
 import { seenAgo } from '@/lib/lastSeen'
-import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
+import { STAFF_STATUS_TONE, notSignedInYet, staffStatusKey } from '@/lib/staffStatus'
 import TableChips from '@/components/admin/TableChips'
 import ReviewerGiftsCell from '@/components/admin/ReviewerGifts'
 import { ReviewerFigures } from './ReviewerParts'
@@ -47,6 +47,7 @@ export default function PersonHeader({ data, token, mayManage, actions, mentorFi
   const [busy, setBusy] = useState(false)
   const [pauseError, setPauseError] = useState('')
   const status = staffStatusKey(p)
+  const pendingReviewer = !!reviewer && notSignedInYet(reviewer)
   // ⚠ The target side is the server's (#39 S4): `pausable` is the pause endpoint's own rule. D9: only
   // a reviewer is offered Pause. T3 review: a payload without `pausable` (an older api) offers none — a
   // switch the endpoint might refuse is worse than one that is missing for a few minutes.
@@ -74,8 +75,14 @@ export default function PersonHeader({ data, token, mayManage, actions, mentorFi
           <TableChips tables={p.tables} lead={p.lead} testId="person-tables" current={chips?.current}
             hrefs={chips?.hrefs} />
           <p className="text-sm text-ground-500 flex flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="person-facts">
-            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${STAFF_STATUS_TONE[status]}`}
-              data-testid="person-status">{t(`admin.reviewers.status.${status}`)}</span>
+            {/* Lead ruling B (2026-12-02): a reviewer invited but never signed in is listed, never Active. */}
+            {pendingReviewer ? (
+              <span className="px-2 py-0.5 rounded-full text-xs bg-ground-100 text-ground-600"
+                data-testid="person-not-signed-in">{t('admin.team.notSignedIn')}</span>
+            ) : (
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${STAFF_STATUS_TONE[status]}`}
+                data-testid="person-status">{t(`admin.reviewers.status.${status}`)}</span>
+            )}
             <span aria-hidden>·</span>
             <span data-testid="person-joined">{t('admin.reviewers.detail.joined', { date: formatDate(p.joined_at) })}</span>
             <span aria-hidden>·</span>
@@ -98,7 +105,8 @@ export default function PersonHeader({ data, token, mayManage, actions, mentorFi
           {reviewer && (reviewer.programmes ?? []).length > 1 && (
             <div className="text-sm text-ground-500 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{t('admin.reviewers.detail.giftLabel')}</span>
-              <ReviewerGiftsCell reviewer={reviewer} options={reviewer.programmes} token={token} canEdit={mayManage}
+              <ReviewerGiftsCell reviewer={reviewer} options={reviewer.programmes} token={token}
+                canEdit={mayManage && !pendingReviewer /* the gift write 404s for them, as Pause does */}
                 onSaved={(gifts) => onPatch((d) => ({ ...d, reviewer: d.reviewer && { ...d.reviewer, gifts } }))} />
             </div>
           )}

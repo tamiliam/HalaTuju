@@ -554,6 +554,24 @@ describe('what the reviewers table gained (2026-09-09)', () => {
     expect(ui().queryByText('admin.restore')).toBeNull()
   })
 
+  it('lead ruling B (2026-12-02): a pending invitee is LISTED, labelled "Not signed in yet", never Active', async () => {
+    mockApi.listReviewers.mockResolvedValue({
+      reviewers: [
+        { ...REVIEWERS[0], signed_in: true },
+        { ...REVIEWERS[0], id: 77, name: 'Pending Person', email: 'pending@example.org', signed_in: false },
+      ] as unknown as api.AdminReviewer[],
+      programmes: giftChoices,
+    })
+    render(<AdminReviewersList />)
+    await waitFor(() => expect(screen.getAllByText('Pending Person').length).toBeGreaterThan(0))
+    for (const where of [ui(), within(cards())]) {
+      expect(where.getByTestId('reviewer-not-signed-in-77').textContent).toBe('admin.team.notSignedIn')
+      expect(where.queryByTestId('reviewer-not-signed-in-5')).toBeNull()
+      // One Active chip only: the signed-in reviewer's. The pending row's label replaced its own.
+      expect(where.getAllByText('admin.reviewers.status.active')).toHaveLength(1)
+    }
+  })
+
   it('⚠ shows finance no Revoke at all', async () => {
     viewerRole = { role: 'finance' }
     await loaded()

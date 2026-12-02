@@ -59,7 +59,8 @@ class _Base(TestCase):
         cls.other_cohort = ScholarshipCohort.objects.create(
             code='rv2-2026', name='RV2', year=2026, owning_organisation=cls.other)
 
-        # Working staff have SIGNED IN: a never-signed-in invitee is not listed (owner, 2026-12-01).
+        # Working staff have SIGNED IN (a never-signed-in invitee is listed but labelled, and is not
+        # pausable: owner 2026-12-01, lead ruling B 2026-12-02).
         seen = timezone.now()
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='rv-oa', role='org_admin', is_active=True, first_seen_at=seen,
@@ -158,6 +159,8 @@ class TestTheTable(_Base):
             # `is_active` because revoked is NOT paused and the screen has to say which;
             # `last_seen_at` because NULL means not recorded, never "never signed in".
             'is_active', 'last_seen_at',
+            # Lead ruling B (2026-12-02): False = invited, never signed in ("Not signed in yet", never Active).
+            'signed_in',
             # Multi-gift (owner, 2026-11-06): the gifts covered, [] = every gift, and the
             # organisation whose gifts the pop-over may offer.
             'gifts', 'organisation_id',
@@ -473,7 +476,7 @@ class TestWhichGiftAReviewerCovers(TestCase):
         cls.foreign_gift = Programme.objects.create(
             organisation=cls.other, code='gv-x', name_en='Another Tenant Gift')
 
-        seen = timezone.now()      # working staff have signed in (owner rule, 2026-12-01)
+        seen = timezone.now()      # working staff have signed in: gifts take only them (owner rule, 2026-12-01)
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='gv-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@gv.test')

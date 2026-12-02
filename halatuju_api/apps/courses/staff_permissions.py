@@ -242,8 +242,9 @@ def preset_diff(admin):
 def signed_in(staff=None):
     """THE ONE "has arrived" rule for every list that shows staff as WORKING staff (owner, 2026-12-01).
 
-    A never-signed-in invitee (`first_seen_at` NULL) lives on Invitations/Pending only: never Active,
-    never counted as working staff, never offered in a pick list. ``signed_in()`` is the `Q` (to OR with
+    A never-signed-in invitee (`first_seen_at` NULL) is never Active, never counted as working staff,
+    never offered in a pick list (lead ruling B, 2026-12-02: the Reviewers table and page still list them,
+    labelled "Not signed in yet"). ``signed_in()`` is the `Q` (to OR with
     another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset; it is a LIST /
     DISPLAY / PICK filter only, never a refusal on a write path. Callers keep their own membership-then-
     role checks first and ADD this one.

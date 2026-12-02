@@ -27,7 +27,7 @@ import { Pagination } from '@/components/Pagination'
 import TeamEmails, { TeamTerms } from '@/components/admin/TeamEmails'
 import { formatDate } from '@/lib/formatDate'
 import { roleBadgeClass } from '@/lib/roleBadge'
-import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
+import { STAFF_STATUS_TONE, notSignedInYet, staffStatusKey } from '@/lib/staffStatus'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { byCategory } from '@/lib/adminStaff'
 import { MessageBanner, StaffTable, useStaffAdmin } from '@/components/admin/StaffAdmin'
@@ -317,10 +317,15 @@ export default function AdminReviewersList() {
                       <div className="mt-0.5 truncate text-[11px] text-ground-500">{r.email || '—'}</div>
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${PHONE_PILL_SM} ${
-                    STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
-                    {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
-                  </span>
+                  {notSignedInYet(r) ? (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${PHONE_PILL_SM} bg-ground-100 text-ground-600`}
+                      data-testid={`reviewer-not-signed-in-${r.id}`}>{t('admin.team.notSignedIn')}</span>
+                  ) : (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${PHONE_PILL_SM} ${
+                      STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
+                      {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11px] text-ground-600">
@@ -424,10 +429,15 @@ export default function AdminReviewersList() {
                         `lib/staffStatus` so this table and the staff table cannot disagree —
                         which they have done twice. */}
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
-                        {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
-                      </span>
+                      {notSignedInYet(r) ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-ground-100 text-ground-600"
+                          data-testid={`reviewer-not-signed-in-${r.id}`}>{t('admin.team.notSignedIn')}</span>
+                      ) : (
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                          STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
+                          {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
+                        </span>
+                      )}
                     </td>
                     {/* ⚠ "NOT RECORDED" IS NOT "NEVER SIGNED IN". The column is best-effort and
                         empty for everybody predating it, so a blank must never read as an

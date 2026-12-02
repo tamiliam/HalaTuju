@@ -4,7 +4,7 @@
 chain (`payments_chain._signed_in`) asks the same function. The picker (`assignable-admins`) does not
 offer a reviewer who never has. Until 2026-12-01 their row stayed LISTED with `assignable` False, because
 the cockpit named the CURRENT holder from that list (bug #66); the owner's 2026-12-01 rule (a
-never-signed-in invitee shows only under Invitations) now leaves the row out altogether, and the cockpit
+never-signed-in invitee is never offered in a pick list) now leaves the row out altogether, and the cockpit
 names such a holder from the case's own `assigned_to_name` (TD-613 fallback). `assign_reviewer` refuses
 `not_signed_in`, after revoked and paused and before the gift. Re-picking the current holder is still
 the no-op (T1-d), and a case they already hold is never touched.

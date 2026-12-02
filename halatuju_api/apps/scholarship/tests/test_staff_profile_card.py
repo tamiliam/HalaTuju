@@ -234,7 +234,7 @@ class TestTeamAndSourcePhones(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.lead = make_admin('org_admin', owning_org=cls.org)
-        # Working staff (signed in): a never-signed-in invitee is not on the people lists (2026-12-01).
+        # Working staff (signed in): a never-signed-in invitee is not working staff (2026-12-01).
         cls.shown = make_working_admin('reviewer', owning_org=cls.org, name='Shown')
         cls.hidden = make_working_admin('reviewer', owning_org=cls.org, name='Hidden')
         StaffProfile.objects.create(partner_admin=cls.shown, phone='011-1111 1111', share_phone_with_team=True,
@@ -404,7 +404,7 @@ class ReviewFixesM1L2L3(TestCase):
         return authed_client(self.lead).get(f'/api/v1/admin/reviewers/{target.id}/').json()
 
     def test_m1_the_detail_serves_a_phone_only_to_reach_a_reviewer_or_when_shared(self):
-        # Working staff (signed in): the person page serves only them (owner, 2026-12-01).
+        # Working staff (signed in), as recorded on 2026-12-01 (a pending invitee's page opens too: ruling B).
         reviewer = make_working_admin('reviewer', owning_org=self.org)
         StaffProfile.objects.create(partner_admin=reviewer, phone='011-1111 1111')
         qc = make_working_admin('qc', owning_org=self.org)

@@ -721,7 +721,7 @@ class TestTheStaffListsQueryBudget(TestCase):
         n = int(size.split('-')[0])
         org = make_org()
         for i in range(n):
-            # Working staff (signed in): a never-signed-in invitee is not listed (2026-12-01).
+            # Working staff (signed in), as on 2026-12-01: the lists' size is the working staff's.
             staff = make_working_admin('reviewer' if i % 2 else 'finance', owning_org=org)
             if not i % 2:                    # a finance person GIVEN review: a custom set
                 PartnerAdmin.objects.filter(pk=staff.pk).update(

@@ -372,9 +372,10 @@ class AccessMatrix(TestCase):
         cls.application = make_application('submitted', cohort=cls.cohort)
         cls.source = make_source(organisation=cls.org)
         # The staff member routes act on. `target` (admin_id, source-users) stays as recorded: never signed
-        # in, so Resend still has an invitation to resend. The Reviewers person page serves working staff
-        # only (owner, 2026-12-01), so its routes act on `target_working`, a reviewer who has signed in;
-        # otherwise its GET would read 404 for that reason, not for the fence the matrix measures.
+        # in, so Resend still has an invitation to resend. The Reviewers routes' Pause and gift writes take
+        # working staff only (owner, 2026-12-01; the page itself opens for a pending invitee, lead ruling B),
+        # so they act on `target_working`, a reviewer who has signed in; otherwise a write would read 404
+        # for that reason, not for the fence the matrix measures.
         cls.target = make_admin('reviewer', owning_org=cls.org)
         cls.target_working = make_admin('reviewer', owning_org=cls.org, first_seen_at=timezone.now())
         cls.target_mentor = Mentor.objects.create(organisation=cls.org)
