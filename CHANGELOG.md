@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- docs: chip Finish 4 F2 - the reviewer Guide and FAQ chip paragraph now says the server sends the document chips and the pill, and names the two notes still worked out on screen (the supporting-document chip and the genuineness note). Pin in manual.test.ts updated.
+
 
 ### fix: TD-858 wrong-type higher-results page / school-leaving certificate no longer ticks (web only, branch chip-td858, not pushed)
 - **On screen:** on the officer profile, the CGPA tick (higher results) and the School tick (school-leaving certificate) no longer show green when the server calls the uploaded page the wrong type. A genuine page still ticks. Nothing else changes: only the ticks read these facts.
