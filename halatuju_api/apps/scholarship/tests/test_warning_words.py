@@ -125,7 +125,8 @@ class ServedPayloadTests(TestCase):
     def test_a_non_list_warnings_value_is_served_untouched_for_staff(self):
         for stored in ('candidate_nric is missing', {'a_key': 'candidate_nric is missing'}):
             with self.subTest(stored=type(stored).__name__):
-                doc = self.doc(vision_fields={'warnings': stored, 'fields': {}}, path=f'test/{type(stored).__name__}')
+                doc = self.doc('water_bill' if isinstance(stored, str) else 'electricity_bill',
+                               {'warnings': stored, 'fields': {}}, f'test/{type(stored).__name__}')
                 data = AdminApplicantDocumentSerializer(doc).data
                 self.assertEqual(data['vision_fields']['warnings'], stored)
                 self.assertEqual(doc.vision_fields['warnings'], stored)
