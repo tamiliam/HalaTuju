@@ -283,5 +283,5 @@ class S5Test(TestCase):
         s5.main(['--eval-dir', self._tmp.name, '--write'], out=lines.append)
         rec = json.load(open(os.path.join(self.c.snap, self.key + s5.SUFFIX), encoding='utf-8'))
         self.assertEqual((rec['s5'], rec['fields']['campus']), ('locked', ''))
-        for secret in ('ZORBEX', 'QUENTARO', '010203'):
+        for secret in ('ZORBEX', 'QUENTARO', self.nric[:6]):
             self.assertNotIn(secret, ' '.join(lines).upper())

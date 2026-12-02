@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - **By hand:** `test_in_programme.py` (comment now says born 2003); `test_matric_parse.py` (the bad-date replacement text keeps the same person's year code).
 - **Left on purpose (EXCEPTIONS, 46 in 5 files):** `test_ocr15_parent_ic_rules.py` 32 and `test_ocr15_parent_ic_rules_wiring.py` 11 test the parent-at-least-15-years-older rule, bad dates, leap years and one-digit birth-year misreads; no agreed fake date can be a parent. `test_in_programme.py` 1 and `test_guarantor_ic_pending.py` 1 are minor-age cases (born 2010 and 2011). `test_income_evidence_homes.py` 1 is a guardian whose serial is 2 digits from both the father and the mother, so no fake date keeps it far from both.
 - **Guard:** the 37 files added to `GUARDED_FILES` (kept sorted), the five EXCEPTIONS above. Pattern, fake rule and check are unchanged. Tests NOT YET RUN: the targeted run is queued by the lead.
+- **Review round 1:** four no-leak asserts still looked for the old date part of an IC that the chunk changed, so they could not fail. They now read the date part from the constant itself: `test_offer_fresh_read.py` (2 lines), `test_offer_parse_check.py` and `test_offer_s4_dry_run.py` (the last two import the IC from `test_offer_exact.py`). The comment in `factories.py` no longer says that no hand-written fixture uses the `030303-14-` stem. `GUARDED_FILES` now has 139 entries.
 
 ### test: Clean 1 / TD-843 chunk 3 - scholarship tests (academic to gap engine) use obvious fake ICs (tests only, NOT YET RUN, 2026-12-02)
 
