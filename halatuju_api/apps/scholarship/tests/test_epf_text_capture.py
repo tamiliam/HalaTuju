@@ -2,8 +2,9 @@
 
 Every Vision seam is mocked; no network, no live database. The text is made up. Pins: the default is still
 the parent IC capture (rows, meter source, output); epf selects only live EPF rows with a file, no stored text
-and not waiting in the read queue; its meter source is ``epf_capture``; the limit, the cost cap and the in-a-row stops
-hold (a free text-layer read resets the fetch-failure count); the dry run reads nothing; output names the doc type and carries ids and counts only.
+and not waiting in the read queue; its meter source is ``epf_capture``; the limit, the cost cap and the
+in-a-row stops hold (a free text-layer read resets the fetch-failure count); the dry run reads nothing;
+output names the doc type and carries ids and counts only.
 """
 from io import StringIO
 from unittest import mock

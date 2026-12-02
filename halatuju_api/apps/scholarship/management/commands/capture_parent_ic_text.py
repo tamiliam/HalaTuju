@@ -51,10 +51,15 @@ documents for that parent's IC number (rule 1.2.1: ``vision/ic.py`` ``_corrobora
 ``vision/parent_ic_checks.py`` ``KEPT_TEXT_REQUIRED``), where today an EPF with no kept text can only veto.
 The corpus dry run (``eval/parent_ic_dryrun.py``) CANNOT show this effect: it reads the local corpus, which
 already holds cached text for all of its EPF statements, so it prints the same figures before and after.
-Instead, before any paid run the lead runs a read-only count on live data (counts only, never a number or
-a name): the live parent ICs that are not confirmed today, AND have an EPF for the same family member that
-is genuine, has no stored text and carries the same 12-digit IC, AND have no other confirming document.
-That count is the most cards the run can newly let through; the owner sees it before saying yes.
+Instead, before any paid run the lead runs two read-only counts on live data (counts only, never a number
+or a name), worked out per card with ``income_engine.parent_ic_sources.parent_ic_sources(doc)`` and
+``ocr_keep.ids_with_kept_text``. A card is not confirmed today when ``vision_fields['parent_ic_rules']['failed']``
+is not empty or the key is missing; the same family member's EPF is one ``parent_ic_sources`` returns for it.
+Count A (new confirm): cards not confirmed today, with a genuine EPF of the same member that has no stored text
+and carries the card's 12-digit IC, and no other source with a full 12-digit number. Count B (lost veto): cards
+refused today by ``corroboration_mismatch``, with a genuine EPF of the same member that has no stored text and
+a different 12-digit number, and at least one other source whose 12 digits equal the card's.
+A + B is the most cards the run can newly let through; the owner sees it before saying yes.
 
     python manage.py capture_parent_ic_text --doc-type epf                                         # dry run
     python manage.py capture_parent_ic_text --doc-type epf --run --limit 100 --max-cost-usd 0.15   # the capture
