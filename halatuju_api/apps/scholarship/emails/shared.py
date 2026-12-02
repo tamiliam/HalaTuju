@@ -74,4 +74,11 @@ def _log_send_failure(kind, exc, *, app_id=None, ref=None):
     logger.warning('Failed to send %s (%s): %s', kind, where, type(exc).__name__)
 
 
+def _send_error_text(exc):
+    """TD-860: the text an invitation stores as ``last_send_error`` (and staff are shown) when a
+    send fails: a fixed phrase and the exception CLASS. Never ``str(exc)``: a mail provider's error
+    can repeat the invitee's address."""
+    return f'Mail could not be sent ({type(exc).__name__})'
+
+
 _DEFAULT_NAME = {'en': 'applicant', 'ms': 'pemohon', 'ta': 'விண்ணப்பதாரர்'}

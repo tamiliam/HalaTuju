@@ -186,8 +186,8 @@ def _invitations_for(admins):
                     .order_by('partner_admin_id', '-created_at')):
             out.setdefault(inv.partner_admin_id, inv)   # newest per admin wins
         return out
-    except Exception:   # noqa: BLE001 — the staff table must render without it
-        logger.warning('Could not load invitations for the staff list', exc_info=True)
+    except Exception as exc:   # noqa: BLE001 — the staff table must render without it
+        logger.warning('Could not load invitations for the staff list: %s', type(exc).__name__)
         return {}
 
 
@@ -227,8 +227,8 @@ def _record_invitation(created_admin, role, organisation, *, invited_by, credent
             organisation=organisation, partner_admin=created_admin,
             invited_by=invited_by,   # TD-444: the caller's admin; a Resend's refresh keeps the first
             credential_issued=credential_issued)
-    except Exception:   # noqa: BLE001
-        logger.warning('Could not record the invitation for %s', created_admin.email, exc_info=True)
+    except Exception as exc:   # noqa: BLE001
+        logger.warning('Could not record the invitation for admin %s: %s', created_admin.pk, type(exc).__name__)
         return None
 
 
@@ -308,8 +308,8 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             try:
                 from apps.scholarship import public as scholarship_public
                 scholarship_public.invitations.accept_for_admin(admin)
-            except Exception:   # noqa: BLE001 — bookkeeping never blocks a sign-in
-                logger.warning('Could not close the invitation for %s', admin.email, exc_info=True)
+            except Exception as exc:   # noqa: BLE001 — bookkeeping never blocks a sign-in
+                logger.warning('Could not close the invitation for admin %s: %s', admin.pk, type(exc).__name__)
         # reviewer_profile_complete: gates the reviewer's first-login landing (they stay on
         # /admin/profile until their compulsory fields are filled). True for every non-reviewer.
         from apps.scholarship import public as scholarship_public

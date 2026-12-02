@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-860 - the invitation logs and the stored send error no longer repeat the invitee's address (2026-12-02)
+
+- **What went wrong:** three warnings in `courses/views_admin.py` (record, close and load of a staff invitation) logged the admin's address or a traceback. The three invitation senders returned `str(e)[:300]`, which was stored as `Invitation.last_send_error` and shown to staff; a provider error can repeat the address.
+- **Fix:** the record and close lines now log the admin id and the exception class; the load line logs the class. None has `exc_info`. A failed send now returns `Mail could not be sent (<ExceptionClass>)` from one helper, `emails/shared._send_error_text`. The field is still a string, so the web is unchanged.
+- **Not changed:** rows already stored keep their old text (no rewrite, no migration). The `course_data_check` log lines are out of scope.
+- **Tests:** `apps/scholarship/tests/test_td860_invite_leaks.py`.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.

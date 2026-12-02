@@ -6,7 +6,7 @@ was added with source sign-in S2 (2026-10-30).
 """
 from django.core.mail import EmailMessage
 from .reviewer_mail import _invite_render, _welcome_access_block
-from .shared import _P, _PROG_EN, _log_send_failure
+from .shared import _P, _PROG_EN, _log_send_failure, _send_error_text
 
 
 def build_sponsor_invitation_email(*, org_name='', note='', code='', invited_by=''):
@@ -115,7 +115,7 @@ def send_sponsor_invitation_email(to_email, *, org_name='', note='', code='', in
         return True, ''
     except Exception as e:  # noqa: BLE001 — a failed send is logged and reported to the caller, never raised
         _log_send_failure('sponsor invitation', e, ref=ref)
-        return False, str(e)[:300]
+        return False, _send_error_text(e)
 
 
 def send_source_invitation_email(to_email, *, name='', source_name='', temp_password=None,
@@ -141,7 +141,7 @@ def send_source_invitation_email(to_email, *, name='', source_name='', temp_pass
         return True, ''
     except Exception as e:
         _log_send_failure('source invitation', e, ref=ref)
-        return False, str(e)[:300]
+        return False, _send_error_text(e)
 
 
 def build_mentor_invitation_email(*, org_name='', name='', login_link='', access=''):
@@ -196,4 +196,4 @@ def send_mentor_invitation_email(to_email, *, name='', org_name='', temp_passwor
         return True, ''
     except Exception as e:
         _log_send_failure('mentor invitation', e, ref=ref)
-        return False, str(e)[:300]
+        return False, _send_error_text(e)
