@@ -156,8 +156,9 @@ class StaffDeleteLogTest(TestCase):
     def test_a_failed_delete_logs_the_id_and_class_and_answers_503(self):
         sup = make_admin('super', super_admin=True)
         target = make_admin('reviewer')
+        # views_staff.py logs under the name 'apps.courses.views_admin'.
         with mock.patch('apps.courses.staff_archive.before_delete', side_effect=DatabaseError(SECRET)), \
-                self.assertLogs('apps.courses.views_staff', level='ERROR') as cm:
+                self.assertLogs('apps.courses.views_admin', level='ERROR') as cm:
             resp = authed_client(sup).delete(f'/api/v1/admin/admins/{target.pk}/')
         self.assertEqual((resp.status_code, resp.json()['code']), (503, 'delete_failed'))
         _clean_db = '\n'.join(cm.output)

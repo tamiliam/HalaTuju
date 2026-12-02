@@ -558,7 +558,7 @@ def _fetch_auth_data(user_ids, purpose='CSV export'):
                 uid: {'email': email or '', 'last_sign_in': lsi or ''}
                 for uid, email, lsi in cur.fetchall()
             }
-    except Exception as exc:   # noqa: BLE001
+    except Exception as exc:   # a failed look-up must never break the caller
         logger.error('Failed to fetch auth.users data for %s: %s', purpose, type(exc).__name__)   # TD-862
         return {}
 
