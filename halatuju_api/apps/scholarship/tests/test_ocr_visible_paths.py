@@ -465,7 +465,7 @@ class TheHostileShapes(SimpleTestCase):
         data = _doc(b'/Fm1 Do ' * 23_000 + _show(SPM_TEXT), {6: form}, filtered=True,
                     page_res=b'/Resources << ' + FONT_RES + b' /XObject << /Fm1 6 0 R >> >>')
         pdf_pages._layer_memo_clear()
-        with patch('apps.scholarship.pdf_pdfium_check.judge', return_value=(set(), None)):
+        with patch('apps.scholarship.pdf_pdfium_check.judge_pages', return_value=(set(), None)):
             self.assertIn('SIJIL', pdf_pages.pdf_text_layer(data))         # the walk and pypdf: within budget
         pdf_pages._layer_memo_clear()
         # The time is pypdf's extraction of the 23,000 calls, by design (2-4 s with pypdf 6.21.4 on a busy dev
@@ -498,7 +498,7 @@ class PdfiumJudgesEachObject(SimpleTestCase):
     """pdfium's own page objects judge every page pypdf read, even when the walk is fooled (patched here)."""
 
     def _leaks_without_pdfium(self, pdf):
-        with patch('apps.scholarship.pdf_pdfium_check.judge', return_value=(set(), None)):
+        with patch('apps.scholarship.pdf_pdfium_check.judge_pages', return_value=(set(), None)):
             pdf_pages._layer_memo_clear()
             self.assertIn('DISAHKAN', pdf_pages.pdf_text_layer(pdf))      # the premise: the walk was fooled
         pdf_pages._layer_memo_clear()
@@ -530,7 +530,7 @@ class PdfiumJudgesEachObject(SimpleTestCase):
             self._leaks_without_pdfium(pdf)
 
     def test_what_judge_hides(self):
-        from apps.scholarship.pdf_pdfium_check import judge
+        from apps.scholarship.pdf_pdfium_check import judge_pages as judge
         from apps.scholarship.tests.test_ocr_visible import SCANNED
 
         def hidden(*args):     # none of these files is rebuilt: no copy comes back

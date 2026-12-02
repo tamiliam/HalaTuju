@@ -414,8 +414,8 @@ def _layer_read(data: bytes, per_page: int = 0, opened: Optional[list] = None, c
         oc_off = _doc_may_switch_off(reader)
     except Exception:  # an unreadable optional-content dictionary may switch anything off
         oc_off = True
-    flipped, copy = pdf_pdfium_check.judge(data, n, {i: t for i, t, v in zip(pages, texts, seen) if v == DRAWN},
-                                           oc_off, reader, copy_of)
+    flipped, copy = pdf_pdfium_check.judge_pages(data, n, {i: t for i, t, v in zip(pages, texts, seen) if v == DRAWN},
+                                                 oc_off, reader, copy_of)
     if reader._counted.refused:           # OCR-20 r1: refused by the gate's meter (a pypdf path may have swallowed it)
         logger.warning('PDF text layer refused: %s', reader._counted.refused)
         return _LayerRead(n, False, seen, ('',) * len(seen))

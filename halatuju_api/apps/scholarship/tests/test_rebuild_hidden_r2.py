@@ -42,7 +42,7 @@ class CopyChildTests(SimpleTestCase):
     def test_the_judge_sees_the_copys_own_page_count(self):
         for pages, kept in ((2, False), (1, True)):
             with self.subTest(pages=pages), mock.patch.object(pdf_rebuild_text, 'copy_of', lambda a: _clean(pages)), \
-                    mock.patch.object(pdf_pdfium_check, 'judge', wraps=pdf_pdfium_check.judge) as judge:
+                    mock.patch.object(pdf_pdfium_check, 'judge_pages', wraps=pdf_pdfium_check.judge_pages) as judge:
                 _fresh()
                 text = pdf_pages.pdf_text_layer(self.upload)
                 _fresh()

@@ -148,7 +148,12 @@ class LongTailHiddenObjectTests(SimpleTestCase):
                     self.assertIn('GENUINE', text)
                     self.assertIn('FAKEWORD', text)
                     self.assertTrue(drawn)
-                    self.assertIn('FAKEWORD', layout)
+                    # the layout is the one the same file with no tail gets: pypdf's layout mode skips a form
+                    # XObject, so a form-drawn line leaves it unequal to the plain layer and it is '' either way
+                    _fresh()
+                    self.assertEqual(layout, pdf_rules_pages.pdf_page1_layout(_doc(None, mode)))
+                    if mode == 'array':
+                        self.assertIn('FAKEWORD', layout)
 
     def test_no_tail_is_not_rebuilt(self):
         """No rebuild: pdfium follows the row into the string too and draws it; the upload itself is read."""
@@ -252,19 +257,25 @@ class AnyRebuildTests(SimpleTestCase):
 
     def test_copy_letters_must_match(self):
         """On the copy (``copy_of`` set) each judged page's letters in pdfium's text page must be pypdf's."""
-        pdf = _doc(None, 'array', TAIL)
-        judge = pdf_pdfium_check.judge
+        upload = _doc(None, 'array', TAIL)
+        pdfium_run.memo_clear()
+        copy = pdf_rebuild_text.copy_source(upload)          # judged on pdfium's copy: the upload itself is rebuilt
+        self.assertIsInstance(copy, bytes)
+        judge = pdf_pdfium_check.judge_pages
         for words, want in (('GENUINE LETTER TEXT HERE FAKEWORD LULUS TIDAK', {0}),   # pypdf reads a word more
                             ('GENUINE LETTER TEXT HERE', {0}),                        # pdfium reads more
                             ('GENUINE LETTER  TEXT HERE\nfakeword lulus', set())):    # spacing and case aside
             with self.subTest(words=words):
                 pdfium_run.memo_clear()
-                self.assertEqual(judge(pdf, 1, {0: words}, False, None, b'upload'), (want, None))
+                self.assertEqual(judge(copy, 1, {0: words}, False, None, upload), (want, None))
+        pdfium_run.memo_clear()                              # the upload passed as the copy: pdfium rebuilds it again
+        self.assertEqual(judge(upload, 1, {0: 'GENUINE LETTER TEXT HERE FAKEWORD LULUS'}, False, None, b'upload'),
+                         ({0}, None))
 
     def test_the_upload_judge_hands_back_the_copy(self):
-        """On the upload ``judge`` hides nothing itself; it hands back pdfium's copy, which the caller must read."""
+        """On the upload ``judge_pages`` hides nothing itself; it hands back pdfium's copy, which the caller must read."""
         pdfium_run.memo_clear()
-        hidden, copy = pdf_pdfium_check.judge(_doc(None, 'array', TAIL), 1, {0: 'GENUINE'}, False)
+        hidden, copy = pdf_pdfium_check.judge_pages(_doc(None, 'array', TAIL), 1, {0: 'GENUINE'}, False)
         self.assertEqual(hidden, set())
         self.assertTrue(copy.startswith(b'%PDF'))
 

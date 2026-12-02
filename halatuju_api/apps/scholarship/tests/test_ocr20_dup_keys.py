@@ -142,7 +142,7 @@ class AKeyNamedTwiceRefusesTheFile(SimpleTestCase):
             except OverBudget:
                 pass
             return set(), None
-        with patch.object(pdf_pdfium_check, 'judge', side_effect=swallowed):
+        with patch.object(pdf_pdfium_check, 'judge_pages', side_effect=swallowed):
             self.assertFalse(_drawn(_doc()))
             self.assertFalse(any(_texts(_doc())))
 
@@ -161,14 +161,14 @@ class PdfiumJudgesABlankPageToo(SimpleTestCase):
         from apps.scholarship import pdf_pdfium_check
         for name, pdf in PROBES.items():
             with self.subTest(name):
-                self.assertEqual(pdf_pdfium_check.judge(pdf, 2, {0: '', 1: PAGE_TWO}, False), ({0}, None))
+                self.assertEqual(pdf_pdfium_check.judge_pages(pdf, 2, {0: '', 1: PAGE_TWO}, False), ({0}, None))
 
     def test_controls(self):
         from apps.scholarship import pdf_pdfium_check
         blank = _doc(b' /Contents 9 0 R /Annots [6 0 R]')       # a blank page with a plain /Link: nothing hidden
-        self.assertEqual(pdf_pdfium_check.judge(blank, 2, {0: '', 1: PAGE_TWO}, False), (set(), None))
+        self.assertEqual(pdf_pdfium_check.judge_pages(blank, 2, {0: '', 1: PAGE_TWO}, False), (set(), None))
         self.assertTrue(_drawn(blank))
-        self.assertEqual(pdf_pdfium_check.judge(_doc(), 2, {0: 'GENUINE', 1: PAGE_TWO}, False), (set(), None))
+        self.assertEqual(pdf_pdfium_check.judge_pages(_doc(), 2, {0: 'GENUINE', 1: PAGE_TWO}, False), (set(), None))
 
 
 class TheWordsOpChecksItsOwnPage(SimpleTestCase):

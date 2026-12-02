@@ -351,8 +351,7 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # Phase 2 (same day, same unreleased version): 'unimas', `diagnose_unimas` (`offer_parse_unimas`), a lock with no IC.
 # Phase 3 (same day, same unreleased version): 'uthm', `diagnose_uthm` (`offer_parse_uthm`), a lock with no IC.
 # Phase 4 (same day, same unreleased version): 'ukm', `diagnose_ukm` (`offer_parse_ukm`), the IC guard as usual.
-# Phase 5 (same day, same unreleased version): 'utem', `diagnose_utem` (`offer_parse_utem`), its unlabelled IC
-# corroborate-only (source 'other').
+# Phase 5 (same day, same unreleased version): 'utem', `diagnose_utem` (`offer_parse_utem`), its unlabelled IC corroborate-only (source 'other').
 # Phase 6 (same day, same unreleased version): 'usm', `diagnose_usm` (`offer_parse_usm`), its unlabelled IC
 # corroborate-only (source 'other').
 # Phase 7 (same day, same unreleased version): 'umk', `diagnose_umk` (`offer_parse_umk`), the IC guard as usual.
@@ -365,8 +364,7 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # 2.9.0 (UMS C2): a one-column name-like line under a UMS name is the first address line, not a wrapped
 # tail; a UMS lock whose name only partly matches the profile name is refused (`offer_exact.name_cut_verdict`).
 # 2.10.0 (OCR-19 owed): PISMP subjects closed to the catalogue; half-phrase, DAN campus refuse.
-# 2.10.1 (TD-REBUILD-HIDDEN): a file pdfium rebuilds is read from pdfium's own copy (`pdf_rebuild_text`).
-PARSER_VERSION = '2.10.1'
+PARSER_VERSION = '2.10.1'  # TD-REBUILD-HIDDEN: a file pdfium rebuilds is read from pdfium's own copy (`pdf_rebuild_text`).
 # A bare ringgit amount ("RM499.00") — the matriculation letter's "Yuran Pendaftaran" value, and a
 # tell that the positional block pairing has shifted if it turns up in a text slot.
 _MONEY_RE = re.compile(r'^RM\s*[\d,]+(?:\.\d{2})?$', re.IGNORECASE)

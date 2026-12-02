@@ -46,7 +46,7 @@ MAX_OBJECTS = 20_000
 _PLAIN_OCG_PARAMS = sorted(k[1:] for k in PLAIN_OCG_KEYS)
 
 
-def judge(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool, reader=None, copy_of=None) -> tuple:
+def judge_pages(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool, reader=None, copy_of=None) -> tuple:
     """(hidden, copy). ``hidden``: the page indices in ``judged`` ({page index: pypdf's text of it}) that pdfium
     says do not paint all their text (a-d above; e, fix round 6: a page outside `pdf_pdfium_load`'s whitelist).
     ``reader`` (fix round 6): pypdf's reader of ``data``; EVERY judged page must first pass
