@@ -134,23 +134,23 @@ class TestSchoolLeavingCheck(TestCase):
             vision_fields={'student_verdict': 'ok', 'fields': fields}, uploaded_at=timezone.now())
 
     def test_ocr_noise_on_a_tamil_name_is_not_a_wrong_person(self):
-        """#118 (owner 2026-07-25): the cert OCR dropped one letter — "THACAYAHNI" for
-        "THACHAYAHNI" — and read the NRIC exactly right, while the same student's offer letter,
+        """#118 (owner 2026-07-25): the cert OCR dropped one letter — "VAISNAVINI" for
+        "VAISHNAVINI" — and read the NRIC exactly right, while the same student's offer letter,
         results slip and semester result all spelled the name correctly and showed green. A red Name
         chip beside a green IC on one document is OCR noise, not a different person. The check uses
         the TOLERANT same-person matcher (as the offer and income branches already did); the strict
         form stays on the IC identity anchor."""
-        self.profile.name = 'THACHAYAHNI A/P KRISHNAN'
+        self.profile.name = 'VAISHNAVINI A/P GOPALAN'
         self.profile.save(update_fields=['name'])
         c = student_school_leaving_check(self._doc({
-            'name': 'THACAYAHNI A/P KRISHNAN', 'nric': '080114-10-1495',
+            'name': 'VAISNAVINI A/P GOPALAN', 'nric': '080114-10-1495',
             'school': 'SMK SEKSYEN 10 KOTA DAMANSARA', 'kelakuan': 'TERPUJI'}))
         self.assertEqual(c['name_status'], 'match')
         self.assertEqual(c['nric_status'], 'match')
 
     def test_a_genuinely_different_name_still_flags(self):
         # The tolerance must not swallow a real wrong-person cert (#30's cert read
-        # "THEVENTHIRAJAN MANICKAM" against "THEVENDRAN A/L R MANICKAM" — too far to rescue,
+        # a reordered, respelt form of the student's own name — too far to rescue,
         # correctly a human's call).
         c = student_school_leaving_check(self._doc({
             'name': 'NURUL HUDA BINTI KAMARUDDIN', 'nric': '080114-10-1495',

@@ -22,7 +22,7 @@ def _mk_app(*, route='str', earner='father', size=4, uid):
     cohort = ScholarshipCohort.objects.create(code=f'c{uid}'[:12], name='B40', year=2026,
                                               per_capita_ceiling=1584)
     profile = StudentProfile.objects.create(
-        supabase_user_id=f'sic-{uid}', name='DIVASHINI A/P MURUGAN',
+        supabase_user_id=f'sic-{uid}', name='THENMOZHI A/P KUMARAN',
         nric='030303-14-0270', household_size=size)
     return ScholarshipApplication.objects.create(
         cohort=cohort, profile=profile, status='shortlisted',
@@ -68,7 +68,7 @@ class TestSharedRedStates(TestCase):
         # A SALINAN/SARA in the STR slot reads wrong_type — the coach used to go silent
         # on it (the officer saw red, the student heard nothing).
         app = _mk_app(uid='coach-wt')
-        _doc(app, 'parent_ic', vision_name='MURUGAN A/L KESAVAN')
+        _doc(app, 'parent_ic', vision_name='KUMARAN A/L KANNIAH')
         _doc(app, 'str', fields={'status': '', 'source_type': 'unknown'})
         self.assertEqual(income_cluster_advice(app, 'father'), 'str_not_current')
 
@@ -94,7 +94,7 @@ class TestMemberIcSelection(TestCase):
         # #17: mother is the earner; the father's (newer) card must not be picked.
         app = _mk_app(earner='mother', uid='ic-member')
         mother = _doc(app, 'parent_ic', member='mother', vision_name='MEENA A/P RAJU')
-        _doc(app, 'parent_ic', member='father', vision_name='MURUGAN A/L KESAVAN')
+        _doc(app, 'parent_ic', member='father', vision_name='KUMARAN A/L KANNIAH')
         self.assertEqual(_member_ic_doc(app, 'mother').id, mother.id)
 
 
@@ -107,6 +107,6 @@ class TestPendingIcDoesNotBlameRelDoc(TestCase):
         app = _mk_app(earner='mother', uid='ic-pending')
         _doc(app, 'parent_ic', member='mother', run=False)          # pending OCR
         _doc(app, 'str', fields={'status': 'Lulus', 'year': '2026', 'source_type': 'letter'})
-        _doc(app, 'birth_certificate', fields={'bc_child_name': 'DIVASHINI A/P MURUGAN',
+        _doc(app, 'birth_certificate', fields={'bc_child_name': 'THENMOZHI A/P KUMARAN',
                                                'bc_mother_name': 'MEENA A/P RAJU'})
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')

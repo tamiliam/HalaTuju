@@ -63,7 +63,7 @@ KOD NAMA MATA PELAJARAN GRED
 
 # A typed/fabricated "slip" — plain text, none of the official furniture.
 TYPED_FAKE = """Sijil Pelajaran Malaysia Tahun 2025
-Kavindran A/L Selvapathi
+Arvindran A/L Selvapathi
 710829-02-5709
 Bahasa Melayu A
 Biologi B
@@ -122,12 +122,12 @@ SIJIL KELAHIRAN
 Akta Pendaftaran Kelahiran dan Kematian, 1957
 Kawasan Pendaftaran : SELANGOR DAN WILAYAH PERSEKUTUAN
 KANAK-KANAK
-Nama : TAANUSIYA
+Nama : SUBHASHINI
 Tarikh Kelahiran : 14 MEI 2008
 Tempat Kelahiran : HOSPITAL BERSALIN KUALA LUMPUR
 Taraf Kewarganegaraan : WARGANEGARA
 BAPA
-Nama : MUGINDRAN A/L ATHIAH
+Nama : ARULRAJ A/L PERUMAL
 No. Kad Pengenalan : 800419-14-5221
 IBU
 Nama : KALAISELVI A/P MANIMARAN
@@ -137,9 +137,9 @@ Disahkan bahawa maklumat di atas adalah seperti yang dicatat dalam Daftar Kelahi
 PENDAFTAR BESAR KELAHIRAN DAN KEMATIAN MALAYSIA
 """
 # A typed fake BC — names + NRICs + Ibu/Bapa labels only, no official furniture (the a16 pattern).
-TYPED_FAKE_BC = "Kavindran A/L Selvapathi\nPONMALAR A/P R. Krishnan\n030303-14-1357\nIbu\nSelvapathi A/L Ramasamy\n000101-14-2459\nBapa\n"
+TYPED_FAKE_BC = "Arvindran A/L Selvapathi\nPONMALAR A/P R. Krishnan\n030303-14-1357\nIbu\nSelvapathi A/L Ramasamy\n000101-14-2459\nBapa\n"
 # Only the lower third in frame (cropped/zoomed — the a27 pattern): IBU section + certification.
-CROPPED_BC = "IBU\nNama : THAMARAI A/P VEERASINGAM\nNo. Kad Pengenalan : 860419-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
+CROPPED_BC = "IBU\nNama : MANJULA A/P GOPALAN\nNo. Kad Pengenalan : 860419-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
 
 
 def test_genuine_bc_scores_genuine_and_types_as_bc():
@@ -200,7 +200,7 @@ def test_wrong_type_kwsp_doc_is_not_epf():
 from apps.scholarship.genuineness.results_doc import misfiled_as  # noqa: E402 — import kept beside the tests that use it
 
 GENUINE_PAYSLIP = """SLIP GAJI BULAN JUN 2026
-NAMA : RAVI A/L PERIAKARUPPAN
+NAMA : RAVI A/L KARTHIGESU
 JAWATAN : PEMANDU LORI
 PENDAPATAN
 Gaji Pokok 1800.00

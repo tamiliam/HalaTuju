@@ -12,7 +12,7 @@ from apps.scholarship.pathway_engine import (
 )
 
 
-def _offer_doc(fields, *, pname='Kavindran Selvapathi', pnric='710829-02-5709',
+def _offer_doc(fields, *, pname='Arvindran Selvapathi', pnric='710829-02-5709',
                student_verdict='ok', declared=None, cohort_year=None):
     """``declared`` (optional) is the application's declared pathway — either a
     ``{'course_name','institution'}`` dict (chosen_programme) OR a
@@ -35,7 +35,7 @@ def _offer_doc(fields, *, pname='Kavindran Selvapathi', pnric='710829-02-5709',
 
 
 # A UTeM diploma offer (modelled on one of the user's samples) — invented student Tineshwaran's,
-# used as a wrong-person letter on Kavindran's profile.
+# used as a wrong-person letter on Arvindran's profile.
 TINESHWARAN_OFFER = {
     'candidate_name': 'TINESHWARAN A/L MUNIANDY',
     'candidate_nric': '000101141357',
@@ -129,16 +129,16 @@ class TestStudentOfferCheck(SimpleTestCase):
 
     def test_ocr_doubled_letter_offer_name_still_matches(self):
         # #48: the offer name is OCR-flaky too — image-Gemini echoed a letter
-        # ("KOGILAA A/P GOVINDAN" for KOGILA). The name_match mismatch is rescued by the
+        # ("MALINAA A/P MANIKKAM" for MALINA). The name_match mismatch is rescued by the
         # tolerant same-person matcher (the _nric_close counterpart for the name), so the
         # student's own letter never raises a false wrong-person flag.
-        fields = dict(TINESHWARAN_OFFER, candidate_name='KOGILAA A/P GOVINDAN',
+        fields = dict(TINESHWARAN_OFFER, candidate_name='MALINAA A/P MANIKKAM',
                       candidate_nric='')
-        chk = student_offer_check(_offer_doc(fields, pname='KOGILA A/P GOVINDAN',
+        chk = student_offer_check(_offer_doc(fields, pname='MALINA A/P MANIKKAM',
                                              pnric='080725-04-0054'))
         self.assertEqual(chk['name'], 'match')
         # a genuinely different person is STILL a mismatch (no over-rescue).
-        chk2 = student_offer_check(_offer_doc(TINESHWARAN_OFFER, pname='KOGILA A/P GOVINDAN',
+        chk2 = student_offer_check(_offer_doc(TINESHWARAN_OFFER, pname='MALINA A/P MANIKKAM',
                                               pnric='080725-04-0054'))
         self.assertEqual(chk2['name'], 'mismatch')
 
@@ -148,9 +148,9 @@ class TestStudentOfferCheck(SimpleTestCase):
         # strict read said mismatch and only a full tolerant 'match' rescued, so the student's own
         # letter blocked. It now reads 'partial' (amber), never red, and never blocks.
         from apps.scholarship.doc_red_keys import person_red
-        fields = dict(TINESHWARAN_OFFER, candidate_name='KAVINAA MURRUGAN DEVI SELVAM RANI',
+        fields = dict(TINESHWARAN_OFFER, candidate_name='YAMINAA KUMMARAN DEVI SELVAM RANI',
                       candidate_nric='')
-        chk = student_offer_check(_offer_doc(fields, pname='KAVINAA MURUGAN DEVI',
+        chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
                                              pnric='080725-04-0054'))
         self.assertEqual(chk['name'], 'partial')
         self.assertFalse(person_red('offer_letter', chk))
@@ -158,19 +158,19 @@ class TestStudentOfferCheck(SimpleTestCase):
     def test_req67_fewer_offer_parts_with_echo_is_partial(self):
         # The other direction: the letter carries FEWER parts than the profile, with an echo.
         # name_match already calls the clean form of this 'partial'; the echo must not turn it red.
-        fields = dict(TINESHWARAN_OFFER, candidate_name='KAVINAA MURRUGAN', candidate_nric='')
-        chk = student_offer_check(_offer_doc(fields, pname='KAVINAA MURUGAN DEVI',
+        fields = dict(TINESHWARAN_OFFER, candidate_name='YAMINAA KUMMARAN', candidate_nric='')
+        chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
                                              pnric='080725-04-0054'))
         self.assertEqual(chk['name'], 'partial')
 
     def test_req67_different_person_with_extra_parts_still_mismatches(self):
         # No over-rescue: a different person's name stays red, with or without extra name parts.
         from apps.scholarship.doc_red_keys import person_red
-        for offer_name in ('PRIYA MURRUGAN DEVI SELVAM RANI',     # first name differs
-                           'KAVINAA RAJAN DEVI SELVAM RANI',      # second name differs
+        for offer_name in ('PRIYA KUMMARAN DEVI SELVAM RANI',     # first name differs
+                           'YAMINAA RAJAN DEVI SELVAM RANI',      # second name differs
                            'SITI AMINAH ABDULLAH'):               # nothing in common
             fields = dict(TINESHWARAN_OFFER, candidate_name=offer_name, candidate_nric='')
-            chk = student_offer_check(_offer_doc(fields, pname='KAVINAA MURUGAN DEVI',
+            chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
                                                  pnric='080725-04-0054'))
             self.assertEqual(chk['name'], 'mismatch', offer_name)
             self.assertTrue(person_red('offer_letter', chk), offer_name)
@@ -269,7 +269,7 @@ class TestOfferPathwayMatch(SimpleTestCase):
             'mismatch')
 
     def test_form6_enrolment_wording_does_not_false_clash(self):
-        # Divashini: declared a Form-6 (STPM) Sains Sosial place; the offer's "programme"
+        # One applicant declared a Form-6 (STPM) Sains Sosial place; the offer's "programme"
         # was read as the enrolment TYPE ("Tingkatan Enam Semester 1 Tahun 2026"), not a
         # field. That structure wording must not "clash" with the declared field — the
         # matching school (Pulau Sebang) carries it to a match, no false nag.

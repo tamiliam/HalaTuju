@@ -324,7 +324,7 @@ class ConsentRedGateTests(TestCase):
 
     def test_a_red_FATHER_row_does_not_block(self):
         """⚠ BrightPath #23, owner 2026-09-08: *"A red on the father row does NOT [stop a
-        submission], because a father may legitimately have no Malaysian number — Lina's does
+        submission], because a father may legitimately have no Malaysian number — Nila's does
         not — and that must never be what stops a student."*
 
         The father row compares the certificate against the patronymic in the STUDENT'S OWN name,
@@ -416,7 +416,7 @@ class ConsentRedGateTests(TestCase):
 class PersonNameValidatorTests(TestCase):
     def test_is_valid_person_name_accepts_names_rejects_numbers(self):
         from apps.scholarship import family
-        for good in ('JAYAKUMAR A/L ANNAMARI', 'THANGAM A/P RAMASAMY', 'Siti @ Aishah',
+        for good in ('RAVINDRAN A/L MUTHAIYAN', 'THANGAM A/P RAMASAMY', 'Siti @ Aishah',
                      "D'CRUZ", 'S. Kumar', 'Nur-Ain', ''):
             self.assertTrue(family.is_valid_person_name(good), good)
         for bad in ('750819145383', '810122-10-5834', 'Kumar 123', '012-227 4556', '@#$'):
@@ -427,5 +427,5 @@ class PersonNameValidatorTests(TestCase):
         s = ApplicationDetailsUpdateSerializer(data={'father_name': '750819145383'})
         self.assertFalse(s.is_valid())
         self.assertIn('father_name', s.errors)
-        ok = ApplicationDetailsUpdateSerializer(data={'father_name': 'JAYAKUMAR A/L ANNAMARI'})
+        ok = ApplicationDetailsUpdateSerializer(data={'father_name': 'RAVINDRAN A/L MUTHAIYAN'})
         self.assertTrue(ok.is_valid(), ok.errors)

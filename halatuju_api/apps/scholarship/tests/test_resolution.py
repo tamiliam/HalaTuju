@@ -27,7 +27,7 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'res-{self.id()}', name='MELINDA JOTI ROSE A/P S.MICHAEL',
+            supabase_user_id=f'res-{self.id()}', name='ANJALI MALAR DEVI A/P S.PRAKASH',
             nric='080115-05-0132', preferred_state='Melaka',
             household_income=1800, household_size=4, receives_str=False, receives_jkm=False,
         )
@@ -104,14 +104,14 @@ class TestMappingExclusions(_Base):
         # three deliberately-excluded codes. Walk the income wizard (str/father +
         # earner IC) so income produces str_present_unverified, not the ticketable
         # income_earner_undeclared.
-        self.profile.name = 'DIVASHINI A/P MURUGAN'
+        self.profile.name = 'THENMOZHI A/P KUMARAN'
         self.profile.save()
         self.app.income_route = 'str'
         self.app.income_earner = 'father'
         self.app.save()
         ApplicantDocument.objects.create(
             application=self.app, doc_type='parent_ic',
-            storage_path=f'{self.app.id}/parent_ic/x', vision_name='MURUGAN A/L KESAVAN',
+            storage_path=f'{self.app.id}/parent_ic/x', vision_name='KUMARAN A/L KANNIAH',
             vision_run_at=timezone.now())
         _add_ic(self.app, error='Vision API down')                       # ic_service_down
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')  # grades_unverified
@@ -137,14 +137,14 @@ class TestIdempotencyAndLifecycle(_Base):
     def test_auto_resolve_when_gap_clears(self):
         # Walk the income wizard (str/father + earner IC) → an income_proof_missing
         # gap appears until the STR is uploaded.
-        self.profile.name = 'DIVASHINI A/P MURUGAN'
+        self.profile.name = 'THENMOZHI A/P KUMARAN'
         self.profile.save()
         self.app.income_route = 'str'
         self.app.income_earner = 'father'
         self.app.save()
         ApplicantDocument.objects.create(
             application=self.app, doc_type='parent_ic',
-            storage_path=f'{self.app.id}/parent_ic/x', vision_name='MURUGAN A/L KESAVAN',
+            storage_path=f'{self.app.id}/parent_ic/x', vision_name='KUMARAN A/L KANNIAH',
             vision_run_at=timezone.now())
         codes = self._codes(sync_resolution_items(self.app))
         self.assertIn('income_proof_missing', codes)

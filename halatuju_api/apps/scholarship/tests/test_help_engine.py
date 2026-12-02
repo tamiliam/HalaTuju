@@ -68,14 +68,14 @@ class TestGenerateHelp(TestCase):
         """#6 — a name mismatch can be a misread photo OR a mistyped profile name; the
         prompt must offer BOTH fixes (re-upload AND fix the profile), not assume the
         document is the wrong one."""
-        p = help_engine._build_help_prompt('ic', 'name_mismatch', 'Melinda',
+        p = help_engine._build_help_prompt('ic', 'name_mismatch', 'Anjali',
                                            help_engine.DEFAULT_LANGUAGE).lower()
         self.assertIn('profile', p)        # the edit-your-name path
         self.assertIn('clearer', p)        # the re-upload path
         self.assertIn('both', p)           # explicitly offers both
 
     def test_non_name_verdict_uses_default_fix_hint(self):
-        p = help_engine._build_help_prompt('ic', 'unreadable', 'Melinda',
+        p = help_engine._build_help_prompt('ic', 'unreadable', 'Anjali',
                                            help_engine.DEFAULT_LANGUAGE)
         self.assertIn(help_engine.DEFAULT_FIX_HINT, p)
 
@@ -181,7 +181,7 @@ class TestSlipVerdictRouting(TestCase):
         self.assertEqual(help_engine.verdict_for_document(doc), 'slip_skewed_unclear')
 
     def test_clean_rotated_slip_is_not_nagged(self):
-        # THE ANTI-NAG RULE (Pavalaharasi): a rotated photo that nonetheless read CLEANLY
+        # THE ANTI-NAG RULE (Yazhini): a rotated photo that nonetheless read CLEANLY
         # (every grade matches) gets NO coach and NO retake nudge.
         doc = self._slip_doc('ok', self._RES, {'math': 'A'})
         doc.vision_fields['fields']['skew_angle'] = 89.3
@@ -238,7 +238,7 @@ class TestIcVerdictRouting(TestCase):
     """verdict_for_document on the student's OWN IC — name + IC-number checks vs the profile."""
 
     @staticmethod
-    def _ic_doc(vision_name, vision_nric, pname='Kavin A/L Selvapathi', pnric='710829-02-5709'):
+    def _ic_doc(vision_name, vision_nric, pname='Arvin A/L Selvapathi', pnric='710829-02-5709'):
         return SimpleNamespace(
             doc_type='ic', vision_run_at='2026-06-05', vision_error='',
             vision_name=vision_name, vision_nric=vision_nric,
@@ -247,7 +247,7 @@ class TestIcVerdictRouting(TestCase):
 
     def test_name_ok_nric_mismatch_is_misread(self):
         # The headline case: name matches, only the IC number differs → likely a glare misread.
-        doc = self._ic_doc('Kavin A/L Selvapathi', '999999-99-9999')
+        doc = self._ic_doc('Arvin A/L Selvapathi', '999999-99-9999')
         self.assertEqual(help_engine.verdict_for_document(doc), 'ic_nric_misread')
 
     def test_both_mismatch_falls_back_to_generic(self):
@@ -263,11 +263,11 @@ class TestIcVerdictRouting(TestCase):
         self.assertEqual(help_engine.verdict_for_document(doc), 'name_mismatch')
 
     def test_all_match_no_coach(self):
-        doc = self._ic_doc('Kavin A/L Selvapathi', '710829-02-5709')
+        doc = self._ic_doc('Arvin A/L Selvapathi', '710829-02-5709')
         self.assertEqual(help_engine.verdict_for_document(doc), '')
 
     def test_unreadable_when_no_nric(self):
-        doc = self._ic_doc('Kavin A/L Selvapathi', '')
+        doc = self._ic_doc('Arvin A/L Selvapathi', '')
         self.assertEqual(help_engine.verdict_for_document(doc), 'unreadable')
 
 

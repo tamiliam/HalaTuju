@@ -218,7 +218,7 @@ class TestEachWayAlone(IncomeHomesBase):
         # F1 FIXED (TD-262 chunks 2+3). It used to read (False, 'need_proof'): the served answer
         # said her income IS shown while the officer-side completeness engine said it was NOT and
         # kept chasing the father for a payslip, because the owner's third way has no document
-        # TYPE and `_member_income_documented` read document types. Real student: Janani's
+        # TYPE and `_member_income_documented` read document types. Real student: one applicant's
         # household (TD-235 incident 2) — a ketua-kampung letter clears the submission gate, then
         # Check 2 chased a payslip she cannot get. Both homes now read `income_shown`.
         self.assertEqual(self.chased(app), (True, 'satisfied'))

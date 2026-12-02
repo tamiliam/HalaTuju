@@ -15,8 +15,8 @@ class TestFindValue(SimpleTestCase):
                          '030303-14-0236')
 
     def test_falls_to_next_non_empty_line_when_label_alone(self):
-        text = 'Nama\n\nSANGEETHA PUSHPAM A/P VEERAPPAN\n'
-        self.assertEqual(find_value(text, r'nama'), 'SANGEETHA PUSHPAM A/P VEERAPPAN')
+        text = 'Nama\n\nVASANTHA KUMARI A/P PALANISAMY\n'
+        self.assertEqual(find_value(text, r'nama'), 'VASANTHA KUMARI A/P PALANISAMY')
 
     def test_case_insensitive_and_trims(self):
         self.assertEqual(find_value('STATUS:   Berjaya  ', r'status'), 'Berjaya')
@@ -853,7 +853,7 @@ class TestBcParser(SimpleTestCase):
 BIRTH CERTIFICATE
 Nama
 KERAJAAN MALAYSIA
-TAANUSIYA A/P TESTFATHER
+KAVIYASRI A/P TESTFATHER
 KANAK-KANAK
 Nama
 TESTDAD A/L GRANDPA
@@ -863,7 +863,7 @@ TESTMUM A/P GRANDMA
 No. Kad Pengenalan 030303-14-0258
 """
         r = parse_by_labels('birth_certificate', bc)
-        self.assertEqual(r['bc_child_name'], 'TAANUSIYA A/P TESTFATHER')   # not "KERAJAAN MALAYSIA"
+        self.assertEqual(r['bc_child_name'], 'KAVIYASRI A/P TESTFATHER')   # not "KERAJAAN MALAYSIA"
 
     def test_only_letterhead_no_real_child_falls_to_gemini(self):
         # If the only "name-like" line is a letterhead, defer to Gemini rather than return it.

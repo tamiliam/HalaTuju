@@ -13,8 +13,8 @@ from django.utils import timezone
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS, make_application, make_student
 
-STUDENT, STUDENT_NRIC = 'DIVASHINI A/P MURUGAN', '080115-05-0132'
-FATHER, FATHER_NRIC = 'MURUGAN A/L SUBRAMANIAM', '700707-05-5671'
+STUDENT, STUDENT_NRIC = 'THENMOZHI A/P KUMARAN', '080115-05-0132'
+FATHER, FATHER_NRIC = 'KUMARAN A/L SUBRAMANIAM', '700707-05-5671'
 FAKE = 'private'          # a suspect payslip naming a formal family = flagged as possibly fake
 
 
@@ -36,7 +36,7 @@ class _Case(TestCase):
         kw.setdefault('income_working_members', ['father'])
         kw.setdefault('mother_occupation', 'homemaker')
         return make_application(
-            stage, income_earner='', father_name='Murugan', father_occupation='private',
+            stage, income_earner='', father_name='Kumaran', father_occupation='private',
             other_family_members=[], student=make_student(name=STUDENT, nric=STUDENT_NRIC), **kw)
 
     def _father_ic(self, app):
@@ -160,7 +160,7 @@ class CheckTwoAndTheHold(_Case):
         item = ResolutionItem.objects.create(application=app, source='system', code='income_proof_missing',
                                              fact='income', kind='doc', doc_type='str')
         self._slip(app, 'suspect', FAKE)
-        _doc(app, 'str', fields={'recipient_name': 'MURUGAN A/L SUBRAMANIAM', 'status': 'Lulus',
+        _doc(app, 'str', fields={'recipient_name': 'KUMARAN A/L SUBRAMANIAM', 'status': 'Lulus',
                                  'year': '2026', 'source_type': 'semakan_status'})   # no card on file
         sync_resolution_items(app)
         item.refresh_from_db()
