@@ -9,7 +9,7 @@ award students, building the in-system trail so a later real-money sync reconcil
 ## What Was Built / Done
 Done as three owner-paced steps (each: build → test → pause → deploy):
 
-- **Prereq — published PAVALAHARASI (#15).** She was `recommended` with a `.2` final but never
+- **Prereq — published YAZHINI (#15).** She was `recommended` with a `.2` final but never
   published, so not fundable. Published via the approve-path replicated in SQL: **mirrored her
   `.2` `final_markdown` → `anon_markdown`** (the pool *detail* reads `anon_markdown`, which still
   held the stale pre-`.2` version), set `anon_published`, generated her card blurb via the
@@ -41,7 +41,7 @@ build), set `SEED_SPONSOR_ID=3` + `SEED_AWARD_APP_IDS=4,6,10,15,18,24,61`, run t
 - The fund backend already existed (E3a); steps were mostly wiring + an email, low-risk.
 - `award_and_notify` as one entry point means the manual batch and the sponsor's button can never
   drift (same trail, same email).
-- Catching PAVALAHARASI's not-published state at the reconfirm step (not after awarding) avoided a
+- Catching YAZHINI's not-published state at the reconfirm step (not after awarding) avoided a
   `not_fundable` failure mid-batch.
 
 ## What Went Wrong

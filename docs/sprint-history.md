@@ -545,7 +545,7 @@ made before this deploy is being cancelled and re-created by admin staff (owner)
 `docs/retrospectives/retrospective-2026-10-29-default-schedule-c10.md`.
 
 **THE FIRST REAL INVOICES ARE ISSUED AND SENT.** INV-2026-0001 July RM0.00, INV-2026-0002 August
-RM790.86, INV-2026-0003 September RM179.89 — all three emailed to surithiru@gmail.com. **Do NOT
+RM790.86, INV-2026-0003 September RM179.89 — all three emailed to staff.approver@example.com. **Do NOT
 void, re-issue or re-number anything under scholarship billing without asking the owner.** Live:
 `halatuju-api-01175-xll`, `halatuju-web-01009-x22`. Migrations `scholarship/0181` and `0182` were
 applied MIGRATE-FIRST and recorded — never re-apply that DDL.
@@ -1805,7 +1805,7 @@ recovery session no older than 15 minutes for the same email. Rules: decisions.m
 complete interview…". **The owner reads two new Tamil strings** (`admin.scholarship.interview.unanswered`,
 `admin.scholarship.recordVerdict.findingsIncomplete`) before the push. **How the owner tests the
 reset live, after the deploy:** sign out of the admin console; on the admin login page press
-"Forgot password" for elanjelian@me.com; open the email within 15 minutes; set a new password on the
+"Forgot password" for owner.admin@example.com; open the email within 15 minutes; set a new password on the
 page the link opens (it must say saved, not refuse); sign in with it. A link followed more than 15
 minutes before pressing Save is refused by design — request a new one, and open the email in the SAME browser that asked for it (PKCE). ⚠ `/profile` already prints
 at its first-load line (310/310 kB) on the tree BEFORE this sprint; the sprint adds ~0.1 kB.
@@ -2901,7 +2901,7 @@ Gates: pytest **6524** · `makemigrations --check` clean. **No migration.** Retr
   him. ⚠ **Payment-run snapshots keep the old id** — that is the historical record, leave it.
 
 **▶ OPEN WITH VIRCLE (Kulaly is raising it):** **four rows in their Recipients table carry another
-student's MYKAD** — Ambbrishbusen, Bhavatharani, Darshan, Divashini A/P Murugan. Names and wallets
+student's MYKAD** — Pradeepan, Kalyani, Rohan, Thenmozhi A/P Kumaran. Names and wallets
 are right; the IC cell is not. **We match on IC**, so those rows point at the wrong student, and
 only the never-overwrite guard stands between that and a wallet on the wrong record.
 
@@ -4030,7 +4030,7 @@ perfectly readable payslips of being unreadable.
   Check-2 case summary) and was fixed in step; `CASE_SUMMARY_VERSION` → `2026-09-10.1` so cached
   summaries regenerate.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com), AFTER a deploy:**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com), AFTER a deploy:**
 1. Open any BrightPath application → AI Prediction. The income tile reads **Income**, not
    "Income (B40)". **Everything else should read as it did yesterday** — BrightPath has ceilings
    set, so only the label left.
@@ -4119,7 +4119,7 @@ be contacted". The same fault was live in English the whole time (`race` inside 
   key is missing rather than hard-coding four.
 - **Formal register throughout.**
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Configuration → **How it's advertised**. Every instruction is in one block at the top; the
    language tabs carry none.
 2. **Clear all wording** sits beside that block on the **English** tab only.
@@ -4222,7 +4222,7 @@ eye, and the eye missed it. **Grep the whole tree for conflict markers before co
 
 **▶ THE DEPLOY IS DONE** — see the header. Python changed, so both builds fired, as expected.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Configuration → **How it's advertised** → Test Programme. The save bar now reads **Clear all
    wording**; pressing it ASKS, and the dialog names English (the only language holding text).
 2. Press **Malay**. The **Draft from English** button is live; press it and the boxes fill. Read
@@ -4363,7 +4363,7 @@ Python changed, so expect BOTH builds); (3) no env vars, no backfill, no data st
 so no RLS work and no Security Advisor step. Nothing a student sees changes** — BrightPath's
 `apply_copy` is `{}`.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. **The flagship's tab exists and its boxes are blank.** Programme → Configuration →
    **How it's advertised**. Nothing a student sees changes; the words wait for the next intake.
 2. `https://halatuju.xyz/scholarship/apply?p=brightpath-flagship` still bounces to
@@ -4564,7 +4564,7 @@ Worktree `.worktrees/staff-directory`, branch `feat/staff-directory` (base `orig
 Gates: pytest **6081** (+13); jest **1919** (+16); tsc **24** (baseline); lint **0**; i18n
 **4919 × 3**; `next build` exit 0; `makemigrations --check` clean. Five bite-checks, all bit.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** the Organisation
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** the Organisation
 overview should now read **People 15** (with "1 no longer has access" under it — that is Shanti),
 **Invitations 2**, **Sponsors 0**. Open Invitations and every tab but Sponsor should say nobody is
 waiting, with a link across to People. Reviewers is now called **People** and has an Admins tab
@@ -4693,7 +4693,7 @@ so expect both builds); (4) no env vars, no backfill, no data step.
 **Nothing a student sees changes** unless somebody renames a code — and then their old link still
 works, which is the whole point.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Organisation → Overview → **⋮ on a gift → Copy apply link.** Paste it: it should read
    `https://halatuju.xyz/scholarship/apply?p=<code>`, and the card should say "Link copied".
 2. **⋮ → Change the short code.** The dialog shows the current link above the box and says the old
@@ -4766,7 +4766,7 @@ Four owner corrections off one live look at the gift card, an hour after it depl
 
 **▶ ALL FIVE ARE DEPLOYED. Nothing a student sees changed.**
 
-**▶ OWNER POST-CHECK, STILL OWED (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK, STILL OWED (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Organisation → Overview: **both gift cards side by side**; press one → it opens that gift's
    **Applications**, and the Programme menu now shows both rows.
 2. The sidebar reads **Applications** then **Configuration** — in that order, and without "B40".
@@ -4848,7 +4848,7 @@ found is indistinguishable from a missing one.**
 
 **▶ DEPLOYED. Nothing a student sees changed.**
 
-**▶ OWNER POST-CHECK, STILL OWED (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK, STILL OWED (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Organisation → Overview. **Press a gift card anywhere** — it opens that gift's Configuration.
 2. The **⋮** at the card's top-right holds **Settings** and **Delete**.
 3. On **BrightPath Bursary**, Delete is **asleep with the reason underneath** ("students have
@@ -5017,7 +5017,7 @@ child name with no number, so the one-cell rule read them amber until the number
 Amber blocks nobody, but leaving it would have been amber for no better reason than our own old
 prompt. It is down to 2 now.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com) — the deploy is live, so
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com) — the deploy is live, so
 these are things to LOOK at, not to do:**
 1. **✅ APPLICATION 83 (VARNISA, awarded) — CHECKED BY THE OWNER 2026-09-08, BEHAVIOUR CONFIRMED
    CORRECT. Do not re-raise it.** Her certificate's child row reads **amber**: the name matches,
@@ -5115,7 +5115,7 @@ an empty table rather than a refusal. That was not reported and was not asked fo
 `programmeScope` resolves a sole gift on its own. BrightPath's org_admin has TWO gifts, so they are
 the only person who sees the new behaviour.
 
-**▶ OWNER POST-CHECK, STILL OWED (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK, STILL OWED (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Sign in. You should land on **Organisation -> Overview**, not on Applications.
 2. The rail's **Programme** group shows **Applications only** — no Configuration — and the heading
    reads the word "Programme".
@@ -5186,7 +5186,7 @@ shadows the auto-token**, so one string serves both readings and ms/ta needed no
 **Nothing a student sees changes.** BrightPath's org_admin has TWO gifts, so the first load shows
 the neutral heading over both; pressing a gift narrows and names it.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Open **Applications** with no gift chosen — the heading reads **All applicants** and lists
    everything. It must NOT read "BrightPath Bursary Applicants".
 2. Press the gift crumb → **BrightPath Bursary**. The heading names it and the count is its own.
@@ -5263,7 +5263,7 @@ hand-write the Postgres DDL (`sqlmigrate` renders SQLite here) — and record it
 row BEFORE the push; (2) push (**api + web** — Python changed); (3) no env vars, no data step, no
 backfill. **Nothing a student sees changes** unless a round is finished.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. The status column is a **badge you can press**. BrightPath 2026 reads **Closed**; its menu says
    no new applications, anyone already started can still submit.
 2. **"Close for good"** sits there. Its dialog should say **one** applicant would be shut out, and
@@ -5395,7 +5395,7 @@ a ruling they had made the day before, and was then un-reversed.
 **✅ DEPLOYED 2026-09-08.** No migrate-first, no env vars, no data step. **Nothing a student sees
 changes**; the org_admin's Configuration and Organisation → Settings screens do.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. **Programme → Configuration → Intake year** — the amber caution is now **above** the table.
 2. Each round has an **Edit** link: name and both dates, year and short code named as fixed.
    Clearing both dates and saving withdraws the window.
@@ -5458,7 +5458,7 @@ reviewers & staff 5 · interviews 6 · documents 4 · agreements 2.
   is still the live fallback in `bursary.foundation_notify_emails` for an org with no template.
 - **To change a signatory: edit the organisation's contract template.** Not settings, not the tab.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** Organisation →
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** Organisation →
 Settings → Configuration now shows SIX groups; **Agreements** has 2 rows, both blank with the
 platform default named underneath. ms/ta strings are my first drafts.
 
@@ -5503,7 +5503,7 @@ tsc **24** (baseline); i18n **4845 × 3** (+12, ms/ta first drafts); `next build
 - **Test note:** every student endpoint sits behind `SupabaseAuthMiddleware`'s NRIC gate — a
   fixture profile with no `nric` gets 403 `nric_required` before the view runs.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** Organisation →
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** Organisation →
 Settings → Configuration now shows FIVE groups; the new **Documents** has 4 rows, all blank with
 the platform default named underneath. ms/ta strings are my first drafts.
 
@@ -5568,7 +5568,7 @@ unaffected. The menu names where the switch lands; it does not warn about this.
 **▶ AT DEPLOY: push (api + web rebuild — Python changed).** No migrate-first, no env vars, no data
 step. **Nothing a student sees changes**; the org_admin's Overview and Configuration screens do.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. Overview shows a **badge per gift** — Live (green) / Draft (grey) / Archived (blue). Press one:
    it opens and offers the single move that makes sense from that state.
 2. The action row is **Settings · Delete**; "Switch off" is gone from it.
@@ -5643,7 +5643,7 @@ platform constant, cross-field rule disabled, browser ignoring the served rules)
   still keeps its model default of 45 — never the effective value (`propose_slots` always writes
   the resolved one), and changing it would need a migration.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** Organisation →
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** Organisation →
 Settings → Configuration now shows FOUR groups — the new **Interviews** has 6 rows. Two of them
 are clock boxes (HH:MM) and one is a menu; every box is blank with the platform default named
 underneath. Change nothing unless you want to. ms/ta strings are my first drafts.
@@ -5704,7 +5704,7 @@ delete a gift programme that has students, and not merely intake years."*
 **▶ AT DEPLOY: push (api + web rebuild — Python changed).** No migrate-first, no env vars, no data
 step. **Nothing a student sees changes**; what an org_admin sees on Organisation → Overview does.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):**
 1. **A gift with intake years and no students has a LIVE Delete button.** It was grey before; this
    is the whole ruling.
 2. **Its dialog says how many years go with it**, above the typed phrase.
@@ -5774,7 +5774,7 @@ invitation TTL unthreaded, cron cutoff re-globalled, FE standing rule re-hardcod
 - **This was the first exercise of the serve-don't-mirror rule** that Sprint D's
   `interviewSlots.ts` warning states — the pattern is now proven twice (role payload, list rows).
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** Organisation →
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** Organisation →
 Settings → Configuration now shows THREE groups — the new **Reviewers & staff** has 5 rows, every
 box blank with the platform default named underneath. Change nothing unless you want to. ms/ta
 strings are my first drafts.
@@ -5925,7 +5925,7 @@ Four bite-checks landed (clarify cap, both sweep windows, both sponsor render si
 - **Both `--dry-run` commands filter through the SAME shared windows** — their own copies of the
   platform cutoff would lie for a configured organisation. A dry-run flag is a read site too.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** Organisation →
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** Organisation →
 Settings → Configuration now shows TWO groups — Sponsor page (2 rows) and Student communications
 (4 rows), every box blank with the platform default named underneath. Change nothing unless you
 want to. ms/ta strings are my first drafts.
@@ -5972,7 +5972,7 @@ tab — and make that tab the home for organisation-wide values that are hard-co
 - **Fixture gotcha:** an application's `owning_organisation` copies from the COHORT's own
   `owning_organisation` FK, not from `programme.organisation`.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com):** Organisation →
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com):** Organisation →
 Settings now has TWO tabs; Configuration shows "Funded student card — days shown" = **30**
 (platform default 2 named underneath). ms/ta strings are my first drafts.
 
@@ -6036,7 +6036,7 @@ quietly dropped.
    wrong.
 
 **▶ ALSO OUTSTANDING FROM S-ASSIGN (deployed 2026-09-04, `e07a09bb`) — post-check not yet done,
-as the BrightPath `org_admin` elanjelian@me.com, NOT the super account:** Sponsors -> open one:
+as the BrightPath `org_admin` owner.admin@example.com, NOT the super account:** Sponsors -> open one:
 the acceptance panel lists BOTH gifts, the test gift reads "not open yet", Accept and Take back
 both work. Reviewers -> open one: **no gift line**, correctly (one ACTIVE gift). Invitations ->
 Sponsors: **no gift question**, correctly. Switching the test gift ON is the trigger that makes
@@ -6128,7 +6128,7 @@ for Sabah until it is **inked AND the money has changed hands** (bank ref for `e
   hard-coded `REFERRING_ORG_OPTIONS` constant and nothing student-facing reads `show_in_apply`.
   A test asserts that; do not read a value in that column as proof the form is narrowed.
 
-**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, elanjelian@me.com — NOT the super account):**
+**▶ OWNER POST-CHECK (as the BrightPath `org_admin`, owner.admin@example.com — NOT the super account):**
 Sponsors -> open one: the acceptance panel lists BOTH gifts, the test gift reads "not open yet",
 Accept and Take back both work. Reviewers -> open one: **no gift line**, correctly (one ACTIVE
 gift). Invitations -> Sponsors: **no gift question**, correctly. Switching the test gift ON is the
@@ -6197,7 +6197,7 @@ answered from the DATABASE rather than from the menu. **Menu 16 rows -> 12; rese
 
 **▶ AT DEPLOY: push (web + api rebuild — Python changed, so expect BOTH).** No migrate-first, no
 env vars, no data step. **What a visitor sees does not change; what an ADMIN sees does.** Post-check
-as the BrightPath `org_admin` (**elanjelian@me.com**, NOT the super account): the sidebar is 12 rows
+as the BrightPath `org_admin` (**owner.admin@example.com**, NOT the super account): the sidebar is 12 rows
 with no "Soon"; Overview lists the gift programmes; Organisation -> Settings holds Colours;
 Programme -> Configuration opens on Rules and the B+ box reads **1**, not 5.
 
@@ -6548,7 +6548,7 @@ mode is byte-identical and dark is still unreachable (`NEXT_PUBLIC_THEME_SWITCH`
 the service, never from a settings default). The only visible surface is Programme → Colours, where
 the check list is now twice as long and each row is labelled Light or Dark.
 **Left for the owner's eyes:** open Programme → Colours as the BrightPath `org_admin`
-(**elanjelian@me.com**, NOT the super account) and confirm the doubled, mode-labelled check list.
+(**owner.admin@example.com**, NOT the super account) and confirm the doubled, mode-labelled check list.
 
 **✅ AND THE F6 TRIGGER CORRECTION HELD.** F6 measured that editing `halatuju_api/CLAUDE.md` alone
 does NOT fire the api trigger; this sprint changed Python and **both** builds ran, exactly as
@@ -6725,7 +6725,7 @@ Postgres DDL is in the migration's docstring and it **DROPS `organisation_themes
 **Nothing a visitor sees changes** — no organisation has a theme yet, so there is nothing to draft
 or publish. The palette fix riding along is the only visible pixel, and it is on that same tab.
 
-Post-check: as the BrightPath `org_admin` (**elanjelian@me.com**, NOT the super account), open
+Post-check: as the BrightPath `org_admin` (**owner.admin@example.com**, NOT the super account), open
 Programme → Colours; the banner should read "applicants are seeing the default colours", and both
 **Publish** and **Revert** should be asleep.
 
@@ -6794,7 +6794,7 @@ shade darker in light mode — the main button on student and admin screens alik
   pass untouched. That is what says a move was a move.
 
 **AT DEPLOY: push (api + web).** No migrate-first, no env vars. Post-check: as the BrightPath
-`org_admin` (**elanjelian@me.com**, NOT the super account), open Programme → Colours, confirm the
+`org_admin` (**owner.admin@example.com**, NOT the super account), open Programme → Colours, confirm the
 palette draws and all six checks pass on the current colour. **Change nothing.**
 
 **NEXT = LAYER 1 A3 — draft, preview, publish, revert.** The roadmap's sequence, verbatim:
@@ -7165,7 +7165,7 @@ migration.** Backend 4 files + 1 test file; web 13. Retro
 
 **▶ AT DEPLOY: push main (api AND web build). No migrate-first, no env vars.** i18n ms/ta are
 first drafts for the owner to read. Post-check: sign in as the BrightPath org_admin
-(elanjelian@me.com — NOT the super account), open Programme → "What we ask for", confirm 19 rows
+(owner.admin@example.com — NOT the super account), open Programme → "What we ask for", confirm 19 rows
 and the live count; change nothing.
 
 **▶ NEXT = LAYER 1 THEMES, F2a onward** (`docs/plans/archive/2026-07-29-layer1-themes-roadmap.md`) — the
@@ -7555,7 +7555,7 @@ UPDATE and the ledger row. Reconciled at close: **scholarship 146/146.**
 **⚠ THE SEED KEEPS AN EXISTING ROW — SO A REWRITTEN BUILT-IN REACHES NOBODY BY ITSELF.** This cost a
 deploy on 2026-08-04: the sponsor letter was rewritten, the build went green, the seed printed
 `kept`, and the OLD wording was still live. **A bare `--reset` is DESTRUCTIVE on production — six
-rows carry real human edits** (five the owner's, one `elanjelian@me.com`'s). Push a rewrite through
+rows carry real human edits** (five the owner's, one `owner.admin@example.com`'s). Push a rewrite through
 by NAMING the kinds: `--reset --kind <kind>` locally, or `PARTNER_EMAIL_RESET_KINDS` on the service
 (the cron endpoint passes no arguments). **Set it, run the job, then UNSET it.**
 
@@ -7635,7 +7635,7 @@ are their only channel**: nothing may move out of an email into a console nobody
   category counts with people who have never signed in. Rendered test asserts one occurrence.
 - The route `/admin/organisation/staff` is UNCHANGED - only the label and page moved, so bookmarks
   and the `/admin/invite` redirect keep working.
-- **Owner ruled: do NOT invite Yeoh Liew Se** (`liewse@gmail.com`, admin, no Supabase account, the
+- **Owner ruled: do NOT invite Yeoh Liew Se** (`reviewer.two@example.com`, admin, no Supabase account, the
   one outstanding invitation on the board). It stands as an accurate record, not a task.
 
 **▶ NEXT = SPONSOR INVITATIONS**, then the **Source Partner console**. Plan in
@@ -8231,7 +8231,7 @@ with my approval."*
 
 **✅ SHIPPED 2026-07-30 — A TYPED "A/ P" IS TIDIED TO "A/P" AT THE WRITE BOUNDARY.** No migration.
 `pytest` **3905** scholarship + **1274** courses/reports (+14). Lessons ×2.
-- **Why:** app 20's canonical name read `NIROSHA A/ P BALASUBRAMANIAM`; her MyKad (and every document
+- **Why:** app 20's canonical name read `ELARA A/ P VENKATESAN`; her MyKad (and every document
   we hold) reads `A/P`. **The space was never OCR'd** — she typed it as her truthfulness-declaration
   signature on 31 May, and `submit_application` promotes the signature to `profile.name` **verbatim**
   (deliberate: the About Me field is pre-filled from the Google display name).
@@ -8254,7 +8254,7 @@ with my approval."*
 - **One row in 143** (swept). Cosmetic, never a verification risk — the matcher strips the marker,
   so every identity check on her record always read the right person.
 - **▶ AT DEPLOY: push, api only** (no web change, no migration). Post-check: app 20's cockpit header
-  and the next partner export read `NIROSHA A/P BALASUBRAMANIAM`.
+  and the next partner export read `ELARA A/P VENKATESAN`.
 
 **✅ SHIPPED 2026-07-30 — A REJECTED APPLICATION NO LONGER HOLDS AN AWARD AMOUNT.** Migration
 **`0137`** (additive, nullable) **APPLIED migrate-first + verified — do not re-run it.** Retro in
@@ -10060,7 +10060,7 @@ announcements mentioning a UKM campus — a pemakluman floors at suspect; do NOT
 STPM_OFFER_SIGNATURES or reextract); Suresh CAN QC-reopen → decline #21 (and the FE deliberately
 offers no direct decline at Awaiting QC — the recorded-verdict freeze is the two-person trail).
 - **▶ CARRY (owner):** Tamil first-draft `admin.scholarship.pastReviewers`
-  (முன்னர் நேர்காணல் செய்தவர்கள்); revert `elanjelian@me.com` → `reviewer` when org_admin testing
+  (முன்னர் நேர்காணல் செய்தவர்கள்); revert `owner.admin@example.com` → `reviewer` when org_admin testing
   ends; under the strict rule giving Kulaly (role `admin`) work is super-only — flip her to
   `reviewer` if that chafes; TD-162 (list readiness N+1) only if the cohort grows.
 
@@ -10193,7 +10193,7 @@ audience filter, stable deep-link anchors. Every claim traces to `docs/scholarsh
 (now carries a currency rule + manual pointer). Fixed 2 drifted facts (Save → QC not sponsors;
 reviewer sponsor-vetting removed). New org-admin/QC screenshots = labelled placeholders + manifest
 (`docs/plans/archive/2026-07-16-manual-screenshot-manifest.md`). 552 jest (+22); next build clean.
-**▶ OWNER: screenshot pass (5 PNGs → `/public/manual/`), then revert `elanjelian@me.com` → reviewer.**
+**▶ OWNER: screenshot pass (5 PNGs → `/public/manual/`), then revert `owner.admin@example.com` → reviewer.**
 
 **✅ SHIPPED 2026-07-15 — Org-Admin Powers v1 + role-matrix alignment** (brief
 `docs/plans/archive/2026-07-15-org-admin-powers-v1-brief.md`; authority `docs/scholarship/role-matrix.md`;
@@ -10216,7 +10216,7 @@ organisation roles gained the write powers the matrix promises, all org-fenced +
 - Withheld (owner): reopen/cancel-reopen, award amount, bursary countersign, appointing another
   org_admin, Add-Tenant — all super-only. Finance role future.
 - **3815 pytest + 530 jest**; tsc clean. **▶ OWNER-GATED ROLLOUT (not run):** smoke as
-  `elanjelian@me.com` (org_admin test acct) → assign a reviewer, three boxes act, record-then-QC
+  `owner.admin@example.com` (org_admin test acct) → assign a reviewer, three boxes act, record-then-QC
   refused, no Revoke on the sole tenant admin; then revert that account → `reviewer` and brief Suresh.
   **▶ CARRY:** Tamil review of `qcDecision.selfVerdictForbidden` + `administration.viewOnlyNote`/`lastOrgAdmin`.
 
@@ -10235,8 +10235,8 @@ Delegation of BrightPath staff management + a platform-PII security fix, one dep
   staff table · disabled Billing). `/admin/invite` redirects here. i18n en/ms/ta + new guard test.
 - **Add-tenant** (super): inviting `org_admin` creates/binds a tenant org + `module_scholarship=True`.
 - 3770 pytest + 506 jest. **▶ OWNER-GATED ROLLOUT (not yet run):** promote Suresh
-  (`surithiru@gmail.com`, currently qc/BrightPath, id 4) — `UPDATE partner_admins SET role='org_admin'
-  WHERE email='surithiru@gmail.com'` — then the live walkthrough (sees only the org section, invites
+  (`staff.approver@example.com`, currently qc/BrightPath, id 4) — `UPDATE partner_admins SET role='org_admin'
+  WHERE email='staff.approver@example.com'` — then the live walkthrough (sees only the org section, invites
   one reviewer, still QCs, CANNOT reach Students/Dashboard/Course-Data). Finance role + billing metering parked.
 
 **▶ PLATFORM WORK PAUSED — Phase 1 COMPLETE. Return to BrightPath feature work.**

@@ -91,7 +91,7 @@ Rare; accepted. A deliberate "informal, no letter" sub-path could be added later
 
 ## Knock-on effects
 - The four students we hand-slotted on 2026-06-05 get correct blockers: two of them → STR doc or switch to
-  salary; Divashini & Janani → birth certificate.
+  salary; Thenmozhi & Revathi → birth certificate.
 - Existing `income_proof_missing` becomes an orphan code once replaced (remove from i18n/codepaths).
 - Interaction with the **document-first verdict** (the other half of TD-085): the gate decides *what must be uploaded*;
   the verdict decides *whether what's uploaded verifies*. Build them as one sprint so they stay consistent.
@@ -143,24 +143,24 @@ Hand-set via Supabase MCP while triaging the shortlisted pipeline. A future back
 
 | App | Student | Set | Notes |
 |---|---|---|---|
-| 18 | Divashini | `income_route='str'`, `income_earner='mother'` | STR verified (recipient = mother); still owes birth certificate |
-| 5 | Janani | `income_route='salary'`, `income_working_members=['mother']`; tagged `parent_ic`+`salary_slip` → `mother` | mother gross RM6,655 (above B40 → recommend+interview); owes birth certificate |
-| 6 | Dinesh | `income_route='str'`, `income_earner='father'` | no STR doc yet; father confirmed via patronymic; income letter RM1,800 |
-| 14 | Sharmila | `income_route='str'`, `income_earner='father'` | sibling of #6, same father; no STR doc yet |
+| 18 | Thenmozhi | `income_route='str'`, `income_earner='mother'` | STR verified (recipient = mother); still owes birth certificate |
+| 5 | Revathi | `income_route='salary'`, `income_working_members=['mother']`; tagged `parent_ic`+`salary_slip` → `mother` | mother gross RM6,655 (above B40 → recommend+interview); owes birth certificate |
+| 6 | Tharun | `income_route='str'`, `income_earner='father'` | no STR doc yet; father confirmed via patronymic; income letter RM1,800 |
+| 14 | Ishwari | `income_route='str'`, `income_earner='father'` | sibling of #6, same father; no STR doc yet |
 
-Self-served (not hand-edited, listed for completeness): **#20 Nirosha** — salary / father, docs correctly tagged.
+Self-served (not hand-edited, listed for completeness): **#20 Elara** — salary / father, docs correctly tagged.
 Untouched (no income docs to slot): #12, #13, #17, #19.
 
 **Grandfathered already-submitted (profile_complete) — slotted 2026-06-05 so the officer/Check-2 verdict assembles
 ("as if they'd walked the wizard"). They are NOT re-gated; income resolved at interview.**
 | App | Student | Set | Open item |
 |---|---|---|---|
-| 4 | Vaishnavi | `str` / earner `mother` | STR manually validated by user; system copy unread (re-read for cockpit); mother owes BC |
-| 9 | Melinda | `str` / earner `mother` | STR is in mother's name (user); owes: STR doc + mother's IC (uploaded one is father's) + BC |
-| 8 | Yeswindran | `salary` / `['father']`; parent_ic→father | user: **STR invalid → salary**; has NO salary slip — owes one |
-| 21 | Kishanthan | `salary` / `['father']`; parent_ic+salary_slip→father | re-routed from str (old auto-set); fixes the original app#21 "no proof" bug |
-| 15 | Pavalaharasi | `salary` / `['father']`; docs tagged father | clean (father gross RM2,400) |
-| 10 | Taanusiya | `salary` / `['mother']`; docs tagged mother | mother owes BC (gross RM3,048) |
+| 4 | Harini | `str` / earner `mother` | STR manually validated by user; system copy unread (re-read for cockpit); mother owes BC |
+| 9 | Anjali | `str` / earner `mother` | STR is in mother's name (user); owes: STR doc + mother's IC (uploaded one is father's) + BC |
+| 8 | Dilan | `salary` / `['father']`; parent_ic→father | user: **STR invalid → salary**; has NO salary slip — owes one |
+| 21 | Mathan | `salary` / `['father']`; parent_ic+salary_slip→father | re-routed from str (old auto-set); fixes the original app#21 "no proof" bug |
+| 15 | Yazhini | `salary` / `['father']`; docs tagged father | clean (father gross RM2,400) |
+| 10 | Subhashini | `salary` / `['mother']`; docs tagged mother | mother owes BC (gross RM3,048) |
 | 11 | Nesha | `salary` / `['mother']`; docs tagged mother | salary slip unread; mother owes BC |
 
 STR validity (user manual check 2026-06-05): one student = valid → STR; another = invalid → salary. System copies

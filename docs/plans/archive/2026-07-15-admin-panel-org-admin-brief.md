@@ -89,7 +89,7 @@ Per approved Stitch v2 — cPanel icon grid, click opens subpanel below:
 
 1. Migrate-first: record `courses/0064` in `django_migrations` via Supabase MCP (choices-only — no DDL; verify with a SELECT). If the MCP is absent, STOP and hand over — do not push.
 2. Push both commits → match build by SHORT_SHA → smoke: super login sees Administration (both sections) + Dashboard/Students/Course Data intact; a reviewer sees no Administration and gets 403 on `/api/v1/admin/students/`.
-3. **Rollout (owner-gated, document in the close):** promote Suresh — `UPDATE partner_admins SET role='org_admin' WHERE email='surithiru@gmail.com'` via Supabase MCP (house precedent: the qc-grant), verify `owning_organisation` is BrightPath, then live walkthrough with him: sees only the org section, invites one reviewer end-to-end, still can QC, CANNOT reach Students/Dashboard/Course Data.
+3. **Rollout (owner-gated, document in the close):** promote Suresh — `UPDATE partner_admins SET role='org_admin' WHERE email='staff.approver@example.com'` via Supabase MCP (house precedent: the qc-grant), verify `owning_organisation` is BrightPath, then live walkthrough with him: sees only the org section, invites one reviewer end-to-end, still can QC, CANNOT reach Students/Dashboard/Course Data.
 4. Sprint-close workflow: retro, CHANGELOG (both sprints), CLAUDE.md Next Sprint, memory update (`halatuju_org_roles_billing.md`: panel SHIPPED, Suresh promoted), `wat_lint.py`.
 
 ## Verification

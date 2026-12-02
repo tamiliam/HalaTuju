@@ -168,7 +168,7 @@ room), routes that may cross before the median **1**. Every guard was bite-check
 ### ⚠ GO-LIVE STEPS added by this follow-up
 * After this deploys, an admin should **Record a call** for **#116, #62, #125** (flagged by the
   shared-phone rule) and also **#25** (Kavinaya — her parent phone equals her own VIRCLE phone, so the
-  contact-phone flag cannot see her). **Not #20** (Nirosha — under 18, so her parent registered her
+  contact-phone flag cannot see her). **Not #20** (Elara — under 18, so her parent registered her
   Vircle; the match is expected).
 * Before the hourly release runs after the deploy, expect it to report `held_for_parent_call=[…]`
   for any flagged student whose award is still unemailed — that is the email waiting, not a fault.

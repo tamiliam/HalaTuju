@@ -70,9 +70,9 @@ admin in the wild.
 ## Rollout — OWNER-GATED (not yet executed)
 
 Promote BrightPath's lead to organisation admin (his account is verified: `id=4`,
-`surithiru@gmail.com`, currently `role='qc'`, active, already bound to BrightPath):
+`staff.approver@example.com`, currently `role='qc'`, active, already bound to BrightPath):
 ```sql
-UPDATE partner_admins SET role='org_admin' WHERE email='surithiru@gmail.com';
+UPDATE partner_admins SET role='org_admin' WHERE email='staff.approver@example.com';
 ```
 Then the live walkthrough with him (owner-led): he sees only the org section, invites one reviewer
 end-to-end, still QCs, and CANNOT reach Students / Dashboard / Course Data. Left for the owner

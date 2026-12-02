@@ -9835,7 +9835,7 @@ entries come out and the copy needs a lawyer's eye rather than a grep.
 ## The six legacy wallet credits carry a RECONSTRUCTED signature pair — data op, 2026-07-28
 **Decision:** all six `source='legacy'` confirmed credits (RM172,000 total) were stamped
 `recorded_by = 'Ve. Elanjelian' <tamiliam@gmail.com>` and
-`confirmed_by = 'Suresh Thirugnanam' <surithiru@gmail.com>`, with **both timestamps set to the
+`confirmed_by = 'Suresh Thirugnanam' <staff.approver@example.com>`, with **both timestamps set to the
 credit's own `created_at`**. `external_reference` was left EMPTY on all six. Owner-attested:
 *"you can say it was created by me and approved by Suresh. We both did discuss."*
 
@@ -15405,7 +15405,7 @@ the income FACT, "P3" — stays deferred and re-banding-gated; no live case curr
 
 ## Income shown "any one way" — declared amount + a letter satisfies the income gate — 2026-07-25
 **Decision:** On the salary route, a working member's income is satisfied by ANY ONE of: a usable salary slip, a readable EPF, a **declared amount backed by a supporting `income_support_doc`** (school / ketua-kampung / penghulu / employer letter), or a non-breached household STR. The salary slip is no longer a compulsory doc; `income_engine.member_income_evidenced` is the single source read by both `member_cluster_complete` and `services.income_doc_blockers`, which now emits `income_evidence_missing:<member>` instead of `salary_slip_missing:<member>`.
-**Alternatives considered:** (a) leave the gate as-is and only reword the "can't get a payslip?" copy — rejected: the declared+letter path fed the *assessment* but never the *submission gate*, so a cash/informal earner with no STR (Janani: father deceased, mother informal) was still trapped behind a red-* slip she could not produce. (b) Count a bare declared amount alone — rejected: an unbacked self-report stays 'unproven'/Unsure (mirrors `earner_monthly_income`'s `declared_unproven`); it must carry a letter to clear the gate.
+**Alternatives considered:** (a) leave the gate as-is and only reword the "can't get a payslip?" copy — rejected: the declared+letter path fed the *assessment* but never the *submission gate*, so a cash/informal earner with no STR (Revathi: father deceased, mother informal) was still trapped behind a red-* slip she could not produce. (b) Count a bare declared amount alone — rejected: an unbacked self-report stays 'unproven'/Unsure (mirrors `earner_monthly_income`'s `declared_unproven`); it must carry a letter to clear the gate.
 **Rationale:** the gate must accept the same evidence the assessment already honours; a genuine B40 family should never be blocked from *submitting for review* because a formal payslip is impossible. Means-test rigor is preserved downstream — the figure still feeds per-capita and the reviewer/interview still decides; nothing auto-approves.
 **Trade-offs:** the submission bar is more permissive (a declared figure + any qualifying letter clears it), shifting more judgement to the reviewer. Accepted — the gate's job is to admit for review, not to adjudicate need. No in-flight applicant is newly blocked (strictly more permissive).
 **Revisit if:** abuse appears (low declared figures + weak letters clearing the gate at volume), or the owner wants the letter contents machine-validated rather than reviewer-judged.
@@ -15557,7 +15557,7 @@ Note this is deliberately **not** `org_admin` for the maker — Poongulali is a 
 
 **Decision:** Store each credit signature as a (name, email) pair (migration `0125`) and compute pairwise distinctness on the casefolded EMAIL. The name is kept for display and for the typed-name match only.
 
-**Alternatives considered:** (a) Keep P4a's single name column and compare names — rejected on live data, not on principle: prod carries TWO active admins both named "Ve. Elanjelian" (a super on `tamiliam@gmail.com`, an org_admin on `elanjelian@me.com`, genuinely different accounts). A name key is wrong in BOTH directions there — it lets one human sign twice under two spellings, and it refuses two different people who share a name. (b) Use the `PartnerAdmin` id — rejected: an id is stable but opaque in an audit record, and the payments chain already settled on email, so an id would be a third convention.
+**Alternatives considered:** (a) Keep P4a's single name column and compare names — rejected on live data, not on principle: prod carries TWO active admins both named "Ve. Elanjelian" (a super on `tamiliam@gmail.com`, an org_admin on `owner.admin@example.com`, genuinely different accounts). A name key is wrong in BOTH directions there — it lets one human sign twice under two spellings, and it refuses two different people who share a name. (b) Use the `PartnerAdmin` id — rejected: an id is stable but opaque in an audit record, and the payments chain already settled on email, so an id would be a third convention.
 
 **Rationale:** Distinctness is an identity question and a name is not an identity. The payments chain answered this correctly already; bringing the credit chain into line beats inventing a second, weaker answer.
 

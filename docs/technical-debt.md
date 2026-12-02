@@ -1573,7 +1573,7 @@ Each is an open entry with a defining line in the register body (read it there).
   - **✅ RESOLVED (deployed 2026-06-02, 2 deploys):** (1) PDF intake — content-type-aware OCR reads digital PDFs via the text layer and rasterises scanned PDFs (page 1) for Vision; (2) upload format allowlist (images + PDF; video/junk rejected) + FE `accept`; (3) decode-error re-map (`"Bad image data."` → `ic_unreadable`, not `ic_service_down`); plus follow-ups: parent-IC re-run enabled, MyKad name extraction anchored on the parentage marker, and a name mismatch no longer hard-blocks consent when the NRIC matches. See CHANGELOG [Unreleased]. Residual OCR-quality items tracked in TD-081.
 - ~~**TD-081**~~ **RESOLVED (2026-06)**: **OCR signal-capturing improvements.** The TD-080 fixes made documents *readable*; this tracks making the *reads* better.
   - **✅ RESOLVED for the Identity/IC document (Check-1 sprint, deployed 2026-06-02, `3d110a4`).** (a) marker-less names + (b) blurry-scan NRIC digit misreads are both covered by the **cost-gated Gemini IC second opinion** (`run_vision_for_document` → `_should_gemini_ic` → `_gemini_ic_second_opinion` reads the card **image** → `_merge_ic_reads`, behind `IC_GEMINI_FALLBACK_ENABLED`); the deterministic name-truncation + address card-label strip handle the cheap cases for free. (c) clearer NRIC/name-mismatch guidance is delivered by the S4 Action Centre **and** Cikgu Gopal's now-bidirectional name-mismatch coaching (offer re-upload OR fix the typed profile name, with a `/profile` link). Plan + retro: `docs/scholarship/check1-ic-hardening-plan.md`, `docs/retrospectives/retrospective-check1-identity.md`.
-  - **✅ Live smoke PASSED (2026-06-02, user-run, prod):** two real low-confidence MyKads both cleared — **Melinda** (truncated `…A/P` surname, the name case) and **Yeswindran** (unclear/misread NRIC digit, the blurry-number case). The cost-gated Gemini IC second opinion recovered both. The Identity fact is fully validated end-to-end.
+  - **✅ Live smoke PASSED (2026-06-02, user-run, prod):** two real low-confidence MyKads both cleared — **Anjali** (truncated `…A/P` surname, the name case) and **Dilan** (unclear/misread NRIC digit, the blurry-number case). The cost-gated Gemini IC second opinion recovered both. The Identity fact is fully validated end-to-end.
   - **✅ RESOLVED for the Academic/results-slip document (deployed 2026-06-02/03, `62339e9`+`177aed2`; + live-review fixes `4391f54`+`b370503`).** Fixed the "Entered 0 of 9" band-word bug (`academic_engine._split_band`), the clinical 3-check (`student_slip_check` → `ResultsSlipChecklist` Name/Subjects/Results + exam year), 3 specific Gopal verdicts; live-confirmed. **Live-review follow-up (2026-06-03):** image-based Gemini slip read fixes the A↔A+ row transposition; a letter↔band disagreement OR a ±-only (same base letter) difference degrades to `uncertain` ("Please check", amber) — never a confident wrong mismatch. **Academic OCR quirk fully closed** (OCR can't guarantee the '+'; the officer verifies by eye). Retros `docs/retrospectives/retrospective-check1-academic.md`, `docs/retrospectives/retrospective-check1-livefixes.md`.
   - **✅ RESOLVED for the Pathway/offer-letter document (deployed 2026-06-03, `3abe9a9`+`a0d997f`; + reconciliation rework `6a54699`).** Differentiated facts (Name+IC checks + Programme/Institution/Issuer/Date/Address data points; expanded Gemini schema covering all post-SPM offer types; `pathway_engine.student_offer_check` + `OfferLetterChecklist`), PLUS the **AI-raised final-pathway confirmation** (migration `0038`). Live-confirmed across all 5 sample types. **Live-review rework (2026-06-03):** the always-ask confirm became a **lenient offer-vs-declared matcher** (`offer_pathway_match`) — match/nothing-to-compare → verified (no nag), genuine clash → reframed confirm + soft Gopal nudge (`offer_pathway_mismatch`) + red checklist rows; the student's Yes realigns the record. Editable self-edit in Funding deferred to Phase 2. Retros `docs/retrospectives/retrospective-check1-pathway.md`, `docs/retrospectives/retrospective-check1-livefixes.md`.
   - **✅ Slip-read robustness improved (deployed 2026-06-04, `c416c2e`).** The deterministic SPM-slip parser now reads
@@ -1814,7 +1814,7 @@ Each is an open entry with a defining line in the register body (read it there).
   (`check2_queries.CLARIFY_SPECS`: course/sibling/device/transport) tied to STEP-1 completeness gaps; the
   `anomaly_engine` detects more (`funding_other_without_note`, `device_in_funding`, …) but those stay OFFICER-only
   pre-interview flags and are never bridged into the student clarify stream — and there's NO detector for "utility
-  account-holder ≠ student/parent". Surfaced on Vaishnavi (app #4): Check-2 raised the BC (verdict ticket) + sibling
+  account-holder ≠ student/parent". Surfaced on Harini (app #4): Check-2 raised the BC (verdict ticket) + sibling
   level (clarify) but MISSED the funding-"other"-with-no-note and the water-bill-in-a-third-name questions. **To
   resolve:** (1) route EVERY detected issue (STEP-1 gaps + anomaly flags) through one triage tagging each ask-student /
   officer-only / auto-answered, so anomaly flags that are one-line + non-sensitive become clarify queries; (2) add the
@@ -2054,7 +2054,7 @@ Each is an open entry with a defining line in the register body (read it there).
   institution-confirmation process exists. (Logged 2026-06-20, Sponsor redesign R5/R7.)
 - ~~**TD-134**~~ **RESOLVED (2026-06-21)**: **[RESOLVED 2026-06-21]** Gap in the TD-115 slot model — the slot key `(doc_type, household_member)` could not
   represent multiple reviewer-requested docs of the same type, so each Action-Centre "Other" upload overwrote the previous
-  one (live data loss — Vaishnavi app 4: 5 requested, 1 stored) and a cross-person income request (father's IC on a
+  one (live data loss — Harini app 4: 5 requested, 1 stored) and a cross-person income request (father's IC on a
   mother-STR route) overwrote the route doc. **Resolved** by `feat/request-owned-doc-slots` (commit `d9278f3`, migration
   `scholarship/0067`): added `ApplicantDocument.request_code` so the slot key is `(doc_type, household_member,
   request_code)`; the STR force-tag is skipped for request-keyed uploads; `resolve_doc_items_for_upload` resolves by code;
@@ -2312,7 +2312,7 @@ account** during interviews. Reviewers and students join with their **personal G
 guests. Whenever Meet decides a joiner must be admitted — external guest, signed into a different account
 than the invited one, or org host-management requiring admission — it shows *"you'll be admitted when the
 host allows you"*, and because the host is never in the room the knock is **never answered** (stuck forever).
-Reported by reviewer **Kaneswaran Sinakalai** (`kaneswaran@gmail.com`, admin #6) on his #51 interview (since
+Reported by reviewer **Kaneswaran Sinakalai** (`reviewer.one@example.com`, admin #6) on his #51 interview (since
 cancelled). Affects **reviewers AND students**, all interviews — not a per-user glitch. **Fix (owner-chosen,
 2026-07-01): enable Quick Access** on `admin@halatuju.xyz` (Google Admin console → Apps → Google Meet → Meet
 safety / host-management) so meetings run **without a host present** and guests join without knocking.
@@ -3477,7 +3477,7 @@ that is the moment the credential exposure repeats. ~2h.
 
 ---
 
-### [TD-207] Password reset is BROKEN for every admin who has already onboarded — medium — **RESOLVED 2026-10-01 (Now sprint 2: set-password also accepts a FRESH recovery session — a recovery entry in the verified token amr claim, no older than 15 minutes, for the same email as the account; apps/courses/recovery_session.py; tests in test_admin_auth.AdminSetPasswordTest; live proof is the owner resetting elanjelian@me.com after the deploy)**
+### [TD-207] Password reset is BROKEN for every admin who has already onboarded — medium — **RESOLVED 2026-10-01 (Now sprint 2: set-password also accepts a FRESH recovery session — a recovery entry in the verified token amr claim, no older than 15 minutes, for the same email as the account; apps/courses/recovery_session.py; tests in test_admin_auth.AdminSetPasswordTest; live proof is the owner resetting owner.admin@example.com after the deploy)**
 
 **Status (2026-10-02, after review):** two limits the fix lives with. (1) The reset email must be opened in the SAME browser that asked for it: the admin client uses PKCE, and the code in the link can be exchanged only by the browser holding its verifier. (2) If the Supabase "Reset password" email template were ever changed to a magic-link or OTP type, the session would record `otp`/`magiclink`, not `recovery`, and the set would be refused BY DESIGN (`recovery_session` counts only `recovery`). The endpoint is now admins-only on the real JWT subject (review F3); the browser-writable invite flag is TD-322.
 **⚠ SEVERITY CORRECTED DOWN from high, 2026-08-01, after actually counting who is affected.** The
@@ -3487,7 +3487,7 @@ wrong was the reach I asserted from it. Only someone who signs in with a PASSWOR
 identity**, including 13 of 13 reviewers. Five accounts have a password at all, and four of those
 have Google to fall back on.
 
-**The real exposure is ONE account:** `elanjelian@me.com` (org_admin) has provider `email` and no
+**The real exposure is ONE account:** `owner.admin@example.com` (org_admin) has provider `email` and no
 Google identity, so a forgotten password locks it out with no route back. Plus any FUTURE admin
 invited who does not go on to use Google.
 
@@ -5525,7 +5525,7 @@ whose unusable payslip still reads a figure over the line.
 (the officer must see what was sent), marked *not usable* with its reason, and the red **Missing**
 row now appears beside it — and Check 2 asks for that earner's proof again (it had gone quiet). A
 declared amount + a letter that read: the earner reads **satisfied** and is no longer chased for a
-payslip the family cannot produce (application 144 / Janani). On the AI card, a household whose only
+payslip the family cannot produce (application 144 / Nithya). On the AI card, a household whose only
 "evidence" is an unusable document loses its `income_proof_present` line and its income fact falls
 from green to amber — **one band, downwards, and no red is lost**.
 *Every OTHER caller of the presence predicate was switched too, and each asks "is income
@@ -10411,3 +10411,5 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 **Note:** some staff names are real admin accounts that the product still uses; `sandbox-safety.test.ts`:93 keeps them on purpose as a guard list. The owner decides whether staff names in docs and tests count as private. These lists come from searches for the names TD-887 met; the audit should search more widely.
 
 **Fix (after the audit):** the same method as TD-884 and TD-887: invented names, and each assert keeps its meaning.
+
+**Fixed 2026-12-03 (docs part):** in the docs section, real student names from live cases (and one set of parent names) were replaced with invented ones, one invented name per real person everywhere; personal email addresses of staff, sponsors and reviewers were replaced with invented addresses at example.com; and the partner contact in the admin-roles retrospective was replaced with a plain placeholder. This touched 19 files and about 115 lines. Left on purpose: staff and sponsor names that stand alone with no email or phone (about 59 list entries across the same files), and one partner-company payments mailbox that the product uses as a default. A few further live-case names and phone numbers found in files outside the docs list are logged in the lane report, not fixed here.
