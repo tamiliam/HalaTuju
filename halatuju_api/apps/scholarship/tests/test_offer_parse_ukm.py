@@ -13,8 +13,8 @@ from apps.scholarship.offer_parse_ukm import ukm_ic_elsewhere, ukm_ink_targets, 
 from apps.scholarship.offer_parse_ukm import ukm_letter_refusal, ukm_portal
 
 NAME = 'ZORBEX QUENTARO BIN ALFEN'
-IC = '990101145678'
-NRIC = '990101-14-5678'
+IC = '030303145678'
+NRIC = '030303-14-5678'
 REG = 'A212345'
 PROGRAMME = 'SARJANA MUDA SAINS DENGAN KEPUJIAN (KIMIA)'
 INTAKE = 'SESI AKADEMIK 2027/2028'
@@ -117,20 +117,20 @@ class UkmIcTest(SimpleTestCase):
     def test_ic_shapes_in_its_row_refuse(self):
         """The IC row's raw value must be 12 plain digits: a hyphen, an en dash, a minus, a slash, a space, a
         whitespace run or a line split refuses."""
-        for ic in (NRIC, '990101 14 5678', '9901 0114 5678', '990101–14–5678', '990101−14−5678', '990101/14/5678', '990101   14   5678', '990101\t14\t5678',
-                   '99010114567', '9901011456789', '990101-14-5678 990101-14-5678', 'TIDAK BERKAITAN'):
+        for ic in (NRIC, '030303 14 5678', '9901 0114 5678', '030303–14–5678', '030303−14−5678', '030303/14/5678', '030303   14   5678', '030303\t14\t5678',
+                   '03030314567', '0303031456789', '030303-14-5678 030303-14-5678', 'TIDAK BERKAITAN'):
             with self.subTest(ic=ic):
                 d = run(layout(rows=rows_with('NO. KAD PENGENALAN', ic)))
                 self.assertIsNone(d['locked'])
                 self.assertIn(d['guard'], ('ic_shape', 'table_shape'))
-        split = layout(rows=rows_with('NO. KAD PENGENALAN', '990101-14-')).replace(
+        split = layout(rows=rows_with('NO. KAD PENGENALAN', '030303-14-')).replace(
             row('NO. PENDAFTARAN', REG), '5678\n' + row('NO. PENDAFTARAN', REG))
         self.assertIsNone(run(split)['locked'])
         self.assertIn(run(split)['guard'], ('ic_shape', 'table_shape'))
 
     def test_a_second_ic_anywhere_refuses(self):
         from apps.scholarship.tests.test_offer_parse_uum import IC_SHAPES
-        for ic in IC_SHAPES + ('990102145678', '990102-14-5678', NRIC):
+        for ic in IC_SHAPES + ('030303155678', '030303-15-5678', NRIC):
             with self.subTest(ic=ic):
                 lay = layout(extra=('No. K/P waris :' + ' ' * 10 + ic,))
                 self.assertIsNone(run(lay)['locked'])
@@ -152,12 +152,12 @@ class UkmIcTest(SimpleTestCase):
                 self.assertIn(d['guard'], ('ic_not_plain', 'identity_disagree', 'second_ic', 'ic_printed'))
 
     def test_a_registration_or_reference_is_never_the_ic(self):
-        for reg in ('990101145678', '990101-14-5678', 'A2123', 'AB212345', '212345'):
+        for reg in ('030303145678', '030303-14-5678', 'A2123', 'AB212345', '212345'):
             with self.subTest(reg=reg):
                 d = run(layout(rows=rows_with('NO. PENDAFTARAN', reg)))
                 self.assertIsNone(d['locked'])
                 self.assertIn(d['guard'], ('registration_shape', 'second_ic'))
-        for ref in ('Rujukan : 990101145678', 'Rujukan : UKM.AKA.990101145678'):
+        for ref in ('Rujukan : 030303145678', 'Rujukan : UKM.AKA.030303145678'):
             with self.subTest(ref=ref):
                 self.assertIsNone(run(layout(head=(' ' * 116 + ref, HEAD[1])))['locked'])
 
@@ -167,7 +167,7 @@ class UkmIcTest(SimpleTestCase):
         blank IC on this lane refuses."""
         self.assertNotIn(LANE, offer_exact.ISSUER_PRINTS_NO_IC)
         p1 = plain(layout())
-        for profile in ('880505-10-1234', '990102-14-5678', ''):
+        for profile in ('000101-10-1234', '030303-15-5678', ''):
             with self.subTest(profile=profile):
                 ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=layout(),
                                             page_texts=[p1], profile_nric=profile)

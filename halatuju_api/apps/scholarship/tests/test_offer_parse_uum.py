@@ -16,11 +16,11 @@ BRACKET = '418273'                                # the 6-digit number UUM print
 L, R = ' ' * 26, ' ' * 91
 PROGRAMME = 'SARJANA MUDA PERAKAUNAN DENGAN KEPUJIAN'
 #: Review 2: IC shapes that once locked with a blank IC (made-up numbers). Shared with the UPSI tests.
-IC_SHAPES = ('990101–14–5678', '990101—14—5678', '990101−14−5678',
-             '990101‐14‐5678', '990101‑14‑5678', '990101―14―5678', '990101/14/5678',
-             '990101 / 14 / 5678', '990101' + ' ' * 12 + '14' + ' ' * 9 + '5678', '990101\t14\t\t5678',
-             '990101 – 14' + ' ' * 6 + '5678', '990101-14-\n5678', '990101-\n' + ' ' * 30 + '14-5678',
-             '990101 14\n   5678', '99010\n1-14-5678', '9901011\n45678', '990101 14 5678')
+IC_SHAPES = ('030303–14–5678', '030303—14—5678', '030303−14−5678',
+             '030303‐14‐5678', '030303‑14‑5678', '030303―14―5678', '030303/14/5678',
+             '030303 / 14 / 5678', '030303' + ' ' * 12 + '14' + ' ' * 9 + '5678', '030303\t14\t\t5678',
+             '030303 – 14' + ' ' * 6 + '5678', '030303-14-\n5678', '030303-\n' + ' ' * 30 + '14-5678',
+             '030303 14\n   5678', '99010\n1-14-5678', '0303031\n45678', '030303 14 5678')
 #: Numbers that are not ICs: none may refuse (the UUM bracket, the UPSI matric, phones, short bank numbers).
 NOT_IC_SHAPES = ('(' + BRACKET + ')', 'D20271234567 12.05.2027', 'D20271234567\n12.05.2027', 'D20271234567\n2027',
                  'No. Matrik : D20271234567\n1. Saudara/i', '(603) 5544 3000', '012-345 6789', '+6012-345 6789',
@@ -140,8 +140,8 @@ class UumNeverLocksTest(SimpleTestCase):
         self.assertEqual(d['guard'], 'not_degree')                                # in the wrapped line too
 
     def test_any_ic_like_number_refuses(self):
-        for ic in ('990101-14-5678', '990101145678', '990101 14 5678', '1234567890123', '990101 - 14 - 5678',
-                   '990101.14.5678', '990101 . 14 . 5678', '990101-14 5678', '990101  14  5678'):
+        for ic in ('030303-14-5678', '030303145678', '030303 14 5678', '1234567890123', '030303 - 14 - 5678',
+                   '030303.14.5678', '030303 . 14 . 5678', '030303-14 5678', '030303  14  5678'):
             with self.subTest(ic=ic):
                 self.assertTrue(ic_printed('No. K/P: ' + ic))
                 d = run(layout(head_extra=['No. K/P : ' + ic]))
@@ -151,7 +151,7 @@ class UumNeverLocksTest(SimpleTestCase):
                 self.assertEqual(letter_refusal(plain(layout()) + '\n' + ic), 'ic_printed')
         self.assertFalse(ic_printed(NAME + ' (' + BRACKET + ') 06010 Tel : 04-928 4000'))
         for not_ic in ('(' + BRACKET + ')', NAME + ' (' + BRACKET + ') 2027', 'No. Matrik : D20271234567',
-                       'D20271234567 2027', '99010114567', '990101-14-567', '12.05.2027', '(603) 5544 3000'):
+                       'D20271234567 2027', '03030314567', '030303-14-567', '12.05.2027', '(603) 5544 3000'):
             with self.subTest(not_ic=not_ic):
                 self.assertFalse(ic_printed(not_ic))
 
@@ -183,7 +183,7 @@ class UumNeverLocksTest(SimpleTestCase):
 
     def test_an_ic_in_the_plain_layer_only_refuses(self):
         lay = layout()
-        p1 = plain(lay) + '\n990101-14-5678'
+        p1 = plain(lay) + '\n030303-14-5678'
         d = offer_parse.diagnose(p1, p1, lay, [p1])
         self.assertIsNone(d['locked'])
         self.assertEqual(d['guard'], 'ic_printed')
@@ -257,7 +257,7 @@ class UumLaterPagesTest(SimpleTestCase):
 
     def test_conflicts_go_to_ai(self):
         cases = {'SARJANA MUDA UNDANG-UNDANG DENGAN KEPUJIAN': 'second_programme', 'DIPLOMA PERAKAUNAN': 'second_programme',
-                 'Tarikh Pendaftaran Fizikal : 15 September 2027': 'second_date', '990101-14-5678': 'ic_printed'}
+                 'Tarikh Pendaftaran Fizikal : 15 September 2027': 'second_date', '030303-14-5678': 'ic_printed'}
         for extra, want in cases.items():
             with self.subTest(extra=extra):
                 self.assertEqual(later_pages_refusal([PAGE2 + '\n' + extra], PROGRAMME, '14 September 2027'), want)
@@ -287,18 +287,18 @@ class NoIcLockTest(SimpleTestCase):
     def test_ums_and_uitm_still_refuse_without_an_ic(self):
         for lane in ('ua:UMS', 'ua:UiTM', ''):
             with self.subTest(lane=lane), mock.patch('apps.scholarship.offer_parse.diagnose', return_value=_lock(lane)):
-                self.assertIsNone(offer_exact.exact_read('x', profile_nric='990101-14-5678'))
+                self.assertIsNone(offer_exact.exact_read('x', profile_nric='030303-14-5678'))
 
     def test_uum_with_an_ic_refuses(self):
-        with mock.patch('apps.scholarship.offer_parse.diagnose', return_value=_lock('ua:UUM', '990101-14-5678')):
-            self.assertIsNone(offer_exact.exact_read('x', profile_nric='990101-14-5678'))
+        with mock.patch('apps.scholarship.offer_parse.diagnose', return_value=_lock('ua:UUM', '030303-14-5678')):
+            self.assertIsNone(offer_exact.exact_read('x', profile_nric='030303-14-5678'))
 
     def test_uum_lock_stores_a_blank_ic_over_a_prior_ai_ic(self):
         lay = layout()
         p1 = plain(lay)
-        prior = {'fields': {'candidate_nric': '990101-14-5678', 'candidate_nric_source': 'label'}}
+        prior = {'fields': {'candidate_nric': '030303-14-5678', 'candidate_nric_source': 'label'}}
         ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, prior=prior,
-                                    profile_nric='990101-14-5678', page1_layout=lay, page_texts=[p1])
+                                    profile_nric='030303-14-5678', page1_layout=lay, page_texts=[p1])
         self.assertIsNotNone(ex)
         self.assertEqual(ex['rules_lane'], LANE)
         self.assertEqual((ex['fields']['candidate_nric'], ex['fields']['candidate_nric_source']), ('', 'none'))
@@ -307,13 +307,13 @@ class NoIcLockTest(SimpleTestCase):
 
     def test_blank_uum_ic_is_never_an_ic_match(self):
         from apps.scholarship.pathway_engine import _ic_status, student_offer_check
-        self.assertEqual(_ic_status('', '990101-14-5678', True), 'unreadable')
+        self.assertEqual(_ic_status('', '030303-14-5678', True), 'unreadable')
         lay = layout()
         p1 = plain(lay)
-        ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, profile_nric='990101-14-5678',
+        ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, profile_nric='030303-14-5678',
                                     page1_layout=lay, page_texts=[p1])
         doc = SimpleNamespace(vision_fields={**ex, 'student_verdict': 'ok'}, doc_type='offer_letter',
-                              application=SimpleNamespace(profile=SimpleNamespace(nric='990101-14-5678', name=NAME)))
+                              application=SimpleNamespace(profile=SimpleNamespace(nric='030303-14-5678', name=NAME)))
         self.assertEqual(student_offer_check(doc)['ic'], 'not_printed')   # OCR-13: grey, never 'match'
         doc.vision_fields['fields']['institution'] = ''                  # the lock flag alone carries it
         self.assertEqual(student_offer_check(doc)['ic'], 'not_printed')
@@ -365,6 +365,6 @@ class UumWiringTest(SimpleTestCase):
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_rules_page_texts', return_value=[p1]), \
                 mock.patch.object(offer_exact, '_not_inked', return_value=[]):
             ex = offer_exact.exact_offer_read(p1, image=b'%PDF', content_type='application/pdf',
-                                              profile_nric='990101-14-5678')
+                                              profile_nric='030303-14-5678')
         self.assertIsNotNone(ex)
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), ('ua:UUM', ''))

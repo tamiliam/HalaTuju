@@ -13,8 +13,8 @@ from apps.scholarship.offer_parse_usm import INK_LABELS, INK_OPTIONAL, LANE, NOT
 from apps.scholarship.offer_parse_usm import usm_ic_elsewhere, usm_ink_targets, usm_later_pages, usm_letter_refusal
 
 NAME = 'ZORBEX QUENTARO BIN ALFEN'
-IC = '990101145678'
-NRIC = '990101-14-5678'
+IC = '030303145678'
+NRIC = '030303-14-5678'
 MATRIC = '12345678'
 CODE = 'US6440001'
 PROGRAMME = 'SARJANA MUDA KEJURUTERAAN ELEKTRIK DENGAN KEPUJIAN'
@@ -208,9 +208,9 @@ class UsmIcTest(SimpleTestCase):
     def test_ic_shapes_refuse(self):
         """The bracket must hold the 12 plain digits: a hyphen, an en dash, a minus, a slash, a space, a whitespace
         run, a short or long run, a label or a line split refuses; so does no IC at all (USM prints it)."""
-        for ic in (NRIC, '990101 14 5678', '990101–14–5678', '990101−14−5678', '990101/14/5678',
-                   '990101   14   5678', '990101\t14\t5678', '99010114567', '9901011456789', 'No. K/P : ' + IC,
-                   '990101\n145678', '990101-14-\n5678'):
+        for ic in (NRIC, '030303 14 5678', '030303–14–5678', '030303−14−5678', '030303/14/5678',
+                   '030303   14   5678', '030303\t14\t5678', '03030314567', '0303031456789', 'No. K/P : ' + IC,
+                   '030303\n145678', '030303-14-\n5678'):
             with self.subTest(ic=ic):
                 d = run(layout(name_line=NAME + '  (' + ic + ')'))
                 self.assertIsNone(d['locked'])
@@ -223,7 +223,7 @@ class UsmIcTest(SimpleTestCase):
 
     def test_a_second_ic_anywhere_refuses(self):
         from apps.scholarship.tests.test_offer_parse_uum import IC_SHAPES
-        for ic in IC_SHAPES + ('990102145678', '990102-14-5678', NRIC, IC):
+        for ic in IC_SHAPES + ('030303155678', '030303-15-5678', NRIC, IC):
             with self.subTest(ic=ic):
                 lay = layout(extra=('No. K/P waris :' + ' ' * 10 + ic,))
                 self.assertIsNone(run(lay)['locked'])
@@ -236,7 +236,7 @@ class UsmIcTest(SimpleTestCase):
                 self.assertIsNone(d['locked'])
         self.assertEqual(usm_letter_refusal(plain(layout()), NRIC), '')
         self.assertFalse(usm_ic_elsewhere(plain(layout()), NRIC))
-        self.assertTrue(usm_ic_elsewhere(plain(layout()), '990102-14-5678'))     # a different IC read: the page's counts
+        self.assertTrue(usm_ic_elsewhere(plain(layout()), '030303-15-5678'))     # a different IC read: the page's counts
 
     def test_the_read_ic_must_stand_in_the_plain_layer(self):
         p1 = plain(layout())
@@ -247,12 +247,12 @@ class UsmIcTest(SimpleTestCase):
                 self.assertIn(d['guard'], ('ic_not_plain', 'identity_disagree', 'second_ic', 'ic_printed'))
 
     def test_a_matric_or_reference_is_never_the_ic(self):
-        for matric in ('990101145678', '990101-14-5678', '1234567'):
+        for matric in ('030303145678', '030303-14-5678', '1234567'):
             with self.subTest(matric=matric):
                 d = run(layout(rows=rows_with('NO MATRIK', matric)))
                 self.assertIsNone(d['locked'])
                 self.assertIn(d['guard'], ('table_shape', 'second_ic'))
-        for ref in ('12/990101145678/2027', '990101145678', '12/' + CODE + '/990101145678'):
+        for ref in ('12/030303145678/2027', '030303145678', '12/' + CODE + '/030303145678'):
             with self.subTest(ref=ref):
                 d = run(layout(head=head(ref=ref)))
                 self.assertIsNone(d['locked'])
@@ -268,7 +268,7 @@ class UsmIcTest(SimpleTestCase):
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric'], ex['fields']['candidate_nric_source']),
                          (LANE, NRIC, 'other'))
         self.assertFalse(ex['offer_reader_inputs'].get('nric_not_printed'))
-        for profile in ('880505-10-1234', '990102-14-5678', '990101-14-5679', ''):
+        for profile in ('000101-10-1234', '030303-15-5678', '030303-14-5679', ''):
             with self.subTest(profile=profile):
                 why_ = {}
                 self.assertIsNone(exact(profile=profile, why_=why_))

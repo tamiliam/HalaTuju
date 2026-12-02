@@ -66,7 +66,7 @@ class TestRawOrFolded(SimpleTestCase):
     def test_raw_withdrawal_refuses_even_when_the_fold_would_hide_it(self):
         with mock.patch.object(R, 'fold_lookalikes', return_value=ums()):
             self.assertEqual(letter_refusal(ums() + 'Tawaran ini DIBATALKAN\n'), 'not_an_offer')
-            self.assertEqual(later_pages_refusal([PAGE2 + 'No. KP : 020304-15-6789'], *LATER), 'second_offer')
+            self.assertEqual(later_pages_refusal([PAGE2 + 'No. KP : 000101-15-6789'], *LATER), 'second_offer')
 
     def test_folded_later_page_refuses(self):
         page = PAGE2 + 'No KP ０２０３０４１５６７８９'
@@ -172,7 +172,7 @@ class TestAnchors(SimpleTestCase):
         self.assertEqual(_guard(ums(), scan=True), 'LOCK')
 
     def test_an_anchor_printed_twice_refuses(self):
-        for extra in ('Kod Program :      UH6481001\n', 'No. Kad Pengenalan :      010203-14-5678\n',
+        for extra in ('Kod Program :      UH6481001\n', 'No. Kad Pengenalan :      030303-14-5678\n',
                       'TAWARAN KEMASUKAN KE UNIVERSITI MALAYSIA SABAH\n', 'Tarikh Lapor Diri :      28 September 2031\n'):
             with self.subTest(extra=extra[:12]):
                 self.assertEqual(anchor_refusal(ums() + extra, FIELDS, True), 'anchor_once')
@@ -189,7 +189,7 @@ class TestAnchors(SimpleTestCase):
         self.assertEqual(_guard(ums().replace('bahawa saudara telah', 'bahawa saudara/saudari telah')), 'LOCK')
 
     def test_another_ic_looking_value_on_page_one_refuses_a_digital_letter(self):
-        for extra in ('No. Akaun :      020304-15-6789\n', 'Rujukan Bank :      1234 5678 9012\n'):
+        for extra in ('No. Akaun :      000101-15-6789\n', 'Rujukan Bank :      1234 5678 9012\n'):
             with self.subTest(extra=extra[:8]):
                 self.assertEqual(anchor_refusal(ums(extra_head=extra), FIELDS, True), 'anchor_ic')
                 self.assertNotEqual(_guard(ums(extra_head=extra)), 'LOCK')

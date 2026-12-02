@@ -15,10 +15,10 @@ STPM_SIX = """SURAT TAWARAN CETAKAN KOMPUTER
 SEKTOR OPERASI SEKOLAH
 KEMENTERIAN PENDIDIKAN MALAYSIA
 TARIKH CETAKAN: 02 MEI 2031
-Rujukan Kami : KPM.600-4/1/22 (34) 990101019999
+Rujukan Kami : KPM.600-4/1/22 (34) 000101019999
 Tarikh: 28 April 2031
 Nama: QORIN A/L VESTRAN
-No. Kad Pengenalan: 130405100211
+No. Kad Pengenalan: 030303100211
 TAWARAN KEMASUKAN KE TINGKATAN ENAM SEMESTER 1 TAHUN 2031
 2. Sukacita dimaklumkan bahawa saudara/saudari telah ditawarkan ke Tingkatan Enam Semester 1
 Tahun 2031 seperti ketetapan berikut:
@@ -49,7 +49,7 @@ Kemas dan sopan
 
 # ── B. Matriculation text layer glued onto one line (the K of "K/P" stuck to the name), with the
 # engineering letter's "Aliran" label and the issue date glued after the reference.
-MATRIC_GLUED = ("ZENTARO A/L MIRVEXK/P : 130212080355NO MATRIK : MA1234567890NO 5, JALAN QORA 2, TAMAN "
+MATRIC_GLUED = ("ZENTARO A/L MIRVEXK/P : 000101080355NO MATRIK : MA1234567890NO 5, JALAN QORA 2, TAMAN "
                 "ZELVA, 31400 IPOH,PERAK Saudara/ Saudari, TAWARAN KEMASUKAN PROGRAM MATRIKULASI KEMENTERIAN "
                 "PENDIDIKAN SESI 2031/2032 Dengan hormatnya perkara di atas adalah dirujuk.\n"
                 "Jurusan: KEJURUTERAANAliran: KEJURUTERAAN AWAMTempoh Pengajian: DUA SEMESTER (10 BULAN)"
@@ -66,7 +66,7 @@ Rujukan Kami: KPM.BM.S.600-4/1/2 JLD3(123456)
 Tarikh:
 9 Mei 2031
 VELKORAN
-K/P: 130923060355
+K/P: 030303060355
 NO. MATRIK: MS1234567890
 KAMPUNG QORVA, 89000 ZELVA,
 SABAH
@@ -92,9 +92,9 @@ RM499.00
 POLY_NOISY = "\n".join(['10:42 4G'] * 12) + """
 JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 KEMENTERIAN PENDIDIKAN TINGGI
-No. Rujukan: JPPKK/10/01/400/130101101234
+No. Rujukan: JPPKK/10/01/400/030303101234
 Tarikh: 22/05/2031
-QIAN ZHOU MEI (130101101234)
+QIAN ZHOU MEI (030303101234)
 LOT 5, KAMPUNG ZELVA
 SURAT TAWARAN PENGAJIAN SESI 1:2031/2032
 Program
@@ -113,7 +113,7 @@ Tarikh Daftar: 14 JUN 2031 8.00 PAGI - 12.30 TENGAHARI
 # programme wrapped onto a second line.
 POLY_SESI_LABEL = """JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 Tarikh 01/06/2031
-ZARA BINTI QUENTIN (130707121234)
+ZARA BINTI QUENTIN (000101121234)
 SURAT TAWARAN PENGAJIAN SESI II: 2031/2032
 Program
 DE123 - DIPLOMA PENGURUSAN LOGISTIK DAN RANTAIAN
@@ -152,7 +152,7 @@ class TestClassB_GluedMatric(SimpleTestCase):
         r = parse_govt_offer(MATRIC_GLUED)
         self.assertIsNotNone(r)
         self.assertEqual(r['candidate_name'], 'ZENTARO A/L MIRVEX')      # the glued K belongs to "K/P"
-        self.assertEqual((r['candidate_nric'], r['candidate_nric_source']), ('130212-08-0355', 'label'))
+        self.assertEqual((r['candidate_nric'], r['candidate_nric_source']), ('000101-08-0355', 'label'))
         self.assertEqual(r['stream'], 'KEJURUTERAAN')                    # not the Aliran
         self.assertEqual(r['institution'], 'KOLEJ MATRIKULASI KEJURUTERAAN ZELVA')
         self.assertEqual(r['reporting_date'], '8 Jun 2031')            # the house shape (review M4)
@@ -173,7 +173,7 @@ class TestClassC_Names(SimpleTestCase):
 
     def test_poly_name_without_a_marker_below_line_twenty(self):
         r = parse_govt_offer(POLY_NOISY)
-        self.assertEqual((r['candidate_name'], r['candidate_nric']), ('QIAN ZHOU MEI', '130101-10-1234'))
+        self.assertEqual((r['candidate_name'], r['candidate_nric']), ('QIAN ZHOU MEI', '030303-10-1234'))
         self.assertEqual(r['candidate_nric_source'], 'label')
 
 
@@ -246,10 +246,10 @@ class TestConventionsAndShape(SimpleTestCase):
         self.assertEqual(parse_govt_offer(MATRIC_SPLIT)['programme'], 'Program Matrikulasi (SAINS)')
 
     def test_an_unlabelled_ic_is_marked_other(self):
-        text = (STPM_SIX.replace('(34) 990101019999', '(34)')
-                .replace('No. Kad Pengenalan: 130405100211', 'Rujukan 130405100211'))
+        text = (STPM_SIX.replace('(34) 000101019999', '(34)')
+                .replace('No. Kad Pengenalan: 030303100211', 'Rujukan 030303100211'))
         r = parse_govt_offer(text)
-        self.assertEqual((r['candidate_nric'], r['candidate_nric_source']), ('130405-10-0211', 'other'))
+        self.assertEqual((r['candidate_nric'], r['candidate_nric_source']), ('030303-10-0211', 'other'))
 
     def test_identity_comes_from_page_one_when_given(self):
         self.assertEqual(parse_govt_offer(STPM_SIX, page1_text=STPM_SIX)['candidate_name'], 'QORIN A/L VESTRAN')
@@ -258,7 +258,7 @@ class TestConventionsAndShape(SimpleTestCase):
         page1 = STPM_SIX.replace('QORIN A/L VESTRAN', 'PAGEONE A/L ONLY')
         d = diagnose(STPM_SIX, page1_text=page1)
         self.assertEqual((d['guard'], d['locked']), ('identity_disagree', None))
-        d = diagnose(STPM_SIX, page1_text=STPM_SIX.replace('130405100211', '130405100299'))
+        d = diagnose(STPM_SIX, page1_text=STPM_SIX.replace('030303100211', '030303100299'))
         self.assertEqual(d['guard'], 'identity_disagree')
 
 
@@ -327,10 +327,10 @@ class TestReviewFixes(SimpleTestCase):
         self.assertEqual(r['offer_date'], '22/05/2031')                  # not core, kept as printed
 
     def test_l1_a_thirteen_digit_labelled_number_is_no_ic(self):
-        d = diagnose(MATRIC_SPLIT.replace('K/P: 130923060355', 'K/P: 1309230603551'))
+        d = diagnose(MATRIC_SPLIT.replace('K/P: 030303060355', 'K/P: 0303030603551'))
         self.assertEqual(d['fields']['candidate_nric'], '')               # never cut to 12 digits
-        stpm = diagnose(STPM_SIX.replace('130405100211', '1304051002111'))
-        self.assertNotEqual(stpm['fields']['candidate_nric'], '130405-10-0211')
+        stpm = diagnose(STPM_SIX.replace('030303100211', '0303031002111'))
+        self.assertNotEqual(stpm['fields']['candidate_nric'], '030303-10-0211')
 
 
 def _above_kp(text):
@@ -368,15 +368,15 @@ class TestSecondReview(SimpleTestCase):
         assert_linear(self, parse_govt_offer, lambda n: POLY_NOISY.replace('Program\n', 'Program\nzz\n' * n), 4000)
 
     def test_3_non_ascii_digits_are_never_an_ic(self):
-        wide = '１３０９２３０６０３５５'                                    # fullwidth
-        arabic = ''.join(chr(0x0660 + int(c)) for c in '130923060355')      # Arabic-Indic
+        wide = ''.join(chr(0xFF10 + int(c)) for c in '030303060355')                                    # fullwidth
+        arabic = ''.join(chr(0x0660 + int(c)) for c in '030303060355')      # Arabic-Indic
         for ic in (wide, arabic):
-            d = diagnose(MATRIC_SPLIT.replace('130923060355', ic))
+            d = diagnose(MATRIC_SPLIT.replace('030303060355', ic))
             self.assertEqual(d['fields']['candidate_nric'], '')
 
     def test_6_a_separated_thirteenth_digit_is_no_ic(self):
-        for ic in ('130923 06 0355 1', '130923-06-0355-1'):
-            d = diagnose(MATRIC_SPLIT.replace('130923060355', ic))
+        for ic in ('030303 06 0355 1', '030303-06-0355-1'):
+            d = diagnose(MATRIC_SPLIT.replace('030303060355', ic))
             self.assertEqual(d['fields']['candidate_nric'], '', ic)
 
     def test_7_wider_portal_tells_and_zero_width_characters(self):

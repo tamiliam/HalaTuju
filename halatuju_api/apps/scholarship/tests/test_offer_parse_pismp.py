@@ -196,13 +196,13 @@ class PismpRefusalTest(SimpleTestCase):
     def test_two_candidates_refuse(self):
         two_names = (('Ruj. Kami', 'IPGM.600-2/1/3'), ('NAMA', NAME), ('NO. KAD PENGENALAN', IC), ('NAMA', 'QARIM DURAN'))
         two_ics = (('Ruj. Kami', 'IPGM.600-2/1/3'), ('NAMA', NAME), ('NO. KAD PENGENALAN', IC),
-                   ('NO. KAD PENGENALAN', '111111-11-1111'))
+                   ('NO. KAD PENGENALAN', '000101-11-1111'))
         two_campus = table() + [row('TEMPAT PENGAJIAN', 'INSTITUT PENDIDIKAN GURU KAMPUS LAIN')]
         for lay in (layout(heads=two_names), layout(heads=two_ics), layout(tab=two_campus)):
             with self.subTest(size=len(lay)):
                 self.assertIsNone(run(lay)['locked'])
                 self.assertEqual(read_pismp(lay)[1], 'second_row')
-        stray = layout(extra=('No. rujukan pelajar 111111-11-1111',))
+        stray = layout(extra=('No. rujukan pelajar 000101-11-1111',))
         self.assertIsNone(run(stray)['locked'])
         self.assertEqual(read_pismp(stray)[1], 'second_ic')
 
@@ -785,7 +785,7 @@ class PismpInkAndLaneTest(SimpleTestCase):
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), (LANE, IC))
         why_ = {}
         self.assertIsNone(offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay,
-                                                 page_texts=[p1], profile_nric='111111-11-1111', why=why_))
+                                                 page_texts=[p1], profile_nric='000101-11-1111', why=why_))
         self.assertEqual(why_.get('lane'), LANE)
 
     def _offer_read(self, why_=None):

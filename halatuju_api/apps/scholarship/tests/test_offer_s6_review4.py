@@ -54,8 +54,8 @@ class N3CompanyLinesOnARealTvetLetter(SimpleTestCase):
         for label, text in (
                 ('supplier', REAL.replace('Sila bawa', 'Pembekal pakaian seragam : ABC Uniform Sdn Bhd\nSila bawa')),
                 ('insurer', REAL.replace('Sila bawa', 'Perlindungan oleh ABC Insurance Sdn Bhd\nSila bawa')),
-                ('estate address', REAL.replace('No. Kad Pengenalan : 080808-10-5566\n',
-                                                'No. Kad Pengenalan : 080808-10-5566\nd/a Ladang Contoh Sdn Bhd\n'
+                ('estate address', REAL.replace('No. Kad Pengenalan : 030303-10-5566\n',
+                                                'No. Kad Pengenalan : 030303-10-5566\nd/a Ladang Contoh Sdn Bhd\n'
                                                 '31000 Batu Gajah\n')),
                 ('sponsor', REAL.replace('Sila bawa', 'Penaja : ABC Sdn Bhd\nSila bawa'))):
             with self.subTest(label):

@@ -261,7 +261,7 @@ class S5Test(TestCase):
         self.assertEqual(totals['ic_guard:s5'], 1)
 
     def test_another_persons_labelled_ic_is_counted_as_a_new_red(self):
-        self._profile_ic('020304141111')
+        self._profile_ic('000101141111')
         rows, totals = self._run()
         self.assertEqual(rows[self.key]['new_red'], ['ic'])
         self.assertEqual(totals['new_red:ic'], 1)

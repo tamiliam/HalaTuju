@@ -16,7 +16,7 @@ from apps.scholarship.eval import offer_review_page as orp
 
 #: Invented values. Each may appear in the PAGE (that is its job) but never in printed output.
 SECRET_NAME = 'QUENTARO VELLISHAM A/L ZORBEX'
-SECRET_NRIC = '010203-14-5678'
+SECRET_NRIC = '030303-14-5678'
 SECRET_INST = 'Kolej Zantharion <Perlak> & "Co"'
 SECRET_STREAM = 'Sains Qorvane'
 

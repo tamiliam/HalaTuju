@@ -19,7 +19,7 @@ from apps.scholarship.offer_parse_university import LANE, read_ums
 from apps.scholarship.tests.factories import make_application
 from apps.scholarship.tests.test_offer_reader import png
 
-NAME, NRIC = 'ZORBEX A/L QUENTARO', '010203-14-5678'
+NAME, NRIC = 'ZORBEX A/L QUENTARO', '030303-14-5678'
 PROG = 'Ijazah Sarjana Muda Sains Komputer Dengan Kepujian'
 HOSTEL = 'Kolej Kediaman Zantharion'
 MATCH = 'apps.scholarship.offer_course_match.match_offer_course'
@@ -104,7 +104,7 @@ class TestTheRulesRead(SimpleTestCase):
         self.assertIn('candidate_nric', reason)
 
     def test_a_second_ic_in_the_head_refuses_the_ic(self):
-        f, _r = read_ums(ums(extra_head='Waris : 750101-12-9999\n'))
+        f, _r = read_ums(ums(extra_head='Waris : 000101-12-9999\n'))
         self.assertEqual(f['candidate_nric'], '')
 
     def test_a_programme_line_that_disagrees_with_the_sentence_is_not_read(self):

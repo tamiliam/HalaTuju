@@ -1,7 +1,7 @@
 """The offer letter's IC guard (`offer_ic.guard_nric`, S4 review 2026-11-02: H2, M1, M4).
 
 Invented numbers only (`test_no_gitignored_corpus.py`). The profile IC below is well formed: born
-2008-01-02, place code 10."""
+2003-03-03, place code 10."""
 import datetime
 
 from django.test import SimpleTestCase
@@ -9,8 +9,8 @@ from django.test import SimpleTestCase
 from apps.scholarship.offer_ic import guard_nric, ic_runs, plausible_ic
 
 TODAY = datetime.date(2026, 11, 2)
-MINE = '080102-10-5678'
-OTHER = '070315-14-1234'          # a different, well-formed IC
+MINE = '030303-10-5678'
+OTHER = '000101-14-1234'          # a different, well-formed IC
 PAGE = 'SURAT TAWARAN ' * 20      # page text long enough to cross-check
 
 
@@ -23,20 +23,20 @@ def guard(nric, source='label', profile=MINE, text='', layer=False):
 class ShapeTest(SimpleTestCase):
     def test_a_well_formed_ic(self):
         self.assertTrue(plausible_ic(MINE, TODAY))
-        self.assertTrue(plausible_ic('080102105678', TODAY))
+        self.assertTrue(plausible_ic('030303105678', TODAY))
 
     def test_what_is_not_an_ic(self):
         for bad in ('081302-10-5678',      # month 13
                     '080230-10-5678',      # 30 February
-                    '080102-17-5678',      # no place code 17
-                    '080102-10-567',       # 11 digits
+                    '030303-17-5678',      # no place code 17
+                    '030303-10-567',       # 11 digits
                     '200102-10-5678',      # born 2020: six years old
                     '400102-10-5678',      # born 1940: 86
                     'UPM/BPA/S/3-1'):
             self.assertFalse(plausible_ic(bad, TODAY), bad)
 
     def test_ic_runs_on_a_page(self):
-        self.assertEqual(ic_runs(f'No. K/P: {MINE} Rujukan 123456789012345'), ['080102105678'])
+        self.assertEqual(ic_runs(f'No. K/P: {MINE} Rujukan 123456789012345'), ['030303105678'])
 
 
 class LabelledIcTest(SimpleTestCase):
@@ -44,7 +44,7 @@ class LabelledIcTest(SimpleTestCase):
         self.assertEqual(guard(MINE), (MINE, 'label', 'kept_profile'))
 
     def test_one_digit_off_the_profile_is_kept_like_the_name_ic_check(self):   # reconciles _nric_close
-        self.assertEqual(guard('080102-10-5679')[2], 'kept_profile')
+        self.assertEqual(guard('030303-10-5679')[2], 'kept_profile')
         self.assertEqual(guard('080192-10-5678')[2], 'kept_profile')            # day 92: malformed, one digit off
 
     def test_another_well_formed_ic_is_kept_because_it_is_a_wrong_person_letter(self):
@@ -79,7 +79,7 @@ class CrossCheckAndBackstopTest(SimpleTestCase):
 
     def test_a_blank_is_filled_only_from_page_ones_text_layer_printing_the_profile_ic(self):
         self.assertEqual(guard('', text=PAGE + f' {MINE}', layer=True),
-                         ('080102105678', 'text_layer', 'blank+backstop'))
+                         ('030303105678', 'text_layer', 'blank+backstop'))
         self.assertEqual(guard('', text=PAGE + f' {MINE}', layer=False)[0], '')     # a photo's OCR: never
         self.assertEqual(guard('', text=PAGE + f' {OTHER}', layer=True)[0], '')     # not the profile's
         self.assertEqual(guard('', text=PAGE, layer=True, profile='')[0], '')
@@ -107,5 +107,5 @@ class ReReviewTest(SimpleTestCase):
         self.assertEqual(guard('UPM/BPA/S/3-1', text=page, layer=True)[2], 'blanked_malformed+backstop')
 
     def test_l2_corroborate_only_is_exact_not_one_digit_off(self):
-        self.assertEqual(guard('080102-10-5679', source='reference_line')[2], 'blanked_uncorroborated')
-        self.assertEqual(guard('080102-10-5679', source='label')[2], 'kept_profile')     # a label keeps the tolerance
+        self.assertEqual(guard('030303-10-5679', source='reference_line')[2], 'blanked_uncorroborated')
+        self.assertEqual(guard('030303-10-5679', source='label')[2], 'kept_profile')     # a label keeps the tolerance
