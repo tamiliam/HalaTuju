@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-851 - the assign picker's staff list is behind the assign door (2026-12-02)
+
+- **The rule (owner ruling via the lead):** `GET assignable-admins/` with no `for` (or an empty `for=`) lists staff names and emails. It now needs the assign key (`students.edit`), the same check as assigning a case (`surface_gates.may_assign`). Without it: 403 "Your admin role cannot perform this action." Access follows the permission, not the role name.
+- **Who loses it:** partner, finance, qc, reviewer and admin-preset staff, and an organisation admin whose assign key was taken off. None of them could see the Assign control, so no screen changes.
+- **Case page:** the page now asks for the list only when the viewer can assign (`canAssign`); a viewer without the assign door sends no request at all.
+- **Unchanged:** `?for=filter` (the Applications list filter, its own fence), the 400 for an unknown `for`, supers, organisation admins and team members given `students.edit` (same body, field for field).
+- **Comments:** four comments that said the QC pickers read this list were corrected (comments only).
+- **Tests:** new `test_td851_assignable_fence.py` (one per role, filter unchanged, no token, inactive, never signed in, org-less super) and `view.assignableFence.test.tsx` (no request without the assign door, one request with it). Two deliberate pins moved with the lead's yes: `access_manifest.json` (allow list cut, INTENT-UNCLEAR flag removed) and the team tables matrix (moved cells declared in `team_matrix_td851.py`, checked against `may_assign`). No budget touched.
+- **Release note:** no migration. Services: api + web, in the same train (never the API alone). Owner phone check: a partner or finance user opens a case page and sees no change; an organisation admin opens a case and can still assign a reviewer.
+
 ### fix: Reviewer Fix B (TD-850) - the Applications "Assigned to" filter reads its own list, per gift (2026-12-02)
 
 - **What it does:** the "Assigned to" filter on the Applications list no longer borrows the assign picker's list. It reads its own list: `assignable-admins/?for=filter`, per gift (`?programme=`). It names the current reviewers with access to that gift, and the past assignees of that gift (people who still hold one of its cases but are not current reviewers of it; a never-signed-in holder is labelled "(not signed in yet)"). The per-case assign picker and the QC pickers are unchanged.
