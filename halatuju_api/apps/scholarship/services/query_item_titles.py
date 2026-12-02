@@ -323,13 +323,13 @@ TITLES = {
         'Muat naik bil utiliti',
         'பயன்பாட்டு பில் ஒன்றைப் பதிவேற்றவும்'),
     'water_bill_recheck': (
-        'Upload a clear, recent water bill (optional)',
-        'Muat naik bil air yang jelas dan terkini',
-        'தெளிவான, சமீபத்திய தண்ணீர் பில்லைப் பதிவேற்றவும்'),
+        'Optional: a recent water bill, only if you have one',
+        'Pilihan: bil air terkini, hanya jika anda ada',
+        'விருப்பம்: சமீபத்திய தண்ணீர் பில், உங்களிடம் இருந்தால் மட்டும்'),
     'electricity_bill_recheck': (
-        'Upload a clear, recent electricity bill (optional)',
-        'Muat naik bil elektrik yang jelas dan terkini',
-        'தெளிவான, சமீபத்திய மின்சார பில்லைப் பதிவேற்றவும்'),
+        'Optional: a recent electricity bill, only if you have one',
+        'Pilihan: bil elektrik terkini, hanya jika anda ada',
+        'விருப்பம்: சமீபத்திய மின்சார பில், உங்களிடம் இருந்தால் மட்டும்'),
     'deceased_parent_detail': (
         'Tell us about your late parent',
         'Beritahu kami tentang ibu/bapa anda yang telah meninggal',

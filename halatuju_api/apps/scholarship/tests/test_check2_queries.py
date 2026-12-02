@@ -270,25 +270,45 @@ class TestUnemploymentQueries(_Base):
         self.assertEqual(item.status, 'resolved')
         self.assertEqual(item.resolved_by, 'system')
 
-    def test_epf_doc_request_raised_and_clears(self):
+    def test_no_epf_ask_for_an_unemployed_member(self):
+        """Income S1 (28 Nov 2026): an 'unemployed' member is never asked for an EPF statement."""
+        from apps.scholarship.income_engine import unemployment_epf_members
+        # The old trigger still reads him as an unemployed member with no EPF (the ask count it WOULD have
+        # raised: 1) ...
+        self.assertEqual(unemployment_epf_members(self.app), ['father'])
         sync_check2_queries(self.app)
-        # Per-member (2026-07-04): the EPF request is TAGGED to the unemployed member (father here).
+        # ... and the sync now raises none (count 0).
+        self.assertFalse(self.app.resolution_items.filter(code__endswith='_epf_missing').exists())
+
+    def test_no_epf_ask_for_any_unemployed_role(self):
+        from apps.scholarship.check2_queries import _gap_sets
+        self.app.mother_occupation = 'unemployed'
+        self.app.other_family_members = [{'role': r, 'occupation': 'unemployed'}
+                                         for r in ('guardian', 'brother', 'sister')]
+        self.app.save()
+        _, wanted = _gap_sets(self.app)
+        self.assertEqual({c for c in wanted if c.endswith('_epf_missing')}, set())
+
+    def test_an_open_epf_ask_for_an_unemployed_member_closes(self):
+        """The ask raised before this change closes on the next sync (it is no longer wanted)."""
+        from apps.scholarship.models import ResolutionItem
+        ResolutionItem.objects.create(
+            application=self.app, source='check2', code='father_epf_missing', fact='income', kind='doc',
+            doc_type='epf', params={'household_member': 'father'})
+        sync_check2_queries(self.app)
         item = self.app.resolution_items.get(code='father_epf_missing')
-        self.assertEqual((item.source, item.kind, item.doc_type, (item.params or {}).get('household_member')),
-                         ('check2', 'doc', 'epf', 'father'))
-        ApplicantDocument.objects.create(
-            application=self.app, doc_type='epf', household_member='father', storage_path='x/epf')
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+
+    def test_the_unemployment_detail_ask_still_follows(self):
         sync_check2_queries(self.app)
-        item.refresh_from_db()
-        self.assertEqual(item.status, 'resolved')
+        self.assertIn('unemployment_detail_unknown', self._codes())
 
     def test_no_queries_when_member_employed(self):
         self.app.father_occupation = 'gov'
         self.app.save()
         sync_check2_queries(self.app)
-        # Employed → the unemployment-SPECIFIC clarify doesn't fire. (The per-member EPF request is
-        # now shared across employed/unemployed — an employed father with a payslip but no EPF still
-        # gets a father_epf_missing corroboration ask; that's expected, not an unemployment query.)
+        # Employed → the unemployment-SPECIFIC clarify doesn't fire. (An employed father with a payslip
+        # but no EPF still gets a father_epf_missing corroboration ask; that is not an unemployment query.)
         self.assertFalse(self.app.resolution_items.filter(
             code='unemployment_detail_unknown').exists())
 
