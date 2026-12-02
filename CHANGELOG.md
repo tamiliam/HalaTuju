@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: TD-857 - PISMP course match limit accepted (TD-841 item 2, 2026-12-02)
+
+- **docs (TD-857):** the live PISMP course match does not take the canonical specialism; a bare subject or TESL falls back to the aliran picker. Logged as a known limit (decision A). Reopen only if students get stuck at the picker.
+
 ### test: TD-INK-FLAKE - the ink-lane and gate-lookup tests no longer fail when the machine is busy (2026-12-01)
 
 - **Cause:** both files read real PDFs through the pdfium child (`pdfium_run`), which the live code kills at 20 s (and 20 s in all per document). On a busy machine a child past that is killed, the page then has no layout (`read_no_layout`), and a test expecting a lock or `not_inked` fails. Reproduced by shrinking the limit to 0.25 s: 80 failures. Live limits unchanged (the safe answer is right in production).
