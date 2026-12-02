@@ -60,6 +60,20 @@ _LABEL_LINE_RE = re.compile(r'^(?:no\.?\s*(?:akaun|invois|kontrak)|tarikh\b|temp
 _LABEL_WORD_RE = re.compile(r'\b(?:premis|tarif|meter|kod|jenis|kediaman|akaun|invois)\b', re.IGNORECASE)
 
 
+#: The lane stamped on the "not the full bill" read of a myTNB Express Payment screen (S6 item 5).
+EXPRESS_LANE = 'tnb_express'
+_FULL_BILL_RE = (r'bil\s+elektrik', r'caj\s+semasa', r'tunggakan', r'tempoh\s+bil', r'penggenapan')
+
+
+def is_express_payment(text: str) -> bool:
+    """S6 item 5 (owner 2026-12-02, decision A): the myTNB "Express Payment / Verify Your Account"
+    screen, which is NOT a bill (one "Amount Due", no holder, arrears or period). True only with
+    "Amount Due", an Express Payment or Verify Your Account heading, and no full-bill label."""
+    t = text or ''
+    return (has(t, r'amount\s+due') and has(t, r'express\s+payment', r'verify\s+your\s+account')
+            and not has(t, *_FULL_BILL_RE))
+
+
 def _switch_text_on(value) -> bool:
     return isinstance(value, str) and value.strip().lower() in ('1', 'true', 'yes')
 

@@ -313,7 +313,7 @@ def _read_birth_certificate(doc, ocr, image_fn, pre_words):
 
 def _read_labelled_doc(doc, ocr, image_fn):
     """Every other type: the OCR text, read by its labels first, else by Gemini on the text."""
-    from ..doc_parse import parse_by_labels, rules_parser_version   # deterministic-first
+    from ..doc_parse import not_the_bill_read, parse_by_labels, rules_parser_version   # deterministic-first
     r = ocr if ocr is not None else _v.ocr_document(doc)
     if r['error'] or not (r['text'] or '').strip():   # Vision OCR down → OUR outage (TD-392a), not the file
         return {'fields': {}, 'warnings': [], 'error': (f"{OCR_SERVICE_FAILED}: {r['error']}"
@@ -321,7 +321,10 @@ def _read_labelled_doc(doc, ocr, image_fn):
     # Deterministic label capture first (never raises); None → Gemini. TD-319: so does an EPF table read 'unknown'.
     from ..epf_contribution_fallback import deterministic_or_epf_fallback
     parsed = parse_by_labels(doc.doc_type, r['text'])
-    if parsed is not None:
+    not_bill = None if parsed is not None else not_the_bill_read(doc.doc_type, r['text'])
+    if not_bill is not None:          # S6 item 5: an Express Payment screen, not a bill: no Gemini read
+        ex = not_bill
+    elif parsed is not None:
         ex = deterministic_or_epf_fallback(doc.doc_type, parsed, r['text'], _v.extract_document_fields)
         version = rules_parser_version(doc.doc_type, r['text'])   # OCR-first S6: the rules lane
         if version and ex.get('capture') == 'deterministic':   # never on a Gemini-filled 'mixed' read

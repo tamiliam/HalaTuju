@@ -183,12 +183,11 @@ class TestLaneSwitchValues(SimpleTestCase):
 
 
 class TestLaneStamp(SimpleTestCase):
-    def test_existing_format_a_and_b_lanes(self):
-        from apps.scholarship.tests.test_doc_parse import _TNB
+    def test_format_a_lane_and_no_format_b_lane(self):
+        from apps.scholarship.tests.test_doc_parse import _EXPRESS, _TNB
         self.assertEqual(rules_parser_version('electricity_bill', _TNB), 'electricity_parse tnb_a 1.2.0')
-        express = ("myTNB\nExpress Payment\n1. Verify Your Account\n220000000000\n"
-                   "2, JLN UJIAN, TMN TEST, 40400,\nSHAH ALAM, Selangor.\nMY AMOUNT DUE\n12.05\n")
-        self.assertEqual(rules_parser_version('electricity_bill', express), 'electricity_parse tnb_b 1.2.0')
+        # S6 item 5: the Express Payment screen (the old tnb_b lane) is not a bill and never locks.
+        self.assertEqual(rules_parser_version('electricity_bill', _EXPRESS), '')
 
     @_ON
     def test_photo_lane_stamp(self):

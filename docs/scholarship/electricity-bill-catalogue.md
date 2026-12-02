@@ -133,7 +133,13 @@ The scorer + Extraction-v2 are **built, wired, and live in code**, but existing 
   - **`bill_date`:** format A now gives the Tarikh Bil, only as `dd.mm.yyyy`, a real date 0-31 days
     after the Tempoh Bil ends; blank otherwise or with no period. Because `_bill_as_of` prefers
     `bill_date`, a format A rules read dates a bill by its issue month, about one month newer than
-    its period-start month (the Gemini read already does this). Format B has no `bill_date`.
+    its period-start month (the Gemini read already does this).
+  - **Photo lane (switch off):** a Jumlah Bil figure printed BEFORE its label (rounding then total in
+    the Penggenapan zone, nothing after the label) is read; the reconcile and itemised check decide.
+  - **Format B is gone (owner decision A, 2026-12-02):** the myTNB Express Payment / Verify Your
+    Account screen is NOT a bill. It never locks; the read door gives it an empty deterministic read
+    (`parser_version` `electricity_parse tnb_express 1.2.0`, no Gemini), so the student gets the
+    existing `wrong_doc` verdict and "Upload the full bill".
 - **Normalisation note (still open, minor):** billing-period separators + month language (EN/Malay)
   and the optional `RM` prefix are inconsistent across the corpus — a normaliser would tidy display;
   the currency + scorer already tolerate the variance.

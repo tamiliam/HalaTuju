@@ -24,8 +24,8 @@ from typing import Callable, Optional
 
 # ── text + label helpers — moved to the leaf `doc_parse_text` (review F3) ───────
 from .doc_parse_text import _NRIC_RE, _first_rm_figure, _lines, find_value, first_nric, has
-from .doc_parse_tnb import (PDF_BAKI, PDF_CAJ, PHOTO_SWITCH, lane_on, parse_tnb_photo, pdf_address,
-                            pdf_bill_date, pdf_skip_figures)
+from .doc_parse_tnb import (EXPRESS_LANE, PDF_BAKI, PDF_CAJ, PHOTO_SWITCH, is_express_payment, lane_on,
+                            parse_tnb_photo, pdf_address, pdf_bill_date, pdf_skip_figures)
 from .name_guard import pick_name
 from .str_application_page import is_application_details
 from .str_status_read import ambiguous_tidak_lulus, one_line_per_break, status_value
@@ -231,11 +231,12 @@ ELECTRICITY_PARSER_VERSION = '1.2.0'
 
 
 def _electricity_with_lane(text: str) -> tuple:
-    """``(fields | None, lane)``: format A (``tnb_a``), B (``tnb_b``), or, when its switch is on,
-    the photo layout of the full bill (``tnb_a_photo``, `doc_parse_tnb`)."""
+    """``(fields | None, lane)``: format A (``tnb_a``) or, when its switch is on, the photo layout
+    of the full bill (``tnb_a_photo``, `doc_parse_tnb`). The Express Payment screen (the old
+    ``tnb_b``) is not a bill and never locks (S6 item 5)."""
     fields = _parse_electricity_ab(text)
     if fields is not None:
-        return fields, ('tnb_a' if _is_format_a(text) else 'tnb_b')
+        return fields, 'tnb_a'
     if lane_on(PHOTO_SWITCH):
         photo = parse_tnb_photo(text)
         if photo is not None:
@@ -269,22 +270,23 @@ def _parse_electricity_ab(text: str) -> Optional[dict]:
         return {'name': name, 'address': ', '.join(address_lines), 'amount': amount, 'unpaid_balance': unpaid,
                 'billing_period': period, 'bill_date': pdf_bill_date(lines, period)}   # S6 item 3: Tarikh Bil
 
-    # Format B — the myTNB "Express Payment / Verify Your Account" screenshot. Students often
-    # submit this instead of the full bill; it has only the account number, address, and a
-    # single "MY AMOUNT DUE" (the total owed — NOT itemised, so no holder name / arrears /
-    # billing period). Capturing the amount + address deterministically beats Gemini's blank
-    # read (which mis-cascaded into "electricity not provided" + a wall of "not found" notes).
-    if has(text, r'express\s+payment') and has(text, r'amount\s+due'):
-        amount = _first_rm_figure(find_value(text, r'amount\s+due'))
-        if not amount:
-            return None
-        lines = _lines(text)
-        acct = next((i for i, l in enumerate(lines) if re.fullmatch(r'\d{10,12}', l)), -1)
-        end = next((i for i, l in enumerate(lines) if re.search(r'amount\s+due', l, re.IGNORECASE)), len(lines))
-        address = ', '.join(l.rstrip(',') for l in lines[acct + 1:end] if l) if acct >= 0 else ''
-        return {'name': '', 'address': address, 'amount': amount,
-                'unpaid_balance': '', 'billing_period': ''}
+    # The old format B (the myTNB Express Payment screen) no longer locks: S6 item 5, owner
+    # 2026-12-02 decision A, it is NOT a bill. `not_the_bill_read` gives it a deterministic empty
+    # read at the door instead, so it never falls silently to Gemini either.
     return None
+
+
+def not_the_bill_read(doc_type: str, text: str) -> Optional[dict]:
+    """S6 item 5: the read of a myTNB Express Payment screen in the electricity bill slot: no fields,
+    no Gemini (the AI misread these screens), stamped with its lane. Empty fields give the existing
+    'wrong_doc' verdict, and the bill chips then ask for the full bill. None for anything else."""
+    try:
+        if doc_type != 'electricity_bill' or _is_format_a(text) or not is_express_payment(text):
+            return None
+    except Exception:
+        return None
+    return {'fields': {}, 'warnings': [], 'error': '', 'capture': 'deterministic',
+            'parser_version': f'electricity_parse {EXPRESS_LANE} {ELECTRICITY_PARSER_VERSION}'}
 
 
 # ── P3: KWSP EPF statement — moved to `doc_parse_epf` (TD-317) ─────────────────

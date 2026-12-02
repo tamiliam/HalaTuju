@@ -371,6 +371,12 @@ Caj Semasa (RM)
 Tenaga Nasional Berhad 999999999901 (200866-W)
 """
 
+# The myTNB "Express Payment / Verify Your Account" screen (S6 item 5: not a bill).
+_EXPRESS = ("myTNB\nExpress Payment\nPay your electricity bill conveniently here\n"
+            "1. Verify Your Account\n220000000000\n2, JLN UJIAN, TMN TEST, 40400,\nSHAH ALAM, Selangor.\n"
+            "MY AMOUNT DUE\n212.05\nDue Date 14-May-2026\n"
+            "I AM PAYING (RM)\n0.00\nNote: You may pay up to RM 250.00")
+
 
 class TestElectricityParser(SimpleTestCase):
     def test_tnb_bill_full_read(self):
@@ -418,20 +424,30 @@ class TestElectricityParser(SimpleTestCase):
                                                              'Caj Semasa (RM)\n- 308.22'))
         self.assertEqual(r['amount'], 'RM308.22')
 
-    def test_mytnb_express_payment_screenshot(self):
-        # Students often submit the myTNB "Express Payment / Verify Your Account" screen
-        # instead of the full bill — account + address + a single AMOUNT DUE, no name/arrears.
-        txt = ("myTNB\nExpress Payment\nPay your electricity bill conveniently here\n"
-               "1. Verify Your Account\n030303140250\n"
-               "2, JLN JASA TIGA 25/27C, TMN SRI MUDA, 40400,\nSHAH ALAM, Selangor.\n"
-               "MY AMOUNT DUE\n212.05\nDue Date 14-May-2026\n"
-               "I AM PAYING (RM)\n0.00\nNote: You may pay up to RM 250.00")
-        r = parse_by_labels('electricity_bill', txt)
-        self.assertEqual(r['amount'], 'RM212.05')         # MY AMOUNT DUE, not the "0.00" paying field
-        self.assertEqual(r['name'], '')                   # not shown on the Express Payment page
-        self.assertEqual(r['unpaid_balance'], '')
-        self.assertEqual(r['address'],
-                         '2, JLN JASA TIGA 25/27C, TMN SRI MUDA, 40400, SHAH ALAM, Selangor.')
+    def test_mytnb_express_payment_screenshot_is_not_a_bill(self):
+        # Students often submit the myTNB "Express Payment / Verify Your Account" screen instead of
+        # the full bill. S6 item 5 (owner 2026-12-02, decision A): it is NOT a bill, so it never
+        # locks, and the door gives it an empty deterministic read (no Gemini), stamped by lane.
+        from apps.scholarship.doc_parse import not_the_bill_read
+        r = not_the_bill_read('electricity_bill', _EXPRESS)
+        self.assertIsNone(parse_by_labels('electricity_bill', _EXPRESS))
+        self.assertEqual(r, {'fields': {}, 'warnings': [], 'error': '', 'capture': 'deterministic',
+                             'parser_version': 'electricity_parse tnb_express 1.2.0'})
+        # The Verify Your Account heading alone, or no amount figure, is still the same screen.
+        self.assertIsNotNone(not_the_bill_read('electricity_bill', _EXPRESS.replace('Express Payment\n', '')))
+        self.assertIsNotNone(not_the_bill_read('electricity_bill', _EXPRESS.replace('212.05', '')))
+
+    def test_only_the_express_screen_in_the_electricity_slot_is_not_a_bill(self):
+        from apps.scholarship.doc_parse import not_the_bill_read
+        self.assertIsNone(not_the_bill_read('water_bill', _EXPRESS))
+        self.assertIsNone(not_the_bill_read('electricity_bill', _TNB))             # the full PDF bill
+        self.assertIsNotNone(parse_by_labels('electricity_bill', _TNB))
+        # A full bill that also prints the Express Payment words keeps its read (full-bill labels).
+        self.assertIsNone(not_the_bill_read('electricity_bill', _TNB + '\nExpress Payment\nAmount Due\n'))
+        self.assertIsNone(not_the_bill_read('electricity_bill',
+                                            'Tempoh Bil\nExpress Payment\nAmount Due\n12.05\n'))
+        self.assertIsNone(not_the_bill_read('electricity_bill', 'Express Payment\n12.05\n'))  # no Amount Due
+        self.assertIsNone(not_the_bill_read('electricity_bill', ''))
 
 
 # OCR roadmap S6 (OCR-18): the format A address stop, the skip-read money figures, the Tarikh Bil.
