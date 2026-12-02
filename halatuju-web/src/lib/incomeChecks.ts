@@ -1,5 +1,7 @@
 /**
- * Income helpers: the slip Date rule, the served-point reader and the support-document chip. The officer
+ * Income helpers: the served-point reader and the support-document chip. The slip Date rule
+ * (`slipDateStatus` and its date helpers) has no screen caller now; it is kept only for its pinned
+ * tests (TD-875). The officer
  * income fact chips (`incomeFacts`) were deleted in chip Clean 2: the drawer and cards draw the chips the
  * server sends, and no profile tick reads a salary slip or an EPF statement. The student chips are in
  * `incomeStudentChips.ts` and the officer reason words in the drawer's `docChipRow.tsx`.
