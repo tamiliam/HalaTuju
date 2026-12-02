@@ -27,7 +27,8 @@ THE CACHE `<key>.replay.json` — loadable by the scorer with `--read file:.repl
   authenticity   production's shape, or null (blank text)
   replay         outcome (locked | fallback | no_text), text_route, text_chars, detected_family,
                  empty_required, guard, parser_fields (the parser's own read, or null),
-                 fields_source, offer_parser_version, genuineness_model_version
+                 fields_source, offer_parser_version, genuineness_model_version; a PISMP letter
+                 also ipg_campus_digest (the IPG list's digest, '-' when it was empty; TD-841)
 
 THE FAMILY is the scorer's (`offer_read_check.offer_family`): the answer's `family` when an answer
 names one, else from the stored read — so the known-format counts here match the scorer's.
@@ -51,7 +52,9 @@ polytechnic) that does not lock, one rule-based category (`miss_reason`):
 THE IPG CAMPUS LIST (TD-841) — the PISMP lane locks its campus only as one name of the catalogue's IPG
 list (`offer_exact.ipg_campus_names`, live Institution rows IPG-*, which move with no version bump). The
 report prints the list the run read as counts only (`campus_list_summary`: size, a 12-hex digest of the
-sorted names, how many names the lane's campus shape cannot match), never a name. Run without Django
+sorted names, how many names can never lock), never a name. The list is read ONCE per run and every letter
+uses it; ``--write`` puts its digest in each PISMP record's replay block (``ipg_campus_digest``), so
+`offer_read_check` / `offer_failure_map` tell a measured campus from one that was not. Run without Django
 (``python -I``) the read fails and the list is EMPTY: every PISMP letter then reads empty:campus, so the
 PISMP counts read "not measured" instead of counting those refusals.
 
@@ -188,14 +191,16 @@ def blank_page2_of(eval_dir, key, page_texts) -> bool:
 
 
 def parser_diagnosis(text, route='vision', page1_layer='', profile_nric='', page1_layout='', page_texts=None,
-                     blank_page2=False, profile_name=''):
+                     blank_page2=False, profile_name='', campuses=None):
     """Why the Exact read locks or not — {detected, titled, empty_required, guard, locked, fields}.
     The parser's own walk (`offer_parse.diagnose`), then `offer_exact.exact_read` as production derives
     its inputs (a text-layer ``route`` reads the identity from ``page1_layer``): guard `no_page1_layer`
     when that page has none, `ic_guard` when the IC guard refuses the parser's IC. Never a copy of the rules.
-    A PISMP text layer reads the closed IPG campus list once and gives both walks the same list (TD-841)."""
+    A PISMP text layer gives both walks the same closed IPG campus list (TD-841): ``campuses`` (the run's list,
+    read once), or, when None, a read of it now."""
     from_layer = route == 'text_layer'
-    campuses = ipg_campus_names() if from_layer and offer_parse.family_of(text) == 'pismp' else ()
+    pismp_layer = from_layer and offer_parse.family_of(text) == 'pismp'
+    campuses = (ipg_campus_names() if campuses is None else tuple(campuses)) if pismp_layer else ()
     d = offer_parse.diagnose(text, page1_layer if from_layer else None, page1_layout if from_layer else '',
                              page_texts if from_layer else None, blank_page2=bool(blank_page2) and from_layer,
                              ipg_campuses=campuses)
@@ -210,11 +215,12 @@ def parser_diagnosis(text, route='vision', page1_layer='', profile_nric='', page
 
 
 def replay_letter(text, route, stored_fields, profile_nric='', page1_layer='', page1_layout='', page_texts=None,
-                  blank_page2=False, profile_name=''):
+                  blank_page2=False, profile_name='', campuses=None):
     """The replay record for one letter (see the module docstring)."""
     stored_fields = stored_fields if isinstance(stored_fields, dict) else {}
     usable = len((text or '').strip()) >= MIN_TEXT
-    diag = (parser_diagnosis(text, route, page1_layer, profile_nric, page1_layout, page_texts, blank_page2, profile_name)
+    diag = (parser_diagnosis(text, route, page1_layer, profile_nric, page1_layout, page_texts, blank_page2,
+                             profile_name, campuses)
             if usable else
             {'detected': '', 'titled': False, 'empty_required': [], 'guard': None, 'locked': False,
              'fields': None})
@@ -275,10 +281,13 @@ def miss_reason(family, text, record, kind):
 
 
 # ── The run ──────────────────────────────────────────────────────────────────────────────────
-def replay_corpus(eval_dir, write=False):
-    """Per key: {key, family, kind, stored_capture, record, reason}. Writes the caches on `write`."""
+def replay_corpus(eval_dir, write=False, campuses=None):
+    """Per key: {key, family, kind, stored_capture, record, reason}. Writes the caches on `write`. ``campuses``: the
+    IPG list (None reads it once here); every letter uses it and a PISMP record carries its digest (TD-841)."""
     snap = os.path.join(eval_dir, 'snapshots')
     context = orc.read_json_file(os.path.join(eval_dir, 'context.json')) or {}
+    campuses = tuple(ipg_campus_names() if campuses is None else campuses)
+    digest = campus_list_summary(campuses)['digest']
     out = []
     for key in orc.offer_keys(eval_dir):
         vf = orc.stored_vision_fields(eval_dir, key)
@@ -289,9 +298,12 @@ def replay_corpus(eval_dir, write=False):
                                profile_name=(context.get(key) or {}).get('profile_name') or '',
                                page1_layer=page1_of(eval_dir, key, route),
                                page1_layout=page1_layout_of(eval_dir, key, route),
-                               page_texts=page_texts, blank_page2=blank_page2_of(eval_dir, key, page_texts))
+                               page_texts=page_texts, blank_page2=blank_page2_of(eval_dir, key, page_texts),
+                               campuses=campuses)
         answer, problems = orc._read_answer(eval_dir, key)   # the family, as the scorer takes it
         family = orc.offer_family(vf, answer if isinstance(answer, dict) and not problems else None)
+        if 'pismp' in (family, record['replay']['detected_family']):
+            record['replay']['ipg_campus_digest'] = digest    # TD-841 review r2: the list this read ran against
         kind = input_kind3(eval_dir, key, route)
         reason = (miss_reason(family, text, record, kind)
                   if family in KNOWN and record['replay']['outcome'] != 'locked' else None)
@@ -307,21 +319,31 @@ def replay_corpus(eval_dir, write=False):
 def campus_list_summary(names):
     """TD-841: the closed IPG campus list a run read, as counts only (never a name). ``count``: names;
     ``digest``: the first 12 hex of sha256 over the sorted one-spaced, upper-cased names (the form
-    `offer_parse_pismp._campus_listed` compares), so two runs on the same list print the same digest;
-    ``off_shape``: names the lane's TEMPAT PENGAJIAN shape (`offer_parse_pismp._CAMPUS`) cannot match: such a
-    row can never lock its campus (before ua:PISMP goes on, the dry run must show 0 on the live list);
+    `offer_parse_pismp._campus_listed` compares), so two runs on the same list print the same digest
+    (`offer_read_check.EMPTY_CAMPUS_DIGEST` for an empty list); ``cannot_lock``: names that can never lock their
+    campus (`cannot_lock`; before ua:PISMP goes on, the dry run must show 0 on the live list);
     ``pismp_campus``: 'measured', or NOT_MEASURED when the list is empty."""
     keys = sorted(pismp._one_space(n or '').upper() for n in names or ())
     return {'count': len(keys),
-            'digest': hashlib.sha256('\n'.join(keys).encode('utf-8')).hexdigest()[:12] if keys else '-',
-            'off_shape': sum(1 for k in keys if not pismp._CAMPUS.match(k)),
+            'digest': (hashlib.sha256('\n'.join(keys).encode('utf-8')).hexdigest()[:12] if keys
+                       else orc.EMPTY_CAMPUS_DIGEST),
+            'cannot_lock': sum(1 for k in keys if cannot_lock(k, keys)),
             'pismp_campus': 'measured' if keys else NOT_MEASURED}
+
+
+def cannot_lock(name, names) -> bool:
+    """TD-841 review r2: True when the listed ``name`` (one-spaced, upper-cased) can never lock its campus as the
+    lane checks a TEMPAT PENGAJIAN value: it fails the lane's shape (`offer_parse_pismp._CAMPUS`), or its campus
+    part fails `_campus_ok`, or it is not exactly ONE name of ``names`` (`_campus_listed`: a duplicate row, or the
+    leading words of a longer listed name)."""
+    m = pismp._CAMPUS.match(name)
+    return not (m and pismp._campus_ok(m.group(1)) and pismp._campus_listed(name, names))
 
 
 def campus_list_line(c):
     """The one report line for `campus_list_summary` (counts and the digest only)."""
-    return (f"IPG campus list (TD-841): {c['count']} names | digest {c['digest']} | off the campus shape "
-            f"{c['off_shape']} | PISMP campus: " + (c['pismp_campus'] if c['count'] else CAMPUS_NOT_MEASURED))
+    return (f"IPG campus list (TD-841): {c['count']} names | digest {c['digest']} | cannot lock "
+            f"{c['cannot_lock']} | PISMP campus: " + (c['pismp_campus'] if c['count'] else CAMPUS_NOT_MEASURED))
 
 
 def _by(rows, dim):
@@ -418,7 +440,9 @@ def main(argv=None):
     if not orc.offer_keys(args.eval_dir):
         print(f'No offer letters in {args.eval_dir} - this measurement needs the local corpus.')
         return 2
-    s = replay_summary(replay_corpus(args.eval_dir, write=args.write))   # reads the IPG list once for the report
+    campuses = ipg_campus_names()     # TD-841: read ONCE; the letters and the report use the same list
+    s = replay_summary(replay_corpus(args.eval_dir, write=args.write, campuses=campuses),
+                       campus_list_summary(campuses))
     if args.json:
         print(json.dumps(s, indent=1, sort_keys=True))
     else:

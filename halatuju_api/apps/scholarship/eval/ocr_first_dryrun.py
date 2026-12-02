@@ -41,8 +41,10 @@ list (``offer_exact.ipg_campus_names``, live Institution rows IPG-*: they move t
 bump). The report prints the list the run read as counts only (``offer_replay.campus_list_summary``):
 its size, a 12-hex digest of the sorted names, and how many names are off the lane's campus shape
 (``offer_parse_pismp._CAMPUS``; such a row can never lock). BEFORE ua:PISMP goes on, a dry run against
-the live catalogue must show a non-empty list with 0 off the shape. With an empty list (no catalogue
-read) every PISMP letter reads empty:campus, so the pismp lane reads "not measured", never a Gate 1 count.
+the live catalogue must show a non-empty list with 0 off the shape. The list is read ONCE, and only with
+``--catalogue-db`` (a dry run touches no database without it); every letter and the report use that same
+list. Without it the list is empty: every PISMP letter reads empty:campus, so the pismp lane reads "not
+measured", never a Gate 1 count.
 
 THE ROW COUNTS: a lane's ``docs`` is every held-out document in it that has a hand-checked answer
 and is a real offer; the agreement is over the core-field cells of the documents the rules ANSWERED
@@ -95,7 +97,8 @@ def setup_django(catalogue_db=None):
     import django
     from django.conf import settings
     if catalogue_db:                    # BEFORE setup: the app registry reads the catalogue at start
-        settings.DATABASES['default']['NAME'] = os.path.abspath(catalogue_db)
+        # the whole entry, not only NAME: a DATABASE_URL in the shell must not leave a server engine in place
+        settings.DATABASES['default'] = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': os.path.abspath(catalogue_db)}
     django.setup()
     if not catalogue_db:
         return None
@@ -161,8 +164,9 @@ def _ai_agreement(fields, stored, family):
     return out
 
 
-def offer_record(eval_dir, key, context, heldout, matcher):
-    """One letter's counts-only record (no value ever kept)."""
+def offer_record(eval_dir, key, context, heldout, matcher, campuses=()):
+    """One letter's counts-only record (no value ever kept). ``campuses``: the IPG list `main` read once (TD-841),
+    handed to every `exact_read` so no letter reads the database itself."""
     snap = os.path.join(eval_dir, 'snapshots')
     stored_vf = orc.stored_vision_fields(eval_dir, key)
     answer, problems = orc._read_answer(eval_dir, key)
@@ -174,7 +178,8 @@ def offer_record(eval_dir, key, context, heldout, matcher):
                     page1_layout=rp.page1_layout_of(eval_dir, key, route), page_texts=page_texts,
                     blank_page2=rp.blank_page2_of(eval_dir, key, page_texts),
                     profile_nric=(context.get(key) or {}).get('profile_nric') or '',
-                    profile_name=(context.get(key) or {}).get('profile_name') or '')   # UMS C2: as production
+                    profile_name=(context.get(key) or {}).get('profile_name') or '',   # UMS C2: as production
+                    ipg_campuses=tuple(campuses or ()))
     fields = ex['fields'] if ex else None
     rec = {'lane': offer_lane(family, answer), 'family': family, 'split': 'heldout' if key in heldout else 'dev',
            'has_truth': answer is not None, 'real_offer': bool(answer) and answer.get('is_offer_letter') in REAL_OFFER,
@@ -191,10 +196,10 @@ def offer_record(eval_dir, key, context, heldout, matcher):
     return rec
 
 
-def offer_records(eval_dir, split, split_file, matcher):
+def offer_records(eval_dir, split, split_file, matcher, campuses=()):
     context = orc.read_json_file(os.path.join(eval_dir, 'context.json')) or {}
     heldout = orc.load_heldout(split_file)
-    recs = [offer_record(eval_dir, key, context, heldout, matcher) for key in orc.offer_keys(eval_dir)]
+    recs = [offer_record(eval_dir, key, context, heldout, matcher, campuses) for key in orc.offer_keys(eval_dir)]
     return [r for r in recs if split == 'all' or r['split'] == split]
 
 
@@ -418,11 +423,13 @@ def _pct(n, d):
     return f'{100.0 * n / d:.1f}%' if d else '-'
 
 
-def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None, campus=None):
-    """``campus``: `offer_replay.campus_list_summary` of the IPG list (None reads it now); an empty list makes the
-    pismp lane "not measured" (TD-841), never a Gate 1 count of the empty:campus refusals it caused."""
-    campus = campus if campus is not None else rp.campus_list_summary(ipg_campus_names())
-    lanes = aggregate_offers(offer_records(eval_dir, split, split_file, matcher))
+def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None, campuses=()):
+    """``campuses``: the IPG list `main` read once (empty without ``--catalogue-db``; never read here). The letters
+    and the report line use the SAME list; an empty one makes the pismp lane "not measured" (TD-841), never a Gate 1
+    count of the empty:campus refusals it caused."""
+    campuses = tuple(campuses or ())
+    campus = rp.campus_list_summary(campuses)
+    lanes = aggregate_offers(offer_records(eval_dir, split, split_file, matcher, campuses))
     offers = []
     for name, lane in sorted(lanes.items(), key=lambda kv: (-kv[1]['docs'], kv[0])):
         if not lane['docs']:                    # only controls / unanswered letters: no lane to judge
@@ -513,8 +520,9 @@ def main(argv=None):
         print(f'No offer letters in {args.eval_dir} - this measurement needs the local corpus.')
         return 2
     matcher = setup_django(args.catalogue_db)
+    campuses = ipg_campus_names() if args.catalogue_db else ()     # TD-841: once, and only from the named catalogue
     snap_dir = args.snap_dir if os.path.isdir(args.snap_dir) else ''
-    summary = dryrun_summary(args.eval_dir, snap_dir, args.split, args.split_file, matcher, truth_files)
+    summary = dryrun_summary(args.eval_dir, snap_dir, args.split, args.split_file, matcher, truth_files, campuses)
     if args.json:
         print(json.dumps(summary, indent=1, sort_keys=True))
     else:
