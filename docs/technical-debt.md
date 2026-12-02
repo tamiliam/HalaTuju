@@ -10387,7 +10387,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 - `halatuju_api/apps/scholarship/tests/test_school_leaving_fields.py`: 137-146, 153
 - `halatuju_api/apps/scholarship/tests/test_income_engine.py`: 1443-1467, 1755-1758
 - `halatuju_api/apps/scholarship/tests/test_admin_scholarship.py`: 470, 487-488
-- `halatuju_api/apps/scholarship/tests/test_extract_fields.py`: 199, 209, 212-213, 219, 224, 311, 315, 322, 333, 335
+- `halatuju_api/apps/scholarship/tests/test_extract_fields.py`: 181, 199, 209, 212-213, 219, 224, 311, 315, 322, 333, 335
 - `halatuju_api/apps/scholarship/tests/test_academic_engine.py`: 287, 448, 467, 487
 - `halatuju_api/apps/scholarship/tests/test_declaration_name_close.py`: 22 and its about 50 letter-slip asserts (about 22-128, 321-364, 809-857)
 - `halatuju_api/apps/courses/tests/test_profile_fields.py`: 29, 31, 46, 49
