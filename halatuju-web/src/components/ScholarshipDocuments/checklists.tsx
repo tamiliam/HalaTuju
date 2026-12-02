@@ -62,7 +62,8 @@ export function ICChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: strin
 }
 
 /** The earner's IC (chip Doc 7): IC No and Name are checked against that person's income document (the STR or
- *  the payslip): green when they match, red when they clash, grey when there is no income document yet, amber
+ *  the payslip): green when they match, grey when they disagree (the income document shows the red) or when there
+ *  is no income document yet, amber
  *  when the card could not be read or looks like another family member's card. */
 export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.income_ic_check
