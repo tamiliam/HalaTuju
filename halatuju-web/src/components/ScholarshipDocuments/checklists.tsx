@@ -181,8 +181,9 @@ export function genuinenessNoteKey(docSeen: string | undefined, docType = '', st
 export function GenuinenessNote({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const s = doc.authenticity?.status
   if (!s || s === 'genuine') return null   // show for any non-genuine canonical status (suspect / not_<type>)
-  // chip Doc 7: an earner's IC with a served Type chip says it there, never this note too (a card not read yet keeps it)
-  if (doc.doc_type === 'parent_ic' && servedChips(doc).some((c) => c.key === 'type')) return null
+  // chip Doc 7 (review r1): a READ earner's IC with served chips draws its served note in its own checklist,
+  // never this one too (one note per card); a card not read yet keeps this note
+  if (doc.doc_type === 'parent_ic' && doc.vision_run_at && servedChips(doc).length > 0) return null
   return <NoteBox text={t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))} />
 }
 

@@ -72,10 +72,10 @@ class OwnIcTests(SimpleTestCase):
         self.assertEqual(student(own(auth='not_ic')),
                          [('type', 'red', 'reupload'), ('icNo', 'red', 'reupload'), ('name', 'red', 'reupload')])
 
-    def test_student_note_only_where_no_type_chip_says_it(self):
+    def test_student_note_only_for_a_sample_copy(self):
         notes = lambda d: [c['label'] for c in S.chips_for(d) if c['kind'] == 'note']   # noqa: E731
         self.assertEqual(notes(own(auth='suspect')), [])
-        self.assertEqual(notes(own(auth='likely_genuine')), ['scholarship.docs.icCheck.notGenuine'])
+        self.assertEqual(notes(own(auth='likely_genuine')), [])     # review r1 choice 2: no note, no Type chip
         sample = own(authenticity={'status': 'suspect', 'reason': '', 'doc_seen': 'sample_document'})
         self.assertEqual(notes(sample), ['scholarship.docs.genuineness.sampleDoc'])
 
@@ -136,6 +136,16 @@ class ParentIcTests(SimpleTestCase):
                          [('type', 'red', 'reupload'), ('icNo', 'red', 'reupload'), ('name', 'red', 'reupload')])
         notes = [c for c in S.chips_for(parent(auth='suspect')) if c['kind'] == 'note']
         self.assertEqual(notes, [])                          # the Type chip replaces the plain note
+
+    def test_read_card_notes_sample_only(self):
+        notes = lambda d: [c['label'] for c in S.chips_for(d) if c['kind'] == 'note']   # noqa: E731
+        self.assertEqual(notes(parent(auth='likely_genuine')), [])   # review r1 choice 2
+        sample = parent()
+        sample['authenticity'] = {'status': 'suspect', 'reason': '', 'doc_seen': 'sample_document'}
+        self.assertEqual(notes(sample), ['scholarship.docs.genuineness.sampleDoc'])
+        unread = parent(auth='likely_genuine')
+        unread['vision_run_at'] = None                       # a card not read yet keeps today's note
+        self.assertEqual(notes(unread), ['scholarship.docs.genuineness.note'])
 
     def test_relationship_chip_officer_only_unchanged(self):
         d = parent(member='father', name_status='check_both')

@@ -11,6 +11,7 @@ import type { ApplicantDocument } from '@/lib/api'
 import type { AdminApplicantDocument, AdminScholarshipDetail } from '@/lib/admin-api'
 import type { DocChipData } from '@/lib/docChips'
 import { ICChecklist, IncomeIcChecklist } from '../checklists'
+import { DocChecks } from '../cards'
 import { identityChecksFor } from '@/lib/identityChecks'
 import { IC_REASON_WORDS, PARENT_IC_REASON_WORDS, reasonWordsFor } from '@/lib/reasonWords'
 import { ChipLine } from '../../../app/admin/scholarship/[id]/view/docChipRow'
@@ -78,6 +79,24 @@ describe('student IC checklists draw the served chips', () => {
     expect(actions(r.container)).toEqual([L + 'action.weCheck', L + 'action.weCheck'])
   })
 
+  // Review r1 blocker: a READ earner's IC drew its served note AND the GenuinenessNote (twice). One note per card.
+  test('a read earner IC shows a note at most once (likely genuine, sample copy, not read yet)', () => {
+    const notesOn = (d: ApplicantDocument) =>
+      render(<DocChecks doc={d} t={t} token={null} lazyHigher={false} />).container.querySelectorAll('p.text-caution-800').length
+    const note = (label: string) => ({ ...chip('genuineness', 'amber', 'none', 'likely_genuine', 'note'), label }) as DocChipData
+    const facts = [chip('icNo', 'green'), chip('name', 'green')]
+    const auth = (status: string, doc_seen = '') => ({ authenticity: { status, reason: '', doc_seen } })
+    const likely = { ...earner(facts), ...auth('likely_genuine') } as ApplicantDocument
+    expect(notesOn(likely)).toBe(0)
+    const oldServer = { ...earner([...facts, note('scholarship.docs.genuineness.note')]), ...auth('likely_genuine') } as ApplicantDocument
+    expect(notesOn(oldServer)).toBe(1)
+    const sample = { ...earner([chip('type', 'amber', 'we_check', 'suspect'), ...facts, note('scholarship.docs.genuineness.sampleDoc')]),
+      ...auth('suspect', 'sample_document') } as ApplicantDocument
+    expect(notesOn(sample)).toBe(1)
+    const unread = { ...earner([note('scholarship.docs.genuineness.note')]), vision_run_at: null, ...auth('suspect') } as unknown as ApplicantDocument
+    expect(notesOn(unread)).toBe(1)
+  })
+
   test('no served chips, nothing drawn', () => {
     expect(render(<ICChecklist doc={own([])} t={t} />).container.textContent).toBe('')
     expect(render(<IncomeIcChecklist doc={earner([])} t={t} />).container.textContent).toBe('')
@@ -117,6 +136,10 @@ describe('officer reason words (chip Doc 7)', () => {
     expect(reasonWordsFor('parent_ic')['name.wrong_card']).toBe('admin.scholarship.docsDrawer.reason.icWrongCard')
     expect(reasonWordsFor('parent_ic')['ic_no.mismatch']).toBe('admin.scholarship.docsDrawer.reason.icProofMismatch')
     expect(reasonWordsFor('ic')['ic_no.mismatch']).toBe('admin.scholarship.docsDrawer.reason.acadMismatch')
+  })
+
+  test('an amber Relationship chip (pending) has a reason line', () => {
+    expect(reasonWordsFor('parent_ic')['relationship.pending']).toBe('admin.scholarship.docsDrawer.reason.acadPending')
   })
 })
 

@@ -118,8 +118,8 @@ export const basicsFourChecks: ManualChapter = {
         (the student is asked to upload it again); Name is also amber for a partial match, and grey when nothing was read. A red Type
         turns Name and IC No red too. The address is a plain value on the student screen only.
         <strong> A parent&rsquo;s or guardian&rsquo;s IC</strong> shows <strong>Name</strong> and <strong>IC No</strong>, read
-        against that person&rsquo;s income document: green for a match, red for a mismatch, grey when there is nothing to
-        compare and amber when the card could not be read. A card that looks like another family member&rsquo;s shows both
+        against that person&rsquo;s income document: green for a match, grey when there is nothing to compare or when they
+        do not agree (see the income document, which shows the red) and amber when the card could not be read. A card that looks like another family member&rsquo;s shows both
         amber with a reason line; the student sees &ldquo;We will check this for you&rdquo;. The drawer gives one reason line under each
         amber or red chip, with no names or numbers: open the card and the <strong>Checks</strong> panel shows them.
         <br /><br /><strong>A birth certificate</strong> shows <strong>Type</strong> (only when the page may not be a

@@ -9657,7 +9657,7 @@
    ]
   },
   {
-   "name": "student ic unreadable amber and pending grey",
+   "name": "student ic unreadable amber reupload and pending amber we check",
    "doc": {
     "id": 9003,
     "doc_type": "ic",
@@ -9737,7 +9737,7 @@
    ]
   },
   {
-   "name": "student ic likely_genuine still shows the note",
+   "name": "student ic likely_genuine: no type chip and no note",
    "doc": {
     "id": 9005,
     "doc_type": "ic",
@@ -9769,14 +9769,6 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.icCheck.name"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.icCheck.notGenuine"
     }
    ]
   },
@@ -20536,6 +20528,108 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic likely_genuine read: no type chip and no note",
+   "doc": {
+    "id": 9811,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000101-14-0871",
+     "address": "",
+     "readable": true,
+     "proof_kind": "str",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic sample copy: type chip and the sample note",
+   "doc": {
+    "id": 9812,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    },
+    "income_ic_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000101-14-0872",
+     "address": "",
+     "readable": true,
+     "proof_kind": "str",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
     }
    ]
   }

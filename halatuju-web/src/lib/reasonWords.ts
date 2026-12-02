@@ -148,6 +148,7 @@ export const PARENT_IC_REASON_WORDS: Record<string, string> = {
   // the Relationship chip (unchanged by Doc 7) reads the family name against the student's
   'relationship.mismatch': `${R}relMismatch`,
   ...Object.fromEntries(ID_NEAR.map((w) => [`relationship.${w}`, `${R}acadPartial`])),
+  'relationship.pending': `${R}acadPending`,   // review r1: an amber Relationship chip always has a reason line
 }
 
 /** The reason words for one document: an income document's (or the STR's) words win over the shared

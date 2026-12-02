@@ -139,22 +139,24 @@ def _identity_chips(rows):
 
 def _ic_checklist(doc):
     """``ICChecklist`` (the identity card that has been read): Type, IC No, Name, then the address read (a
-    plain value). Its own amber note stays only where no Type chip says it: a sample copy always; the
-    not-genuine note only when no Type chip shows (a likely-genuine card, which has no Type chip)."""
+    plain value). Its only amber note is a sample copy; the Type chip says "not genuine" (hidden when genuine
+    or likely genuine, so a likely-genuine card has no note either, review r1 choice 2)."""
     if not _truthy(_get(doc, 'vision_run_at')):
         return []
     from . import doc_chips_identity as I
     chips = _identity_chips(I.ic_rows(doc))
     if _truthy(_get(doc, 'vision_address')):
         chips.append(_plain('address', _IC + 'address'))
+    return chips + _sample_note(doc)
+
+
+def _sample_note(doc):
+    """The sample-copy note (any status but genuine), the one note a read IC keeps."""
     auth = _get(doc, 'authenticity')
     s = _get(auth, 'status')
-    if _truthy(s) and s != 'genuine':
-        if _get(auth, 'doc_seen') == 'sample_document':
-            chips.append(_note(_D + 'genuineness.sampleDoc', s))
-        elif not any(c['key'] == 'type' for c in chips):
-            chips.append(_note(_IC + 'notGenuine', s))
-    return chips
+    if _truthy(s) and s != 'genuine' and _get(auth, 'doc_seen') == 'sample_document':
+        return [_note(_D + 'genuineness.sampleDoc', s)]
+    return []
 
 
 def _income_ic_checklist(doc, c):
@@ -442,7 +444,9 @@ def chips_for(payload):
         chips = _listed(payload)                     # S6: the Type chip replaces the plain note (special notes stay)
         return chips + _type_note(payload, chips)
     if _get(payload, 'doc_type') == 'parent_ic' and _check_obj(payload, 'income_ic_check') is not None:
-        chips = _listed(payload)                     # Doc 7: the Type chip replaces the plain note (special notes stay)
+        chips = _listed(payload)                     # Doc 7: a read card keeps the sample note only (r1 choice 2);
+        if _truthy(_get(payload, 'vision_run_at')):   # one not read yet keeps today's note
+            return chips + _sample_note(payload)
         return chips + _type_note(payload, chips)
     if _get(payload, 'doc_type') == 'offer_letter' and _check_obj(payload, 'pathway_check') is not None:
         chips = _listed(payload)                     # S7: the Type chip replaces the offer notes (sample stays)

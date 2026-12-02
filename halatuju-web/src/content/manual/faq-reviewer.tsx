@@ -349,9 +349,9 @@ export const REVIEWER_FAQ: QA[] = [
         tick, and it never turns another document amber or red. If the family&rsquo;s IC numbers already link the
         documents (the birth certificate, the parent&rsquo;s IC and the income proof), the case is unaffected; read the
         name on the page yourself if you want to be sure. When a parent&rsquo;s IC and an income document really
-        disagree, the red shows on the <strong>income document</strong> and on the IC&rsquo;s own <strong>Name</strong> or
-        <strong> IC No</strong> chip, which is read against that income document. When the card looks like another family
-        member&rsquo;s (the slot holds a different card), Name and IC No are both amber with a reason line, and the student
+        disagree, the red shows on the <strong>income document</strong>, not on the IC: the IC&rsquo;s Name and IC No stay
+        grey (see the income document). When the card looks like another family member&rsquo;s (or a number was misread),
+        Name and IC No are both amber with a reason line, and the student
         sees &ldquo;We will check this for you&rdquo;. This changes only what the chips show: the case&rsquo;s checks and
         verdict are worked out exactly as before.</>,
     },
