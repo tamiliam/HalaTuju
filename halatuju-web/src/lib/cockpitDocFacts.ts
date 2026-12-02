@@ -263,11 +263,14 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       c.kelakuan_status === 'good' ? 'verified'
         : c.kelakuan_status === 'concern' ? 'partial'
           : c.kelakuan_status === 'bad' ? 'not' : 'unknown'
+    // TD-858: a wrong-type (red) genuineness verdict caps School / Name / IC No red (the reads came off the
+    // wrong document); Behaviour is capped too, matching the server (LEAVING_CAPPED).
+    const st = (v: string | undefined | null): FactStatus => (cap ? 'not' : factStatus(v))
     return [
-      { key: 'school', status: factStatus(c.school_status) },
-      { key: 'name', status: factStatus(c.name_status) },
-      { key: 'ic_no', status: factStatus(c.nric_status) },
-      { key: 'behaviour', status: behaviour },
+      { key: 'school', status: st(c.school_status) },
+      { key: 'name', status: st(c.name_status) },
+      { key: 'ic_no', status: st(c.nric_status) },
+      { key: 'behaviour', status: cap ? 'not' : behaviour },
     ]
   }
   if (dt === 'income_support_doc') {

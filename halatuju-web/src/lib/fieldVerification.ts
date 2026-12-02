@@ -6,8 +6,8 @@ import type { AdminApplicantDocument, AdminScholarshipDetail } from './admin-api
  * projection of the document-matching the engines already do: a field is "verified" only when its
  * typed value MATCHES an uploaded, machine-read document. The ticks read `documentFacts`; the drawer
  * and the student screen draw the chips the SERVER serves. The two are kept in step by the tick parity
- * test (`doc-chip-parity-ticks.test.ts`) against the shared fixture, except the named known
- * disagreements (TD-858). No backend / no MODEL_VERSION involvement — read-only, additive.
+ * test against the shared fixture. No backend / no MODEL_VERSION involvement — read-only, additive.
+ * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity-ticks.test.ts
  *
  * Rules are CONSERVATIVE: a tick shows only on the engine's strongest "clean match" (`verified`)
  * state. Partial / mismatch / no-document → no tick (absence = "not corroborated"; the drawer's red
@@ -112,8 +112,8 @@ export function fieldVerifications(
   // 2026-11-06, app 262: a typed subject not on the slip was flagged, yet the grades still ticked).
   set('grades', 'results_slip', ['subjects', 'results'], 'resultsSlip')
   // A Matriculation / Asasi / Diploma student's CGPA entered against the CGPA read off her results
-  // (owner 2026-11-06) — the `documentFacts` cgpa fact. It can disagree with the served chip on a wrong-type slip: see
-  // src/lib/__tests__/doc-chip-parity-ticks.test.ts and its named known disagreements (TD-858).
+  // (owner 2026-11-06) — the `documentFacts` cgpa fact. A wrong-type page caps it red (TD-858, closed), so it
+  // agrees with the served chip on every row of src/lib/__tests__/doc-chip-parity-ticks.test.ts.
   set('higherCgpa', 'higher_results', 'cgpa', 'higherResults')
 
   // Pathway (all three offer-based ticks). An offer is USABLE for verification unless it's a

@@ -332,7 +332,8 @@ describe('documentFacts', () => {
     expect(documentFacts(higher(null))).toEqual(base)                                     // not scored: unchanged
     expect(documentFacts(higher({ status: 'genuine', reason: '', doc_seen: 'stpm_slip' }))).toEqual(base)
     expect(documentFacts(higher({ status: 'not_higher_results', reason: '', doc_seen: 'x' })))   // ruling 1A
-      .toEqual([...base, { key: 'wrongType', status: 'not' }])
+      .toEqual([{ key: 'name', status: 'not' }, { key: 'type', status: 'verified' }, { key: 'cgpa', status: 'not' },
+        { key: 'wrongType', status: 'not' }])   // name + cgpa capped; type uncapped
     expect(documentFacts(higher({ status: 'suspect', reason: '', doc_seen: 'stpm_slip' })))
       .toEqual([...base, { key: 'genuine', status: 'partial' }])
   })

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 
+### fix: TD-858 wrong-type higher-results page / school-leaving certificate no longer ticks (web only, branch chip-td858, not pushed)
+- **On screen:** on the officer profile, the CGPA tick (higher results) and the School tick (school-leaving certificate) no longer show green when the server calls the uploaded page the wrong type. A genuine page still ticks. Nothing else changes: only the ticks read these facts.
+- **Files:** `higherResultsFacts.ts`, `cockpitDocFacts.ts` (a wrong-type verdict caps the facts red); comments in `fieldVerification.ts`; `doc-chip-parity-ticks.test.ts` (the six known-disagreement entries and their mechanism removed); two new cases in `fieldVerification.test.ts`.
+- **Review round 1 fixes:** the school-leaving branch caps Behaviour too (server LEAVING_CAPPED); the not_higher_results cockpit test now expects name and cgpa capped red, type unchanged; comment fixes (parity holds for every row; the server also caps Kind, the web type fact stays uncapped and draws no tick). A wrong-type school-leaving certificate no longer gives the School tick; the tick can still come from a matching results slip (then sourced results slip).
+- **Tests:** TD-858 wrong-type higher-results gives no CGPA tick, genuine still does; TD-858 wrong-type school-leaving certificate gives no School tick, genuine still does.
+
 ### feat: chip Fix 4 v2 - student sees the read name and IC on an offer mismatch, with a helper line (rework on the landing base, branch chip-fix4v2b, not pushed)
 
 Display only. Migration: none. Services: web. Phone check: owner (a student offer letter with a red Name or IC No chip shows the read name and IC plus one helper line; Name and IC both red = 3 lines, the two fix lines + the helper; no helper under a red Type chip).

@@ -10314,3 +10314,7 @@ Offer letter: when the Name or IC No chip is red (mismatch), the student screen 
 ### [TD-856] SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
 
 SupportingDocChip still web-computed, only in the IncomeProofCard fallback (cards.tsx); waits for the owner's ruling. Also drawn for any IC that DocChecks draws (doc_type ic: a second read IC or an unread one), as before Finish 5. Fix once the owner rules: serve the chip from the API and draw ServedSoftChips there too; then delete SupportingDocChip, supportingChipVariant, assistTone. *(Finish 5 round 2)*
+
+### [TD-858] A wrong-type higher-results page or school-leaving certificate kept a green CGPA / School fact, so the profile tick could show green - low ✅ CLOSED 2026-12-02
+
+**Status:** CLOSED 2026-12-02. A document the server calls the wrong type (genuineness `not_*`) of type higher_results or school_leaving_cert kept its facts at verified in `documentFacts`, so the officer profile tick (CGPA, School) could show green while the served chip was red. Display only: no eligibility, verdict, award or score reads these facts. Fix: a wrong-type verdict now caps every fact red in `higherResultsFacts.ts` (Name, CGPA, Results) and in the school-leaving branch of `cockpitDocFacts.ts` (School, Name, IC No, Behaviour, matching the server's LEAVING_CAPPED). The six skipped rows in `doc-chip-parity-ticks.test.ts` are gone: every row now pins the fact verified exactly when the served chip is green.
