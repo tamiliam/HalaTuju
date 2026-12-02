@@ -39,7 +39,7 @@ describe.each([
 ])('%s list', (_name, fetchList) => {
   it('sends an IC in the header and never in the URL', async () => {
     await fetchList(IC)
-    expect(last().url).not.toContain('080918')
+    expect(last().url).not.toContain('030303')
     expect(last().url).not.toMatch(/[?&](q|search)=/)
     expect(last().headers['X-Search-Term']).toBe(IC)
     // The other filters still travel in the query string.

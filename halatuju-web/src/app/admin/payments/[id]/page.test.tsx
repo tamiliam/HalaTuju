@@ -34,7 +34,7 @@ const mockApi = api as jest.Mocked<typeof api>
 
 const ITEM = {
   id: 1, application_id: 91, name: 'THEEPICAA A/P SELVAVINAYAGAM',
-  nric: '030303-05-0548', vircle_id: '8000400175153', activated: true,
+  nric: '030303-05-0548', vircle_id: '0303030505483', activated: true,
   award_amount: '2000', paid_to_date: '400', amount: '200', credit_applied: '0',
   included: true, exclude_reason: '',
 }
@@ -45,7 +45,7 @@ const run = (over: Partial<api.PaymentRunDetail> = {}): api.PaymentRunDetail => 
   items: [
     ITEM,
     { ...ITEM, id: 2, application_id: 92, name: 'HARISH A/L SANGGAR', activated: false,
-      nric: '030303-06-0355', vircle_id: '8000400175166' },
+      nric: '030303-06-0355', vircle_id: '0303030603556' },
     { ...ITEM, id: 3, application_id: 93, name: 'YESWINDRAN A/L MURALY',
       included: false, amount: '0', exclude_reason: 'deferred to next month' },
     { ...ITEM, id: 4, application_id: 94, name: 'THERESA ARUL MARY', credit_applied: '150' },

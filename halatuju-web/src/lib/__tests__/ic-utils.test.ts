@@ -34,6 +34,17 @@ describe('stripDashes', () => {
 })
 
 describe('validateIc', () => {
+  // validateIc takes the age from new Date().getFullYear(). The fake dates here are born
+  // 2003 (age 23 in 2026) and 2000 (age 26), so pin the clock to 2026 or these cases
+  // would start to fail on 1 January 2027.
+  beforeAll(() => {
+    jest.useFakeTimers()
+    jest.setSystemTime(new Date('2026-06-15T12:00:00'))
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
+
   it('accepts valid IC (born 2003, state 01)', () => {
     expect(validateIc('030303-01-0123')).toBeNull()
   })
@@ -49,6 +60,8 @@ describe('validateIc', () => {
   it('rejects invalid day', () => {
     expect(validateIc('030332-01-0123')).toBe('Invalid date of birth in IC number')
   })
+  // Kept as a non-fake value on purpose: no fake date in the set can express an under-age
+  // holder. It passes because the DOB part is valid and the clock is pinned to 2026 (age 14).
   it('rejects too young (born 2012 = age 14)', () => {
     expect(validateIc('120601-01-1234')).toBe('IC number must belong to a student aged 15\u201323')
   })

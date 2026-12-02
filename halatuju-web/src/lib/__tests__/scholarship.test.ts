@@ -544,8 +544,8 @@ describe('formatNric', () => {
   })
   it('strips non-digits and caps at 12 digits', () => {
     expect(formatNric('030303-02-2022')).toBe('030303-02-2022') // idempotent
-    expect(formatNric('05 0202 02 2022')).toBe('030303-02-2022')
-    expect(formatNric('050202022022999')).toBe('030303-02-2022') // overflow trimmed
+    expect(formatNric('03 0303 02 2022')).toBe('030303-02-2022')
+    expect(formatNric('030303022022999')).toBe('030303-02-2022') // overflow trimmed
     expect(formatNric('abc')).toBe('')
   })
   it('produces a value applyFormError accepts once 12 digits are present', () => {

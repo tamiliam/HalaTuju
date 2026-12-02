@@ -67,7 +67,7 @@ const support = () => ({
 /** An invented parent IC card; the id also sets its upload day and IC number. */
 const ic = (id: number, member: string, extra: Record<string, unknown> = {}) => ({
   id, doc_type: 'parent_ic', household_member: member, vision_name: `SAMPLE ${member.toUpperCase() || 'UNTAGGED'} IC ${id}`,
-  vision_nric: `7001010100${String(id).padStart(2, '0')}`, uploaded_at: `2026-10-${String(id).padStart(2, '0')}T08:00:00.123456Z`,
+  vision_nric: `0001010100${String(id).padStart(2, '0')}`, uploaded_at: `2026-10-${String(id).padStart(2, '0')}T08:00:00.123456Z`,
   superseded_at: null, income_ic_check: { member, name: 'x', nric: 'x' }, ...extra,
 })
 

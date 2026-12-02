@@ -83,8 +83,8 @@ describe('the Checks panel for an academic document', () => {
   test.each([
     ['results slip', slip(SLIP), ['SAMPLE SLIP NAME', 'SAMPLE STUDENT']],
     ['higher results', higher(HIGHER), ['SAMPLE HIGHER NAME', 'SAMPLE STUDENT']],
-    ['semester result', semester(SEMESTER), ['SAMPLE SEMESTER NAME', '050505', 'SAMPLE STUDENT']],
-    ['school-leaving', leaving(LEAVING), ['SAMPLE LEAVING NAME', '050505', 'SMK SAMPLE', 'SAMPLE STUDENT']],
+    ['semester result', semester(SEMESTER), ['SAMPLE SEMESTER NAME', '030303', 'SAMPLE STUDENT']],
+    ['school-leaving', leaving(LEAVING), ['SAMPLE LEAVING NAME', '030303', 'SMK SAMPLE', 'SAMPLE STUDENT']],
   ])('%s: names, IC numbers and schools are in the panel, never in the drawer row', async (_n, doc, secrets) => {
     const drawer = open(doc).drawer
     for (const s of secrets) expect(drawer).not.toContain(s)
