@@ -13,20 +13,20 @@ from apps.scholarship.academic_engine import (
 )
 
 
-# The exact top-of-page shape that broke #8 (YESWINDRAN): a downloaded slip whose FIRST line is the
+# The exact top-of-page shape that broke #8 (DILAN): a downloaded slip whose FIRST line is the
 # print timestamp "12/04/2026 , 07:25", while the exam itself is "TAHUN 2025". The exam-year read
 # must anchor to the exam label, never the download timestamp.
-_YESWINDRAN_TOP = ('12/04/2026 , 07:25 Sekolah - Slip Keputusan SPM 2025 '
+_DILAN_TOP = ('12/04/2026 , 07:25 Sekolah - Slip Keputusan SPM 2025 '
                    'KEMENTERIAN PENDIDIKAN LEMBAGA PEPERIKSAAN '
                    'SIJIL PELAJARAN MALAYSIA TAHUN 2025')
 
 
 class TestExamYearAnchor(SimpleTestCase):
     def test_year_ignores_download_timestamp(self):
-        self.assertEqual(_spm_exam_year(_YESWINDRAN_TOP), '2025')
+        self.assertEqual(_spm_exam_year(_DILAN_TOP), '2025')
 
     def test_slip_exam_uses_anchored_year(self):
-        rows = [[{'text': w} for w in _YESWINDRAN_TOP.split()]]
+        rows = [[{'text': w} for w in _DILAN_TOP.split()]]
         self.assertEqual(_slip_exam(rows), 'SIJIL PELAJARAN MALAYSIA TAHUN 2025')
 
     def test_certificate_foot_year(self):
@@ -57,7 +57,7 @@ class TestExamYearAnchor(SimpleTestCase):
 
     def test_ensure_exam_year_backfills_anchored_not_timestamp(self):
         # Gemini path: the exam field lost its year → backfill from the OCR, anchored (not 2026).
-        self.assertEqual(ensure_exam_year('SIJIL PELAJARAN MALAYSIA', _YESWINDRAN_TOP),
+        self.assertEqual(ensure_exam_year('SIJIL PELAJARAN MALAYSIA', _DILAN_TOP),
                          'SIJIL PELAJARAN MALAYSIA TAHUN 2025')
 
 
@@ -82,7 +82,7 @@ class TestIsSpmExam(SimpleTestCase):
     def test_slip_check_reports_no_year_for_a_non_spm_document(self):
         # End to end, the shape the guard exists for — the whole point is what the CHECK returns,
         # not what the predicate says, so assert it there too.
-        doc = _slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
                         exam='PROGRAM MATRIKULASI KEMENTERIAN PENDIDIKAN SESI 2026/2027',
                         cohort_year=2026)
         out = student_slip_check(doc)
@@ -90,7 +90,7 @@ class TestIsSpmExam(SimpleTestCase):
         self.assertEqual(out['exam_year_status'], '')   # no year → no currency claim either
 
     def test_slip_check_still_reports_the_year_for_a_real_slip(self):
-        doc = _slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
                         exam='SIJIL PELAJARAN MALAYSIA TAHUN 2023', cohort_year=2026)
         out = student_slip_check(doc)
         self.assertEqual(out['exam_year'], '2023')
@@ -101,7 +101,7 @@ def _doc(fields):
     return SimpleNamespace(vision_fields={'fields': fields, 'student_verdict': 'ok'})
 
 
-def _slip_doc(results, grades, *, candidate='YESWINDRAN A/L MURALY',
+def _slip_doc(results, grades, *, candidate='DILAN A/L SEKARAN',
               exam='SIJIL PELAJARAN MALAYSIA TAHUN 2025',
               student_verdict='ok', name_match='found', cohort_year=None):
     """A results-slip doc stand-in for student_slip_check (no DB). ``cohort_year`` sets the
@@ -116,9 +116,9 @@ def _slip_doc(results, grades, *, candidate='YESWINDRAN A/L MURALY',
     )
 
 
-# Yeswindran's real slip (prod doc 188) — Gemini glued the SPM grade-BAND words onto
+# Dilan's real slip (prod doc 188) — Gemini glued the SPM grade-BAND words onto
 # each subject. Strip them and the 9 subjects map cleanly to the profile keys below.
-YESWINDRAN_BAND_RESULTS = [
+DILAN_BAND_RESULTS = [
     {'subject': 'BAHASA MELAYU CEMERLANG', 'grade': 'A-'},
     {'subject': 'BAHASA INGGERIS CEMERLANG', 'grade': 'A-'},
     {'subject': 'PENDIDIKAN MORAL CEMERLANG', 'grade': 'A-'},
@@ -152,7 +152,7 @@ class TestSplitBand(SimpleTestCase):
 
 class TestReadSlipBandStrip(SimpleTestCase):
     def test_band_words_stripped_from_names_and_keys(self):
-        d = read_slip(_doc({'results': YESWINDRAN_BAND_RESULTS}))
+        d = read_slip(_doc({'results': DILAN_BAND_RESULTS}))
         self.assertIn('MATEMATIK', d['names'])
         self.assertNotIn('MATEMATIK CEMERLANG TINGGI', d['names'])
         self.assertEqual(d['grades']['matematik'], 'A')
@@ -162,8 +162,8 @@ class TestReadSlipBandStrip(SimpleTestCase):
         d = read_slip(_doc({'results': [{'subject': 'MATEMATIK CEMERLANG TINGGI', 'grade': ''}]}))
         self.assertEqual(d['grades'], {'matematik': 'A'})   # derived from the band
 
-    def test_yeswindran_slip_now_matches_kavindran_subjects(self):
-        slip = read_slip(_doc({'results': YESWINDRAN_BAND_RESULTS}))
+    def test_dilan_slip_now_matches_kavindran_subjects(self):
+        slip = read_slip(_doc({'results': DILAN_BAND_RESULTS}))
         cmp = compare_academics(KAVINDRAN_GRADES, slip)
         self.assertEqual(cmp['slip_count'], 9)
         self.assertEqual(cmp['missing'], [])     # was "0 of 9 missing" before the fix
@@ -173,16 +173,16 @@ class TestReadSlipBandStrip(SimpleTestCase):
 class TestStudentSlipCheck(SimpleTestCase):
     def test_wrong_person_slip_name_mismatch_subjects_and_results_ok(self):
         # The exact case the user tested: someone else's slip, identical grades.
-        doc = _slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
                         student_verdict='name_mismatch', name_match='not_found')
         chk = student_slip_check(doc)
         self.assertEqual(chk['name'], 'mismatch')
         self.assertEqual(chk['subjects'], 'match')
         self.assertEqual(chk['results'], 'match')
-        self.assertEqual(chk['candidate_name'], 'YESWINDRAN A/L MURALY')
+        self.assertEqual(chk['candidate_name'], 'DILAN A/L SEKARAN')
 
     def test_all_match(self):
-        doc = _slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES)
+        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES)
         chk = student_slip_check(doc)
         self.assertEqual((chk['name'], chk['subjects'], chk['results']),
                          ('match', 'match', 'match'))
@@ -190,14 +190,14 @@ class TestStudentSlipCheck(SimpleTestCase):
     def test_missing_subject(self):
         grades = dict(KAVINDRAN_GRADES)
         grades.pop('bio')   # student didn't enter Biologi
-        chk = student_slip_check(_slip_doc(YESWINDRAN_BAND_RESULTS, grades))
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, grades))
         self.assertEqual(chk['subjects'], 'mismatch')
         self.assertTrue(any('BIOLOGI' in m.upper() for m in chk['missing']))
 
     def test_grade_mismatch(self):
         grades = dict(KAVINDRAN_GRADES)
         grades['math'] = 'B+'   # typed B+, slip says A
-        chk = student_slip_check(_slip_doc(YESWINDRAN_BAND_RESULTS, grades))
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, grades))
         self.assertEqual(chk['results'], 'mismatch')
         m = next(x for x in chk['mismatched'] if 'MATEMATIK' in x['subject'].upper())
         self.assertEqual((m['typed'], m['slip']), ('B+', 'A'))
@@ -218,31 +218,31 @@ class TestStudentSlipCheck(SimpleTestCase):
         self.assertEqual((chk['subjects'], chk['results']), ('unreadable', 'unreadable'))
 
     def test_exam_year_surfaced(self):
-        chk = student_slip_check(_slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES))
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES))
         self.assertEqual(chk['exam_year'], '2025')
         self.assertIn('SIJIL PELAJARAN MALAYSIA', chk['exam'])
         self.assertEqual(chk['exam_year_status'], '')          # no cohort → no currency signal
 
     def test_exam_year_current_for_cohort_minus_one(self):
         # SPM 2025 is the expected exam for a 2026 intake cohort → 'current' (green).
-        chk = student_slip_check(_slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES, cohort_year=2026))
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES, cohort_year=2026))
         self.assertEqual(chk['exam_year_status'], 'current')
 
     def test_exam_year_off_when_stale(self):
         # An SPM 2023 slip against a 2026 cohort → 'off' (amber).
-        chk = student_slip_check(_slip_doc(YESWINDRAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
                                            exam='SIJIL PELAJARAN MALAYSIA TAHUN 2023', cohort_year=2026))
         self.assertEqual((chk['exam_year'], chk['exam_year_status']), ('2023', 'off'))
 
 
-# Melinda's 8 entered subjects (grade key → grade).
-MELINDA_GRADES = {
+# Anjali's 8 entered subjects (grade key → grade).
+ANJALI_GRADES = {
     'bm': 'A-', 'eng': 'A+', 'sci': 'A+', 'srt': 'A',
     'hist': 'A', 'math': 'A', 'b_tamil': 'A', 'ekonomi': 'A',
 }
 
 # Her slip carries all 10 (the 8 above + Moral + Tamil Literature), with grades.
-MELINDA_SLIP_RESULTS = [
+ANJALI_SLIP_RESULTS = [
     {'subject': 'BAHASA MELAYU', 'grade': 'A-'},
     {'subject': 'BAHASA INGGERIS', 'grade': 'A+'},
     {'subject': 'PENDIDIKAN MORAL', 'grade': 'A'},
@@ -284,7 +284,7 @@ class TestBandCrossCheck(SimpleTestCase):
         self.assertEqual(d['bands'], {'matematik': 'A'})
 
     def test_band_resolves_dropped_modifier_to_a_match(self):
-        # The Vaishnavi case: OCR dropped the "+" so the letter reads A, but the band
+        # The Harini case: OCR dropped the "+" so the letter reads A, but the band
         # "Cemerlang Tertinggi" = A+. The band wins → the slip grade is A+, which MATCHES
         # the student's typed A+ (no flag) — not the wrong "our read shows A".
         slip = read_slip(_doc({'results': [{'subject': 'Matematik', 'grade': 'A', 'band': 'Cemerlang Tertinggi'}]}))
@@ -340,9 +340,9 @@ class TestBandCrossCheck(SimpleTestCase):
 
 
 class TestCompareAcademics(SimpleTestCase):
-    def test_melinda_missing_two_subjects(self):
-        slip = read_slip(_doc({'results': MELINDA_SLIP_RESULTS}))
-        cmp = compare_academics(MELINDA_GRADES, slip)
+    def test_anjali_missing_two_subjects(self):
+        slip = read_slip(_doc({'results': ANJALI_SLIP_RESULTS}))
+        cmp = compare_academics(ANJALI_GRADES, slip)
         self.assertEqual(cmp['slip_count'], 10)
         self.assertFalse(cmp['complete'])
         self.assertEqual(sorted(cmp['missing']),
@@ -351,17 +351,17 @@ class TestCompareAcademics(SimpleTestCase):
 
     def test_complete_and_accurate(self):
         # Profile with all 10 → complete + accurate.
-        grades = dict(MELINDA_GRADES, moral='A', lit_tamil='A')
-        slip = read_slip(_doc({'results': MELINDA_SLIP_RESULTS}))
+        grades = dict(ANJALI_GRADES, moral='A', lit_tamil='A')
+        slip = read_slip(_doc({'results': ANJALI_SLIP_RESULTS}))
         cmp = compare_academics(grades, slip)
         self.assertTrue(cmp['complete'])
         self.assertTrue(cmp['accurate'])
         self.assertEqual(cmp['missing'], [])
 
     def test_grade_mismatch_is_caught(self):
-        grades = dict(MELINDA_GRADES)
+        grades = dict(ANJALI_GRADES)
         grades['math'] = 'B+'  # she typed B+, slip says A
-        slip = read_slip(_doc({'results': MELINDA_SLIP_RESULTS}))
+        slip = read_slip(_doc({'results': ANJALI_SLIP_RESULTS}))
         cmp = compare_academics(grades, slip)
         self.assertFalse(cmp['accurate'])
         m = next(x for x in cmp['mismatched'] if 'MATEMATIK' in x['subject'].upper())
@@ -445,7 +445,7 @@ class TestParseSpmSlip(SimpleTestCase):
 
     def test_candidate_name_strips_nama_label(self):
         # #121: the slip prints the form label "NAMA" on the same line as the value
-        # ("NAMA SUVENAA A/P …") — it must be stripped so the candidate name is clean.
+        # ("NAMA ROSHINI A/P …") — it must be stripped so the candidate name is clean.
         out = self._parse(header=[('SIJIL PELAJARAN MALAYSIA', 200),
                                   ('NAMA DEVIKA A/P SUNDRAM', 250), ('000101-14-0246', 300)])
         self.assertEqual(out['candidate_name'], 'DEVIKA A/P SUNDRAM')
@@ -464,7 +464,7 @@ class TestParseSpmSlip(SimpleTestCase):
         self.assertEqual(sains['band'], 'kepujian tertinggi')
 
     def test_subject_codes_and_noise_resolved(self):
-        # Vaishnavi's slip shape: subject CODES + watermark/OCR noise + an oral-test row.
+        # Harini's slip shape: subject CODES + watermark/OCR noise + an oral-test row.
         # The parser resolves each row to the subject it IS, not the literal text.
         rows = [
             ('1103 BAHASA MELAYU', 'A+', 'CEMERLANG TERTINGGI'),
@@ -484,7 +484,7 @@ class TestParseSpmSlip(SimpleTestCase):
         self.assertEqual(sum(1 for r in out['results'] if r['subject'] == 'Bahasa Melayu'), 1)
 
     def test_band_is_authoritative_over_letter(self):
-        # The Vaishnavi case: OCR read the letter as "A" but the band "Cemerlang
+        # The Harini case: OCR read the letter as "A" but the band "Cemerlang
         # Tertinggi" = A+. The BAND wins — so a student who typed A+ matches the slip,
         # rather than being wrongly told "our read shows A".
         rows = [('BAHASA MELAYU', 'A', 'CEMERLANG TERTINGGI')] + self.DEVIKA[1:5]   # BI, Moral, Sejarah, Matematik (1.4.0: compulsory)

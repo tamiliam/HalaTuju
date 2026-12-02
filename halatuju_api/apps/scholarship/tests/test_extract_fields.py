@@ -52,7 +52,7 @@ class TestDocStudentVerdict(TestCase):
         # who isn't in the reference names is NOT a name_mismatch (that looped the student forever).
         for dt in ('water_bill', 'electricity_bill'):
             self.assertEqual(vision.doc_student_verdict(
-                dt, {'name': 'SIVAKUMAR A/L KALIAPPAN', 'address': '12 Jln Mawar', 'amount': 'RM90'},
+                dt, {'name': 'GANESAN A/L MUNIANDY', 'address': '12 Jln Mawar', 'amount': 'RM90'},
                 names=['A Different Student']), 'ok')
 
     def test_str_recipient_not_name_checked(self):
@@ -178,7 +178,7 @@ class TestRunFieldExtraction(TestCase):
         mock_img.return_value = b'fake-image-bytes'
         mock_words.return_value = {'words': self._spm_words(), 'error': None}
         doc = self._doc('results_slip')
-        vision.run_field_extraction_for_document(doc, names=['Sharmila'])
+        vision.run_field_extraction_for_document(doc, names=['Ishwari'])
         doc.refresh_from_db()
         got = {r['subject']: r['grade'] for r in doc.vision_fields['fields']['results']}
         self.assertEqual(got['Pertanian'], 'A')      # paired by geometry, not transposed
@@ -196,7 +196,7 @@ class TestRunFieldExtraction(TestCase):
         mock_gemini.return_value = {'fields': {'results': [{'subject': 'X', 'grade': 'A'}]},
                                     'warnings': [], 'error': ''}
         doc = self._doc('results_slip')
-        vision.run_field_extraction_for_document(doc, names=['Sharmila'])
+        vision.run_field_extraction_for_document(doc, names=['Ishwari'])
         mock_gemini.assert_called_once()
 
     @patch('apps.scholarship.vision._vision_words', return_value={'words': [], 'error': None})
@@ -206,22 +206,22 @@ class TestRunFieldExtraction(TestCase):
     def test_birth_certificate_reads_image_when_deterministic_defers(self, mock_parse, mock_img, mock_gemini, _words):
         # When the conservative deterministic BC parser can't lock on, the Gemini fallback must read
         # the IMAGE (not the OCR-flattened text, which cross-wires the child's far-off "Nama" with the
-        # father's fuller name — #10: child read as 'MUGINDRAN A/L ATHIAH' instead of 'TAANUSIYA').
+        # father's fuller name — #10: child read as 'ARULRAJ A/L PERUMAL' instead of 'SUBHASHINI').
         mock_parse.return_value = None
         mock_img.return_value = b'fake-bc-image'
-        mock_gemini.return_value = {'fields': {'bc_child_name': 'TAANUSIYA',
-                                               'bc_father_name': 'MUGINDRAN A/L ATHIAH',
+        mock_gemini.return_value = {'fields': {'bc_child_name': 'SUBHASHINI',
+                                               'bc_father_name': 'ARULRAJ A/L PERUMAL',
                                                'bc_mother_name': 'KALAISELVI A/P MANIMARAN'},
                                     'warnings': [], 'error': ''}
         doc = self._doc('birth_certificate')
         vision.run_field_extraction_for_document(
             doc, names=['Muthu Raman'],
-            ocr={'text': 'SIJIL KELAHIRAN KANAK-KANAK Nama TAANUSIYA No. Kad Pengenalan', 'error': None})
+            ocr={'text': 'SIJIL KELAHIRAN KANAK-KANAK Nama SUBHASHINI No. Kad Pengenalan', 'error': None})
         self.assertEqual(mock_gemini.call_count, 1)
         # the IMAGE was passed (image=...), NOT the scrambled OCR text
         self.assertEqual(mock_gemini.call_args.kwargs.get('image'), b'fake-bc-image')
         doc.refresh_from_db()
-        self.assertEqual(doc.vision_fields['fields']['bc_child_name'], 'TAANUSIYA')
+        self.assertEqual(doc.vision_fields['fields']['bc_child_name'], 'SUBHASHINI')
 
     @patch('apps.scholarship.vision.extract_document_fields')
     @patch('apps.scholarship.vision._fetch_image_bytes')
@@ -308,18 +308,18 @@ class TestExtractionSanitizer(TestCase):
     def test_looks_like_non_name(self):
         self.assertTrue(vision._looks_like_non_name('KERAJAAN MALAYSIA'))
         self.assertTrue(vision._looks_like_non_name('KANAK-KANAK'))
-        self.assertFalse(vision._looks_like_non_name('TAANUSIYA A/P MUGINDRAN'))
+        self.assertFalse(vision._looks_like_non_name('SUBHASHINI A/P ARULRAJ'))
 
     def test_slip_candidate_name_label_stripped(self):
         out = vision._sanitize_extracted_fields(
-            'results_slip', {'candidate_name': 'NAMA : SANJANA A / P KALIANA KUMAR'})
-        self.assertEqual(out['candidate_name'], 'SANJANA A / P KALIANA KUMAR')
+            'results_slip', {'candidate_name': 'NAMA : LAVANYA A / P RAJA KUMAR'})
+        self.assertEqual(out['candidate_name'], 'LAVANYA A / P RAJA KUMAR')
 
     def test_bc_child_equal_to_father_is_blanked(self):
         # #10: the BAPA 'Nama' was pulled into the child slot → blank it (soft 'unread'),
         # never a wrong-person child mismatch.
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'MUGINDRAN A/L ATHIAH', 'bc_father_name': 'MUGINDRAN A/L ATHIAH',
+            'bc_child_name': 'ARULRAJ A/L PERUMAL', 'bc_father_name': 'ARULRAJ A/L PERUMAL',
             'bc_mother_name': 'KALAISELVI A/P MANIMARAN'})
         self.assertEqual(out['bc_child_name'], '')
 
@@ -330,9 +330,9 @@ class TestExtractionSanitizer(TestCase):
 
     def test_bc_genuine_child_kept(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_father_name': 'MUGINDRAN A/L ATHIAH',
+            'bc_child_name': 'SUBHASHINI A/P ARULRAJ', 'bc_father_name': 'ARULRAJ A/L PERUMAL',
             'bc_mother_name': 'KALAISELVI A/P MANIMARAN'})
-        self.assertEqual(out['bc_child_name'], 'TAANUSIYA A/P MUGINDRAN')
+        self.assertEqual(out['bc_child_name'], 'SUBHASHINI A/P ARULRAJ')
 
 
 class TestChildNricAgainstDateOfBirth(TestCase):
@@ -357,22 +357,22 @@ class TestChildNricAgainstDateOfBirth(TestCase):
 
     def test_unconfirmed_number_is_dropped(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '700101-10-1111',
+            'bc_child_name': 'SUBHASHINI A/P ARULRAJ', 'bc_child_nric': '700101-10-1111',
             'bc_child_dob': '17 JANUARI 2008',
             'bc_father_name': 'X A/L Y', 'bc_mother_name': 'Z A/P W'})
         self.assertEqual(out['bc_child_nric'], '')
-        self.assertEqual(out['bc_child_name'], 'TAANUSIYA A/P MUGINDRAN')   # the rest survives
+        self.assertEqual(out['bc_child_name'], 'SUBHASHINI A/P ARULRAJ')   # the rest survives
 
     def test_no_date_read_means_no_number(self):
         # The AI read has no positional bracket, so an unverifiable number is not trusted.
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '080117-10-2004',
+            'bc_child_name': 'SUBHASHINI A/P ARULRAJ', 'bc_child_nric': '080117-10-2004',
             'bc_father_name': 'X A/L Y', 'bc_mother_name': 'Z A/P W'})
         self.assertEqual(out['bc_child_nric'], '')
 
     def test_confirmed_number_is_kept(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '080117-10-2004',
+            'bc_child_name': 'SUBHASHINI A/P ARULRAJ', 'bc_child_nric': '080117-10-2004',
             'bc_child_dob': '17 JANUARI 2008',
             'bc_father_name': 'X A/L Y', 'bc_mother_name': 'Z A/P W'})
         self.assertEqual(out['bc_child_nric'], '080117-10-2004')

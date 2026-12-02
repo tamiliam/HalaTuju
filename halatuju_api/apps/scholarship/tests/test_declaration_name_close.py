@@ -19,10 +19,10 @@ from apps.scholarship.income_engine.declaration_name import (
 #: The tests of what 'close' WOULD show run with the switch on (NRIC chip Sprint 3's setting).
 show_close_on = mock.patch.object(declaration_name, 'SHOW_CLOSE', True)
 
-IC_NAME = 'MURUGAPPAN A/L KANDASAMY'
-MISREAD_1 = 'MURUGAPAN A/L KANDASAMY'      # one letter dropped in a long part
-MISREAD_2 = 'MURUGAPPAN A/L KANDASANI'     # two letters misread in one part
-STRANGER = 'MURUGAPPAN A/L RAMASAMY'       # a different father's name: not a misread
+IC_NAME = 'THANGAPPAN A/L PERIASAMY'
+MISREAD_1 = 'THANGAPAN A/L PERIASAMY'      # one letter dropped in a long part
+MISREAD_2 = 'THANGAPPAN A/L PERIASANI'     # two letters misread in one part
+STRANGER = 'THANGAPPAN A/L RAMASAMY'       # a different father's name: not a misread
 
 
 def _doc(seen='declaration', doc_type='salary_slip', name=MISREAD_2):
@@ -34,98 +34,98 @@ def _doc(seen='declaration', doc_type='salary_slip', name=MISREAD_2):
 class NearMissRuleTests(SimpleTestCase):
     def test_one_or_two_letters_in_one_part_is_a_near_miss(self):
         self.assertTrue(near_miss(MISREAD_2, IC_NAME))
-        self.assertTrue(near_miss('MURUGAPPAN A/L KANDASAMY RAJU', 'MURUGAPPAN A/L KANDASAMY RAJA'))
+        self.assertTrue(near_miss('THANGAPPAN A/L PERIASAMY RAJU', 'THANGAPPAN A/L PERIASAMY RAJA'))
 
     def test_a_different_name_part_is_not(self):
         self.assertFalse(near_miss(STRANGER, IC_NAME))
 
     def test_two_parts_off_is_not(self):
-        self.assertFalse(near_miss('MURUGESAN A/L KANDASANI', IC_NAME))
+        self.assertFalse(near_miss('THANGESAN A/L PERIASANI', IC_NAME))
 
     def test_three_edits_or_a_different_first_letter_is_not(self):
-        self.assertFalse(near_miss('MURUGAPPAN A/L KANDAXXXX', IC_NAME))
-        self.assertFalse(near_miss('MURUGAPPAN A/L RANDASANY', IC_NAME))
+        self.assertFalse(near_miss('THANGAPPAN A/L PERIAXXXX', IC_NAME))
+        self.assertFalse(near_miss('THANGAPPAN A/L RERIASANY', IC_NAME))
 
     def test_a_different_number_of_parts_or_one_word_is_not(self):
-        self.assertFalse(near_miss('MURUGAPPAN', 'MURUGAPAN'))
-        self.assertFalse(near_miss('MURUGAPPAN A/L KANDASANI RAJ', IC_NAME))
+        self.assertFalse(near_miss('THANGAPPAN', 'THANGAPAN'))
+        self.assertFalse(near_miss('THANGAPPAN A/L PERIASANI RAJ', IC_NAME))
 
 
 class ConnectorDropTests(SimpleTestCase):
     """The patronymic connector drops out; a misread connector (one short inner word) drops once."""
 
-    IC_NO_AL = 'MURUGAPPAN KANDASAMY'          # an IC that prints no A/L
+    IC_NO_AL = 'THANGAPPAN PERIASAMY'          # an IC that prints no A/L
 
     def test_misread_connector_between_given_and_father_name_is_close(self):
         # The shape of the case: given name, a misread "A/L", the father's name misread too;
         # the IC prints the given name and the father's name with no A/L.
-        self.assertTrue(near_miss('MURUGAPPAN ALE KANDASANI', self.IC_NO_AL))
-        self.assertTrue(near_miss('MURUGAPPAN AIL KANDASAMY', self.IC_NO_AL))
-        self.assertTrue(near_miss('MURUGAPPAN NL KANDASAMY', IC_NAME))
+        self.assertTrue(near_miss('THANGAPPAN ALE PERIASANI', self.IC_NO_AL))
+        self.assertTrue(near_miss('THANGAPPAN AIL PERIASAMY', self.IC_NO_AL))
+        self.assertTrue(near_miss('THANGAPPAN NL PERIASAMY', IC_NAME))
 
     def test_exact_once_the_connectors_are_gone_is_close(self):
-        self.assertTrue(near_miss('MURUGAPPAN A/L KANDASAMY', self.IC_NO_AL))
-        self.assertTrue(near_miss('MURUGAPPAN ALE KANDASAMY', self.IC_NO_AL))
+        self.assertTrue(near_miss('THANGAPPAN A/L PERIASAMY', self.IC_NO_AL))
+        self.assertTrue(near_miss('THANGAPPAN ALE PERIASAMY', self.IC_NO_AL))
 
     def test_bn_is_a_connector(self):
         self.assertTrue(near_miss('HARIZAL BN OSMAN', 'HARIZAL BIN OSMAN'))
         self.assertTrue(near_miss('HARIZAL BN OSMAN', 'HARIZAL OSMAN'))
 
     def test_the_extra_word_may_be_on_the_ic_side(self):
-        self.assertTrue(near_miss(self.IC_NO_AL, 'MURUGAPPAN ALE KANDASANI'))
+        self.assertTrue(near_miss(self.IC_NO_AL, 'THANGAPPAN ALE PERIASANI'))
 
     def test_guard_a_whole_different_word(self):
-        self.assertFalse(near_miss('SELVAM ALE KANDASAMY', IC_NAME))
+        self.assertFalse(near_miss('SELVAM ALE PERIASAMY', IC_NAME))
 
     def test_guard_two_parts_off(self):
-        self.assertFalse(near_miss('MURUGESAN ALE KANDASANI', IC_NAME))
+        self.assertFalse(near_miss('THANGESAN ALE PERIASANI', IC_NAME))
 
     def test_guard_a_different_father_name(self):
-        self.assertFalse(near_miss('MURUGAPPAN ALE RAMASAMY', IC_NAME))
+        self.assertFalse(near_miss('THANGAPPAN ALE RAMASAMY', IC_NAME))
 
     def test_guard_an_extra_word_that_is_not_connector_like(self):
-        self.assertFalse(near_miss('MURUGAPPAN RAJ KANDASAMY', IC_NAME))
-        self.assertFalse(near_miss('MURUGAPPAN ANBU KANDASAMY', IC_NAME))   # four letters: not short
+        self.assertFalse(near_miss('THANGAPPAN RAJ PERIASAMY', IC_NAME))
+        self.assertFalse(near_miss('THANGAPPAN ANBU PERIASAMY', IC_NAME))   # four letters: not short
 
     def test_guard_two_extra_words(self):
-        self.assertFalse(near_miss('MURUGAPPAN ALE NL KANDASAMY', IC_NAME))
-        self.assertFalse(near_miss('MURUGAPPAN ALE KANDASAMY NL', self.IC_NO_AL))
+        self.assertFalse(near_miss('THANGAPPAN ALE NL PERIASAMY', IC_NAME))
+        self.assertFalse(near_miss('THANGAPPAN ALE PERIASAMY NL', self.IC_NO_AL))
 
     def test_guard_a_connector_like_word_at_either_end_does_not_drop(self):
-        self.assertFalse(near_miss('ALE MURUGAPPAN KANDASAMY', self.IC_NO_AL))
-        self.assertFalse(near_miss('MURUGAPPAN KANDASAMY ALE', self.IC_NO_AL))
+        self.assertFalse(near_miss('ALE THANGAPPAN PERIASAMY', self.IC_NO_AL))
+        self.assertFalse(near_miss('THANGAPPAN PERIASAMY ALE', self.IC_NO_AL))
 
     def test_guard_father_and_son_reversed_is_never_close(self):
-        self.assertFalse(near_miss('KANDASAMY A/L MURUGAPPAN', IC_NAME))
+        self.assertFalse(near_miss('PERIASAMY A/L THANGAPPAN', IC_NAME))
         # With a misread connector the reversal is not visible to the patronymic check, so the
         # rest must agree in printed order.
-        self.assertFalse(near_miss('KANDASAMY ALE MURUGAPPAN', IC_NAME))
-        self.assertFalse(near_miss('KANDASAMY ALE MURUGAPPAN', self.IC_NO_AL))
+        self.assertFalse(near_miss('PERIASAMY ALE THANGAPPAN', IC_NAME))
+        self.assertFalse(near_miss('PERIASAMY ALE THANGAPPAN', self.IC_NO_AL))
 
     # Review round 1, should-fix 4: a son's connector is never 'close' to a daughter's.
     def test_guard_a_l_against_a_p_is_never_close(self):
-        self.assertFalse(near_miss('KAVITHA A/L KANDASAMY', 'KAVITHA A/P KANDASAMY'))
-        self.assertFalse(near_miss('KAVITHA A/P KANDASAMY', 'KAVITHA A/L KANDASAMY'))
-        self.assertFalse(near_miss('KAVITHA A / L KANDASANI', 'KAVITHA A/P KANDASAMY'))
-        self.assertFalse(near_miss('KAVITHAA/L KANDASAMY', 'KAVITHA A/P KANDASAMY'))   # glued marker
+        self.assertFalse(near_miss('KAVITHA A/L PERIASAMY', 'KAVITHA A/P PERIASAMY'))
+        self.assertFalse(near_miss('KAVITHA A/P PERIASAMY', 'KAVITHA A/L PERIASAMY'))
+        self.assertFalse(near_miss('KAVITHA A / L PERIASANI', 'KAVITHA A/P PERIASAMY'))
+        self.assertFalse(near_miss('KAVITHAA/L PERIASAMY', 'KAVITHA A/P PERIASAMY'))   # glued marker
 
     def test_guard_s_o_against_d_o_is_never_close(self):
-        self.assertFalse(near_miss('KAVITHA S/O KANDASAMY', 'KAVITHA D/O KANDASAMY'))
-        self.assertFalse(near_miss('KAVITHA D/O KANDASAMY', 'KAVITHA S/O KANDASAMY'))
-        self.assertFalse(near_miss('KAVITHA S/O KANDASAMY', 'KAVITHA A/P KANDASAMY'))
+        self.assertFalse(near_miss('KAVITHA S/O PERIASAMY', 'KAVITHA D/O PERIASAMY'))
+        self.assertFalse(near_miss('KAVITHA D/O PERIASAMY', 'KAVITHA S/O PERIASAMY'))
+        self.assertFalse(near_miss('KAVITHA S/O PERIASAMY', 'KAVITHA A/P PERIASAMY'))
 
     def test_guard_bin_against_binti_is_never_close(self):
         self.assertFalse(near_miss('NURUL BIN OSMAN', 'NURUL BINTI OSMAN'))
         self.assertFalse(near_miss('NURUL BN OSMAN', 'NURUL BT OSMAN'))
 
     def test_guard_a_misread_a_l_against_a_printed_a_p(self):
-        self.assertFalse(near_miss('KAVITHA ALE KANDASAMY', 'KAVITHA A/P KANDASAMY'))
-        self.assertFalse(near_miss('KAVITHA A/P KANDASAMY', 'KAVITHA NL KANDASAMY'))
+        self.assertFalse(near_miss('KAVITHA ALE PERIASAMY', 'KAVITHA A/P PERIASAMY'))
+        self.assertFalse(near_miss('KAVITHA A/P PERIASAMY', 'KAVITHA NL PERIASAMY'))
 
     def test_same_sex_connectors_stay_close(self):
-        self.assertTrue(near_miss('MURUGAPPAN S/O KANDASANI', IC_NAME))
-        self.assertTrue(near_miss('MURUGAPPAN ALE KANDASANI', IC_NAME))
-        self.assertTrue(near_miss('KAVITHA D/O KANDASANI', 'KAVITHA A/P KANDASAMY'))
+        self.assertTrue(near_miss('THANGAPPAN S/O PERIASANI', IC_NAME))
+        self.assertTrue(near_miss('THANGAPPAN ALE PERIASANI', IC_NAME))
+        self.assertTrue(near_miss('KAVITHA D/O PERIASANI', 'KAVITHA A/P PERIASAMY'))
         self.assertTrue(near_miss('NURUL BTE OSMAN', 'NURUL BINTI OSMAN'))
 
     # Review round 2: the slash-less exact forms carry their sex before any misread logic.
@@ -164,7 +164,7 @@ class ConnectorDropTests(SimpleTestCase):
 
     @show_close_on
     def test_declaration_with_a_misread_connector_softens_and_a_typed_payslip_does_not(self):
-        read = 'MURUGAPPAN ALE KANDASANI'
+        read = 'THANGAPPAN ALE PERIASANI'
         self.assertEqual(soften(_doc(name=read), 'mismatch', read, self.IC_NO_AL), CLOSE)
         self.assertEqual(soften(_doc(seen='private', name=read), 'mismatch', read, self.IC_NO_AL), 'mismatch')
 
@@ -318,7 +318,7 @@ class StoredVerdictUnchangedTests(SimpleTestCase):
     'name_mismatch', exactly as a typed payslip does, so no consumer of the stored verdict can read it
     as clean (and the verdict cannot depend on the order of the read's steps)."""
 
-    NAMES = ['ANITHA A/P MURUGAPPAN', IC_NAME]          # the student, then a guardian
+    NAMES = ['ANITHA A/P THANGAPPAN', IC_NAME]          # the student, then a guardian
 
     def _verdict(self, name, doc_type='salary_slip'):
         from apps.scholarship.vision.judge import doc_student_verdict
@@ -326,7 +326,7 @@ class StoredVerdictUnchangedTests(SimpleTestCase):
 
     def test_a_near_miss_stores_name_mismatch(self):
         self.assertEqual(self._verdict(MISREAD_2), 'name_mismatch')
-        self.assertEqual(self._verdict('MURUGAPPAN ALE KANDASANI'), 'name_mismatch')
+        self.assertEqual(self._verdict('THANGAPPAN ALE PERIASANI'), 'name_mismatch')
 
     def test_the_judge_takes_no_doc_seen(self):
         import inspect
@@ -361,7 +361,7 @@ class StoredVerdictUnchangedTests(SimpleTestCase):
 
     def test_the_real_read_stores_name_mismatch_for_a_declaration_near_miss(self):
         for show_close in (False, True):
-            for name in (MISREAD_2, 'MURUGAPPAN ALE KANDASANI'):
+            for name in (MISREAD_2, 'THANGAPPAN ALE PERIASANI'):
                 stored = self._read_and_store(name, 'declaration', show_close)
                 self.assertEqual(stored['authenticity']['doc_seen'], 'declaration')
                 self.assertEqual(stored['student_verdict'], 'name_mismatch', (name, show_close))
@@ -745,10 +745,10 @@ class R3GluedConnectorTests(SimpleTestCase):
             self.assertFalse(near_miss(read, ic), (read, ic))
 
     def test_a_name_that_merely_ends_like_a_connector_still_works(self):
-        self.assertTrue(near_miss('GOPAL A/L KANDASANI', 'GOPAL A/L KANDASAMY'))
-        self.assertTrue(near_miss('NIRMALA A/P KANDASANI', 'NIRMALA A/P KANDASAMY'))
-        self.assertTrue(near_miss('DORAISAMY A/L KANDASANI', 'DORAISAMY A/L KANDASAMY'))
-        self.assertTrue(near_miss('ALAGAN A/L KANDASAMY', 'ALAGEN A/L KANDASAMY'))
+        self.assertTrue(near_miss('GOPAL A/L PERIASANI', 'GOPAL A/L PERIASAMY'))
+        self.assertTrue(near_miss('NIRMALA A/P PERIASANI', 'NIRMALA A/P PERIASAMY'))
+        self.assertTrue(near_miss('DORAISAMY A/L PERIASANI', 'DORAISAMY A/L PERIASAMY'))
+        self.assertTrue(near_miss('ALAGAN A/L PERIASAMY', 'ALAGEN A/L PERIASAMY'))
 
     def test_the_swallow_guard_itself(self):
         swallows = declaration_name._swallows_glued_connector
@@ -806,14 +806,14 @@ class R3OnlyMisreadConnectorsDropTests(SimpleTestCase):
 
     def test_the_misread_connectors_still_drop(self):
         for word in ('ALE', 'AIL', 'NL', 'ale'):
-            self.assertTrue(near_miss(f'MURUGAPPAN {word} KANDASANI', 'MURUGAPPAN KANDASAMY'), word)
-            self.assertTrue(near_miss(f'MURUGAPPAN {word} KANDASAMY', IC_NAME), word)
+            self.assertTrue(near_miss(f'THANGAPPAN {word} PERIASANI', 'THANGAPPAN PERIASAMY'), word)
+            self.assertTrue(near_miss(f'THANGAPPAN {word} PERIASAMY', IC_NAME), word)
         for word in ('AIP', 'NP'):
-            self.assertTrue(near_miss(f'KAVITHA {word} KANDASANI', 'KAVITHA A/P KANDASAMY'), word)
-            self.assertFalse(near_miss(f'KAVITHA {word} KANDASANI', 'KAVITHA A/L KANDASAMY'), word)
+            self.assertTrue(near_miss(f'KAVITHA {word} PERIASANI', 'KAVITHA A/P PERIASAMY'), word)
+            self.assertFalse(near_miss(f'KAVITHA {word} PERIASANI', 'KAVITHA A/L PERIASAMY'), word)
 
     def test_a_misread_against_its_own_side_connector_of_the_other_sex(self):
-        self.assertFalse(near_miss('KAVITHA A/P NL KANDASAMY', 'KAVITHA KANDASAMY'))
+        self.assertFalse(near_miss('KAVITHA A/P NL PERIASAMY', 'KAVITHA PERIASAMY'))
 
 
 class R4GluedMisreadConnectorTests(SimpleTestCase):
@@ -851,10 +851,10 @@ class R4GluedMisreadConnectorTests(SimpleTestCase):
 
     def test_genuine_misreads_are_still_close(self):
         self.assertTrue(near_miss('ABIGALE BINTI OSMAN', 'ABIGAIL BINTI OSMAN'))
-        self.assertTrue(near_miss('ALFONZO A/L KANDASAMY', 'ALFONSO A/L KANDASAMY'))
-        self.assertTrue(near_miss('RICARDA A/P KANDASAMY', 'RICARDO A/P KANDASAMY'))
+        self.assertTrue(near_miss('ALFONZO A/L PERIASAMY', 'ALFONSO A/L PERIASAMY'))
+        self.assertTrue(near_miss('RICARDA A/P PERIASAMY', 'RICARDO A/P PERIASAMY'))
         self.assertTrue(near_miss(MISREAD_2, IC_NAME))
-        self.assertTrue(near_miss('MURUGAPPAN NL KANDASAMY', IC_NAME))
+        self.assertTrue(near_miss('THANGAPPAN NL PERIASAMY', IC_NAME))
 
 
 class R4NotFoundIsKeptTests(SimpleTestCase):

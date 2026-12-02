@@ -52,14 +52,14 @@ TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 _IMAGE = b'\xff\xd8\xff\xe0 not a real jpeg, never decoded'
 
 # 177's shape: the signature (5 words) is exactly the card; the profile was edited to 3 of them.
-CARD = 'NIRMALA DEVI A/P GANESAN MOORTHY'
-SHORT_EDIT = 'NIRMALA DEVI GANESAN'
+CARD = 'KALPANA DEVI A/P VELAYAN KOOTHAN'
+SHORT_EDIT = 'KALPANA DEVI VELAYAN'
 NRIC = '080515-10-4426'
 OTHER_NRIC = '080515-10-4427'          # one digit off: maybe not her card
 
 # 559's shape: a 7-word name on two card lines; the layout read kept only the first 4 words.
-FULL7 = 'KAVINAYA SHREE A/P ODAYAPPAN SELLAIYAH PILLAI KUMARAVEL'
-FIRST4 = 'KAVINAYA SHREE A/P ODAYAPPAN'
+FULL7 = 'MEERA SHREE A/P SUBRAMANIAM MUTHAIYAH PILLAI SENTHURAN'
+FIRST4 = 'MEERA SHREE A/P SUBRAMANIAM'
 NRIC7 = '071203-08-5512'
 
 
@@ -165,11 +165,11 @@ class The177Shape(TestCase):
         self.assertEqual(identity.flags(cmp_), [])
 
     def test_the_signature_is_never_rewritten(self):
-        self.app.declaration_name = 'nirmala devi a/p ganesan moorthy'      # typed in lower case
+        self.app.declaration_name = 'kalpana devi a/p velayan koothan'      # typed in lower case
         self.app.save(update_fields=['declaration_name'])
         identity.align_name_to_ic(_ic(self.app))
         self.app.refresh_from_db()
-        self.assertEqual(self.app.declaration_name, 'nirmala devi a/p ganesan moorthy')
+        self.assertEqual(self.app.declaration_name, 'kalpana devi a/p velayan koothan')
         self.assertEqual(_name_of(self.profile), CARD)
 
     def test_the_old_name_is_kept_on_an_internal_activity_row(self):
@@ -234,7 +234,7 @@ class ThroughARealUpload(TestCase):
         name, and a mismatch does not lock; the promotion aligns the name to the signature (the
         card's exact words) and then takes the lock against the name it now holds."""
         from apps.scholarship.vision.names import name_match
-        misspelt = 'NIRMALAH DEVY A/P GANESEN MURTHY'
+        misspelt = 'KALPANAH DEVY A/P VELAYEN KUTHAN'
         self.assertEqual(name_match(CARD, misspelt), 'mismatch')      # the shape under test
         self.profile.name = misspelt
         self.profile.save(update_fields=['name'])
@@ -326,7 +326,7 @@ class WhenItAligns(TestCase):
     def test_the_profile_name_typed_in_another_case_is_already_the_cards(self):
         """Same words in the same order, only case and marker spacing apart: nothing to write (the stored
         name is tidied the same way). Same words in another order: see ``WhenItDoesNotAlign``."""
-        profile = _student('nirmala devi a / p ganesan moorthy', NRIC)
+        profile = _student('kalpana devi a / p velayan koothan', NRIC)
         app = make_application(student=profile)                           # nothing signed
         self.assertEqual(identity.align_name_to_ic(_ic(app)), identity.ALREADY)
         self.assertEqual(_name_of(profile), CARD)
@@ -380,14 +380,14 @@ class WhenItDoesNotAlign(TestCase):
         self._refused(_ic(self.app), identity.NO_NAME_MATCH)
 
     def test_the_same_words_in_another_order_are_not_the_typed_name(self):
-        """Second pass L2: the card's two name lines read swapped (MOORTHY first) are the same
+        """Second pass L2: the card's two name lines read swapped (KOOTHAN first) are the same
         words, but not in the order she typed or signed: no write."""
-        self._refused(_ic(self.app, name='MOORTHY NIRMALA DEVI A/P GANESAN'), identity.NO_NAME_MATCH)
-        profile = _student('GANESAN MOORTHY NIRMALA DEVI A/P', '080515-10-4400')
-        app = make_application(student=profile, declaration_name='GANESAN MOORTHY NIRMALA DEVI A/P')
+        self._refused(_ic(self.app, name='KOOTHAN KALPANA DEVI A/P VELAYAN'), identity.NO_NAME_MATCH)
+        profile = _student('VELAYAN KOOTHAN KALPANA DEVI A/P', '080515-10-4400')
+        app = make_application(student=profile, declaration_name='VELAYAN KOOTHAN KALPANA DEVI A/P')
         self.assertEqual(identity.align_name_to_ic(_ic(app, nric='080515-10-4400')),
                          identity.NO_NAME_MATCH)
-        self.assertEqual(_name_of(profile), 'GANESAN MOORTHY NIRMALA DEVI A/P')
+        self.assertEqual(_name_of(profile), 'VELAYAN KOOTHAN KALPANA DEVI A/P')
 
     def test_an_older_card_does_not_speak_for_her(self):
         old = _ic(self.app)
@@ -413,11 +413,11 @@ class WhenItDoesNotAlign(TestCase):
                 self.assertEqual(_name_of(profile), typed)
 
     def test_only_case_spaces_and_marker_spacing_are_tidied(self):
-        profile = _student('nirmala  devi a / p ganesan moorthy', '060707-07-7180')
+        profile = _student('kalpana  devi a / p velayan koothan', '060707-07-7180')
         app = make_application(student=profile)
-        profile.name = 'NIRMALA DEVI A/P GANESAN'                 # signed in full, edited short
+        profile.name = 'KALPANA DEVI A/P VELAYAN'                 # signed in full, edited short
         profile.save(update_fields=['name'])
-        app.declaration_name = 'nirmala  devi a / p ganesan moorthy'
+        app.declaration_name = 'kalpana  devi a / p velayan koothan'
         app.save(update_fields=['declaration_name'])
         doc = _ic(app, name=CARD, nric='060707-07-7180')
         self.assertEqual(identity.align_name_to_ic(doc), identity.ALIGNED)
@@ -622,7 +622,7 @@ class The559Shape(TestCase):
 
     def test_a_second_reading_that_is_not_her_name_is_not_taken(self):
         g = _read(self.doc, name=FIRST4, nric=NRIC7,
-                  second={'nric': NRIC7, 'name': 'KAVINAYA SHREE A/P ODAYAPPAN RAJAN', 'address': ''})
+                  second={'nric': NRIC7, 'name': 'MEERA SHREE A/P SUBRAMANIAM RAJAN', 'address': ''})
         g.assert_called_once()
         self.assertEqual(self.doc.vision_name, FIRST4)             # the deterministic read stands
 
@@ -749,23 +749,23 @@ class NameChangeAllowed(TestCase):
     def test_the_rule(self):
         allowed = identity.name_change_allowed
         self.assertTrue(allowed(self.profile, CARD))
-        self.assertTrue(allowed(self.profile, '  nirmala  devi a / p ganesan moorthy '))   # unchanged
+        self.assertTrue(allowed(self.profile, '  kalpana  devi a / p velayan koothan '))   # unchanged
         self.profile.name = SHORT_EDIT                       # locked on a short name: back to the card
-        self.assertTrue(allowed(self.profile, 'nirmala devi a / p ganesan moorthy'))      # the card, tidied
-        self.assertTrue(allowed(self.profile, 'NIRMALADEVI A/P GANESAN MOORTHY'))        # a word glued
-        self.assertTrue(allowed(self.profile, 'NIRMALA DEVI A/P GANE SAN MOORTHY'))      # a word split
-        self.assertFalse(allowed(self.profile, 'NIRMALA DEVI'))                          # partial
+        self.assertTrue(allowed(self.profile, 'kalpana devi a / p velayan koothan'))      # the card, tidied
+        self.assertTrue(allowed(self.profile, 'KALPANADEVI A/P VELAYAN KOOTHAN'))        # a word glued
+        self.assertTrue(allowed(self.profile, 'KALPANA DEVI A/P VELA YAN KOOTHAN'))      # a word split
+        self.assertFalse(allowed(self.profile, 'KALPANA DEVI'))                          # partial
         self.assertFalse(allowed(self.profile, 'SOMEONE ELSE ENTIRELY'))
         self.assertFalse(allowed(self.profile, ''))
 
     def test_name_match_tolerance_does_not_open_the_lock(self):
         """Review fix 5: 'match' forgives digits, reordering, punctuation and titles; the lock does not."""
-        profile = _student('SHARMILA RAJU', '060707-07-7190', nric_verified=True)
-        _ic(make_application(student=profile, declaration_name='SHARMILA A/P RAJU'),
-            name='SHARMILA A/P RAJU', nric='060707-07-7190')
-        self.assertTrue(identity.name_change_allowed(profile, 'SHARMILA A/P RAJU'))
-        for probe in ('SHARMILA 1204 RAJU', 'RAJU SHARMILA', 'RAJU A/P SHARMILA', 'SHARMILA A/P RAJU!!',
-                      'SHARMILA. A/P RAJU', 'DATUK DR SHARMILA A/P RAJU', 'PUAN SHARMILA A/P RAJU'):
+        profile = _student('ISHWARI RAJU', '060707-07-7190', nric_verified=True)
+        _ic(make_application(student=profile, declaration_name='ISHWARI A/P RAJU'),
+            name='ISHWARI A/P RAJU', nric='060707-07-7190')
+        self.assertTrue(identity.name_change_allowed(profile, 'ISHWARI A/P RAJU'))
+        for probe in ('ISHWARI 1204 RAJU', 'RAJU ISHWARI', 'RAJU A/P ISHWARI', 'ISHWARI A/P RAJU!!',
+                      'ISHWARI. A/P RAJU', 'DATUK DR ISHWARI A/P RAJU', 'PUAN ISHWARI A/P RAJU'):
             with self.subTest(probe=probe):
                 self.assertFalse(identity.name_change_allowed(profile, probe))
 
@@ -791,10 +791,10 @@ class NameChangeAllowed(TestCase):
         """Second pass L6: a newer household member's card is never her live card (``latest_live_ic``,
         as /profile's flags). A card an officer asked for IS hers: see
         ``ThroughARealUpload.test_a_card_an_officer_asked_for_is_her_card``."""
-        father = _ic(self.app, name='GANESAN A/L MOORTHY', nric='700101-10-5511', member='father')
+        father = _ic(self.app, name='VELAYAN A/L KOOTHAN', nric='700101-10-5511', member='father')
         self.assertEqual(identity.latest_live_ic(self.profile).pk, self.card.pk)
         self.assertLess(self.card.pk, father.pk)
-        self.assertFalse(identity.name_change_allowed(self.profile, 'GANESAN A/L MOORTHY'))
+        self.assertFalse(identity.name_change_allowed(self.profile, 'VELAYAN A/L KOOTHAN'))
         self.card.delete()
         self.assertIsNone(identity.latest_live_ic(self.profile))
 
@@ -805,7 +805,7 @@ class NameChangeAllowed(TestCase):
     def test_a_lock_with_no_card_holds_the_name_as_it_is(self):
         ApplicantDocument.objects.filter(application=self.app).delete()
         self.assertTrue(identity.name_change_allowed(self.profile, CARD))
-        self.assertFalse(identity.name_change_allowed(self.profile, 'MOORTHY NIRMALA DEVI A/P GANESAN'))
+        self.assertFalse(identity.name_change_allowed(self.profile, 'KOOTHAN KALPANA DEVI A/P VELAYAN'))
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -830,12 +830,12 @@ class TheProfilePut(TestCase):
     def test_the_cards_own_name_is_accepted(self):
         self.profile.name = SHORT_EDIT
         self.profile.save(update_fields=['name'])
-        r = self._put(name='nirmala devi a / p ganesan moorthy')
+        r = self._put(name='kalpana devi a / p velayan koothan')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(_name_of(self.profile), CARD)
 
     def test_a_reordered_name_is_refused(self):
-        self.assertEqual(self._put(name='MOORTHY NIRMALA DEVI A/P GANESAN').status_code, 403)
+        self.assertEqual(self._put(name='KOOTHAN KALPANA DEVI A/P VELAYAN').status_code, 403)
 
     def test_another_persons_card_does_not_open_the_lock(self):
         """Review fix 3: a genuine card with someone else's number, uploaded as the latest live IC,
@@ -881,7 +881,7 @@ class TheFormSyncAndThePromotion(TestCase):
     def test_the_apply_form_sync_takes_the_cards_own_name(self):
         self.profile.name = SHORT_EDIT
         self.profile.save(update_fields=['name'])
-        self.assertIn('name', sync_profile_fields(self.profile, {'name': 'Nirmala Devi A/P Ganesan Moorthy'}))
+        self.assertIn('name', sync_profile_fields(self.profile, {'name': 'Kalpana Devi A/P Velayan Koothan'}))
         self.assertEqual(_name_of(self.profile), CARD)
 
     def test_the_submit_promotion_keeps_a_locked_name_and_stores_the_signature_verbatim(self):
@@ -992,7 +992,7 @@ AT_SHAPES = (('LIM MEI LING @ AISYAH', 'LIM MEI LING @AISYAH'),       # 190
              ('LIM MEI LING @ AISYAH', 'LIM MEI LING@AISYAH'),        # 602
              ('NUR AINA@SOFEA BINTI HAMID', 'NUR AINA @SOFEA BINTI HAMID'))   # 306
 # A 177 shape whose card is ALSO glued: short profile, the signature correct, the card "…DEVIA/P …".
-GLUED_CARD = 'NIRMALA DEVIA/P GANESAN MOORTHY'
+GLUED_CARD = 'KALPANA DEVIA/P VELAYAN KOOTHAN'
 NRIC_B = '090909-09-0901'
 
 
@@ -1057,7 +1057,7 @@ class AnAlignedNameIsTheCardsWordsTidied(TestCase):
         self.app = make_application(student=self.profile, declaration_name=CARD)
 
     def test_the_177_shape_stores_the_tidy_card_and_leaves_the_signature(self):
-        doc = _ic(self.app, name='nirmala  devi a / p ganesan moorthy')
+        doc = _ic(self.app, name='kalpana  devi a / p velayan koothan')
         self.assertEqual(identity.align_name_to_ic(doc), identity.ALIGNED)
         self.assertEqual(_name_of(self.profile), CARD)
         self.app.refresh_from_db()
@@ -1086,7 +1086,7 @@ class AnAlignedNameIsTheCardsWordsTidied(TestCase):
         self.assertEqual(_name_of(self.profile), stored)
         from apps.courses.utils import tidy_parentage_marker
         for card in (GLUED_CARD, GLUED_AL, 'KAVINRAJ A/ L SELVADURAI', 'kavinraj a / l selvadurai',
-                     'NIRMALA DEVI A/PGANESAN', 'S/OKUMAR RAJ') + tuple(c for _, c in AT_SHAPES):
+                     'KALPANA DEVI A/PVELAYAN', 'S/OKUMAR RAJ') + tuple(c for _, c in AT_SHAPES):
             with self.subTest(card=card):
                 shown = identity.card_display_name(card)
                 self.assertEqual(tidy_parentage_marker(shown.upper()), shown)
@@ -1228,10 +1228,10 @@ class ALockedWriteOfTheCardsWordsIsStoredTidied(TestCase):
         """Review N3 (was "stored as sent" at E6): every accepted LOCKED write is tidied. A word
         glued by the student stays glued (it is her word), but the glued A/P is split off."""
         profile, _, client = self._locked(SHORT_EDIT, GLUED_CARD, NRIC)
-        glued_word = 'NIRMALADEVIA/P GANESAN MOORTHY'                # same letters, a word glued
+        glued_word = 'KALPANADEVIA/P VELAYAN KOOTHAN'                # same letters, a word glued
         self.assertTrue(identity.name_change_allowed(profile, glued_word))
         self.assertEqual(client.put('/api/v1/profile/', {'name': glued_word}, format='json').status_code, 200)
-        self.assertEqual(_name_of(profile), 'NIRMALADEVI A/P GANESAN MOORTHY')
+        self.assertEqual(_name_of(profile), 'KALPANADEVI A/P VELAYAN KOOTHAN')
 
     def test_an_unchanged_name_keeps_its_own_spacing(self):
         """E1 keeps a typed "X@Y" against a card read "X @Y"; re-saving it is not a change."""
@@ -1243,7 +1243,7 @@ class ALockedWriteOfTheCardsWordsIsStoredTidied(TestCase):
 
     def test_the_name_locked_refusals_are_unchanged(self):
         profile, _, client = self._locked(CARD, GLUED_CARD, NRIC)
-        for probe in (SHORT_EDIT, 'MOORTHY NIRMALA DEVI A/P GANESAN', 'SOMEONE ELSE ENTIRELY'):
+        for probe in (SHORT_EDIT, 'KOOTHAN KALPANA DEVI A/P VELAYAN', 'SOMEONE ELSE ENTIRELY'):
             with self.subTest(probe=probe):
                 r = client.put('/api/v1/profile/', {'name': probe, 'school': 'SMK BARU'}, format='json')
                 self.assertEqual(r.status_code, 403)
@@ -1307,16 +1307,16 @@ class TheReviewRound(TestCase):
     # S2
     def test_a_locked_re_save_with_a_run_of_spaces_keeps_the_stored_name(self):
         profile, _, _ = self._case(CARD, CARD, NRIC, locked=True)
-        doubled = 'NIRMALA  DEVI A/P  GANESAN MOORTHY'
+        doubled = 'KALPANA  DEVI A/P  VELAYAN KOOTHAN'
         r = self._client(profile).put('/api/v1/profile/', {'name': doubled}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(_name_of(profile), CARD)
         self.assertEqual(sync_profile_fields(profile, {'name': doubled}), [])
-        self.assertEqual(identity.student_name_to_store(profile, 'nirmala devi a/ p ganesan moorthy'), CARD)
+        self.assertEqual(identity.student_name_to_store(profile, 'kalpana devi a/ p velayan koothan'), CARD)
 
     # N1
     def test_a_glued_word_misread_is_not_takeable(self):
-        profile, _, _ = self._case(CARD, 'NIRMALADEVI A/P GANESAN MOORTHY', NRIC, locked=True)
+        profile, _, _ = self._case(CARD, 'KALPANADEVI A/P VELAYAN KOOTHAN', NRIC, locked=True)
         self.assertFalse(identity.name_card_takeable(profile))
         self.assertFalse(self._client(profile).get('/api/v1/profile/').json()['name_card_takeable'])
         other, _, _ = self._case(SHORT_EDIT, CARD, NRIC_B, locked=True)
