@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: TD-859 - the doc chip IC assert checks the real fake prefix (NOT YET RUN, 2026-12-02)
+
+- **Fix:** the last assert in `test_a_raise_in_the_chips_falls_back_and_logs_no_value` now checks the 030303-14 prefix that the test raises, so it can fail if the log ever carries the exception text. Logged in technical-debt.md as TD-859. Tests only.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
