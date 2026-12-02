@@ -28,6 +28,8 @@ halatuju_api/data/tvet/pages/
 # Document-recognition eval harness — real student documents, their cached Gemini reads,
 # and per-doc profile context are REAL PII → never commit. labels.json is PII-free + committed.
 halatuju_api/apps/scholarship/eval/fixtures/*
+# The invented fake test set (no student data) IS committed (TD-FAKE-SET).
+!halatuju_api/apps/scholarship/eval/fixtures/fake_set/
 halatuju_api/apps/scholarship/eval/counter_examples/*
 halatuju_api/apps/scholarship/eval/snapshots/*
 halatuju_api/apps/scholarship/eval/context.json

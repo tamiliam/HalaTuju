@@ -34,7 +34,7 @@ class _Base(TestCase):
         # Father route by default (father needs no relationship doc — keeps the ticket set tight).
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'irs-{self.id()}', name='ARJUN A/L MURUGAN',
-            nric='080115-05-0132', household_income=1800, household_size=4)
+            nric='030303-14-0270', household_income=1800, household_size=4)
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
             profile_completed_at=timezone.now(), income_route='str', income_earner='father')

@@ -67,7 +67,7 @@ class TestTheRequestReopens(TestCase):
 
     def _app(self, uid='u1'):
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name='HAVINESH A/L R KANNAN', nric='081211-07-0605',
+            supabase_user_id=uid, name='HAVINESH A/L R KANNAN', nric='030303-14-0273',
             preferred_state='Pulau Pinang', household_income=3900, household_size=5,
             receives_str=True, receives_jkm=False,
         )

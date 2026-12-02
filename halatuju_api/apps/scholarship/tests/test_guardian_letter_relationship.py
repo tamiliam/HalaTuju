@@ -26,7 +26,7 @@ class TestTheGuardianshipLetterIsRead(TestCase):
         self.app = make_application('submitted', cohort=self.cohort,
                                     student=make_student(name=WARD),
                                     income_route='str', income_earner='guardian')
-        self.ic = _doc(self.app, 'parent_ic', 'guardian', name=GUARDIAN, nric='700101-14-5555')
+        self.ic = _doc(self.app, 'parent_ic', 'guardian', name=GUARDIAN, nric='030303-14-0265')
 
     def _status(self):
         return student_income_ic_check(self.ic)['name_status']

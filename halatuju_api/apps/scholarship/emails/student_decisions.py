@@ -7,7 +7,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.core.mail import EmailMessage
 from .sending import _interview_unsub_headers
-from .shared import _DEFAULT_NAME, _P, _meter_email, logger
+from .shared import _DEFAULT_NAME, _P, _log_send_failure, _meter_email
 
 
 # ── Acknowledgement (on submit) ──────────────────────────────────────────
@@ -361,10 +361,8 @@ def _send(to_email, subjects, bodies, applicant_name, programme_name, lang, extr
             headers=_interview_unsub_headers(b),
         ).send()
         return True
-    except Exception:
-        logger.warning(
-            'Failed to send scholarship email to %s', to_email, exc_info=True
-        )
+    except Exception as exc:
+        _log_send_failure('scholarship email', exc)
         return False
 
 

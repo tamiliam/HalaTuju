@@ -31,7 +31,7 @@ class _QuestionCaseMixin:
         cls.cohort = ScholarshipCohort.objects.create(
             code='q-c', name='Q', year=2026, programme=cls.programme)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='q-user', nric='080404-14-8888')
+            supabase_user_id='q-user', nric='030303-14-0280')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted')
 

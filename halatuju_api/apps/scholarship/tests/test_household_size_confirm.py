@@ -23,7 +23,7 @@ class _Base(TestCase):
 
     def _app(self, *, size, siblings_school=2, uid=''):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'hsc-{self.id()}{uid}', name='X', nric='080101-05-1234',
+            supabase_user_id=f'hsc-{self.id()}{uid}', name='X', nric='030303-14-0266',
             household_income=2000, household_size=size, receives_str=False, receives_jkm=False,
         )
         # described = student(1) + father + mother (both in-household) + siblings_in_school

@@ -251,7 +251,7 @@ class ServedPayloadTests(TestCase):
                 documents_ser._CHIP_FALLBACK_LOGGED.clear()
 
                 def boom(*_a, **_k):
-                    raise ValueError('SECRET NAME 900101-01-1234')
+                    raise ValueError('SECRET NAME 030303-14-0232')
                 with self.subTest(serializer.__name__, target=target), mock.patch.object(module, target, boom), \
                         self.assertLogs('apps.scholarship.serializers.documents', 'ERROR') as logs:
                     data = serializer(d).data
