@@ -224,7 +224,7 @@ class TestVerdictMetricsEndpoint(TestCase):
             (_snapshot(identity='verified'), {'identity': 'fail', 'academic': '', 'income': '', 'pathway': ''}),
             (_snapshot(income='gap'), {'identity': '', 'academic': '', 'income': 'pass', 'pathway': ''}),
         ]):
-            p = StudentProfile.objects.create(supabase_user_id=f'm{i}', nric=f'03010{i}-14-1234', name=f'A{i}')
+            p = StudentProfile.objects.create(supabase_user_id=f'm{i}', nric=f'030303-14-123{i}', name=f'A{i}')
             ScholarshipApplication.objects.create(
                 cohort=cls.cohort, profile=p, status='interviewed', assigned_to=rev,   # LL1: a reviewer counts their own
                 ai_verdict_snapshot=snap, officer_verdict=ov, verdict_decided_at=timezone.now())
