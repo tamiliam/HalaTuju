@@ -18,7 +18,7 @@ class TestElectricitySignatures(SimpleTestCase):
 
     # ── genuine ──────────────────────────────────────────────────────────────────
     def test_full_tnb_bill_is_genuine(self):
-        text = ("TENAGA NASIONAL BERHAD\nBil Elektrik Anda\nNo. Akaun 210262399810\n"
+        text = ("TENAGA NASIONAL BERHAD\nBil Elektrik Anda\nNo. Akaun 999999999901\n"
                 "Tarikh Bil 18.03.2026\nTempoh Bil 17.02.2026 - 16.03.2026\n"
                 "Caj Semasa RM112.95\nBaki Terdahulu 0.00\nTarif Domestik Am\nKegunaan 250 kWj\n"
                 "Sila bayar sebelum 05.04.2026")
@@ -80,7 +80,7 @@ class TestElectricityChipSurface(TestCase):
 
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        profile = StudentProfile.objects.create(supabase_user_id='seb', nric='030101-14-1234', name='X')
+        profile = StudentProfile.objects.create(supabase_user_id='seb', nric='030303-14-0216', name='X')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=profile, status='profile_complete')
 

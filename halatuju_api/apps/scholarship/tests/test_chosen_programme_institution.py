@@ -61,7 +61,7 @@ class TestWrite:
     def test_submit_stores_it_on_the_application_and_the_snapshot_then_the_profile(self):
         cohort = ScholarshipCohort.objects.create(code='b40-inst', name='B40', year=2026,
                                                   is_active=True, is_open=True)
-        profile = StudentProfile.objects.create(supabase_user_id='inst-user', nric='050505-05-5055',
+        profile = StudentProfile.objects.create(supabase_user_id='inst-user', nric='030303-14-0225',
                                                 name='Pick Student')
         app = create_application(profile=profile, cohort=cohort, to_email='x@y.com', lang='en',
                                  validated_data={'consent_to_contact': True, 'pathway_certainty': 'sure',

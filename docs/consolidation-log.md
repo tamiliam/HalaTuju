@@ -7,6 +7,7 @@ Consolidation Review (see `Settings/_workflows/small-change-lane.md` Part B).
 
 _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries are clustered in that review, and line by line in git at the commit before it)_
 
+- 2026-12-02 TD-842 step 2: failed-send logs hold the mail kind, application id and exception class only, no address or traceback - api, emails/shared.py, sending.py, student_decisions.py, usage.py
 - 2026-11-28 aa079ffd0 fix: apply draft drops My Plans answered under other results (TD-785) - web, lib/applyDraft.ts
 - 2026-12-01 558bd1efb 915059483 fix: #807 a short SPM slip read for a tertiary holder shows the Subjects chip amber (TD-834) - api, doc_chips_academic.py, academic_engine.py
 - 2026-12-01 fb7e0943d test: the decisionMissing greyed-press test no longer flakes (TD-835) - web, view.decisionMissing.test.tsx
@@ -14,6 +15,8 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
 - 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
 - 2026-12-01 5d2e380ad 33321f38e cff938c9b fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (TD-838) - api, income_engine/studying.py, gaps.py, informal.py, epf_evidence.py
+- 2026-12-02 7d0169180 5f5c5bab8 0bf256095 c43e418aa fix: TD-842 step 1 - job logs hold ids, counts and exception class names only, no personal data - api, seven management commands (backfill_admin_seen, backfill_invitations, grandfather_sponsor_terms, import_vircle_csv, send_application_nudges, send_application_reminders, stuck_report)
+- 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
 
 
 ## Sprints since the last review

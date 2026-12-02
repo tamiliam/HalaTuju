@@ -39,7 +39,7 @@ class TestBillingUsageEndpoint(TestCase):
 
         cohort = ScholarshipCohort.objects.create(code='ca', name='A', year=2026,
                                                   owning_organisation=cls.a)
-        prof = StudentProfile.objects.create(supabase_user_id='stud-a', nric='010101-14-0001',
+        prof = StudentProfile.objects.create(supabase_user_id='stud-a', nric='030303-14-0001',
                                              name='Stud A')
         cls.app_a = ScholarshipApplication.objects.create(cohort=cohort, profile=prof,
                                                           status='submitted')
