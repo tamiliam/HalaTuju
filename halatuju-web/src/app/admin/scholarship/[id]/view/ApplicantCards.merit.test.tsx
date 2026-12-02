@@ -82,6 +82,7 @@ describe('the merit label is just "Merit score" and its bracket is a template, i
     expect(s.meritExam).toContain('{exam}') // "(SPM 2024)"
     expect(s.meritExam).toContain('{year}')
     expect(s.meritExamNoYear).toBeUndefined() // no year read -> no bracket at all
-    expect(s.merit).toContain('100')        // applicant list column + mobile card
+    expect(s.merit).toBe({ en: 'Merit', ms: 'Merit', ta: 'மெரிட்' }[_lang]) // applicant list column + mobile card
+    expect(s.merit).not.toContain('100')    // no "/100" any more (lead ruling A, 2026-12-02)
   })
 })
