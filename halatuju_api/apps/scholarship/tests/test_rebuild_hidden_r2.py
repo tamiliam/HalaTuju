@@ -151,3 +151,47 @@ class RulesLanePageTreeReadsTheCopyTests(SimpleTestCase):
         with mock.patch.object(pdf_rules_pages, '_tree_refusal', wraps=pdf_rules_pages._tree_refusal) as tree:
             self.assertIn('GENUINE', ''.join(pdf_rules_pages.pdf_rules_page_texts(pdf, 3)))
         self.assertEqual([c.args[0] for c in tree.call_args_list], [pdf])
+
+
+class TheCopyIsNeverMoreTrustedTests(SimpleTestCase):
+    """Review r3 M2: the upload's page 2 places text in render mode 3 (its own walk calls it HIDDEN); pdfium's copy
+    (here a clean 2-page stand-in) draws page 2 in full, so `_layer_read` takes the copy's read (its else branch).
+    Page 2 must stay HIDDEN with no text: the copy is never more trusted than the upload. Without the M2 line
+    (``flipped |= {... if v != DRAWN}``) the copy's DRAWN page 2 and its text 'COPY PAGE TWO' come through."""
+
+    def _upload(self, mode: bytes) -> bytes:
+        objs = _one_page(b'5 0 R')
+        objs[5] = gen_stream(b'BT /F1 12 Tf 20 150 Td (GENUINE LETTER TEXT HERE) Tj ET')
+        objs[2] = b'<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>'
+        objs[6] = _page(b'7 0 R')
+        objs[7] = gen_stream(b'BT ' + mode + b' Tr /F1 12 Tf 20 150 Td (UNSEEN PAGE WORDS) Tj ET')
+        return _build(objs, set())                         # TAIL: pdfium rebuilds it
+
+    def _original_seen(self, upload: bytes) -> tuple:
+        return pdf_pages._visibilities(pdf_pages._open_pdf(upload))
+
+    def test_a_page_the_upload_hides_stays_hidden_on_the_copy(self):
+        upload = self._upload(b'3')
+        self.assertEqual(self._original_seen(upload), (pdf_pages.DRAWN, pdf_pages.HIDDEN))
+        with mock.patch.object(pdf_rebuild_text, 'copy_of', lambda a: _clean(2)):
+            for per_page in (0, 2):
+                with self.subTest(per_page=per_page):
+                    _fresh()
+                    read = pdf_pages._layer_read(upload, per_page)
+                    self.assertEqual(read.seen, (pdf_pages.DRAWN, pdf_pages.HIDDEN))
+                    self.assertEqual(read.texts[1], '')
+                    self.assertIn('COPY PAGE ONE', read.texts[0])     # the copy's read was taken (the else branch)
+            _fresh()
+            text = pdf_pages.pdf_text_layer(upload)
+        self.assertIn('COPY PAGE ONE', text)
+        self.assertNotIn('COPY PAGE TWO', text)
+        self.assertNotIn('UNSEEN', text)
+
+    def test_the_control_a_drawn_page_two_reads_from_the_copy(self):
+        upload = self._upload(b'0')
+        self.assertEqual(self._original_seen(upload), (pdf_pages.DRAWN, pdf_pages.DRAWN))
+        with mock.patch.object(pdf_rebuild_text, 'copy_of', lambda a: _clean(2)):
+            _fresh()
+            read = pdf_pages._layer_read(upload)
+        self.assertEqual(read.seen, (pdf_pages.DRAWN, pdf_pages.DRAWN))
+        self.assertIn('COPY PAGE TWO', read.texts[1])

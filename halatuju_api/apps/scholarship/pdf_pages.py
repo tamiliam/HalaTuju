@@ -425,7 +425,8 @@ def _layer_read(data: bytes, per_page: int = 0, opened: Optional[list] = None, c
             flipped = set(pages)
         elif OVER_BUDGET in read.seen or read.texts is None or not (read.visible or per_page):
             return read
-        else:
+        else:                             # review r3 M2: a page the upload's own walk did not call drawn stays hidden
+            flipped |= {i for i, v in zip(pages, seen) if v != DRAWN}
             seen, texts, visible = read.seen, read.texts, read.visible
     if flipped:
         logger.warning('PDF text that pdfium does not paint: %d page(s)', len(flipped))

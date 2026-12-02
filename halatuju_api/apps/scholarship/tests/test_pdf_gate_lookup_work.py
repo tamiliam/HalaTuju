@@ -621,7 +621,7 @@ class GenuineShapesAreUnchanged(SimpleTestCase):
     def test_a_small_genuine_file_packed_in_object_streams_is_accepted_with_room(self):
         """Owner decision 23 Nov (cap 3x): 20 pages, ~1,100 objects packed 100 to a stream, used 87 % of the first
         cap. Under the 3x cap: 29 % (measured, the most any of its 4 readers used); pinned under 40 %.
-        offer_parse 2.9.3 (TD-REBUILD-HIDDEN): still 4 readers. Only a file pdfium REBUILDS opens more (pypdf on
+        offer_parse 2.10.1 (TD-REBUILD-HIDDEN): still 4 readers. Only a file pdfium REBUILDS opens more (pypdf on
         pdfium's saved copy, `pdf_rebuild_text`): the next test."""
         data = _packed_pdf(20)
         self.assertLess(len(data), 60_000)
@@ -631,7 +631,7 @@ class GenuineShapesAreUnchanged(SimpleTestCase):
         self.assertLess(share, 0.40)
 
     def test_the_same_file_rebuilt_reads_pdfiums_copy_with_room(self):
-        """offer_parse 2.9.3 (TD-REBUILD-HIDDEN): the same file with a 5,000-byte tail after %%EOF (pdfium rebuilds
+        """offer_parse 2.10.1 (TD-REBUILD-HIDDEN): the same file with a 5,000-byte tail after %%EOF (pdfium rebuilds
         it). Its visible text is read from pdfium's saved copy, so two more pypdf readers (6) open, on rebuilt files
         only: the S-visible read of the copy, and (review round 2, L-B) the rules lanes' page-tree check of the copy;
         the share is per reader and stays 30 % (measured before L-B); every page keeps its text, and the copy's page
