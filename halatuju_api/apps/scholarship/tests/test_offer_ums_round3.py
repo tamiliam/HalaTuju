@@ -69,7 +69,7 @@ class TestRawOrFolded(SimpleTestCase):
             self.assertEqual(later_pages_refusal([PAGE2 + 'No. KP : 000101-15-6789'], *LATER), 'second_offer')
 
     def test_folded_later_page_refuses(self):
-        page = PAGE2 + 'No KP ０２０３０４１５６７８９'
+        page = PAGE2 + 'No KP ０００１０１１５６７８９'
         self.assertEqual(later_pages_refusal([page], *LATER), 'second_offer')
 
 
