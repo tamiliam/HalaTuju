@@ -15,6 +15,7 @@ from apps.scholarship.emails import (
     reviewer_mail, shared, spend_alerts, staff_note_mail, student_notices, student_queries,
     withdrawal_mail)
 from apps.scholarship.services import decline
+from apps.scholarship.tests.factories import make_application
 
 NAME = 'ZZ Test Person'
 EMAIL = 'zz.person@example.test'
@@ -144,19 +145,23 @@ class OrgRequestLogTest(_Base, TestCase):
 
 class StudentMailLogTest(_Base, TestCase):
     def test_request_info_reads_the_usage_context(self):
-        with usage.usage_context(application_id=4242):
+        app_id = make_application().pk
+        with usage.usage_context(application_id=app_id):
             self._fails(lambda: student_queries.send_request_info_email(
-                EMAIL, NAME, 'B40', 'note'), expect='4242', kind='request-info email')
+                EMAIL, NAME, 'B40', 'note'), expect=str(app_id), kind='request-info email')
 
     def test_query_raised(self):
-        with usage.usage_context(application_id=4243):
+        app_id = make_application().pk
+        with usage.usage_context(application_id=app_id):
             self._fails(lambda: student_queries.send_query_raised_email(
-                EMAIL, NAME, 'B40', 1, titles=['one']), expect='4243', kind='query-raised email')
+                EMAIL, NAME, 'B40', 1, titles=['one']), expect=str(app_id),
+                kind='query-raised email')
 
     def test_query_reminder(self):
-        with usage.usage_context(application_id=4244):
+        app_id = make_application().pk
+        with usage.usage_context(application_id=app_id):
             self._fails(lambda: student_queries.send_query_reminder_email(
-                EMAIL, NAME, 'B40', 1, 3, titles=['one']), expect='4244',
+                EMAIL, NAME, 'B40', 1, 3, titles=['one']), expect=str(app_id),
                 kind='query-reminder email')
 
     def test_contact_submission(self):
@@ -189,7 +194,7 @@ class AlertAndMoneyLogTest(_Base, TestCase):
     def _invoice(self):
         inv = SimpleNamespace(
             pk=31, number='INV-X', issuer_snapshot={}, bill_to_snapshot={},
-            organisation=SimpleNamespace(name='ZZ Org'), period_month=date(2026, 7, 1),
+            organisation=SimpleNamespace(name='ZZ Org'), period_month='2026-07',
             total_myr=10, due_on=date(2026, 8, 1), balance=lambda: 0)
         return inv
 
@@ -227,7 +232,7 @@ class AlertAndMoneyLogTest(_Base, TestCase):
         self._fails(lambda: invoice_mail.send_payment_declared_email(decl), expect='invoice 31')
 
     def test_invoicing_alert(self):
-        report = {'month': date(2026, 7, 1), 'refused': [{'organisation': 'ZZ Org', 'problems': ['p']}]}
+        report = {'month': '2026-07', 'refused': [{'organisation': 'ZZ Org', 'problems': ['p']}]}
         self._fails(lambda: invoice_mail.send_invoicing_alert_email(report),
                     expect='invoicing alert')
 
