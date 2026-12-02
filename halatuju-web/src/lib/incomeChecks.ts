@@ -1,15 +1,8 @@
 /**
- * Chip Sprint 3 (owner 2026-11-28): the salary slip, EPF statement and support-document chips.
- *
- * These are the web FALLBACK for a payload with no served `chips` (an old cache, a server that has not
- * shipped). The rules are the server's (`doc_chips._income_proof` / `_support_doc` and
- * `doc_chips_student._income_proof_checklist`); the shared parity fixture keeps them in step. The
- * fallback is deleted with the others in Sprint 9. The student chips are in `incomeStudentChips.ts` and
- * the officer reason words in the drawer's `docChipRow.tsx`, so neither screen reaches the other's keys.
- *
- * Officer and student see Type, Name, IC No, then the slip's Date. The amount (slip) and contribution
- * (EPF) are plain values; the EPF statement date is a plain value too, because the engine never checks
- * it. A wrong type caps Name and IC No red and drops the values. The Date is never red.
+ * Income helpers: the slip Date rule, the served-point reader and the support-document chip. The officer
+ * income fact chips (`incomeFacts`) were deleted in chip Clean 2: the drawer and cards draw the chips the
+ * server sends, and no profile tick reads a salary slip or an EPF statement. The student chips are in
+ * `incomeStudentChips.ts` and the officer reason words in the drawer's `docChipRow.tsx`.
  */
 import type { DocChipData } from '@/lib/docChips'
 
@@ -81,37 +74,6 @@ export function incomePoint(c: IncomeCheck, ...keys: string[]): string {
     }
   }
   return ''
-}
-
-const INCOME_VALUE: Record<string, [string, string[]]> = {
-  salary_slip: ['amount', ['amount', 'gross_income', 'net_income']],
-  epf: ['contribution', ['avgContribution']],
-}
-
-/** The IC No chip's [status, reason], or null for no chip. */
-function incomeIcStatus(doc: IncomeDoc, c: IncomeCheck, cap: boolean, fs: FactStatusFn): [Status, string] | null {
-  const nr = c.display_nric_status ?? c.nric_status
-  if (typeof c.nric === 'string' && c.nric.trim()) return [fs(nr), String(nr ?? '')]
-  const verdict = doc.vision_fields?.student_verdict || ''
-  if (!cap && (verdict === 'unreadable' || verdict === 'wrong_doc')) return ['partial', verdict]
-  return null
-}
-
-/** The officer's income fact chips (Type, Name, IC No, the slip's Date, an amber refused figure). */
-export function incomeFacts(doc: IncomeDoc, gf: Fact | null, cap: boolean, fs: FactStatusFn): Fact[] {
-  const tf: Fact[] = gf ? [{ ...gf, key: 'type' }] : []
-  const c = doc.income_proof_check
-  if (!c) return tf
-  const capIt = (f: Fact): Fact => (cap ? { key: f.key, status: 'not' } : f)
-  const out: Fact[] = [...tf, capIt({ key: 'name', status: fs(c.display_name_status ?? c.name_status) })]
-  const ic = incomeIcStatus(doc, c, cap, fs)
-  if (ic) out.push(capIt({ key: 'ic_no', status: ic[0] }))
-  if (doc.doc_type === 'salary_slip') {
-    out.push({ key: 'date', status: slipDateStatus(incomePoint(c, 'period'), undefined, doc.uploaded_at)[0] })
-  }
-  // `figure_refused` is served on the officer payload only: the same key, amber.
-  if (!cap && doc.figure_refused && INCOME_VALUE[doc.doc_type]) out.push({ key: INCOME_VALUE[doc.doc_type][0], status: 'partial' })
-  return out
 }
 
 /** The support document's fact chip: Evidence green when read, amber when not. */

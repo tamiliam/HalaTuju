@@ -9,7 +9,7 @@
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
 import { offerFacts } from '@/lib/offerFacts'
 import { relationshipChips } from '@/lib/relationshipChips'
-import { incomeFacts, supportFacts } from '@/lib/incomeChecks'
+import { supportFacts } from '@/lib/incomeChecks'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
 // ── Per-document verification facts (Sprint 2 redesign) ──────────────────────
@@ -223,14 +223,6 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       { key: 'status', status: cap ? 'not' : strFact('status', c.current_status) },
       { key: 'current', status: strFact('year', c.current_status) },
     ]
-  }
-  if (dt === 'salary_slip' || dt === 'epf') {
-    // Chip Sprint 3 (owner 2026-11-28): Type (the genuineness chip) · Name · IC No · the slip's Date.
-    // The amount / contribution and the EPF statement date are plain values (the server serves them,
-    // the drawer draws them). Period, balance and months averaged are not drawn in the drawer; they will show in the
-    // opened-document Checks panel (Phase B). A wrong type caps
-    // Name and IC No red. The rules live in `@/lib/incomeChecks`.
-    return incomeFacts(doc, gf, cap, factStatus)
   }
   if (dt === 'birth_certificate' || dt === 'guardianship_letter') {
     // Chip S6 (rules: `@/lib/relationshipChips`, twin of `doc_chips_relationship.py`): Type first (birth

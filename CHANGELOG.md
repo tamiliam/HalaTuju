@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### refactor: chip Clean 2 - delete the dead web income chip rule (web only, branch chip-clean2, not pushed)
+- The web no longer works out chips for salary slips and EPF statements. Nothing used them: the drawer and the student cards draw the chips the server sends.
+- No profile tick reads these two document types, so no tick changes. No screen changes.
+- Tests that only pinned the old rule were removed. One new test pins that these types now return no income chips.
+
 
 ### fix: TD-858 wrong-type higher-results page / school-leaving certificate no longer ticks (web only, branch chip-td858, not pushed)
 - **On screen:** on the officer profile, the CGPA tick (higher results) and the School tick (school-leaving certificate) no longer show green when the server calls the uploaded page the wrong type. A genuine page still ticks. Nothing else changes: only the ticks read these facts.
