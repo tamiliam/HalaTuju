@@ -48,6 +48,7 @@ from apps.scholarship.tests.factories import (
 from apps.scholarship.tests.source_walk import read_source
 from apps.scholarship.tests.team_matrix_s1 import s1_moved_cells, s1_web_shown   # sprint S1 (SHAPES: post-0095)
 from apps.scholarship.tests.team_matrix_thanks import THANKS_OLD_POST, thanks_cells   # THANKS(-SCHOLARS)
+from apps.scholarship.tests.team_matrix_td851 import TD851_SHUT, td851_moved_cells, td851_shut   # TD-851
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_before.json'
 MIXED_FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_mixed_before.json'
@@ -460,6 +461,8 @@ class AccessMatrix(TestCase):
                  if person.is_active and before[shape][next(iter(M4B_READS))] == 403
                  and st.opens_door(person, 'sponsor_emails_read') and st.opens_door(person, 'sponsor_terms_read')}
         self.assertEqual(reads, set(M4B_NOW_READ))
+        # TD-851: the plain assignable-admins list shut to every shape that read it without the assign key.
+        self.assertEqual(td851_shut(self.people, before), set(TD851_SHUT))
         # …and the mixed shapes sit where the derivation says.
         self.assertEqual(st.tables(self.people['qc_spending']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['reviewer_payments_check']), ('admins', 'reviewers'))
@@ -533,7 +536,8 @@ def _expected_row(shape):
            **t5c_p5_added_cells(shape, before), **t5c_p5b_added_cells(shape, before),
            **a110a_moved_cells(shape, before), **m4b_moved_cells(shape), **r55_added_cells(shape, before),
            **a113b_added_cells(shape), **i4_added_cells(shape), **s1_moved_cells(shape, before), **thanks_cells(shape, before),
-           **r75_added_cells(shape), **r73_added_cells(shape), **f4_moved_cells(shape, before)}
+           **r75_added_cells(shape), **r73_added_cells(shape), **f4_moved_cells(shape, before),
+           **td851_moved_cells(shape, before)}
     for probe, (_was, now) in EXPECTED_CHANGES.get(shape, {}).items():
         row[probe] = now
     row.update(nudges_added_cells(row))

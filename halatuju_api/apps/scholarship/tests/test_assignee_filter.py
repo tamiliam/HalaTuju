@@ -2,8 +2,8 @@
 
 `assignable-admins/?for=filter[&programme=<gift code>]` serves two groups: the CURRENT reviewers who
 may work the gift (membership, then gift, then role, active, signed in) and the PAST holders of its
-cases (labelled when never signed in). The plain reply — the per-case assign picker and the QC pickers
-— is pinned field for field and must not move. Synthetic "ZZ" names and example.test only.
+cases (labelled when never signed in). The plain reply — the per-case assign picker (no QC picker reads
+it) — is pinned field for field and must not move. Synthetic "ZZ" names and example.test only.
 """
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -198,7 +198,7 @@ class AssigneeFilterTest(TestCase):
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class ThePickersAreUnchangedTest(TestCase):
-    """The plain reply (the per-case assign picker and the QC pickers) PINNED field for field. This
+    """The plain reply (the per-case assign picker; no QC picker reads it) PINNED field for field. This
     class passes unchanged on the commit before Fix B (b8dc94cf4) and after it."""
 
     @classmethod

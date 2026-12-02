@@ -1,7 +1,7 @@
 """The Applications list's "Assigned to" FILTER: who it names (Reviewer Fix B, 2026-12-02).
 
 Served by `assignable-admins/?for=filter[&programme=<gift code>]`, SEPARATE from the per-case assign
-picker and the QC pickers (the plain `assignable-admins/` reply), which stay exactly as they were.
+picker (the plain `assignable-admins/` reply; no QC picker reads it), whose body stays exactly as it was.
 
 Two groups, nobody else:
 

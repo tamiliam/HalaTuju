@@ -1745,20 +1745,12 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "qc_a",
-    "reviewer_a",
-    "reviewer_a2",
-    "finance_a",
-    "partner_a",
     "org_admin_b"
    ],
    "hide": [],
    "object": null,
-   "flags": [
-    "INTENT-UNCLEAR: every active staff login (partner and finance included) reads its own organisation assignment list with the internal per-reviewer corrections tally, which the code says is for whoever assigns reviewers."
-   ],
-   "note": ""
+   "flags": [],
+   "note": "TD-851 (2026-12-02, ruled): the plain reply is the assign picker's list, behind the assign key (students.edit, surface_gates.may_assign); the admin preset, qc, reviewers, finance and partner are refused."
   },
   {
    "route": "api/v1/admin/scholarship/billing/bill-to/",

@@ -341,10 +341,13 @@ class AdminAssignableAdminsView(_AdminBase):
     not listed at all (`staff_permissions.signed_in`); a case they hold is named from `assigned_to_name`.
 
     Reviewer Fix B (2026-12-02): `?for=filter[&programme=<gift code>]` serves the Applications list's
-    "Assigned to" FILTER instead — its own two groups (`assignee_filter`). Same door; the plain reply
-    (the assign and QC pickers) is untouched. It sits behind the Applications list's fence
-    (`_case_list_fence`): partner and finance 403, as the list. An unknown `for` is 400; an unknown or
-    other-tenant gift 404."""
+    "Assigned to" FILTER instead — its own two groups (`assignee_filter`). Same door. It sits behind
+    the Applications list's fence (`_case_list_fence`): partner and finance 403, as the list. An unknown
+    `for` is 400; an unknown or other-tenant gift 404.
+
+    TD-851 (2026-12-02): the plain reply (no `for`, or an empty one) is the assign picker's list and
+    sits behind the assign door (`surface_gates.may_assign`, `students.edit`), checked AFTER the `for`
+    dispatch: without the key it is 403, as `AdminAssignReviewerView`."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
@@ -355,6 +358,8 @@ class AdminAssignableAdminsView(_AdminBase):
         purpose = None if purposes in ([], ['']) else (purposes[0] if len(purposes) == 1 else 'several')
         if purpose is not None:
             return self._filter_reply(request, admin, purpose)
+        if not surface_gates.may_assign(admin):   # TD-851: the plain reply is the assign picker's list
+            return self._deny_role()
         from django.db.models import Q
         from apps.courses import public as courses_public, staff_permissions
         from ..services import may_assign_to
@@ -448,8 +453,7 @@ class AdminAssignableAdminsView(_AdminBase):
         (`_gift_narrowing`: unknown or another tenant's code = 404). "Past reviewers" holds only the
         holders of cases that caller's list holds — a reviewer with the 'assigned' scope gets at most
         themselves. "Reviewers" (the caller's organisation's current reviewers, every organisation's
-        for a super) is a staff list, not case data: the 'assigned' reviewer gets it unchanged — the
-        plain reply already names the same colleagues to them."""
+        for a super) is a staff list, not case data: the 'assigned' reviewer gets it unchanged."""
         from .. import assignee_filter
         if purpose != 'filter':
             return Response({'error': 'unknown_purpose', 'code': 'unknown_purpose'},
