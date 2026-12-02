@@ -203,12 +203,12 @@ NO 12 JALAN MAHKOTA
         self.assertEqual(_extract_name(ocr, '000101-10-5555'), 'TAN AH KAU')
 
     def test_name_truncated_marker_appends_next_line(self):
-        # The Theresa case: OCR line-breaks the surname AFTER the A/P marker, so the
+        # The Melinda case: OCR line-breaks the surname AFTER the A/P marker, so the
         # name line ENDS with the marker and the surname is on the next line → append it.
-        ocr = ("MYKAD\nMALAYSIA\n030303-05-0132\nTHERESA ARUL MARY A/P\nA.PHILIPS\n"
-               "TB 456 JALAN KEJORA 4\n76460 MELAKA\nMELAKA")
+        ocr = ("MYKAD\nMALAYSIA\n030303-05-0132\nMELINDA JOTI ROSE A/P\nS.MICHAEL\n"
+               "TB 456 JALAN CONTOH 4\n76460 MELAKA\nMELAKA")
         self.assertEqual(_extract_name(ocr, '030303-05-0132'),
-                         'THERESA ARUL MARY A/P A.PHILIPS')
+                         'MELINDA JOTI ROSE A/P S.MICHAEL')
 
     def test_name_marker_midline_does_not_append(self):
         # A marker MID-line (full name on one line) must NOT pull in the next line.
@@ -239,8 +239,8 @@ NO 12 JALAN MAHKOTA
     def test_trailing_marker_canonical_is_token_safe(self):
         # The marker detector: real + spaced + mangled forms → canonical; glued → ''.
         from apps.scholarship.vision import _trailing_marker_canonical as m
-        self.assertEqual(m('THERESA A/P'), 'A/P')
-        self.assertEqual(m('THERESA A / P'), 'A/P')
+        self.assertEqual(m('MELINDA A/P'), 'A/P')
+        self.assertEqual(m('MELINDA A / P'), 'A/P')
         self.assertEqual(m('THEEPICAA AP'), 'A/P')
         self.assertEqual(m('HARISH AL'), 'A/L')
         self.assertEqual(m('AHMAD BIN'), 'BIN')
@@ -255,7 +255,7 @@ NO 12 JALAN MAHKOTA
     def test_leading_break_prepends_given_name(self):
         # The #61 case (father IC): OCR line-breaks the GIVEN name BEFORE the A/L marker, so
         # the name line STARTS with the marker and the given name is on the line above →
-        # prepend it (mirror of the Theresa trailing case).
+        # prepend it (mirror of the Melinda trailing case).
         ocr = ("MYKAD\nMALAYSIA\n030303-04-5275\nSARAWANAN\nA/L SUPRAMANIAM\n"
                "NO 974 JLN BSS 2/5D\n71450 SEREMBAN\nNEGERI SEMBILAN")
         self.assertEqual(_extract_name(ocr, '030303-04-5275'), 'SARAWANAN A/L SUPRAMANIAM')
@@ -332,9 +332,9 @@ class TestAddressMatch(TestCase):
     def test_no_postcode_on_bill_but_city_and_street_match_is_found(self):
         # #37: bill omits the postcode; exact city + house+street carry it.
         self.assertEqual(address_match(
-            'NO. 260 JALAN BPJ 3A/3A SEKSYEN 3A, BANDAR PUTERI JAYA SUNGAI PETANI, KEDAH',
+            'NO. 48 JALAN BCJ 4B/4B SEKSYEN 4B, BANDAR CONTOH JAYA SUNGAI PETANI, KEDAH',
             postcode='08000', city='Sungai Petani',
-            street='No 260, Jalan BPJ 3A/3A, Bandar Puteri Jaya'), 'found')
+            street='No 48, Jalan BCJ 4B/4B, Bandar Contoh Jaya'), 'found')
 
     def test_abbreviated_city_still_found_on_house_and_street(self):
         # #11: city OCR'd as 'SG PETANI', no postcode — house 228 + street carry it.
@@ -382,11 +382,11 @@ SELANGOR"""
         captured even though it's all-caps with no digits (same shape as a name)."""
         text = """000101-02-5709
 KAVINDRAN A/L SELVAPATHI
-C65B JALAN SEJATI
+C12A JALAN CONTOH 3
 08000 SUNGAI PETANI
 KEDAH"""
         result = _extract_address(text)
-        self.assertIn('C65B JALAN SEJATI', result)
+        self.assertIn('C12A JALAN CONTOH 3', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
         self.assertNotIn('KAVINDRAN', result)
@@ -394,18 +394,18 @@ KEDAH"""
     def test_picks_up_taman_line_above_postcode(self):
         """The taman/kampung line is all-caps with no digits (same shape as a
         Malaysian name) but must NOT be filtered out — it's part of the address.
-        Regression for the 'TAMAN SEMANGAT was dropped' field-report from
+        Regression for the 'TAMAN CONTOH was dropped' field-report from
         a real MyKad. The name is identified by parentage markers
         (A/L, A/P, BIN, BINTI, S/O, D/O, @) — addresses never have those."""
         text = """000101-02-5709
 KAVINDRAN A/L SELVAPATHI
-C65B JALAN SEJATI
-TAMAN SEMANGAT
+C12A JALAN CONTOH 3
+TAMAN CONTOH
 08000 SUNGAI PETANI
 KEDAH"""
         result = _extract_address(text)
-        self.assertIn('C65B JALAN SEJATI', result)
-        self.assertIn('TAMAN SEMANGAT', result)
+        self.assertIn('C12A JALAN CONTOH 3', result)
+        self.assertIn('TAMAN CONTOH', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
         self.assertNotIn('KAVINDRAN', result)
@@ -476,14 +476,14 @@ NO 12 JALAN ABC
 
 class TestAddressCardLabelStrip(TestCase):
     """#2 — card-chrome labels ("MyKad", "WARGANEGARA", "ISLAM"…) must never leak into
-    the surfaced home address. Field report: 'Address: MyKad, C65B JALAN SEJATI…'."""
+    the surfaced home address. Field report: 'Address: MyKad, C12A JALAN CONTOH 3…'."""
 
     def test_is_card_label_line(self):
         self.assertTrue(_is_card_label_line('MyKad'))
         self.assertTrue(_is_card_label_line('WARGANEGARA MALAYSIA'))
         self.assertTrue(_is_card_label_line('ISLAM'))
-        self.assertFalse(_is_card_label_line('C65B JALAN SEJATI'))
-        self.assertFalse(_is_card_label_line('TAMAN SEMANGAT'))
+        self.assertFalse(_is_card_label_line('C12A JALAN CONTOH 3'))
+        self.assertFalse(_is_card_label_line('TAMAN CONTOH'))
         self.assertFalse(_is_card_label_line(''))
 
     def test_drops_mykad_label_from_address(self):
@@ -491,13 +491,13 @@ class TestAddressCardLabelStrip(TestCase):
         text = """000101-02-5709
 KAVINDRAN A/L SELVAPATHI
 MyKad
-C65B JALAN SEJATI
+C12A JALAN CONTOH 3
 08000 SUNGAI PETANI
 KEDAH"""
         result = _extract_address(text)
         self.assertNotIn('MyKad', result)
         self.assertNotIn('MYKAD', result.upper())
-        self.assertIn('C65B JALAN SEJATI', result)
+        self.assertIn('C12A JALAN CONTOH 3', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
 

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-884 - more test names and addresses that may be real are replaced by invented ones (tests only, NOT YET RUN, 2026-12-02)
+
+- **What:** more person names and street addresses that may belong to real people (live-case mothers, a live-case student, a family from cases #45 and #63, a name on a slip, and two street addresses) sat in two test files. Each is now an invented name or address, one new name per old name across both files.
+- **Where:** `halatuju_api/apps/scholarship/tests/test_verdict_engine.py` lines 6, 34, 91, 137, 642, 882, 948, 950, 953, 954, 957, 1129, 1365-1451, 1836-1918 and 2081, 2127, 2142; `test_vision.py` lines 206-211, 242, 243, 258, 335-337, 385-409, 479, 485, 486, 494-501.
+- **Kept:** no IC number, verdict, money value, date or assert changed. Spelling-closeness pairs on the birth-certificate mother row keep the same kind and size of difference, so each row lands in the same band; addresses keep their postcode, town and state; the father's first name still equals the student's patronymic.
+- **Left open:** other live-case names and addresses in `test_vision.py` (lines 80-355) and the same old names in other tracked files; see TD-884 in docs/technical-debt.md.
+- **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
+
 ### fix: TD-883 - test names that may be real are replaced by invented names (tests only, NOT YET RUN, 2026-12-02)
 
 - **What:** three person names (a student, a mother and a father) that may belong to real people sat beside IC-shaped numbers in two test files. Each is now an invented name, one new name per old name across both files.
