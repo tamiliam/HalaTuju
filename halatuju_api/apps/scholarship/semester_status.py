@@ -19,8 +19,8 @@ A new read gets, beside the engine's own words:
 - ``cgpa_status``: 'read', 'not_legible' or 'not_printed' (the reader's state); '' when none was given.
   'check_latest' (amber, officer only) when the CGPA may not be the latest semester's
   (``semester_read.cgpa_may_not_be_latest``): read off page 1 of a file of more than one page, for every
-  right kind (review r4 Finding 1, r5 Finding 1), or off pages 2 to 4 of a file longer than four pages
-  (r5 Finding 2). The officer checks the latest one. The student door serves it as 'read'.
+  right kind (review r4 Finding 1, r5 Finding 1), or off the later pages of a file of more pages than the
+  reader was shown (r5 Finding 2, r6). The officer checks the latest one. The student door serves it as 'read'.
 - ``cgpa_term`` (officer only): the term the CGPA was printed for (``semester_cgpa_term``), '' when none.
 - ``cgpa``: a CGPA as ``semester_read.cgpa_text`` gives it (a 1.0.0 read's "3,45" is served "3.45"); a stored
   value that is no CGPA is served as stored (review r5, Finding 3).

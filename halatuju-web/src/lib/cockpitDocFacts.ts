@@ -248,9 +248,9 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
   if (dt === 'semester_result') {
     // Owner 2026-07-05: read a semester slip for exactly three things — Name + IC No (matched
     // against the student: green on a match, red otherwise incl. not-found) and CGPA (never red). A read
-    // that carries `cgpa_status` (semester method): green 'read', amber 'check_latest' (a file of more
-    // than one page: check the latest semester), grey otherwise. An older read without it: green when a
-    // cumulative figure is read, grey when it's a semester-only slip. The rule is `semesterCgpaFact`.
+    // that carries `cgpa_status` (semester method): green 'read', amber 'check_latest' (it may not be the latest
+    // semester's: off page 1 of a 2+ page file, or off the later pages of a file not shown in full), grey otherwise.
+    // An older read without it: green on a cumulative figure, grey on a semester-only slip. Rule: `semesterCgpaFact`.
     const c = doc.semester_check
     if (!c) return []   // not read yet → the row shows "Unread"
     // Semester method (study 3.3 / 3.4): a semester-reader read says WHY a name / IC is blank. Not legible and
