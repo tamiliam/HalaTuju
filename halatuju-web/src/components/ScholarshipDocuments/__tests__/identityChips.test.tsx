@@ -103,7 +103,7 @@ describe('student IC checklists draw the served chips', () => {
   })
 
   test('every IC action line and label is in en, ms and ta', () => {
-    const keys = ['type', 'icNo', 'name', 'address', 'notGenuine', ...['reupload', 'reuploadTheirs', 'fixName', 'fixIc',
+    const keys = ['type', 'icNo', 'name', 'address', ...['reupload', 'reuploadTheirs', 'fixName', 'fixIc',
       'fixProof', 'weCheck'].map((a) => 'action.' + a)].map((k) => L + k)
     for (const k of [...keys, 'scholarship.docs.assist.incomplete', 'scholarship.docs.assist.read']) {
       for (const m of [en, ms, ta]) expect([k, typeof words(m, k)]).toEqual([k, 'string'])

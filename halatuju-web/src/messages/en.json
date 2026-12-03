@@ -1685,7 +1685,6 @@
         "icNo": "IC No",
         "name": "Name",
         "address": "Address",
-        "notGenuine": "This doesn't look like a photo of a real MyKad. Please re-upload a clear photo of your actual MyKad. Nothing is blocked.",
         "action": {
           "reupload": "Upload a clear photo of your IC",
           "reuploadTheirs": "Upload a clear photo of their IC",

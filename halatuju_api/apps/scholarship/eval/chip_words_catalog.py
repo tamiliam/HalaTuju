@@ -100,11 +100,11 @@ def _families():
                              _D + 'genuineness.offerSuspect', _D + 'genuineness.askFinal',
                              _D + 'genuineness.notResults', _D + 'genuineness.note')),
         # chip Doc 7 (doc_chips_identity): Type, Name, IC No (the field names only), the address read as a
-        # plain value; the own IC keeps its sample / not-genuine note where no Type chip says it
+        # plain value; the own IC keeps its sample-copy note where no Type chip says it
         'identity_card': _fam(
             ('name', 'ic_no') + _GEN_KEYS, ('type', 'icNo', 'name', 'address', 'genuineness'),
             _s(_ENGINE, gen),
-            [_D + 'icCheck.' + k for k in ('type', 'icNo', 'name', 'address', 'notGenuine')]
+            [_D + 'icCheck.' + k for k in ('type', 'icNo', 'name', 'address')]
             + [_D + 'genuineness.sampleDoc']),
         'parent_ic': _fam(
             ('name', 'ic_no', 'relationship') + _GEN_KEYS, ('type', 'icNo', 'name', 'address'),

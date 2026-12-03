@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: document chip standard - arc close (4 Dec 2026, branch chip-arcclose, not pushed)
+Display only. Migration: none. Services: halatuju-web. Phone check: none (docs + one retired word).
+- **Where the arc stands:** both screens draw only the chips and the pill the server sends (Base 1, Base 2, Finish 1-5). Every document family is on the standard: bills (Doc 1), income proofs (Doc 2), STR (Doc 3), school results (Doc 4), family papers (Doc 5), offer letter (Doc 6), IC and parent IC (Doc 7).
+- **Repairs in the arc:** Fix 1 repair pack, Fix 2 result type, Fix 3 bill month ranges (TD-807), Fix 4 v2 (read values on an offer mismatch). **Clean-up:** Clean 1 fake IC numbers in tests (TD-843), Clean 2 dead income facts, TD-858, TD-859, TD-861. F2 Guide and FAQ round 4.
+- **Profile ticks:** they read the served officer chips (switch a). The `parentName` tick keeps the old rule; the offer ticks are unchanged. Live read-only count on 3 Dec: 1241 applications, 0 ticks change.
+- **Retired:** the word `scholarship.docs.icCheck.notGenuine` (Doc 7 replaced it; nothing served it). Removed from en, ms and ta, from the chip-words catalog generator and its fixture, and from two tests. Sol: drop it in ms and ta if Sol's copy still has it.
+- **No verdict, ladder, band, award or `verdict_engine` change in the arc** (the one digest change, `2d0ade79`, is Fix 3).
+- **Docs:** `document-chip-standard.md` marks every family done; retrospective `docs/retrospectives/retrospective-2026-12-04-chip-standard.md` (owed phone checks and the one list of words for Sol are there); six leftovers logged as TD-NEW-1 to TD-NEW-6 in the debt register.
+
 ### feat: profile ticks read the served chips (switch a, web only, branch chip-tickswitch, not pushed)
 - The officer cockpit's profile ticks (name, NRIC, school, grades, CGPA, address, STR) now read the chips the server sends on each document, the same chips the drawer draws, instead of the web's own copy of the rule.
 - The parent name tick and the four offer ticks are unchanged. A document the server sent with no chips gives no tick (accepted risk, pinned by tests).
