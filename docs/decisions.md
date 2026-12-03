@@ -5797,7 +5797,7 @@ Only a super or the organisation admin, through the same `_staff_target_manageab
    re-invite's reset writes no row (it lives in `courses`; the cross-app ratchet), only S1's behaviour.
 5. **Consequences are computed against signed-in holders** (`first_seen_at`), the payment chain's own
    eligibility (S2 review fix 4): a person who has never signed in gets `not_signed_in` instead of
-   "The org admin stops approving". Codes: `check_on/off`, `approver_fallback_on/off`, `not_signed_in`,
+   "the org admin stops approving". Codes: `check_on/off`, `approver_fallback_on/off`, `not_signed_in`,
    `files_widened` (Finance given `review` / `see_all`), `prepare_and_approve`.
    **Review fix 2 (2026-10-21): the creator bar uses `created_by` only.** Somebody who EDITS a
    colleague's run without creating or signing it can still approve it — accepted, because the maker's
@@ -14281,7 +14281,7 @@ single-inbox.
 ## One active privileged scope per Google identity, super-exempt — Sprint 2026-06-26
 **Decision:** A single Google identity may hold only ONE of {partner console, sponsor portal} at a time; signing into one ends the other scope's local session. **Super admins are exempt.** Implemented in `lib/sessionPolicy.ts`, super check via `/admin/role/`.
 **Alternatives considered:** (a) leave the prior emergent Supabase same-identity kick as-is; (b) allow both scopes concurrently for everyone.
-**Rationale:** the prior kick was an accident of shared-identity session handling with no carve-out, so a partner-admin-who-is-also-a-sponsor was bounced unpredictably (the the org admin report). Making it intentional + adding the super-admin exemption turns a confusing bug into a deliberate control with a clear "signed out elsewhere" message; supers legitimately need both surfaces.
+**Rationale:** the prior kick was an accident of shared-identity session handling with no carve-out, so a partner-admin-who-is-also-a-sponsor was bounced unpredictably (the org admin report). Making it intentional + adding the super-admin exemption turns a confusing bug into a deliberate control with a clear "signed out elsewhere" message; supers legitimately need both surfaces.
 **Trade-offs:** a user with two genuine roles must re-authenticate to switch surfaces; the policy lives in the FE (local-session scope), not enforced server-side.
 **Revisit if:** server-side scope enforcement becomes necessary, or non-super users legitimately need both surfaces open at once.
 
@@ -20134,7 +20134,7 @@ modelled); maker ≠ approver; a third signer stays possible later by permission
 5. **Signature triples reused, no migration:** the approver writes `org_admin_signed_*` (kept misnomer);
    `complete()` records the approver's email as `actioned_by`; the Vircle email says "prepared by … and
    approved by …" and CCs the approver. The "ready" email: checkers when armed, else approvers, else
-   The org admins under the fallback.
+   the org admins under the fallback.
 6. **Two hardenings found while building (lead may overrule):** `sign()` re-reads the run's status and
    signatures under `select_for_update` (two approvers could otherwise both complete — and pay — one
    run), and refuses a signer from another organisation (`wrong_role`) in the service as well as the
@@ -20179,7 +20179,7 @@ for credits too (silently removes Finance's credit check — the plan's warning)
 2.) A Finance person must sign in once before the approval moves to them (fix 4). The org admin keeps create/edit/cancel and the fallback, so they still see Payments in full.
 
 **Revisit if:** the owner wants credits to follow (≈3 h), wants a per-run check fallback, or removes
-The org admin's fallback once every tenant has a Finance person.
+the org admin's fallback once every tenant has a Finance person.
 
 ## 2026-10-19 — Request #39 Sprint 3: the student-file, QC, assignment and Spending gates read permissions
 

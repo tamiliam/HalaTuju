@@ -24,7 +24,7 @@ These are read by `bursary.particulars_for()` and frozen onto each agreement at 
 ## 2. The Foundation officer account (who can countersign in the cockpit)
 
 The **countersignature** is SUPER-ONLY (`AdminBursaryCountersignView` requires
-`is_super_admin` / `role='super'`). So the Foundation officer (e.g. The org admin) needs a
+`is_super_admin` / `role='super'`). So the Foundation officer (e.g. the org admin) needs a
 **super** admin account:
 
 1. As an existing super admin, go to **`/admin/invite`**, enter the officer's email,
