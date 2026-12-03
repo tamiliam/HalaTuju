@@ -1,9 +1,19 @@
 import { fieldVerifications, shownInstitution } from '../fieldVerification'
+import { documentFacts } from '../cockpitDocFacts'
 
 // Minimal document fixtures — only the fields documentFacts() reads for each type.
-const app = (documents: unknown[]) => ({ documents }) as never
+// The profile ticks read the chips the SERVER serves, so each fixture doc carries `chips`, built from its
+// facts the way the server does (a clean match is green; anything else is not). The pin that fact = chip
+// on the shared fixture is doc-chip-parity-ticks.test.ts. A doc that already sets `chips` keeps them.
+const served = (d: unknown): unknown => {
+  const doc = d as Record<string, unknown>
+  if ('chips' in doc || doc.doc_type === 'offer_letter') return doc
+  const chips = documentFacts(doc as never).map((f) => ({ key: f.key, kind: 'fact', state: f.status === 'verified' ? 'green' : 'amber' }))
+  return { ...doc, chips }
+}
+const app = (documents: unknown[]) => ({ documents: documents.map(served) }) as never
 // A tertiary student who named her institution — the tick needs a shown value to vouch for.
-const tert = (documents: unknown[]) => ({ documents, chosen_programme: { institution: 'POLITEKNIK X' } }) as never
+const tert = (documents: unknown[]) => ({ documents: documents.map(served), chosen_programme: { institution: 'POLITEKNIK X' } }) as never
 
 describe('fieldVerifications', () => {
   it('returns nothing when there are no documents', () => {
@@ -339,6 +349,65 @@ describe('fieldVerifications', () => {
     for (const d of [notIc, old]) {
       expect(fieldVerifications({ documents: [d], guardian_ic_name_match: [11] } as never).parentName).toBeUndefined()
     }
+  })
+
+  // ACCEPTED RISK, pinned: a document the server served with no chips (fallback `chips: []`, pill 'unread')
+  // gives no tick, whatever the old facts would have said.
+  describe('a document with no served chips gives no tick', () => {
+    const none = (d: Record<string, unknown>) => fieldVerifications({ documents: [{ ...d, chips: [] }] } as never)
+    it('identity (name, NRIC)', () => {
+      const fv = none({ doc_type: 'ic', vision_name_verdict: 'match', vision_nric_verdict: 'match' })
+      expect(fv.name).toBeUndefined()
+      expect(fv.nric).toBeUndefined()
+    })
+    it('school certificate', () => {
+      expect(none({ doc_type: 'school_leaving_cert', school_leaving_check: { school_status: 'match', name_status: 'match', nric_status: 'match', kelakuan_status: 'good' } }).school).toBeUndefined()
+    })
+    it('grades', () => {
+      expect(none({ doc_type: 'results_slip', academic_check: { name: 'match', subjects: 'match', results: 'match' } }).grades).toBeUndefined()
+    })
+    it('CGPA', () => {
+      expect(none({ doc_type: 'higher_results', higher_check: { name: 'match', kind_status: 'match', cgpa_status: 'match' } }).higherCgpa).toBeUndefined()
+    })
+    it('address', () => {
+      expect(none({ doc_type: 'water_bill', utility_check: { address_status: 'found' } }).address).toBeUndefined()
+      expect(none({ doc_type: 'electricity_bill', utility_check: { address_status: 'found' } }).address).toBeUndefined()
+    })
+    it('STR', () => {
+      expect(none({ doc_type: 'str', str_check: { name_status: 'match', nric_status: 'match', current_status: 'current' } }).str).toBeUndefined()
+    })
+    it('a chip that is not a green fact chip does not tick either (wrong kind, amber, or missing key)', () => {
+      const ic = { doc_type: 'ic' }
+      const mk = (chips: unknown[]) => fieldVerifications({ documents: [{ ...ic, chips }] } as never).name
+      expect(mk([{ key: 'name', kind: 'fact', state: 'amber' }])).toBeUndefined()
+      expect(mk([{ key: 'name', kind: 'plain', state: 'green' }])).toBeUndefined()
+      expect(mk([{ key: 'ic_no', kind: 'fact', state: 'green' }])).toBeUndefined()
+      expect(mk([{ key: 'name', kind: 'fact', state: 'green' }])).toEqual({ source: 'mykad' })
+    })
+  })
+
+  it('the offer ticks do not read the served chips: they tick with chips empty and are not made by green chips', () => {
+    const offer = { doc_type: 'offer_letter', authenticity: { status: 'genuine' },
+      pathway_check: { pathway: 'match', institution_status: 'match', reporting_date: '22 Jun 2026' } }
+    const fv = fieldVerifications({ documents: [{ ...offer, chips: [] }] } as never)
+    expect(fv.chosenProgramme).toEqual({ source: 'offerLetter' })
+    expect(fv.preUInstitution).toEqual({ source: 'offerLetter' })
+    expect(fv.reportingDate).toEqual({ source: 'offerLetter' })
+    const bare = { doc_type: 'offer_letter', authenticity: { status: 'genuine' }, pathway_check: {},
+      chips: [{ key: 'pathway', kind: 'fact', state: 'green' }, { key: 'institution', kind: 'fact', state: 'green' }] }
+    expect(fieldVerifications({ documents: [bare] } as never)).toEqual({})
+  })
+
+  // Owner rule (Doc 7 Q-B / tick (c)): parentName stays on the old rule (documentFacts + guardian_ic_name_match).
+  it('parentName ticks on the old rule even when the served chips are empty or the Name chip is not green', () => {
+    for (const chips of [[], [{ key: 'name', kind: 'fact', state: 'grey' }], undefined]) {
+      const d = { ...readableParentIc, ...(chips ? { chips } : {}) }
+      expect(fieldVerifications({ documents: [d], guardian_ic_name_match: [11] } as never).parentName).toEqual({ source: 'parentIc' })
+      expect(fieldVerifications({ documents: [d], guardian_ic_name_match: [] } as never).parentName).toBeUndefined()
+    }
+    // A green served Name chip alone, with no server match, does not tick it.
+    const green = { ...readableParentIc, chips: [{ key: 'name', kind: 'fact', state: 'green' }] }
+    expect(fieldVerifications({ documents: [green] } as never).parentName).toBeUndefined()
   })
 
   it('ticks str only when approved AND current', () => {

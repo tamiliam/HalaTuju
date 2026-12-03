@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: profile ticks read the served chips (switch a, web only, branch chip-tickswitch, not pushed)
+- The officer cockpit's profile ticks (name, NRIC, school, grades, CGPA, address, STR) now read the chips the server sends on each document, the same chips the drawer draws, instead of the web's own copy of the rule.
+- The parent name tick and the four offer ticks are unchanged. A document the server sent with no chips gives no tick (accepted risk, pinned by tests).
+- Live read-only count on 3 Dec: 1241 applications, 0 ticks change.
+
 ### refactor: chip Clean 2 - delete the dead web income chip rule (web only, branch chip-clean2, not pushed)
 - The web no longer works out chips for salary slips and EPF statements. Nothing used them: the drawer and the student cards draw the chips the server sends.
 - No profile tick reads these two document types, so no tick changes. No screen changes.
