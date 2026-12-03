@@ -4,7 +4,13 @@ Branch `access-s5-mentor-notes`, cut from `side/laptop` `5503ff14e` (carries S4:
 files). Written 25 Nov 2026. Programme plan: `~/.claude/plans/tingly-snuggling-tiger.md`, "S5. Mentors" and owner
 ruling Q4. Template: `docs/plans/2026-11-24-s4-scholars-split-brief.md`.
 
-**Status: BRIEF ONLY. No code changed.** The build waits for the owner's rulings below (Q1 to Q5).
+**Status: RULED 3 Dec 2026; build may start.** Branch re-cut on live `c8b16e764` (old tip kept as
+`access-s5-mentor-notes-old-256d`). Verified facts below were checked on `5503ff14e`: re-check each on the new base.
+
+**Owner rulings 3 Dec (direct, all as recommended):** Q1 = **B** (the note power comes with the current mentor
+assignment; no switch, no data step; log `TD-NEW-S5a`). Q2 plain notes only. Q3 a mentor can neither mark nor see
+"Staff only" notes. Q4 keep today's name rule (Mentoring tab sees the name; others see "A mentor"). Q5 a team
+member with View scholars but not Manage scholar files who mentors that scholar may add notes on that scholar only.
 
 **Services:** both (api + web). **Migration:** none (recommended option; option A in "Switch or assignment" needs
 one). **Lands:** after S4 is built; may share S4's publish (plan: "Small and freeze-safe").
