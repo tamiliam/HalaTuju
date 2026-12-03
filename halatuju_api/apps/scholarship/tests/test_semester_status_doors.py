@@ -100,6 +100,22 @@ class SerializerTests(TestCase):
         self.assertEqual(doc.vision_fields['fields']['semester_cgpa_term'], 'ZZ TEST TERM NINE')
         self.assertEqual(doc.vision_fields['semester_reader_inputs']['cgpa_from'], 'page_1')
 
+    def test_one_semester_result_with_a_note_goes_through_both_doors(self):   # merge check: r6 + TD-861
+        vf = new_vf(stored(institution='ZZ TEST COLLEGE'))
+        vf['warnings'] = ['candidate_nric is missing']
+        doc = sem_doc(self.app, vf, 'sem-both-doors')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            student = ApplicantDocumentSerializer(doc).data
+            officer = AdminApplicantDocumentSerializer(doc).data
+        # The student door: the officer-only read is gone, and the note is the stored text.
+        self.assertNotIn('institution', student['vision_fields']['fields'])
+        self.assertEqual(student['vision_fields']['warnings'], ['candidate_nric is missing'])
+        # The officer door: the read stays, and the note is in plain words.
+        self.assertEqual(officer['vision_fields']['fields']['institution'], 'ZZ TEST COLLEGE')
+        self.assertEqual(officer['vision_fields']['warnings'], ['IC number is missing'])
+        doc.refresh_from_db()                                 # serve-time only: the stored row is untouched
+        self.assertEqual(doc.vision_fields['warnings'], ['candidate_nric is missing'])
+
     def test_an_old_read_serves_the_same_five_to_both_doors(self):
         for ser in (ApplicantDocumentSerializer, AdminApplicantDocumentSerializer):
             self.assertEqual(set(self.served(OLD, f'sem-old-{ser.__name__}', ser)), OLD_KEYS)
