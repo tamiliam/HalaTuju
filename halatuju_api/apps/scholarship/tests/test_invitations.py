@@ -742,7 +742,7 @@ class TestTheSponsorInvitationIsTheORGANISATIONPitching(TestCase):
     def _pitch(self):
         from apps.scholarship import emails
         return emails.build_sponsor_invitation_email(
-            org_name='BrightPath', invited_by='Suresh', code='abc123')
+            org_name='BrightPath', invited_by='Sampel', code='abc123')
 
     def test_it_invites_them_to_become_a_DONOR_not_a_sponsor_OF_the_organisation(self):
         subject, body = self._pitch()
@@ -794,9 +794,9 @@ class TestTheSponsorInvitationIsTheORGANISATIONPitching(TestCase):
         renderer does that too, on the path this sender does not use.
         """
         from apps.scholarship import emails
-        note = 'Dear Ravi,\n\nWe would value your support.\nSuresh'
+        note = 'Dear Ravi,\n\nWe would value your support.\nSampel'
         _subject, body = emails.build_sponsor_invitation_email(
-            org_name='BrightPath', invited_by='Suresh', code='abc123', note=note)
+            org_name='BrightPath', invited_by='Sampel', code='abc123', note=note)
         self.assertIn(note, body)                       # every break intact, in order
         self.assertNotIn('Dear Ravi, We would value', body)     # not flattened onto one line
 
@@ -810,9 +810,9 @@ class TestTheSponsorInvitationIsTheORGANISATIONPitching(TestCase):
             kind='invite_sponsor', enabled=True,
             subject='An invitation to become a donor of {org_name}',
             body='Hello,\n\n{invited_by} invited you.\n\n{note}\n\nRegister here:\n{link}')
-        note = 'Dear Ravi,\n\nWe would value your support.\nSuresh'
+        note = 'Dear Ravi,\n\nWe would value your support.\nSampel'
         _subject, body = emails.build_sponsor_invitation_email(
-            org_name='BrightPath', invited_by='Suresh', code='abc123', note=note)
+            org_name='BrightPath', invited_by='Sampel', code='abc123', note=note)
         self.assertIn('invited you.', body)             # the STORED wording, not the built-in
         self.assertIn(note, body)
 

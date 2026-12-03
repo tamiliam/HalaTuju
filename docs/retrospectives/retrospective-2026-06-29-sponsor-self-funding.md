@@ -3,7 +3,7 @@
 **Date:** 2026-06-29
 **Branch:** `feat/reviewer-query-s5-profile`
 **Migration:** none
-**Driver:** owner request — give a real sponsor (Suresh) a funded wallet + the ability to
+**Driver:** owner request — give a real sponsor (the org admin) a funded wallet + the ability to
 award students, building the in-system trail so a later real-money sync reconciles.
 
 ## What Was Built / Done
@@ -24,7 +24,7 @@ Done as three owner-paced steps (each: build → test → pause → deploy):
   (Action Centre) + await the formal offer. **No amount, no sponsor identity.**
   `sponsorship.award_and_notify` = `fund_student` + the email (best-effort, post-commit) — the
   single award entry point; the Support button now calls it (button + batch notify identically).
-- **Step 3 (partial) — credit + batch tool.** Credited Suresh (sponsor id 3) **RM100,000** via a
+- **Step 3 (partial) — credit + batch tool.** Credited the org admin (sponsor id 3) **RM100,000** via a
   mocked `Donation` row (`reference='offline-transfer-2026-06-29'` — the trail); balance verified
   RM100,000. Built `award_students_batch` (cron `award-students-batch`, env-scoped via
   `SEED_SPONSOR_ID` + `SEED_AWARD_APP_IDS`) to award a list of students through `award_and_notify`.

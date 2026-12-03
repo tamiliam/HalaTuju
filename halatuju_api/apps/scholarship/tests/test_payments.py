@@ -443,7 +443,7 @@ class TestSignOff(TestCase):
             name='Poongulali Veeran', email='maker@x.com')
         cls.approver = PartnerAdmin.objects.create(
             supabase_user_id='ap', role='org_admin', is_active=True, owning_organisation=cls.org,
-            name='Suresh Thiru', email='approver@x.com')
+            name='Sampel Contoh', email='approver@x.com')
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rv', role='reviewer', is_active=True, owning_organisation=cls.org,
             name='Rev Iewer', email='rev@x.com')
@@ -474,12 +474,12 @@ class TestSignOff(TestCase):
         run = self._run()
         payments.sign(run, self.maker, 'Poongulali Veeran')
         mail.outbox = []
-        payments.sign(run, self.approver, 'Suresh Thiru')
+        payments.sign(run, self.approver, 'Sampel Contoh')
         vircle = [m for m in mail.outbox if m.to == ['gokula@vircle.com']]
         self.assertEqual(len(vircle), 1)
         msg = vircle[0]
         self.assertIn('payment instruction', msg.subject)
-        self.assertIn('Suresh Thiru', msg.body)
+        self.assertIn('Sampel Contoh', msg.body)
         # Owner 2026-07-17: the countersigning approver is CC'd on the Vircle instruction.
         self.assertEqual(msg.cc, ['approver@x.com'])
         fname, content, mime = msg.attachments[0]
@@ -504,7 +504,7 @@ class TestSignOff(TestCase):
         run.refresh_from_db()
         self.assertEqual(run.status, 'admin_signed')
         self.assertEqual(run.admin_signed_email, 'maker@x.com')
-        payments.sign(run, self.approver, 'suresh thiru')   # case-insensitive
+        payments.sign(run, self.approver, 'sampel contoh')   # case-insensitive
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
         self.assertEqual(run.org_admin_signed_email, 'approver@x.com')
@@ -541,7 +541,7 @@ class TestSignOff(TestCase):
         payments.sign(run, self.superadmin, 'Super One')   # maker
         run.refresh_from_db()
         self.assertEqual(run.status, 'admin_signed')
-        payments.sign(run, self.approver, 'Suresh Thiru')  # approver
+        payments.sign(run, self.approver, 'Sampel Contoh')  # approver
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
 

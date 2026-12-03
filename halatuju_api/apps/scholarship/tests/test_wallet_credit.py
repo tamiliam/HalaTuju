@@ -69,7 +69,7 @@ class CreditMixin:
         cls.sponsor = _sponsor()
         _accept(cls.sponsor, cls.sabah)
         cls.maker = _admin(cls.org, 'admin', 'Poongulali Veeran', 'kulaly@x.com')
-        cls.approver = _admin(cls.org, 'org_admin', 'Suresh Thirugnanam', 'suresh@x.com')
+        cls.approver = _admin(cls.org, 'org_admin', 'Sampel Contoh', 'sampel@x.com')
 
     def _finance(self, name='Sam Finance', email='sam@x.com'):
         """An ACTIVE finance admin — what arms the conditional checker step."""
@@ -203,7 +203,7 @@ class TestSignOffChain(CreditMixin, TestCase):
         self._sign(c, self.approver)
         self.assertEqual(c.status, Donation.STATUS_CONFIRMED)
         self.assertEqual(c.recorded_by, 'Poongulali Veeran')
-        self.assertEqual(c.confirmed_by, 'Suresh Thirugnanam')
+        self.assertEqual(c.confirmed_by, 'Sampel Contoh')
 
     def test_appointing_finance_arms_the_check_for_a_credit_already_mid_chain(self):
         """The retroactivity that comes free from live evaluation — the same property

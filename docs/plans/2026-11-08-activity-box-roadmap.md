@@ -44,7 +44,7 @@ The owner, with screenshots of Team → Admins, a reviewer's page and the applic
 1. *"Team member tables and profiles to be similar. Each must have Revoke and Delete. The delete however will be
    greyed out if there is work on record. When hovered … it may say there is work on record. For org admins, the
    delete button should be visible only to super admin."*
-2. *"Suresh has reviewer and QC permissions, but his entry is missing from reviewer table. It should be."*
+2. *"The org admin has reviewer and QC permissions, but his entry is missing from reviewer table. It should be."*
 3. *"REMOVE Reviewer/Admin/Mentor from below the name. If they are in Reviewers table, they are reviewer."*
 4. *"Add Last Seen after Joined Date."*
 5. *"Admin doesn't have profile tab, whereas mentors do not have permissions tab."*
@@ -69,7 +69,7 @@ The owner, with screenshots of Team → Admins, a reviewer's page and the applic
   - Admin (`reviewers/admins/[id]`, 105 lines): **Permissions tab only**, no Profile.
   - Mentor (`reviewers/mentors/[id]` → `MentorDetail`): **no Permissions tab**.
   - None shows Last seen (the tables do).
-- **Suresh (item 2):** an organisation admin. The lead tier holds `qc` (`staff_permissions.LEAD_TIER`), but by the
+- **The org admin (item 2):** an organisation admin. The lead tier holds `qc` (`staff_permissions.LEAD_TIER`), but by the
   owner's 2026-10-19 ruling that does NOT seat the lead in Reviewers; an org admin sits there only after
   Team → Reviewers → **Add** stores `review` for them (`staff_permissions.lead_reviews`, Team tables T2). His Admins
   row shows no "Reviewer" chip, so he has not been added. (His live row was not read: a named production read was
@@ -87,7 +87,7 @@ The owner, with screenshots of Team → Admins, a reviewer's page and the applic
     org admin login) — to confirm during the build.
 
 ### Decisions needed (Team)
-- **D5. Suresh.** Recommend: **no rule change — use Team → Reviewers → Add on his row** (works today, no code). Making
+- **D5. The org admin.** Recommend: **no rule change — use Team → Reviewers → Add on his row** (works today, no code). Making
   every org admin a Reviewer by their lead-tier `qc` would also make every org admin assignable, which item 6 asks
   to narrow.
 - **D6. Delete for reviewers and mentors** (reverses 2026-09-09 "never a reviewer"). Recommend yes, under the same

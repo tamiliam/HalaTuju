@@ -30,7 +30,7 @@ def _org_and_admins():
         name='Owner', email='owner@x.com')
     oa = PartnerAdmin.objects.create(
         supabase_user_id='d-oa', role='org_admin', is_active=True,
-        owning_organisation=org, name='Suresh', email='suresh@x.com')
+        owning_organisation=org, name='Sampel', email='sampel@x.com')
     return org, owner, oa
 
 

@@ -5797,7 +5797,7 @@ Only a super or the organisation admin, through the same `_staff_target_manageab
    re-invite's reset writes no row (it lives in `courses`; the cross-app ratchet), only S1's behaviour.
 5. **Consequences are computed against signed-in holders** (`first_seen_at`), the payment chain's own
    eligibility (S2 review fix 4): a person who has never signed in gets `not_signed_in` instead of
-   "the org admin stops approving". Codes: `check_on/off`, `approver_fallback_on/off`, `not_signed_in`,
+   "The org admin stops approving". Codes: `check_on/off`, `approver_fallback_on/off`, `not_signed_in`,
    `files_widened` (Finance given `review` / `see_all`), `prepare_and_approve`.
    **Review fix 2 (2026-10-21): the creator bar uses `created_by` only.** Somebody who EDITS a
    colleague's run without creating or signing it can still approve it — accepted, because the maker's
@@ -9584,7 +9584,7 @@ copy hedges ("if you took them from…") rather than asserting.
 the `'duitnow'` branch should narrow to the 18-digit case only.
 
 ## An org_admin publishes the sponsor terms — including a version they wrote — 2026-07-28
-**Decision (owner):** *"I'll allow Suresh to publish the terms."* Publish opens from **super-only**
+**Decision (owner):** *"I'll allow the org admin to publish the terms."* Publish opens from **super-only**
 to **super OR org_admin**, with **no same-author check**. A plain `admin` may still author but not
 publish.
 
@@ -9593,13 +9593,13 @@ should not be the one who makes them binding — the shape the credit chain uses
 different person countersigns, distinctness on email) and the contract module's deploy.
 
 **Why the owner overrode it.** There are exactly two people who do either job: the owner (the only
-super) and Suresh (org_admin, and the countersigner on the credit chain). Requiring a super meant
+super) and the org admin (org_admin, and the countersigner on the credit chain). Requiring a super meant
 the programme lead could not publish a document he had reviewed without the platform owner being
 available. Weighed against a two-person check that would, in practice, always be those same two
 people, the owner chose to trust them.
 
 **Alternatives considered:** (a) org_admin may publish but **not their own draft** — recommended by
-me, mirrors the credit chain, rejected as more ceremony than the situation warrants; (b) make Suresh
+me, mirrors the credit chain, rejected as more ceremony than the situation warrants; (b) make the org admin
 a **super admin** — rejected outright: a super bypasses the organisation fence, sees every tenant and
 can deploy bursary contract templates, so it solves one permission by granting all of them.
 
@@ -9835,9 +9835,9 @@ entries come out and the copy needs a lawyer's eye rather than a grep.
 ## The six legacy wallet credits carry a RECONSTRUCTED signature pair — data op, 2026-07-28
 **Decision:** all six `source='legacy'` confirmed credits (RM172,000 total) were stamped
 `recorded_by = 'Ve. Elanjelian' <tamiliam@gmail.com>` and
-`confirmed_by = 'Suresh Thirugnanam' <staff.approver@example.com>`, with **both timestamps set to the
+`confirmed_by = 'the org admin' <staff.approver@example.com>`, with **both timestamps set to the
 credit's own `created_at`**. `external_reference` was left EMPTY on all six. Owner-attested:
-*"you can say it was created by me and approved by Suresh. We both did discuss."*
+*"you can say it was created by me and approved by the org admin. We both did discuss."*
 
 **Why it was needed.** These rows predate the P4b sign-off chain, so they carried no signer names
 and no timestamps. The S1 credits table decides a chain step is complete by looking for its
@@ -10739,7 +10739,7 @@ no-op if there's no prepared profile, it's already published, or the redaction s
 safe to call on every QC-Accept.
 **Legacy fold-in — no data step needed:** the 12 pre-QC `recommended` students moved to Awaiting-QC earlier
 are `interviewed` + unpublished but still carry their `anon_markdown`/`anon_blurb`/share-consent (verified).
-So when Suresh QC-Accepts each one, `publish_profile_to_pool` re-publishes it automatically and it returns to
+So when the org admin QC-Accepts each one, `publish_profile_to_pool` re-publishes it automatically and it returns to
 the pool — organically, one at a time (so sponsors are notified per acceptance, not in a bulk blast). Deploy
 the code; nothing to backfill.
 
@@ -10752,13 +10752,13 @@ to another QC / super; the cockpit hides the QC box there too). Only the `qc` ro
 are **BrightPath (bursary)** roles and no longer see the **HalaTuju course-selector** pages
 (Dashboard/Students/Course-Data) — only `super` retains them; `partner` is the HalaTuju org rep and keeps
 Dashboard/Students.
-**Why:** the driver is Suresh — a co-founder who does QC but wants to *experience reviewing* to QC better,
+**Why:** the driver is the org admin — a co-founder who does QC but wants to *experience reviewing* to QC better,
 on one login, while still seeing the bursary pipeline. A single account can't hold two roles, so `qc` was
 made the senior superset rather than shuffling roles. The self-QC guard encodes the owner's own principle
 ("I'll QC the student he's reviewing") so it isn't left to memory. The nav split reflects that these are two
 products sharing one admin shell — a bursary admin has no need for the course-selector's recruitment pages.
 **Alternatives considered:** (1) give every `admin` QC — rejected (over-broad; the owner wants only `qc`);
-(2) two accounts for Suresh (one admin, one qc) — messy, `get_admin` resolves one PartnerAdmin per Supabase
+(2) two accounts for the org admin (one admin, one qc) — messy, `get_admin` resolves one PartnerAdmin per Supabase
 user; (3) a brand-new combined role — unnecessary, `qc` already had the read scope. **Revisit if:** a
 BrightPath *partner* role is introduced (currently one unified `partner` = HalaTuju; see TD-154).
 
@@ -10792,11 +10792,11 @@ the caller is `super` OR the application is assigned to them. So a view-all `adm
 read-all overview but can only review (verify/interview/verdict/disburse/etc.) the students explicitly
 assigned to them. One shared gate (`_AdminBase._can_review_app` / `_require_app_write`) is the single
 enforcement point for all 25 per-application mutations; a view-all `admin` is now an assignable target.
-**Why:** the concrete driver was Suresh (a view-all admin **and** a funding sponsor) needing to review a
+**Why:** the concrete driver was the org admin (a view-all admin **and** a funding sponsor) needing to review a
 selective set of students without being handed the whole programme. The old model forced an either/or —
 `admin` (see-all, no edit) XOR `reviewer` (assigned-only, edit) — with no "see-all + edit-selected". A
 single role can't be both, so the fix was to stop gating writes on role and gate them on assignment.
-**Alternatives considered:** (1) flip Suresh to `reviewer` — rejected, he'd lose the all-students
+**Alternatives considered:** (1) flip the org admin to `reviewer` — rejected, he'd lose the all-students
 overview; (2) a new combined role — more surface than needed; (3) a second admin account — messy, and
 `get_admin` resolves one PartnerAdmin per Supabase user. **Consequence / bonus:** reviewers are now
 uniformly assignment-scoped on writes (three profile writes that were role-only are tightened), and the
@@ -14268,7 +14268,7 @@ single-inbox.
 **Decision:** The contract parties are **Student + Parent/guarantor ↔ the Foundation** (counterparty + interim signatory from `FOUNDATION_SIGNATORY_*`), with the referring **partner org as a non-blocking witness**. The **donor is never a party and never named** in the rendered agreement or PDF.
 **Alternatives considered:** the owner's source draft — a bilateral, fully-identified **Donor↔Student** agreement (mutual names/NRICs/addresses/signatures).
 **Rationale:** the system's core invariant is that the sponsor never sees the student and the donor is never named; money flows through the Foundation. Adopting the draft verbatim would break anonymity irreparably. Putting the Foundation in the donor's contractual place keeps every adopted clause while satisfying the invariant; the witness role gives the partner org standing without exposing the donor.
-**Trade-offs:** the Foundation must be a real signing entity (currently interim "Suresh" — a Phase-0 go-live gate, TD-140); the donor gets no direct contractual relationship with the student.
+**Trade-offs:** the Foundation must be a real signing entity (currently interim "Sampel" — a Phase-0 go-live gate, TD-140); the donor gets no direct contractual relationship with the student.
 **Revisit if:** a regulator or the finalised Foundation entity requires the funder to be a named party (would force a rethink of the anonymity model itself).
 
 ## `xhtml2pdf` for server-side PDF generation, not weasyprint — Sprint 2026-06-26
@@ -14281,7 +14281,7 @@ single-inbox.
 ## One active privileged scope per Google identity, super-exempt — Sprint 2026-06-26
 **Decision:** A single Google identity may hold only ONE of {partner console, sponsor portal} at a time; signing into one ends the other scope's local session. **Super admins are exempt.** Implemented in `lib/sessionPolicy.ts`, super check via `/admin/role/`.
 **Alternatives considered:** (a) leave the prior emergent Supabase same-identity kick as-is; (b) allow both scopes concurrently for everyone.
-**Rationale:** the prior kick was an accident of shared-identity session handling with no carve-out, so a partner-admin-who-is-also-a-sponsor was bounced unpredictably (the Suresh report). Making it intentional + adding the super-admin exemption turns a confusing bug into a deliberate control with a clear "signed out elsewhere" message; supers legitimately need both surfaces.
+**Rationale:** the prior kick was an accident of shared-identity session handling with no carve-out, so a partner-admin-who-is-also-a-sponsor was bounced unpredictably (the the org admin report). Making it intentional + adding the super-admin exemption turns a confusing bug into a deliberate control with a clear "signed out elsewhere" message; supers legitimately need both surfaces.
 **Trade-offs:** a user with two genuine roles must re-authenticate to switch surfaces; the policy lives in the FE (local-session scope), not enforced server-side.
 **Revisit if:** server-side scope enforcement becomes necessary, or non-super users legitimately need both surfaces open at once.
 
@@ -15458,10 +15458,10 @@ the income FACT, "P3" — stays deferred and re-banding-gated; no live case curr
 **Revisit if:** need assessment becomes materially more certain — the owner's own condition: *"Perhaps when we are more certain, we can provide this with greater confidence."* Concretely: verified income coverage across the household rather than estimates, with the verdict engine expressing a confidence the platform is willing to publish.
 
 ## Money is OFF-platform until the CLBG exists — the wallet is a ledger of consequences, not of cash — 2026-07-26
-**Decision / current reality (owner):** BrightPath has **no registered legal entity yet** — Suresh has engaged a company secretary to register a **CLBG**, expected to take a few months. Until then: **sponsors pay into Suresh's personal bank account, and he credits their wallet on the platform by hand.** In the owner's words: *"Real money is off the platform, but the consequences aren't."* Once the CLBG is registered, sponsors will donate **to the foundation via the platform**, auto-credited to their wallet, and allocate from there — opening up fractional giving, monthly donations into the foundation, and other combinations.
+**Decision / current reality (owner):** BrightPath has **no registered legal entity yet** — the org admin has engaged a company secretary to register a **CLBG**, expected to take a few months. Until then: **sponsors pay into the org admin's personal bank account, and he credits their wallet on the platform by hand.** In the owner's words: *"Real money is off the platform, but the consequences aren't."* Once the CLBG is registered, sponsors will donate **to the foundation via the platform**, auto-credited to their wallet, and allocate from there — opening up fractional giving, monthly donations into the foundation, and other combinations.
 **What this settles for P4 (the org-admin wallet credit):** the admin-recorded credit is **not an edge case for one benefactor — it is THE funding path for the next few months, for every sponsor.** It must therefore be built as a first-class, audited flow, not a stopgap.
 **Architectural instruction:** an admin-recorded credit and a future gateway donation must be **the same record with different provenance** — one `Donation`-shaped row carrying a `source` (admin-recorded / gateway) plus an external reference — never two parallel money systems that later have to be reconciled. The interim path is the permanent path with a different origin.
-**Strengthens P4 open question 1 (maker-checker) toward YES:** in the interim arrangement the **same person receives the cash personally and records the credit**. A second signature is the only control that exists over that step, so it matters *more* now than it will after the CLBG. Open sub-question: who signs second when Suresh is the org's only finance-capable admin — the platform super (tamiliam) is the obvious stand-in, mirroring the payment-run chain's stand-in rule.
+**Strengthens P4 open question 1 (maker-checker) toward YES:** in the interim arrangement the **same person receives the cash personally and records the credit**. A second signature is the only control that exists over that step, so it matters *more* now than it will after the CLBG. Open sub-question: who signs second when the org admin is the org's only finance-capable admin — the platform super (tamiliam) is the obvious stand-in, mirroring the payment-run chain's stand-in rule.
 **Risks recorded honestly (owner is aware; these are for the record, not a challenge):** funds sit in an individual's personal account with no corporate ring-fence, so they are commingled with personal funds and their status in any personal misfortune is unclear; the platform meanwhile issues offers, agreements and award letters that create **real obligations to students against money it cannot see**; and reconciliation between wallet balances and the actual bank balance is entirely manual and trust-based. The mitigation available *in the system* is provenance: every credit carries who paid, how much, when, the external bank reference, and who recorded it — which is also exactly what makes the balances migratable into the CLBG's books once it exists.
 **Future-state seams that already exist (so this is not a rewrite):** `Donation` already names toyyibPay as the intended gateway (mocked today); `Sponsorship` is 1:1 full-or-nothing but documents "many-sponsor plumbing underneath" for fractional giving; `StandingGift` already automates recurring **allocation** from a balance. What is genuinely absent is recurring **donation into the foundation** — that is gateway-side work, and it arrives with the CLBG.
 **Revisit when:** the CLBG is registered. At that point: wire the gateway, switch the default donation source, keep the admin-recorded path for cheques/transfers, and re-scope the DPA question below.
@@ -15469,23 +15469,23 @@ the income FACT, "P3" — stays deferred and re-banding-gated; no live case curr
 
 ## The wallet credit reuses the payments sign-off chain — no second control model — 2026-07-26
 **Decision (owner):** *"For BrightPath, finance role is not yet filled. Once that is filled, that person will be the checker. For now, BrightPath checker is dark. It only has maker and approver."* The P4 wallet credit therefore adopts the **existing** payment-run chain rather than inventing its own controls: `draft → admin_signed → [finance_checked] → completed`, with the finance CHECK step **conditional and live-evaluated** via `payments.finance_check_required(organisation)` — never stored on the record.
-**This closes P4 open question 1.** The answer is not "maker-checker yes/no" but "reuse the one we already built". Concretely: a credit is **recorded and signed by a maker**, optionally **checked by finance when the organisation has ≥1 active finance admin**, and **countersigned by an approver** before it becomes spendable balance. BrightPath today runs the two-step degraded chain (maker → approver, e.g. Poongulali → Suresh); the moment a finance admin is invited, the check arms itself — including for credits already sitting mid-chain, exactly as it does for a run already at `admin_signed`.
+**This closes P4 open question 1.** The answer is not "maker-checker yes/no" but "reuse the one we already built". Concretely: a credit is **recorded and signed by a maker**, optionally **checked by finance when the organisation has ≥1 active finance admin**, and **countersigned by an approver** before it becomes spendable balance. BrightPath today runs the two-step degraded chain (maker → approver, e.g. Poongulali → the org admin); the moment a finance admin is invited, the check arms itself — including for credits already sitting mid-chain, exactly as it does for a run already at `admin_signed`.
 **Alternatives considered:** (a) a bespoke two-person control just for wallet credits — rejected: two competing sign-off models in one money module is how one of them rots; (b) requiring a finance admin before any credit can be recorded — rejected: it would block the funding path entirely until Sam joins, and the owner's design already treats the two-step chain as a legitimate degraded mode rather than a gap.
-**Rationale:** the checker being dark is **not a workaround** — it is the designed degraded state, and its "never persisted, always live-evaluated" property is what makes activation retroactive rather than a migration. P4 inherits all of that by calling the same function. It also inherits the **three-distinct-signers pairwise** rule and the **stand-in rule** (the platform super may fill one slot as a stand-in, never both) — which is what answers "who signs second while Suresh is effectively the only admin".
+**Rationale:** the checker being dark is **not a workaround** — it is the designed degraded state, and its "never persisted, always live-evaluated" property is what makes activation retroactive rather than a migration. P4 inherits all of that by calling the same function. It also inherits the **three-distinct-signers pairwise** rule and the **stand-in rule** (the platform super may fill one slot as a stand-in, never both) — which is what answers "who signs second while the org admin is effectively the only admin".
 **Trade-offs:** in the interim the person receiving the cash personally can also be the maker, so the control rests entirely on a *distinct* approver. That is thinner than a three-signature chain, and it is the reason the finance appointment matters — noted, not blocking.
 **Revisit if:** the payments chain's own shape changes — P4 must follow it rather than diverge. **⚠ Currency rule:** a change to the payment-run sign-off chain must update the wallet-credit chain in the same commit; they are deliberately one design.
 
-**Concrete role mapping (owner, 2026-07-26) — the SAME pairing as the student payment chain.** *"Since they do not have a finance role yet, kulali (as instructed by Suresh) would credit and Suresh would approve… Similar to the payment to students, as it is now."* Verified against live prod roles: **Poongulali Veeran is `admin`**, **Suresh Thirugnanam is `org_admin`**, and BrightPath has **no `finance` admin** (checker dark). So P4b's gates mirror `payments.sign` exactly:
+**Concrete role mapping (owner, 2026-07-26) — the SAME pairing as the student payment chain.** *"Since they do not have a finance role yet, kulali (as instructed by the org admin) would credit and the org admin would approve… Similar to the payment to students, as it is now."* Verified against live prod roles: **Poongulali Veeran is `admin`**, **the org admin is `org_admin`**, and BrightPath has **no `finance` admin** (checker dark). So P4b's gates mirror `payments.sign` exactly:
 
 | Step | Role gate (payments.py:514/534/554) | BrightPath today |
 |---|---|---|
 | Record + sign (maker) | `role == 'admin'` or super | **Poongulali** |
 | Finance check (conditional) | `role == 'finance'` or super | *dark — nobody appointed* |
-| Confirm (approver) | `role == 'org_admin'` or super | **Suresh** |
+| Confirm (approver) | `role == 'org_admin'` or super | **the org admin** |
 
 Note this is deliberately **not** `org_admin` for the maker — Poongulali is a plain `admin`, so gating the maker on `org_admin` would lock the actual operator out. Same trap in both chains, avoided the same way.
 
-**Separation-of-duties note:** Suresh has custody of the cash and is the approver; Poongulali records. So the person handling the money does not enter it — stronger than the alternative where he did both. The control is real **only if Poongulali can see the bank record** (a statement line or transfer screenshot) rather than being told an amount verbally: `external_reference` is a verification when she can check it against something, and merely a transcription when she cannot. Give her sight of the transfer.
+**Separation-of-duties note:** the org admin has custody of the cash and is the approver; Poongulali records. So the person handling the money does not enter it — stronger than the alternative where he did both. The control is real **only if Poongulali can see the bank record** (a statement line or transfer screenshot) rather than being told an amount verbally: `external_reference` is a verification when she can check it against something, and merely a transcription when she cannot. Give her sight of the transfer.
 
 **⚠ Gap carried from P4a into P4b:** `sponsorship.sign_admin_credit` / `confirm_admin_credit` take `signer` as a free string — they enforce distinctness but not identity or role. The payments chain additionally requires the signer to **type their own name**, matched against `PartnerAdmin.name` (`name_mismatch`), plus the role gate. P4b MUST add both at the endpoint layer; until it does, the service alone is not a complete control.
 
@@ -20039,7 +20039,7 @@ Sprint D retires the chip, `StudentProfile.source` and the cockpit's `referred_b
 > combinations."
 
 > Payments (option A): "Finance role currently doesn't have clear action items. I would like the role
-> to be able to approve payment — the work that Suresh does today."
+> to be able to approve payment — the work that the org admin does today."
 
 > **Owner decision, 2026-10-19 ("a"):** hours option A — the quote stays at **34 h**; the 2 extra
 > hours found by this plan (the payment-chain details the quote missed) are absorbed, not billed. The
@@ -20110,9 +20110,9 @@ golden table would then prove nothing).
 **Supersedes** the role-matrix Money bullet "the `finance` role holds the payment-run CHECK, not the
 decision" (2026-07-23) and the 2026-07-26 "one chain" decision **for payment runs only**. Owner ruling,
 2026-10-19 (option A): *"Finance role currently doesn't have clear action items. I would like the role
-to be able to approve payment — the work that Suresh does today."* Admin PREPARES → Finance APPROVES
-(that signature completes the run and releases Vircle → students); Suresh (org_admin) no longer
-countersigns; "Suresh still controls the issuing of payments to Vircle" (manual, outside HalaTuju, not
+to be able to approve payment — the work that the org admin does today."* Admin PREPARES → Finance APPROVES
+(that signature completes the run and releases Vircle → students); the org admin (org_admin) no longer
+countersigns; "the org admin still controls the issuing of payments to Vircle" (manual, outside HalaTuju, not
 modelled); maker ≠ approver; a third signer stays possible later by permission.
 
 **Decision:**
@@ -20134,7 +20134,7 @@ modelled); maker ≠ approver; a third signer stays possible later by permission
 5. **Signature triples reused, no migration:** the approver writes `org_admin_signed_*` (kept misnomer);
    `complete()` records the approver's email as `actioned_by`; the Vircle email says "prepared by … and
    approved by …" and CCs the approver. The "ready" email: checkers when armed, else approvers, else
-   the org admins under the fallback.
+   The org admins under the fallback.
 6. **Two hardenings found while building (lead may overrule):** `sign()` re-reads the run's status and
    signatures under `select_for_update` (two approvers could otherwise both complete — and pay — one
    run), and refuses a signer from another organisation (`wrong_role`) in the service as well as the
@@ -20179,7 +20179,7 @@ for credits too (silently removes Finance's credit check — the plan's warning)
 2.) A Finance person must sign in once before the approval moves to them (fix 4). The org admin keeps create/edit/cancel and the fallback, so they still see Payments in full.
 
 **Revisit if:** the owner wants credits to follow (≈3 h), wants a per-run check fallback, or removes
-the org admin's fallback once every tenant has a Finance person.
+The org admin's fallback once every tenant has a Finance person.
 
 ## 2026-10-19 — Request #39 Sprint 3: the student-file, QC, assignment and Spending gates read permissions
 

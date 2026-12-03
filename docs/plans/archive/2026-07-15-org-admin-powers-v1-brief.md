@@ -48,7 +48,7 @@ The org admin role (`org_admin`, shipped 2026-07-15) is "true super admin within
 ## Rollout (after suite green + push + build SUCCESS by SHA)
 
 1. Smoke as the owner's org_admin test account (`owner.admin@example.com`): assign a reviewer from the list; open an unassigned application — the three boxes act; the QC box is visible; record-then-QC on the same case is refused; Administration shows no Revoke on a sole tenant admin.
-2. Owner then reverts `owner.admin@example.com` → `reviewer` (owner-gated, Supabase MCP) and briefs Suresh.
+2. Owner then reverts `owner.admin@example.com` → `reviewer` (owner-gated, Supabase MCP) and briefs the org admin.
 3. Sprint-close workflow; update the admin Guide/FAQ if they describe assignment or QC powers (currency rule); memory update (`halatuju_org_roles_billing.md`: batch SHIPPED, list what remains parked).
 
 ## Sizing & risks

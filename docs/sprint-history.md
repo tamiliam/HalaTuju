@@ -6240,7 +6240,7 @@ build clean. Five guards bite-checked. Live smoke green; intake still `{"open":f
 
 **⚠ ROADMAP: `docs/plans/archive/2026-09-02-sabah-self-serve-roadmap.md`** (owner-approved 2026-09-02).
 Five sprints, **S1 -> S2 -> S3 -> S4 -> S5**. **S1 and S2 are done.**
-**Minimum to hand Suresh the keys: S1 + S2 + S4** — so **S4 is the last blocker**, not S3.
+**Minimum to hand the org admin the keys: S1 + S2 + S4** — so **S4 is the last blocker**, not S3.
 
 **WHAT SHIPPED, and the parts that must not be "tidied":**
 - **⚠ A REQUIREMENT CAN BE NOT APPLIED. `None` MEANS THE TEST DOES NOT RUN.** Every threshold was
@@ -6929,7 +6929,7 @@ the approved plan. The roadmap's sequence is, verbatim:
 
 > **Recommended: F1 → F2a → F2b → F3 → F4 → F5 → A1 → A2 → A3 → F6 → F7.**
 
-and its reason is explicit: *"Every surface Suresh named — student application, administration
+and its reason is explicit: *"Every surface the org admin named — student application, administration
 pages, sponsor pages — is repainted before the editor appears, so the first colour he sets lands
 coherently across all three. The public course guide follows, then the flip."* **All five of those
 surfaces are now live (F1–F5), so arc A's precondition is met and F6 is not one of its inputs.**
@@ -7327,7 +7327,7 @@ No migration. Retro `docs/retrospectives/retrospective-2026-08-24-rating-gated-s
    migration-era (*"once tightened it reads the member tag only"*) and because a blank tag is a
    permanently-empty slot anything wins by default — which is what actually bit on app 73.
 5. **Application 73 was advanced to QC BY HAND** (2026-08-24, `verified_by=tamiliam@gmail.com` — not
-   Kaneswaran, who decided the case but never pressed the button). Suresh can QC it now.
+   Kaneswaran, who decided the case but never pressed the button). The org admin can QC it now.
 
 **▶ ALSO STILL TRUE, carried from #12:**
 - **#17 (draft 35) IS APPROVED AND POSTED, NOT A DRAFT** — the previous note was stale. Enter in the
@@ -8547,8 +8547,8 @@ Roadmap `docs/plans/archive/2026-07-28-configuration-layers-roadmap.md`; retros
 `docs/retrospectives/retrospective-2026-07-29-layer0-documents-gate.md` (3a) +
 `docs/retrospectives/retrospective-2026-07-29-layer0-documents-frontend.md` (3b). **NO migration in either half.**
 `pytest` **5077** (scholarship + courses + reports) · `jest` **1137** / 76 suites · i18n 4293×3.
-- **Why any of this exists:** Suresh wants his own UI/UX team shaping the logged-in surfaces. The
-  owner's constraint is durability, not design — *"Suresh's team may have the enthusiasm today, but
+- **Why any of this exists:** the org admin wants his own UI/UX team shaping the logged-in surfaces. The
+  owner's constraint is durability, not design — *"The org admin's team may have the enthusiasm today, but
   this may not last. And we don't want to end up with a broken system."* So the answer is
   CONFIGURATION through controls we built and tested, not repo access. **Layer 2 (moving elements)
   is explicitly NOT being built.**
@@ -8630,7 +8630,7 @@ Roadmap `docs/plans/archive/2026-07-28-configuration-layers-roadmap.md`; retros
   mandatory reject/suspend reason can finally cite something and the `suspended` email can safely
   gain its `{reason}` token.** TD-186 narrowed to the registration PDPA consent alone.
 - **AFTER THE CLOSE, `3869d498`: an `org_admin` may publish, including a version they wrote
-  themselves.** Owner: *"I'll allow Suresh to publish the terms."* `publish(allowed=…)` takes the
+  themselves.** Owner: *"I'll allow the org admin to publish the terms."* `publish(allowed=…)` takes the
   caller's assertion; the ROLE RULE LIVES IN THE VIEW, not the service, and `allowed` defaults to
   False so a bare shell call cannot publish by accident. **There is deliberately NO same-author
   check** — a test pins that, so nobody restores one thinking it was an oversight. A plain `admin`
@@ -8646,7 +8646,7 @@ organisation registration approaching** — not a date. Nothing sponsor-side is 
   export; **TD-185** folds in), **TD-196**, **TD-184**, **TD-186 residual**, **TD-183**, **TD-190**.
   Full cluster note + per-entry markers in `docs/technical-debt.md`.
 - **⚠ THE GO-LIVE SEQUENCE ABOVE IS PARKED WITH IT.** `2026-sponsor-1` stays a **draft** and
-  `SPONSOR_TERMS_ENABLED` stays unset, so no sponsor is asked anything. Suresh's authorisation to
+  `SPONSOR_TERMS_ENABLED` stays unset, so no sponsor is asked anything. The org admin's authorisation to
   publish **stands** and publishing remains harmless whenever wanted (the platform flag gates
   independently) — it is simply no longer a pending action.
 - **⚠ Why parking is defensible, and exactly when it stops being so:** sign-up is invite-only and all
@@ -8708,7 +8708,7 @@ changed at that moment. Worktree `.worktrees/sponsor-detail`. Retro
   `{reason}` token they ship without — the per-sponsor email log, CSV export). TD-185 folds in.
 - **▶ CARRY:** ms/ta first drafts, ~59 new `admin.sponsors.emails.*` leaves (TD-183). **TD-184 is
   the one real gap left: no human has driven a credit through the chain in a browser** — it needs
-  two accounts (Kulaly as `admin`, Suresh as `org_admin`), because a super fills one signature slot
+  two accounts (Kulaly as `admin`, the org admin as `org_admin`), because a super fills one signature slot
   like anyone else.
 
 
@@ -9073,7 +9073,7 @@ page, so `navigation.ts` is untouched).
 - **▶ AT DEPLOY (this build carries S1.1 + S2 together — owner folded them): push. No
   migrate-first.** Then in order: (1) `backfill_referral_attribution` report → `--apply`;
   (2) walk ONE credit through the chain in the UI — record as Poongulali (`admin`), sign as
-  her, countersign as Suresh (`org_admin`), confirm `available` moves.
+  her, countersign as the org admin (`org_admin`), confirm `available` moves.
 - **▶ NEXT = S3** (eleven editable sponsor emails + the badge pair, two-gate dark launch),
   then S4 (mandatory reject/suspend reason, per-sponsor email log, CSV export).
 
@@ -9169,7 +9169,7 @@ ORGANISATION) and BrightPath Sabah (a second PROGRAMME under BrightPath).
 - **▶ NEXT = P4b** — the admin endpoint + programme-grouped statement. **It MUST add the payments
   chain's typed-name match and role gate**: P4a's service takes `signer` as a free string, so it
   enforces distinctness but NOT identity. Gates: maker `role=='admin'` (Poongulali), checker
-  `finance` (dark), approver `org_admin` (Suresh) — do NOT gate the maker on `org_admin`.
+  `finance` (dark), approver `org_admin` (the org admin) — do NOT gate the maker on `org_admin`.
   **Why P4b, stated accurately:** crediting a sponsor wallet today requires a DEVELOPER touching
   the database — that is the real gap, and it is what makes P4a's sign-off chain a control on
   paper rather than one anybody can drive. **P4b is NOT gated by, and does not gate, the Sabah
@@ -10047,7 +10047,7 @@ thousands grouping). Commits `7a2be136`/`63454c7a`/`7b520f26`/`81db37a5`.
 live-review arc off real records. The three assignment surfaces now encode ONE rule — the server's
 `bad_assignee` rule: a super assigns any review-capable staff (`REVIEW_ROLES`), a non-super
 org_admin delegates only to own-org **reviewers**, and the CURRENT assignee always renders (a role
-change can no longer read "Unassigned" — the #66/Suresh case). The list also disables a not-ready
+change can no longer read "Unassigned" — the #66/the org admin case). The list also disables a not-ready
 FIRST assignment (`ready_for_assignment` shipped on the list serializer — the cockpit's
 firstAssignBlocked, mirrored); "Prefers TA" → full language names via the shared
 `scholarship.apply.callLang.*` keys; reviewer options show ✓/⚠ + name only; the assignee filter
@@ -10057,7 +10057,7 @@ offer dead zero-result options). Data ops (MCP, audited): #50's duplicate offer 
 PDF live, suspect photo → OLD/REPLACED); RM20,000 manual credit → sponsor Bharathan Nair (donation
 id 4). Confirmed-no-change: **#56/#118 `ua_offer`/suspect reads are CORRECT** (online STPM
 announcements mentioning a UKM campus — a pemakluman floors at suspect; do NOT tune
-STPM_OFFER_SIGNATURES or reextract); Suresh CAN QC-reopen → decline #21 (and the FE deliberately
+STPM_OFFER_SIGNATURES or reextract); the org admin CAN QC-reopen → decline #21 (and the FE deliberately
 offers no direct decline at Awaiting QC — the recorded-verdict freeze is the two-person trail).
 - **▶ CARRY (owner):** Tamil first-draft `admin.scholarship.pastReviewers`
   (முன்னர் நேர்காணல் செய்தவர்கள்); revert `owner.admin@example.com` → `reviewer` when org_admin testing
@@ -10100,7 +10100,7 @@ top-level nav entry) where staff create a monthly Vircle payment run and sign it
 - **Prod ledger state:** only `backfill-2026-06-30` (completed, period July, 8 × = RM1,800) —
   the 16/7 "backfill" was DELETED (that payment was never made). Credits 10/18→RM100, 61→RM200.
 - **▶ OWNER NEXT:** Kulaly creates the real 17/7 July run in-UI (11 students, RM2,200 — the 7
-  already-paid grey out as "Already paid for this month") → signs → Suresh countersigns → Vircle
+  already-paid grey out as "Already paid for this month") → signs → the org admin countersigns → Vircle
   emailed + CSV filed. Send SRI UMAYAL's award email: `AWARD_EMAIL_APP_IDS=115` + the
   `send-award-offer-emails` job (raises her Action-Centre card automatically).
 - **▶ CARRY:** Tamil review of the restructured award email + `admin.payments.*` + eWallet-ID
@@ -10217,7 +10217,7 @@ organisation roles gained the write powers the matrix promises, all org-fenced +
   org_admin, Add-Tenant — all super-only. Finance role future.
 - **3815 pytest + 530 jest**; tsc clean. **▶ OWNER-GATED ROLLOUT (not run):** smoke as
   `owner.admin@example.com` (org_admin test acct) → assign a reviewer, three boxes act, record-then-QC
-  refused, no Revoke on the sole tenant admin; then revert that account → `reviewer` and brief Suresh.
+  refused, no Revoke on the sole tenant admin; then revert that account → `reviewer` and brief the org admin.
   **▶ CARRY:** Tamil review of `qcDecision.selfVerdictForbidden` + `administration.viewOnlyNote`/`lastOrgAdmin`.
 
 **✅ SHIPPED + LIVE 2026-07-15 — Administration panel + surface partition + `org_admin` role**
@@ -10234,7 +10234,7 @@ Delegation of BrightPath staff management + a platform-PII security fix, one dep
   referral partner · add-tenant) + super/org_admin ORG section (invite reviewers/admins + org-scoped
   staff table · disabled Billing). `/admin/invite` redirects here. i18n en/ms/ta + new guard test.
 - **Add-tenant** (super): inviting `org_admin` creates/binds a tenant org + `module_scholarship=True`.
-- 3770 pytest + 506 jest. **▶ OWNER-GATED ROLLOUT (not yet run):** promote Suresh
+- 3770 pytest + 506 jest. **▶ OWNER-GATED ROLLOUT (not yet run):** promote the org admin
   (`staff.approver@example.com`, currently qc/BrightPath, id 4) — `UPDATE partner_admins SET role='org_admin'
   WHERE email='staff.approver@example.com'` — then the live walkthrough (sees only the org section, invites
   one reviewer, still QCs, CANNOT reach Students/Dashboard/Course-Data). Finance role + billing metering parked.
@@ -10652,7 +10652,7 @@ A systematic "why can't each shortlisted student submit?" pass (new `stuck_repor
 - **Recommendation card**: reviewer + QC attributed separately (`recommended_by`, migration `0095`).
   **Gopal honesty** (no false "not blocked"); **OCR name-guard** (fused-header → unreadable).
 - 2224 scholarship pytest. **6 near-miss students unblocked by systemic fixes** (#19/#28/#48/#56/#88 +
-  #126). Data: #88 STR earner→father; 4 genuine QC-accepts attributed to Suresh; #16→shortlisted.
+  #126). Data: #88 STR earner→father; 4 genuine QC-accepts attributed to the org admin; #16→shortlisted.
 
 **▶ DEPLOY GOTCHA (2026-07-09, see lessons.md):** two pushes (`a5cd592`, `9fe52e72`) did NOT trigger a
 Cloud Build (webhook miss) — the service ran stale code while I'd "verified live" using LOCAL code vs
@@ -10946,7 +10946,7 @@ scholarship pytest + 412 jest; tsc clean.
 Owner follow-ups: review the reconciled comprehension-quiz copy (esp. Tamil) before
 `BURSARY_AGREEMENT_ENABLED` ever flips; decide the WhatsApp opt-in default before go-live;
 optional GitHub-support request to scrub the purged PII objects. P3 leftovers feed the
-small-change lane (see the roadmap's Backlog). Operational: Suresh QCs the 12 legacy
+small-change lane (see the roadmap's Backlog). Operational: the org admin QCs the 12 legacy
 awaiting-QC students; salary/pension re-run.
 
 **✅ SHIPPED 2026-07-03 — Code-health Sprint 5 (final; infra & guardrails; branch
@@ -11019,7 +11019,7 @@ B40 green), and the 64-key subject-map drift vs `subjects.ts` is synced + pinned
 - 1960 scholarship pytest (net; +5 `TestPublishBoundToQc`, 1 reopen test updated); NO FE change (reviewer
   message stays accurate; pool is backend-gated); NO migration.
 - **▶ DEPLOY (owner-gated): push `main` — code only, NO migrate-first, NO data backfill.** The 12 legacy
-  awaiting-QC students still carry `anon_markdown`/`anon_blurb`/share-consent (verified), so when Suresh
+  awaiting-QC students still carry `anon_markdown`/`anon_blurb`/share-consent (verified), so when the org admin
   QC-Accepts each, `publish_profile_to_pool` re-publishes it automatically → back in the pool, one at a time
   (sponsors notified per acceptance, not a bulk blast). IDs: 20,21,33,35,51,53,62,72,75,76,95,104.
 
@@ -11029,7 +11029,7 @@ a **self-QC guard** (`_require_qc` → 403 `self_qc_forbidden`; cockpit hides th
 case's assigned reviewer). `services._can_review` + assignable list include `qc`. **Nav split:** `admin`+`qc`
 are BrightPath roles → `Scholarship · Sponsors · Profile · Guide · FAQ` (dropped HalaTuju Dashboard/Students/
 Course-Data, which only `super` keeps); BrightPath roles landing on `/admin` redirect to `/admin/scholarship`.
-No migration. +5 pytest. **Owner follow-up:** flip Suresh to `role='qc'` when his review experience on #66 is
+No migration. +5 pytest. **Owner follow-up:** flip the org admin to `role='qc'` when his review experience on #66 is
 done (he's `admin` reviewing it now); one unified `partner` = HalaTuju org rep, a partner Scholarship view is
 future **TD-155**.
 
@@ -11074,7 +11074,7 @@ them; reviewer=assigned-only; super=any; partner=none. A view-all admin is now a
 One shared gate `_AdminBase._can_review_app`/`_require_app_write` (25 endpoints + 2 special). FE cockpit
 `canWrite = super || assigned-to-me` (role endpoint returns `admin_id`). Partner nav lost Guide/FAQ.
 No migration. Retro `docs/retrospectives/retrospective-2026-07-02-assignment-write-permission.md`.
-- **Immediate follow-up (owner-gated):** enable **Suresh** as a selective reviewer — he stays `role='admin'`
+- **Immediate follow-up (owner-gated):** enable **the org admin** as a selective reviewer — he stays `role='admin'`
   (no change); the super-admin just **assigns him the chosen students** and edit controls appear on those.
   Assign only students he does **not** fund (conflict-of-interest guard). Optional: give him a
   `reviewer_profile` if he'll conduct interviews (language matching / interviewer email).

@@ -31,7 +31,7 @@ const draw = (rows: AdminItem[]) => render(<StaffTable rows={rows} canAct={false
 const ui = () => within(document.querySelector('[data-testid="table-scroller"]') as HTMLElement)
 
 it('says a paused reviewer is paused, instead of calling them active', () => {
-  draw([row({ id: 1, name: 'Sevanthi', paused: true, paused_at: '2026-08-02T17:11:18Z' })])
+  draw([row({ id: 1, name: 'Reviewer Contoh A', paused: true, paused_at: '2026-08-02T17:11:18Z' })])
   expect(ui().getByText('admin.reviewers.status.paused')).toBeTruthy()
   expect(screen.queryByText('admin.active')).toBeNull()
 })

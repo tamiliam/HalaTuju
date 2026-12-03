@@ -10408,7 +10408,7 @@ Built on branch `perm-s3` (base `09b8766e`, Sprints 1-2 live). **Not pushed, not
 
 ## Request #39, Sprint 2 of 4 — Finance approves payment runs - 2026-10-19
 
-Built on branch `perm-s2` (base `378c7601`, Sprint 1 live). **Not pushed, not deployed. No migration.** Adversarial review pending. Owner ruling 2026-10-19 (option A): *"Finance role currently doesn't have clear action items. I would like the role to be able to approve payment — the work that Suresh does today."* Roadmap: `docs/plans/archive/2026-10-19-staff-permissions-roadmap.md`; decision: `docs/decisions.md` 2026-10-19 (Sprint 2); cutover: `docs/scholarship/finance-approves-cutover.md` (the lead's read-only pre-deploy query; deploy when no run is mid-chain).
+Built on branch `perm-s2` (base `378c7601`, Sprint 1 live). **Not pushed, not deployed. No migration.** Adversarial review pending. Owner ruling 2026-10-19 (option A): *"Finance role currently doesn't have clear action items. I would like the role to be able to approve payment — the work that the org admin does today."* Roadmap: `docs/plans/archive/2026-10-19-staff-permissions-roadmap.md`; decision: `docs/decisions.md` 2026-10-19 (Sprint 2); cutover: `docs/scholarship/finance-approves-cutover.md` (the lead's read-only pre-deploy query; deploy when no run is mid-chain).
 
 - **Moves-only split first, its own commit:** the run sign-off chain (`finance_check_required`, `_collected_signer_emails`, `sign`, `cancel`) → new `apps/scholarship/payments_chain.py`, re-exported from `payments.py`; `payments.py` 748 → 632 (budget 736 → 632).
 - **Changed — Admin PREPARES, Finance APPROVES, and that approval completes the run** (releases Vircle → students, writes the disbursements, emails Vircle "prepared by … and approved by …" with the approver CC'd). The organisation admin no longer countersigns; they keep create / edit / cancel and **approve only under the per-run fallback** — when no active `payments_approve` holder who has not signed the run exists (no Finance person; the only one prepared or already checked it; revoked or switched mid-run). Nothing in flight strands (four in-flight rows, each a test).
@@ -18962,7 +18962,7 @@ jest 1470 · `next lint` 0 · i18n 4534×3 (no new keys) · `next build` clean �
 silent, found from one support request whose title was about something else entirely.
 
 - **⚠ THE REPORTED BUG WAS NOT THE BUG, AND THE REPORTER SAID SO HIMSELF.** #20 was filed as
-  *"Kaneswaran's Reviewer report error"*; the following day Suresh withdrew it — *"no problem
+  *"Kaneswaran's Reviewer report error"*; the following day the org admin withdrew it — *"no problem
   with the report !!"* — and described a different thing underneath. **Reading only the title
   would have shipped a fix to a working feature.**
 - **⚠ THE FOUR PASS/FAIL MARKS ARE A SCORECARD OF THE AI, NOT A JUDGEMENT ON THE STUDENT.**
@@ -19390,9 +19390,9 @@ on #113 afterwards.
 **No migration.** Backend only, one new management command; the data pass is DONE on production.
 
 - **The report:** application #137's cockpit read *"Interviewed by Ve. Elanjelian"* beside a
-  decline recorded by Suresh Thirugnanam. The owner holds TWO accounts of that name
+  decline recorded by the org admin. The owner holds TWO accounts of that name
   (`tamiliam@gmail.com` super, `owner.admin@example.com` org_admin), so the screen could not say which —
-  and the answer was neither: **Suresh wrote the findings.** He submitted the session at 15:46:04,
+  and the answer was neither: **the org admin wrote the findings.** He submitted the session at 15:46:04,
   recorded a `verdict_reason` byte-identical to the interview note 32s later, and declined 14s
   after that. All on 15 July. The credited session row was created **13 July**, and its only
   finding is `{"device_in_funding": {"verdict": "deleted"}}` — one click clearing an agenda item.
@@ -19418,7 +19418,7 @@ on #113 afterwards.
 - `updated_at` is deliberately not bumped (`update_fields`): correcting a credit is not an edit of
   the interview, and a moved timestamp would misreport when the findings were last written.
 - **Production, verified after:** 25 re-credited, **4 already correct** (#31/#67/#84/#87 — the
-  owner's own, confirmed by him), 0 skipped; a second run reports 0. #137 reads Suresh, #13 reads
+  owner's own, confirmed by him), 0 skipped; a second run reports 0. #137 reads the org admin, #13 reads
   Balan, and #137's `updated_at` still reads 15:46:04. One `AUDIT interview_credit_repair` line per
   change — `award_amount`'s missing audit line (TD-203) is the lesson being applied.
 - **⚠ NOT DEPLOYED, and it does not need to be** — the command is a one-off already run against
@@ -19822,7 +19822,7 @@ one stored body could not say both without one of them reading wrongly.
 ### Five fixes off the owner's live review
 
 - **The outcome bar was saying something false.** Balan's "Declined: 1" was application #71 — he
-  recorded a *recommend* and Suresh rejected it. Five decisions across five reviewers were
+  recorded a *recommend* and the org admin rejected it. Five decisions across five reviewers were
   mislabelled that way. Three bands now: recommended, declined by them, **rejected after review**.
 - **⚠ THE "DECIDED BY SOMEBODY ELSE" EXCLUSION WAS WRONG AND IS GONE.** Those cases were being
   dropped from a reviewer's record on the reasoning that another person's judgement should not land
@@ -20884,7 +20884,7 @@ as they were, so the two can be compared before either is removed.
 
 ## Sponsor terms — an org_admin can publish — 2026-07-28
 
-Owner: *"I'll allow Suresh to publish the terms."* Suresh is `org_admin`; the owner is the only
+Owner: *"I'll allow the org admin to publish the terms."* The org admin is `org_admin`; the owner is the only
 super, so publish was closed to him.
 
 ### Changed
@@ -21351,7 +21351,7 @@ migration, no new endpoint.**
   cannot disagree with the fenced figures. Server-side would have meant three new endpoints for
   the detail tables (they share one payload) plus a `Subquery` so `students` could be ordered
   without reintroducing the join fan-out that inflates `given`. Revisit above ~200 sponsors (TD-190).
-- On production today only **one** of the four tables reaches the threshold — Suresh Thiru's 38
+- On production today only **one** of the four tables reaches the threshold — the org admin's 38
   sponsorships; the others are 9, 8 and 1 rows. The tests use those exact counts, so the
   thresholds are pinned against real data rather than invented numbers.
 - **1032 jest** (67 suites); `tsc` clean.
@@ -21515,9 +21515,9 @@ Both run against production after the sponsor S2 deploy, owner-authorised, verif
   sponsors 4, 5, 8, 7, 9; `joined_at` stamped with each sponsor's own registration date. Ids 4, 6
   and 8 have no matching sponsor and stay open. Every row passed the same guards the live path
   applies plus the backfill's timing check — and the timings make the case: Bharathan registered
-  **14 minutes** after his invite, Divya 10, Suresh 17. All three were reading as unconverted.
+  **14 minutes** after his invite, Divya 10, the org admin 17. All three were reading as unconverted.
 - **The six legacy credits now carry a signature pair** — `Ve. Elanjelian` as recorder,
-  `Suresh Thirugnanam` as approver, both stamped with the credit's `created_at`
+  `the org admin` as approver, both stamped with the credit's `created_at`
   (owner-attested: *"we both did discuss"*). They predate the chain, so they had no signers and
   the table rendered a green **Confirmed** badge above amber "Not yet recorded" lines.
   **`external_reference` was deliberately left blank on all six** — that field reconciles 1:1
@@ -22188,7 +22188,7 @@ Proposal, decisions and the full re-consent arithmetic: `docs/scholarship/consen
 - **+6 jest** (754) / 3418 pytest on the merged tree. `next build` clean.
 - **▶ OUTSTANDING, and the consent is live without them:** (1) the **contract clause** — the
   `2026 BPB Student Agreement Final 240726` draft obliges the student to evidence use of funds to the
-  **Foundation** only (`Donor` = `counterparty_name`, currently Suresh Thirugnanam) and its
+  **Foundation** only (`Donor` = `counterparty_name`, currently the org admin) and its
   Confidentiality clause bars onward disclosure absent written agreement, so the two documents
   disagree until it lands; (2) **lawyer review** of the deployed wording; (3) **re-consent** — 83
   active consents (draft-3: 19, draft-5: 61, draft-6: 3), **49 already sponsor-visible**, **32 given
@@ -22545,8 +22545,8 @@ backend change (both facts were already on the admin payload and simply weren't 
   The card rendered a lone "✗ Declined by {rejected_by}", crediting the whole decision to the QC and
   erasing the reviewer who interviewed the student — while an ACCEPTED case (#123) named both. New
   pure `officerCockpit.rejectionTrail(app)` returns the ordered steps and the card renders them:
-  **"✗ Interviewed and declined by (name removed) · 23/07/2026" → "✗ Rejection accepted by Suresh
-  Thirugnanam · 23/07/2026"**, mirroring the accept card. It also covers the paths the old
+  **"✗ Interviewed and declined by (name removed) · 23/07/2026" → "✗ Rejection accepted by the org admin
+  · 23/07/2026"**, mirroring the accept card. It also covers the paths the old
   single-branch code got wrong: a reopened DECLINE previously read "Interviewed and **recommended**
   by …", and a post-award contractual decline dropped the recommend + QC-accept history entirely.
   One step only when the same person recorded and confirmed (a super) — naming one person twice
@@ -23812,7 +23812,7 @@ prerequisite was cancelled and folded into this sprint.
 
 - **Changed — `bursary.py` renders from the template.** `particulars_for(app,
   template, locale)` takes the payment-schedule text (from the app's schedule
-  row), progress standard and counterparty (Suresh) from the template — killing the
+  row), progress standard and counterparty (the org admin) from the template — killing the
   wrong `DEFAULT_PAYMENT_SCHEDULE` free text; falls back to the constants when
   there's no template. `render_agreement_html(..., template)` renders the title/
   preamble/clauses from the template, a **Schedule 1 payment table** (gap months
@@ -24069,7 +24069,7 @@ Benchmarked against Funding Societies / LinkedFinance; anonymity stays inviolate
 
 ## Payments live-review arc — owner-driven hardening after the P3 cutover — 2026-07-16/17
 
-Six deploy rounds off the owner's live testing (Kulaly + Suresh walked the real flow), fixing
+Six deploy rounds off the owner's live testing (Kulaly + the org admin walked the real flow), fixing
 the rules the cutover exposed and finishing the send-to-Vircle chain end to end.
 
 - **Pathway payment floors (hard)** — a pathway is paid only from its start month, even for a
@@ -24114,7 +24114,7 @@ An owner live-review arc off real records (#66, #56, #50, #21; org_admin testing
 
 ### Fixed
 - **Cockpit assign dropdown renders the CURRENT assignee whatever their role** (`ec9279ed`) —
-  #66 (assigned to Suresh as `qc`, later promoted `org_admin`) read "Unassigned": the option list
+  #66 (assigned to the org admin as `qc`, later promoted `org_admin`) read "Unassigned": the option list
   was reviewer/super-only and a controlled `<select>` whose value matches no option silently shows
   the default. A super may now also pick any review-capable staff (matches
   `services.REVIEW_ROLES`); senior roles are suffixed in the label.
@@ -24124,7 +24124,7 @@ An owner live-review arc off real records (#66, #56, #50, #21; org_admin testing
   server bounced `not_ready`. `AdminApplicationListSerializer` now ships `ready_for_assignment`;
   the row disables with a "not ready" tooltip. +serializer-wiring test.
 - **List assign dropdown mirrors the cockpit offer rule** (`1178df13`) — it offered Kulaly
-  (`admin`) + Suresh (`org_admin`) to an org_admin caller — picks the server refuses
+  (`admin`) + the org admin (`org_admin`) to an org_admin caller — picks the server refuses
   (`bad_assignee`). ONE rule on both surfaces now: super → any review-capable staff; non-super →
   own-org reviewers only; the row's current assignee always renders.
 
@@ -24150,7 +24150,7 @@ An owner live-review arc off real records (#66, #56, #50, #21; org_admin testing
   STPM offers (the text mentions studying at a UKM campus, hence the UA-name anchor), not the
   official letter; owner policy floors a pemakluman at suspect. The `stpm`-classified population
   is uniformly genuine (24 × 0.867) — no signature tuning, no reextract, no classifier guard.
-- **Suresh reopen→decline on #21 (KISHANTAN)** — QC-Reopen passes every gate (role / org / stage /
+- **The org admin reopen→decline on #21 (KISHANTAN)** — QC-Reopen passes every gate (role / org / stage /
   self-QC / recorder); decline follows once the reopen unlocks the panel. The FE deliberately
   offers NO direct decline at Awaiting QC — the recorded-verdict freeze preserves the two-person
   trail.
@@ -24177,7 +24177,7 @@ live backfill against prod. Plan `docs/plans/archive/2026-07-16-payments-module-
   history), and the three derived credits (app 10 → RM100, app 18 → RM100, app 61 → RM200).
 - **Verified (read-only)** — a simulated **1 Aug 2026** run yields 28 payable, 0 greyed:
   **25×RM200 + app 10 RM100 + app 18 RM100 + app 61 RM0** (credit). The real draft is left for the
-  owner/admins to create in the UI (Poongulali maker → Suresh approver).
+  owner/admins to create in the UI (Poongulali maker → the org admin approver).
 
 ## Payments module — Sprint P2: API + UI (Vircle ID capture, run pages) — 2026-07-16
 
@@ -24483,7 +24483,7 @@ fix. Two sprints, one deploy (`courses/0064` choices-only, migrate-first). Retro
 ### Notes
 - Staff delegation is org-fenced: cross-org/super targets → 404 (no existence leak); org_admin
   invites are forced to the caller's own org.
-- Owner-gated rollout (not yet run): promote Suresh (`staff.approver@example.com`, currently qc/BrightPath)
+- Owner-gated rollout (not yet run): promote the org admin (`staff.approver@example.com`, currently qc/BrightPath)
   to `org_admin`, then a live walkthrough. Finance role + real billing metering stay parked.
 - Tests: 3770 pytest + 506 jest passing.
 
@@ -26930,7 +26930,7 @@ pytest + 455 jest**; golden masters intact.
   of the thin "accept + onboarding-ack": the **student** signs (typed name + NRIC), the **parent/guardian** co-signs
   **in-session** as **surety/guarantor** (name + NRIC + relationship, hard-gated against the compulsory `parent_ic`
   Vision-OCR — reusing the consent-submit guardian gate, adults included), the **Foundation** is the counterparty
-  (interim signatory from `FOUNDATION_SIGNATORY_*` settings, "Suresh" for now), and the referring **partner org** is a
+  (interim signatory from `FOUNDATION_SIGNATORY_*` settings, "Sampel" for now), and the referring **partner org** is a
   **non-blocking witness**. **The donor is never a party and never named** — anonymity is preserved end-to-end (the
   rendered agreement + PDF carry no donor reference). For a minor the guardian's single signature covers both consent +
   surety; an adult needs student-primary + parent-surety. New `BursaryAgreement` model (`bursary_agreements`,

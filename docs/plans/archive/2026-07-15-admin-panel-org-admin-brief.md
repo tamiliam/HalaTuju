@@ -7,12 +7,12 @@
 
 ## Context
 
-BrightPath's promoter (Suresh, currently QC) is taking over day-to-day staff management. The current "Invite" page is a super-only grab-bag, and — critical finding — the frontend nav already hides platform pages from org roles, but the **backend does not**: a `role=admin` account can fetch the platform-wide student directory, dashboard stats, and course data by direct API call (`get_partner_students` grants `admin` ALL students). This sprint pair: (1) partitions the platform surface backend-side, (2) introduces the **`org_admin`** role (organisation superadmin: org-wide read + QC + staff management), (3) rebuilds Invite as a two-section **Administration** panel per the approved Stitch v2 (platform section: invite referral partner + add tenant; org section: invite reviewers/admins + disabled "Billing & usage — coming soon"), and (4) ends with Suresh promoted to BrightPath org superadmin. Design/role rationale is in memory `halatuju_org_roles_billing.md`; the platform plan of record is `docs/plans/archive/2026-07-14-platform-roadmap-draft.md` (this work = the agreed gate-split pull-forward of Sprint-12/10 slices).
+BrightPath's promoter (the org admin, currently QC) is taking over day-to-day staff management. The current "Invite" page is a super-only grab-bag, and — critical finding — the frontend nav already hides platform pages from org roles, but the **backend does not**: a `role=admin` account can fetch the platform-wide student directory, dashboard stats, and course data by direct API call (`get_partner_students` grants `admin` ALL students). This sprint pair: (1) partitions the platform surface backend-side, (2) introduces the **`org_admin`** role (organisation superadmin: org-wide read + QC + staff management), (3) rebuilds Invite as a two-section **Administration** panel per the approved Stitch v2 (platform section: invite referral partner + add tenant; org section: invite reviewers/admins + disabled "Billing & usage — coming soon"), and (4) ends with the org admin promoted to BrightPath org superadmin. Design/role rationale is in memory `halatuju_org_roles_billing.md`; the platform plan of record is `docs/plans/archive/2026-07-14-platform-roadmap-draft.md` (this work = the agreed gate-split pull-forward of Sprint-12/10 slices).
 
 ## Ground rules
 
 1. Follow `Settings/_workflows/sprint-start.md`/`sprint-close.md`; full pytest (3,713+, ~6½ min) green before each commit; jest + `next build` green for Sprint B. Never two heavy suites at once (8GB).
-2. Follow `docs/build-for-tenancy-conventions.md`. Access control NEVER keys off `PartnerAdmin.org`/`referred_by_org` (referral semantics). "Super" vocabulary = platform only; Suresh-facing label is **"Organisation admin"**.
+2. Follow `docs/build-for-tenancy-conventions.md`. Access control NEVER keys off `PartnerAdmin.org`/`referred_by_org` (referral semantics). "Super" vocabulary = platform only; the org admin-facing label is **"Organisation admin"**.
 3. The org-fence CI guards are live and WILL fail your build until satisfied (see §A7).
 4. Migration numbering: next is `courses/0064` (courses at 0063, scholarship at 0100). The role addition is **choices-only (no DDL)** — precedent: courses/0060. Migrate-first therefore = record the `django_migrations` row via Supabase MCP before push (house pattern; runbook style of `docs/plans/archive/2026-07-15-sprint1-migrate-first.md`, DDL section empty).
 5. British English UI text; i18n en/ms/ta (Tamil per the style guide; follow existing `admin.*` translations for register).
@@ -89,14 +89,14 @@ Per approved Stitch v2 — cPanel icon grid, click opens subpanel below:
 
 1. Migrate-first: record `courses/0064` in `django_migrations` via Supabase MCP (choices-only — no DDL; verify with a SELECT). If the MCP is absent, STOP and hand over — do not push.
 2. Push both commits → match build by SHORT_SHA → smoke: super login sees Administration (both sections) + Dashboard/Students/Course Data intact; a reviewer sees no Administration and gets 403 on `/api/v1/admin/students/`.
-3. **Rollout (owner-gated, document in the close):** promote Suresh — `UPDATE partner_admins SET role='org_admin' WHERE email='staff.approver@example.com'` via Supabase MCP (house precedent: the qc-grant), verify `owning_organisation` is BrightPath, then live walkthrough with him: sees only the org section, invites one reviewer end-to-end, still can QC, CANNOT reach Students/Dashboard/Course Data.
-4. Sprint-close workflow: retro, CHANGELOG (both sprints), CLAUDE.md Next Sprint, memory update (`halatuju_org_roles_billing.md`: panel SHIPPED, Suresh promoted), `wat_lint.py`.
+3. **Rollout (owner-gated, document in the close):** promote the org admin — `UPDATE partner_admins SET role='org_admin' WHERE email='staff.approver@example.com'` via Supabase MCP (house precedent: the qc-grant), verify `owning_organisation` is BrightPath, then live walkthrough with him: sees only the org section, invites one reviewer end-to-end, still can QC, CANNOT reach Students/Dashboard/Course Data.
+4. Sprint-close workflow: retro, CHANGELOG (both sprints), CLAUDE.md Next Sprint, memory update (`halatuju_org_roles_billing.md`: panel SHIPPED, the org admin promoted), `wat_lint.py`.
 
 ## Verification
 
 - Backend: the A3/A4/A5 test matrix + fence-proof suite with org_admin tenants green in the full run.
 - Frontend: jest (incl. the new i18n guard) + `next build`; visual check of the panel vs the approved Stitch v2.
-- Live: the smoke + Suresh walkthrough above; zero new error logs.
+- Live: the smoke + the org admin walkthrough above; zero new error logs.
 
 ## Sizing & risks
 

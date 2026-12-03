@@ -47,7 +47,7 @@ class SchedulingServiceTests(TestCase):
         # tuple in scheduling._can_review blocked this with 'not_reviewer' — 2026-07-10).
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='qc-uid', role='qc', is_active=True,
-            name='Suresh', email='qc@example.com')
+            name='Sampel', email='qc@example.com')
         # A 'partner' (org rep) is never a review target — the genuine not_reviewer case.
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,

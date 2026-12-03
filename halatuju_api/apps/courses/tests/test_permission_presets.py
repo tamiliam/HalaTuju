@@ -25,7 +25,7 @@ Spending flags and category doors, and the served `assignable` flag) — each wr
 behaviour before the conversion and green on it.
 
 ⚠ SPRINT 2 CHANGED ONLY THE ROWS MARKED `s2`, and each names the owner's ruling of 2026-10-19
-("Finance role ... I would like the role to be able to approve payment — the work that Suresh does
+("Finance role ... I would like the role to be able to approve payment — the work that Sampel does
 today"): Finance APPROVES runs, the organisation admin stops countersigning and becomes the fallback
 approver, and no preset holds the CHECK any more. Each `s2` row's `today` is the NEW truth and its
 `was` keeps the Sprint 1 answer, so the flip stays readable. Every other row's `today` is unchanged;

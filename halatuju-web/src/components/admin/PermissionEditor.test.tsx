@@ -133,7 +133,7 @@ it('asks the server for a dry run and words the line from its answer (Rohini\'s 
 })
 
 it('names every consequence the server returns, and what is taken away', async () => {
-  const fin = { ...ROHINI, name: 'Suresh', role: 'finance', preset: ['payments_approve'],
+  const fin = { ...ROHINI, name: 'Sampel', role: 'finance', preset: ['payments_approve'],
                 permissions: ['payments_approve'] }
   mockApi.saveStaffPermissions.mockResolvedValue(plan({
     added: ['review'], removed: ['payments_approve'],
@@ -143,14 +143,14 @@ it('names every consequence the server returns, and what is taken away', async (
   fireEvent.click(toggle('payments_approve'))
   const line = await screen.findByRole('status')
   await waitFor(() => expect(line.textContent).toContain('admin.permEditor.effect.approver_fallback_on'))
-  expect(line.textContent).toContain('admin.permEditor.takes(name=Suresh;list=“admin.perm.payments_approve.name”)')
-  expect(line.textContent).toContain('admin.permEditor.effect.files_widened_assigned(name=Suresh)')
+  expect(line.textContent).toContain('admin.permEditor.takes(name=Sampel;list=“admin.perm.payments_approve.name”)')
+  expect(line.textContent).toContain('admin.permEditor.effect.files_widened_assigned(name=Sampel)')
   expect(line.textContent).not.toContain('admin.permEditor.nothingElse')
 })
 
 it('says the withdrawal approve seat needs every case, in all three languages', async () => {
   // A1.13b review fix: the server names `withdraw_approve_needs_view`; the line is worded per locale.
-  const fin = { ...ROHINI, name: 'Suresh', role: 'finance', preset: ['payments_approve'],
+  const fin = { ...ROHINI, name: 'Sampel', role: 'finance', preset: ['payments_approve'],
                 permissions: ['payments_approve'] }
   mockApi.saveStaffPermissions.mockResolvedValue(plan({
     added: ['award_withdraw_approve'], consequences: ['withdraw_approve_needs_view'],
@@ -159,7 +159,7 @@ it('says the withdrawal approve seat needs every case, in all three languages', 
   fireEvent.click(toggle('award_withdraw_approve'))
   const line = await screen.findByRole('status')
   await waitFor(() => expect(line.textContent).toContain(
-    'admin.permEditor.effect.withdraw_approve_needs_view(name=Suresh)'))
+    'admin.permEditor.effect.withdraw_approve_needs_view(name=Sampel)'))
   for (const messages of [en, ms, ta]) {
     const said = (messages as { admin: { permEditor: { effect: Record<string, string> } } })
       .admin.permEditor.effect.withdraw_approve_needs_view

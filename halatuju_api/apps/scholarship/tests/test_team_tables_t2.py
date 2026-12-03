@@ -44,7 +44,7 @@ class _Base(TestCase):
         mail.outbox = []
         self.org = make_org()
         self.other = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org, name='Suresh')
+        self.lead = make_admin('org_admin', owning_org=self.org, name='Sampel')
         self.cohort = make_cohort(owning_organisation=self.org)
 
     def act(self, caller, table, target, action, dry_run=False):

@@ -2090,7 +2090,7 @@ Each is an open entry with a defining line in the register body (read it there).
   `apps/scholarship/bursary.py` (it currently carries a "DRAFT — pending legal review" banner, EN+BM; Tamil not yet
   drafted) and confirms typed e-signature sufficiency for this contract type (Malaysia ECA 2006 — a bursary is not an
   excluded instrument, but confirm); and (2) **the Foundation entity + signatory are finalised** (interim
-  `FOUNDATION_SIGNATORY_NAME/_TITLE/_NRIC` = "Suresh"; old agreements stand as signed when the entity changes). **To
+  `FOUNDATION_SIGNATORY_NAME/_TITLE/_NRIC` = "Sampel"; old agreements stand as signed when the entity changes). **To
   resolve:** owner/legal action (not code) → then set `BURSARY_AGREEMENT_ENABLED=1`. (Logged 2026-06-26.)
 - **TD-141**: **Bursary parent surety signs IN-SESSION only — no separate parent-phone signing link (Phase 2).** v1 has the
   student and parent/guarantor sign on the same device in one sitting (`guarantor_method='in_session'`); the model already
@@ -2227,8 +2227,8 @@ so the *next* extraction change that's really a sprint gets caught at the lane b
 ### [TD-152] Bursary agreement is a NAMED-PERSONAL-DONOR contract until the org is incorporated (ACCEPTED interim; novate to the Foundation on incorporation)
 **Status:** ACCEPTED known issue / deferred (logged 2026-07-01, from the lawyer's contract v2 review). **This is an
 owner decision, not a defect to "fix" now.** The lawyer's `2026 June - Donor Student Conditional Agreement v2` recasts
-the deal as a **two-party contract between the individual donor (Suresh Thirugnanam, personally, with NRIC + home
-address) and the Student** — NOT the anonymised-Foundation model the code was built around. **Owner rationale:** Suresh
+the deal as a **two-party contract between the individual donor (the org admin, personally, with NRIC + home
+address) and the Student** — NOT the anonymised-Foundation model the code was built around. **Owner rationale:** the org admin
 is not merely the donor; he is the **co-founder of the organisation being set up**, and is signing **in his personal
 capacity** until that entity is incorporated. The contract's **Successor Company** clause (novation, cl. "Transfer of
 Rights and Obligations") is the mechanism: on incorporation the Donor novates all rights/obligations to the company, and
@@ -2236,11 +2236,11 @@ Rights and Obligations") is the mechanism: on incorporation the Donor novates al
 **What this defers (all downstream of the same exception — treat as one item):**
 - The code's model is **Foundation-as-counterparty + two-way donor anonymity** (allowlist serializers, anonymised pool,
   leak tests). The *signed contract* currently names an individual donor → the anonymity model and the agreement diverge
-  **on purpose** for now. `FOUNDATION_SIGNATORY_*` interim = "Suresh" already reflects this.
+  **on purpose** for now. `FOUNDATION_SIGNATORY_*` interim = "Sampel" already reflects this.
 - The `bursary.py` template names the **Foundation** as the counterparty; the lawyer's v2 names the **individual Donor**.
   Until the entity exists, the *legal* instrument (v2) and the *rendered* template disagree — the owner is running on the
   lawyer's v2 wording, not the code's template, for any real signing.
-- Personal exposure (Suresh's NRIC + home address to students) + personal liability are accepted for the interim.
+- Personal exposure (the org admin's NRIC + home address to students) + personal liability are accepted for the interim.
 **To resolve (on incorporation — owner/legal, then a code pass):** execute the novation to the new entity; swap the
 agreement counterparty from the individual to the Foundation; reconcile `bursary.py` template wording + the comprehension
 quiz to the final (Foundation) party structure; restore/confirm the anonymity model against the signed instrument.
@@ -2763,7 +2763,7 @@ something only a person could see — a money format mixing `'20000'` with `'300
 column silently dropped, copy that asserted history the column did not have. That is the class of
 defect a click-through catches and a suite does not.
 **To resolve:** the owner smoke listed in the deploy notes — record a credit as Poongulali
-(`admin`), sign as her, countersign as Suresh (`org_admin`), and confirm `available` moves by the
+(`admin`), sign as her, countersign as the org admin (`org_admin`), and confirm `available` moves by the
 amount. It is a five-minute pass, and until it happens the wallet-credit interface is *verified*
 but not *witnessed*. (Logged 2026-07-28, sponsor S2.)
 **⏸ PARKED 2026-07-28 (owner)** — folded into the sponsor-module cluster; deferred until the
@@ -3162,7 +3162,7 @@ close."*** Deferred with the rest of the sponsor-module cluster. **The severity 
 not downgraded.** The park is defensible for exactly one reason: sign-up is invite-only and all nine
 sponsors are known personally to the owner. **It stops being defensible the day a stranger can register**,
 and that day arrives with the entity — which is why the entity is the trigger. Note the happy accident
-that this item's first gating decision (is the counterparty Suresh personally or the new company?) is
+that this item's first gating decision (is the counterparty the org admin personally or the new company?) is
 *answered* by the very event that unparks it. **⚠ If sign-up opens before the registration completes,
 this unparks immediately and ahead of it** — the trigger is open sign-up; the registration is only the
 expected occasion for it.

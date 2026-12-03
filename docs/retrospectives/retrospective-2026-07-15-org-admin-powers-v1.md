@@ -73,7 +73,7 @@ edit was needed — they remain accurate.
    unassigned application (the three boxes act, the QC box shows); record-then-QC on the same
    case is refused (`self_verdict_qc_forbidden`); Administration shows no Revoke on a sole tenant
    admin.
-2. Owner then reverts `owner.admin@example.com` → `reviewer` (Supabase MCP) and briefs Suresh.
+2. Owner then reverts `owner.admin@example.com` → `reviewer` (Supabase MCP) and briefs the org admin.
 
 ## Carry / follow-ups
 

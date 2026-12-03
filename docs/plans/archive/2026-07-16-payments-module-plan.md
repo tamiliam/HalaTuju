@@ -109,8 +109,7 @@ backfill, and future runs alike.
 **D2 — Sign-off = maker → approver, typed full names, two people.**
 `draft → admin_signed → completed` (+ `cancelled`). This is a **maker–checker chain** (owner,
 2026-07-16): the **maker** (first signature, role `admin` — at BrightPath: Poongulali Veeran)
-prepares and signs the run; the **approver** (countersignature, role `org_admin` — Suresh
-Thiru) approves it. The two signers must be **different people** (`super` may fill either
+prepares and signs the run; the **approver** (countersignature, role `org_admin` — the org admin) approves it. The two signers must be **different people** (`super` may fill either
 slot, still not both on one run). The typed name must match the signer's `PartnerAdmin.name`
 exactly (trimmed, case-insensitive) — mirrors the bursary agreement's typed-signature pattern.
 Amounts/exclusions lock after the first signature (editing reverts the run to draft and clears
@@ -383,7 +382,7 @@ Next-Sprint note, retrospective. `wat_lint` + sprint-close per workflow.
 
 **Prod sign-off readiness (verified 2026-07-16):** the full D2 chain exists on BrightPath
 today — maker **Poongulali Veeran** (`staff.maker@example.com`, active `admin`) and approver
-**Suresh Thiru** (`staff.approver@example.com`, active `org_admin`). No role changes needed.
+**The org admin** (`staff.approver@example.com`, active `org_admin`). No role changes needed.
 
 ## 9. Settled with the owner (2026-07-16)
 

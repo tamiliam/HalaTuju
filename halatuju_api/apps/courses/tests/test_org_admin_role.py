@@ -40,7 +40,7 @@ class _Base(TestCase):
             name='Super', email='super@x.com')
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='oa-uid', role='org_admin', is_active=True,
-            owning_organisation=cls.bp, name='Suresh', email='oa@x.com')
+            owning_organisation=cls.bp, name='Sampel', email='oa@x.com')
         cls.admin = PartnerAdmin.objects.create(
             supabase_user_id='admin-uid', role='admin', is_active=True,
             owning_organisation=cls.bp, name='Admin', email='admin@x.com',
@@ -230,7 +230,7 @@ class TestOrgAdminStaffManagement(_Base):
 class TestLastOrgAdminGuard(_Base):
     """The sole active org_admin of a tenant cannot be revoked (matrix; backend enforces)."""
     def test_super_cannot_revoke_sole_org_admin(self):
-        # Suresh (oa-uid) is BrightPath's only org_admin, and has signed in (so counts).
+        # Sampel (oa-uid) is BrightPath's only org_admin, and has signed in (so counts).
         PartnerAdmin.objects.filter(pk=self.org_admin.pk).update(first_seen_at=timezone.now())
         self._auth('super-uid')
         r = self.client.patch(f'/api/v1/admin/admins/{self.org_admin.id}/revoke/',

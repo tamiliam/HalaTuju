@@ -33,7 +33,7 @@
 | D2 | **The finance step is DORMANT until activated.** Activation is data-driven: the org has ≥1 ACTIVE `finance` PartnerAdmin. With none, the chain runs exactly as today (2-step) — **existing payment tests must pass UNMODIFIED**. |
 | D3 | **No Billing & usage work.** The Administration card stays disabled "Coming soon". (Platform-billing design is a separate future deliverable.) |
 | D4 | **Finance gets NO B40 access** (`_b40_scope` = `'none'`): no list, no cockpit, no documents/income/verdicts. Its student view is the funding summary INSIDE the Payments module (§2.6). |
-| D5 | Finance is org_admin-manageable: Suresh can invite Sam himself. |
+| D5 | Finance is org_admin-manageable: the org admin can invite Sam himself. |
 | D6 | Phase 0 fix-forwards ride this run as separate small-change-lane commits. |
 
 ---
@@ -205,7 +205,7 @@ Edit `docs/scholarship/role-matrix.md`:
 
 ### Rollout (OWNER steps — record in the retro, do not perform)
 
-Deploy ships the role **dark** (no finance admin exists → production chain unchanged). Then Suresh (org_admin) or the owner invites Sam via Administration → Invite staff → Finance. The moment Sam's account is active, the checker step arms for BrightPath — **including any run then sitting at `admin_signed`** (deliberate; the FAQ explains the "awaiting finance check" notice).
+Deploy ships the role **dark** (no finance admin exists → production chain unchanged). Then the org admin (org_admin) or the owner invites Sam via Administration → Invite staff → Finance. The moment Sam's account is active, the checker step arms for BrightPath — **including any run then sitting at `admin_signed`** (deliberate; the FAQ explains the "awaiting finance check" notice).
 
 ---
 

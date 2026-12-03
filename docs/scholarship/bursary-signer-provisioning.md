@@ -15,7 +15,7 @@ these env vars on `halatuju-api` (Cloud Run, `--update-env-vars`):
 
 | Env var | Meaning | Current default |
 |---|---|---|
-| `FOUNDATION_SIGNATORY_NAME` | The person who countersigns for the Foundation | `Suresh` |
+| `FOUNDATION_SIGNATORY_NAME` | The person who countersigns for the Foundation | `Sampel` |
 | `FOUNDATION_SIGNATORY_TITLE` | Their title on the agreement | "For and on behalf of the Foundation (interim signatory)" |
 | `FOUNDATION_SIGNATORY_NRIC` | Optional NRIC printed on the agreement | (unset) |
 
@@ -24,7 +24,7 @@ These are read by `bursary.particulars_for()` and frozen onto each agreement at 
 ## 2. The Foundation officer account (who can countersign in the cockpit)
 
 The **countersignature** is SUPER-ONLY (`AdminBursaryCountersignView` requires
-`is_super_admin` / `role='super'`). So the Foundation officer (e.g. Suresh) needs a
+`is_super_admin` / `role='super'`). So the Foundation officer (e.g. The org admin) needs a
 **super** admin account:
 
 1. As an existing super admin, go to **`/admin/invite`**, enter the officer's email,

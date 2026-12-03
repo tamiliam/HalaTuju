@@ -3,7 +3,7 @@
 **Date:** 2026-07-15
 **Scope:** Two sprints, one deploy. (A) backend: the `org_admin` role, a platform-surface
 security partition, and org-scoped staff endpoints; (B) frontend: the Administration panel
-(Stitch v2). Ends with BrightPath's lead (Suresh) ready to become the first organisation
+(Stitch v2). Ends with BrightPath's lead (the org admin) ready to become the first organisation
 admin in the wild.
 **Commits:** `1b14566e` (Sprint A) · `e903f11b` (Sprint B).
 **Migration:** `courses/0064` (choices-only, no DDL) recorded on prod via Supabase MCP before push.

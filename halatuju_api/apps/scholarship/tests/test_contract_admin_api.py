@@ -100,10 +100,10 @@ class TestCreateAndAuthor(_Base):
         self._auth('ct-oa')
         pk = self.client.post(BASE, {'version': 'build'}, format='json').data['id']
         # config
-        r = self.client.patch(f'{BASE}{pk}/', {'counterparty_name': 'Suresh',
+        r = self.client.patch(f'{BASE}{pk}/', {'counterparty_name': 'Sampel',
                               'parent_role': 'co_signer_all'}, format='json')
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data['counterparty_name'], 'Suresh')
+        self.assertEqual(r.data['counterparty_name'], 'Sampel')
         # clauses
         r = self.client.put(f'{BASE}{pk}/clauses/', {'clauses': [
             {'heading_en': 'One', 'body_en': 'Body one', 'is_quiz_candidate': True,
@@ -204,7 +204,7 @@ class TestLifecycleOverApi(_Base):
         t = seed_draft(version)
         self._auth('ct-oa')
         self.client.patch(f'{BASE}{t.id}/',
-                          {'counterparty_name': 'Suresh', 'counterparty_nric': '000000-00-0000'},
+                          {'counterparty_name': 'Sampel', 'counterparty_nric': '000000-00-0000'},
                           format='json')
         r = self.client.post(f'{BASE}{t.id}/vetting/',
                              {'vetted_by_name': 'Lawyer', 'vetted_on': '2026-07-01'}, format='json')

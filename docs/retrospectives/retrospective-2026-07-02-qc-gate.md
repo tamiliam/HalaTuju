@@ -54,7 +54,7 @@ as **AWAITING QC**:
 compiled successfully; app code type-clean at Next's target. Choices-only migration (no DDL).
 
 ## Follow-up (same day) — senior `qc` role + BrightPath/HalaTuju nav split
-The owner refined the model live: Suresh (a co-founder) wants **one** account that (a) reviews his assigned
+The owner refined the model live: the org admin (a co-founder) wants **one** account that (a) reviews his assigned
 students *and* (b) QCs others, plus (c) keeps a view-all admin surface — but only the **bursary** side.
 Delivered:
 - **`qc` = senior superset:** assignable (`services._can_review` + assignable list include `qc`) and can

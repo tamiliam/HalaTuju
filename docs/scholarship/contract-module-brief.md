@@ -55,11 +55,11 @@ the disbursement schedule.
 ## 3. BrightPath v1 content spec (seed the module with this — nothing lost)
 
 The module's **org #1, version 1** = the lawyer's amended v2 with the accepted changes. The **actual
-legal text is owner-held** (contains Suresh's NRIC + address — PII, never commit it); the org admin
+legal text is owner-held** (contains the org admin's NRIC + address — PII, never commit it); the org admin
 uploads it. Recorded here PII-free so the plan is accurate:
 
 ### 3.1 Parties & roles (these drive the FLOW, not just words)
-- **Donor = Suresh, personally** (interim; TD-152). He signs in his personal capacity as co-founder
+- **Donor = the org admin, personally** (interim; TD-152). He signs in his personal capacity as co-founder
   until the org is incorporated, then **novates to the Foundation** (the v2 "Successor Company" clause).
   So the counterparty must render from **config** (a name/title/NRIC), not the hard-coded "Foundation".
 - **Student** — types their signature (name + NRIC).
@@ -188,8 +188,8 @@ owner-authored/approved question (NOT LLM-generated — see challenge #4).
 7. **Multi-language legal parity.** The signed contract + quiz must exist in the language the student
    signs (en/ms/ta). Auto-translating legal text is unsafe → block signing in a language the template
    lacks, or require all three. (BrightPath already carries a Tamil-first-draft debt.)
-8. **Counterparty change over time (novation).** Suresh → Foundation must be forward-only: new signings
-   get the Foundation; already-signed keep Suresh. Versioning covers it; consider a recorded novation.
+8. **Counterparty change over time (novation).** The org admin → Foundation must be forward-only: new signings
+   get the Foundation; already-signed keep the org admin. Versioning covers it; consider a recorded novation.
 9. **Migration / seeding.** BrightPath has a live-dark template + reconciled quiz. Seed org #1 v1 from
    the amended v2 so nothing regresses when the constants are removed. Never leave an org with the flow
    on and no active template.

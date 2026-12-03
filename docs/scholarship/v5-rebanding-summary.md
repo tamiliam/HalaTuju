@@ -36,7 +36,7 @@ pathway fact must not reach `recommended` + sponsor publication unexamined.
 > #20, #21 (salary route); #33, #35, #51, #53, #62, #72, #75, #76 (STR route) — all assigned.
 
 I can't compute each one's live verdict in SQL (needs the engine + prod Storage). The
-operational consequence for whoever QCs these (Suresh):
+operational consequence for whoever QCs these (the org admin):
 
 - On an app whose four tiles are all green/amber/blue → **Accept works as before.**
 - On an app with a **red tile** → **Accept is blocked**, the cockpit lists which fact is red;

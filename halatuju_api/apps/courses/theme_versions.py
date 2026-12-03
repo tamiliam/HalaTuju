@@ -27,7 +27,7 @@ machine.
 
 ── WHO MAY PUBLISH ────────────────────────────────────────────────────────────────────────────────
 An `org_admin`, including a draft they wrote themselves. Owner ruling for sponsor terms, 2026-07-28
-(*"I'll allow Suresh to publish the terms"*), with **deliberately no same-author check** — a test
+(*"I'll allow Sampel to publish the terms"*), with **deliberately no same-author check** — a test
 there pins that so nobody restores one thinking it an oversight. A colour is a smaller decision
 than a binding document, so the same answer holds a fortiori. The ROLE GATE LIVES IN THE VIEW, not
 here, mirroring `sponsor_terms.publish`: a bare shell call must not be able to publish by accident.

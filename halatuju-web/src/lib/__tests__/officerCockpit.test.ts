@@ -1673,7 +1673,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       recommended_by: '',
       recommended_by_name: '',
       recommended_at: null,
-      rejected_by: 'suresh@example.com',
+      rejected_by: 'sampel@example.com',
       rejected_by_name: 'Kumar Sample',
       rejected_at: '2026-07-23T00:00:00Z',
       last_decision_reopen: null,
@@ -1681,17 +1681,17 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
     }
   }
 
-  // The #56 case: Sevanthi interviewed and recorded the decline, Suresh QC-accepted it. Before
-  // this, the card read a lone "Declined by Suresh" — the reviewer had vanished from the record.
+  // The #56 case: Reviewer Contoh A interviewed and recorded the decline, Sampel QC-accepted it. Before
+  // this, the card read a lone "Declined by Sampel" — the reviewer had vanished from the record.
   it('shows reviewer-declined then QC-accepted-the-decline (the #56 case)', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'sevanthi@example.com',
-      verdict_decided_by_name: 'Sevanthi',
+      verdict_decided_by: 'reviewer.a@example.com',
+      verdict_decided_by_name: 'Reviewer Contoh A',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
     expect(steps).toEqual([
-      { kind: 'reviewerDeclined', name: 'Sevanthi', date: '2026-07-22T00:00:00Z' },
+      { kind: 'reviewerDeclined', name: 'Reviewer Contoh A', date: '2026-07-22T00:00:00Z' },
       { kind: 'qcAcceptedDecline', name: 'Kumar Sample', date: '2026-07-23T00:00:00Z' },
     ])
   })
@@ -1699,7 +1699,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('collapses to one step when the same person recorded and confirmed (a super)', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'Suresh@Example.com',   // case-insensitive match
+      verdict_decided_by: 'Sampel@Example.com',   // case-insensitive match
       verdict_decided_by_name: 'Kumar Sample',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
@@ -1720,7 +1720,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       verdict_decided_by_name: 'Kaneswaran',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
-        reopened_by: 'suresh@example.com',
+        reopened_by: 'sampel@example.com',
         reopened_by_name: 'Kumar Sample',
         reviewer_name: 'Kaneswaran',
         reason: 'Merit is 5A-, not selected.',
@@ -1737,12 +1737,12 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('threads a reopened DECLINE: declined → reopened → QC accepted the decline', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'sevanthi@example.com',
-      verdict_decided_by_name: 'Sevanthi',
+      verdict_decided_by: 'reviewer.a@example.com',
+      verdict_decided_by_name: 'Reviewer Contoh A',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
-        reopened_by: 'suresh@example.com', reopened_by_name: 'Kumar Sample',
-        reviewer_name: 'Sevanthi', reason: 'Confirm with the student first.',
+        reopened_by: 'sampel@example.com', reopened_by_name: 'Kumar Sample',
+        reviewer_name: 'Reviewer Contoh A', reason: 'Confirm with the student first.',
         created_at: '2026-07-22T06:00:00Z',
       },
     }))
@@ -1755,7 +1755,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       verdict_decided_by: 'divya@example.com',
       verdict_decided_by_name: 'Divya Adinarayanan',
       verdict_decided_at: '2026-07-22T00:00:00Z',
-      recommended_by: 'suresh@example.com',
+      recommended_by: 'sampel@example.com',
       recommended_by_name: 'Kumar Sample',
       recommended_at: '2026-07-23T00:00:00Z',
     }))
@@ -1765,7 +1765,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   })
 
   it('falls back to the email, then an em dash, when no name is resolved', () => {
-    expect(rejectionTrail(rejected({ rejected_by_name: '' }))[0].name).toBe('suresh@example.com')
+    expect(rejectionTrail(rejected({ rejected_by_name: '' }))[0].name).toBe('sampel@example.com')
     expect(rejectionTrail(rejected({ rejected_by_name: '', rejected_by: '' }))[0].name).toBe('—')
   })
 })

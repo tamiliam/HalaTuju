@@ -6,7 +6,7 @@ full read-all visibility and can now **write on only the applications assigned t
 unchanged (assigned-only); `super` any; `partner` none. A view-all admin is now an assignable target.
 Also trimmed Guide/FAQ from the partner nav.
 
-Driver: Suresh — a view-all admin **and** a funding sponsor — needed to review a selective set of
+Driver: the org admin — a view-all admin **and** a funding sponsor — needed to review a selective set of
 students without being handed the whole programme, which the old role-only model (admin=see-all-no-edit
 XOR reviewer=assigned-only-edit) couldn't express.
 

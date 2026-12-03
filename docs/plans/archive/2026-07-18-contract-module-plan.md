@@ -80,11 +80,11 @@ All six screens approved with two build-time corrections: (1) **no top-level "Co
 
 ## Word import (owner addition, 2026-07-18 — Sprint 4 scope)
 
-Suresh's amended contract arrives as a .docx. New **import-to-populate** flow: `POST admin/scholarship/contract-templates/<pk>/import-docx/` (draft-only, org-fenced, super/org_admin) — extract text (python-docx), then Gemini segments it into a proposed `[{heading, body}]` clause list (same seam + model setting as quiz generation; mocked in tests); the FE shows a **review-before-accept** screen, and only on the author's confirm does it replace the draft's clauses. The uploaded file is an import convenience, NOT retained as a legal artifact — the structured clauses the author reviewed remain the single source of truth (brief challenge #1 intact). Segmentation failures degrade gracefully (author edits by hand).
+The org admin's amended contract arrives as a .docx. New **import-to-populate** flow: `POST admin/scholarship/contract-templates/<pk>/import-docx/` (draft-only, org-fenced, super/org_admin) — extract text (python-docx), then Gemini segments it into a proposed `[{heading, body}]` clause list (same seam + model setting as quiz generation; mocked in tests); the FE shows a **review-before-accept** screen, and only on the author's confirm does it replace the draft's clauses. The uploaded file is an import convenience, NOT retained as a legal artifact — the structured clauses the author reviewed remain the single source of truth (brief challenge #1 intact). Segmentation failures degrade gracefully (author edits by hand).
 
 ## Deferred from v1
 
-Retaining an uploaded PDF/Word as a canonical reference artifact (import-to-populate IS in scope, above) · `minor_only` + `witness_required` enforcement (config exists, P1 refuses) · rich text · `effective_from` scheduled activation · formal novation record (new version covers Suresh→Foundation) · Tamil PDF font (quiz/preview ta fine; contract PDF ta needs a font spike).
+Retaining an uploaded PDF/Word as a canonical reference artifact (import-to-populate IS in scope, above) · `minor_only` + `witness_required` enforcement (config exists, P1 refuses) · rich text · `effective_from` scheduled activation · formal novation record (new version covers the org admin→Foundation) · Tamil PDF font (quiz/preview ta fine; contract PDF ta needs a font spike).
 
 ## Sprints (5; merge continuously — module inert; ONE prod deploy at end of Sprint 5)
 

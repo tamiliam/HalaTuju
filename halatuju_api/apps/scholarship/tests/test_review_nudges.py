@@ -22,7 +22,7 @@ class ReviewNudgeTests(TestCase):
             owning_organisation=cls.org, name='Rohini', email='rohini@example.com')
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='orgadmin-uid', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Suresh', email='orgadmin@example.com')
+            owning_organisation=cls.org, name='Sampel', email='orgadmin@example.com')
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='sup-uid', role='super', is_active=True,
             name='Super', email='super@example.com')

@@ -268,7 +268,7 @@ class TestCreditChainNotifies(CommsBase):
     def test_the_donor_hears_only_at_the_countersignature(self):
         _template('credit_confirmed')
         maker = _admin(self.org, 'admin', 'Poongulali Veeran', 'kulaly@a.com')
-        approver = _admin(self.org, 'org_admin', 'Suresh Thirugnanam', 'suresh@a.com')
+        approver = _admin(self.org, 'org_admin', 'Sampel Contoh', 'sampel@a.com')
         credit = svc.record_admin_credit(
             sponsor=self.sponsor, programme=self.programme, amount=Decimal('5000'),
             external_reference='TRF-9', admin=maker)
@@ -417,7 +417,7 @@ class TestRendering(CommsBase):
     def test_an_optional_token_that_fills_to_nothing_leaves_no_empty_paragraph(self):
         tpl = _template('referral_invite')
         _s, text, html = sponsor_comms.render('referral_invite', tpl, {
-            'inviter_name': 'Suresh', 'invitee_name': 'Friend', 'note': '', 'invite_link': 'x'})
+            'inviter_name': 'Sampel', 'invitee_name': 'Friend', 'note': '', 'invite_link': 'x'})
         self.assertNotIn('<p style="margin:0 0 14px;"></p>', html)
         self.assertNotIn('\n\n\n', text)
 
@@ -450,7 +450,7 @@ class TestEndpoints(CommsBase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.org_admin = _admin(cls.org, 'org_admin', 'Suresh', 'suresh@a.com')
+        cls.org_admin = _admin(cls.org, 'org_admin', 'Sampel', 'sampel@a.com')
         cls.finance = _admin(cls.org, 'finance', 'Sam Finance', 'finance@a.com')
         cls.reviewer = _admin(cls.org, 'reviewer', 'Rev', 'rev@a.com')
 
@@ -484,7 +484,7 @@ class TestEndpoints(CommsBase):
             f'{EMAILS}welcome/', {'enabled': True}, format='json')
         self.assertEqual(res.status_code, 200)
         self.assertTrue(res.data['enabled'])
-        self.assertEqual(SponsorEmailTemplate.objects.get().updated_by_email, 'suresh@a.com')
+        self.assertEqual(SponsorEmailTemplate.objects.get().updated_by_email, 'sampel@a.com')
 
     def test_an_unknown_placeholder_is_refused_with_the_offending_token(self):
         _template('welcome')

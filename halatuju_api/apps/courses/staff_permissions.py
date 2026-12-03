@@ -20,7 +20,7 @@ THE MODEL
 ⚠ THE PRESETS REPRODUCE TODAY, EXCEPT THE PAYMENT CHAIN. `apps/courses/tests/test_permission_presets.py`
 (the golden table) proves it gate by gate. Sprint 1 converted no gate and kept the old payment chain
 (`finance` = the CHECK, `org_admin` = the APPROVAL). **Sprint 2 (owner ruling, 2026-10-19, option A:
-"I would like the role to be able to approve payment — the work that Suresh does today") changed
+"I would like the role to be able to approve payment — the work that Sampel does today") changed
 exactly two rows here:** `finance` now holds `payments_approve`, and the lead tier no longer does —
 the organisation admin approves a run only under the per-run FALLBACK, when nobody else can
 (`apps/scholarship/payments_chain.py`). No preset holds `payments_check`: the middle check is dormant

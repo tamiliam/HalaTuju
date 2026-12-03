@@ -29,7 +29,7 @@ ORDER BY r.organisation_id, r.id;
 --    approvers — ELIGIBLE only once they have signed in, `first_seen_at` NOT NULL) and active
 --    organisation admins (the fallback). A NULL `permissions` is the preset. Expected for
 --    BrightPath (11): finance 1 with signed_in 0 (Periasamy Sinnan, id 24, has never signed in —
---    so Suresh keeps approving under the fallback until he does), org_admin 2. Any row with a
+--    so the org admin keeps approving under the fallback until he does), org_admin 2. Any row with a
 --    NON-NULL permissions list is a custom set (none exist until Sprint 4) — tell the owner.
 SELECT owning_organisation_id, role, count(*) AS active,
        count(*) FILTER (WHERE first_seen_at IS NOT NULL) AS signed_in,
@@ -71,7 +71,7 @@ moment Finance first signs in, they become the approver for every run still in f
 |---|---|
 | `draft` | Unchanged. The maker signs and the "ready" email goes to Finance ("awaits your approval") — or, while Finance has never signed in, to the org admins. |
 | `admin_signed`, organisation has no Finance person | Nobody holds `payments_approve`, so the org admin approves under the fallback, exactly as before. |
-| `admin_signed`, BrightPath with a Finance person (was waiting for Finance's CHECK) | Finance now APPROVES directly and the run completes on that signature; Suresh's countersignature is skipped — the change the owner asked for. |
+| `admin_signed`, BrightPath with a Finance person (was waiting for Finance's CHECK) | Finance now APPROVES directly and the run completes on that signature; the org admin's countersignature is skipped — the change the owner asked for. |
 | `finance_checked` (Finance already checked it) | Distinctness bars Finance from approving too; nobody else is eligible, so the fallback lets the org admin approve, as today. Nothing strands. |
 
 ## After the deploy — what to look at

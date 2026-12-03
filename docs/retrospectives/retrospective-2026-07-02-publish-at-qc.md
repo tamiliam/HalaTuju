@@ -39,7 +39,7 @@ states (unpublished until cleared) rather than papering over it in the read laye
   the reviewer's finalise normally builds it, so QC-Accept usually does zero Gemini work. The 12 already have
   blurbs → no calls.
 - `pool.IN_PROGRAMME_OR_BEYOND` is now unused by the pool gate (kept as documentation of the funded states).
-- Deploy is code-only; **no data backfill**. After deploy, Suresh QCs the 12 the normal way and accepted ones
+- Deploy is code-only; **no data backfill**. After deploy, the org admin QCs the 12 the normal way and accepted ones
   return to the pool automatically.
 
 ## Verification

@@ -2,7 +2,7 @@
 
 Until now neither could be created anywhere: no endpoint, no screen, and `scholarship` registers
 no models in Django admin. Standing up a second gift meant an engineer writing SQL — which is the
-one thing the owner's acceptance test forbids: *"Suresh, as org admin, can do everything on his own
+one thing the owner's acceptance test forbids: *"Sampel, as org admin, can do everything on his own
 without any work from me."*
 
 Fence tests follow the house rule: cross-org is **404, never 403**.
