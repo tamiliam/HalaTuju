@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-903 - two personal names are out of the current files (tests and docs only, 2026-12-03)
+
+- **Problem:** two personal names were still in the current files: one real person's name (first added on 2026-07-25) and one first name used as a fake in TD-885. The owner decided on 3 Dec to remove both from the current files.
+- **Fix:** tests and code comments now use invented names ("Reviewer Contoh A", "Sampel", "Sampel Contoh") and example addresses. Docs, plans and retros use role words. 68 files: 27 code and test files (comments and test data only), 41 docs files. Every assert keeps its meaning.
+- **Not changed:** no application logic, no migration, no `LICENSE`, no test removed or weakened, the guard list in `halatuju-web/src/sandbox/__tests__/sandbox-safety.test.ts` stays, and invented all-capitals student father names stay. The git history is not rewritten; the debt entry TD-903 lists this for the history decision.
+- **Tests:** run by the lead through the test queue. **Phone check:** none.
+
 ### fix: TD-890 - current files no longer hold names, addresses or ids that may belong to real people (tests, comments, docs; 2026-12-03)
 
 - **Problem:** the repository is public. The TD-887 builders listed more places where a tracked file held a value that may belong to a real person: student names from live cases, staff, sponsor and partner names with an email address or a phone, personal email addresses, one partner contact and wallet ids.
