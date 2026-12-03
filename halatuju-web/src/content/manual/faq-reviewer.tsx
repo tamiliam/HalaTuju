@@ -227,7 +227,7 @@ export const REVIEWER_FAQ: QA[] = [
         so the usual order decides: a dated page first, then the newest), nor an application details page that lists the
         applicant&rsquo;s age and address with no status (its Status chip is red: &ldquo;Not an STR approval page (no
         approval shown)&rdquo;); if the status isn&rsquo;t clearly
-        &ldquo;Lulus&rdquo;, ask for the MySTR Semakan Status / Dashboard, or the approval letter.
+        &ldquo;Lulus&rdquo;, ask for the MySTR Semakan Status page (with Maklumat Pembayaran open), or the approval letter.
         <strong> Salary route:</strong> payslips / EPF, judged against the gift&rsquo;s own income cut-off, which has
         two tests: household income at most the gift&rsquo;s limit, and income per person at most its per-person
         limit. Usually passing either one is enough; a gift set to &ldquo;all of these&rdquo; needs both.

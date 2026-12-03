@@ -22,7 +22,7 @@ export const SAMPLE_FILE: Record<string, string> = {
   birth_certificate: 'birth_certificate',
   salary_slip: 'payslip',
   epf: 'epf_statement',
-  str: 'str',
+  str: 'str_letter',
   bank_statement: 'bank_statement',
   income_support_doc: 'income_support_doc',
   water_bill: 'water_bill',
@@ -33,6 +33,22 @@ export const SAMPLE_FILE: Record<string, string> = {
 export function sampleFor(docType: string, kind?: string | null): string | null {
   if (docType === 'higher_results' && kind === 'matric') return 'higher_results_matric'
   return SAMPLE_FILE[docType] ?? null
+}
+
+/**
+ * A type with TWO samples, in the order they are shown. STR: the approval letter, then the MySTR
+ * "Semakan Status" screen with Maklumat Pembayaran open (the student uploads either one).
+ */
+const MANY: Record<string, string[]> = {
+  str: ['str_letter', 'str_portal'],
+}
+
+/** Every sample for a document type, in display order: two for STR, one for the rest, [] when none. */
+export function samplesFor(docType: string, kind?: string | null): string[] {
+  const many = MANY[docType]
+  if (many) return [...many]
+  const one = sampleFor(docType, kind)
+  return one ? [one] : []
 }
 
 export function samplePath(name: string): string {

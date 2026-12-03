@@ -1455,7 +1455,7 @@
       "help": {
         "ic": "A photo of the front of your MyKad. We'll use it to verify your identity and confirm that your name and IC number match your application and supporting documents.",
         "results_slip": "A photo or PDF of your official results slip.",
-        "str": "A MySTR app screenshot (Semakan Status or Dashboard) showing “Lulus”, or a photo/PDF of your STR approval letter — with the recipient's name and IC number.",
+        "str": "A MySTR app screenshot (Semakan Status) showing “Lulus”, or a photo/PDF of your STR approval letter — with the recipient's name and IC number.",
         "salary_slip": "A photo/PDF of your father/mother/guardian's latest salary slip.",
         "epf": "A photo/PDF of your father/mother/guardian's EPF (KWSP) statement.",
         "income_support_doc": "Any ONE of these is enough: a letter from the employer stating the wage, recent bank statements showing the income, or a letter from your community leader (penghulu / ketua kampung).",
@@ -1496,7 +1496,7 @@
           "income_ic_needed": "You've uploaded an income document for this family member, but not that person's MyKad yet. The IC is required — please add it to complete your application, so we can confirm the income document belongs to them.",
           "income_rel_doc_needed": "This family member's IC is in and matches the income document. The last required step is the document that links them to you — a birth certificate for a mother, or a guardianship letter for a guardian. Please upload it to complete your application.",
           "income_rel_doc_unreadable": "You've uploaded your birth certificate (or guardianship letter), but we couldn't read the names on it that link this family member to you — it may be unclear, or the wrong document. Please check it's a clear photo or PDF of the actual document and upload it again to complete your application.",
-          "str_not_current": "We couldn't confirm this STR shows it was approved. To prove your family qualifies, upload your STR showing “Lulus” — a MySTR “Semakan Status” or Dashboard screenshot showing the status “Lulus” (with your parent's name and IC), or your official STR approval letter. A plain screenshot that shows “Lulus” is enough. Please make sure it's your STR (Sumbangan Tunai Rahmah) — a SARA letter is a different aid and isn't accepted on its own. No current STR? You can show your family's income with a salary slip / EPF instead. If your STR is from this year, we may have misread it — upload a clearer copy or the Semakan Status page.",
+          "str_not_current": "We couldn't confirm this STR shows it was approved. To prove your family qualifies, upload your STR showing “Lulus” — a MySTR “Semakan Status” screenshot showing the status “Lulus” (with your parent's name and IC), or your official STR approval letter. A plain screenshot that shows “Lulus” is enough. Please make sure it's your STR (Sumbangan Tunai Rahmah) — a SARA letter is a different aid and isn't accepted on its own. No current STR? You can show your family's income with a salary slip / EPF instead. If your STR is from this year, we may have misread it — upload a clearer copy or the Semakan Status page.",
           "generic": "Something didn't look right with this upload. Have another look, then try uploading again."
         },
         "school_leaving_cert": "A photo/PDF of your school-leaving certificate (surat berhenti sekolah) or testimonial."
@@ -10479,6 +10479,11 @@
       "alt": "A drawing of a sample {type}",
       "caption": "This is a sample drawing, not a real {type}. Do not upload it.",
       "checkHeading": "What we check",
+      "either": "Send one of these two. Either one is enough.",
+      "part": {
+        "str_letter": "1. The STR approval letter (from Kementerian Kewangan)",
+        "str_portal": "2. Or: the MySTR Semakan Status screen"
+      },
       "check": {
         "mykad": { "p1": "IC number matches the one you typed", "p2": "Name is clear and matches your application", "p3": "Whole card in the picture, all four corners", "p4": "Photo is sharp, no glare" },
         "results_slip": { "p1": "Name and IC number match your application", "p2": "Year 2025 and your Angka Giliran", "p3": "All subjects and grades are shown", "p4": "Lembaga Peperiksaan header with crest" },
@@ -10494,7 +10499,8 @@
         "birth_certificate": { "p1": "Child's full name, same as the MyKad", "p2": "Register number and issuer (JPN Malaysia)", "p3": "Father's name and IC number are shown", "p4": "Mother's name and IC number are shown" },
         "payslip": { "p1": "Worker name matches and the month is recent", "p2": "EPF, SOCSO, EIS and PCB lines are shown", "p3": "Earnings and deductions add up", "p4": "Nett pay (take-home) is shown" },
         "epf_statement": { "p1": "Member name, IC number and member number", "p2": "Statement year and date", "p3": "Latest contributions are shown", "p4": "Account balances are shown" },
-        "str": { "p1": "Name and MyKad match the student or parent", "p2": "Status says Lulus (approved)", "p3": "Payment phases for this year (Fasa Bayaran)", "p4": "Total STR amount (Jumlah Bayaran)" },
+        "str_letter": { "p1": "Kementerian Kewangan Malaysia at the top", "p2": "Nama Penerima and IC number match the student or a parent", "p3": "The words “telah diluluskan” (approved)", "p4": "Letter date is this year" },
+        "str_portal": { "p1": "Name and MyKad match the student or a parent", "p2": "Status Permohonan Semasa says Lulus (approved)", "p3": "Maklumat Pembayaran is OPEN (tap it before the screenshot)", "p4": "Payment dates (Tarikh Kredit) are this year" },
         "bank_statement": { "p1": "Account holder is the student, not a parent", "p2": "Account number is readable and matches", "p3": "Bank name or logo at the top", "p4": "Statement date is a recent month" },
         "income_support_doc": { "p1": "Official stamp and signature of the Ketua Kampung", "p2": "Parent's name and IC match the application", "p3": "Monthly income (RM) is written", "p4": "Signed and dated recently" },
         "water_bill": { "p1": "Name and address match the parent or guardian", "p2": "Account number is shown", "p3": "Bill date is recent (last 3 months)", "p4": "Amount due (Jumlah Perlu Dibayar)" },
