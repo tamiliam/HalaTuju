@@ -8,7 +8,7 @@ describe('isValidPersonName — guard a name field against numbers', () => {
     }
   })
   it('rejects an IC / phone number typed into the name box', () => {
-    for (const n of ['000101010001', '000101-10-0001', 'Kumar 123', '010-000 0000', '@#$']) {
+    for (const n of ['030303145383', '030303-10-5834', 'Kumar 123', '010-000 0000', '@#$']) {
       expect(isValidPersonName(n)).toBe(false)
     }
   })

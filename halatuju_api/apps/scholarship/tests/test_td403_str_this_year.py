@@ -31,9 +31,9 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student, matched_str_pair
 from apps.scholarship.tests.factories import create_document
 
-STUDENT_NRIC = '060606-14-1234'
+STUDENT_NRIC = '030303-14-1234'
 STUDENT = 'Anbu A/L Devaraj'
-FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '700707-14-5671'
+FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '000101-14-5671'
 MOTHER = 'Kamala A/P Suppiah'
 
 

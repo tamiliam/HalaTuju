@@ -104,12 +104,12 @@ class TestBackfillUntaggedIncomeDocs(TestCase):
         # ride on how near a near-miss may be.
         ic = self._doc(app, member='father', kind='parent_ic', name='father-ic.jpg')
         ic.vision_name = 'RAVI A/L KARTHIGESU'
-        ic.vision_nric = '751206-08-5941'
+        ic.vision_nric = '030303-08-5941'
         ic.vision_run_at = timezone.now()
         ic.save(update_fields=['vision_name', 'vision_nric', 'vision_run_at'])
         good = self._doc(app, member='father', name='Scanned.pdf')
         good.vision_fields = {'authenticity': {'status': 'genuine'},
-                              'fields': {'name': 'RAVI A/L KARTHIGESU', 'nric': '640101-01-1234',
+                              'fields': {'name': 'RAVI A/L KARTHIGESU', 'nric': '030303-01-1234',
                                          'gross_income': '2375.73', 'period': 'March 2026'},
                               'student_verdict': 'ok'}
         good.vision_run_at = timezone.now()

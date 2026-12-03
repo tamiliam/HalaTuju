@@ -9,7 +9,7 @@ STPM = """PEJABAT TIMBALAN KETUA PENGARAH PENDIDIKAN MALAYSIA
 SEKTOR OPERASI SEKOLAH
 Tarikh : 24 April 2026
 Nama: AISYAH BINTI RAHMAN
-No. Kad Pengenalan: 080514140354
+No. Kad Pengenalan: 030303140354
 TAWARAN KEMASUKAN KE TINGKATAN ENAM SEMESTER 1 TAHUN 2026
 2.1. Bidang
 2.2. Pusat Tingkatan Enam
@@ -25,7 +25,7 @@ SEKOLAH MENENGAH KEBANGSAAN MAXWELL
 STPM_GLUED = """PEJABAT TIMBALAN KETUA PENGARAH PENDIDIKAN MALAYSIA
 SEKTOR OPERASI SEKOLAH
 Tarikh CETAK : 14 April 2026
-Nama: THAMILARASAN A/L PALANIVEL No. Kad Pengenalan: 080111140499
+Nama: THAMILARASAN A/L PALANIVEL No. Kad Pengenalan: 030303140499
 TAWARAN KEMASUKAN KE TINGKATAN ENAM SEMESTER 1 TAHUN 2026
 2.1 Bidang SAINS
 2.2 Pusat Tingkatan Enam KOLEJ TINGKATAN ENAM GOMBAK
@@ -36,7 +36,7 @@ MATRIC = """KEMENTERIAN PENDIDIKAN
 Bahagian Matrikulasi
 Tarikh: 27 APRIL 2026
 KUMAR A/L RAJAN
-K/P: 080923060355
+K/P: 030303060355
 TAWARAN KEMASUKAN PROGRAM MATRIKULASI KEMENTERIAN PENDIDIKAN SESI 2026/2027
 Jurusan:
 Tempoh Pengajian:
@@ -54,7 +54,7 @@ RM499.00
 
 POLY = """JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 Tarikh: 25/05/2026
-REVATHI A/P KANNAN (081014080994)
+REVATHI A/P KANNAN (030303080994)
 SURAT TAWARAN PENGAJIAN SESI : 2026/2027
 Program
 Mod Pengajian
@@ -76,7 +76,7 @@ Tarikh dan Masa Daftar: 20 JUN 2026 (8.30 PAGI)
 # faithfully reproduces the stored mis-slot signature rather than the exact bytes.
 POLY_ASASI_INTERLEAVED = """JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 Tarikh: 15 JUN 2026
-GOWTHAMAN A/L RAVICHANDRAN (080130080735)
+GOWTHAMAN A/L RAVICHANDRAN (030303080735)
 SURAT TAWARAN PENGAJIAN SESI : 2026/2027
 Program
 :ASASI TEKNOLOGI KEJURUTERAAN (ASASI TVET)
@@ -107,7 +107,7 @@ class TestGovtOfferParser(SimpleTestCase):
         r = parse_govt_offer(STPM)
         self.assertEqual(r['_family'], 'stpm')
         self.assertEqual(r['candidate_name'], 'AISYAH BINTI RAHMAN')
-        self.assertEqual(r['candidate_nric'], '080514-14-0354')
+        self.assertEqual(r['candidate_nric'], '030303-14-0354')
         self.assertEqual(r['programme'], 'Tingkatan Enam Semester 1')
         self.assertEqual(r['intake'], 'SEMESTER 1 TAHUN 2026')       # S5: with its semester words
         self.assertIn('SEKOLAH', r['institution'])
@@ -119,7 +119,7 @@ class TestGovtOfferParser(SimpleTestCase):
         r = parse_govt_offer(STPM_GLUED)
         self.assertEqual(r['_family'], 'stpm')
         self.assertEqual(r['candidate_name'], 'THAMILARASAN A/L PALANIVEL')   # truncated at the NRIC label
-        self.assertEqual(r['candidate_nric'], '080111-14-0499')
+        self.assertEqual(r['candidate_nric'], '030303-14-0499')
         self.assertEqual(r['institution'], 'KOLEJ TINGKATAN ENAM GOMBAK')    # value after the label
         self.assertEqual(r['stream'], 'SAINS')                               # Bidang
         self.assertEqual(r['reporting_date'], '8 Jun 2026')                  # Tarikh Lapor Diri, not skipped
@@ -129,7 +129,7 @@ class TestGovtOfferParser(SimpleTestCase):
         r = parse_govt_offer(MATRIC)
         self.assertEqual(r['_family'], 'matriculation')
         self.assertEqual(r['candidate_name'], 'KUMAR A/L RAJAN')
-        self.assertEqual(r['candidate_nric'], '080923-06-0355')
+        self.assertEqual(r['candidate_nric'], '030303-06-0355')
         self.assertIn('Matrikulasi', r['programme'])
         self.assertEqual(r['intake'], 'SESI 2026/2027')              # S5: with its label
         self.assertEqual(r['institution'], 'KOLEJ MATRIKULASI PAHANG')
@@ -148,7 +148,7 @@ class TestGovtOfferParser(SimpleTestCase):
         r = parse_govt_offer(POLY)
         self.assertEqual(r['_family'], 'polytechnic')
         self.assertEqual(r['candidate_name'], 'REVATHI A/P KANNAN')
-        self.assertEqual(r['candidate_nric'], '081014-08-0994')
+        self.assertEqual(r['candidate_nric'], '030303-08-0994')
         self.assertEqual(r['programme'], 'DIPLOMA PENGAJIAN PERNIAGAAN')   # S5: the code leaves it
         self.assertEqual(r['programme_code'], 'DPM')
         self.assertEqual(r['intake'], 'SESI 2026/2027')              # no session numeral printed
@@ -159,12 +159,12 @@ class TestGovtOfferParser(SimpleTestCase):
     def test_university_offer_defers(self):
         # A university offer (no govt-issuer marker) is NOT recognised → None → Gemini.
         uni = ("UNIVERSITI MALAYA\nSurat Tawaran Kemasukan\n"
-               "Dear NURUL A/P AHMAD (081010101010)\nBachelor of Science\nSession 2026/2027\n")
+               "Dear NURUL A/P AHMAD (030303101010)\nBachelor of Science\nSession 2026/2027\n")
         self.assertIsNone(parse_govt_offer(uni))
 
     def test_conservative_on_missing_identity(self):
         # A recognised issuer but no readable NRIC → None (never a partial/mis-paired offer).
-        self.assertIsNone(parse_govt_offer(STPM.replace('080514140354', '')))
+        self.assertIsNone(parse_govt_offer(STPM.replace('030303140354', '')))
 
     def test_empty(self):
         self.assertIsNone(parse_govt_offer(''))
@@ -180,7 +180,7 @@ MATRIC_INTERLEAVED = """KEMENTERIAN PENDIDIKAN
 Bahagian Matrikulasi
 Tarikh: 27 APRIL 2026
 NANDHINI A/P SELVAM
-K/P: 080602141410
+K/P: 000101141410
 TAWARAN KEMASUKAN PROGRAM MATRIKULASI KEMENTERIAN PENDIDIKAN SESI 2026/2027
 SAINS
 Jurusan:
@@ -234,7 +234,7 @@ class TestMatricBlockShift(SimpleTestCase):
         r = parse_govt_offer(MATRIC)
         self.assertIsNotNone(r)
         self.assertEqual(r['stream'], 'SAINS')
-        self.assertEqual(r['_offer_parser_version'], '2.10.0')
+        self.assertEqual(r['_offer_parser_version'], '2.10.1')
 
     def test_no_text_slot_may_ever_hold_a_date(self):
         # The general rule, stated once: whatever the layout, a date never belongs in any of these.

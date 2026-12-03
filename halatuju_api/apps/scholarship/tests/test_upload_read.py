@@ -63,9 +63,9 @@ class TestUploadQueue(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='ur', name='B40', year=2026)
         cls.app_a = make_application('shortlisted', cohort=cls.cohort,
-                                     student=make_student(supabase_user_id=USER_A, nric='030101-14-1111'))
+                                     student=make_student(supabase_user_id=USER_A, nric='030303-14-1111'))
         cls.app_b = make_application('shortlisted', cohort=cls.cohort,
-                                     student=make_student(supabase_user_id=USER_B, nric='040101-14-2222'))
+                                     student=make_student(supabase_user_id=USER_B, nric='000101-14-2222'))
 
     def setUp(self):
         self.client = APIClient()

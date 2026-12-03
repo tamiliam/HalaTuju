@@ -94,3 +94,18 @@ class TestInviteReadsTheUidBack(TestCase):
         row, get = self._invite(created, {})
         self.assertEqual(row.supabase_user_id, 'direct-uid')
         get.assert_not_called()
+
+    def test_a_missing_invitation_row_does_not_stop_the_invite_or_the_mail(self):
+        # TD-842 step 3: the mail log reference reads the invitation id; the record is best-effort
+        # and can be None. The invite must still answer 201 and the mail function must still run.
+        created = MagicMock(status_code=200, text='ok', json=lambda: {'id': 'direct-uid'})
+        with patch(POST, return_value=created), \
+                patch('apps.courses.views_staff._record_invitation', return_value=None), \
+                patch('apps.courses.views_staff.send_partner_welcome_email',
+                      return_value=True) as sent:
+            r = self.client.post('/api/v1/admin/invite/',
+                                 {'email': EMAIL, 'name': 'ZZ Test Person', 'role': 'reviewer',
+                                  'gift_scope': 'every'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        sent.assert_called_once()
+        self.assertIsNone(sent.call_args[1]['ref'])

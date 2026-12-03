@@ -229,11 +229,11 @@ class TheHouseholdSTR(TestCase):
             'profile_complete', income_route='str', income_earner='father', income_working_members=[],
             father_name='Johnny Anak Gabriel', mother_name='Rose Anak Bujang', father_occupation='private',
             mother_occupation='homemaker', other_family_members=[],
-            student=make_student(name='Mary Anak Johnny', nric='080808-13-5566'))
+            student=make_student(name='Mary Anak Johnny', nric='030303-13-5566'))
 
     def _cards_and_str(self, app, str_name):
-        for member, name, nric in (('father', 'JOHNNY ANAK GABRIEL', '700707-13-5671'),
-                                   ('mother', 'ROSE ANAK BUJANG', '720808-13-5682')):
+        for member, name, nric in (('father', 'JOHNNY ANAK GABRIEL', '000101-13-5671'),
+                                   ('mother', 'ROSE ANAK BUJANG', '030303-13-5682')):
             _doc(app, 'parent_ic', household_member=member, vision_run_at=timezone.now(),
                  vision_name=name, vision_nric=nric)
         _doc(app, 'str', vision_fields={
@@ -265,7 +265,7 @@ class TheBirthCertificateFatherRow(TestCase):
     def _row(self, bc_father):
         from apps.scholarship.income_engine.doc_checks import student_bc_check
         app = make_application('profile_complete', student=make_student(name='Mary Anak Johnny',
-                                                                        nric='080808-13-5566'))
+                                                                        nric='030303-13-5566'))
         bc = _doc(app, 'birth_certificate', vision_fields={'fields': {
             'bc_child_name': 'MARY ANAK JOHNNY', 'bc_father_name': bc_father}, 'error': ''})
         return student_bc_check(bc)['father_status']

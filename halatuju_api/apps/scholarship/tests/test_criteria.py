@@ -19,7 +19,7 @@ WEAK = {'bm': 'C', 'eng': 'D', 'math': 'C', 'hist': 'E', 'moral': 'C'}
 
 def prof(**f):
     base = dict(supabase_user_id='crit', exam_type='spm', grades=STRONG, household_income=3000,
-                household_size=4, nric='050101-10-1234')
+                household_size=4, nric='030303-10-1234')
     base.update(f)
     return StudentProfile(**base)
 
@@ -427,10 +427,10 @@ class TestPerPersonLineBoundary(SimpleTestCase):
 class TestBornInAndFlag(SimpleTestCase):
     def test_born_in(self):
         tree = {'all': [{'section': 'born_in', 'any': ['sabah']}]}
-        self.assertEqual(criteria.evaluate(app(prof(nric='050101-12-1234')), tree).verdict, 'shortlisted')
-        r = criteria.evaluate(app(prof(nric='050101-10-1234')), tree)
+        self.assertEqual(criteria.evaluate(app(prof(nric='030303-12-1234')), tree).verdict, 'shortlisted')
+        r = criteria.evaluate(app(prof(nric='030303-10-1234')), tree)
         self.assertEqual((r.verdict, r.category, r.reason),
-                         ('rejected', 'ineligible', check_birth_state('050101-10-1234', ['sabah'])[1]))
+                         ('rejected', 'ineligible', check_birth_state('030303-10-1234', ['sabah'])[1]))
         self.assertEqual(criteria.evaluate(app(prof(nric='')), {'all': []}).verdict, 'shortlisted')
 
     def test_course_start_year_is_a_flag_only(self):
@@ -447,7 +447,7 @@ class TestBornInAndFlag(SimpleTestCase):
         self.assertEqual(criteria.evaluate(app(consent_to_contact=False), tree).reason, 'no consent to contact')
         self.assertEqual(criteria.evaluate(app(intends_tertiary_2026=False), tree).category, 'ineligible')
         self.assertEqual(criteria.evaluate(app(upu_status='ipts'), tree).reason, 'IPTS-only — outside programme scope')
-        dip = prof(exam_type='diploma', higher_cgpa=3.5, higher_institution_type='private', nric='050101-12-1234',
+        dip = prof(exam_type='diploma', higher_cgpa=3.5, higher_institution_type='private', nric='030303-12-1234',
                    results_exam_type='diploma', completed_qualifications=['spm', 'diploma'])
         self.assertTrue(criteria.evaluate(app(dip), tree).reason.startswith('Diploma from a private college'))
 

@@ -12,7 +12,7 @@ from apps.scholarship.offer_parse_um import um_letter_refusal as letter_refusal
 from apps.scholarship.offer_parse_um import um_not_degree as not_degree
 
 NAME = 'ZORBEX QUENTARO A/L ALFEN'
-IC = '990101145678'
+IC = '030303145678'
 L = ' ' * 7
 PROGRAMME = 'SARJANA MUDA SAINS KOMPUTER'
 
@@ -71,7 +71,7 @@ class UmLockTest(SimpleTestCase):
         lock = d['locked']
         self.assertEqual((d['family'], lock['rules_lane']), ('um', LANE))
         self.assertEqual(lock['candidate_name'], NAME)
-        self.assertEqual((lock['candidate_nric'], lock['candidate_nric_source']), ('990101-14-5678', 'label'))
+        self.assertEqual((lock['candidate_nric'], lock['candidate_nric_source']), ('030303-14-5678', 'label'))
         self.assertEqual(lock['programme'], PROGRAMME)
         self.assertEqual(lock['intake'], 'SEMESTER 1, SESI AKADEMIK 2027/2028')
         self.assertEqual((lock['reporting_date'], lock['reporting_date_label']), ('', ''))   # "RUJUK LAMPIRAN"
@@ -100,7 +100,7 @@ class UmNeverLocksTest(SimpleTestCase):
     def test_um_without_an_ic_refuses(self):
         for ic_line, want in ((L + 'Nombor K/P' + ' ' * 7 + ': ', 'empty:candidate_nric'),
                               (L + 'Nombor K/P', 'no_ic_line'),
-                              (L + 'Nombor K/P' + ' ' * 7 + ': 99010114567', 'empty:candidate_nric'),
+                              (L + 'Nombor K/P' + ' ' * 7 + ': 03030314567', 'empty:candidate_nric'),
                               (L + 'Nombor K/P' + ' ' * 7 + ': A1234567', 'empty:candidate_nric'),
                               (L + 'No Pasport' + ' ' * 7 + ': A1234567', 'no_ic_line')):
             with self.subTest(ic_line=ic_line):
@@ -116,7 +116,7 @@ class UmNeverLocksTest(SimpleTestCase):
                            '_family': 'um'}}
         with mock.patch('apps.scholarship.offer_parse.diagnose', return_value=lock):
             why_ = {}
-            self.assertIsNone(offer_exact.exact_read(plain(layout()), profile_nric='990101-14-5678', why=why_))
+            self.assertIsNone(offer_exact.exact_read(plain(layout()), profile_nric='030303-14-5678', why=why_))
         self.assertEqual(why_, {'lane': LANE, 'reason': 'read_nric_guard'})
 
     def test_um_asasi_refuses(self):
@@ -210,8 +210,8 @@ class UmLaterPagesTest(SimpleTestCase):
 
     def test_conflicts_go_to_ai(self):
         cases = {'SARJANA MUDA UNDANG-UNDANG': 'second_programme', 'ASASI SAINS': 'second_programme',
-                 'Tarikh Lapor Diri : 15 September 2027': 'second_date', '990101-14-5679': 'second_ic',
-                 '9901011456781': 'second_ic'}
+                 'Tarikh Lapor Diri : 15 September 2027': 'second_date', '030303-14-5679': 'second_ic',
+                 '0303031456781': 'second_ic'}
         for extra, want in cases.items():
             with self.subTest(extra=extra):
                 self.assertEqual(later_pages_refusal([PAGE2 + '\n' + extra], IC, PROGRAMME, ''), want)
@@ -272,6 +272,6 @@ class UmWiringTest(SimpleTestCase):
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_rules_page_texts', return_value=[p1]), \
                 mock.patch.object(offer_exact, '_not_inked', return_value=[]):
             ex = offer_exact.exact_offer_read(p1, image=b'%PDF', content_type='application/pdf',
-                                              profile_nric='990101-14-5678')
+                                              profile_nric='030303-14-5678')
         self.assertIsNotNone(ex)
-        self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), ('ua:UM', '990101-14-5678'))
+        self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), ('ua:UM', '030303-14-5678'))

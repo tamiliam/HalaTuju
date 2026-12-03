@@ -110,7 +110,7 @@ class TestPendingReachesNoStudent(TestCase):
 
     def _app(self, suffix, card_name):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'pb-{suffix}', name='DEVAN A/L ARUMUGAM', nric='050505-05-0505',
+            supabase_user_id=f'pb-{suffix}', name='DEVAN A/L ARUMUGAM', nric='030303-05-0505',
             household_income=1500, household_size=5)
         app = make_application('shortlisted', cohort=self.cohort, student=p,
                                income_route='salary', income_working_members=['father'])
@@ -164,7 +164,7 @@ class _ReviewFixtures:
 
     def _household(self, suffix, card_name, route, members=(), earner=''):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'pbr-{suffix}', name='DEVAN A/L ARUMUGAM', nric='050505-05-0505',
+            supabase_user_id=f'pbr-{suffix}', name='DEVAN A/L ARUMUGAM', nric='030303-05-0505',
             household_income=1500, household_size=5)
         app = make_application('shortlisted', cohort=self.cohort, student=p, income_route=route,
                                income_working_members=list(members), income_earner=earner)
@@ -319,14 +319,14 @@ class TestReviewFix2StrPrecedenceStillSettles(_ReviewFixtures, TestCase):
     def _str_household(self, suffix, student, card, year='2026'):
         from apps.scholarship.tests.factories import matched_str_pair
         p = StudentProfile.objects.create(
-            supabase_user_id=f'pbr2-{suffix}', name=student, nric='050505-05-0505',
+            supabase_user_id=f'pbr2-{suffix}', name=student, nric='030303-05-0505',
             household_income=1500, household_size=5)
         app = make_application('shortlisted', cohort=self.cohort, student=p, income_route='salary',
                                income_working_members=['father', 'mother'])
         ApplicantDocument.objects.create(
             application=app, doc_type='salary_slip', household_member='father',
             storage_path=f'x/salary_slip/{suffix}', vision_run_at=timezone.now(), vision_name=card)
-        matched_str_pair(app, name=card, nric='700101-14-5003', member='father', year=year)
+        matched_str_pair(app, name=card, nric='000101-14-5003', member='father', year=year)
         return app
 
     def _income(self, app):

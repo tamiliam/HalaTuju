@@ -39,7 +39,7 @@ const MESSAGES: Record<Locale, { scholarship: { consent: Record<string, string> 
 // These mirror ScholarshipConsent.tsx's call: student name/NRIC + the three derived pronouns.
 const CONSENT_PARAMS: Record<string, string> = {
   student_name: 'Aisyah binti Rahman',
-  student_nric: '051201-14-5678',
+  student_nric: '030303-14-5678',
   he_or_she: 'she',
   his_or_her: 'her',
   him_or_her: 'her',

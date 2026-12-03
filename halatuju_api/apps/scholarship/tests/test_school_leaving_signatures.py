@@ -18,7 +18,7 @@ from apps.scholarship.tests.factories import create_document
 # Sekolah · Kelakuan · Tarikh/Sebab Berhenti).
 FULL_CERT = (
     "SMK SEKSYEN 99 SHAH ALAM\nSIJIL BERHENTI SEKOLAH\n"
-    "1. Nama Murid : AAAA A/L BBBB\n3. No. Kad Pengenalan : 080101-10-1234\n"
+    "1. Nama Murid : AAAA A/L BBBB\n3. No. Kad Pengenalan : 000101-10-1234\n"
     "4. Tarikh Lahir : 14/01/2008\n5. Tempat Lahir : SELANGOR\n"
     "6. Tarikh Masuk Sekolah : 04/04/2022\n14. Kelakuan : TERPUJI\n"
     "15. Tarikh Berhenti : 19/12/2025\n16. Sebab Berhenti : TAMAT PERSEKOLAHAN TINGKATAN LIMA\n"
@@ -108,7 +108,7 @@ class TestSchoolLeavingChipSurface(TestCase):
 
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        profile = StudentProfile.objects.create(supabase_user_id='sl', nric='030101-14-1234', name='X')
+        profile = StudentProfile.objects.create(supabase_user_id='sl', nric='030303-14-1234', name='X')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=profile, status='profile_complete')
 
@@ -137,7 +137,7 @@ class TestAcademicDuplicateCollapse(TestCase):
 
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        profile = StudentProfile.objects.create(supabase_user_id='ad', nric='030101-14-1234', name='X')
+        profile = StudentProfile.objects.create(supabase_user_id='ad', nric='030303-14-1234', name='X')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=profile, status='profile_complete')
 

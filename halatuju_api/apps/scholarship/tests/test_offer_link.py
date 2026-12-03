@@ -137,7 +137,7 @@ class SkipTest(_Base):
 
     def test_another_persons_letter_and_a_pre_u_pathway(self):
         app = self._app()
-        self._skip(app, _offer(app, SENI_HALUS, nric='990101-01-9999'), 'not_own_letter')
+        self._skip(app, _offer(app, SENI_HALUS, nric='000101-01-9999'), 'not_own_letter')
         app = self._app(pathway='stpm')
         self._skip(app, _offer(app, SENI_HALUS), 'pre_u')
 

@@ -95,10 +95,10 @@ class TestExtractDispatch(SimpleTestCase):
 
     @patch('apps.scholarship.vision._pdf_first_page_png', return_value=b'FAKEPNG')
     @patch('apps.scholarship.vision._vision_document_text',
-           return_value={'text': 'WARGANEGARA\n880101-10-1234\nALI BIN ABU', 'error': None})
+           return_value={'text': 'WARGANEGARA\n030303-10-1234\nALI BIN ABU', 'error': None})
     def test_mykad_pdf_rasterises_and_parses(self, seam, _r):
         out = extract_mykad(b'%PDF- scanned ic', 'application/pdf')
-        self.assertEqual(out['nric'], '880101-10-1234')
+        self.assertEqual(out['nric'], '030303-10-1234')
         self.assertIsNone(out['error'])
         seam.assert_called_once_with(b'FAKEPNG')
 
@@ -138,7 +138,7 @@ class TestIcUnreadableRemap(TestCase):
 
     def _app_with_ic(self, vision_error):
         p = StudentProfile.objects.create(supabase_user_id=f'pdf-{vision_error}',
-                                          name='ALI', nric='880101-10-1234')
+                                          name='ALI', nric='030303-10-1234')
         app = ScholarshipApplication.objects.create(cohort=self.cohort, profile=p, status='shortlisted')
         ApplicantDocument.objects.create(application=app, doc_type='ic', storage_path='x',
                                          vision_error=vision_error, vision_run_at=timezone.now())
@@ -170,7 +170,7 @@ class TestIcUnreadableRemap(TestCase):
 
     def test_name_mismatch_blocks_when_nric_also_fails(self):
         # No NRIC verification → a disjoint name still blocks (genuine wrong-IC risk).
-        app = self._app_with_read_ic(vnric='111111-11-1111', vname='SOMEONE ELSE',
+        app = self._app_with_read_ic(vnric='000101-11-1111', vname='SOMEONE ELSE',
                                      pnric='000101-14-0355', pname='Dharshan Kiran')
         blockers = ic_identity_blockers(app)
         self.assertIn('ic_nric_mismatch', blockers)

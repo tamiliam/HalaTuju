@@ -75,8 +75,8 @@ class FullNameMatchRuleTest(TestCase):
         self.assertEqual(name_contradicts_tag(app, doc), '')
 
 
-FATHER_NRIC = '750101-10-1111'
-MOTHER_NRIC = '780202-10-2222'
+FATHER_NRIC = '030303-10-1111'
+MOTHER_NRIC = '000101-10-2222'
 
 
 class NricFirstRuleTest(TestCase):
@@ -114,7 +114,7 @@ class NricFirstRuleTest(TestCase):
     def test_the_fathers_nric_refiles_his_slip_whatever_the_roster_name(self):
         app = self._app(father='Raju', mother='Letchumi')           # bare given names
         self._ic_on_file(app, 'father', FATHER_NRIC)
-        slip = self._slip(app, 'mother', 'RAJU A/L MUTHU', nric='750101101111')
+        slip = self._slip(app, 'mother', 'RAJU A/L MUTHU', nric='030303101111')
         self.assertEqual(name_contradicts_tag(app, slip), 'father')
 
     def test_no_nric_and_a_bare_roster_name_leaves_the_tag(self):
@@ -144,7 +144,7 @@ class NricFirstRuleTest(TestCase):
 
     def test_a_readable_nric_matching_nobody_leaves_the_tag(self):
         app = self._app(father='RAJU A/L MUTHU')
-        slip = self._slip(app, 'mother', 'RAJU A/L MUTHU', nric='600101-10-9999')
+        slip = self._slip(app, 'mother', 'RAJU A/L MUTHU', nric='000101-10-9999')
         self.assertEqual(name_contradicts_tag(app, slip), '')
 
     def test_an_ic_never_counts_its_own_number(self):

@@ -11,10 +11,10 @@ class TestProfileNewFields:
     def test_profile_has_nric_field(self):
         p = StudentProfile.objects.create(
             supabase_user_id='test-nric',
-            nric='010203-14-1234',
+            nric='030303-14-1234',
         )
         p.refresh_from_db()
-        assert p.nric == '010203-14-1234'
+        assert p.nric == '030303-14-1234'
 
     def test_spaced_parentage_marker_is_tidied_at_the_write_boundary(self):
         # Application #20, 2026-07-30: the student typed 'ELARA A/ P RAMACHANDRAN' as her
@@ -156,7 +156,7 @@ class TestProfileAPINewFields:
     def test_get_profile_returns_new_fields(self):
         StudentProfile.objects.create(
             supabase_user_id='api-test-user',
-            nric='010203-14-1234',
+            nric='030303-14-1234',
             address='Jalan Test',
             contact_phone='+60123456789',
             household_income=2500,
@@ -165,7 +165,7 @@ class TestProfileAPINewFields:
         request = _auth_request('GET')
         response = ProfileView().get(request)
         assert response.status_code == 200
-        assert response.data['nric'] == '010203-14-1234'
+        assert response.data['nric'] == '030303-14-1234'
         assert response.data['address'] == 'Jalan Test'
         assert response.data['contact_phone'] == '+60123456789'
         # TD-061: canonical financial fields replace family_income/siblings.
@@ -175,7 +175,7 @@ class TestProfileAPINewFields:
     def test_put_profile_updates_new_fields(self):
         StudentProfile.objects.create(supabase_user_id='api-test-user')
         request = _auth_request('PUT', data={
-            'nric': '010203-14-1234',   # ignored — read-only via PUT (S7 soft-NRIC gap fix)
+            'nric': '030303-14-1234',   # ignored — read-only via PUT (S7 soft-NRIC gap fix)
             'address': 'New Address',
             'contact_phone': '+60199999999',
             'household_income': 3500,
@@ -432,9 +432,9 @@ class TestNricUniqueness:
     def test_nric_unique_constraint(self):
         from django.db import IntegrityError, transaction
         # Two UNVERIFIED profiles may share an NRIC (still editable, not yet enforced).
-        StudentProfile.objects.create(supabase_user_id='nric-uniq-1', nric='040815-01-2022')
-        StudentProfile.objects.create(supabase_user_id='nric-uniq-2', nric='040815-01-2022')
-        assert StudentProfile.objects.filter(nric='040815-01-2022').count() == 2
+        StudentProfile.objects.create(supabase_user_id='nric-uniq-1', nric='030303-01-2022')
+        StudentProfile.objects.create(supabase_user_id='nric-uniq-2', nric='030303-01-2022')
+        assert StudentProfile.objects.filter(nric='030303-01-2022').count() == 2
 
         # One can be verified...
         p1 = StudentProfile.objects.get(supabase_user_id='nric-uniq-1')

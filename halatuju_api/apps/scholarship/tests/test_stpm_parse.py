@@ -17,7 +17,7 @@ _PAPERS = {'PENGAJIAN AM': 4, 'BAHASA MELAYU': 5, 'SEJARAH': 4, 'GEOGRAFI': 4, '
            'SENI VISUAL': 3}
 
 
-def slip_text(subjects, *, name='NUR ALYA BINTI KAMAL', ic='050101-10-1234', pngk='3.17',
+def slip_text(subjects, *, name='NUR ALYA BINTI KAMAL', ic='000101-10-1234', pngk='3.17',
               count=None, title='Slip Keputusan Peperiksaan STPM 2024', released='18 Jun 2025'):
     """`subjects` = [(code, name, grade, point)] → the slip's text layer, one cell per line."""
     lines = ['MAJLIS PEPERIKSAAN MALAYSIA', 'SIJIL TINGGI PERSEKOLAHAN MALAYSIA (STPM)', title,
@@ -65,7 +65,7 @@ def slip_words(subject_rows, *, count='5', pngk='2.83'):
         _r('MPM@180', 'SIJIL@270', 'TINGGI@330', 'PERSEKOLAHAN@430', 'MALAYSIA@540', '(STPM)@600'),
         _r('Slip@260', 'Keputusan@330', 'Peperiksaan@420', 'STPM@500', '2025@550'),
         _r('Nama@60', ':@360', 'ARJUN@420', 'A@470', '/@480', 'L@490', 'KUMAR@540'),
-        _r('No.@55', 'Kad@85', 'Pengenalan@140', ':@360', '060202-14-5678@430'),
+        _r('No.@55', 'Kad@85', 'Pengenalan@140', ':@360', '000101-14-5678@430'),
         _r('Angka@60', 'Giliran@110', ':@360', 'SB0002@400', '/@430', '2002@455'),
         _r('No.@55', 'Siri@80', ':@360', '7654321@400'),
         _r('Bil@50', '.@60', 'Mata@85', 'Pelajaran@140', 'Didaftarkan@210', ':@360', f'{count}@375'),
@@ -112,7 +112,7 @@ CERT_TOP = [
     _r('(@770', 'MALAYSIA@850', 'HIGHER@1000', 'SCHOOL@1130', 'CERTIFICATE@1310', ')@1415'),
     _r('Dengan@217', 'ini@285', 'disahkan@364', 'bahawa@473', 'MEI@622', 'LING@700', 'TAN@760'),
     _r('(@177', 'This@206', 'is@247', 'to@276', 'certify@333', 'that@400'),
-    _r('No.@195', 'Kad@245', 'Pengenalan@347', '060303080123@658', 'telah@1147', 'menduduki@1254'),
+    _r('No.@195', 'Kad@245', 'Pengenalan@347', '000101080123@658', 'telah@1147', 'menduduki@1254'),
     _r('Identity@219', 'Card@299', 'No.@352', 'sat@1379', 'for@1419', 'the@1460'),
     _r('Angka@210', 'Giliran@297', ':@344', 'SC0003@419', '/@472', '3003@505', 'Tahun@1188',
        'Peperiksaan@1309', ':@1389', '2025@1450'),
@@ -162,7 +162,7 @@ C- 1.67 Lulus Sebahagian (Partial Pass)
 F 0.00 Gagal (Fail)"""
 
 
-def cert_text(subjects, *, passed='4', pngk='3.50', ic='050505-12-0555'):
+def cert_text(subjects, *, passed='4', pngk='3.50', ic='000101-12-0555'):
     """A 2023/24 paper certificate as a clean text layer: 'Kumulatif', dashed IC, no English
     subtitles — followed by its explanatory-notes page (which carries a grade table)."""
     lines = ['MAJLIS PEPERIKSAAN MALAYSIA', '(MALAYSIAN EXAMINATIONS COUNCIL)',
@@ -184,7 +184,7 @@ Date : 08 July 2026
 SIJIL TINGGI PERSEKOLAHAN MALAYSIA (STPM)
 TRANSKRIP 2025
 Name : RAVI A/L MUTHU
-Identity Card No : 060606100606
+Identity Card No : 000101100606
 Index No. : SE0005/5005
 Serial No. : 5555555
 Number of Subjects Registered : 4
@@ -197,7 +197,7 @@ Note: The paper grade results stated are the best results.
 MAJLIS PEPERIKSAAN MALAYSIA
 TRANSKRIP 2025
 Nama : RAVI A/L MUTHU
-No. Kad Pengenalan : 060606100606
+No. Kad Pengenalan : 000101100606
 Angka Giliran : SE0005/5005
 No. Siri : 5555555
 Bil. Mata Pelajaran Didaftarkan : 4
@@ -232,7 +232,7 @@ class TheSlip(SimpleTestCase):
     def test_a_text_layer_slip_reads_exact(self):
         r = parse(slip_text(FOUR))
         self.assertEqual(r['candidate_name'], 'NUR ALYA BINTI KAMAL')
-        self.assertEqual((r['nric'], r['index_no']), ('050101101234', 'SA0001/1001'))
+        self.assertEqual((r['nric'], r['index_no']), ('000101101234', 'SA0001/1001'))
         self.assertEqual((r['exam_year'], r['cgpa'], r['cgpa_label']), ('2024', '3.17', 'PNGK'))
         self.assertEqual(r['results'], [{'subject': 'PENGAJIAN AM', 'grade': 'A-'},
                                         {'subject': 'BAHASA MELAYU', 'grade': 'B'},
@@ -262,7 +262,7 @@ class TheSlip(SimpleTestCase):
     def test_a_scanned_slip_reads_from_word_boxes(self):
         r = parse('', slip_words(SCAN_ROWS))
         self.assertEqual(r['candidate_name'], 'ARJUN A/L KUMAR')
-        self.assertEqual(r['nric'], '060202145678')
+        self.assertEqual(r['nric'], '000101145678')
         self.assertEqual([x['grade'] for x in r['results']], ['A-', 'X', 'C+', 'C', 'B+'])
 
     def test_grade_x_is_kept_as_printed(self):
@@ -339,7 +339,7 @@ class TheCertificate(SimpleTestCase):
     def test_a_2025_certificate_reads_exact(self):
         r = parse('', cert_words(CERT_FOUR))
         self.assertEqual(r['candidate_name'], 'MEI LING TAN')
-        self.assertEqual((r['nric'], r['index_no'], r['exam_year']), ('060303080123', 'SC0003/3003', '2025'))
+        self.assertEqual((r['nric'], r['index_no'], r['exam_year']), ('000101080123', 'SC0003/3003', '2025'))
         self.assertEqual(r['cgpa'], '3.50')
         self.assertEqual([x['subject'] for x in r['results']],
                          ['PENGAJIAN AM', 'BAHASA MELAYU', 'EKONOMI', 'GEOGRAFI'])
@@ -348,7 +348,7 @@ class TheCertificate(SimpleTestCase):
         subjects = [('PENGAJIAN AM', '', 'A-', '3.67'), ('BAHASA MELAYU', '', 'B', '3.00'),
                     ('GEOGRAFI', '', 'C+', '2.33'), ('EKONOMI', '', 'B', '3.00')]
         r = parse(cert_text(subjects, pngk='3.00'))
-        self.assertEqual(r['nric'], '050505120555')
+        self.assertEqual(r['nric'], '000101120555')
         self.assertEqual(r['exam_year'], '2023')
         self.assertEqual([x['grade'] for x in r['results']], ['A-', 'B', 'C+', 'B'])   # notes ignored
 
@@ -432,7 +432,7 @@ COL_FIVE = [('PENGAJIAN AM', 'A-', '3.67'), ('BAHASA MELAYU', 'B', '3.00'), ('SE
 
 
 def cert_columns_text(subjects, *, grades=None, points=None, passed=None, pngk='3.50', year='2024',
-                      name='DEVI A/P RAMAN', ic='050707-07-0707'):
+                      name='DEVI A/P RAMAN', ic='030303-07-0707'):
     """The column-ordered text layer as a digital paper certificate stores it: the subject names
     (with prose and the index number between them), the passed count far away, then every grade
     letter under "Gred", then every point with its status, the year a few lines after its label."""
@@ -469,7 +469,7 @@ class TheColumnOrderedCertificate(SimpleTestCase):
     def test_it_reads_exact(self):
         r = parse(cert_columns_text(COL_FIVE))
         self.assertEqual((r['candidate_name'], r['nric'], r['exam_year'], r['cgpa']),
-                         ('DEVI A/P RAMAN', '050707070707', '2024', '3.50'))
+                         ('DEVI A/P RAMAN', '030303070707', '2024', '3.50'))
         self.assertEqual([(x['subject'], x['grade']) for x in r['results']],
                          [(n, g) for n, g, _p in COL_FIVE])
         self.assertEqual(r['_rows_from_entry'], [])
@@ -502,7 +502,7 @@ class TheColumnOrderedCertificate(SimpleTestCase):
         self.assertIsNone(parse(cert_columns_text(COL_FIVE, points=['3.67', '3.00', '3.50', '2.33',
                                                                     '4.00'])))       # off-scale
         self.assertIsNone(parse(cert_columns_text(COL_FIVE, name='DEVI DIAKUI')))    # one name
-        self.assertIsNone(parse(cert_columns_text(COL_FIVE) + '\n040404-04-0404'))   # one IC
+        self.assertIsNone(parse(cert_columns_text(COL_FIVE) + '\n000101-04-0404'))   # one IC
         unknown = [('PENGAJIAN AMX', 'A-', '3.67')] + COL_FIVE[1:]
         self.assertIsNone(parse(cert_columns_text(unknown)))                         # vocabulary
 
@@ -535,7 +535,7 @@ class TheColumnOrderedCertificate(SimpleTestCase):
 # one line, and the year / PNGK END their label lines after the English subtitle.
 
 def cert_merged_text(subjects, *, grades=None, points=None, passed=None, pngk='3.50', year='2024',
-                     name='DEVI A/P RAMAN', ic='050707-07-0707', cut=5, status='(LULUS PENUH)',
+                     name='DEVI A/P RAMAN', ic='030303-07-0707', cut=5, status='(LULUS PENUH)',
                      year_subtitle='(Year of Examination)', pngk_subtitle='(Cumulative Grade Point Average)'):
     """The merged-line text layer: the subject words are broken after word `cut` (by the index
     number), wherever that falls — even inside a subject name."""
@@ -571,7 +571,7 @@ class TheMergedLineCertificate(SimpleTestCase):
     def test_it_reads_exact(self):
         r = parse(cert_merged_text(COL_FIVE))
         self.assertEqual((r['candidate_name'], r['nric'], r['exam_year'], r['cgpa']),
-                         ('DEVI A/P RAMAN', '050707070707', '2024', '3.50'))
+                         ('DEVI A/P RAMAN', '030303070707', '2024', '3.50'))
         self.assertEqual([(x['subject'], x['grade']) for x in r['results']],
                          [(n, g) for n, g, _p in COL_FIVE])
 
@@ -609,7 +609,7 @@ class TheMergedLineCertificate(SimpleTestCase):
         self.assertIsNone(parse(cert_merged_text(COL_FIVE, points=['3.67', '3.00', '3.50', '2.33',
                                                                    '4.00'])))        # off-scale
         self.assertIsNone(parse(cert_merged_text(COL_FIVE, name='DEVI DIAKUI')))     # one name
-        self.assertIsNone(parse(cert_merged_text(COL_FIVE) + '\n040404-04-0404'))    # one IC
+        self.assertIsNone(parse(cert_merged_text(COL_FIVE) + '\n000101-04-0404'))    # one IC
         unknown = [('PENGAJIAN AMX', 'A-', '3.67')] + COL_FIVE[1:]
         self.assertIsNone(parse(cert_merged_text(unknown)))                          # vocabulary
 
@@ -725,7 +725,7 @@ class ItFallsBack(SimpleTestCase):
     def test_a_garbled_text_layer(self):
         garbled = ('MAJLIS PEPERIKSAAN MALAYSIA\nSIJIL TINGGI PERSEKOLAHAN MALAYSIA\n'
                    '(MALAYSIA HIGHER SCHOOL CERTIFICATE)\n7;3.;9;212?.41.;/.8.C.\n#$.%./* -/&!2/#/\n'
-                   '050101011234 @17.3:9;2B2B41=7=7>19?..;\nE\n4.00\nE\n3.67\n3.92')
+                   '000101011234 @17.3:9;2B2B41=7=7>19?..;\nE\n4.00\nE\n3.67\n3.92')
         self.assertIsNone(parse(garbled))
 
     def test_an_unknown_layout(self):
@@ -766,10 +766,10 @@ class ItFallsBack(SimpleTestCase):
         self.assertIsNone(parse(slip_text(FOUR, name='12345 67')))
 
     def test_another_persons_ic_on_the_page(self):
-        self.assertIsNone(parse(slip_text(FOUR) + '\nNo. Kad Pengenalan : 040404-04-0404'))
+        self.assertIsNone(parse(slip_text(FOUR) + '\nNo. Kad Pengenalan : 000101-04-0404'))
 
     def test_a_name_that_ran_onto_the_ic_row(self):
-        self.assertIsNone(parse(slip_text(FOUR, ic='050101-10-1234 SUHAIMI')))
+        self.assertIsNone(parse(slip_text(FOUR, ic='000101-10-1234 SUHAIMI')))
 
     def test_two_slips_in_one_upload(self):
         self.assertIsNone(parse(slip_text(FOUR) + '\n' + slip_text(FOUR)))

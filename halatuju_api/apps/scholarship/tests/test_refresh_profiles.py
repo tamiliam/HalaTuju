@@ -36,7 +36,7 @@ class TestRefreshSponsorProfiles(TestCase):
     def _app(self, *, finalised=True, edited=False, version=OLD, assigned=True, session=True):
         type(self)._seq += 1
         profile = StudentProfile.objects.create(
-            supabase_user_id=f'rp-{self._seq}', nric='030101-14-1234', name='Priya',
+            supabase_user_id=f'rp-{self._seq}', nric='030303-14-1234', name='Priya',
             school='SMK', exam_type='SPM', household_income=1500, household_size=5)
         app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=profile,

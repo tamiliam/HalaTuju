@@ -15,9 +15,9 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.resolution import doc_match_verdict
 from apps.scholarship.tests.factories import create_document, make_application, make_student
 
-STUDENT_NRIC = '050101-14-1234'
-MOTHER_NRIC = '750721-04-5130'
-FATHER_NRIC = '700101-14-5677'
+STUDENT_NRIC = '030303-14-1234'
+MOTHER_NRIC = '000101-04-5130'
+FATHER_NRIC = '000101-14-5677'
 
 
 def _doc(application, doc_type, member='', **kw):
@@ -80,7 +80,7 @@ class TestANonEarnerCardOnTheStrRoute(TestCase):
 
     def test_a_fully_different_non_earner_card_is_no_ref(self):
         check = income_engine.student_income_ic_check(
-            _card(self.app, 'father', 'Lim Ah Kow', '680202-10-1111'))
+            _card(self.app, 'father', 'Lim Ah Kow', '000101-10-1111'))
         self.assertEqual((check['proof_kind'], check['proof_name_status'], check['proof_nric_status']),
                          ('', 'no_ref', 'no_ref'))
 
@@ -95,11 +95,11 @@ class TestANonEarnerCardOnTheStrRoute(TestCase):
 
     def test_a_guardian_earner_on_the_str_route(self):
         """A guardian earner's own card is checked against the STR; a parent's different card is not."""
-        guardian_nric = '690303-08-2222'
+        guardian_nric = '000101-08-2222'
         app = make_application('profile_complete', income_route='str', income_earner='guardian',
                                father_name='Kumar A/L Raju', mother_name='Saraswathy A/P Muthu',
                                other_family_members=[],
-                               student=make_student(nric='050202-14-4321', name='Arun A/L Kumar'))
+                               student=make_student(nric='000101-14-4321', name='Arun A/L Kumar'))
         _doc(app, 'str', vision_fields={
             'fields': {'recipient_name': 'Devi A/P Rama', 'recipient_nric': guardian_nric},
             'student_verdict': 'ok', 'error': ''})

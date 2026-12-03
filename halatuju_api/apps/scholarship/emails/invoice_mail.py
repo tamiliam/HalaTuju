@@ -5,7 +5,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.conf import settings
 from django.core.mail import EmailMessage
-from .shared import logger
+from .shared import _log_send_failure
 
 
 def send_invoice_email(invoice, pdf_bytes, to):
@@ -44,8 +44,8 @@ def send_invoice_email(invoice, pdf_bytes, to):
         msg.attach(f'{invoice.number}.pdf', pdf_bytes, 'application/pdf')
         msg.send()
         return True
-    except Exception:
-        logger.warning('Failed to send invoice %s', invoice.number, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('invoice', exc, ref=f'invoice {invoice.pk}')
         return False
 
 
@@ -91,8 +91,8 @@ def send_receipt_email(receipt, pdf_bytes, to):
         msg.attach(f'{receipt.number}.pdf', pdf_bytes, 'application/pdf')
         msg.send()
         return True
-    except Exception:
-        logger.warning('Failed to send receipt %s', receipt.number, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('receipt', exc, ref=f'receipt {receipt.pk}')
         return False
 
 
@@ -134,9 +134,8 @@ def send_payment_declared_email(declaration):
             subject=f'{invoice.organisation.name} says it has paid {invoice.number}',
             body=body, from_email=settings.DEFAULT_FROM_EMAIL, to=[recipient]).send()
         return True
-    except Exception:
-        logger.warning('Failed to send the payment-declared email for %s',
-                       invoice.number, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('payment-declared email', exc, ref=f'invoice {invoice.pk}')
         return False
 
 
@@ -171,6 +170,6 @@ def send_invoicing_alert_email(report):
             subject=f'Invoices for {month} need attention',
             body=body, from_email=settings.DEFAULT_FROM_EMAIL, to=[recipient]).send()
         return True
-    except Exception:
-        logger.warning('Failed to send the invoicing alert email', exc_info=True)
+    except Exception as exc:
+        _log_send_failure('invoicing alert email', exc, ref='invoicing alert')
         return False

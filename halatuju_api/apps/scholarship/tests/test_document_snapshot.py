@@ -125,10 +125,10 @@ DOCUMENT_SETS = (
     'garbage-vision-fields',
 )
 
-_OK = {'student_verdict': 'ok', 'fields': {'name': 'Test Student', 'nric': '050101-01-1234'}}
+_OK = {'student_verdict': 'ok', 'fields': {'name': 'Test Student', 'nric': '030303-01-1234'}}
 _STR_FIELDS = {'student_verdict': 'ok',
                'fields': {'status': 'Lulus', 'year': '2025',
-                          'recipient_name': 'Test Student', 'recipient_nric': '050101-01-1234'}}
+                          'recipient_name': 'Test Student', 'recipient_nric': '030303-01-1234'}}
 
 
 def _add(application, doc_type, member='', fields=None, i=0, **columns):

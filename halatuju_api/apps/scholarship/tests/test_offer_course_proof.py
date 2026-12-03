@@ -32,7 +32,7 @@ ECON = 'Sarjana Muda Ekonomi dengan Kepujian #'
 EDU_HIST = 'Sarjana Muda Pendidikan (Sejarah) dengan Kepujian #'
 #: The #804 letter's own programme line (printed code included).
 LETTER_804 = 'SARJANA MUDA SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001'
-NAME, NRIC = 'TEST STUDENT A/P SAMPLE', '080101-01-0101'
+NAME, NRIC = 'TEST STUDENT A/P SAMPLE', '030303-01-0101'
 
 
 def seed_usm():

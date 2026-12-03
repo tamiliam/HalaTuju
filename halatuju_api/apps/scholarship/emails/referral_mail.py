@@ -4,7 +4,7 @@ Moved here VERBATIM from `emails.py` at code health H16 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.core.mail import EmailMessage
-from .shared import _P, logger
+from .shared import _P, _log_send_failure
 from .student_decisions import normalise_lang
 
 
@@ -36,7 +36,7 @@ _REFERRAL_NOTE_PREFIX = {
 }
 
 
-def send_sponsor_referral_invite(to_email, inviter_name, note, code, lang='en'):
+def send_sponsor_referral_invite(to_email, inviter_name, note, code, lang='en', *, ref=None):
     """Best-effort: email a prospective sponsor an invite from ``inviter_name`` with
     their optional ``note`` and the ``/sponsor?ref=<code>`` link. Swallows failures."""
     if not to_email:
@@ -55,6 +55,6 @@ def send_sponsor_referral_invite(to_email, inviter_name, note, code, lang='en'):
             reply_to=[_P.sponsor_reply_to],
         ).send()
         return True
-    except Exception:
-        logger.warning('Failed to send sponsor-referral invite to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('sponsor-referral invite', exc, ref=ref)
         return False

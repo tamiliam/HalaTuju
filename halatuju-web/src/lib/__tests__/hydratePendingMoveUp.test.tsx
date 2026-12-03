@@ -26,7 +26,7 @@ jest.mock('@/lib/supabase', () => ({
 }))
 
 const SERVER_SPM = {
-  nric: '900101-01-1234', exam_type: 'spm', results_exam_type: 'spm', results_held: 'spm',
+  nric: '030303-01-1234', exam_type: 'spm', results_exam_type: 'spm', results_held: 'spm',
   grades: { bm: 'A' }, spm_prereq_grades: { bm: 'C' }, stpm_grades: { PA: 'C' },
 }
 

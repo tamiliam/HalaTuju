@@ -17,7 +17,7 @@ from apps.scholarship.profile_engine import MODEL_CASCADE
 
 #: Invented values. None may appear in any printed output.
 SECRET_NAME = 'ZORBEX A/L QUENTARO'
-SECRET_NRIC = '010203-14-5678'
+SECRET_NRIC = '030303-14-5678'
 SECRET_INST = 'UNIVERSITI QORVANE PERLAK'
 SECRET_PROG = 'IJAZAH SARJANA MUDA ZANTHARION'
 
@@ -257,7 +257,7 @@ class TestFreshRead(SimpleTestCase):
         self._run(FakeGemini([_resp(), _resp()]))
         with open(os.path.join(self.c.dir, fr.LOG_NAME), encoding='utf-8') as fh:
             text = ('\n'.join(self.lines) + fh.read()).upper()
-        for token in ('ZORBEX', 'QUENTARO', 'QORVANE', 'ZANTHARION', '010203', '2031'):
+        for token in ('ZORBEX', 'QUENTARO', 'QORVANE', 'ZANTHARION', SECRET_NRIC[:6], '2031'):
             self.assertNotIn(token, text)
 
 
@@ -388,7 +388,7 @@ class TestNewReader(SimpleTestCase):
         fr.print_costs(rows, lines.append)
         self.assertTrue(any(line.startswith('new: 1 letters, mean in 9000') for line in lines))
         text = '\n'.join(lines).upper()
-        for token in ('ZORBEX', 'QORVANE', '010203'):
+        for token in ('ZORBEX', 'QORVANE', SECRET_NRIC[:6]):
             self.assertNotIn(token, text)
 
     def test_the_estimate_counts_every_page_at_high_resolution(self):

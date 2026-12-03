@@ -48,9 +48,9 @@ class _Base(TestCase):
         cls.cohort_b = ScholarshipCohort.objects.create(
             code='pow-cb', name='CB', year=2026, owning_organisation=cls.org_b)
         prof_a = StudentProfile.objects.create(
-            supabase_user_id='pow-stud-a', nric='010101-14-0001', name='Stud A')
+            supabase_user_id='pow-stud-a', nric='030303-14-0001', name='Stud A')
         prof_b = StudentProfile.objects.create(
-            supabase_user_id='pow-stud-b', nric='010101-14-0002', name='Stud B')
+            supabase_user_id='pow-stud-b', nric='030303-14-0002', name='Stud B')
         # Own-org app is pre-assigned to a reviewer so the assignment tests can exercise
         # the (unconditional) REASSIGN path without tripping the first-assign readiness gate.
         cls.rev = PartnerAdmin.objects.create(

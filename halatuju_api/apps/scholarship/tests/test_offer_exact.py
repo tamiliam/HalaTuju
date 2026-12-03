@@ -14,7 +14,7 @@ from apps.scholarship.offer_exact import exact_offer_read, exact_read, merge_ove
 from apps.scholarship.tests.factories import make_application
 from apps.scholarship.tests.test_offer_reader import png, text_pdf
 
-NAME, NRIC = 'ZORBEX A/L QUENTARO', '010203-14-5678'
+NAME, NRIC = 'ZORBEX A/L QUENTARO', '030303-14-5678'
 COLLEGE = 'KOLEJ MATRIKULASI ZANTHARION'
 
 
@@ -63,15 +63,15 @@ class TestTheIcGuardOnTheExactPath(SimpleTestCase):
         self.assertEqual(ex['offer_reader_inputs']['nric_check'], 'kept_profile')
 
     def test_another_persons_well_formed_labelled_ic_still_locks_that_is_a_wrong_person_letter(self):
-        ex = exact_offer_read(matric(), profile_nric='020304-14-1111')
+        ex = exact_offer_read(matric(), profile_nric='000101-14-1111')
         self.assertEqual(ex['fields']['candidate_nric'], NRIC)
 
     def test_a_malformed_labelled_ic_is_blanked_and_never_locks(self):
-        self.assertIsNone(exact_offer_read(matric(nric='019999-14-5678'), profile_nric='020304-14-1111'))
+        self.assertIsNone(exact_offer_read(matric(nric='019999-14-5678'), profile_nric='000101-14-1111'))
 
     def test_an_unlabelled_ic_locks_only_when_it_is_the_profile_ic(self):
         text = STPM.replace('No. Kad Pengenalan: ', 'Rujukan ')    # the first IC anywhere, source other
-        self.assertIsNone(exact_offer_read(text, profile_nric='020304-14-1111'))
+        self.assertIsNone(exact_offer_read(text, profile_nric='000101-14-1111'))
         self.assertIsNone(exact_offer_read(text))
         ex = exact_offer_read(text, profile_nric=NRIC)
         self.assertEqual(ex['offer_reader_inputs']['nric_check'], 'kept_corroborated')
@@ -90,7 +90,7 @@ class TestTheMerge(SimpleTestCase):
         self.assertEqual((f['reporting_date'], f['reporting_date_label']), ('1 Jan 2031', 'Tarikh Pendaftaran'))
         self.assertEqual(f['offer_date'], '3 MAC 2031')                # read → it wins
         self.assertEqual(f['reporting_venue'], '')                     # an AI-only key: blank (review L2)
-        self.assertEqual(f['_offer_parser_version'], '2.10.0')
+        self.assertEqual(f['_offer_parser_version'], '2.10.1')
         self.assertNotIn('_family', f)
 
     def test_a_read_reporting_date_wins_with_its_label(self):
@@ -172,16 +172,16 @@ class TestTheMerge(SimpleTestCase):
 
 
 class TestPageOne(SimpleTestCase):
-    OTHER = 'QORIN A/L VESTRAN\nK/P: 130405100211\n'      # another person's identity lines
+    OTHER = 'QORIN A/L VESTRAN\nK/P: 000101100211\n'      # another person's identity lines
 
     def test_h1_a_vision_read_never_takes_its_identity_from_a_pdf_layer(self):
         # Review H1 probe: the body is Vision's text of letter B; a (hidden, short) page-1 layer names A.
-        ex = exact_read(matric(), from_text_layer=False, page1_layer=self.OTHER, profile_nric='130405100211')
+        ex = exact_read(matric(), from_text_layer=False, page1_layer=self.OTHER, profile_nric='000101100211')
         self.assertEqual((ex['fields']['candidate_name'], ex['fields']['candidate_nric']), (NAME, NRIC))
         self.assertEqual(ex['offer_reader_inputs']['nric_check'], 'kept_well_formed')   # never 'match' to A
 
     def test_h1_a_page_one_identity_that_disagrees_with_the_layer_never_locks(self):
-        self.assertIsNone(exact_read(matric(), from_text_layer=True, page1_layer=matric(nric='130405-10-0211')))
+        self.assertIsNone(exact_read(matric(), from_text_layer=True, page1_layer=matric(nric='000101-10-0211')))
         self.assertIsNone(exact_read(matric(), from_text_layer=True,
                                      page1_layer=matric().replace(NAME, 'PAGEONE A/L ONLY')))
         self.assertIsNotNone(exact_read(matric(), from_text_layer=True, page1_layer=matric()))
@@ -230,10 +230,10 @@ class TestTheVisionOfferBranch(TestCase):
         self.assertEqual(doc.vision_fields['fields']['campus'], '')
 
     def test_an_ic_the_guard_blanks_goes_to_the_ai_reader(self):
-        doc = self._doc('020304141111')
+        doc = self._doc('000101141111')
         with mock.patch('apps.scholarship.vision.extract_document_fields',
                         return_value={'fields': {}, 'warnings': [], 'error': ''}) as ai:
             vision._run_field_extraction_impl(doc, names=[doc.application.profile.name],
                                               ocr={'text': matric(nric='019999-14-5678'), 'error': '', 'image': png()})
         ai.assert_called_once()
-        self.assertEqual(ai.call_args.kwargs['profile_nric'], '020304141111')
+        self.assertEqual(ai.call_args.kwargs['profile_nric'], '000101141111')

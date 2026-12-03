@@ -48,7 +48,7 @@ class TestWhoMayAsk(TestCase):
     def _app(self, status, *, submitted=True):
         profile = StudentProfile.objects.create(
             supabase_user_id=f'u-{status}-{submitted}', name='KAVITHA A/P SURESH',
-            nric='080214-08-1234', preferred_state='Perak', household_income=1500,
+            nric='030303-08-1234', preferred_state='Perak', household_income=1500,
             household_size=4, receives_str=False, receives_jkm=False,
         )
         return ScholarshipApplication.objects.create(
@@ -135,7 +135,7 @@ class TestAutoSyncsRespectTheStage(TestCase):
 
     def _app(self, status):
         profile = StudentProfile.objects.create(
-            supabase_user_id=f'v-{status}', name='KAVITHA A/P SURESH', nric='080214-08-1234',
+            supabase_user_id=f'v-{status}', name='KAVITHA A/P SURESH', nric='030303-08-1234',
             preferred_state='Perak', household_income=1500, household_size=4,
             receives_str=False, receives_jkm=False,
         )
@@ -189,7 +189,7 @@ class TestOfficerEndpointRefusesTheBlockedStages(TestCase):
     def _app(self, status, *, submitted=True):
         profile = StudentProfile.objects.create(
             supabase_user_id=f'w-{status}-{submitted}', name='KAVITHA A/P SURESH',
-            nric='080214-08-1234', preferred_state='Perak', household_income=1500,
+            nric='030303-08-1234', preferred_state='Perak', household_income=1500,
             household_size=4, receives_str=False, receives_jkm=False,
         )
         return ScholarshipApplication.objects.create(

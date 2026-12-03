@@ -50,9 +50,9 @@ GOLDEN = pathlib.Path(__file__).parent / 'fixtures' / 'a38_money_goldens.json'
 UPDATE = os.environ.get('UPDATE_A38_GOLDEN') == '1'
 
 STUDENT = 'PELAJAR CONTOH A/P UJIAN'
-STUDENT_NRIC = '080808-14-0808'
+STUDENT_NRIC = '030303-14-0808'
 GUARDIAN = 'PENJAGA CONTOH A/L UJIAN'
-GUARDIAN_NRIC = '700707-14-0707'
+GUARDIAN_NRIC = '000101-14-0707'
 SIGNED = datetime.datetime(2026, 8, 3, 10, 15, tzinfo=datetime.timezone.utc)
 COUNTERSIGNED = datetime.datetime(2026, 8, 5, 16, 40, tzinfo=datetime.timezone.utc)
 

@@ -38,7 +38,7 @@ class _Profile:
 # tidy invention — the Layer 0 lesson is that a suite full of convenient fixtures proves nothing
 # about the branch production actually takes.
 CARD = 'THARANI A/P A.UDAYA KUMAR'
-NRIC = '080722-14-1140'
+NRIC = '030303-14-1140'
 
 
 def _lock(doc, profile):
@@ -67,7 +67,7 @@ class TestTheLockRule(TestCase):
 
     def test_a_wrong_digit_does_not_lock(self):
         """#106's actual defect: the state code typed 11 against a card reading 14."""
-        self.assertFalse(_lock(_Doc(CARD, NRIC), _Profile(CARD, '080722-11-1140')))
+        self.assertFalse(_lock(_Doc(CARD, NRIC), _Profile(CARD, '030303-11-1140')))
 
     def test_a_shorter_name_still_locks(self):
         """A missing middle name is the same person — the owner's 'mild mismatch' case."""
@@ -91,12 +91,12 @@ class TestTheLockRule(TestCase):
 class TestWhatTheStudentIsTold(TestCase):
     def test_a_single_digit_slip_is_named_as_one(self):
         """#106 again: the nudge should say 'one digit', not something vague."""
-        c = identity.compare(_Doc(CARD, NRIC), _Profile(CARD, '080722-11-1140'))
+        c = identity.compare(_Doc(CARD, NRIC), _Profile(CARD, '030303-11-1140'))
         self.assertEqual(c['nric'], 'near')
         self.assertIn('nric_one_digit', identity.flags(c))
 
     def test_a_wholly_different_number_is_flagged_too(self):
-        c = identity.compare(_Doc(CARD, NRIC), _Profile(CARD, '990101-05-1234'))
+        c = identity.compare(_Doc(CARD, NRIC), _Profile(CARD, '000101-05-1234'))
         self.assertEqual(c['nric'], 'mismatch')
         self.assertIn('nric_differs', identity.flags(c))
 
@@ -116,5 +116,5 @@ class TestWhatTheStudentIsTold(TestCase):
 
     def test_the_card_values_are_reported_for_the_screen(self):
         """The student must be able to SEE what the card says — that is what makes it fixable."""
-        c = identity.compare(_Doc(CARD, NRIC), _Profile(CARD, '080722-11-1140'))
+        c = identity.compare(_Doc(CARD, NRIC), _Profile(CARD, '030303-11-1140'))
         self.assertEqual((c['card_name'], c['card_nric']), (CARD, NRIC))

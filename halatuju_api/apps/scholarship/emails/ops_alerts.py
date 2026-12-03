@@ -5,7 +5,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.conf import settings
 from django.core.mail import send_mail
-from .shared import _P, logger
+from .shared import _P, _log_send_failure
 
 
 #: Per read service: (subject, what failed, what it does to students, where to look). The Gemini row
@@ -55,8 +55,8 @@ def send_vision_outage_alert_email(stats):
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send Vision-outage alert email', exc_info=True)
+    except Exception as exc:
+        _log_send_failure('Vision-outage alert email', exc, ref='read-service alert')
         return False
 
 
@@ -82,7 +82,6 @@ def send_profile_complete_admin_email(application_id, applicant_name, programme_
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send admin-notify email for application #%s',
-                       application_id, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('admin-notify email', exc, app_id=application_id)
         return False

@@ -106,9 +106,10 @@ class AuditLoggerNameTest(SimpleTestCase):
     #: because `assertLogs` on a parent records whatever propagates up from its children. The
     #: guard was package-specific; the hazard never was.
     #: ⚠ H16 (2026-09-20) added `apps.scholarship.emails`, whose logger is the noisiest in the
-    #: app — fourteen of its twenty-one modules hold one, every `Failed to send ... email`
-    #: warning among them. `emails/shared.py` writes the package name out in full for exactly
-    #: this reason and every other module imports that one logger from it.
+    #: app. Since TD-842 the failed-send lines go through the one helper in `emails/shared.py`,
+    #: so few modules bind the logger: three of its modules hold one today (`reviewer_mail`,
+    #: `shared`, `vircle_install`; it was fourteen before). `emails/shared.py` writes the
+    #: package name out in full for exactly this reason and the others import that one logger.
     #: `apps.scholarship.income_engine` is deliberately NOT here: it is a pure rule engine and
     #: logs nothing, so listing it would be a floor of zero, which is the thing this guard
     #: exists to refuse.
@@ -118,7 +119,7 @@ class AuditLoggerNameTest(SimpleTestCase):
     #: The fewest submodules of each that carry a logger today. THE FLOOR: a scan that finds
     #: nothing passes for ever while watching nothing.
     FLOORS = {'apps.scholarship.views_admin': 3, 'apps.scholarship.services': 4,
-              'apps.scholarship.emails': 10}
+              'apps.scholarship.emails': 3}
 
     def _submodule_loggers(self, package):
         pkg = importlib.import_module(package)
@@ -153,6 +154,9 @@ class AuditLoggerNameTest(SimpleTestCase):
                     f'Fewer than {self.FLOORS[package]} {package} submodules were found to carry '
                     f'a logger ({[n for n, _ in found]}). Either the package moved or this guard '
                     f'stopped seeing it, and it is now vacuous.')
+            # TD-842: the one helper in emails/shared.py is what the scan must watch.
+            if package == 'apps.scholarship.emails':
+                self.assertIn('shared', [n for n, _ in found])
 
     # ── the half the runtime scan above cannot reach (audit 2026-09-21) ────────────────────
     #: Every package this app has split a big module into, by DIRECTORY. Wider than `PACKAGES`

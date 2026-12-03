@@ -31,9 +31,9 @@ class TestDocumentApi(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='c', name='B40', year=2026)
         cls.cohort2 = make_cohort(code='c2', name='B40-2', year=2025)
-        cls.profile_a = make_student(supabase_user_id=USER_A, nric='030101-14-1234')
-        cls.profile_b = make_student(supabase_user_id=USER_B, nric='040101-14-5678')
-        cls.profile_c = make_student(supabase_user_id=USER_C, nric='050101-14-9999')
+        cls.profile_a = make_student(supabase_user_id=USER_A, nric='030303-14-1234')
+        cls.profile_b = make_student(supabase_user_id=USER_B, nric='030303-14-5678')
+        cls.profile_c = make_student(supabase_user_id=USER_C, nric='030303-14-9999')
         cls.app_a = make_application('shortlisted', cohort=cls.cohort, student=cls.profile_a)
         cls.app_b = make_application('shortlisted', cohort=cls.cohort, student=cls.profile_b)
         cls.rejected_c = make_application('rejected', cohort=cls.cohort, student=cls.profile_c)
@@ -550,8 +550,8 @@ class TestDocumentApi(TestCase):
         """Strictness guard (app 66 class: roster fields hold NRICs, not names): a name that matches
         NO roster member never overrides an existing tag — the request/earner-set tag stands."""
         from django.utils import timezone
-        self.app_a.father_name = '750819145383'                    # NRIC in the name field
-        self.app_a.mother_name = '810122105834'
+        self.app_a.father_name = '030303145383'                    # NRIC in the name field
+        self.app_a.mother_name = '030303105834'
         self.app_a.profile_completed_at = timezone.now()
         self.app_a.save(update_fields=['father_name', 'mother_name', 'profile_completed_at'])
 
@@ -775,7 +775,7 @@ class TestDocumentApi(TestCase):
         doc = ApplicantDocument.objects.create(
             application=self.app_a, doc_type='semester_result', storage_path='sem-x')
         doc.vision_fields = {'student_verdict': 'ok', 'fields': {
-            'name': 'PRIYA A/P KUMAR', 'nric': '030101-14-1234', 'cgpa': '3.50'}}
+            'name': 'PRIYA A/P KUMAR', 'nric': '030303-14-1234', 'cgpa': '3.50'}}
         doc.save(update_fields=['vision_fields'])
         c = semester_check(doc)
         self.assertEqual(c['name_status'], 'match')
@@ -859,12 +859,12 @@ class TestDocumentApi(TestCase):
     def _mock_vision_call(doc):
         """Mimic vision.run_vision_for_document side effect (writes to the row)."""
         from django.utils import timezone as _tz
-        doc.vision_nric = '030101-14-1234'
+        doc.vision_nric = '030303-14-1234'
         doc.vision_name = 'PRIYA A/P KRISHNAN'
         doc.vision_run_at = _tz.now()
         doc.vision_error = ''
         doc.save(update_fields=['vision_nric', 'vision_name', 'vision_run_at', 'vision_error'])
-        return {'nric': '030101-14-1234', 'name': 'PRIYA A/P KRISHNAN', 'error': None}
+        return {'nric': '030303-14-1234', 'name': 'PRIYA A/P KRISHNAN', 'error': None}
 
     @patch('apps.scholarship.storage.create_signed_download_url', return_value='https://signed.example/dl')
     @patch('apps.scholarship.vision.run_vision_for_document')
@@ -880,7 +880,7 @@ class TestDocumentApi(TestCase):
         self.assertEqual(resp.status_code, 201)
         self.assertTrue(mock_vision.called)
         body = resp.json()
-        self.assertEqual(body['vision_nric'], '030101-14-1234')
+        self.assertEqual(body['vision_nric'], '030303-14-1234')
         self.assertEqual(body['vision_name'], 'PRIYA A/P KRISHNAN')
         self.assertEqual(body['vision_error'], '')
         self.assertIsNotNone(body['vision_run_at'])
@@ -950,7 +950,7 @@ class TestIcGeminiFallbackIntegration(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='gx', name='B40', year=2026)
         cls.profile = make_student(supabase_user_id='gemini-ic-user',
-                                                    nric='030101-14-1234', name='Priya Krishnan')
+                                                    nric='030303-14-1234', name='Priya Krishnan')
         cls.app = make_application('shortlisted', cohort=cls.cohort, student=cls.profile)
 
     def _ic_doc(self):
@@ -960,9 +960,9 @@ class TestIcGeminiFallbackIntegration(TestCase):
             content_type='image/jpeg', size=50_000)
 
     # A misread last digit (…1239) — OCR disagrees with the typed profile (…1234).
-    _MISREAD_OCR = {'text': 'MYKAD\nMALAYSIA\n030101-14-1239\nPRIYA A/P KRISHNAN\nNO 1 JALAN\n50000 KL',
+    _MISREAD_OCR = {'text': 'MYKAD\nMALAYSIA\n030303-14-1239\nPRIYA A/P KRISHNAN\nNO 1 JALAN\n50000 KL',
                     'error': None}
-    _CLEAN_OCR = {'text': 'MYKAD\nMALAYSIA\n030101-14-1234\nPRIYA A/P KRISHNAN\nNO 1 JALAN\n50000 KL',
+    _CLEAN_OCR = {'text': 'MYKAD\nMALAYSIA\n030303-14-1234\nPRIYA A/P KRISHNAN\nNO 1 JALAN\n50000 KL',
                   'error': None}
 
     @patch('apps.scholarship.vision._call_gemini_json')
@@ -971,14 +971,14 @@ class TestIcGeminiFallbackIntegration(TestCase):
     def test_low_confidence_escalates_and_merges(self, _img, mock_ocr, mock_gemini):
         from apps.scholarship.vision import run_vision_for_document
         mock_ocr.return_value = self._MISREAD_OCR
-        mock_gemini.return_value = {'nric': '030101-14-1234', 'name': 'PRIYA A/P KRISHNAN',
+        mock_gemini.return_value = {'nric': '030303-14-1234', 'name': 'PRIYA A/P KRISHNAN',
                                     'address': 'NO 1, JALAN BERSIH, 50000 KL'}
         doc = self._ic_doc()
         result = run_vision_for_document(doc)
         self.assertTrue(mock_gemini.called)                 # escalated
-        self.assertEqual(result['nric'], '030101-14-1234')  # gemini recovered the digit
+        self.assertEqual(result['nric'], '030303-14-1234')  # gemini recovered the digit
         doc.refresh_from_db()
-        self.assertEqual(doc.vision_nric, '030101-14-1234')
+        self.assertEqual(doc.vision_nric, '030303-14-1234')
         self.assertEqual(doc.vision_address, 'NO 1, JALAN BERSIH, 50000 KL')
 
     @patch('apps.scholarship.vision._call_gemini_json')
@@ -1012,7 +1012,7 @@ class TestRequestOwnedSlots(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='ros', name='B40', year=2026)
-        cls.profile = make_student(supabase_user_id=cls.USER, nric='030101-14-2468')
+        cls.profile = make_student(supabase_user_id=cls.USER, nric='030303-14-2468')
         cls.app = make_application(
             'shortlisted', cohort=cls.cohort, student=cls.profile,
             income_route='str', income_earner='mother')
@@ -1122,7 +1122,7 @@ class TestStrKeepBetterGuard(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='kg', name='B40', year=2026)
-        cls.profile = make_student(supabase_user_id='keep-1', nric='080101-14-1234')
+        cls.profile = make_student(supabase_user_id='keep-1', nric='000101-14-1234')
         cls.app = make_application(
             'shortlisted', cohort=cls.cohort, student=cls.profile,
             income_route='str', income_earner='mother')
@@ -1138,7 +1138,7 @@ class TestStrKeepBetterGuard(TestCase):
             storage_path=_key(self.app, 'str', 'good'), original_filename='str1.pdf', size=111,
             vision_fields={'fields': {'source_type': 'semakan_status', 'status': 'Lulus',
                                       'year': '', 'recipient_name': 'GAYATHRI A/P T',
-                                      'recipient_nric': '700423-07-5088'},
+                                      'recipient_nric': '030303-07-5088'},
                            'authenticity': {'status': 'genuine'}},
             vision_run_at=_dj_tz.now())
 
@@ -1193,7 +1193,7 @@ class TestStrKeepBetterGuard(TestCase):
         good = self._good_semakan()
         resp = self._post_str(fields={'source_type': 'dashboard', 'status': 'Lulus', 'year': '',
                                       'recipient_name': 'GAYATHRI A/P T',
-                                      'recipient_nric': '700423-07-5088'})
+                                      'recipient_nric': '030303-07-5088'})
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertTrue(resp.json().get('kept_previous'))
         good.refresh_from_db()
@@ -1214,7 +1214,7 @@ class TestStrKeepBetterGuard(TestCase):
             vision_run_at=_dj_tz.now())
         resp = self._post_str(fields={'source_type': 'dashboard', 'status': 'Lulus', 'year': '',
                                       'recipient_name': 'GAYATHRI A/P T',
-                                      'recipient_nric': '700423-07-5088'})
+                                      'recipient_nric': '030303-07-5088'})
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertFalse(resp.json().get('kept_previous'))
         weak.refresh_from_db()
@@ -1405,5 +1405,5 @@ class TestSlipDocQuality(SimpleTestCase):
     def test_fuller_semester_result_outranks(self):
         one = self._q(_FakeSlip(9, doc_type='semester_result', fields={'name': 'AISYAH'}))
         three = self._q(_FakeSlip(1, doc_type='semester_result',
-                                  fields={'name': 'AISYAH', 'nric': '030101-14-1234', 'cgpa': '3.75'}))
+                                  fields={'name': 'AISYAH', 'nric': '030303-14-1234', 'cgpa': '3.75'}))
         self.assertGreater(three, one)

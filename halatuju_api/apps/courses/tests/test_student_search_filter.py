@@ -46,12 +46,12 @@ class StudentSearchFilterTest(TestCase):
                 contact_phone=phone, contact_email=email,
             )
 
-        mk('u1', 'AISYAH BINTI ALI', '050101-01-0001', 'spm', 'whatsapp',
+        mk('u1', 'AISYAH BINTI ALI', '000101-01-0001', 'spm', 'whatsapp',
            phone='+60 11-1077 0412', email='aisyah.smc@mailtest.org')
-        mk('u2', 'BALA A/L RAJU', '040202-02-0002', 'stpm', 'google')
+        mk('u2', 'BALA A/L RAJU', '000101-02-0002', 'stpm', 'google')
         chong = mk('u3', 'CHONG WEI', '030303-03-0003', 'spm', 'whatsapp')
-        mk('u4', 'AISHA KHAN', '020404-04-0004', 'stpm', 'cumig')
-        mk('u5', 'DEVI A/P SUREN', '010505-05-0005', 'spm', '')  # blank source
+        mk('u4', 'AISHA KHAN', '000101-04-0004', 'stpm', 'cumig')
+        mk('u5', 'DEVI A/P SUREN', '000101-05-0005', 'spm', '')  # blank source
 
         # Chong has no contact_email but applied for B40 — his email lives in the
         # application's notify_email (the real-data shape the search must cover).

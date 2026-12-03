@@ -27,7 +27,7 @@ class _Base(TestCase):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'anom-{self.id()}',
             name='Priya Devi',
-            nric='030101-14-1234',
+            nric='030303-14-1234',
             preferred_state='Selangor',
             household_income=2000,
             household_size=4,
@@ -52,7 +52,7 @@ def _add_ic(app, *, vision_nric='', vision_name='', vision_address=''):
 
 class TestVisionNricMismatch(_Base):
     def test_flag_when_ocr_nric_differs(self):
-        _add_ic(self.app, vision_nric='710829-02-5709', vision_name=self.profile.name)
+        _add_ic(self.app, vision_nric='030303-02-5709', vision_name=self.profile.name)
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertIn('vision_nric_mismatch', codes)
 
@@ -307,19 +307,19 @@ class TestParentIcNameMismatch(_Base):
 
     def test_flag_when_ocr_name_differs_from_typed_guardian(self):
         self._add_guardian_consent(name='Grandma Lim')
-        _add_parent_ic(self.app, vision_nric='600101-14-0001', vision_name='Totally Different Person')
+        _add_parent_ic(self.app, vision_nric='030303-14-0001', vision_name='Totally Different Person')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertIn('parent_ic_name_mismatch', codes)
 
     def test_no_flag_when_names_match(self):
         self._add_guardian_consent(name='GRANDMA LIM')
-        _add_parent_ic(self.app, vision_nric='600101-14-0001', vision_name='Grandma Lim')
+        _add_parent_ic(self.app, vision_nric='030303-14-0001', vision_name='Grandma Lim')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_name_mismatch', codes)
 
     def test_no_flag_when_no_active_consent(self):
         """Without a guardian consent row, there's no typed name to compare against."""
-        _add_parent_ic(self.app, vision_nric='600101-14-0001', vision_name='Anyone')
+        _add_parent_ic(self.app, vision_nric='030303-14-0001', vision_name='Anyone')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_name_mismatch', codes)
 
@@ -332,7 +332,7 @@ class TestParentIcUnderage(_Base):
         self.assertIn('parent_ic_underage', codes)
 
     def test_no_flag_when_parent_ic_is_adult(self):
-        _add_parent_ic(self.app, vision_nric='710101-14-2222', vision_name='Adult Person')
+        _add_parent_ic(self.app, vision_nric='030303-14-2222', vision_name='Adult Person')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_underage', codes)
 

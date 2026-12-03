@@ -18,7 +18,7 @@ from apps.courses.models import PartnerAdmin, PartnerOrganisation, StudentProfil
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
-NRIC = '080722-14-1140'
+NRIC = '030303-14-1140'
 
 
 def _token(uid):

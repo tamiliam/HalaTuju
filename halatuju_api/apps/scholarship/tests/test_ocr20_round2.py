@@ -137,7 +137,7 @@ class AnOptionalFormGivesNoWords(SimpleTestCase):
         for name, pdf in cases.items():
             with self.subTest(name):
                 self.assertEqual(_words(pdf), [])
-                self.assertEqual(pdf_pdfium_check.hidden_pages(pdf, 2, {0: 'GENUINE', 1: PAGE_TWO}, False), {0})
+                self.assertEqual(pdf_pdfium_check.judge_pages(pdf, 2, {0: 'GENUINE', 1: PAGE_TWO}, False), ({0}, None))
 
     def test_control(self):
         self.assertEqual(_words(self._form(b'')), ['GENUINE'])

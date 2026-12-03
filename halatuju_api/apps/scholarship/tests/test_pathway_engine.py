@@ -12,7 +12,7 @@ from apps.scholarship.pathway_engine import (
 )
 
 
-def _offer_doc(fields, *, pname='Anbuselan Sendurajan', pnric='710829-02-5709',
+def _offer_doc(fields, *, pname='Anbuselan Sendurajan', pnric='000101-02-5709',
                student_verdict='ok', declared=None, cohort_year=None):
     """``declared`` (optional) is the application's declared pathway — either a
     ``{'course_name','institution'}`` dict (chosen_programme) OR a
@@ -135,11 +135,11 @@ class TestStudentOfferCheck(SimpleTestCase):
         fields = dict(THARMARAJAN_OFFER, candidate_name='MALINAA A/P MANIKKAM',
                       candidate_nric='')
         chk = student_offer_check(_offer_doc(fields, pname='MALINA A/P MANIKKAM',
-                                             pnric='080725-04-0054'))
+                                             pnric='000101-04-0054'))
         self.assertEqual(chk['name'], 'match')
         # a genuinely different person is STILL a mismatch (no over-rescue).
         chk2 = student_offer_check(_offer_doc(THARMARAJAN_OFFER, pname='MALINA A/P MANIKKAM',
-                                              pnric='080725-04-0054'))
+                                              pnric='000101-04-0054'))
         self.assertEqual(chk2['name'], 'mismatch')
 
     def test_req67_echoed_letter_plus_extra_name_parts_is_partial_not_mismatch(self):
@@ -151,7 +151,7 @@ class TestStudentOfferCheck(SimpleTestCase):
         fields = dict(THARMARAJAN_OFFER, candidate_name='YAMINAA KUMMARAN DEVI SELVAM RANI',
                       candidate_nric='')
         chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
-                                             pnric='080725-04-0054'))
+                                             pnric='000101-04-0054'))
         self.assertEqual(chk['name'], 'partial')
         self.assertFalse(person_red('offer_letter', chk))
 
@@ -160,7 +160,7 @@ class TestStudentOfferCheck(SimpleTestCase):
         # name_match already calls the clean form of this 'partial'; the echo must not turn it red.
         fields = dict(THARMARAJAN_OFFER, candidate_name='YAMINAA KUMMARAN', candidate_nric='')
         chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
-                                             pnric='080725-04-0054'))
+                                             pnric='000101-04-0054'))
         self.assertEqual(chk['name'], 'partial')
 
     def test_req67_different_person_with_extra_parts_still_mismatches(self):
@@ -171,13 +171,13 @@ class TestStudentOfferCheck(SimpleTestCase):
                            'SITI AMINAH ABDULLAH'):               # nothing in common
             fields = dict(THARMARAJAN_OFFER, candidate_name=offer_name, candidate_nric='')
             chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
-                                                 pnric='080725-04-0054'))
+                                                 pnric='000101-04-0054'))
             self.assertEqual(chk['name'], 'mismatch', offer_name)
             self.assertTrue(person_red('offer_letter', chk), offer_name)
 
     def test_grossly_different_nric_still_mismatches(self):
         # A genuinely different person's NRIC (many digits differ) is still a real mismatch.
-        fields = dict(THARMARAJAN_OFFER, candidate_nric='990101050101')
+        fields = dict(THARMARAJAN_OFFER, candidate_nric='000101050101')
         chk = student_offer_check(_offer_doc(fields, pname='Tharmarajan Velusamy',
                                              pnric='000101-14-1357'))
         self.assertEqual(chk['ic'], 'mismatch')

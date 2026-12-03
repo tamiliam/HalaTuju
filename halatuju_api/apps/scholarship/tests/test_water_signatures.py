@@ -104,7 +104,7 @@ class TestWaterChipSurface(TestCase):
 
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        profile = StudentProfile.objects.create(supabase_user_id='sw', nric='030101-14-1234', name='X')
+        profile = StudentProfile.objects.create(supabase_user_id='sw', nric='030303-14-1234', name='X')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=profile, status='profile_complete')
 

@@ -36,7 +36,7 @@ def _vision(text=VISION_TEXT, error=None):
 class _Base(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.app = make_application(student=make_student(name='MADE UP NAME', nric='010101-01-0101'))
+        cls.app = make_application(student=make_student(name='MADE UP NAME', nric='030303-01-0101'))
 
     def doc(self, doc_type='epf', content_type='image/jpeg'):
         return create_document(application=self.app, doc_type=doc_type, storage_path='blob',
@@ -241,7 +241,7 @@ class TestDeletedWithTheDocument(_Base):
         self.assertFalse(ApplicantDocumentOcrText.objects.exists())
 
     def test_deleting_the_application_deletes_the_text(self):
-        app = make_application(student=make_student(name='OTHER MADE UP', nric='020202-02-0202'))
+        app = make_application(student=make_student(name='OTHER MADE UP', nric='000101-02-0202'))
         doc = create_document(application=app, doc_type='epf', storage_path='blob2')
         self._keep(doc)
         ScholarshipApplication.objects.filter(pk=app.pk).delete()

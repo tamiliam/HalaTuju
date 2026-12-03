@@ -250,7 +250,7 @@ class AdminInvitationsView(_ReviewersBase):
         from ..emails import send_sponsor_invitation_email
         ok, error = send_sponsor_invitation_email(
             email, org_name=(inv.organisation.name if inv.organisation else ''), note=(request.data.get('note') or ''),
-            code=inv.code, invited_by=admin.name)
+            code=inv.code, invited_by=admin.name, ref=f'invitation {inv.pk}')
         inv_service.record_send(inv, ok, error, actor=admin)
         return Response({'id': inv.id, 'emailed': ok},
                         status=status.HTTP_201_CREATED if ok else status.HTTP_502_BAD_GATEWAY)

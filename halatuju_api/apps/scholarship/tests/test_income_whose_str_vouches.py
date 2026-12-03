@@ -46,9 +46,9 @@ from apps.scholarship.tests.test_income_evidence_homes import (
     FATHER_NAME, FATHER_NRIC, STUDENT_NAME, _doc, _str_doc)
 
 STRANGER_NAME = 'Roslan Bin Ahmad'
-STRANGER_NRIC = '880808-10-5533'
+STRANGER_NRIC = '030303-10-5533'
 MOTHER_NAME = 'Kamala A/P Suppiah'
-MOTHER_NRIC = '750808-14-5002'
+MOTHER_NRIC = '000101-14-5002'
 #: The household ICs a state may carry. The application records a father (private-sector) and a
 #: mother (homemaker), so the STR ROSTER is {father, mother} in every state (owner's F1 ruling).
 #: `ic -> (member, what its IC read: name, nric)`. The `*_only` variants are an IC on file that read
