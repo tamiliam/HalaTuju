@@ -18,6 +18,7 @@ export default function ApplicationSection({ f, ed, Edit }: SectionProps & { Edi
   const { editingSection, startEditing } = ed
   return (
     <SectionCard
+      anchor="pathway"
       title={t('profile.applicationTracking')}
       incomplete={f.appIncomplete}
       icon={<>

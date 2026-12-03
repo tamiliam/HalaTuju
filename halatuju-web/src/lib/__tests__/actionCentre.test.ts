@@ -20,6 +20,7 @@ import {
   isTypedAnswer,
   splitSections,
   whyKeyFor,
+  isUseful,
 } from '@/lib/actionCentre'
 import type { ResolutionItem } from '@/lib/api'
 import en from '@/messages/en.json'
@@ -266,11 +267,11 @@ describe('localiseParams', () => {
 
 describe('profilePickerHref (TD-161 aliran hand-off)', () => {
   it('carries the inferred aliran as ?aliran so the picker pre-selects it', () => {
-    expect(profilePickerHref({ params: { aliran_hint: 'sjkt' } })).toBe('/profile?aliran=sjkt')
+    expect(profilePickerHref({ params: { aliran_hint: 'sjkt' } })).toBe('/profile?aliran=sjkt#pathway')
   })
   it('falls back to bare /profile with no hint', () => {
-    expect(profilePickerHref({ params: {} })).toBe('/profile')
-    expect(profilePickerHref({ params: null } as never)).toBe('/profile')
+    expect(profilePickerHref({ params: {} })).toBe('/profile#pathway')
+    expect(profilePickerHref({ params: null } as never)).toBe('/profile#pathway')
   })
 })
 
@@ -388,7 +389,8 @@ describe('backend system query codes ⊆ KNOWN_CODES', () => {
       return m[1]
     })
 
-  const check2 = read('check2_queries.py')
+  // Income S1 step 0 moved the ask catalogue (CLARIFY_SPECS, DOC_SPECS, the _MEMBER_* maps) to check2_specs.py.
+  const check2 = read('check2_specs.py')
   const emitted = new Set<string>([
     ...keys(block(read('resolution.py'), 'CODE_TO_TICKET')),
     ...keys(block(read('higher_results.py'), 'TICKETS')),
@@ -404,7 +406,7 @@ describe('backend system query codes ⊆ KNOWN_CODES', () => {
     ...consts(read('high_utility_variant.py'), ['PLAIN', 'NOINCOME', 'STR']),
     ...consts(read('recent_letter.py'), ['CODE']),   // H3b: DOC_SPECS keys it by the constant
   ])
-  // Per-member "STR needs this person's IC" codes are built by an f-string in check2_queries.
+  // Per-member "STR needs this person's IC" codes are built by an f-string in check2_specs.
   for (const m of [...block(check2, '_MEMBER_PROOF_CODE').matchAll(/'([a-z]+)':\s*'/g)].map((x) => x[1])) {
     for (const k of ['missing', 'unreadable']) emitted.add(`${m}_ic_for_str_${k}`)
   }
@@ -472,5 +474,76 @@ describe('H5 sections, honest progress, why line', () => {
     for (const k of ['ic', 'results_slip', 'bank_statement', 'semester_result', 'doc', 'confirm', 'answer']) {
       expect(why[k]).toBeTruthy()
     }
+  })
+})
+
+describe('Income S2: Important and Useful tiers', () => {
+  const useful = (id: number, code: string, doc_type: string) =>
+    item({ id, code, doc_type, source: 'check2', fact: 'income', weight: 'useful' })
+  // The roadmap fixture: 2 Important + 5 Useful, served with the Useful ones first.
+  const fixture = () => [
+    useful(1, 'water_bill_recheck', 'water_bill'),
+    useful(2, 'electricity_bill_recheck', 'electricity_bill'),
+    item({ id: 3, code: 'father_income_proof_missing', doc_type: 'salary_slip', source: 'check2', weight: 'important' }),
+    useful(4, 'father_epf_missing', 'epf'),
+    useful(5, 'mother_epf_missing', 'epf'),
+    item({ id: 6, kind: 'clarify', code: 'transport_cost_unknown', doc_type: '', source: 'check2', weight: 'important' }),
+    useful(7, 'school_leaving_cert_missing', 'school_leaving_cert'),
+  ]
+
+  it('isUseful reads the served tier; a missing field is Important', () => {
+    expect(isUseful({ weight: 'useful' })).toBe(true)
+    expect(isUseful({ weight: 'important' })).toBe(false)
+    expect(isUseful({})).toBe(false)
+  })
+
+  it('sorts by tier first, kind second: the 2 Important items lead', () => {
+    // The Important clarify (6) now sits above every Useful document; Useful keep server order.
+    expect(sortByWeight(fixture()).map((i) => i.id)).toEqual([3, 6, 1, 2, 4, 5, 7])
+  })
+
+  it('without a tier the old kind order holds (an older payload)', () => {
+    const items = [item({ id: 1, kind: 'clarify', code: 'x' }), item({ id: 2, kind: 'doc' })]
+    expect(sortByWeight(items).map((i) => i.id)).toEqual([2, 1])
+  })
+
+  it('splitSections puts Important in Needs you and Useful in its own group', () => {
+    const secs = splitSections(fixture(), [])
+    expect(secs.needs.map((i) => i.id)).toEqual([3, 6])
+    expect(secs.useful.map((i) => i.id)).toEqual([1, 2, 4, 5, 7])
+    expect(secs.sent).toEqual([])
+    expect(secs.done).toEqual([])
+  })
+
+  it('a Useful item handed to a person still shows as Sent, not in the Useful group', () => {
+    const hold = useful(8, 'water_bill_recheck', 'water_bill')
+    hold.params = { needs_officer_eye: true }
+    const secs = splitSections([hold], [])
+    expect(secs.useful).toEqual([])
+    expect(secs.sent.map((e) => [e.item.id, e.kind])).toEqual([[8, 'officer']])
+  })
+
+  it('a resolved Useful item still lands in Done', () => {
+    const secs = splitSections([], [useful(9, 'father_epf_missing', 'epf')])
+    expect(secs.done.map((i) => i.id)).toEqual([9])
+  })
+
+  it('progress is not lowered by unanswered Useful items', () => {
+    // 2 Important open, 5 Useful open -> 0 of 2 (not 0 of 7).
+    expect(computeProgress(fixture(), [])).toEqual({ done: 0, total: 2, pct: 0 })
+    // The Important payslip done, the 5 Useful still open -> a full bar.
+    const payslipDone = item({ id: 3, code: 'father_income_proof_missing', doc_type: 'salary_slip', status: 'resolved', weight: 'important' })
+    expect(computeProgress(fixture().filter(isUseful), [payslipDone]))
+      .toEqual({ done: 1, total: 1, pct: 100 })
+  })
+
+  it('answering a Useful item never raises the bar either', () => {
+    const open = [item({ id: 1, weight: 'important' })]
+    expect(computeProgress(open, [useful(2, 'water_bill_recheck', 'water_bill')]))
+      .toEqual({ done: 0, total: 1, pct: 0 })
+  })
+
+  it('only Useful items open: nothing counts, the bar is full', () => {
+    expect(computeProgress(fixture().filter(isUseful), [])).toEqual({ done: 0, total: 0, pct: 100 })
   })
 })

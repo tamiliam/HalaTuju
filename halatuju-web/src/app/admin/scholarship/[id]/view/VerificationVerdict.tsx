@@ -12,6 +12,7 @@
 import { BAND_ORDER, BAND_TONE, factBandOf, factDetailItems, factSubtitleItem, verdictItemKey } from '@/lib/officerCockpit'
 import type { FactBand } from '@/lib/officerCockpit'
 import { localiseParams } from '@/lib/actionCentre'
+import { declineList } from '@/lib/declineList'
 import type { AdminScholarshipDetail, AdminVerdictFact, AdminVerdictItem, VerdictCaseSummary } from '@/lib/admin-api'
 
 import type { T } from './shared'
@@ -27,6 +28,16 @@ export function VerificationVerdict({ app, t, caseSummary }: {
   caseSummary: VerdictCaseSummary | null
 }) {
   const bandOf = (f: AdminVerdictFact) => factBandOf(app.ai_fact_bands, f.fact, f.status)
+  // Income S1b: a finding whose ticket the student declined ("I don't have this") says so on the
+  // fact card too, with the reason and note (the same words as the Outstanding panel).
+  const declined = new Map((app.resolution_items || [])
+    .filter((r) => typeof r.params?.declined_reason === 'string').map((r) => [r.code, r] as const))
+  const declinedLine = (code: string) => {
+    const d = declined.get(code)
+    if (!d) return null
+    const note = typeof d.params.declined_note === 'string' && d.params.declined_note ? `, ${d.params.declined_note}` : ''
+    return `${t('admin.scholarship.caveats.declined')}: ${t(`admin.scholarship.caveats.declinedReasons.${declineList(d)}.${String(d.params.declined_reason)}`)}${note}`
+  }
   return (<>
 
       {/* ── Verification verdict — four horizontal tiles ───────────────────────── */}
@@ -164,12 +175,18 @@ export function VerificationVerdict({ app, t, caseSummary }: {
                   </span>
                   {/* Findings first (the active reasoning — e.g. the STR verdict leads the
                       income story), then the supporting confirmations. */}
-                  {detail.unresolved.map((it, i) => (
-                    <div key={`u${i}`} className="ml-2 flex items-start gap-1 mt-0.5">
-                      <span className="text-caution-700 shrink-0">•</span>
-                      <span>{resolve(it)}</span>
-                    </div>
-                  ))}
+                  {detail.unresolved.map((it, i) => {
+                    const why = declinedLine(it.code)
+                    return (
+                      <div key={`u${i}`} className="ml-2 flex items-start gap-1 mt-0.5">
+                        <span className="text-caution-700 shrink-0">•</span>
+                        <span>
+                          {resolve(it)}
+                          {why && <span className="block break-words text-primary-700">{why}</span>}
+                        </span>
+                      </div>
+                    )
+                  })}
                   {detail.evidence.map((it, i) => (
                     <div key={`e${i}`} className="ml-2 flex items-start gap-1 mt-0.5">
                       <span className="text-positive-700 shrink-0">✓</span>

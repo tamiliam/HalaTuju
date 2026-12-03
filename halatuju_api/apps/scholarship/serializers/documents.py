@@ -462,20 +462,36 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
     carry their own `prompt`)."""
     vircle_expected = serializers.SerializerMethodField()
     decline_reasons = serializers.SerializerMethodField()
+    decline_list = serializers.SerializerMethodField()
+    weight = serializers.SerializerMethodField()
 
     class Meta:
         model = ResolutionItem
         fields = [
             'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
             'status', 'source', 'resolution_text', 'created_at', 'resolved_at',
-            'vircle_expected', 'decline_reasons',
+            'vircle_expected', 'decline_reasons', 'decline_list', 'weight',
         ]
         read_only_fields = fields
 
+    def get_weight(self, obj):
+        """Income S2: 'important' or 'useful' (the owner-approved tier table). The student's Action
+        Centre sorts, groups and counts by it; the reviewer's Outstanding panel tags Useful items.
+        Tone, order and fold only: nothing on the server reads it (ask_tiers.py)."""
+        from ..ask_tiers import weight_for
+        return weight_for(obj)
+
     def get_decline_reasons(self, obj):
-        """H7: the reason keys an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required."""
+        """H7 + income S1b: the reason keys a Check 2 document ask accepts for "I don't have this"; []
+        when it cannot be declined (a post-award task, a non-document ask, one the student cannot see)."""
         from ..optional_asks import reasons_for
         return reasons_for(obj)
+
+    def get_decline_list(self, obj):
+        """Income S1b: which reason list those keys belong to (a document type, or 'general'); the
+        front end's label key. None when the ask cannot be declined."""
+        from ..optional_asks import is_declinable, list_for
+        return list_for(obj) if is_declinable(obj) else None
 
     def get_vircle_expected(self, obj):
         """Vircle setup task only: the account type Vircle's own birth-year rule expects —

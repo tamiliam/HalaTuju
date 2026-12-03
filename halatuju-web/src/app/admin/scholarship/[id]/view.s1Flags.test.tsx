@@ -22,7 +22,10 @@ installCockpitConsoleGuard()
 
 const loaded = async () => {
   const name = await cockpitLoaded()
-  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  await act(async () => {
+    await import('./view/QcPanel'); await import('./view/ReverifyIcCard')
+    await new Promise((r) => setTimeout(r, 0))
+  })
   return name
 }
 const qcPanel = () => screen.queryByText('admin.scholarship.qcDecision.title')

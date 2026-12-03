@@ -52,12 +52,14 @@
    "expected": {
     "checks": {
      "pdf_text_gate": true,
-     "spm_slip_parse": true,
+     "spm_slip_parse": false,
      "slip_signatures": true,
      "ic_place_code": true
     },
-    "outcome": "missed",
-    "caught_by": []
+    "outcome": "caught",
+    "caught_by": [
+     "spm_slip_parse"
+    ]
    }
   },
   {
@@ -72,12 +74,14 @@
    "expected": {
     "checks": {
      "pdf_text_gate": true,
-     "spm_slip_parse": true,
+     "spm_slip_parse": false,
      "slip_signatures": true,
      "ic_place_code": true
     },
-    "outcome": "missed",
-    "caught_by": []
+    "outcome": "caught",
+    "caught_by": [
+     "spm_slip_parse"
+    ]
    }
   },
   {
