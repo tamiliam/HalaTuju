@@ -21,9 +21,9 @@ Every Gemini call goes through ``gemini_read.semester_ask`` (the doc_read job's 
 none itself. Bump `SEMESTER_READER_VERSION` (and log it) whenever what is asked or stored changes.
 
 The stamp (``semester_reader_inputs``) says where the CGPA came from (``cgpa_from``: 'page_1',
-'later_pages' or '' for none; from 1.1.0). `cgpa_from_page_1_of_many` reads it: a transcript's page 1 is
-its FIRST semester, so a CGPA read there off a file of more pages may not be the latest (review r4,
-Finding 1).
+'later_pages' or '' for none; from 1.1.0). `cgpa_may_not_be_latest` reads it: a CGPA read off page 1 of a
+file of more pages may be the FIRST semester's (review r4 Finding 1, r5 Finding 1: every right kind), and a
+CGPA from call 2 in a file longer than `MAX_PAGES` may sit before a page not read (r5 Finding 2).
 """
 
 import re
@@ -283,22 +283,45 @@ def read_semester(data: bytes, content_type: str) -> dict:
     return out(fields, warnings, '')
 
 
-def cgpa_from_page_1_of_many(vision_fields) -> bool:
-    """True when a stored read's CGPA is a transcript's page-1 CGPA in a file of more than one page: page 1
-    of a transcript is its FIRST semester, so the latest CGPA may sit on a page not read (review r4,
-    Finding 1). The page count is the file's own (``semester_reader_inputs.pages_in_file``); no AI call.
-    A read with no usable page count gives False (as before). A read stamped before ``cgpa_from`` (1.0.0)
-    counts as page 1: it may have come from call 2, and amber is the careful side. A CGPA from call 2
-    ('later_pages') gives False, whatever the file's length (no rule: review r4, A4)."""
+def _cgpa_source(vision_fields):
+    """``(pages_in_file, cgpa_from)`` of a stored read whose CGPA was read off a right kind of document
+    (`SEMESTER_RIGHT_KINDS`), else None. None also when the page count is not a whole number (no stamp,
+    an old text read, a true/false). A read stamped before ``cgpa_from`` (1.0.0) gives 'page_1': it may
+    have come from call 2, and amber is the careful side."""
     if not isinstance(vision_fields, dict):
-        return False
+        return None
     fields, stamp = vision_fields.get('fields'), vision_fields.get('semester_reader_inputs')
     if not isinstance(fields, dict) or not isinstance(stamp, dict):
-        return False
+        return None
     pages = stamp.get('pages_in_file')
-    return (fields.get('semester_doc_kind') == 'transcript' and cgpa_is_read(fields.get('cgpa'))
-            and isinstance(pages, int) and not isinstance(pages, bool) and pages > 1
-            and stamp.get('cgpa_from', 'page_1') == 'page_1')
+    if (fields.get('semester_doc_kind') not in SEMESTER_RIGHT_KINDS or not cgpa_is_read(fields.get('cgpa'))
+            or not isinstance(pages, int) or isinstance(pages, bool)):
+        return None
+    return pages, stamp.get('cgpa_from', 'page_1')
+
+
+def cgpa_from_page_1_of_many(vision_fields) -> bool:
+    """True when a stored read's CGPA came from page 1 of a file of more than one page, for every right
+    kind (review r4, Finding 1; r5, Finding 1). The kind is the AI's label of page 1 alone, so a
+    multi-page transcript is often labelled a semester result; page 1 of a transcript is its FIRST
+    semester, so the latest CGPA may sit on a later page. The page count is the file's own
+    (``semester_reader_inputs.pages_in_file``); no AI call. A one-page file or a photo gives False."""
+    source = _cgpa_source(vision_fields)
+    return source is not None and source[0] > 1 and source[1] == 'page_1'
+
+
+def cgpa_from_unseen_pages(vision_fields) -> bool:
+    """True when a stored read's CGPA came from call 2 ('later_pages') in a file of more than `MAX_PAGES`
+    pages: call 2 never saw page 5 onwards, so the latest CGPA may sit on a page not read (review r5,
+    Finding 2). A file of `MAX_PAGES` pages or fewer gives False (every page was read)."""
+    source = _cgpa_source(vision_fields)
+    return source is not None and source[0] > MAX_PAGES and source[1] == 'later_pages'
+
+
+def cgpa_may_not_be_latest(vision_fields) -> bool:
+    """True when the officer should check the latest semester's CGPA ('check_latest'): page 1 of many
+    (`cgpa_from_page_1_of_many`) or a page past the ones read (`cgpa_from_unseen_pages`)."""
+    return cgpa_from_page_1_of_many(vision_fields) or cgpa_from_unseen_pages(vision_fields)
 
 
 def keeps_wrong_kind(ex: dict) -> bool:

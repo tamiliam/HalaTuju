@@ -17,13 +17,16 @@ A new read gets, beside the engine's own words:
   document AND no CGPA read); 'match' for a semester result, a stage or year result or a transcript; ''
   otherwise (another kind WITH a CGPA read: a real result the reader may have mislabelled).
 - ``cgpa_status``: 'read', 'not_legible' or 'not_printed' (the reader's state); '' when none was given.
-  'check_latest' (amber, officer only) when the CGPA is a transcript's page-1 CGPA in a file of more
-  than one page (``semester_read.cgpa_from_page_1_of_many``, review r4 Finding 1): page 1 is the first
-  semester, so the officer checks the latest one. The student door serves it as 'read'.
+  'check_latest' (amber, officer only) when the CGPA may not be the latest semester's
+  (``semester_read.cgpa_may_not_be_latest``): read off page 1 of a file of more than one page, for every
+  right kind (review r4 Finding 1, r5 Finding 1), or off pages 2 to 4 of a file longer than four pages
+  (r5 Finding 2). The officer checks the latest one. The student door serves it as 'read'.
 - ``cgpa_term`` (officer only): the term the CGPA was printed for (``semester_cgpa_term``), '' when none.
+- ``cgpa``: a CGPA as ``semester_read.cgpa_text`` gives it (a 1.0.0 read's "3,45" is served "3.45"); a stored
+  value that is no CGPA is served as stored (review r5, Finding 3).
 """
 from .vision.schemas import SEMESTER_RIGHT_KINDS, SEMESTER_STATE_OF
-from .vision.semester_read import (cgpa_from_page_1_of_many, cgpa_is_read, institution_prints_no_ic,
+from .vision.semester_read import (cgpa_is_read, cgpa_may_not_be_latest, cgpa_text, institution_prints_no_ic,
                                    wrong_document)
 
 #: The stamp the semester reader stores at the top of ``vision_fields`` (``field_extraction._EX_KEPT``).
@@ -79,10 +82,10 @@ def kind_status(fields: dict) -> str:
 
 
 def cgpa_status(fields: dict, vision_fields=None) -> str:
-    """'check_latest' for a transcript's page-1 CGPA in a file of more pages; 'read' when a CGPA was read;
+    """'check_latest' for a CGPA that may not be the latest semester's; 'read' when a CGPA was read;
     else the reader's 'not_legible' / 'not_printed'; else ''."""
     if cgpa_is_read(fields.get('cgpa')):
-        return CHECK_LATEST if cgpa_from_page_1_of_many(vision_fields) else 'read'
+        return CHECK_LATEST if cgpa_may_not_be_latest(vision_fields) else 'read'
     state = reader_state(fields, 'cgpa')
     return state if state in (NOT_LEGIBLE, NOT_PRINTED) else ''
 
@@ -96,7 +99,10 @@ def semester_statuses(vision_fields, fields, check: dict) -> dict:
     name_status = id_status('name', check['name_status'], check['name'], fields)
     nric_status = id_status('nric', check['nric_status'], check['nric'], fields)
     institution, term = fields.get('institution'), fields.get('semester_cgpa_term')
-    return {**check, 'name_status': name_status, 'nric_status': nric_status,
+    # Review r5 (Finding 3): a 1.0.0 read stored its CGPA as printed; a CGPA is served the way 1.1.0 stores it
+    # ("3,45" is 3.45, "3.50/4.00" is 3.50). A value that is no CGPA ("0") is served as stored: its status says so.
+    return {**check, 'cgpa': cgpa_text(check['cgpa']) or check['cgpa'],
+            'name_status': name_status, 'nric_status': nric_status,
             'institution': institution.strip() if isinstance(institution, str) else '',
             'institution_status': institution_status(fields, name_status, nric_status),
             'kind_status': kind_status(fields), 'cgpa_status': cgpa_status(fields, vision_fields),

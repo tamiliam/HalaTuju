@@ -138,8 +138,9 @@ export const basicsFourChecks: ManualChapter = {
         still owed.&rdquo; means a final transcript is owed: ask for it. A semester result shows <strong>Name</strong> and{' '}
         <strong>IC No</strong>; its CGPA is a plain value with no colour, because nothing checks it. A newer read also says why a blank is blank
         (amber <strong>Not on this page</strong>; grey when the institution never prints the IC, or the CGPA); an
-        officer-only amber CGPA on a transcript of more than one page read only from page 1 (check the latest
-        semester); an officer-only <strong>Institution</strong> chip; and a red <strong>Type</strong> when it is not a semester result,
+        officer-only amber CGPA, &ldquo;May not be the latest semester&rdquo;, in two cases (a file of more than one page
+        where the CGPA came from page 1, and a file of more than four pages, where the reader did not see every
+        page: check the latest semester); an officer-only <strong>Institution</strong> chip; and a red <strong>Type</strong> when it is not a semester result,
         when the student is asked for the right slip again. A
         school-leaving certificate shows <strong>School</strong>, <strong>Name</strong>, <strong>IC No</strong>{' '}
         and <strong>Behaviour</strong>: good is green, a concern is amber, bad is red, and a rating the system

@@ -503,6 +503,24 @@ describe('documentFacts', () => {
       .toEqual([{ key: 'type', status: 'not' }, { key: 'name', status: 'not' }, { key: 'ic_no', status: 'not' }, { key: 'cgpa', status: 'unknown' }])
   })
 
+  it('semester CGPA chip follows the served cgpa_status (review r5, Finding 3)', () => {
+    const cgpa = (c: Record<string, unknown>) => documentFacts(doc({ doc_type: 'semester_result',
+      semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c } }))
+      .find((f) => f.key === 'cgpa')?.status
+    // a stored value from an older read that is no CGPA ("0", "0.00") is served with no 'read': never green
+    expect(cgpa({ cgpa: '0', cgpa_status: '' })).toBe('unknown')
+    expect(cgpa({ cgpa: '0.00', cgpa_status: '' })).toBe('unknown')
+    expect(cgpa({ cgpa: '3.45', cgpa_status: 'read' })).toBe('verified')
+    expect(cgpa({ cgpa: '3.45', cgpa_status: 'check_latest' })).toBe('partial')
+    expect(cgpa({ cgpa: '', cgpa_status: 'not_legible' })).toBe('unknown')
+    expect(cgpa({ cgpa: '', cgpa_status: 'not_printed' })).toBe('unknown')
+    expect(cgpa({ cgpa: '3.45', cgpa_status: 'not_legible' })).toBe('unknown')   // the status wins over a value
+    // an older payload with no cgpa_status keeps the old rule: a value is green, none is grey
+    expect(cgpa({ cgpa: '3.45' })).toBe('verified')
+    expect(cgpa({ cgpa: '  ' })).toBe('unknown')
+    expect(cgpa({ cgpa: null })).toBe('unknown')
+  })
+
   it('birth certificate → Child, Mother, Father (carries the mother relationship)', () => {
     expect(documentFacts(doc({ doc_type: 'birth_certificate', bc_check: { child_name: '', child_status: 'match', mother_name: '', mother_nric: '', mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: 'green' } })).map((f) => f.key))
       .toEqual(['child', 'mother', 'father'])

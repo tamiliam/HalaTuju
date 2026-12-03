@@ -75,6 +75,17 @@ export const strFact = (table: 'status' | 'year', s: unknown): FactStatus => {
 }
 
 /**
+ * The semester result's CGPA chip. A semester-reader read serves `cgpa_status`, and the chip follows it:
+ * green only for 'read'; amber for 'check_latest' (the CGPA may not be the latest semester's, review r4/r5);
+ * grey for anything else, so a stored "0" from an older read is never green (review r5, Finding 3). A payload
+ * with no `cgpa_status` (an old read) keeps the old rule: green when a value is stored, grey when none.
+ */
+function semesterCgpaFact(c: { cgpa?: string | null; cgpa_status?: string }): FactStatus {
+  if (c.cgpa_status === undefined) return (c.cgpa || '').trim() ? 'verified' : 'unknown'
+  return c.cgpa_status === 'read' ? 'verified' : c.cgpa_status === 'check_latest' ? 'partial' : 'unknown'
+}
+
+/**
  * Utility-bill DATE chip (chip Sprint 2, owner 2026-11-28): ONE chip "Date", from the backend
  * `_utility_currency`. current (≤3 months) green; ageing (3–6 months) amber; stale (>6 months) red;
  * anything else (no date on the bill) AMBER, because "date not shown" means a person must look.
@@ -251,9 +262,7 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       { key: 'name', status: wrong ? 'not' : idMatch(c.name_status) },
       { key: 'ic_no', status: wrong ? 'not' : idMatch(c.nric_status) },
       ...(!wrong && (inst === 'not_shown' || inst === 'untied') ? [{ key: 'institution', status: 'partial' as FactStatus }] : []),
-      // Review r4 (Finding 1): a transcript's page-1 CGPA in a file of more pages is the FIRST semester's,
-      // so it is amber (check the latest semester), never green.
-      { key: 'cgpa', status: !(c.cgpa || '').trim() ? 'unknown' : c.cgpa_status === 'check_latest' ? 'partial' : 'verified' },
+      { key: 'cgpa', status: semesterCgpaFact(c) },
     ]
   }
   if (dt === 'school_leaving_cert') {

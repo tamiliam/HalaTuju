@@ -330,7 +330,7 @@ class ChipTests(SimpleTestCase):
 
 
 class CheckLatestTests(SimpleTestCase):
-    """Review r4 (Finding 1): a transcript's page-1 CGPA in a file of more pages is never green."""
+    """Review r4 (Finding 1) and r5 (Findings 1, 2): a CGPA that may not be the latest semester's is never green."""
 
     def transcript(self, pages, **over):
         return multi_page_vf(stored(semester_doc_kind='transcript', **over), pages)
@@ -355,19 +355,44 @@ class CheckLatestTests(SimpleTestCase):
         self.assertEqual(S.chips_for(doc), S.chips_for(one_page))
         self.assertNotIn('check_latest', json.dumps(S.chips_for(doc)))
 
-    def test_a_one_page_transcript_and_other_kinds_keep_todays_result(self):
-        cases = [self.transcript(1)]
-        for kind in ('semester_result', 'stage_or_year_result'):
-            cases.append(multi_page_vf(stored(semester_doc_kind=kind), 3))
-        cases.append(multi_page_vf(stored(semester_doc_kind='transcript'), 3, cgpa_from='later_pages'))   # A4
-        cases.append(new_vf(stored(semester_doc_kind='transcript')))                # no page count: unchanged
-        for vf in cases:
+    def test_one_page_keeps_todays_result_and_many_pages_are_check_latest_for_every_right_kind(self):
+        # Review r5, Finding 1 (lead's call, 3 Dec, on Opus r2 finding 1): the kind is the AI's label of page 1
+        # alone, so a multi-page transcript is often labelled a semester result. Every right kind of more than
+        # one page is amber; a one-page file or a photo stays green. (Was
+        # test_a_one_page_transcript_and_other_kinds_keep_todays_result, which locked green for 3 pages.)
+        green = [multi_page_vf(stored(semester_doc_kind=kind), 1) for kind in SEMESTER_RIGHT_KINDS]
+        green.append(multi_page_vf(stored(semester_doc_kind='transcript'), 3, cgpa_from='later_pages'))   # A4
+        green.append(multi_page_vf(stored(semester_doc_kind='semester_result'), 4, cgpa_from='later_pages'))
+        green.append(new_vf(stored(semester_doc_kind='transcript')))                # no page count: unchanged
+        for vf in green:
             with self.subTest(vf.get('semester_reader_inputs')):
                 c = check(vf)
                 self.assertEqual(c['cgpa_status'], 'read')
                 chips = O.chips_for(payload(vf))
                 self.assertEqual(facts(chips), [('name', 'green', 'match'), ('ic_no', 'green', 'match')])
                 self.assertEqual(O.pill_for(chips), 'verified')
+        for kind in SEMESTER_RIGHT_KINDS:
+            vf = multi_page_vf(stored(semester_doc_kind=kind), 3)
+            with self.subTest(kind):
+                self.assertEqual(check(vf)['cgpa_status'], 'check_latest')
+                chips = O.chips_for(payload(vf))
+                self.assertEqual(facts(chips), [('name', 'green', 'match'), ('ic_no', 'green', 'match'),
+                                                ('cgpa', 'amber', 'check_latest')])
+                self.assertNotEqual(O.pill_for(chips), 'verified')
+
+    def test_a_later_pages_cgpa_of_a_file_longer_than_four_pages_is_check_latest(self):   # review r5, Finding 2
+        for pages, status in ((4, 'read'), (5, 'check_latest')):
+            vf = multi_page_vf(stored(semester_doc_kind='semester_result'), pages, cgpa_from='later_pages')
+            with self.subTest(pages):
+                self.assertEqual(check(vf)['cgpa_status'], status)
+        doc = payload(multi_page_vf(stored(semester_doc_kind='transcript'), 5, cgpa_from='later_pages'))
+        self.assertIn(('cgpa', 'amber', 'check_latest'), facts(O.chips_for(doc)))
+        self.assertNotIn('check_latest', json.dumps(S.chips_for(doc)))                # officer only
+
+    def test_a_wrong_kind_with_a_cgpa_is_never_check_latest(self):
+        for kind in SEMESTER_WRONG_KINDS:
+            with self.subTest(kind):
+                self.assertEqual(check(multi_page_vf(stored(semester_doc_kind=kind), 3))['cgpa_status'], 'read')
 
     def test_no_cgpa_on_a_multi_page_transcript_keeps_todays_grey(self):
         c = check(self.transcript(3, cgpa='', semester_cgpa_state='not_legible'))
@@ -377,6 +402,14 @@ class CheckLatestTests(SimpleTestCase):
         c = check(new_vf(stored(semester_cgpa_term='')))
         self.assertEqual(c['cgpa_term'], '')
         self.assertEqual(check(new_vf(stored(semester_cgpa_term='TEST TERM TWO')))['cgpa_term'], 'TEST TERM TWO')
+
+    def test_a_1_0_0_reads_stored_cgpa_is_served_the_way_1_1_0_stores_it(self):   # review r5, Finding 3
+        for raw, served, status in (('3,45', '3.45', 'read'), ('3.50/4.00', '3.50', 'read'), ('3.45', '3.45', 'read'),
+                                    ('0', '0', ''), ('0.00', '0.00', '')):
+            fields = dict(stored(), cgpa=raw)              # as a 1.0.0 read stored it (no guard of today's rule)
+            with self.subTest(raw):
+                c = check(new_vf(fields))
+                self.assertEqual((c['cgpa'], c['cgpa_status']), (served, status))
 
     def test_check_latest_is_officer_only(self):
         self.assertTrue(A._officer_only({'doc_type': 'semester_result'}, 'cgpa', 'check_latest'))

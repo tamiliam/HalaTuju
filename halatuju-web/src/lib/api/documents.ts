@@ -335,8 +335,9 @@ export interface SemesterCheck {
   institution?: string
   institution_status?: 'shown' | 'not_legible' | 'not_shown' | 'untied' | ''
   kind_status?: 'match' | 'not_semester_result' | ''
-  /** 'check_latest' (officer only, review r4): a transcript's page-1 CGPA in a file of more pages (amber).
-   *  The student is served 'read' instead. */
+  /** 'check_latest' (officer only, review r4/r5): the CGPA may not be the latest semester's (amber): read off
+   *  page 1 of a file of more pages, or off pages 2 to 4 of a file longer than four. The student is served
+   *  'read' instead. */
   cgpa_status?: 'read' | 'check_latest' | 'not_legible' | 'not_printed' | ''
   /** Officer only (review r4): the term the CGPA was printed for, '' when none. Never served to the student. */
   cgpa_term?: string

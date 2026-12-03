@@ -413,9 +413,40 @@ class CgpaFromTests(SimpleTestCase):
     def test_a_1_0_0_read_without_cgpa_from_counts_as_page_1(self):
         self.assertTrue(sr.cgpa_from_page_1_of_many(transcript_vf(3, cgpa_from=None)))
 
+    def test_every_right_kind_of_many_pages_is_flagged(self):   # review r5, Finding 1 (lead's call, 3 Dec)
+        for kind in schemas.SEMESTER_RIGHT_KINDS:
+            with self.subTest(kind):
+                self.assertTrue(sr.cgpa_from_page_1_of_many(transcript_vf(3, kind=kind)))
+                self.assertTrue(sr.cgpa_from_page_1_of_many(transcript_vf(2, kind=kind)))
+                self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(1, kind=kind)))   # one page or a photo
+
+    def test_a_wrong_kind_is_never_flagged(self):
+        for kind in schemas.SEMESTER_WRONG_KINDS + ('',):
+            with self.subTest(kind):
+                self.assertFalse(sr.cgpa_may_not_be_latest(transcript_vf(3, kind=kind)))
+                self.assertFalse(sr.cgpa_may_not_be_latest(transcript_vf(9, cgpa_from='later_pages', kind=kind)))
+
+    def test_a_later_pages_cgpa_past_the_pages_read_is_flagged(self):   # review r5, Finding 2
+        for kind in schemas.SEMESTER_RIGHT_KINDS:
+            with self.subTest(kind):
+                self.assertFalse(sr.cgpa_from_unseen_pages(transcript_vf(sr.MAX_PAGES, 'later_pages', kind)))
+                self.assertTrue(sr.cgpa_from_unseen_pages(transcript_vf(sr.MAX_PAGES + 1, 'later_pages', kind)))
+                self.assertFalse(sr.cgpa_may_not_be_latest(transcript_vf(4, 'later_pages', kind)))
+                self.assertTrue(sr.cgpa_may_not_be_latest(transcript_vf(5, 'later_pages', kind)))
+        # Only call 2's CGPA: a page-1 CGPA is the page-1 rule's, a blank 'cgpa_from' is no source.
+        self.assertFalse(sr.cgpa_from_unseen_pages(transcript_vf(5)))
+        self.assertFalse(sr.cgpa_from_unseen_pages(transcript_vf(5, cgpa_from='')))
+        self.assertFalse(sr.cgpa_from_unseen_pages(transcript_vf(5, 'later_pages', cgpa='')))
+
+    def test_check_latest_is_either_rule(self):
+        self.assertTrue(sr.cgpa_may_not_be_latest(transcript_vf(3)))
+        self.assertTrue(sr.cgpa_may_not_be_latest(transcript_vf(5, cgpa_from=None)))     # a 1.0.0 read: page 1
+        self.assertFalse(sr.cgpa_may_not_be_latest(transcript_vf(1)))
+        self.assertFalse(sr.cgpa_may_not_be_latest(transcript_vf(3, cgpa_from='later_pages')))
+
     def test_what_is_not_flagged(self):
         self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(1)))                       # one page
-        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(3, kind='semester_result')))
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(1, kind='semester_result')))
         self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(3, cgpa_from='later_pages')))   # A4
         self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(3, cgpa='')))
         self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(None)))                  # page count unknown
