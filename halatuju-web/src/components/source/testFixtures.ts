@@ -14,14 +14,14 @@ import type {
 const GIFT = { code: 'flag', name: 'Harapan Bursary' }
 
 export const PROFILE: SourceProfile = {
-  user: { name: 'Meena Koh Sui Ean', email: 'muetmyway@example.org' },
-  source: { name: 'MUETMyWay', code: 'muet', contact_person: 'Meena Koh Sui Ean',
+  user: { name: 'Meena Lim Hui Min', email: 'muetmyway@example.org' },
+  source: { name: 'MUETMyWay', code: 'muet', contact_person: 'Meena Lim Hui Min',
             contact_email: 'muetmyway@example.org', phone: '010-000 0000', organisation: 'Harapan' },
 }
 
 /** `admin/me/` for the same source user (common profile S1). */
 export const ME: AdminMe = {
-  id: 9, name: 'Meena Koh Sui Ean', email: 'muetmyway@example.org', role: 'source_partner', is_super: false,
+  id: 9, name: 'Meena Lim Hui Min', email: 'muetmyway@example.org', role: 'source_partner', is_super: false,
   organisation: { id: 2, name: 'Harapan' }, source: { id: 3, name: 'MUETMyWay' }, referral_partner: null,
   programmes: [{ id: 5, code: 'flag', name: 'Flagship' }], permissions: [],
   first_seen_at: '2026-10-30T09:00:00Z', last_seen_at: '2026-10-31T08:00:00Z',

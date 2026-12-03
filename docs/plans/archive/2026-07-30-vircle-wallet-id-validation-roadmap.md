@@ -21,7 +21,7 @@ Investigating the two reported cases surfaced **a third student nobody had repor
 | App | Student | Stored (wrong) | Corrected to |
 |-----|---------|----------------|--------------|
 | 36 | Yuvasri A/P Sathasivam | `8000400171003` | `8000400179264` |
-| 27 | Lavanya A/P Rajakumar | `8000400171009` | `8000400177350` |
+| 27 | Lavanya A/P Rajakumar | `8000400171009` | `8000400177218` |
 | 75 | Dhanesh A/L Ramasamy | `8000400171002` | `8000400176418` |
 
 All three were corrected in production on 2026-07-30 via guarded `UPDATE` (old value in the

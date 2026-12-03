@@ -415,7 +415,7 @@ describe('a source user', () => {
     mockApi.updateSourceProfile.mockResolvedValue({
       ...PROFILE, source: { ...PROFILE.source, contact_person: 'Kavi' } })
     render(<ProfilePage />)
-    const person = (await screen.findAllByDisplayValue('Meena Koh Sui Ean'))[1]
+    const person = (await screen.findAllByDisplayValue('Meena Lim Hui Min'))[1]
     fireEvent.change(person, { target: { value: 'Kavi' } })
     fireEvent.click(save())
     await waitFor(() => expect(mockApi.updateSourceProfile).toHaveBeenCalledWith({
@@ -429,7 +429,7 @@ describe('a source user', () => {
 
   it('a changed own name goes through admin/me (S2) and refreshes the header', async () => {
     render(<ProfilePage />)
-    const own = (await screen.findAllByDisplayValue('Meena Koh Sui Ean'))[0]
+    const own = (await screen.findAllByDisplayValue('Meena Lim Hui Min'))[0]
     fireEvent.change(own, { target: { value: 'Meena K' } })
     fireEvent.click(save())
     await waitFor(() => expect(mockApi.updateAdminMe).toHaveBeenCalledWith({ name: 'Meena K' }, { token: 'tok' }))
@@ -441,7 +441,7 @@ describe('a source user', () => {
     mockApi.getSourceProfile.mockResolvedValue({ ...PROFILE, source: { ...PROFILE.source, phone: '12' } })
     mockApi.updateSourceProfile.mockResolvedValue(PROFILE)
     render(<ProfilePage />)
-    const own = (await screen.findAllByDisplayValue('Meena Koh Sui Ean'))[0]
+    const own = (await screen.findAllByDisplayValue('Meena Lim Hui Min'))[0]
     fireEvent.change(own, { target: { value: 'Meena K' } })
     expect(save().disabled).toBe(false)
     expect(screen.queryByText('profile.invalidPhone')).toBeNull()

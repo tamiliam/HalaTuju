@@ -53,7 +53,7 @@ beforeEach(() => {
 })
 
 const openQuiz = async () => {
-  render(<SponsorTermsWizard token="tok" accountName="Se. Arvindran" onAccepted={onAccepted} />)
+  render(<SponsorTermsWizard token="tok" accountName="Se. Mathivanan" onAccepted={onAccepted} />)
   await waitFor(() => expect(screen.getByText('Joining as a sponsor')).toBeTruthy())
   fireEvent.click(screen.getByText('sponsorPortal.terms.startQuiz:1'))
 }
@@ -103,7 +103,7 @@ describe('signing', () => {
 
   it('shows their account name so they know what to type', async () => {
     await reachSign()
-    expect(screen.getByText('Se. Arvindran')).toBeTruthy()
+    expect(screen.getByText('Se. Mathivanan')).toBeTruthy()
   })
 
   it('keeps Accept shut until something real is typed', async () => {
@@ -114,20 +114,20 @@ describe('signing', () => {
       { target: { value: 'ab' } })
     expect(accept.disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('sponsorPortal.terms.typeName'),
-      { target: { value: 'Se. Arvindran' } })
+      { target: { value: 'Se. Mathivanan' } })
     expect(accept.disabled).toBe(false)
   })
 
   it('records a DIFFERENT spelling rather than refusing it', async () => {
-    // No IC to check against, and "Se. Arvindran" vs "Arvindran Selvapathi" is the same person.
+    // No IC to check against, and "Se. Mathivanan" vs "Mathivanan Perumalsamy" is the same person.
     mockApi.acceptSponsorTerms.mockResolvedValue({} as api.SponsorAccount)
     await reachSign()
     fireEvent.change(screen.getByLabelText('sponsorPortal.terms.typeName'),
-      { target: { value: 'Arvindran Selvapathi' } })
+      { target: { value: 'Mathivanan Perumalsamy' } })
     fireEvent.click(screen.getByText('sponsorPortal.terms.accept'))
 
     await waitFor(() => expect(mockApi.acceptSponsorTerms).toHaveBeenCalledWith(
-      { version: '2026-sponsor-1', signed_name: 'Arvindran Selvapathi', locale: 'en' },
+      { version: '2026-sponsor-1', signed_name: 'Mathivanan Perumalsamy', locale: 'en' },
       { token: 'tok' }))
     await waitFor(() => expect(onAccepted).toHaveBeenCalled())
   })
@@ -136,7 +136,7 @@ describe('signing', () => {
     mockApi.acceptSponsorTerms.mockRejectedValue({ status: 409 })
     await reachSign()
     fireEvent.change(screen.getByLabelText('sponsorPortal.terms.typeName'),
-      { target: { value: 'Se. Arvindran' } })
+      { target: { value: 'Se. Mathivanan' } })
     fireEvent.click(screen.getByText('sponsorPortal.terms.accept'))
 
     await waitFor(() => expect(screen.getByText('sponsorPortal.terms.versionChanged')).toBeTruthy())

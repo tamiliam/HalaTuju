@@ -278,7 +278,7 @@ describe('inviting a source, and the edit lock once it has joined', () => {
  * table): the same confirm wording, the same endpoint (`revokeSourceUser`), a banner, then a re-read.
  */
 describe('the source\'s person, and Remove (I2)', () => {
-  const MEENA = { id: 42, name: 'Meena Koh', email: 'muet@example.org', joined_at: '2026-10-20T00:00:00Z',
+  const MEENA = { id: 42, name: 'Meena Lim', email: 'muet@example.org', joined_at: '2026-10-20T00:00:00Z',
     manageable: true, phone: '010-000 0000' }
   const rows = (person: Partial<api.SourcePerson> | null = MEENA) => [
     { ...SOURCES[0], sign_in: 'none', user_count: 0, person: null },
@@ -304,7 +304,7 @@ describe('the source\'s person, and Remove (I2)', () => {
     await shown()
     for (const where of ['row', 'card']) {
       const block = screen.getByTestId(`source-person-${where}-muet`)
-      expect(block.textContent).toContain('Meena Koh')
+      expect(block.textContent).toContain('Meena Lim')
       expect(block.textContent).toContain('muet@example.org')
       expect(block.textContent).toContain('010-000 0000')
       expect(within(block).getByText('admin.sources.person.remove').className).toContain('text-critical-600')
@@ -318,7 +318,7 @@ describe('the source\'s person, and Remove (I2)', () => {
     confirm.mockReturnValueOnce(false)
     await shown()
     fireEvent.click(removeLink())
-    expect(confirm).toHaveBeenCalledWith('admin.sources.person.removeConfirm|Meena Koh,MUETMyWay')
+    expect(confirm).toHaveBeenCalledWith('admin.sources.person.removeConfirm|Meena Lim,MUETMyWay')
     expect(mockApi.revokeSourceUser).not.toHaveBeenCalled()
   })
 
@@ -331,7 +331,7 @@ describe('the source\'s person, and Remove (I2)', () => {
   })
 
   it.each([
-    ['not_active', 'admin.sources.person.notActive|Meena Koh'],
+    ['not_active', 'admin.sources.person.notActive|Meena Lim'],
     ['surprise', 'admin.sources.person.removeFailed'],
   ])('a Remove refused %s says so in plain words, and re-reads', async (code, words) => {
     mockApi.revokeSourceUser.mockRejectedValueOnce(Object.assign(new Error(code), { code }))
@@ -344,7 +344,7 @@ describe('the source\'s person, and Remove (I2)', () => {
   it('offers no Remove where the server says the person is not this viewer\'s to manage', async () => {
     mockApi.getSources.mockResolvedValue({ sources: rows({ manageable: false }) })
     await shown()
-    expect(screen.getByTestId('source-person-row-muet').textContent).toContain('Meena Koh')
+    expect(screen.getByTestId('source-person-row-muet').textContent).toContain('Meena Lim')
     expect(screen.queryByText('admin.sources.person.remove')).toBeNull()
   })
 
