@@ -19,7 +19,7 @@ def _r(p, family='ua_offer'):
     return {'probability': p, 'type': family, 'present': [], 'missing': [], 'scores': {}}
 
 
-def _letter(head, *, cand='Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\n',
+def _letter(head, *, cand='Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\n',
             body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\nTempat : IKBN Pekan\n',
             extra='', closing='Sekian, terima kasih.\nYang benar,\nPENGARAH\nIKBN Pekan\n'):
     return (f'{head}\nJalan Contoh, 26600 Pekan\nTel : 09-000 0000\nRujukan : KBS.600-1/2/3\nTarikh : 1 Jun 2026\n'
@@ -44,7 +44,7 @@ class H1ThinPages(SimpleTestCase):
                 self.assertNotEqual(_g(text)['status'], 'genuine')
 
     def test_each_new_part_is_needed(self):
-        for label, broken in (('no IC', REAL.replace('080808-10-5566', '')),
+        for label, broken in (('no IC', REAL.replace('030303-10-5566', '')),
                               ('no course', REAL.replace('Kursus : Sijil Kemahiran Contoh\n', '')),
                               ('no reporting', REAL.replace('Tarikh lapor diri : 3 Ogos 2026\n', '')
                                .replace('semasa mendaftar', 'semasa datang'))):
@@ -143,7 +143,7 @@ class MediumSdnBhdExcuses(SimpleTestCase):
         self.assertEqual(_g(text)['status'], 'not_offer_letter')
 
     def test_the_candidates_own_estate_address_is_excused(self):
-        text = _POLY.format(cand='ALI BIN ABU (080808105566)\nLADANG CONTOH SDN BHD\nPETI SURAT 1, 90000 SANDAKAN\n',
+        text = _POLY.format(cand='ALI BIN ABU (030303105566)\nLADANG CONTOH SDN BHD\nPETI SURAT 1, 90000 SANDAKAN\n',
                             pay='')
         self.assertEqual(_g(text)['status'], 'genuine')
 

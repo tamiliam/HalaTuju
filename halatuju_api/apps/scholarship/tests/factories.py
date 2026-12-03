@@ -87,9 +87,10 @@ def unique_suffix(prefix=''):
 # ── Obviously-fake but FORMAT-VALID personal data ───────────────────────────────────────────
 #: Malaysian NRIC is ``YYMMDD-PB-###G``; ``services.age_from_nric`` parses the first six digits
 #: as a date, so the date has to be real. 2003-03-03 makes every factory student an ADULT (the
-#: guardian-consent and guardian-document gates then do not apply unless a test asks for them),
-#: and the ``030303-14-`` stem is used by no hand-written fixture in the suite, so a factory
-#: student can never collide with one at the soft-NRIC uniqueness check in ``verify-accept``.
+#: guardian-consent and guardian-document gates then do not apply unless a test asks for them).
+#: Since TD-843, hand-written fixtures use the ``030303-14-`` stem too. A test that puts a
+#: factory student and a hand-written one through the soft-NRIC uniqueness check in
+#: ``verify-accept`` must give them different serials.
 _NRIC_STEM = '030303-14-'
 
 

@@ -168,8 +168,8 @@ class TestMadeUpObjectsSerialiseTheSame(SimpleTestCase):
 
     def test_full_name_prefers_signature_and_upper_cases(self):
         from apps.scholarship.serializers_admin import _full_name
-        app = SimpleNamespace(declaration_name='sharmila a/p sanggar', profile=SimpleNamespace(name='Sharmila 1204'))
-        self.assertEqual(_full_name(app), 'SHARMILA A/P SANGGAR')
+        app = SimpleNamespace(declaration_name='devika a/p sundram', profile=SimpleNamespace(name='Devika 1204'))
+        self.assertEqual(_full_name(app), 'DEVIKA A/P SUNDRAM')
         app = SimpleNamespace(declaration_name='', profile=SimpleNamespace(name='ravi'))
         self.assertEqual(_full_name(app), 'RAVI')
 

@@ -126,4 +126,4 @@ def _persist_quiz_signals(request, student_signals):
         return
     except Exception as e:  # noqa: BLE001 — opportunistic save; never fail the request
         import logging
-        logging.getLogger('apps.courses.views').warning('quiz signal persist failed: %s', e)
+        logging.getLogger('apps.courses.views').warning('quiz signal persist failed: %s', type(e).__name__)

@@ -115,7 +115,7 @@ class TestUploadDoor(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='td115', name='B40', year=2026)
-        cls.student = make_student(supabase_user_id=USER, nric='030101-14-1234')
+        cls.student = make_student(supabase_user_id=USER, nric='030303-14-1234')
         cls.app = make_application('shortlisted', cohort=cls.cohort, student=cls.student)
 
     def setUp(self):

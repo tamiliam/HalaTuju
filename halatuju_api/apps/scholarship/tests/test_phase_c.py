@@ -45,7 +45,7 @@ class PhaseCBase(TestCase):
         )
         # Adult profile (2003-born NRIC) so guardian_docs are trivially satisfied.
         cls.profile = make_student(
-            supabase_user_id=STUDENT, nric='030101-14-1234', name='Priya', school='SMK X',
+            supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya', school='SMK X',
             grades={f'sub{i}': 'A' for i in range(10)},
             household_income=2500, receives_str=True,
             student_signals={'field_interest': {'it': 5}},

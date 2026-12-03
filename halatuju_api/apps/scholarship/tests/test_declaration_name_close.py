@@ -739,7 +739,7 @@ class R3GluedConnectorTests(SimpleTestCase):
                          ('KUMARANDO RAJAN', 'KUMARAN S/O RAJAN'),
                          ('KUMARANBIN RAJAN', 'KUMARAN BIN RAJAN'), ('AMINAHBT YUSOF', 'AMINAH BINTI YUSOF'),
                          ('AMINAHBNT YUSOF', 'AMINAH BIN YUSOF'), ('AMINAHBINTI YUSOF', 'AMINAH BIN YUSOF'),
-                         ('DEVI APARUMUGAM', 'DEVI A/L ARUMUGAM'),             # glued at the front
+                         ('DEVI APARIVAN', 'DEVI A/L ARIVAN'),          # glued at the front
                          ('KUMARAAL RAJAN', 'KUMARA A/P RAJAN'),               # the tolerant matcher's 1 edit
                          ('KUMARIAL ALE RAJAN', 'KUMARI A/P RAJAN')):
             self.assertFalse(near_miss(read, ic), (read, ic))
@@ -754,7 +754,7 @@ class R3GluedConnectorTests(SimpleTestCase):
         swallows = declaration_name._swallows_glued_connector
         self.assertTrue(swallows('kumarial', 'kumari'))
         self.assertTrue(swallows('kumari', 'kumarial'))
-        self.assertTrue(swallows('aparumugam', 'arumugam'))
+        self.assertTrue(swallows('aparivan', 'arivan'))
         self.assertFalse(swallows('gopal', 'gopala'))
         self.assertFalse(swallows('kamal', 'kamal'))
 

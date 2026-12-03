@@ -57,7 +57,7 @@ describe('TD-220 — the payslip IC chip is one key', () => {
   it('a number read that differs is IC No in red', async () => {
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: { documents: [
       buildDocument('salary_slip', { id: 403, household_member: 'father',
-        income_proof_check: proof('700101-01-0002', 'mismatch') }),
+        income_proof_check: proof('030303-01-0002', 'mismatch') }),
     ] } })
     await loaded()
     expect(chipOf(screen.getByText(FACT('ic_no')))).toBe('red')

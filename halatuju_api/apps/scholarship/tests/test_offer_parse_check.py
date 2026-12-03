@@ -68,7 +68,7 @@ class TestOfferParseCheck(SimpleTestCase):
                 rc = pc.main(['--eval-dir', self.c.dir, '--split', split, '--split-file', self.split])
             self.assertEqual(rc, code)
             text = out.getvalue().upper()
-            for token in ('ZORBEX', 'QUENTARO', 'ZANTHARION', '010203', 'OGOS'):
+            for token in ('ZORBEX', 'QUENTARO', 'ZANTHARION', NRIC[:6], 'OGOS'):
                 self.assertNotIn(token, text)
 
     def test_no_corpus(self):

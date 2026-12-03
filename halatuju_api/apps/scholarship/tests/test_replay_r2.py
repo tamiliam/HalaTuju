@@ -50,7 +50,7 @@ class CourseCodesByKeyTest(SimpleTestCase):
     def test_personal_shapes_never_pass_as_course_codes(self):
         # A two-letter + digits value IS a course-id shape (UP6500001): the adapter writes only the
         # catalogue's own ids under this key (adapters._spm_courses / _stpm_courses).
-        out = scrub.scrub({'eligible_courses': ['A12345678', '900101145678', '0123456789', 'ALI BIN ABU']})
+        out = scrub.scrub({'eligible_courses': ['A12345678', '000101145678', '0123456789', 'ALI BIN ABU']})
         self.assertTrue(all(v.startswith(scrub.SCRUB_HASH_PREFIX) for v in out['eligible_courses']))
 
 
@@ -73,7 +73,7 @@ class NormaliserTest(SimpleTestCase):
 
     def test_canon_hashes_every_int_even_under_an_int_key(self):
         # R2 review (5): an 8-digit landline under `expected` (an INT_KEYS key) left as written.
-        out = N.canon({'expected': 41234567, 'key': 7, 'doc': [990101, 14, 5678]})
+        out = N.canon({'expected': 41234567, 'key': 7, 'doc': [30303, 14, 5678]})
         self.assertTrue(all(isinstance(v, str) and v.startswith('h:')
                             for v in [out['expected'], out['key'], *out['doc']]), out)
         self.assertNotIn('41234567', json.dumps(scrub.scrub(out)))

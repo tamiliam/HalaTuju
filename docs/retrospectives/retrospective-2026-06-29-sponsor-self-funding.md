@@ -34,8 +34,8 @@ The **7-student award run is NOT executed** and the **batch tool is committed-bu
 The owner paused the deploy+run (it sends 7 real student emails + outward status changes) to
 decide alongside another agent's in-flight work. To resume: rebase onto origin/main, push (api
 build), set `SEED_SPONSOR_ID=3` + `SEED_AWARD_APP_IDS=4,6,10,15,18,24,61`, run the cron, verify
-7 `awarded` + balance RM84,000, clear the env. (Confirmed 7: SHAARVESHWAAR 61, SIVARAJ 24,
-DIVASHINI 18, PAVALAHARASI 15, TAANUSIYA 10, HARISH 6, THEEPICAA 4 = RM16,000.)
+7 `awarded` + balance RM84,000, clear the env. (Confirmed 7: applications 61, 24,
+18, 15, 10, 6 and 4 = RM16,000; names removed.)
 
 ## What Went Well
 - The fund backend already existed (E3a); steps were mostly wiring + an email, low-risk.

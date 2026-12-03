@@ -24,7 +24,7 @@ const t = (key: string) => key
 
 function icDoc(nameStatus: string): ApplicantDocument {
   const income_ic_check = {
-    member: 'father', name: 'RAVIN A/L CONTOH', nric: '700101-14-5003', address: '',
+    member: 'father', name: 'RAVIN A/L CONTOH', nric: '030303-14-5003', address: '',
     name_status: nameStatus, readable: true, proof_kind: 'salary_slip',
     proof_name_status: 'match', proof_nric_status: 'match', cluster_status: '',
   } as unknown as IncomeIcCheck

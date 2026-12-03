@@ -20,11 +20,11 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 from django.utils import timezone
 
-STUDENT_NRIC = '060606-14-1234'
+STUDENT_NRIC = '030303-14-1234'
 STUDENT = 'Anbu A/L Devaraj'
-FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '700707-14-5671'
-MOTHER, MOTHER_NRIC = 'Kamala A/P Suppiah', '720808-14-5682'
-STRANGER, STRANGER_NRIC = 'Lim Ah Kow', '650303-07-5123'
+FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '000101-14-5671'
+MOTHER, MOTHER_NRIC = 'Kamala A/P Suppiah', '030303-14-5682'
+STRANGER, STRANGER_NRIC = 'Lim Ah Kow', '000101-07-5123'
 
 
 def _doc(app, doc_type, **kw):

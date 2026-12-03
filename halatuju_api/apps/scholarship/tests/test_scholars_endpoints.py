@@ -48,7 +48,7 @@ class _Scholars(TestCase):
                          chosen_programme={'course_name': 'Diploma in Accounting',
                                            'institution': 'Politeknik Ungku Omar'})
         cls.bala = make_application('active', cohort=cls.cohort, maintenance_substate='probation',
-                                    student=make_student(name='BALA', nric='880312-10-5555'))
+                                    student=make_student(name='BALA', nric='000101-10-5555'))
         cls.chen = app('maintenance', 'CHEN', maintenance_substate='on_hold')
         cls.dina = app('awarded', 'DINA')                               # no wallet: not in it
         cls.ezra = app('closed', 'EZRA')                                # funded, closed: a file
@@ -166,7 +166,7 @@ class TestFiltersAndPages(_Scholars):
     def test_search_by_name_ic_and_application_number(self):
         self.assertEqual(self._names(self._get(self.org_admin, search='aisy')), ['AISYAH'])
         self.assertEqual(self._names(self._get(self.org_admin, search=f'#{self.chen.id}')), ['CHEN'])
-        for ic in ('880312-10-5555', '880312105555', '880312'):      # dashed, undashed, a prefix
+        for ic in ('000101-10-5555', '000101105555', '000101'):      # dashed, undashed, a prefix
             with self.subTest(ic=ic):
                 self.assertEqual(self._names(self._get(self.org_admin, search=ic)), ['BALA'])
 

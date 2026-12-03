@@ -65,7 +65,7 @@ function serveIntake(bare: object, byCode: Record<string, object> = {}) {
     Promise.resolve(code ? (byCode[code] ?? { open: false, cohort_name: '', choices: [] }) : bare))
 }
 
-const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '080101-14-1234', nric_verified: true }
+const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '030303-14-1234', nric_verified: true }
 const mount = () => render(
   <AuthContext.Provider value={{ status: 'ready', profile, token: 'tkn', session: testSession, showAuthGate: () => {} } as never}>
     <ScholarshipApplyPage />
@@ -196,7 +196,7 @@ describe('submit still names the gift', () => {
   const complete: ApplyFormState = {
     // `other`, a fixed choice: since per-gift sources (2026-10-08) a source code these intakes do
     // not serve is cleared from the form (page.referral.test.tsx), and the form needs one.
-    name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '080101-14-1234', referringOrg: 'other',
+    name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
     homeState: 'Selangor', phone: '012-345 6789',
     householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
     parentName: '', parentPhone: '', callLanguage: '',

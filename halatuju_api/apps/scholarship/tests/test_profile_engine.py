@@ -22,7 +22,7 @@ class TestProfilePrompt(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='c', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='pe-1', nric='030101-14-1234', name='Priya', school='SMK Taman',
+            supabase_user_id='pe-1', nric='030303-14-1234', name='Priya', school='SMK Taman',
             exam_type='SPM',
             # Realistic keys across groups, incl. a vernacular-language subject (b_tamil)
             # that must NOT surface by name (ethnicity) and must never leak as a raw key.
@@ -294,7 +294,7 @@ class TestClaimGating(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='cg', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='cg-1', nric='030101-14-1234', name='Priya', school='SMK',
+            supabase_user_id='cg-1', nric='030303-14-1234', name='Priya', school='SMK',
             exam_type='SPM', household_income=1500, household_size=5)
 
     def _app(self, **kw):
@@ -344,7 +344,7 @@ class TestWelfareClaimGating(TestCase):
              household_income=1500, working_members=None):
         type(self)._seq += 1
         profile = make_student(
-            supabase_user_id=f'wg-{self._seq}', nric='030101-14-1234', name='Priya',
+            supabase_user_id=f'wg-{self._seq}', nric='030303-14-1234', name='Priya',
             school='SMK', exam_type='SPM', household_income=household_income, household_size=5,
             receives_str=receives_str, receives_jkm=receives_jkm)
         return make_application(
@@ -442,7 +442,7 @@ class TestAboveLineEmphasis(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='al', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='al-1', nric='030101-14-0007', name='Priya', exam_type='SPM')
+            supabase_user_id='al-1', nric='030303-14-0007', name='Priya', exam_type='SPM')
         cls.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=cls.cohort, student=cls.profile,
             verdict_reason='Large household; father is the sole earner on irregular income.')
@@ -512,7 +512,7 @@ class TestAssistanceNatureGuardrail(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='an', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='an-1', nric='030101-14-0008', name='Priya', exam_type='SPM')
+            supabase_user_id='an-1', nric='030303-14-0008', name='Priya', exam_type='SPM')
         cls.app = make_application('shortlisted', cohort=cls.cohort, student=cls.profile)
 
     def test_draft_prompt_carries_assistance_nature(self):

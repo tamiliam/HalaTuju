@@ -75,14 +75,14 @@ describe('canEditName', () => {
 
 describe('icFieldValue', () => {
   it('shows the real number while editing and the mask at rest', () => {
-    expect(icFieldValue('080722-14-1140', '****-**-1140', true)).toBe('080722-14-1140')
-    expect(icFieldValue('080722-14-1140', '****-**-1140', false)).toBe('****-**-1140')
+    expect(icFieldValue('030303-14-1140', '****-**-1140', true)).toBe('030303-14-1140')
+    expect(icFieldValue('030303-14-1140', '****-**-1140', false)).toBe('****-**-1140')
   })
 
   it('never puts the mask into an editable box', () => {
     // Enabling the old field as-is would have let a student edit '****-**-2022' and submit
     // asterisks. Asserted directly because it is the failure that would look like it worked.
-    const editing = icFieldValue('080722-14-1140', '****-**-1140', true)
+    const editing = icFieldValue('030303-14-1140', '****-**-1140', true)
     expect(editing).not.toContain('*')
   })
 

@@ -23,7 +23,7 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'sla-{self.id()}', nric='030101-14-1234', name='Priya')
+            supabase_user_id=f'sla-{self.id()}', nric='030303-14-1234', name='Priya')
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
             profile_completed_at=timezone.now(), notify_email='p@example.com', locale='en')
@@ -264,7 +264,7 @@ class TestDueQueryEmails(_Base):
         FundingNeed.objects.create(application=self.app, categories=['device'])
         ApplicantDocument.objects.create(
             application=self.app, doc_type='offer_letter', storage_path=f'{self.app.id}/o/x',
-            vision_fields={'fields': {'candidate_name': 'Priya', 'candidate_nric': '030101141234',
+            vision_fields={'fields': {'candidate_name': 'Priya', 'candidate_nric': '030303141234',
                            'programme': 'Program Matrikulasi', 'institution': 'SMK Temerloh'},
                            'student_verdict': 'ok', 'warnings': [], 'error': ''},
             vision_run_at=timezone.now())

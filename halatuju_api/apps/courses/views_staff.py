@@ -153,9 +153,9 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
         try:   # M1a: 403 `self`, and `{"archive": true}` for a person with records (`staff_archive`)
             return (staff_archive.before_delete(admin, admin_id, request.data)
                     or self._delete_locked(admin, admin_id, staff_footprint, staff_lifecycle))
-        except DatabaseError:
-            logger.exception('staff delete of %s failed in the database; nothing was removed',
-                             admin_id)
+        except DatabaseError as exc:
+            logger.error('staff delete of %s failed in the database; nothing was removed (%s)',
+                         admin_id, type(exc).__name__)   # TD-862: class only, no traceback
             return Response({'error': 'Could not delete them just now. Nothing was removed; try '
                              'again.', 'code': 'delete_failed'}, status=503)
 
@@ -339,9 +339,11 @@ class AdminInviteView(PartnerAdminMixin, APIView):
         # The email is the ONLY carrier of the temp password, so a failed send strands the
         # invitee — report it instead of swallowing it, and the UI tells the owner to Resend.
         if google:
-            emailed = send_partner_welcome_email(email, name, role, temp_password=None, google=True)
+            emailed = send_partner_welcome_email(email, name, role, temp_password=None, google=True,
+                                                 ref=(f'invitation {inv.pk}' if inv else None))
         else:
-            emailed = send_partner_welcome_email(email, name, role, temp_password=made.temp_password)
+            emailed = send_partner_welcome_email(email, name, role, temp_password=made.temp_password,
+                                                 ref=(f'invitation {inv.pk}' if inv else None))
         _record_invitation_send(inv, emailed, actor=admin)
 
         if google:
@@ -414,6 +416,7 @@ class AdminResendView(PartnerAdminMixin, APIView):
 
         emailed = send_partner_welcome_email(
             target.email, target.name, target.role, temp_password=temp_password,
+            ref=(f'invitation {inv.pk}' if inv else None),
         )
         _record_invitation_send(inv, emailed, 'send failed', actor=admin)
         if not emailed:

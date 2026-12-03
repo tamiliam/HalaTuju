@@ -8,7 +8,7 @@ from apps.scholarship.offer_parse_uitm import (INK_LABELS, INK_OPTIONAL, LANE, N
                                                later_pages_refusal, letter_refusal, not_degree, read_uitm)
 
 NAME = 'ZORBEX QUENTARO BIN ALFEN'
-IC = '990101145678'
+IC = '030303145678'
 R = ' ' * 84                                      # the right-hand notes column
 
 HEAD = [
@@ -73,7 +73,7 @@ class UitmLockTest(SimpleTestCase):
         self.assertEqual(d['family'], 'uitm')
         self.assertEqual(lock['rules_lane'], LANE)
         self.assertEqual(lock['candidate_name'], NAME)
-        self.assertEqual(lock['candidate_nric'], '990101-14-5678')
+        self.assertEqual(lock['candidate_nric'], '030303-14-5678')
         self.assertEqual(lock['programme'], 'SARJANA MUDA SAINS KOMPUTER (KEPUJIAN)')
         self.assertEqual(lock['programme_code'], 'CS230')
         self.assertEqual(lock['intake'], 'SESI 1 2027/2028')
@@ -202,7 +202,7 @@ class UitmLaterPagesTest(SimpleTestCase):
         self.assertIsNotNone(run(page2=page)['locked'])
 
     def test_second_ic_programme_or_date_goes_to_ai(self):
-        cases = {'990101-14-5679': 'second_ic', '9901011456781': 'second_ic', 'Program CS240': 'second_programme',
+        cases = {'030303-14-5679': 'second_ic', '0303031456781': 'second_ic', 'Program CS240': 'second_programme',
                  'CS 230': 'second_programme', 'Tarikh 06/10/2027': 'second_date', '6.10.2027': 'second_date'}
         for extra, want in cases.items():
             with self.subTest(extra=extra):
@@ -289,6 +289,6 @@ class UitmWiringTest(SimpleTestCase):
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_rules_page_texts', return_value=[p1, PAGE2]), \
                 mock.patch.object(offer_exact, '_not_inked', return_value=[]):
             ex = offer_exact.exact_offer_read(text, image=b'%PDF', content_type='application/pdf',
-                                              profile_nric='990101-14-5678')
+                                              profile_nric='030303-14-5678')
         self.assertIsNotNone(ex)
         self.assertEqual(ex['rules_lane'], 'ua:UiTM')

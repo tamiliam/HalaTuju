@@ -14,7 +14,7 @@ class TestReprocessUnreadIc(TestCase):
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='ric', name='B40', year=2026)
         profile = StudentProfile.objects.create(
-            supabase_user_id='ric-stu', nric='030101-14-1234', name='Stu')
+            supabase_user_id='ric-stu', nric='030303-14-1234', name='Stu')
         self.app = ScholarshipApplication.objects.create(cohort=cohort, profile=profile)
 
     def test_reruns_only_unprocessed_ic_docs(self):

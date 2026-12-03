@@ -26,7 +26,7 @@ class _Base(TestCase):
 
     def _app(self, suffix, **kw):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'occ-{suffix}', name='Anbu A/L Raj', nric='030101-14-1234',
+            supabase_user_id=f'occ-{suffix}', name='Anbu A/L Raj', nric='030303-14-1234',
             household_income=1500, household_size=5)
         defaults = dict(cohort=self.cohort, profile=p, status='shortlisted',
                         income_route='salary', income_working_members=['mother', 'father'])
@@ -102,7 +102,7 @@ class TestEitherRouteSatisfies(_Base):
     def _failed_str(self, app):
         """A genuine bank STR receipt the format gate can't place → wrong_type (RED)."""
         return self._doc(app, 'str', 'mother', vision_fields={
-            'fields': {'recipient_name': '', 'recipient_nric': '791128-08-6530',
+            'fields': {'recipient_name': '', 'recipient_nric': '000101-08-6530',
                        'status': '', 'year': '2026', 'source_type': 'unknown'},
             'authenticity': {'status': 'genuine'},
         })
@@ -268,7 +268,7 @@ class TestOcrNameGuard(TestCase):
         self.assertFalse(_name_looks_garbled('NIRMALA DEVI'))     # contains MALA, not MALAYS
 
     def test_extract_name_blanks_a_garbled_read(self):
-        text = '750101105279\nRAJAANMALAYS\nKAD PENGENALAN'
+        text = '000101105279\nRAJAANMALAYS\nKAD PENGENALAN'
         self.assertEqual(_extract_name(text), '')
 
 
@@ -279,7 +279,7 @@ class TestPatronymicFromIc(_Base):
 
     def _app88(self, suffix, profile_name='THIVYA THANGARAJAN', ic_name='THIVYA A/P THANGARAJAN'):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'pat-{suffix}', name=profile_name, nric='080131-08-0788')
+            supabase_user_id=f'pat-{suffix}', name=profile_name, nric='000101-08-0788')
         app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=p, status='shortlisted',
             income_route='str', income_earner='father')

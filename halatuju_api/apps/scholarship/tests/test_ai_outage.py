@@ -160,7 +160,7 @@ class OurOutageIsNotTheStudentsUnreadableDocument(TestCase):
         app = make_application('shortlisted', income_route='str', income_earner='mother')
         now = timezone.now()
         _doc(app, 'parent_ic', household_member='mother', vision_run_at=now,
-             vision_name='SITI BINTI AHMAD', vision_nric='750101-14-5678')
+             vision_name='SITI BINTI AHMAD', vision_nric='030303-14-5678')
         bc = _doc(app, 'birth_certificate', vision_run_at=now, vision_fields_run_at=now,
                   vision_fields=dict(_SERVICE_READ))
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
@@ -412,7 +412,7 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         from apps.scholarship.income_engine import relationship_doc_unreadable, student_bc_check
         app = make_application('profile_complete', income_route='str', income_earner='mother')
         _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
-             vision_name='SITI BINTI AHMAD', vision_nric='750101-14-5678')
+             vision_name='SITI BINTI AHMAD', vision_nric='030303-14-5678')
         bc = _doc(app, 'birth_certificate', vision_fields=dict(_SERVICE_READ))
         self.assertFalse(relationship_doc_unreadable(bc))
         self.assertFalse(student_bc_check(bc)['unreadable'])
@@ -447,7 +447,7 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         from apps.scholarship.verdict_engine import build_verdict
         app = make_application('profile_complete', income_route='str', income_earner='father')
         _doc(app, 'parent_ic', household_member='father', vision_run_at=timezone.now(),
-             vision_name='KUMAR A/L RAJU', vision_nric='700101-14-5677')
+             vision_name='KUMAR A/L RAJU', vision_nric='000101-14-5677')
         str_doc = _doc(app, 'str', household_member='father', vision_fields=dict(_SERVICE_READ))
 
         def income():

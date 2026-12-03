@@ -314,7 +314,7 @@ class ReadServiceRows(TestCase):
         self.assertEqual(self.gemini()['status'], 'green')
 
     def test_vision_rows_follow_the_outage_rules(self):
-        self.vision_read(self.apps[0], 10, nric='700101-14-5003')
+        self.vision_read(self.apps[0], 10, nric='000101-14-5003')
         self.assertEqual(self.vision()['status'], 'green')
         self.vision_read(self.apps[1], 15, error='quota exceeded')
         self.assertEqual(self.vision()['status'], 'amber')

@@ -429,7 +429,8 @@ class TestInvitingASponsor(TestCase):
         self.assertEqual(r.status_code, 502)
         inv = Invitation.objects.get(audience='sponsor')
         self.assertFalse(inv.last_send_ok)
-        self.assertIn('boom', inv.last_send_error)
+        self.assertEqual(inv.last_send_error, 'Mail could not be sent (RuntimeError)')
+        self.assertNotIn('boom', inv.last_send_error)
 
     def test_registering_closes_the_invitation_but_does_NOT_approve_them(self):
         from apps.scholarship.models import Sponsor

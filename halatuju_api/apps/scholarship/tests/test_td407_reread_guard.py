@@ -97,7 +97,7 @@ class TheICPath(TestCase):
             vision_fields={'capture': 'deterministic', 'authenticity': dict(self.stored)})
 
     def _reread(self, fresh=None):
-        read = {'nric': '080808-10-5566', 'name': 'A', 'address': '', 'error': ''}
+        read = {'nric': '030303-10-5566', 'name': 'A', 'address': '', 'error': ''}
         with patch('apps.scholarship.vision._fetch_image_bytes', return_value=b'img'), \
              patch('apps.scholarship.vision.extract_mykad', return_value=read), \
              patch('apps.scholarship.vision._should_gemini_ic', return_value=False), \

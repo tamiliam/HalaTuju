@@ -22,7 +22,7 @@ BAHAGIAN MATRIKULASI
 MATRICULATION DIVISION
 TRANSKRIP AKADEMIK / ACADEMIC TRANSCRIPT
 NAMA / NAME : SITI AMINAH BINTI ALI
-KOLEJ / COLLEGE : KOLEJ MATRIKULASI PERAK NO . KP / IC NO . : 050101141234
+KOLEJ / COLLEGE : KOLEJ MATRIKULASI PERAK NO . KP / IC NO . : 030303141234
 PERAK MATRICULATION COLLEGE NO . MATRIK / MATRIC NO . : MS2515110001
 JURUSAN / MAJOR : SAINS JANTINA / GENDER : PEREMPUAN
 SESI / SESSION : {session}
@@ -83,7 +83,7 @@ class TestTheReader(SimpleTestCase):
     def test_a_two_semester_transcript_reads_exact(self):
         got = matric_parse.parse(two_sem())
         self.assertEqual((got['candidate_name'], got['nric'], got['matric_no'], got['cgpa']),
-                         ('SITI AMINAH BINTI ALI', '050101141234', 'MS2515110001', '3.29'))
+                         ('SITI AMINAH BINTI ALI', '030303141234', 'MS2515110001', '3.29'))
         self.assertEqual(got['institution'], 'KOLEJ MATRIKULASI PERAK')
         self.assertEqual(got['cgpa_label'], 'PNGK/CGPA')
         # Review fix 1: only the CORE rows, each proven by its semester's sum — English's band and
@@ -189,9 +189,9 @@ class TestTheReader(SimpleTestCase):
         self.assertIsNone(matric_parse.parse(two_sem().replace(
             'NAMA / NAME : SITI AMINAH BINTI ALI', 'NAMA / NAME : SITI AMINAH BINTI ALI PEREMPUAN')))
         got = matric_parse.parse(two_sem().replace(
-            'KOLEJ / COLLEGE : KOLEJ MATRIKULASI PERAK NO . KP / IC NO . : 050101141234',
+            'KOLEJ / COLLEGE : KOLEJ MATRIKULASI PERAK NO . KP / IC NO . : 030303141234',
             'KOLEJ / COLLEGE : KOLEJ MATRIKULASI PERAK JANTINA / GENDER : PEREMPUAN' + NL
-            + 'NO . KP / IC NO . : 050101141234'))
+            + 'NO . KP / IC NO . : 030303141234'))
         self.assertEqual(got['institution'], 'KOLEJ MATRIKULASI PERAK')
 
     def test_a_name_never_ends_on_a_connector(self):
@@ -202,7 +202,7 @@ class TestTheReader(SimpleTestCase):
             'NAMA / NAME : SITI AMINAH BINTI ALI', 'NAMA / NAME : SITI AMINAH BINTI ALI WANITA')))
 
     def test_another_ic_printed_with_spaces_refuses(self):
-        self.assertIsNone(matric_parse.parse(two_sem() + NL + 'DISAHKAN 800101 01 5555'))
+        self.assertIsNone(matric_parse.parse(two_sem() + NL + 'DISAHKAN 000101 01 5555'))
 
     def test_a_second_page_that_repeats_the_header_falls_back(self):
         """A text layer whose page 2 prints the header again (a second NAMA row) reads two ways."""
@@ -230,14 +230,14 @@ class TestTheReader(SimpleTestCase):
             'SLIP KEPUTUSAN PEPERIKSAAN / EXAMINATION RESULT SLIP TRANSKRIP AKADEMIK')))
 
     def test_one_person_on_the_page(self):
-        self.assertIsNone(matric_parse.parse(two_sem() + '\nDISAHKAN OLEH 800101015555'))
+        self.assertIsNone(matric_parse.parse(two_sem() + '\nDISAHKAN OLEH 000101015555'))
         self.assertIsNone(matric_parse.parse(two_sem().replace(
             'NAMA / NAME : SITI AMINAH BINTI ALI', 'NAMA / NAME : SITI AMINAH BINTI\nALI BIN ABU')))
 
     def test_the_header_fields_are_required(self):
         self.assertIsNone(matric_parse.parse(two_sem().replace('MS2515110001', 'MS25')))
         self.assertIsNone(matric_parse.parse(two_sem().replace('KOLEJ MATRIKULASI PERAK', 'KOLEJ PERAK')))
-        self.assertIsNone(matric_parse.parse(two_sem().replace('050101141234', '051399141234')))
+        self.assertIsNone(matric_parse.parse(two_sem().replace('030303141234', '031399141234')))
 
     def test_never_raises(self):
         self.assertIsNone(matric_parse.parse(None, [{'bad': 1}]))
@@ -245,7 +245,7 @@ class TestTheReader(SimpleTestCase):
 
 class TestTheWiring(TestCase):
     def _doc(self):
-        student = make_student(name='Siti Aminah', nric='050101-14-1234', exam_type='matric',
+        student = make_student(name='Siti Aminah', nric='030303-14-1234', exam_type='matric',
                                results_exam_type='matric', higher_cgpa=3.29,
                                completed_qualifications=['spm', 'matric'])
         app = make_application('shortlisted', student=student)

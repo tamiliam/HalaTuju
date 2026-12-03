@@ -44,8 +44,8 @@ class OrgFenceMixin:
             code='ca', name='A', year=2026, owning_organisation=cls.org_a)
         cls.cohort_b = ScholarshipCohort.objects.create(
             code='cb', name='B', year=2026, owning_organisation=cls.org_b)
-        cls.prof_a = StudentProfile.objects.create(supabase_user_id='sa', nric='010101-14-0001', name='Anwar')
-        cls.prof_b = StudentProfile.objects.create(supabase_user_id='sb', nric='020202-14-0002', name='Bala')
+        cls.prof_a = StudentProfile.objects.create(supabase_user_id='sa', nric='030303-14-0001', name='Anwar')
+        cls.prof_b = StudentProfile.objects.create(supabase_user_id='sb', nric='000101-14-0002', name='Bala')
         cls.app_a = ScholarshipApplication.objects.create(reporting_date=_QC_REPORTING_DATE, cohort=cls.cohort_a, profile=cls.prof_a)
         cls.app_b = ScholarshipApplication.objects.create(reporting_date=_QC_REPORTING_DATE, cohort=cls.cohort_b, profile=cls.prof_b)
         cls.super = PartnerAdmin.objects.create(

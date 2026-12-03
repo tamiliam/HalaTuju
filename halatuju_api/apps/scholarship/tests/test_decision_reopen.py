@@ -41,7 +41,7 @@ class TestDecisionReopen(TestCase):
         self.client = APIClient()
         self.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=STUDENT, nric='030101-14-1234', name='Priya')
+            supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya')
         self.reviewer = PartnerAdmin.objects.create(
             supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='Rev', email='r@x.com',
             first_seen_at=timezone.now())   # signed in: a never-signed-in invitee is not working staff
@@ -390,7 +390,7 @@ class TestDecisionTrailSerializer(TestCase):
     def setUp(self):
         self.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='trail-student', nric='080119-05-0068', name='Vitharsna')
+            supabase_user_id='trail-student', nric='030303-05-0068', name='Vitharsna')
         self.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='trail-rev', role='reviewer', is_active=True,
             name='Kaneswaran Sinakalai', email='kaneswaran@x.com')

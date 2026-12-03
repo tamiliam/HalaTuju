@@ -19,7 +19,7 @@ MARKER = 'reextract_2026_06'
 class ReextractCommandTests(TestCase):
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        profile = StudentProfile.objects.create(supabase_user_id='s', nric='030101-14-1234', name='P')
+        profile = StudentProfile.objects.create(supabase_user_id='s', nric='030303-14-1234', name='P')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=profile, status='interviewing')
         for i in range(3):

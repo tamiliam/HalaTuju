@@ -547,9 +547,9 @@ def release_pending_declines(now=None):
                 app = _claim_due_decline(pk, now)
                 if app is not None and _release_one_decline(app, now):
                     released += 1
-        except Exception:
-            logger.error('release_pending_declines: app %s — the release raised; the decline '
-                         'stays masked and the next run retries.', pk, exc_info=True)
+        except Exception as exc:
+            logger.error('release_pending_declines: app %s — the release raised %s; the decline '
+                         'stays masked and the next run retries.', pk, type(exc).__name__)
             _keep_sent_stamp(pk, getattr(app, '_decline_sent_stamp', None))
     return released
 
@@ -564,6 +564,6 @@ def _keep_sent_stamp(pk, stamp):
     try:
         (ScholarshipApplication.objects.filter(pk=pk, status='rejected')
          .update(decline_email_sent_at=stamp, decision_email_sent_at=stamp))
-    except Exception:
+    except Exception as exc:
         logger.error('release_pending_declines: app %s — the email went but its stamp could not be '
-                     'kept; it may be sent again.', pk, exc_info=True)
+                     'kept (%s); it may be sent again.', pk, type(exc).__name__)

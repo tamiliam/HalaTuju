@@ -48,8 +48,8 @@ are affected. `results_slip_name_mismatch` stays a submission blocker via `appli
   1 chip = Probable under both models.
 - **Academic: 0 band changes** — no live slip has a name mismatch; slip genuineness never had an
   anchor so its step is identical.
-- **Pathway on deploy: 1 change** — app **48** (an OCR name-split artefact, "LAKSMITHA A/P" →
-  "LAKSMITHAA/P") Unsure → Probable. The softening working, not a regression. Zero regressions.
+- **Pathway on deploy: 1 change** — app **48** (an OCR name-split artefact, "KOGILA A/P" →
+  "KOGILAA/P") Unsure → Probable. The softening working, not a regression. Zero regressions.
 - **Pathway on re-run (MODEL_VERSION 1.4.0, owner-supervised per app):** 7 offers currently score
   <0.35 (64/113/109/86/93/136/52) and are candidates to drop Probable → Unsure — but their scores are
   STALE (mv 1.1–1.3.0) and several are asasi/UA offers mis-scored against the polytechnic family

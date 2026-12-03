@@ -1376,7 +1376,7 @@
      "name_status": "match",
      "nric_status": "match",
      "current_status": "current",
-     "nric": "700101010001"
+     "nric": "030303010001"
     },
     "authenticity": {
      "status": "genuine",
@@ -1421,7 +1421,7 @@
      "name_status": "match",
      "nric_status": "match",
      "current_status": "unreadable",
-     "nric": "700101010001"
+     "nric": "030303010001"
     }
    },
    "chips": [
@@ -1494,7 +1494,7 @@
      "name_status": "match",
      "nric_status": "match",
      "current_status": "future",
-     "nric": "700101010001"
+     "nric": "030303010001"
     }
    },
    "chips": [
@@ -1534,7 +1534,7 @@
      "name_status": "match",
      "nric_status": "match",
      "current_status": "unconfirmed",
-     "nric": "700101010001"
+     "nric": "030303010001"
     }
    },
    "chips": [
@@ -1574,7 +1574,7 @@
      "name_status": "match",
      "nric_status": "match",
      "current_status": "not_approved",
-     "nric": "700101010001"
+     "nric": "030303010001"
     }
    },
    "chips": [
@@ -1614,7 +1614,7 @@
      "name_status": "mismatch",
      "nric_status": "mismatch",
      "current_status": "rejected",
-     "nric": "700101010001"
+     "nric": "030303010001"
     }
    },
    "chips": [
@@ -1656,7 +1656,7 @@
      "display_nric_status": "",
      "nric_status": "match",
      "current_status": "current",
-     "nric": "700101010001"
+     "nric": "030303010001"
     }
    },
    "chips": [
@@ -1696,7 +1696,7 @@
      "name_status": "match",
      "nric_status": "match",
      "current_status": "current",
-     "nric": "700101010001"
+     "nric": "030303010001"
     },
     "authenticity": {
      "status": "not_str",
@@ -1859,7 +1859,7 @@
      "name_status": "mismatch",
      "display_nric_status": "mismatch",
      "nric_status": "match",
-     "nric": "111111111111",
+     "nric": "030303111111",
      "points": [
       {
        "key": "net_income",
@@ -4217,7 +4217,7 @@
     "doc_type": "str",
     "str_check": {
      "name_status": "match",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "nric_status": "match",
      "current_status": "wrong_type"
     },
@@ -4262,7 +4262,7 @@
     "doc_type": "str",
     "str_check": {
      "name_status": "match",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "nric_status": "match",
      "current_status": "unknown"
     },
@@ -4307,7 +4307,7 @@
     "doc_type": "str",
     "str_check": {
      "name_status": "match",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "nric_status": "match",
      "current_status": "stale"
     },
@@ -4358,7 +4358,7 @@
     "doc_type": "str",
     "str_check": {
      "name_status": "match",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "nric_status": "match",
      "current_status": "current"
     },
@@ -8124,7 +8124,7 @@
     "vision_run_at": "2026-11-01T09:00:00+08:00",
     "income_ic_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "address": "SAMPLE ADDRESS 1",
      "proof_kind": "str",
      "proof_name_status": "match",
@@ -8171,7 +8171,7 @@
     "vision_run_at": "2026-11-01T09:00:00+08:00",
     "income_ic_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "address": "",
      "proof_kind": "salary_slip",
      "proof_name_status": "mismatch",
@@ -8210,7 +8210,7 @@
     "vision_run_at": "2026-11-01T09:00:00+08:00",
     "income_ic_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "address": "",
      "proof_kind": "",
      "proof_name_status": "no_ref",
@@ -8281,7 +8281,7 @@
     "vision_run_at": "2026-11-01T09:00:00+08:00",
     "income_ic_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "address": "",
      "proof_kind": "str",
      "proof_name_status": "mismatch",
@@ -8321,7 +8321,7 @@
     "vision_run_at": null,
     "income_ic_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "address": "",
      "proof_kind": "",
      "proof_name_status": "no_ref",
@@ -8351,7 +8351,7 @@
     "doc_type": "salary_slip",
     "income_proof_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "name_status": "match",
      "nric_status": "mismatch",
      "points": [
@@ -8470,7 +8470,7 @@
     "doc_type": "salary_slip",
     "income_proof_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "name_status": "check_name",
      "nric_status": "check_near",
      "points": [
@@ -8621,7 +8621,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -8676,7 +8676,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -8731,7 +8731,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -8786,7 +8786,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -8841,7 +8841,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -8896,7 +8896,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -8999,7 +8999,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -10878,7 +10878,7 @@
     "doc_type": "salary_slip",
     "income_proof_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010002",
+     "nric": "030303010002",
      "name_status": "check_one",
      "nric_status": "check_both",
      "points": []
@@ -10978,7 +10978,7 @@
     "doc_type": "salary_slip",
     "income_proof_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010003",
+     "nric": "030303010003",
      "name_status": "match",
      "nric_status": "match",
      "points": [
@@ -11084,7 +11084,7 @@
     "doc_type": "epf",
     "income_proof_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010004",
+     "nric": "030303010004",
      "name_status": "mismatch",
      "nric_status": "mismatch",
      "points": [
@@ -11148,7 +11148,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "",
      "year": "2026",
      "name_status": "match",
@@ -11203,7 +11203,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "",
      "year": "2026",
      "name_status": "match",
@@ -11258,7 +11258,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -11321,7 +11321,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",
@@ -11384,7 +11384,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "mismatch",
@@ -11439,7 +11439,7 @@
     "doc_type": "str",
     "str_check": {
      "name": "SAMPLE EARNER",
-     "nric": "700101010001",
+     "nric": "030303010001",
      "status": "Lulus",
      "year": "2026",
      "name_status": "match",

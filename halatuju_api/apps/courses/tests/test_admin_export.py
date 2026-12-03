@@ -58,14 +58,14 @@ class PartnerStudentExportExpandedColumnsTest(TestCase):
         )
         StudentProfile.objects.create(
             supabase_user_id=SUPER_UID,
-            nric='990101-01-9999',
+            nric='030303-01-9999',
             name='Super Admin Profile',
         )
 
         self.org = PartnerOrganisation.objects.create(code='cumig', name='CUMIG')
         StudentProfile.objects.create(
             supabase_user_id='student-uid-1',
-            nric='010101-01-1111',
+            nric='030303-01-1111',
             name='ANITA RAO',
             angka_giliran='AB123C456',
             contact_phone='012-3456789',
@@ -89,7 +89,7 @@ class PartnerStudentExportExpandedColumnsTest(TestCase):
         )
         StudentProfile.objects.create(
             supabase_user_id='student-uid-stpm',
-            nric='020202-02-2222',
+            nric='030303-02-2222',
             name='CHONG MEI LING',
             exam_type='stpm',
             stpm_grades={'PA': 'A', 'MATH_T': 'B+'},
@@ -132,7 +132,7 @@ class PartnerStudentExportExpandedColumnsTest(TestCase):
         rows = self._read_csv(response)
         anita = self._row_for(rows, 'ANITA RAO')
         get = lambda col: anita[EXPECTED_HEADER.index(col)]
-        self.assertEqual(get('IC'), '010101-01-1111')
+        self.assertEqual(get('IC'), '030303-01-1111')
         self.assertEqual(get('Angka Giliran'), 'AB123C456')
         self.assertEqual(get('Email'), 'anita@example.com')
         self.assertEqual(get('Phone'), '012-3456789')
@@ -211,7 +211,7 @@ class PartnerStudentExportExpandedColumnsTest(TestCase):
         admin_pk = PartnerAdmin.objects.get(supabase_user_id=SUPER_UID).pk
         self.assertIn(f'admin={admin_pk} org=all rows=', audit[0])
         self.assertNotIn('ANITA', audit[0])
-        self.assertNotIn('010101-01-1111', audit[0])
+        self.assertNotIn('030303-01-1111', audit[0])
 
 
 class CsvSafeCellTest(TestCase):

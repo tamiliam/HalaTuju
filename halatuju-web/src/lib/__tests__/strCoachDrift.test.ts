@@ -41,7 +41,7 @@ const LADDER: StrCheck['current_status'][] = [
 
 function strDoc(currentStatus: StrCheck['current_status'], icPresent: boolean): ApplicantDocument {
   const str_check: StrCheck = {
-    name: 'Test Parent', nric: '700101-14-5555', status: 'Lulus', year: '2026', member: 'father',
+    name: 'Test Parent', nric: '030303-14-5555', status: 'Lulus', year: '2026', member: 'father',
     name_status: 'match', nric_status: 'match', current_status: currentStatus,
     ic_present: icPresent,
   }

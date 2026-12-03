@@ -13,7 +13,7 @@ failure is logged, never raised, so it can never block or undo the action.
 from django.conf import settings
 from django.core.mail import EmailMessage
 
-from .shared import _P, logger
+from .shared import _P, _log_send_failure
 
 
 def _link(request_row):
@@ -24,9 +24,8 @@ def _send(to, subject, body, request_row):
     try:
         EmailMessage(subject=subject, body=body, from_email=settings.DEFAULT_FROM_EMAIL, to=[to]).send()
         return True
-    except Exception:
-        logger.warning('Failed to send award-withdrawal mail for request %s to %s',
-                       request_row.pk, to, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('award-withdrawal mail', exc, app_id=request_row.application_id)
         return False
 
 

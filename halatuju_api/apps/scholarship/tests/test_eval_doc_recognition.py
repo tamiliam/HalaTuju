@@ -33,7 +33,7 @@ class EvalDocRecognitionHarnessTest(TestCase):
         return json.loads(out.getvalue())
 
     def test_scores_pass_fail_against_doc_match_verdict(self):
-        nric, name = '030101-14-1234', 'PRIYA DEVI'
+        nric, name = '030303-14-1234', 'PRIYA DEVI'
         # 1) clean IC matching the profile → verdict 'ok'; label expects 'ok' → PASS
         self._snapshot('ic_match', {'vision_nric': nric, 'vision_name': name, 'vision_run_at': _RAN, 'vision_fields': {}})
         # 2) IC whose NRIC differs from the profile → verdict 'mismatch'; label expects 'mismatch' → PASS
@@ -68,8 +68,8 @@ class EvalDocRecognitionHarnessTest(TestCase):
     def test_fixtures_are_not_persisted(self):
         """Every fixture is built inside a rolled-back transaction → nothing leaks to the DB."""
         from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
-        self._snapshot('ic_match', {'vision_nric': '030101-14-1234', 'vision_name': 'X', 'vision_run_at': _RAN, 'vision_fields': {}})
-        self._write('context.json', {'ic_match': {'profile_name': 'X', 'profile_nric': '030101-14-1234'}})
+        self._snapshot('ic_match', {'vision_nric': '030303-14-1234', 'vision_name': 'X', 'vision_run_at': _RAN, 'vision_fields': {}})
+        self._write('context.json', {'ic_match': {'profile_name': 'X', 'profile_nric': '030303-14-1234'}})
         self._write('labels.json', {'docs': {'ic_match': {'doc_type': 'ic', 'expect_verdict': 'ok'}}})
         self._run()
         self.assertEqual(ApplicantDocument.objects.count(), 0)
@@ -79,7 +79,7 @@ class EvalDocRecognitionHarnessTest(TestCase):
 class EvalCorpusGenuinenessTest(TestCase):
     """TD-121 (Sprint A2.8b): the ``--auto-ok`` corpus scorecard reads the STORED genuineness too, walks
     only real ``<doc_type>/`` folders, and honours the labels.json corpus notes. Synthetic, no model call."""
-    NRIC, NAME = '030101-14-1234', 'PRIYA DEVI'
+    NRIC, NAME = '030303-14-1234', 'PRIYA DEVI'
 
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix='eval_corpus_')
