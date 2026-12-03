@@ -5411,6 +5411,7 @@
           "acadNotOnPage": "Tiada pada halaman ini.",
           "acadIcNotPrinted": "Slip institusi ini tidak mencetak nombor KP.",
           "acadCgpaNotPrinted": "Tidak dicetak pada slip ini.",
+          "acadCgpaCheckLatest": "Dibaca dari halaman 1 (semester pertama). Semak semester terkini.",
           "acadInstNotShown": "Institusi tidak dipaparkan pada halaman ini.",
           "acadInstUntied": "Tidak dapat dipastikan dari mana dokumen ini datang atau milik siapa.",
           "acadNotLeaving": "Bukan sijil berhenti sekolah.",

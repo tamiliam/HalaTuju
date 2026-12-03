@@ -5411,6 +5411,7 @@
           "acadNotOnPage": "Not on this page.",
           "acadIcNotPrinted": "This institution's slips do not print the IC.",
           "acadCgpaNotPrinted": "Not printed on this slip.",
+          "acadCgpaCheckLatest": "Read from page 1 (the first semester). Check the latest semester.",
           "acadInstNotShown": "Institution not shown on this page.",
           "acadInstUntied": "Cannot tell where this is from or whose it is.",
           "acadNotLeaving": "Not a school-leaving certificate.",

@@ -242,7 +242,9 @@ def semester_rows(doc, c):
 def _semester_detail_rows(c):
     """Study 3.4 / 3.5. Institution (officer only): Rule 1 'not_shown' / 'untied' amber, 'not_legible' grey
     (reason 'unreadable'). CGPA with no value: 'not_printed' grey (both screens), 'not_legible' grey (reason
-    'unreadable', officer only: the CGPA stays optional)."""
+    'unreadable', officer only: the CGPA stays optional). A transcript's page-1 CGPA in a file of more pages
+    ('check_latest', review r4 Finding 1): amber, officer only (check the latest semester), beside the plain
+    value; never green."""
     rows = []
     inst = _word(_get(c, 'institution_status'))
     if inst in ('not_shown', 'untied'):
@@ -252,15 +254,18 @@ def _semester_detail_rows(c):
     cgpa = _word(_get(c, 'cgpa_status'))
     if cgpa in ('not_printed', 'not_legible') and not _trim(_get(c, 'cgpa')):
         rows.append(('cgpa', 'unknown', 'not_printed' if cgpa == 'not_printed' else 'unreadable', False))
+    elif cgpa == 'check_latest' and _trim(_get(c, 'cgpa')):
+        rows.append(('cgpa', 'partial', 'check_latest', False))
     return rows
 
 
 def _officer_only(doc, field, reason):
-    """Semester result rows the student never sees (study 3.5): the Institution, and a CGPA printed but
-    not read. Other types keep every row (the higher results' amber CGPA 'unreadable' is the student's)."""
+    """Semester result rows the student never sees (study 3.5): the Institution, a CGPA printed but not
+    read, and the officer's 'check the latest semester' CGPA (review r4: no new ask of the student). Other
+    types keep every row (the higher results' amber CGPA 'unreadable' is the student's)."""
     if _get(doc, 'doc_type') != 'semester_result':
         return False
-    return field == 'institution' or (field == 'cgpa' and reason == 'unreadable')
+    return field == 'institution' or (field == 'cgpa' and reason in ('unreadable', 'check_latest'))
 
 
 def leaving_rows(doc, c):

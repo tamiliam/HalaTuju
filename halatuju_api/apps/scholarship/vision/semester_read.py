@@ -9,8 +9,8 @@ never stored as "could not read". The guards below run on every answer before it
 - a state of "read" (or "text" / "logo_only") with a blank value becomes "not_legible";
 - a value with any other state (or none) becomes "read" ("text" for the institution);
 - an IC that is not 12 ASCII digits is blanked and becomes "not_legible";
-- a CGPA without a CGPA's shape (`cgpa_is_read`: "-", "N/A", words, above 4.00) is blanked and becomes
-  "not_legible", and its label and term go with it;
+- a CGPA without a CGPA's shape (`cgpa_is_read`: "-", "N/A", words, zero, above 4.00) is blanked and
+  becomes "not_legible", and its label and term go with it; a comma decimal mark is stored as a dot;
 - a number is read as its string form for a number key (`_NUMBER_KEYS`); any other non-string value
   is blanked and becomes "not_legible";
 - a state, kind, capture or cut-off outside its list is blanked.
@@ -19,6 +19,11 @@ answer is still a failed read, unless the page was read as another kind of docum
 
 Every Gemini call goes through ``gemini_read.semester_ask`` (the doc_read job's seam); this file makes
 none itself. Bump `SEMESTER_READER_VERSION` (and log it) whenever what is asked or stored changes.
+
+The stamp (``semester_reader_inputs``) says where the CGPA came from (``cgpa_from``: 'page_1',
+'later_pages' or '' for none; from 1.1.0). `cgpa_from_page_1_of_many` reads it: a transcript's page 1 is
+its FIRST semester, so a CGPA read there off a file of more pages may not be the latest (review r4,
+Finding 1).
 """
 
 import re
@@ -31,7 +36,7 @@ from .schemas import (SEMESTER_CAPTURES, SEMESTER_CUT_OFF, SEMESTER_HINT, SEMEST
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
 #: What this reader asks and stores. Stamped on every read (``semester_reader_version``).
-SEMESTER_READER_VERSION = '1.0.0'
+SEMESTER_READER_VERSION = '1.1.0'
 
 #: Pages shown at most (page 1 in call 1; pages 2 to 4 in call 2).
 MAX_PAGES = 4
@@ -120,10 +125,11 @@ _NUMBER_KEYS = ('nric', 'student_no', 'semester', 'cgpa', 'semester_cgpa_term')
 _FRACTION_KEYS = ('cgpa',)
 
 #: The shape a CGPA must have to count as read (review round 1): ASCII digits with an optional decimal
-#: part, a dot or a comma as the decimal mark ("3.45", "3,45", "2"), worth 0 to 4.00. Every CGPA this
-#: project reads or checks is on the 4-point scale (`criteria_write.PNGK_MAX`, `higher_results._as_cgpa`,
-#: `in_programme._clean_cgpa`; study Part 3 names no other scale). Anything else ("-", "N/A", "nil",
-#: words, 4.01) is no CGPA: blank and "not_legible". A good CGPA is stored as the reader gave it.
+#: part, a dot or a comma as the decimal mark ("3.45", "3,45", "2"), worth more than 0 and at most 4.00.
+#: Every CGPA this project reads or checks is on the 4-point scale (`criteria_write.PNGK_MAX`,
+#: `higher_results._as_cgpa`, `in_programme._clean_cgpa`; study Part 3 names no other scale). Anything
+#: else ("-", "N/A", "nil", words, 4.01) is no CGPA: blank and "not_legible". A zero ("0", "0.00") is a
+#: blank box, never a CGPA (review r4, Finding 2). A good CGPA is stored with a dot ("3,45" is "3.45").
 _CGPA_SHAPE = re.compile(r'[0-9]+(?:[.,][0-9]+)?')
 CGPA_MAX = 4.0
 
@@ -134,13 +140,17 @@ _CGPA_OUT_OF = re.compile(r'4(?:\.00?)?')   # the scale a printed fraction may n
 def cgpa_text(value) -> str:
     """The CGPA ``value`` holds, as text, or '' when it holds none. The one rule every place shares: a
     CGPA's shape on the 4-point scale (see `_CGPA_SHAPE`), or exactly one ASCII "/" with such a CGPA before
-    it and 4 / 4.0 / 4.00 after it ("3.50/4.00" is 3.50); spaces around the parts are allowed."""
+    it and 4 / 4.0 / 4.00 after it ("3.50/4.00" is 3.50); spaces around the parts are allowed. A comma
+    decimal mark comes back as a dot ("3,45" is "3.45"); a zero is no CGPA."""
     text = _one_line(value)
     if text.count('/') == 1:
         text, scale = (part.strip() for part in text.split('/'))
         if not _CGPA_OUT_OF.fullmatch(scale):
             return ''
-    return text if _CGPA_SHAPE.fullmatch(text) and float(text.replace(',', '.')) <= CGPA_MAX else ''
+    if not _CGPA_SHAPE.fullmatch(text):
+        return ''
+    text = text.replace(',', '.')
+    return text if 0 < float(text) <= CGPA_MAX else ''
 
 
 def cgpa_is_read(value) -> bool:
@@ -261,13 +271,34 @@ def read_semester(data: bytes, content_type: str) -> dict:
     if isinstance(first, dict) and first.get('_error'):
         return out({}, [], first['_error'])
     fields, warnings = guard_fields(first), _warnings(first)
+    stamp['cgpa_from'] = 'page_1' if fields['cgpa'] else ''
     if needs_later_pages(fields) and len(images) > 1:
         later = semester_ask(later_prompt(len(images), '\n\n'.join(t for t in texts[1:] if t)),
                              SEMESTER_LATER_SCHEMA, images[1:])
         stamp['calls'].append(_call('later_pages', later))
         if isinstance(later, dict) and not later.get('_error'):
             fields = merge_later(fields, guard_fields(later))
+            if fields['cgpa'] and not stamp['cgpa_from']:
+                stamp['cgpa_from'] = 'later_pages'
     return out(fields, warnings, '')
+
+
+def cgpa_from_page_1_of_many(vision_fields) -> bool:
+    """True when a stored read's CGPA is a transcript's page-1 CGPA in a file of more than one page: page 1
+    of a transcript is its FIRST semester, so the latest CGPA may sit on a page not read (review r4,
+    Finding 1). The page count is the file's own (``semester_reader_inputs.pages_in_file``); no AI call.
+    A read with no usable page count gives False (as before). A read stamped before ``cgpa_from`` (1.0.0)
+    counts as page 1: it may have come from call 2, and amber is the careful side. A CGPA from call 2
+    ('later_pages') gives False, whatever the file's length (no rule: review r4, A4)."""
+    if not isinstance(vision_fields, dict):
+        return False
+    fields, stamp = vision_fields.get('fields'), vision_fields.get('semester_reader_inputs')
+    if not isinstance(fields, dict) or not isinstance(stamp, dict):
+        return False
+    pages = stamp.get('pages_in_file')
+    return (fields.get('semester_doc_kind') == 'transcript' and cgpa_is_read(fields.get('cgpa'))
+            and isinstance(pages, int) and not isinstance(pages, bool) and pages > 1
+            and stamp.get('cgpa_from', 'page_1') == 'page_1')
 
 
 def keeps_wrong_kind(ex: dict) -> bool:

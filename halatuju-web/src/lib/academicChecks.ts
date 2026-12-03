@@ -148,8 +148,12 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
     pair('ic_no', wrong(nric(c.nric)), nric(app.nric), 'ic_no')
     // A plain value: the semester CGPA is shown, never compared (no colour). Read off a wrong document it is
     // blanked ("Not shown"), as the name, IC and institution are (review r3): never shown as a result.
+    // Review r4 (A2): the term the CGPA was printed for sits beside it, "3.45 (Semester 1 2024/2025)"; a
+    // transcript's page-1 CGPA in a file of more pages takes the CGPA chip's amber (check the latest semester).
     const cgpa = str(c.cgpa)
-    if (cgpa) add([{ labelKey: 'fact.cgpa', value: wrong(cgpa) }])
+    const term = str(c.cgpa_term)
+    const latest = c.cgpa_status === 'check_latest' ? { chipKey: 'cgpa' } : {}
+    if (cgpa) add([{ labelKey: 'fact.cgpa', value: wrong(term ? `${cgpa} (${term})` : cgpa), ...latest }])
     // Officer only: the institution the reader found (a plain value; its colour follows the Institution chip).
     // Read off a wrong document it is blanked ("Not shown"), as the name and IC are.
     const inst = str(c.institution)

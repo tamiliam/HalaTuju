@@ -136,6 +136,20 @@ describe('the Checks panel for an academic document', () => {
     expect(row(c, 'fact.cgpa')!.querySelector('dd span')!.className).toBe('')
   })
 
+  test('review r4: the CGPA shows its term; a page-1 CGPA of a longer transcript takes the amber CGPA chip', async () => {
+    const latest = [chip('name', 'green'), chip('ic_no', 'green'), chip('cgpa', 'amber', 'check_latest'),
+      chip('cgpa', 'grey', '', { kind: 'plain', value: '3.71' })]
+    const c = await panel(semester(latest, { kind_status: 'match', cgpa_status: 'check_latest', cgpa_term: 'SAMPLE TERM 1' }))
+    expect(text(c, 'fact.cgpa')).toBe('3.71 (SAMPLE TERM 1)')
+    expect(row(c, 'fact.cgpa')!.querySelector('dd span')!.className).toContain(STATE_COLOURS.amber.text)
+    // A one-page read: the term beside the value, and no colour (today's plain value).
+    const plain = await panel(semester(SEMESTER, { kind_status: 'match', cgpa_status: 'read', cgpa_term: 'SAMPLE TERM 2' }))
+    expect(text(plain, 'fact.cgpa')).toBe('3.71 (SAMPLE TERM 2)')
+    expect(row(plain, 'fact.cgpa')!.querySelector('dd span')!.className).toBe('')
+    // No term served (an old read, or none printed): the value alone.
+    expect(text(await panel(semester(SEMESTER)), 'fact.cgpa')).toBe('3.71')
+  })
+
   test('semester method: the institution read is an officer row coloured by its chip; an old read has none', async () => {
     const read = { institution: 'SAMPLE UNIVERSITY', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }
     const c = await panel(semester([...SEMESTER, chip('institution', 'amber', 'untied')], read))

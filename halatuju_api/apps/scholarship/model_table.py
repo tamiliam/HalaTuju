@@ -116,6 +116,7 @@ MODELS = {
                  # review round 1: every piece outside semester_read.py that changes its answer
                  (f'{_APP}/vision/gemini_read.py', 'semester_hand_off'),         # which uploads it reads
                  (f'{_APP}/vision/field_extraction.py', '_semester_file_read'),   # kept or emptied
+                 (f'{_APP}/vision/field_extraction.py', '_read_semester_result'),  # file or text (review r4)
                  (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'),                      # the error an empty read stores
                  (f'{_APP}/vision/judge.py', 'doc_student_verdict'),              # the stored verdict
                  (f'{_APP}/vision/judge.py', '_any_field_filled'),                # what counts as filled
@@ -125,7 +126,8 @@ MODELS = {
         + [(f'{_APP}/vision/names.py', name) for name in (   # what the verdict's name check reaches
             'name_match', '_split_glued_markers', 'canonical_name_tokens')]
         + [(f'{_APP}/vision/schemas.py', name) for name in (
-            'SEMESTER_SCHEMA', 'SEMESTER_LATER_SCHEMA', 'SEMESTER_HINT', 'SEMESTER_LATER_HINT', 'SEMESTER_STATES',
+            'SEMESTER_SCHEMA', 'SEMESTER_LATER_SCHEMA', 'SEMESTER_HINT', 'SEMESTER_LATER_HINT', 'SEMESTER_TEXT_HINT',
+            'SEMESTER_STATES',
             'SEMESTER_INSTITUTION_STATES', 'SEMESTER_RIGHT_KINDS', 'SEMESTER_WRONG_KINDS', 'SEMESTER_CAPTURES',
             'SEMESTER_CUT_OFF', 'SEMESTER_STATE_OF')],
     },

@@ -225,11 +225,15 @@ class CgpaShapeTests(SimpleTestCase):
     """Review round 1: a CGPA counts as read only when it has a number's shape on the 4-point scale."""
     JUNK = ('-', 'N/A', 'nil', 'NIL', 'TIDAK BERKENAAN', '3.4.5', '.5', '3.', '1e0', 'nan', ' - ')
 
-    def test_good_forms_still_read_as_given(self):
-        for cgpa in ('3.45', '3,45', '4.00', '0.00', '2', '3.5000'):
+    def test_good_forms_still_read_with_a_dot_and_a_zero_is_not_read(self):
+        # Changed 2026-12-03 on the lead's call (Opus r1 finding 2): not read = amber, a person looks.
+        for cgpa, kept in (('3.45', '3.45'), ('3,45', '3.45'), ('4.00', '4.00'), ('2', '2'), ('3.5000', '3.5000')):
             fields = sr.guard_fields(full(cgpa=cgpa))
-            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), (cgpa, 'read'), cgpa)
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), (kept, 'read'), cgpa)
             self.assertEqual(fields['semester_cgpa_label'], 'CGPA', cgpa)
+        for cgpa in ('0', '0.00'):
+            fields = sr.guard_fields(full(cgpa=cgpa))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('', 'not_legible'), cgpa)
 
     def test_junk_on_a_right_kind_is_blank_not_legible_and_not_wrong_doc(self):
         for cgpa in self.JUNK:
@@ -251,8 +255,9 @@ class CgpaShapeTests(SimpleTestCase):
         self.assertEqual(sr.guard_fields(full(cgpa='4.00'))['semester_cgpa_state'], 'read')
 
     def test_a_cgpa_printed_over_the_scale_is_the_cgpa(self):
+        # Changed 2026-12-03 on the lead's call (Opus r1 finding 2): not read = amber, a person looks.
         for printed, kept in (('3.50/4.00', '3.50'), ('3.50 / 4.00', '3.50'), ('3.5/4', '3.5'),
-                              ('3,50/4.0', '3,50'), ('4.00/4.00', '4.00')):
+                              ('3,50/4.0', '3.50'), ('4.00/4.00', '4.00')):
             fields = sr.guard_fields(full(cgpa=printed, semester_cgpa_state='read'))
             self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), (kept, 'read'), printed)
             self.assertTrue(sr.cgpa_is_read(printed), printed)
@@ -348,3 +353,99 @@ class KindAndIssuerTests(SimpleTestCase):
             self.assertTrue(sr.institution_prints_no_ic(name), name)
         for name in ('', 'Universiti Malaya', 'UMTX College', 'Universiti Malaysia Sabah'):
             self.assertFalse(sr.institution_prints_no_ic(name), name)
+
+
+class ReviewR4CgpaFormTests(SimpleTestCase):
+    """Review r4 (Finding B): a comma CGPA is stored with a dot; a zero is no CGPA."""
+
+    def test_a_comma_cgpa_is_stored_with_a_dot(self):
+        for printed, kept in (('3,45', '3.45'), ('4,00', '4.00'), ('3,50/4.0', '3.50'), ('2,7', '2.7')):
+            fields = sr.guard_fields(full(cgpa=printed, semester_cgpa_state='read'))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), (kept, 'read'), printed)
+            self.assertEqual(sr.cgpa_text(printed), kept, printed)
+
+    def test_a_zero_is_no_cgpa(self):
+        for printed in ('0', '0.00', '0,00', '0.0', '0/4.00'):
+            fields = sr.guard_fields(full(cgpa=printed, semester_cgpa_state='read'))
+            self.assertEqual((fields['cgpa'], fields['semester_cgpa_state']), ('', 'not_legible'), printed)
+            self.assertEqual((fields['semester_cgpa_label'], fields['semester_cgpa_term']), ('', ''), printed)
+            self.assertFalse(sr.cgpa_is_read(printed), printed)
+
+    def test_the_smallest_real_cgpa_still_reads(self):
+        self.assertEqual(sr.guard_fields(full(cgpa='0.01'))['cgpa'], '0.01')
+
+
+def transcript_vf(pages_in_file, cgpa_from='page_1', kind='transcript', cgpa='3.50'):
+    """A stored read's vision_fields (fields + stamp), every value invented."""
+    inputs = {'pages': min(pages_in_file, 4) if isinstance(pages_in_file, int) else 1,
+              'pages_in_file': pages_in_file, 'text_layer_chars': 0, 'media_resolution': 'MEDIA_RESOLUTION_HIGH',
+              'calls': []}
+    if cgpa_from is not None:
+        inputs['cgpa_from'] = cgpa_from
+    return {'fields': sr.guard_fields(full(cgpa=cgpa, semester_doc_kind=kind)),
+            'semester_reader_version': sr.SEMESTER_READER_VERSION, 'semester_reader_inputs': inputs}
+
+
+class CgpaFromTests(SimpleTestCase):
+    """Review r4 (Finding 1): the stamp says where the CGPA came from."""
+
+    def test_a_page_1_cgpa_is_stamped_page_1(self):
+        ex = read(Seam(full()), text_pdf(['PAGE ONE', 'PAGE TWO', 'PAGE THREE']), 'application/pdf')
+        self.assertEqual(ex['semester_reader_inputs']['cgpa_from'], 'page_1')
+        self.assertEqual(ex['semester_reader_inputs']['pages_in_file'], 3)
+
+    def test_a_later_pages_cgpa_is_stamped_later_pages(self):
+        later = {'cgpa': '3.20', 'semester_cgpa_state': 'read', '_model': 'test-model'}
+        seam = Seam(full(cgpa='', semester_cgpa_state='not_printed'), later)
+        ex = read(seam, text_pdf(['PAGE ONE', 'PAGE TWO', 'PAGE THREE']), 'application/pdf')
+        self.assertEqual(ex['fields']['cgpa'], '3.20')
+        self.assertEqual(ex['semester_reader_inputs']['cgpa_from'], 'later_pages')
+
+    def test_no_cgpa_anywhere_is_stamped_blank(self):
+        seam = Seam(full(cgpa='', semester_cgpa_state='not_printed'), {'cgpa': '', 'semester_cgpa_state': 'not_printed'})
+        ex = read(seam, text_pdf(['PAGE ONE', 'PAGE TWO']), 'application/pdf')
+        self.assertEqual(ex['semester_reader_inputs']['cgpa_from'], '')
+
+    def test_a_multi_page_transcript_with_a_page_1_cgpa_is_flagged(self):
+        self.assertTrue(sr.cgpa_from_page_1_of_many(transcript_vf(3)))
+        self.assertTrue(sr.cgpa_from_page_1_of_many(transcript_vf(2)))
+
+    def test_a_1_0_0_read_without_cgpa_from_counts_as_page_1(self):
+        self.assertTrue(sr.cgpa_from_page_1_of_many(transcript_vf(3, cgpa_from=None)))
+
+    def test_what_is_not_flagged(self):
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(1)))                       # one page
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(3, kind='semester_result')))
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(3, cgpa_from='later_pages')))   # A4
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(3, cgpa='')))
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(None)))                  # page count unknown
+        self.assertFalse(sr.cgpa_from_page_1_of_many(transcript_vf(True)))
+        old = transcript_vf(3)
+        del old['semester_reader_inputs']                                                    # an old (text) read
+        self.assertFalse(sr.cgpa_from_page_1_of_many(old))
+        for odd in (None, {}, 'x', {'fields': 'x'}):
+            self.assertFalse(sr.cgpa_from_page_1_of_many(odd), odd)
+
+
+class TextPathTests(SimpleTestCase):
+    """Review r4 (Finding 3): the text-only read has its own hint, and drops the student number."""
+
+    def test_the_text_hint_never_says_only_page_1(self):
+        self.assertIn('Only PAGE 1 is shown', schemas.SEMESTER_HINT)
+        self.assertNotIn('PAGE 1', schemas.SEMESTER_TEXT_HINT)
+        self.assertIs(vision._DOC_HINTS['semester_result'], schemas.SEMESTER_TEXT_HINT)
+
+    def test_the_text_read_drops_the_student_number_and_semester_keys(self):
+        from apps.scholarship.vision import field_extraction as fe
+        text_read = {'fields': {'name': 'TEST STUDENT ONE', 'cgpa': '3.50', 'student_no': 'S0000001',
+                                'semester_doc_kind': 'transcript'}, 'warnings': [], 'error': ''}
+        with mock.patch.object(fe, '_read_labelled_doc', return_value=text_read):
+            ex = fe._read_semester_result(mock.Mock(doc_type='semester_result'), None, lambda: None)
+        self.assertEqual(ex['fields'], {'name': 'TEST STUDENT ONE', 'cgpa': '3.50'})
+
+    def test_a_text_read_of_only_the_student_number_is_empty(self):
+        from apps.scholarship.vision import field_extraction as fe
+        text_read = {'fields': {'student_no': 'S0000001'}, 'warnings': [], 'error': ''}
+        with mock.patch.object(fe, '_read_labelled_doc', return_value=text_read):
+            ex = fe._read_semester_result(mock.Mock(doc_type='semester_result'), None, lambda: None)
+        self.assertEqual(ex['fields'], {})

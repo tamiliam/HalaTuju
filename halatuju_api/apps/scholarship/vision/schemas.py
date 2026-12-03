@@ -155,10 +155,11 @@ _SEMESTER_STATE_RULE = (
     'but not readable with certainty (blurred, cut, covered); "not_printed" = not printed anywhere on the '
     'page(s) shown, logo included. Never guess: when you are not sure a value is right, leave it empty and '
     'say "not_legible". ')
-SEMESTER_HINT = (
+_SEMESTER_WHAT = (
     ' This is a post-SPM SEMESTER result: a university, polytechnic, matriculation or college result slip, '
-    'an STPM semester slip, a transcript, or a student-portal screen. Only PAGE 1 is shown. Return: "name" = '
-    'the STUDENT\'s full name as printed (it may sit unlabelled at the top of an address block); "nric" = '
+    'an STPM semester slip, a transcript, or a student-portal screen.')
+_SEMESTER_FIELDS = (
+    ' Return: "name" = the STUDENT\'s full name as printed (it may sit unlabelled at the top of an address block); "nric" = '
     'the student\'s IC number, all 12 digits (labelled for example IC/PASSPORT NO, NRIC/Passport No, '
     'No. K/Pengenalan, NO.KP, IC/ISID NO., Identification No.); "student_no" = the student or matric '
     'number; "institution" = the university, college or exam board shown, from the text OR from the '
@@ -173,8 +174,13 @@ SEMESTER_HINT = (
     '"other_document", or "not_a_document". "semester_capture": "document" (a PDF or scan of the page), '
     '"screen_capture" (a screenshot of a portal or app), or "photo" (a photograph of a page or screen). '
     '"semester_cut_off": "yes" when the header or the student details are cut off at an edge, else "no".')
+#: The semester reader's call 1 (the image of page 1 alone).
+SEMESTER_HINT = _SEMESTER_WHAT + ' Only PAGE 1 is shown.' + _SEMESTER_FIELDS
 SEMESTER_LATER_HINT = (
     ' Return only: "programme", "semester", ' + _SEMESTER_CGPA_RULE + _SEMESTER_STATE_RULE)
+#: The OCR-text read's hint (``gemini_read.extract_document_fields``, the no-image path): its text may come
+#: from any page of the file, so it never says only page 1 is shown (review r4, Finding 3).
+SEMESTER_TEXT_HINT = _SEMESTER_WHAT + ' The text may come from any page of the file, in order.' + _SEMESTER_FIELDS
 
 
 _FIELD_SCHEMAS = {
@@ -469,5 +475,5 @@ _DOC_HINTS = {
                            'shown; "issuer" = who issued it (employer / bank / penghulu / JKKK); '
                            '"kind" = one of "employer_letter", "bank_statement", "community_letter", '
                            'else "other". Leave a field empty if it is not present or not legible.'),
-    'semester_result': SEMESTER_HINT,   # semester method Phase 1 (study 3.2)
+    'semester_result': SEMESTER_TEXT_HINT,   # semester method Phase 1 (study 3.2); the text path (review r4)
 }

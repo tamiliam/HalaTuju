@@ -91,6 +91,41 @@ class ReextractIdsTests(TestCase):
         self._run('--ids', str(dd.pk), '--include-decided')
         self.assertEqual(self._got(mock_re), [dd.pk])
 
+    @patch(RE, side_effect=_stamped)
+    def test_a_final_status_with_no_decision_context_is_decided(self, mock_re):   # review r4, Finding D
+        for i, status in enumerate(('awarded', 'rejected', 'withdrawn', 'interviewed')):
+            with self.subTest(status):
+                mock_re.reset_mock()
+                app = make_application(cohort=self.cohort, status=status, ai_verdict_context={})
+                dd = create_document(application=app, doc_type='results_slip', storage_path=f'fs{i}')
+                neighbour = create_document(application=self.app, doc_type='results_slip', storage_path=f'nb{i}')
+                out = self._run('--ids', self._ids(dd, neighbour))
+                self.assertEqual(self._got(mock_re), [neighbour.pk])
+                self.assertIn(f'id {dd.pk} left out: decided_record', out)
+                mock_re.reset_mock()
+                self._run('--ids', str(dd.pk), '--include-decided')
+                self.assertEqual(self._got(mock_re), [dd.pk])
+
+    @patch(RE, side_effect=_stamped)
+    def test_the_default_sweep_leaves_out_a_final_status(self, mock_re):
+        app = make_application(cohort=self.cohort, status='awarded', ai_verdict_context={})
+        dd = create_document(application=app, doc_type='results_slip', storage_path='fs-sweep')
+        self._run('--limit', '9')
+        self.assertEqual(self._got(mock_re), sorted(d.pk for d in self.docs))
+        self.assertNotIn(dd.pk, self._got(mock_re))
+
+    def test_a_final_status_set_between_pick_and_read_is_still_skipped(self):
+        other = make_application(cohort=self.cohort, ai_verdict_context={})
+        o = create_document(application=other, doc_type='results_slip', storage_path='fs-late')
+
+        def read_first_then_award_the_other(doc):
+            ScholarshipApplication.objects.filter(pk=other.pk).update(status='awarded')
+            return _stamped(doc)
+        with patch(RE, side_effect=read_first_then_award_the_other) as mock_re:
+            out = self._run('--ids', f'{self.docs[0].pk},{o.pk}')
+        self.assertEqual(self._got(mock_re), [self.docs[0].pk])
+        self.assertIn(f'doc{o.pk} left out: decided_record', out)
+
     def test_decided_between_pick_and_read_is_still_skipped(self):
         other = self._app('s3', '030303-14-3333')
         o = create_document(application=other, doc_type='results_slip', storage_path='o')

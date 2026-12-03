@@ -489,6 +489,9 @@ describe('documentFacts', () => {
     // good new read → all green
     expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }))
       .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'verified' }])
+    // review r4: a transcript's page-1 CGPA in a file of more pages → amber CGPA (check the latest semester), never green
+    expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'check_latest', cgpa_term: 'TEST TERM' }))
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'partial' }])
     // IC not printed (listed issuer) → grey; not on the page / not legible → amber
     expect(sem({ nric_status: 'not_printed' }).map((f) => f.status)).toEqual(['verified', 'unknown', 'unknown'])
     expect(sem({ name_status: 'not_on_page', nric_status: 'not_legible' }).map((f) => f.status)).toEqual(['partial', 'partial', 'unknown'])

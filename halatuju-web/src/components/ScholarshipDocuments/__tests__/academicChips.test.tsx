@@ -110,6 +110,13 @@ describe('semester method (officer words)', () => {
     inAll('admin.scholarship.docsDrawer.fact.institution')
   })
 
+  test('review r4: the check-the-latest-semester CGPA reason has its officer line in en, ms and ta', () => {
+    const w = reasonWordsFor('semester_result')
+    const R = 'admin.scholarship.docsDrawer.reason.'
+    expect(w['cgpa.check_latest']).toBe(R + 'acadCgpaCheckLatest')
+    inAll(R + 'acadCgpaCheckLatest')
+  })
+
   test('the Institution plain value is named for screen readers and draws in the drawer', () => {
     const inst = chip('institution', 'grey', '', 'none', { kind: 'plain', value: 'SAMPLE UNIVERSITY' })
     expect(chipFieldName(inst, t)).toBe('admin.scholarship.docsDrawer.fact.institution')

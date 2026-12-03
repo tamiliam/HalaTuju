@@ -18,15 +18,20 @@ _CHIP_FALLBACK_LOGGED: set = set()
 
 
 #: The semester result's institution read: the officer's row only (study 3.5), never served to the student.
-_OFFICER_ONLY_SEMESTER = ('institution', 'institution_status')
+#: So is the CGPA's term in the check (review r4, A2: the officer's row; the student gets no new value).
+_OFFICER_ONLY_SEMESTER = ('institution', 'institution_status', 'cgpa_term')
 _INSTITUTION_FIELDS = ('institution', 'semester_institution_state')
 
 
 def _student_view(check):
-    """The semester check as the STUDENT is served it: without the institution read or its status."""
+    """The semester check as the STUDENT is served it: without the institution read, its status or the
+    CGPA's term; the officer's 'check_latest' CGPA status is served as 'read' (no new ask of the student)."""
     if not isinstance(check, dict):
         return check
-    return {k: v for k, v in check.items() if k not in _OFFICER_ONLY_SEMESTER}
+    out = {k: v for k, v in check.items() if k not in _OFFICER_ONLY_SEMESTER}
+    if out.get('cgpa_status') == 'check_latest':
+        out['cgpa_status'] = 'read'
+    return out
 
 
 def _without_institution(vf):

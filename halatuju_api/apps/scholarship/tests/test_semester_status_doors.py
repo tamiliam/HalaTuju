@@ -23,7 +23,8 @@ from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
 from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
 from apps.scholarship.tests.factories import create_document, make_application, make_student
 from apps.scholarship.tests.test_semester_read import FAKE_IC
-from apps.scholarship.tests.test_semester_status import NAME, NEW_KEYS, OLD_KEYS, new_vf, stored
+from apps.scholarship.tests.test_semester_status import (NAME, NEW_KEYS, OLD_KEYS, STUDENT_KEYS, multi_page_vf,
+                                                         new_vf, stored)
 from apps.scholarship.tests.test_third_route_higher_owed import FORM_SIX, _submitted
 from apps.scholarship.tests.test_third_route_s4 import POLY, _fresh
 from apps.scholarship.vision.judge import doc_student_verdict
@@ -54,8 +55,22 @@ class SerializerTests(TestCase):
 
     def test_the_student_is_not_served_the_institution(self):
         c = self.served(new_vf(stored(nric='', semester_nric_state='not_printed', institution='UMT')), 'sem-stu')
-        self.assertEqual(set(c), NEW_KEYS - {'institution', 'institution_status'})
+        self.assertEqual(set(c), STUDENT_KEYS)
+        self.assertEqual(STUDENT_KEYS, OLD_KEYS | {'kind_status', 'cgpa_status'})
         self.assertEqual((c['nric_status'], c['kind_status'], c['cgpa_status']), ('not_printed', 'match', 'read'))
+
+    def test_a_multi_page_transcript_serves_check_latest_and_the_term_to_the_officer_only(self):   # review r4
+        vf = multi_page_vf(stored(semester_doc_kind='transcript', semester_cgpa_term='TEST TERM ONE'), 3)
+        officer = self.served(vf, 'sem-many-o', AdminApplicantDocumentSerializer)
+        self.assertEqual((officer['cgpa'], officer['cgpa_status'], officer['cgpa_term']),
+                         ('3.50', 'check_latest', 'TEST TERM ONE'))
+        student = self.served(vf, 'sem-many-s')
+        self.assertEqual(set(student), STUDENT_KEYS)                    # today's shape: no term, no new ask
+        self.assertEqual((student['cgpa'], student['cgpa_status']), ('3.50', 'read'))
+        doc = sem_doc(self.app, vf, 'sem-many-json')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            served = ApplicantDocumentSerializer(doc).data
+        self.assertNotIn('check_latest', json.dumps(served, default=str))
 
     def test_the_read_institution_text_is_nowhere_in_the_student_document(self):
         doc = sem_doc(self.app, new_vf(stored(institution='ZZ TEST COLLEGE')), 'sem-zz')

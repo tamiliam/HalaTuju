@@ -21,7 +21,9 @@ from apps.scholarship.vision.semester_read import SEMESTER_READER_VERSION, guard
 NAME = 'TEST STUDENT ONE'
 UMPSA = 'UNIVERSITI MALAYSIA PAHANG AL SULTAN ABDULLAH'
 OLD_KEYS = {'name', 'nric', 'cgpa', 'name_status', 'nric_status'}
-NEW_KEYS = OLD_KEYS | {'institution', 'institution_status', 'kind_status', 'cgpa_status'}
+NEW_KEYS = OLD_KEYS | {'institution', 'institution_status', 'kind_status', 'cgpa_status', 'cgpa_term'}
+#: What the student door serves on a new read (review r4: unchanged by the CGPA's term and 'check_latest').
+STUDENT_KEYS = NEW_KEYS - {'institution', 'institution_status', 'cgpa_term'}
 
 
 def stored(**over):
@@ -32,6 +34,15 @@ def stored(**over):
 def new_vf(fields, verdict='ok'):
     return {'student_verdict': verdict, 'error': '', 'fields': fields, 'capture': 'ai',
             'semester_reader_version': SEMESTER_READER_VERSION}
+
+
+def multi_page_vf(fields, pages_in_file, cgpa_from='page_1', verdict='ok'):
+    """A new read with the reader's stamp: the file's page count and where the CGPA came from."""
+    vf = new_vf(fields, verdict)
+    vf['semester_reader_inputs'] = {'pages': min(pages_in_file, 4), 'pages_in_file': pages_in_file,
+                                    'text_layer_chars': 0, 'media_resolution': 'MEDIA_RESOLUTION_HIGH',
+                                    'calls': [], 'cgpa_from': cgpa_from}
+    return vf
 
 
 def doc_of(vf, name=NAME, nric=FAKE_IC):
@@ -316,6 +327,60 @@ class ChipTests(SimpleTestCase):
     def test_student_action_not_on_page(self):
         self.assertEqual(A.student_action('name', 'amber', 'not_on_page', False), 'reupload')
         self.assertEqual(A.student_action('name', 'amber', 'partial', False), 'we_check')   # unchanged
+
+
+class CheckLatestTests(SimpleTestCase):
+    """Review r4 (Finding 1): a transcript's page-1 CGPA in a file of more pages is never green."""
+
+    def transcript(self, pages, **over):
+        return multi_page_vf(stored(semester_doc_kind='transcript', **over), pages)
+
+    def test_a_multi_page_transcript_is_check_latest_with_its_term(self):
+        c = check(self.transcript(3, semester_cgpa_term='TEST TERM ONE'))
+        self.assertEqual((c['cgpa'], c['cgpa_status'], c['cgpa_term']), ('3.50', 'check_latest', 'TEST TERM ONE'))
+
+    def test_the_officer_sees_amber_beside_the_value_and_the_student_sees_today(self):
+        vf = self.transcript(2)
+        doc = payload(vf)
+        chips = O.chips_for(doc)
+        self.assertEqual(facts(chips), [('name', 'green', 'match'), ('ic_no', 'green', 'match'),
+                                        ('cgpa', 'amber', 'check_latest')])
+        plain = {c['key']: c['value'] for c in chips if c['kind'] == 'plain'}
+        self.assertEqual(plain, {'cgpa': '3.50', 'institution': 'TEST UNIVERSITY'})
+        cgpa_kinds = [c['kind'] for c in chips if c['key'] == 'cgpa']
+        self.assertEqual(cgpa_kinds, ['fact', 'plain'])        # the web colours the row by the first 'cgpa' chip
+        self.assertNotEqual(O.pill_for(chips), 'verified')
+        # The student: the same chips as a one-page read (no new ask, no amber CGPA).
+        one_page = payload(multi_page_vf(stored(semester_doc_kind='transcript'), 1))
+        self.assertEqual(S.chips_for(doc), S.chips_for(one_page))
+        self.assertNotIn('check_latest', json.dumps(S.chips_for(doc)))
+
+    def test_a_one_page_transcript_and_other_kinds_keep_todays_result(self):
+        cases = [self.transcript(1)]
+        for kind in ('semester_result', 'stage_or_year_result'):
+            cases.append(multi_page_vf(stored(semester_doc_kind=kind), 3))
+        cases.append(multi_page_vf(stored(semester_doc_kind='transcript'), 3, cgpa_from='later_pages'))   # A4
+        cases.append(new_vf(stored(semester_doc_kind='transcript')))                # no page count: unchanged
+        for vf in cases:
+            with self.subTest(vf.get('semester_reader_inputs')):
+                c = check(vf)
+                self.assertEqual(c['cgpa_status'], 'read')
+                chips = O.chips_for(payload(vf))
+                self.assertEqual(facts(chips), [('name', 'green', 'match'), ('ic_no', 'green', 'match')])
+                self.assertEqual(O.pill_for(chips), 'verified')
+
+    def test_no_cgpa_on_a_multi_page_transcript_keeps_todays_grey(self):
+        c = check(self.transcript(3, cgpa='', semester_cgpa_state='not_legible'))
+        self.assertEqual((c['cgpa_status'], c['cgpa_term']), ('not_legible', ''))
+
+    def test_the_term_is_blank_when_none_was_read(self):
+        c = check(new_vf(stored(semester_cgpa_term='')))
+        self.assertEqual(c['cgpa_term'], '')
+        self.assertEqual(check(new_vf(stored(semester_cgpa_term='TEST TERM TWO')))['cgpa_term'], 'TEST TERM TWO')
+
+    def test_check_latest_is_officer_only(self):
+        self.assertTrue(A._officer_only({'doc_type': 'semester_result'}, 'cgpa', 'check_latest'))
+        self.assertFalse(A._officer_only({'doc_type': 'higher_results'}, 'cgpa', 'check_latest'))
 
 
 # The web's message files: a cross-tree read, so a missing file FAILS (never skips), as test_verdict_item_i18n.

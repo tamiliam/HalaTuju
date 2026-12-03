@@ -103,6 +103,19 @@ _FIELD_READER = (
 
 _SEMESTER_FILE_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_semester_file_read'
 _VERDICT_PIN = 'pin:apps/scholarship/vision/judge.py:doc_student_verdict'
+_SEMESTER_RESULT_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_read_semester_result'
+_SEMESTER_TEXT_PATH = (
+    'KNOWN GAP (review r4). The old OCR-text read that _read_semester_result falls back to when there is '
+    'no file (_read_labelled_doc: the label parsers, the EPF fallback, the STR guard, the approval read, '
+    'the OCR call and the shared field read). It is not the semester reader\'s read (no stamp). The pin '
+    'holds the choice between the two paths and the text-path filter (the semester_* keys and the '
+    'student number dropped), so a change to either moves this digest; SEMESTER_TEXT_HINT is pinned too.')
+_SEMESTER_TEXT_DEPS = [
+    'apps/scholarship/doc_parse.py:parse_by_labels', 'apps/scholarship/doc_parse.py:rules_parser_version',
+    'apps/scholarship/epf_contribution_fallback.py:deterministic_or_epf_fallback',
+    'apps/scholarship/income_declaration.py:read_approval', 'apps/scholarship/read_errors.py:OCR_SERVICE_FAILED',
+    'apps/scholarship/read_errors.py:is_ocr_service_error', 'apps/scholarship/str_application_page.py:guard_str_source',
+    f'{_VISION}:extract_document_fields', f'{_VISION}:ocr_document']
 _SEMESTER_SEAM = (
     'KNOWN GAP. The package seam the semester file read calls. For a semester_result with a file it '
     'returns the pinned gemini_read.semester_hand_off answer; the rest of the function reads other '
@@ -182,6 +195,7 @@ _KNOWN_GAPS = {
             'pdf_page_count', 'pdf_page_pngs', 'pdf_page_texts')},
         f'{_VISION}:extract_document_fields via {_SEMESTER_FILE_PIN}': _SEMESTER_SEAM,
         f'apps/scholarship/vision/match.py:address_match via {_VERDICT_PIN}': _NO_ADDRESS_CHECK,
+        **{f'{dep} via {_SEMESTER_RESULT_PIN}': _SEMESTER_TEXT_PATH for dep in _SEMESTER_TEXT_DEPS},
     },
     'offer_parse': {
         f'{_VISION}:_is_pdf via apps/scholarship/offer_exact.py': _TRANSPORT,

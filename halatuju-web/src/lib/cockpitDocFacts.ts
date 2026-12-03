@@ -251,7 +251,9 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       { key: 'name', status: wrong ? 'not' : idMatch(c.name_status) },
       { key: 'ic_no', status: wrong ? 'not' : idMatch(c.nric_status) },
       ...(!wrong && (inst === 'not_shown' || inst === 'untied') ? [{ key: 'institution', status: 'partial' as FactStatus }] : []),
-      { key: 'cgpa', status: (c.cgpa || '').trim() ? 'verified' : 'unknown' },
+      // Review r4 (Finding 1): a transcript's page-1 CGPA in a file of more pages is the FIRST semester's,
+      // so it is amber (check the latest semester), never green.
+      { key: 'cgpa', status: !(c.cgpa || '').trim() ? 'unknown' : c.cgpa_status === 'check_latest' ? 'partial' : 'verified' },
     ]
   }
   if (dt === 'school_leaving_cert') {

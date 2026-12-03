@@ -341,12 +341,15 @@ def _read_semester_result(doc, ocr, image_fn):
     `extract_document_fields`) on the uploaded file. An all-empty answer is a failed read, as for any AI
     read (`_empty_answer_failed`), unless the page was read as another kind of document: that keeps its
     kind, so the verdict can say "wrong document". With no file to show, the text read stands as before
-    (the old shape: no `semester_*` keys, no stamp)."""
+    (the old shape: no `semester_*` keys, no `student_no`, no stamp). The student number is dropped there
+    too (review r4, Finding 3): the old shape never had it, and a text read holding only that number is no
+    read of the result (it must not count as a filled field)."""
     image = image_fn()
     if image is None:
         ex = _read_labelled_doc(doc, ocr, image_fn)
         if isinstance(ex.get('fields'), dict):
-            ex['fields'] = {k: v for k, v in ex['fields'].items() if not k.startswith('semester_')}
+            ex['fields'] = {k: v for k, v in ex['fields'].items()
+                            if not k.startswith('semester_') and k != 'student_no'}
         return ex
     return _semester_file_read(doc, image)
 

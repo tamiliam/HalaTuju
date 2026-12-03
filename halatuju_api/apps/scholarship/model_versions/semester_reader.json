@@ -3,5 +3,10 @@
     "digest": "e61033dc0a66c74ad5aad5a3d6ab0e418498c4a301d7381b178477a40bd730fb",
     "note": "Semester method Phase 1 (2026-12-01; re-pinned 2026-12-02 before go-live: a CGPA printed over the scale, such as 3.50/4.00, is read as 3.50): the semester result read. Page 1 alone at high detail with its own text layer; pages 2 to 4 at default detail only when page 1 left the CGPA, programme or semester blank (page 1 always wins). Stores the student number and, for each key detail, how it was read (read / not_legible / not_printed; the institution text / logo_only), the kind of document, the capture and whether the page is cut off, after the guards.",
     "also_ok": []
+  },
+  "1.1.0": {
+    "digest": "d74a075454eb57fb7893fd26b6b908718263aae81d042b275ca4c1d3a039b691",
+    "note": "Review r4 (2026-12-03): the stamp says where the CGPA came from (cgpa_from: page_1 / later_pages / blank), so a transcript's page-1 CGPA in a file of more pages can be shown amber (check the latest semester). A comma CGPA is stored with a dot (3,45 is 3.45); a zero (0, 0.00) is no CGPA (not_legible). The text-only read (no image) has its own hint that never says only page 1 is shown, and drops the student number as well as the semester_* keys; _read_semester_result is pinned.",
+    "also_ok": []
   }
 }

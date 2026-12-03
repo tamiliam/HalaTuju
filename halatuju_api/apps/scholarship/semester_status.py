@@ -17,9 +17,14 @@ A new read gets, beside the engine's own words:
   document AND no CGPA read); 'match' for a semester result, a stage or year result or a transcript; ''
   otherwise (another kind WITH a CGPA read: a real result the reader may have mislabelled).
 - ``cgpa_status``: 'read', 'not_legible' or 'not_printed' (the reader's state); '' when none was given.
+  'check_latest' (amber, officer only) when the CGPA is a transcript's page-1 CGPA in a file of more
+  than one page (``semester_read.cgpa_from_page_1_of_many``, review r4 Finding 1): page 1 is the first
+  semester, so the officer checks the latest one. The student door serves it as 'read'.
+- ``cgpa_term`` (officer only): the term the CGPA was printed for (``semester_cgpa_term``), '' when none.
 """
 from .vision.schemas import SEMESTER_RIGHT_KINDS, SEMESTER_STATE_OF
-from .vision.semester_read import cgpa_is_read, institution_prints_no_ic, wrong_document
+from .vision.semester_read import (cgpa_from_page_1_of_many, cgpa_is_read, institution_prints_no_ic,
+                                   wrong_document)
 
 #: The stamp the semester reader stores at the top of ``vision_fields`` (``field_extraction._EX_KEPT``).
 STAMP = 'semester_reader_version'
@@ -27,6 +32,7 @@ STAMP = 'semester_reader_version'
 NOT_LEGIBLE = 'not_legible'
 NOT_PRINTED = 'not_printed'
 NOT_ON_PAGE = 'not_on_page'
+CHECK_LATEST = 'check_latest'
 
 
 def is_new_read(vision_fields) -> bool:
@@ -72,10 +78,11 @@ def kind_status(fields: dict) -> str:
     return 'match' if fields.get('semester_doc_kind') in SEMESTER_RIGHT_KINDS else ''
 
 
-def cgpa_status(fields: dict) -> str:
-    """'read' when a CGPA was read; else the reader's 'not_legible' / 'not_printed'; else ''."""
+def cgpa_status(fields: dict, vision_fields=None) -> str:
+    """'check_latest' for a transcript's page-1 CGPA in a file of more pages; 'read' when a CGPA was read;
+    else the reader's 'not_legible' / 'not_printed'; else ''."""
     if cgpa_is_read(fields.get('cgpa')):
-        return 'read'
+        return CHECK_LATEST if cgpa_from_page_1_of_many(vision_fields) else 'read'
     state = reader_state(fields, 'cgpa')
     return state if state in (NOT_LEGIBLE, NOT_PRINTED) else ''
 
@@ -88,8 +95,9 @@ def semester_statuses(vision_fields, fields, check: dict) -> dict:
     fields = fields if isinstance(fields, dict) else {}
     name_status = id_status('name', check['name_status'], check['name'], fields)
     nric_status = id_status('nric', check['nric_status'], check['nric'], fields)
-    institution = fields.get('institution')
+    institution, term = fields.get('institution'), fields.get('semester_cgpa_term')
     return {**check, 'name_status': name_status, 'nric_status': nric_status,
             'institution': institution.strip() if isinstance(institution, str) else '',
             'institution_status': institution_status(fields, name_status, nric_status),
-            'kind_status': kind_status(fields), 'cgpa_status': cgpa_status(fields)}
+            'kind_status': kind_status(fields), 'cgpa_status': cgpa_status(fields, vision_fields),
+            'cgpa_term': term.strip() if isinstance(term, str) and check.get('cgpa') else ''}

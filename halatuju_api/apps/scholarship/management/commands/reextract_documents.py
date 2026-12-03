@@ -29,6 +29,7 @@ import os
 
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.scholarship.family import DECIDED_STATUSES as DECIDED_STATUSES_FINAL
 from apps.scholarship.management.commands.reread_academic_ocr import _acad_decided
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.reextract import add_preflight_argument, reextract_document, reread_preflight
@@ -65,23 +66,43 @@ def parse_ids(raw):
     return list(dict.fromkeys(got))
 
 
+#: Review r4 (Finding 6): a case in one of these statuses is decided even when its decision context is
+#: empty. The final statuses (`family.DECIDED_STATUSES`: recommended, awarded, active, maintenance, closed,
+#: rejected, withdrawn, expired) and, to be careful, 'interviewed' (the reviewer's full verdict is in,
+#: awaiting QC).
+DECIDED_STATUSES = DECIDED_STATUSES_FINAL | {'interviewed'}
+
+
+def _decided_status(status) -> bool:
+    return isinstance(status, str) and status in DECIDED_STATUSES
+
+
+def _decided(doc) -> bool:
+    """A decided case: a recorded decision context (``_acad_decided``) OR a decided status."""
+    return _acad_decided(doc) or _decided_status(getattr(getattr(doc, 'application', None), 'status', None))
+
+
 def _decided_now(doc) -> bool:
-    """Whether the document's case holds a recorded decision context in the database NOW (a case can be
-    decided while a job runs, so the write-time check reads fresh, not the row picked earlier)."""
-    ctx = (ScholarshipApplication.objects.filter(pk=doc.application_id)
-           .values_list('ai_verdict_context', flat=True).first())
-    return isinstance(ctx, dict) and bool(ctx)
+    """Whether the document's case is decided in the database NOW: a recorded decision context or a decided
+    status (a case can be decided while a job runs, so the write-time check reads fresh, not the row picked
+    earlier)."""
+    row = (ScholarshipApplication.objects.filter(pk=doc.application_id)
+           .values_list('ai_verdict_context', 'status').first())
+    if row is None:
+        return False
+    ctx, status = row
+    return (isinstance(ctx, dict) and bool(ctx)) or _decided_status(status)
 
 
 def left_out(doc, include_decided=False) -> str:
     """The reason this row is not read, or '' when it is eligible. Superseded rows are not the current
-    document; in-programme slips are hand-read and locked; decided cases keep their evidence
-    fingerprint (see ``_acad_decided``)."""
+    document; in-programme slips are hand-read and locked; decided cases (``_decided``: a decision
+    context or a decided status) keep their evidence fingerprint (see ``_acad_decided``)."""
     if doc.superseded_at is not None:
         return 'superseded'
     if doc.request_code == IN_PROGRAMME:
         return IN_PROGRAMME
-    if not include_decided and _acad_decided(doc):
+    if not include_decided and _decided(doc):
         return 'decided_record'
     return ''
 
@@ -199,9 +220,10 @@ class Command(BaseCommand):
                                  'pass SEMESTER_PASS_MARKER unless --pass-marker / REEXTRACT_PASS names '
                                  'one. Env door: REEXTRACT_IDS.')
         parser.add_argument('--include-decided', action='store_true',
-                            help='Also re-read documents of applications with a recorded decision context '
-                                 '(default: skipped as decided_record; a new vision_fields key moves their '
-                                 'evidence fingerprint).')
+                            help='Also re-read documents of decided applications: a recorded decision '
+                                 'context, or a decided status (recommended, awarded, active, maintenance, '
+                                 'closed, rejected, withdrawn, expired, interviewed). Default: skipped as '
+                                 'decided_record; a new vision_fields key moves their evidence fingerprint.')
         parser.add_argument('--dry-run', action='store_true',
                             help='Count by state and list what would be read: no read, no AI call, no write.')
         add_preflight_argument(parser)
@@ -306,7 +328,7 @@ class Command(BaseCommand):
             1 for d in ApplicantDocument.objects.filter(doc_type__in=types, superseded_at__isnull=True)
             .exclude(request_code=IN_PROGRAMME).select_related('application')
             if unprocessed(d) and (ids is None or d.pk in ids)
-            and (include_decided or not _acad_decided(d)))
+            and (include_decided or not _decided(d)))
         error_total = sum(
             1 for d in ApplicantDocument.objects.filter(doc_type__in=types).only('vision_fields', 'doc_type')
             if (d.vision_fields or {}).get(marker) == 'error')
