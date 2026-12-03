@@ -199,8 +199,9 @@ export function fieldVerifications(
   //  · Parent name (request #45): the CONTACT name matches the name read off a live parent/guardian
   //    IC. It used to tick whenever ANY parent IC was read — app 171 showed it beside the mother's
   //    name with only the father's IC on file. The name match is the server's (`vision.name_match`,
-  //    served as `guardian_ic_name_match`); the drawer's Name chip must ALSO be green, so a card
-  //    whose genuineness says it is not an IC cannot lend its read name. No match → no tick.
+  //    served as `guardian_ic_name_match`); the old `documentFacts` Name fact must ALSO be verified (readable, not capped by
+  //    a wrong-type card), so a card that is not an IC cannot lend its read name. NOT the drawer's chip:
+  //    since Doc 7 that chip compares the card with the income proof. No match → no tick.
   const matched = new Set(app.guardian_ic_name_match || [])
   if (docs.some((d) => d.doc_type === 'parent_ic' && matched.has(d.id) && factVerifiedOldRule(d, 'name'))) {
     out.parentName = { source: 'parentIc' }

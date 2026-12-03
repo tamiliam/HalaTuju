@@ -1,5 +1,6 @@
 import { fieldVerifications, shownInstitution } from '../fieldVerification'
 import { documentFacts } from '../cockpitDocFacts'
+import { readApi } from '@/test/apiSource'
 
 // Minimal document fixtures — only the fields documentFacts() reads for each type.
 // The profile ticks read the chips the SERVER serves, so each fixture doc carries `chips`, built from its
@@ -408,6 +409,22 @@ describe('fieldVerifications', () => {
     // A green served Name chip alone, with no server match, does not tick it.
     const green = { ...readableParentIc, chips: [{ key: 'name', kind: 'fact', state: 'green' }] }
     expect(fieldVerifications({ documents: [green] } as never).parentName).toBeUndefined()
+  })
+
+  // Non-circular: on every switched-type case of the shared fixture, the SERVED officer chips give the same ticks
+  // as chips built by the old documentFacts rule.
+  it('served fixture chips give the same ticks as the old documentFacts rule', () => {
+    const cases: { name: string; doc: Record<string, unknown>; chips: unknown[] }[] =
+      JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_chip_parity.json')).cases
+    const switched = ['ic', 'school_leaving_cert', 'results_slip', 'higher_results', 'water_bill', 'electricity_bill', 'str']
+    let n = 0
+    for (const c of cases.filter((x) => switched.includes(x.doc.doc_type as string))) {
+      const fromServed = fieldVerifications({ documents: [{ ...c.doc, chips: c.chips }] } as never)
+      const fromFacts = fieldVerifications({ documents: [served(c.doc)] } as never)
+      expect({ case: c.name, ticks: fromServed }).toEqual({ case: c.name, ticks: fromFacts })
+      n++
+    }
+    expect(n).toBeGreaterThanOrEqual(20)
   })
 
   it('ticks str only when approved AND current', () => {
