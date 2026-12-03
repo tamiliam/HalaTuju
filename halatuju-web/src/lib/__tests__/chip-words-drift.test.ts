@@ -14,6 +14,7 @@ import * as path from 'path'
 import { API_ROOT } from '@/test/apiSource'
 import {
   REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
+  IC_REASON_WORDS, PARENT_IC_REASON_WORDS,
 } from '@/lib/reasonWords'
 
 import en from '@/messages/en.json'
@@ -48,21 +49,23 @@ const allKeys = (pick: (f: Catalog['families'][string]) => string[]) =>
 const officerLabelKey = (k: string) => (YEAR_KEYS.includes(k) ? `${F}${k}` : `${F}fact.${k}`)
 
 /** The student action lines the web draws, per document family. Mirrors `checklists.tsx`,
- *  `incomeStudentChips.ts` and `offerStudentChips.ts` (the action-key functions). */
+ *  `incomeStudentChips.ts` and `offerStudentChips.ts` (the action-key functions; the IC's is `icActionKey`). */
 const ACTION_KEYS: Record<string, string[]> = {
   we_check: ['scholarship.docs.utilityCheck.action.weCheck', 'scholarship.docs.incomeProofCheck.action.weCheck',
-    'scholarship.docs.offerCheck.action.weCheck'],
+    'scholarship.docs.offerCheck.action.weCheck', 'scholarship.docs.icCheck.action.weCheck'],
   reupload: ['scholarship.docs.utilityCheck.action.reupload', 'scholarship.docs.incomeProofCheck.action.reupload',
     'scholarship.docs.strCheck.action.reupload', 'scholarship.docs.strCheck.action.uploadStr',
     'scholarship.docs.relCheck.action.reupload', 'scholarship.docs.relCheck.action.reuploadBc',
-    'scholarship.docs.offerCheck.action.reupload'],
+    'scholarship.docs.offerCheck.action.reupload', 'scholarship.docs.icCheck.action.reupload',
+    'scholarship.docs.icCheck.action.reuploadTheirs'],
   add_doc: ['scholarship.docs.utilityCheck.action.addDoc', 'scholarship.docs.incomeProofCheck.action.addDoc',
     'scholarship.docs.strCheck.action.salary', 'scholarship.docs.strCheck.action.thisYear',
     'documentsTab.slip.action.addDoc', 'scholarship.docs.offerCheck.action.addDoc'],
   fix_entry: ['scholarship.docs.utilityCheck.action.fixName', 'scholarship.docs.utilityCheck.action.fixAddress',
     'scholarship.docs.incomeProofCheck.action.fixName', 'scholarship.docs.incomeProofCheck.action.fixIc',
     'scholarship.docs.relCheck.action.fixEntry', 'documentsTab.slip.action.fixEntry',
-    'scholarship.docs.offerCheck.action.fixName', 'scholarship.docs.offerCheck.action.fixIc'],
+    'scholarship.docs.offerCheck.action.fixName', 'scholarship.docs.offerCheck.action.fixIc',
+    'scholarship.docs.icCheck.action.fixName', 'scholarship.docs.icCheck.action.fixIc', 'scholarship.docs.icCheck.action.fixProof'],
   none: [],
 }
 
@@ -83,14 +86,10 @@ const NEVER_SERVED_LABELS = new Set([
   'scholarship.docs.schoolLeavingCheck.kind', 'scholarship.docs.schoolLeavingCheck.cgpa',
 ])
 
-/** Real gaps found when this test was written, owed by Sol (the translation workbench): the server can serve
- *  a supporting document's soft chip with these two verdict labels and no locale has the word (the parity
- *  test `namespaces-i18n` forbids adding the English alone). The test pins this list EXACTLY, so a new gap
- *  fails it and a filled one must be removed from here. */
-const PENDING_TRANSLATION: Record<string, string[]> = {
-  'scholarship.docs.assist.incomplete': ['en', 'ms', 'ta'],
-  'scholarship.docs.assist.read': ['en', 'ms', 'ta'],
-}
+/** Real gaps owed by Sol (the translation workbench), pinned EXACTLY: a new gap fails the test and a filled one
+ *  must be removed from here. The two supporting-document verdict labels (`assist.incomplete`, `assist.read`)
+ *  were the last; chip Doc 7 gave them words in en, ms and ta (ms / ta drafted, for Sol to confirm). */
+const PENDING_TRANSLATION: Record<string, string[]> = {}
 
 /** Reason words that never draw a line: only an amber or red officer chip shows one (in the Checks panel),
  *  so these are the words a green or grey chip (or a pill) carries. */
@@ -103,13 +102,13 @@ const NO_LINE_WORDS = new Set([
  *  catalog lists reasons per family, not per chip key, so this is a baseline, not a claim that each is
  *  wanted. Three groups: the student's supporting-document verdicts (the student sees them as a label, not
  *  an officer reason); the wrong-document words (the wrongType / Type chip names the problem); and a few
- *  family words (no_father, off, wrong_card). A NEW server word fails the test until it is mapped or listed
+ *  family words (no_father, off; chip Doc 7 worded wrong_card, not_readable, not_ic and not_parent_ic, and retired readable). A NEW server word fails the test until it is mapped or listed
  *  here on purpose; a word later mapped must be removed from here. */
 const UNWORDED_BASELINE = new Set([
-  'address_mismatch', 'good', 'incomplete', 'name_mismatch', 'readable', 'not_readable', 'review_manually',
-  'not_bank_statement', 'not_document', 'not_guardianship_letter', 'not_ic', 'not_income_support_doc',
-  'not_other', 'not_parent_ic', 'not_photo', 'not_reference_letter', 'not_spm', 'not_statement_of_intent',
-  'no_father', 'off', 'wrong_card',
+  'address_mismatch', 'good', 'incomplete', 'name_mismatch', 'review_manually',
+  'not_bank_statement', 'not_document', 'not_guardianship_letter', 'not_income_support_doc',
+  'not_other', 'not_photo', 'not_reference_letter', 'not_spm', 'not_statement_of_intent',
+  'no_father', 'off',
 ])
 
 describe('chip words drift (server catalog vs the web words)', () => {
@@ -137,13 +136,15 @@ describe('chip words drift (server catalog vs the web words)', () => {
   })
 
   it('every officer reason word on the web is in en, ms and ta', () => {
-    const maps = [REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS]
+    const maps = [REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
+      IC_REASON_WORDS, PARENT_IC_REASON_WORDS]
     const gaps = maps.flatMap((m) => Object.entries(m)).map(([w, k]) => [w, missing(k)] as const).filter(([, m]) => m.length)
     expect(gaps).toEqual([])
   })
 
   it('every reason word the server can serve is mapped on the web, or is a no-line word', () => {
-    const mapped = new Set([REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS]
+    const mapped = new Set([REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
+      IC_REASON_WORDS, PARENT_IC_REASON_WORDS]
       .flatMap((m) => Object.keys(m).map((k) => k.slice(k.indexOf('.') + 1))))
     const served = allKeys((f) => f.reasons)
     const unmapped = served.filter((w) => !mapped.has(w) && !NO_LINE_WORDS.has(w) && !UNWORDED_BASELINE.has(w))

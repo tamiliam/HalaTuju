@@ -242,7 +242,7 @@ export const REVIEWER_FAQ: QA[] = [
         (amber) means nothing failed but something needs your eye. <strong>Verified</strong> means every check is
         green, and <strong>Unread</strong> means nothing could be checked yet. A chip shows a tick (green),
         an exclamation mark (amber) or a cross (red); a grey chip has no symbol and means not checked yet, or
-        nothing to compare. A plain value is the value shown with no colour. The server decides every chip and the pill. When the server sends no chips, the officer screen shows a grey Unread pill and no chips, and the student screen shows no status. The drawer shows when the document was read (the year only when it is not
+        nothing to compare. A plain value is the value shown with no colour. Document chips and the pill come from the server. The student screen still works out three things itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. When the server sends no chips, the officer screen shows a grey Unread pill and no chips, and the student screen shows no status apart from those three. The drawer shows when the document was read (the year only when it is not
         this year), and the <strong>Checks</strong> panel beside an opened document lists every check with the
         full read and upload times. The reading is a starting point: a person decides.</>,
     },
@@ -342,17 +342,17 @@ export const REVIEWER_FAQ: QA[] = [
         student&rsquo;s name), with the reason under each amber or red chip.</>,
     },
     {
-      q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And when does a parent&rsquo;s IC say <strong>Wrong card</strong>?</>,
+      q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And what does a parent&rsquo;s IC show when it looks like the wrong card?</>,
       a: <><strong>Not read</strong> (grey) means we could not read one side of that check: either this document
         gave us nothing usable for that row, or the parent&rsquo;s IC it is checked against did not &mdash; a blank,
         or a stray mark such as a colon or a form label in place of a name. Nothing was compared, so there is no
         tick, and it never turns another document amber or red. If the family&rsquo;s IC numbers already link the
         documents (the birth certificate, the parent&rsquo;s IC and the income proof), the case is unaffected; read the
         name on the page yourself if you want to be sure. When a parent&rsquo;s IC and an income document really
-        disagree, the red shows on the <strong>income document</strong>, not on the IC. The IC shows
-        <strong> Wrong card</strong> only when its own number is far from the family member&rsquo;s number on the
-        birth certificate, or its own details clearly clash with the birth certificate &mdash; usually another family
-        member&rsquo;s card uploaded in that slot. This changes only what the chips show: the case&rsquo;s checks and
+        disagree, the red shows on the <strong>income document</strong>, not on the IC: the IC&rsquo;s Name and IC No stay
+        grey (see the income document). When the card looks like another family member&rsquo;s (or a number was misread),
+        Name and IC No are both amber with a reason line, and the student
+        sees &ldquo;We will check this for you&rdquo;. This changes only what the chips show: the case&rsquo;s checks and
         verdict are worked out exactly as before.</>,
     },
     {

@@ -63,7 +63,7 @@ class StudentParityFixtureTests(SimpleTestCase):
                     if case['doc'].get('doc_type') in ('water_bill', 'electricity_bill', 'salary_slip', 'epf', 'str',
                                                        'results_slip', 'higher_results', 'semester_result',
                                                        'school_leaving_cert', 'birth_certificate', 'guardianship_letter',
-                                                       'offer_letter'):
+                                                       'offer_letter', 'ic', 'parent_ic'):
                         self.assertIn(chip['student_action'], doc_chips.STUDENT_ACTIONS)
                     else:
                         self.assertEqual(chip['student_action'], 'none')

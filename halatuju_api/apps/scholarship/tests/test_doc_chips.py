@@ -26,7 +26,8 @@ FIXTURE = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'doc_chip_parit
 CHIP_KEYS = {'key', 'status', 'state', 'student_action', 'reason', 'kind'}
 _ACADEMIC = ('results_slip', 'higher_results', 'semester_result', 'school_leaving_cert')
 _PINNED_REASON = _ACADEMIC + ('birth_certificate', 'guardianship_letter',   # S6: the relationship reasons too
-                                'offer_letter')                               # S7: the offer reasons too
+                                'offer_letter',                               # S7: the offer reasons too
+                                'ic', 'parent_ic')                            # Doc 7: the identity reasons too
 
 
 def _cases():
@@ -177,7 +178,7 @@ class WhereTheWebThrowsTests(SimpleTestCase):
     def test_a_genuineness_word_that_is_not_a_string_is_amber(self):   # the web: [].startsWith throws
         doc = {'doc_type': 'ic', 'vision_name_verdict': 'match', 'vision_nric_verdict': 'match',
                'authenticity': {'status': ['not_ic']}}
-        self.assertEqual(self.keys(doc), [('name', 'green'), ('ic_no', 'green'), ('genuine', 'amber')])
+        self.assertEqual(self.keys(doc), [('type', 'amber'), ('name', 'green'), ('ic_no', 'green')])   # Doc 7: Type first
 
 
 class ServedPayloadTests(TestCase):

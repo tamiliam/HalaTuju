@@ -50,7 +50,7 @@ const names = (g: Set<string>) => [...g].map((f) => path.relative(SRC, f).replac
 test('the case page drawer never imports the offer Checks code or the reason words statically', () => {
   const g = names(staticGraph(path.join(__dirname, 'DocumentsDrawer.tsx')))
   expect(g).toContain('app/admin/scholarship/[id]/view/docChipRow.tsx')   // the walker does see the drawer's real imports
-  for (const lazy of ['lib/offerChecks.ts', 'lib/reasonWords.ts', 'components/DocChecksPanel.tsx', 'components/DocViewer.tsx']) {
+  for (const lazy of ['lib/offerChecks.ts', 'lib/identityChecks.ts', 'lib/reasonWords.ts', 'components/DocChecksPanel.tsx', 'components/DocViewer.tsx']) {
     expect(g).not.toContain(lazy)
   }
 })
@@ -113,4 +113,31 @@ test('the panel picks the same words the drawer used to hand it, for any type', 
   }
   expect(reasonWordsFor('offer_letter')['name.mismatch']).toBe('admin.scholarship.docsDrawer.reason.offerNameMismatch')
   expect(reasonWordsFor('water_bill')['name.mismatch']).toBeUndefined()
+})
+
+test('an opened IC (chip Doc 7) draws the Name and IC No read beside the application in the panel only', () => {
+  const ic = { ...base, id: 10, doc_type: 'ic', chip_pill: 'problem', authenticity: null, vision_run_at: '2026-12-01T00:00:00Z',
+    vision_name: 'TEST STUDENT ONF', vision_nric: '030303140009',
+    chips: [
+      { key: 'name', status: 'partial', state: 'amber', student_action: 'we_check', reason: 'check_near', kind: 'fact' },
+      { key: 'ic_no', status: 'not', state: 'red', student_action: 'fix_entry', reason: 'mismatch', kind: 'fact' },
+    ] }
+  const app = { name: 'TEST STUDENT ONE', nric: '030303-14-0001', father_name: '', mother_name: '', other_family_members: [],
+    income_route: 'salary', documents: [ic], verdict: [] } as unknown as AdminScholarshipDetail
+  let viewer: ViewerDoc | null = null
+  const r = render(<DocumentsDrawer app={app} t={t as never} busy="" canWrite={false}
+    setViewerDoc={(v) => { viewer = v }} doReRunVision={() => {}} />)
+  // The drawer row: chips only, no name, no IC number.
+  expect(r.container.textContent).not.toMatch(/TEST STUDENT|030303/)
+  ;(r.container.querySelector('button[title]') as HTMLButtonElement).click()
+  r.unmount()
+  const checks = (viewer as unknown as ViewerDoc).checks!
+  expect(checks.identity?.doc.doc_type).toBe('ic')
+  const { container } = render(<DocChecksPanel checks={checks} />)
+  expect(container.textContent).toContain('TEST STUDENT ONF')
+  expect(container.textContent).toContain('TEST STUDENT ONE')
+  expect(container.textContent).toContain('030303-14-0009')
+  const words = [...container.querySelectorAll('[data-check-reason]')].map((el) => el.textContent)
+  expect(words).toEqual([t('admin.scholarship.docsDrawer.reason.acadPartial'), t('admin.scholarship.docsDrawer.reason.acadMismatch')])
+  for (const w of words) expect(w).not.toMatch(/TEST|\d{6}/)
 })

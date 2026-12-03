@@ -38,6 +38,8 @@ the school-leaving certificate (Phase B), to ``doc_chips_academic`` (one rule fo
 year chip stays here.
 
 Chip S7 moved the offer letter to ``doc_chips_offer`` (one rule for both audiences); ``intakeYear`` stays here.
+
+Chip Doc 7 moved the own IC and the earner's IC to ``doc_chips_identity`` (one rule for both audiences).
 """
 import datetime
 import re
@@ -52,7 +54,6 @@ _VERIFIED = frozenset({'match', 'found', 'ok', 'current'})
 _PARTIAL = frozenset({'partial', 'uncertain', 'pending', 'stale', 'unconfirmed', 'check',
                       'check_near', 'check_name', 'check_one', 'check_both', 'close'})
 _NOT = frozenset({'mismatch', 'unreadable', 'not_found', 'rejected'})
-_PATRONYMIC_MEMBER = frozenset({'father', 'brother', 'sister'})
 
 
 # ── small helpers (JS semantics: `!c`, `a ?? b`, `(s || '').trim()`) ────────────────────────
@@ -183,28 +184,16 @@ def _fc(key, cap, gf, status, reason):
 
 # ── per document type (documentFacts) ───────────────────────────────────────────────────────
 
-def _ic_chips(doc, gf, cap):
-    nm, icn = _get(doc, 'vision_name_verdict'), _get(doc, 'vision_nric_verdict')
-    chips = [_fc('name', cap, gf, fact_status(nm), nm), _fc('ic_no', cap, gf, fact_status(icn), icn)]
-    return chips + ([gf] if gf else [])
-
-
-def _parent_ic(doc, gf, cap):
-    c = _check_obj(doc, 'income_ic_check')
-    if c is None:
-        return []
-    readable = _truthy(_get(c, 'readable'))
-    read = 'verified' if readable else 'not'
-    why = 'readable' if readable else 'not_readable'
-    chips = [_fc('name', cap, gf, read, why), _fc('ic_no', cap, gf, read, why)]
-    if gf:
-        chips.append(gf)
-    elif _truthy(_coalesce(_get(c, 'display_wrong_card'), _get(c, 'wrong_card'))):
-        chips.append(_chip('wrong_card', 'partial', 'wrong_card'))
-    elif _word(_get(c, 'member')) in _PATRONYMIC_MEMBER:
-        ns = _get(c, 'name_status')
-        chips.append(_chip('relationship', fact_status(ns), ns))
-    return chips
+def _ic_chips(doc):
+    """Chip Doc 7: the own IC (Type, Name, IC No) and an earner's IC (Type, Name, IC No, Relationship); the
+    rule lives in ``doc_chips_identity`` (one rule for both audiences). An earner's IC with no check: []."""
+    from . import doc_chips_identity as I
+    if _get(doc, 'doc_type') == 'ic':
+        rows = I.ic_rows(doc)
+    else:
+        c = _check_obj(doc, 'income_ic_check')
+        rows = [] if c is None else I.parent_ic_rows(doc, c, officer=True)
+    return [_chip(k, st, why) for k, st, why, _ in rows]
 
 
 def _offer_letter(doc):
@@ -406,10 +395,8 @@ def fact_chips(doc):
     dt = _get(doc, 'doc_type')
     gf = _genuineness_chip(doc)
     cap = gf is not None and gf['status'] == 'not'
-    if dt == 'ic':
-        return _ic_chips(doc, gf, cap)
-    if dt == 'parent_ic':
-        return _parent_ic(doc, gf, cap)
+    if dt in ('ic', 'parent_ic'):                    # chip Doc 7: the identity rules
+        return _ic_chips(doc)
     if dt in _ACADEMIC_TYPES:                        # Sprint 5: the academic rules live in their own module
         from . import doc_chips_academic
         return doc_chips_academic.officer_chips(doc)

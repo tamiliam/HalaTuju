@@ -120,10 +120,43 @@ export const OFFER_REASON_WORDS: Record<string, string> = {
   'reportingDate.not_shown': `${R}offerDateNotShown`,
 }
 
+/** Officer reason words for the identity cards (chip Doc 7), keyed `<chip key>.<served reason>`. Your own IC's
+ *  Name and IC No are compared with the application; the earner's IC (parent_ic) with their income document, so
+ *  a clash says so. A chip capped by a red Type (not an IC) carries the cap word. No name or number is ever in a
+ *  word: those are in the Checks panel's identity rows only. */
+const ID_NEAR = ['partial', 'close', 'uncertain', 'check', 'check_near', 'check_name', 'check_one', 'check_both']
+const ID_COMMON: Record<string, string> = {
+  'type.not_ic': `${R}icNotIc`,
+  'type.not_parent_ic': `${R}icNotIc`,
+  'type.suspect': `${R}typeSuspect`,
+  ...Object.fromEntries(['name', 'ic_no'].flatMap((k) => [
+    ...ID_NEAR.map((w) => [`${k}.${w}`, `${R}acadPartial`]),
+    [`${k}.unreadable`, `${R}acadUnreadable`], [`${k}.not_readable`, `${R}acadUnreadable`],
+    [`${k}.pending`, `${R}acadPending`], [`${k}.not_ic`, `${R}acadCapped`], [`${k}.not_parent_ic`, `${R}acadCapped`]])),
+}
+export const IC_REASON_WORDS: Record<string, string> = {
+  ...ID_COMMON,
+  'name.mismatch': `${R}acadMismatch`,
+  'ic_no.mismatch': `${R}acadMismatch`,
+}
+export const PARENT_IC_REASON_WORDS: Record<string, string> = {
+  ...ID_COMMON,
+  'name.mismatch': `${R}icProofMismatch`,
+  'ic_no.mismatch': `${R}icProofMismatch`,
+  'name.wrong_card': `${R}icWrongCard`,
+  'ic_no.wrong_card': `${R}icWrongCard`,
+  // the Relationship chip (unchanged by Doc 7) reads the family name against the student's
+  'relationship.mismatch': `${R}relMismatch`,
+  ...Object.fromEntries(ID_NEAR.map((w) => [`relationship.${w}`, `${R}acadPartial`])),
+  'relationship.pending': `${R}acadPending`,   // review r1: an amber Relationship chip always has a reason line
+}
+
 /** The reason words for one document: an income document's (or the STR's) words win over the shared
  *  ones (its Name, IC No and Date say something different from a bill's). Chip Sprints 3 and 4. */
 export function reasonWordsFor(docType: string | undefined): Record<string, string> {
   if (docType === 'offer_letter') return { ...REASON_WORDS, ...OFFER_REASON_WORDS }
+  if (docType === 'ic') return { ...REASON_WORDS, ...IC_REASON_WORDS }
+  if (docType === 'parent_ic') return { ...REASON_WORDS, ...PARENT_IC_REASON_WORDS }
   if (docType === 'str') return { ...REASON_WORDS, ...STR_REASON_WORDS }
   if (docType === 'birth_certificate' || docType === 'guardianship_letter') return { ...REASON_WORDS, ...REL_REASON_WORDS }
   if (docType && ACADEMIC_DOC_TYPES.includes(docType)) return { ...REASON_WORDS, ...ACADEMIC_REASON_WORDS }

@@ -133,13 +133,12 @@ class ParityChipsAreInTheCatalogTests(SimpleTestCase):
 # serves (``authenticity.status``, the check words). Those are covered by the generator reading the
 # real tables and by the parity-membership test, not by this one.
 CHIP_MODULES = ('doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
-                'doc_chips_offer')
+                'doc_chips_offer', 'doc_chips_identity')
 TONES = ('verified', 'partial', 'not', 'unknown')
 # helper name -> argument roles, per module (the officer and student helpers have different signatures)
 HELPERS = {
     'doc_chips': {'_chip': ('key', 'status', 'reason', 'kind')},
     'doc_chips_student': {'_chip': ('key', 'status', 'reason', 'label', 'kind'),
-                          '_badge': ('key', 'status', 'reason', 'label'),
                           '_plain': ('key', 'label', 'reason'), '_note': ('label', 'reason'),
                           '_income_chip': ('key', 'status', 'reason'), '_bill_chip': ('key', 'status', 'reason'),
                           '_str_chip': ('key', 'status', 'reason')},
