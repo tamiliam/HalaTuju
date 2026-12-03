@@ -117,6 +117,37 @@ OCR-18 and OCR-19 were added on 23 Nov, and OCR-20 on 24 Nov, so their numbers d
 
 A lane is still switched off again if reviewers overturn more than 2% of its facts in a month (section 2).
 
+### Close-out (OCR lane, 3 Dec 2026)
+
+The table above keeps its 23 Nov states. This section is the final state. "On main" means the commit is on the live head c8b16e764 (live 3 Dec 20:58). A lane that is OFF reads nothing until the lead sets `OCR_FIRST_LANES` with the owner's yes. This note does not record live env values; the lead owns them.
+
+**Done and on main**
+- OCR-1 to OCR-11: live (see the table).
+- OCR-12 (one object per number in the PDF gate), OCR-20 (annotations), TD-702, TD-710, TD-740: on main.
+- OCR-13: the UiTM, UUM, UM and UPSI readers, lanes OFF. None reaches Gate 1.
+- OCR-14 and OCR-14b: the readers for the remaining public universities (with UMPSA and UniMAP), lanes OFF.
+- OCR-15: phase 1 (the parent IC text is kept; `capture_parent_ic_text` is on main and NOT run) and phase 2 parts A and B.
+- OCR-16: on main. Owner decision: DORMANT. No more work in this roadmap.
+- OCR-17: the 2.5 fallback tails retired.
+- OCR-19: the PISMP reader, lane OFF.
+- The rebuild-hidden fix (TD-REBUILD-HIDDEN, offer_parse 2.10.1) and the EPF text capture (TD-886 discloses H1): in the 16:00 head c8b16e764.
+
+**Built, waiting for the train (branch `ocr-join-1600`, head 169edf7eb, not pushed)**
+- The OCR-19 campus list (offer_parse 2.10.2), TD-827 BOM (2.10.3) and OCR-18 step 2 S6, the TNB fixes (electricity_parse 1.2.0, items 1 to 5). The stack fix b97abbe98 is on top (TD-841).
+- The income-train work (income Sprint 1 and 1b, the SPM slip guard 2), merged as d0abe6b5b.
+- Plan: the 16:00 train on 4 Dec, after the 11:00 train. Before that: one rebase on the live head, then one full API run and one web gate run. Both trains need the owner's yes.
+
+**Waits for the owner or the lead**
+- Owner phone checks after it is live: S6 item 3 (Tarikh Bil), S6 item 5 (Express Payment is not a bill), TD-827 BOM, and the income items (payslip decline note, Important/Useful order, Check 1 re-ask in English, SPM slip guard).
+- The EPF paid capture run: only after it is live AND the owner says yes at run time. A dry run first, then `--run --limit 160 --max-cost-usd 0.24`.
+- OCR-18 lane switches (UMS first, then TNB and EPF, then any OCR-13, OCR-14 or OCR-19 lane that passes Gate 1): the lead sets them, with the owner's yes and a phone check. The TNB 20-document gate passed on 3 Dec (owner chose A for the truth keys).
+- OCR-15: the `capture_parent_ic_text` run and the live census of rules 1.2.0 (gate: 0 wrong among accepted). Both need the owner's yes; the census is a lead live read.
+- Income Sprint 2 and Sprint 3 are PARKED. They belong to the Income roadmap, which starts after this roadmap closes.
+
+**Debt handed to the lead (TD rows)**
+- On this branch: TD-841 (OCR-19 open items), TD-857, TD-886 (EPF capture H1), TD-897 to TD-900 (S6).
+- Numbered by the lead, rows not on this branch: TD-896 (a test flake), TD-904 (the mobile-check sandbox-index cross-check race; not fixed here).
+
 **OCR-11 and OCR-12 build now, alongside OCR-8 to OCR-10 going live** (owner, 21 Nov; at most 2 builders). OCR-11 changes the verdict, so it needs an adversarial review and the owner's phone check. OCR-12 starts from the round-5 reviewer's design: refuse a file where a number used in the gate walk has more than one distinct object (one set per number, stop at 17). It gets a fresh limit of 3 review rounds. TD-689 is debt, not an OCR sprint; it keeps its TD number.
 
 **Dependency (from the coordinator, 18 Nov):** the offer-letter sprints (S1 to S3) build on the branch **`offer-course-proof`** (7fee23c0e). That branch already contains reader 2.6.0 (`reader-260`) and the new bracket-menu rule in `offer_course_match.py`: a letter that names only the course can match a catalogue "[a / b / c]" menu course, either on the base name alone or on the base name plus exactly one listed option, and a printed UPU code is extra evidence. **S1 starts only after that branch is merged to main.** If it is still on a branch when S1 begins, S1 is cut from it and rebased later.

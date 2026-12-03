@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: OCR roadmap close-out notes (2026-12-03)
+
+`docs/plans/ocr-first-roadmap.md` gets a "Close-out (OCR lane, 3 Dec 2026)" section: what is on main, what waits for the 16:00 train on 4 Dec, what waits for the owner or the lead (phone checks, the EPF paid run, lane switches, the OCR-15 capture and census), and the debt handed to the lead. Docs only. No code, no migration.
+
 ### fix: TD-841 campus list - the full API suite on the stack head found 4 old tests the campus work broke (2026-12-03)
 
 - **Import door:** `offer_exact.ipg_campus_names` read `Institution` straight from `apps.courses.models`. It now reads it through `apps.courses.public` (a re-export of the same model). Same query, same rows, same answers. The model register records the new digest under 2.10.3 `also_ok`, and the TD-841 known-gap entry now names the new import line.
