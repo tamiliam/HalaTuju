@@ -96,7 +96,7 @@ describe('sign-out also wipes this tab', () => {
   function seedTab() {
     sessionStorage.clear()
     sessionStorage.setItem(APPLY_STASH_KEY, '{"v":1,"uid":"u1","form":{"householdIncome":"2400"}}')
-    sessionStorage.setItem('halatuju_apply_stash', '{"nric":"010101-14-1234"}')   // a pre-M4 tab's whole-form stash
+    sessionStorage.setItem('halatuju_apply_stash', '{"nric":"030303-14-1234"}')   // a pre-M4 tab's whole-form stash
     sessionStorage.setItem(APPLY_RETURN_KEY, '1')
     sessionStorage.setItem(APPLY_PROGRAMME_KEY, 'BP2026')
     sessionStorage.setItem(ONBOARDING_RETURN_KEY, '/scholarship/apply')

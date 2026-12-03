@@ -12,7 +12,7 @@ class TestEmailVerificationModel(TestCase):
 
     def test_create_verification(self):
         profile = StudentProfile.objects.create(
-            supabase_user_id='verify-1', nric='040815-01-2022'
+            supabase_user_id='verify-1', nric='030303-01-2022'
         )
         v = EmailVerification.objects.create(
             profile=profile,
@@ -25,7 +25,7 @@ class TestEmailVerificationModel(TestCase):
 
     def test_expired_token(self):
         profile = StudentProfile.objects.create(
-            supabase_user_id='verify-2', nric='040815-02-2022'
+            supabase_user_id='verify-2', nric='030303-02-2022'
         )
         v = EmailVerification.objects.create(
             profile=profile,
@@ -37,7 +37,7 @@ class TestEmailVerificationModel(TestCase):
 
     def test_not_expired_token(self):
         profile = StudentProfile.objects.create(
-            supabase_user_id='verify-2b', nric='040815-02-2023'
+            supabase_user_id='verify-2b', nric='030303-02-2023'
         )
         v = EmailVerification.objects.create(
             profile=profile,
@@ -53,7 +53,7 @@ class TestSendVerification(TestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='send-v-1', nric='040815-03-2022'
+            supabase_user_id='send-v-1', nric='030303-03-2022'
         )
 
     def _post(self, data):
@@ -170,7 +170,7 @@ class TestVerifyEmail(TestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='verify-e-1', nric='040815-04-2022'
+            supabase_user_id='verify-e-1', nric='030303-04-2022'
         )
         self.token = uuid.uuid4()
         self.verification = EmailVerification.objects.create(

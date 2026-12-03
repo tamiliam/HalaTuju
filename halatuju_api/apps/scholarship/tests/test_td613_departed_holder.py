@@ -35,7 +35,7 @@ BASE = '/api/v1/admin/scholarship/applications'
 ONLY_BIRTH = dict(min_spm_a_count=None, min_spm_bplus_count=None, min_spm_credit_count=None,
                   min_stpm_pngk=None, min_merit_score=None, income_ceiling=None,
                   per_capita_ceiling=None)
-SABAH_IC, SELANGOR_IC = '080505-12-1234', '080505-10-1234'
+SABAH_IC, SELANGOR_IC = '030303-12-1234', '030303-10-1234'
 DECLINE = {'identity': 'pass', 'academic': 'pass', 'income': 'pass', 'pathway': 'pass',
            'overall': 'decline'}
 

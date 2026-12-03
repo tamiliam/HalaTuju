@@ -104,7 +104,7 @@ class TestPreview(SplitCase):
         doc = self._combined(app)
         out = self._run([{'app': app.id, 'doc': doc.id, 'to': 'higher_results', 'kind': 'stpm'}])
         self.assertNotIn('Priya', out)
-        self.assertNotIn('030101', out)
+        self.assertNotIn('030303', out)
 
 
 class TestApplySplit(SplitCase):

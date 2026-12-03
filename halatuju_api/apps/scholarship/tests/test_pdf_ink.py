@@ -131,13 +131,13 @@ class FindingTheWords(SimpleTestCase):
         self.assertEqual(ink_missing(_answer(_line('TAWARANKEMASUKAN')), PHRASE, []), [])
 
     def test_an_ic_printed_with_hyphens_or_split(self):
-        nric = [('v:nric', '900101145678')]
-        self.assertEqual(ink_missing(_answer(_line('NO. K/P: 900101-14-5678')), [], nric), [])
-        self.assertEqual(ink_missing(_answer(_line('900101 14 5678')), [], nric), [])
+        nric = [('v:nric', '030303145678')]
+        self.assertEqual(ink_missing(_answer(_line('NO. K/P: 030303-14-5678')), [], nric), [])
+        self.assertEqual(ink_missing(_answer(_line('030303 14 5678')), [], nric), [])
 
     def test_word_edges_stay_strict(self):
-        nric = [('v:nric', '900101145678')]
-        self.assertEqual(ink_missing(_answer(_line('19001011456789')), [], nric), ['v:nric'])
+        nric = [('v:nric', '030303145678')]
+        self.assertEqual(ink_missing(_answer(_line('10303031456789')), [], nric), ['v:nric'])
         self.assertEqual(ink_missing(_answer(_line('TAWARAN KEMASUKANNYA')), PHRASE, []), ['p1'])
 
     def test_case_accents_and_punctuation_are_normalised(self):

@@ -192,7 +192,7 @@ class TestOfferVerdictRouting(TestCase):
     """verdict_for_document on an offer letter: a wrong name OR IC → wrong-file coach."""
 
     @staticmethod
-    def _offer_doc(student_verdict, fields, pname='Elan', pnric='710829-02-5709',
+    def _offer_doc(student_verdict, fields, pname='Elan', pnric='030303-02-5709',
                    declared=None):
         declared = declared or {}
         return SimpleNamespace(
@@ -212,11 +212,11 @@ class TestOfferVerdictRouting(TestCase):
 
     def test_name_mismatch_flags_wrong_file(self):
         doc = self._offer_doc('name_mismatch',
-                              {'candidate_name': 'Someone Else', 'candidate_nric': '710829-02-5709'})
+                              {'candidate_name': 'Someone Else', 'candidate_nric': '030303-02-5709'})
         self.assertEqual(help_engine.verdict_for_document(doc), 'offer_name_mismatch')
 
     def test_own_letter_no_coach(self):
-        doc = self._offer_doc('ok', {'candidate_name': 'Elan', 'candidate_nric': '710829-02-5709'})
+        doc = self._offer_doc('ok', {'candidate_name': 'Elan', 'candidate_nric': '030303-02-5709'})
         self.assertEqual(help_engine.verdict_for_document(doc), '')
 
     def test_own_letter_clashing_pathway_soft_nudge(self):
@@ -224,7 +224,7 @@ class TestOfferVerdictRouting(TestCase):
         # the soft pathway-mismatch nudge (never the wrong-file one).
         doc = self._offer_doc(
             'ok',
-            {'candidate_name': 'Elan', 'candidate_nric': '710829-02-5709',
+            {'candidate_name': 'Elan', 'candidate_nric': '030303-02-5709',
              'programme': 'Diploma Kejuruteraan Elektrik', 'institution': 'UTeM'},
             declared={'course_name': 'Diploma Senibina', 'institution': 'UTeM'})
         self.assertEqual(help_engine.verdict_for_document(doc), 'offer_pathway_mismatch')
@@ -238,7 +238,7 @@ class TestIcVerdictRouting(TestCase):
     """verdict_for_document on the student's OWN IC — name + IC-number checks vs the profile."""
 
     @staticmethod
-    def _ic_doc(vision_name, vision_nric, pname='Elan A/L Venugopal', pnric='710829-02-5709'):
+    def _ic_doc(vision_name, vision_nric, pname='Elan A/L Venugopal', pnric='030303-02-5709'):
         return SimpleNamespace(
             doc_type='ic', vision_run_at='2026-06-05', vision_error='',
             vision_name=vision_name, vision_nric=vision_nric,
@@ -259,11 +259,11 @@ class TestIcVerdictRouting(TestCase):
         self.assertEqual(help_engine.verdict_for_document(doc), 'nric_mismatch')
 
     def test_nric_ok_name_mismatch_is_name_mismatch(self):
-        doc = self._ic_doc('Someone Else', '710829-02-5709')
+        doc = self._ic_doc('Someone Else', '030303-02-5709')
         self.assertEqual(help_engine.verdict_for_document(doc), 'name_mismatch')
 
     def test_all_match_no_coach(self):
-        doc = self._ic_doc('Elan A/L Venugopal', '710829-02-5709')
+        doc = self._ic_doc('Elan A/L Venugopal', '030303-02-5709')
         self.assertEqual(help_engine.verdict_for_document(doc), '')
 
     def test_unreadable_when_no_nric(self):

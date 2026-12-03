@@ -21,7 +21,7 @@ GENUINE_SLIP = """KEMENTERIAN PENDIDIKAN
 LEMBAGA PEPERIKSAAN
 SIJIL PELAJARAN MALAYSIA TAHUN 2025
 NAMA : SHANTHINI A/P RAJU
-NO. PENGENALAN DIRI : 080101-10-1234
+NO. PENGENALAN DIRI : 030303-10-1234
 ANGKA GILIRAN : BA013A001
 SEKOLAH : SMK CONVENT
 JUMLAH MATA PELAJARAN : SEPULUH
@@ -53,7 +53,7 @@ Director of Examinations
 CROPPED_SLIP = """KEMENTERIAN PENDIDIKAN
 LEMBAGA PEPERIKSAAN
 SIJIL PELAJARAN MALAYSIA TAHUN 2025
-NO. PENGENALAN DIRI : 080202-10-5678
+NO. PENGENALAN DIRI : 030303-10-5678
 ANGKA GILIRAN : BA013A002
 SEKOLAH : SMK TAMAN
 JUMLAH MATA PELAJARAN : SEMBILAN
@@ -64,7 +64,7 @@ KOD NAMA MATA PELAJARAN GRED
 # A typed/fabricated "slip" — plain text, none of the official furniture.
 TYPED_FAKE = """Sijil Pelajaran Malaysia Tahun 2025
 Elanjelian A/L Venugopal
-710829-02-5709
+030303-02-5709
 Bahasa Melayu A
 Biologi B
 """
@@ -128,18 +128,18 @@ Tempat Kelahiran : HOSPITAL BERSALIN KUALA LUMPUR
 Taraf Kewarganegaraan : WARGANEGARA
 BAPA
 Nama : MUGINDRAN A/L ATHIAH
-No. Kad Pengenalan : 800419-14-5221
+No. Kad Pengenalan : 030303-14-5221
 IBU
 Nama : THAVAMALAR A/P VIJAYAN
-No. Kad Pengenalan : 821001-14-6094
+No. Kad Pengenalan : 030303-14-6094
 No. Daftar : BZ 46718
 Disahkan bahawa maklumat di atas adalah seperti yang dicatat dalam Daftar Kelahiran
 PENDAFTAR BESAR KELAHIRAN DAN KEMATIAN MALAYSIA
 """
 # A typed fake BC — names + NRICs + Ibu/Bapa labels only, no official furniture (the a16 pattern).
-TYPED_FAKE_BC = "Elanjelian A/L Venugopal\nGUNAMANI A/P P. Ganeson\n480805-02-0505\nIbu\nVenugopal A/L Sankaranaidu\n440216-02-0909\nBapa\n"
+TYPED_FAKE_BC = "Elanjelian A/L Venugopal\nGUNAMANI A/P P. Ganeson\n030303-02-0505\nIbu\nVenugopal A/L Sankaranaidu\n000101-02-0909\nBapa\n"
 # Only the lower third in frame (cropped/zoomed — the a27 pattern): IBU section + certification.
-CROPPED_BC = "IBU\nNama : THAMARAI A/P VEERASINGAM\nNo. Kad Pengenalan : 860419-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
+CROPPED_BC = "IBU\nNama : THAMARAI A/P VEERASINGAM\nNo. Kad Pengenalan : 030303-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
 
 
 def test_genuine_bc_scores_genuine_and_types_as_bc():
@@ -169,7 +169,7 @@ NADARAJ A/L MUTHU
 NO 3 SOLOK 11, 42000 PELABUHAN KLANG, Selangor
 PENYATA AHLI TAHUN 2026
 No. Ahli KWSP : 5174701   Tarikh Penyata : 13/06/2026
-No. Kad Pengenalan : 620601105949
+No. Kad Pengenalan : 030303105949
 No. Majikan : 000000000
 JUMLAH SIMPANAN: RM47,522.80
 RINGKASAN AKAUN
@@ -349,7 +349,7 @@ def test_poly_text_alone_is_genuine_and_visuals_are_bonus():
 GENUINE_PISMP_OFFER = """INSTITUT PENDIDIKAN GURU MALAYSIA
 KEMENTERIAN PENDIDIKAN MALAYSIA
 NAMA: TAVANISAH A/P CONTOH
-NO. KAD PENGENALAN: 060328100916
+NO. KAD PENGENALAN: 030303100916
 Tarikh : 13 Ogos 2024
 TAWARAN MENGIKUTI PROGRAM IJAZAH SARJANA MUDA PERGURUAN (PISMP) KEMENTERIAN PENDIDIKAN MALAYSIA
 BIDANG PENGKHUSUSAN : BAHASA TAMIL PENDIDIKAN RENDAH
@@ -467,7 +467,7 @@ KERAJAAN MALAYSIA
 SUMBANGAN TUNAI RAHMAH (STR)
 MAKLUMAT PEMOHON
 Nama : MURALY A/L JAYARAMAN
-No. MyKad : 781026025199
+No. MyKad : 000101025199
 SALINAN
 """
 

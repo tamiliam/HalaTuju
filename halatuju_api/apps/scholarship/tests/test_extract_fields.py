@@ -79,7 +79,7 @@ class TestExtractDocumentFields(TestCase):
     @patch('apps.scholarship.vision._call_gemini_json')
     def test_extract_str_classifies_source_type(self, mock_call):
         # #5: the STR extractor returns source_type (closed set) alongside the currency facts.
-        mock_call.return_value = {'recipient_name': 'Susila A/P Kanniah', 'recipient_nric': '601006055058',
+        mock_call.return_value = {'recipient_name': 'Susila A/P Kanniah', 'recipient_nric': '030303055058',
                                   'status': 'Lulus', 'year': '', 'amount': 'RM 1,200',
                                   'source_type': 'semakan_status', 'warnings': []}
         r = vision.extract_document_fields('Semakan Status ... Status Permohonan Semasa Lulus', 'str')
@@ -123,7 +123,7 @@ class TestRunFieldExtraction(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='fe', nric='030101-14-1234', name='Muthu Raman',
+            supabase_user_id='fe', nric='030303-14-1234', name='Muthu Raman',
             postal_code='62100', city='Putrajaya')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted')
@@ -242,7 +242,7 @@ class TestUploadGuardrails(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        cls.profile = StudentProfile.objects.create(supabase_user_id=USER, nric='030101-14-1234', name='Muthu')
+        cls.profile = StudentProfile.objects.create(supabase_user_id=USER, nric='030303-14-1234', name='Muthu')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted')
 
@@ -342,23 +342,23 @@ class TestChildNricAgainstDateOfBirth(TestCase):
     wrong-person mismatch and would BLOCK a student; a blank never did."""
 
     def test_agrees(self):
-        self.assertTrue(vision.nric_dob_agrees('080117-10-2004', '17 JANUARI 2008'))
-        self.assertTrue(vision.nric_dob_agrees('080602-14-1410', '02 JUN 2008'))
-        self.assertTrue(vision.nric_dob_agrees('08011710 2004', '17/01/2008'))     # spaced + numeric
-        self.assertTrue(vision.nric_dob_agrees('080117-10-2004', '2008-01-17'))    # ISO order
+        self.assertTrue(vision.nric_dob_agrees('030303-10-2004', '03 MAC 2003'))
+        self.assertTrue(vision.nric_dob_agrees('030303-14-1410', '03 MAC 2003'))
+        self.assertTrue(vision.nric_dob_agrees('03030310 2004', '03/03/2003'))     # spaced + numeric
+        self.assertTrue(vision.nric_dob_agrees('030303-10-2004', '2003-03-03'))    # ISO order
 
     def test_refuses(self):
-        self.assertFalse(vision.nric_dob_agrees('080117-10-2004', '18 JANUARI 2008'))  # day off
-        self.assertFalse(vision.nric_dob_agrees('080117-10-2004', '17 FEBRUARI 2008'))  # month off
-        self.assertFalse(vision.nric_dob_agrees('080117-10-2004', ''))              # no date to check
-        self.assertFalse(vision.nric_dob_agrees('BZ21723', '17 JANUARI 2008'))      # register number
-        self.assertFalse(vision.nric_dob_agrees('', '17 JANUARI 2008'))
-        self.assertFalse(vision.nric_dob_agrees('0801-17', '17 JANUARI 2008'))      # not 12 digits
+        self.assertFalse(vision.nric_dob_agrees('030303-10-2004', '04 MAC 2003'))  # day off
+        self.assertFalse(vision.nric_dob_agrees('030303-10-2004', '03 APRIL 2003'))  # month off
+        self.assertFalse(vision.nric_dob_agrees('030303-10-2004', ''))              # no date to check
+        self.assertFalse(vision.nric_dob_agrees('BZ21723', '03 MAC 2003'))      # register number
+        self.assertFalse(vision.nric_dob_agrees('', '03 MAC 2003'))
+        self.assertFalse(vision.nric_dob_agrees('0303-03', '03 MAC 2003'))      # not 12 digits
 
     def test_unconfirmed_number_is_dropped(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '700101-10-1111',
-            'bc_child_dob': '17 JANUARI 2008',
+            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '000101-10-1111',
+            'bc_child_dob': '03 MAC 2003',
             'bc_father_name': 'X A/L Y', 'bc_mother_name': 'Z A/P W'})
         self.assertEqual(out['bc_child_nric'], '')
         self.assertEqual(out['bc_child_name'], 'TAANUSIYA A/P MUGINDRAN')   # the rest survives
@@ -366,16 +366,16 @@ class TestChildNricAgainstDateOfBirth(TestCase):
     def test_no_date_read_means_no_number(self):
         # The AI read has no positional bracket, so an unverifiable number is not trusted.
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '080117-10-2004',
+            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '030303-10-2004',
             'bc_father_name': 'X A/L Y', 'bc_mother_name': 'Z A/P W'})
         self.assertEqual(out['bc_child_nric'], '')
 
     def test_confirmed_number_is_kept(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
-            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '080117-10-2004',
-            'bc_child_dob': '17 JANUARI 2008',
+            'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_child_nric': '030303-10-2004',
+            'bc_child_dob': '03 MAC 2003',
             'bc_father_name': 'X A/L Y', 'bc_mother_name': 'Z A/P W'})
-        self.assertEqual(out['bc_child_nric'], '080117-10-2004')
+        self.assertEqual(out['bc_child_nric'], '030303-10-2004')
 
 
 class TestReportingDateNormalisation(TestCase):

@@ -27,7 +27,7 @@ def _token(uid, secret=TEST_JWT_SECRET):
 class TestCompleteness(TestCase):
     def setUp(self):
         self.cohort = make_cohort(code='c', name='P', year=2026)
-        self.profile = make_student(supabase_user_id='m2', nric='080101-14-2222')
+        self.profile = make_student(supabase_user_id='m2', nric='030303-14-2222')
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
         )
@@ -253,8 +253,8 @@ class TestDetailsApi(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='c', name='B40 Programme', year=2026)
         cls.cohort2 = make_cohort(code='c2', name='B40 Programme 2', year=2025)
-        cls.profile_a = make_student(supabase_user_id=USER_A, nric='080101-14-1234')
-        cls.profile_b = make_student(supabase_user_id=USER_B, nric='080202-14-5678')
+        cls.profile_a = make_student(supabase_user_id=USER_A, nric='030303-14-1234')
+        cls.profile_b = make_student(supabase_user_id=USER_B, nric='030303-14-5678')
         cls.app_a = make_application(
             'shortlisted', cohort=cls.cohort, student=cls.profile_a, bucket='A',
         )
@@ -609,7 +609,7 @@ class TestGuardianDocsDone(TestCase):
         profile = make_student(
             supabase_user_id='adult-s17',
             name='Adult Person',
-            nric='710101-14-1234',
+            nric='000101-14-1234',
         )
         return make_application(
             'shortlisted', cohort=self.cohort, student=profile,
@@ -680,7 +680,7 @@ class TestRequirementsOnThePayload(TestCase):
         cls.cohort = make_cohort(
             code='req-c', name='Req', year=2026, programme=cls.programme)
         cls.profile = make_student(
-            supabase_user_id=USER_A, nric='080303-14-9999')
+            supabase_user_id=USER_A, nric='030303-14-9999')
         cls.app = make_application(
             'shortlisted', cohort=cls.cohort, student=cls.profile, bucket='A')
 

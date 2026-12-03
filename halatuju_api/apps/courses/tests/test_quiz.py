@@ -178,7 +178,7 @@ class TestQuizSubmitPersistence(TestCase):
         self.client = APIClient()
         self.uid = 'persist-uid-1'
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=self.uid, nric='030101-14-1234',
+            supabase_user_id=self.uid, nric='030303-14-1234',
         )
 
     def _answers(self):

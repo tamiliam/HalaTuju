@@ -15,8 +15,8 @@ from apps.scholarship.offer_parse_umpsa import read_umpsa, umpsa_ink_targets, um
 from apps.scholarship.offer_parse_umpsa import umpsa_letter_refusal, umpsa_owner_text, umpsa_portal
 
 NAME = 'ZORBEX QUENTARO BIN ALFEN'
-IC = '990101145678'
-NRIC = '990101-14-5678'
+IC = '030303145678'
+NRIC = '030303-14-5678'
 PROGRAMME = 'SARJANA MUDA SAINS KOMPUTER (RANGKAIAN KOMPUTER) DENGAN KEPUJIAN'
 FACULTY = 'FAKULTI KOMPUTERAN'
 INTAKE = 'SEMESTER I, SESI AKADEMIK 2026/2027'
@@ -160,7 +160,7 @@ class UmpsaRefusalTest(SimpleTestCase):
     def test_any_change_to_the_table_or_head_refuses(self):
         for lay in (layout(ref='UMPSA 12.34'), layout(dated='31 FEBRUARI 2026'), layout(address=ADDRESS[:1]),
                     layout(address=ADDRESS + ('MALAYSIA', 'ASIA')),
-                    layout(name_line=NAME + ' (NO. K/P: 990101-14-5678)'), layout(name_line=NAME),
+                    layout(name_line=NAME + ' (NO. K/P: 030303-14-5678)'), layout(name_line=NAME),
                     layout(rows=rows_with('MOD PENGAJIAN', 'SEPARUH MASA')),
                     layout(rows=rows_with('NO. MATRIK', 'BELUM ADA')),
                     layout(rows=ROWS[:3] + ROWS[4:]), layout(campus='KAMPUS LAIN'),
@@ -208,7 +208,7 @@ class UmpsaRefusalTest(SimpleTestCase):
                 self.assertEqual(d['guard'], 'stray_date')
 
     def test_a_second_ic_refuses(self):
-        for extra in ('Penjaga: 750505-03-1234', 'NO. K/P: ' + IC):
+        for extra in ('Penjaga: 030303-03-1234', 'NO. K/P: ' + IC):
             with self.subTest(extra=extra[:8]):
                 self.assertIsNone(run(layout(extra=(extra,)))['locked'])
 
@@ -372,7 +372,7 @@ class UmpsaInkTest(SimpleTestCase):
     def test_exact_read_takes_the_label_ic(self):
         ex = exact()
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), (LANE, NRIC))
-        other = exact(profile='880808-08-8888')       # the printed IC is kept, never swapped for the profile's
+        other = exact(profile='000101-08-8888')       # the printed IC is kept, never swapped for the profile's
         self.assertEqual(other['fields']['candidate_nric'], NRIC)
         self.assertEqual(other['offer_reader_inputs']['nric_check'], 'kept_well_formed')
 

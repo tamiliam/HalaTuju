@@ -41,7 +41,7 @@ GOLDEN = pathlib.Path(__file__).parent / 'fixtures' / 'a34_golden_verdicts.json'
 UPDATE = os.environ.get('UPDATE_A34_GOLDEN') == '1'
 
 STUDENT = 'ANBU A/L DEVARAJ'
-STUDENT_NRIC = '080808-14-0808'
+STUDENT_NRIC = '030303-14-0808'
 FATHER = 'DEVARAJ A/L MUNUSAMY'
 MOTHER = 'KAMALA A/P SUPPIAH'
 #: 2100-01-01 — an IC second-opinion window that is still open whenever this runs.
@@ -110,7 +110,7 @@ def _mkdoc(app, doc_type, member='', *, vf=None, name='', nric='', run=True, err
         vision_run_at=timezone.now() if run else None)
 
 
-def _str_fields(status='Lulus', year=None, name=FATHER, nric='700707-14-5001'):
+def _str_fields(status='Lulus', year=None, name=FATHER, nric='030303-14-5001'):
     return {'fields': {'status': status, 'year': str(timezone.localdate().year) if year is None else year,
                        'source_type': 'semakan_status', 'recipient_name': name,
                        'recipient_nric': nric}}
@@ -321,12 +321,12 @@ class TestGoldenIncome(_GoldenBase):
         for case, fields, ic in (
                 ('i01_precedence_current', _str_fields(), True),
                 ('i02_precedence_unconfirmed', _str_fields(year=''), True),
-                ('i03_precedence_other_parents_str', _str_fields(name=MOTHER, nric='750808-14-5002'),
+                ('i03_precedence_other_parents_str', _str_fields(name=MOTHER, nric='000101-14-5002'),
                  False)):
             app = self.app()
-            _mkdoc(app, 'parent_ic', 'father', name=FATHER, nric='700707-14-5001')
+            _mkdoc(app, 'parent_ic', 'father', name=FATHER, nric='030303-14-5001')
             if not ic:
-                _mkdoc(app, 'parent_ic', 'mother', name=MOTHER, nric='750808-14-5002')
+                _mkdoc(app, 'parent_ic', 'mother', name=MOTHER, nric='000101-14-5002')
             _mkdoc(app, 'str', vf=fields)
             out[case] = {'fact': _norm(verdict_engine._verdict_income(app))}
         return out
@@ -461,7 +461,7 @@ class TestGoldenFacts(_GoldenBase):
                 ('id02_match', {'nric': STUDENT_NRIC, 'name': STUDENT}),
                 ('id03_truncated_name', {'nric': STUDENT_NRIC, 'name': 'ANBU A/L'}),
                 ('id04_name_mismatch', {'nric': STUDENT_NRIC, 'name': 'MEENA A/P RAJU'}),
-                ('id05_nric_mismatch', {'nric': '010101-01-0101', 'name': STUDENT}),
+                ('id05_nric_mismatch', {'nric': '030303-01-0101', 'name': STUDENT}),
                 ('id06_service_down', {'error': 'Vision API quota exceeded'}),
                 ('id07_unreadable_image', {'error': 'empty image'}),
                 ('id07b_no_nric_read', {'name': STUDENT}),
@@ -521,7 +521,7 @@ class TestGoldenFacts(_GoldenBase):
         out['b01_empty_file'] = _norm(verdict_engine.build_verdict(app))
         app = self.app(chosen_pathway='Matriculation')
         _mkdoc(app, 'ic', nric=STUDENT_NRIC, name=STUDENT)
-        _mkdoc(app, 'parent_ic', 'father', name=FATHER, nric='700707-14-5001')
+        _mkdoc(app, 'parent_ic', 'father', name=FATHER, nric='030303-14-5001')
         _mkdoc(app, 'str', vf={**_str_fields(), 'authenticity': {'status': 'genuine'}})
         out['b02_identity_and_settled_str'] = _norm(verdict_engine.build_verdict(app))
         return out

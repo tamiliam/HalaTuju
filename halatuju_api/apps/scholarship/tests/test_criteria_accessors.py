@@ -70,7 +70,7 @@ class TestAccessorsMatchTheColumns(SimpleTestCase):
                     self.assertEqual(results_route.gift_asks_higher(_app(read)), c.min_stpm_pngk is not None)
                     self.assertEqual(amounts.income_test_configured(_app(read)),
                                      bool(c.income_ceiling or c.per_capita_ceiling))
-                    for nric in ('050101-10-1234', '050101-12-1234', '050101-82-1234'):
+                    for nric in ('030303-10-1234', '030303-12-1234', '030303-82-1234'):
                         self.assertEqual(birth_state.meets_rule(nric, birth_state.cohort_rule(read)),
                                          birth_state.meets_rule(nric, c.allowed_birth_states))
 

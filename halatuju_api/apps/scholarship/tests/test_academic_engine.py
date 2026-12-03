@@ -414,7 +414,7 @@ def _slip_words(header, rows, *, first_row_y=400, row_gap=40):
 
 class TestParseSpmSlip(SimpleTestCase):
     HEADER = [('SIJIL PELAJARAN MALAYSIA', 200),
-              ('SHARMILA A/P SANGGAR', 250), ('060412-06-0320', 300)]
+              ('SHARMILA A/P SANGGAR', 250), ('030303-06-0320', 300)]
     # Sharmila's real slip — the bottom three rows are exactly what the Gemini read
     # transposed (PERTANIAN↔PERNIAGAAN↔TAMIL). A positional parse must NOT.
     SHARMILA = [
@@ -447,7 +447,7 @@ class TestParseSpmSlip(SimpleTestCase):
         # #121: the slip prints the form label "NAMA" on the same line as the value
         # ("NAMA SUVENAA A/P …") — it must be stripped so the candidate name is clean.
         out = self._parse(header=[('SIJIL PELAJARAN MALAYSIA', 200),
-                                  ('NAMA SHARMILA A/P SANGGAR', 250), ('060412-06-0320', 300)])
+                                  ('NAMA SHARMILA A/P SANGGAR', 250), ('030303-06-0320', 300)])
         self.assertEqual(out['candidate_name'], 'SHARMILA A/P SANGGAR')
 
     def test_parse_is_order_independent(self):

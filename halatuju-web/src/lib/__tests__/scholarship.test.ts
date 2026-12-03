@@ -68,7 +68,7 @@ function baseForm(over: Partial<ApplyFormState> = {}): ApplyFormState {
     name: 'Priya',
     school: 'SMK Taman Desa',
     preUStudiedAt: 'SMK Seri Puteri',   // pre-U sprint: required for a tertiary student only
-    nric: '080101-14-1234',
+    nric: '030303-14-1234',
     referringOrg: 'cumig',
     homeState: 'Selangor',
     phone: '012-345 6789',
@@ -144,7 +144,7 @@ describe('profileToApplyDefaults', () => {
     const profile = {
       grades: { math: 'A', sej: 'A', tamil: 'A+', eko: 'A-', sci: 'A-' },
       exam_type: 'spm',
-      name: 'Priya Devi', school: 'SMK Taman Desa', nric: '080101-14-1234',
+      name: 'Priya Devi', school: 'SMK Taman Desa', nric: '030303-14-1234',
       referral_source: 'cumig', preferred_state: 'Selangor', contact_phone: '012-345 6789',
       preferred_call_language: 'ta',
       guardians: [{ name: 'Rajan', phone: '011-2222 3333' }],
@@ -154,7 +154,7 @@ describe('profileToApplyDefaults', () => {
     // About Me
     expect(d.name).toBe('Priya Devi')
     expect(d.school).toBe('SMK Taman Desa')
-    expect(d.nric).toBe('080101-14-1234')
+    expect(d.nric).toBe('030303-14-1234')
     // Sources Sprint C (owner's ruling): the profile's chip — where a `?ref=` code lands — never
     // pre-fills "Who referred you?" (was 'cumig'); the page seeds it from the apply gate instead.
     expect(d.referringOrg).toBe('')
@@ -540,16 +540,16 @@ describe('formatNric', () => {
     expect(formatNric('0')).toBe('0')
     expect(formatNric('050202')).toBe('050202')
     expect(formatNric('05020202')).toBe('050202-02')
-    expect(formatNric('050202022022')).toBe('050202-02-2022')
+    expect(formatNric('030303022022')).toBe('030303-02-2022')
   })
   it('strips non-digits and caps at 12 digits', () => {
-    expect(formatNric('050202-02-2022')).toBe('050202-02-2022') // idempotent
-    expect(formatNric('05 0202 02 2022')).toBe('050202-02-2022')
-    expect(formatNric('050202022022999')).toBe('050202-02-2022') // overflow trimmed
+    expect(formatNric('030303-02-2022')).toBe('030303-02-2022') // idempotent
+    expect(formatNric('03 0303 02 2022')).toBe('030303-02-2022')
+    expect(formatNric('030303022022999')).toBe('030303-02-2022') // overflow trimmed
     expect(formatNric('abc')).toBe('')
   })
   it('produces a value applyFormError accepts once 12 digits are present', () => {
-    expect(applyFormError(baseForm({ nric: formatNric('050202022022') }))).not.toBe('nric')
+    expect(applyFormError(baseForm({ nric: formatNric('030303022022') }))).not.toBe('nric')
   })
 })
 
@@ -646,11 +646,11 @@ describe('applyFormError — phone + parent phone', () => {
 
 describe('nricChanged', () => {
   it('is false when the form NRIC matches the profile', () => {
-    expect(nricChanged(baseForm({ nric: '080101-14-1234' }), { nric: '080101-14-1234' } as unknown as StudentProfile)).toBe(false)
+    expect(nricChanged(baseForm({ nric: '030303-14-1234' }), { nric: '030303-14-1234' } as unknown as StudentProfile)).toBe(false)
   })
   it('is true when the form NRIC differs (or profile has none)', () => {
-    expect(nricChanged(baseForm({ nric: '080101-14-9999' }), { nric: '080101-14-1234' } as unknown as StudentProfile)).toBe(true)
-    expect(nricChanged(baseForm({ nric: '080101-14-1234' }), null)).toBe(true)
+    expect(nricChanged(baseForm({ nric: '030303-14-9999' }), { nric: '030303-14-1234' } as unknown as StudentProfile)).toBe(true)
+    expect(nricChanged(baseForm({ nric: '030303-14-1234' }), null)).toBe(true)
   })
 })
 

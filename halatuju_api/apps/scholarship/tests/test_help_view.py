@@ -30,8 +30,8 @@ class TestDocumentHelpView(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile_a = StudentProfile.objects.create(
-            supabase_user_id=USER_A, nric='030101-14-1234', name='Aisyah binti Rahman')
-        cls.profile_b = StudentProfile.objects.create(supabase_user_id=USER_B, nric='040101-14-5678')
+            supabase_user_id=USER_A, nric='030303-14-1234', name='Aisyah binti Rahman')
+        cls.profile_b = StudentProfile.objects.create(supabase_user_id=USER_B, nric='000101-14-5678')
         cls.app_a = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile_a, status='shortlisted', locale='en')
         cls.app_b = ScholarshipApplication.objects.create(
@@ -164,7 +164,7 @@ class TestIncomeClusterHelpView(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='ic', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id=USER_A, nric='080115-05-0132', name='DIVASHINI A/P MURUGAN')
+            supabase_user_id=USER_A, nric='030303-05-0132', name='DIVASHINI A/P MURUGAN')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted',
             income_route='salary', income_working_members=['father'])

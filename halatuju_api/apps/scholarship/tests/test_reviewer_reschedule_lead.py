@@ -66,7 +66,7 @@ class ReviewerRescheduleLeadEndpointTests(TestCase):
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
             owning_organisation=cls.cohort.owning_organisation, name='Rohini',
             email='rohini@example.com')
-        cls.profile = make_student(supabase_user_id='stud', nric='030101-14-1234', name='Priya')
+        cls.profile = make_student(supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 
     def setUp(self):
         self.client = APIClient()

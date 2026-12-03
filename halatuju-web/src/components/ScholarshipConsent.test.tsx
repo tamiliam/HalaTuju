@@ -24,7 +24,7 @@ const mockApi = api as jest.Mocked<typeof api>
 
 const STATUS = {
   is_minor: true, consent_version: 'v', consents: [], student_name: 'PELAJAR CONTOH',
-  student_nric: '110101-14-5678', student_gender: '', parent_ic_vision_nric: '', parent_ic_vision_name: '',
+  student_nric: '030303-14-5678', student_gender: '', parent_ic_vision_nric: '', parent_ic_vision_name: '',
   blockers: [],
 } as unknown as api.ConsentStatus
 
@@ -36,7 +36,7 @@ async function fillAndSubmit(code: string) {
   // The switch renders before the status loads; wait for the minor-only textboxes (slow under load).
   const [name, nric] = await screen.findAllByRole('textbox')
   fireEvent.change(name, { target: { value: 'IBU CONTOH' } })
-  fireEvent.change(nric, { target: { value: '750101145678' } })
+  fireEvent.change(nric, { target: { value: '030303140202' } })
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'mother' } })
   fireEvent.click(screen.getByRole('switch'))
   await act(async () => { fireEvent.submit(screen.getByRole('switch').closest('form') as HTMLFormElement) })

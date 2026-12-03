@@ -112,7 +112,7 @@ class EveryCallerReadsTheOneClockTests(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(
             code='sla-2026', name='SLA', year=2026, owning_organisation=cls.org)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='sla-stud', nric='030101-14-9999', name='Priya')
+            supabase_user_id='sla-stud', nric='030303-14-9999', name='Priya')
 
     def _app(self, **kw):
         now = timezone.now()

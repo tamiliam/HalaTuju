@@ -462,7 +462,7 @@ class TestSalaryRoute(SimpleTestCase):
 class TestIncomeIcCheck(SimpleTestCase):
     """The per-document income IC check (father/sibling paths need no DB)."""
     @staticmethod
-    def _doc(member, ic_name, *, run=True, error='', nric='800101-01-1234', address='KL'):
+    def _doc(member, ic_name, *, run=True, error='', nric='030303-01-1234', address='KL'):
         # No income proof in this cluster (empty documents) → the proof-match check is a no-op;
         # these tests only exercise the father/sibling relationship (patronymic) path.
         _empty_qs = SimpleNamespace(order_by=lambda *a, **k: SimpleNamespace(first=lambda: None),
@@ -482,7 +482,7 @@ class TestIncomeIcCheck(SimpleTestCase):
         chk = student_income_ic_check(self._doc('father', 'MURUGAN A/L KESAVAN'))
         self.assertEqual(chk['member'], 'father')
         self.assertEqual(chk['name'], 'MURUGAN A/L KESAVAN')
-        self.assertEqual(chk['nric'], '800101-01-1234')
+        self.assertEqual(chk['nric'], '030303-01-1234')
         self.assertEqual(chk['name_status'], 'match')
         self.assertTrue(chk['readable'])
 
@@ -1754,8 +1754,8 @@ from apps.scholarship.resolution import doc_match_verdict  # noqa: E402 — impo
 _STUDENT = 'THERESA D/O RAJAN'
 _MOTHER = 'MARY THOMAS'
 _FATHER = 'RAJAN KUMAR'
-_MOTHER_NRIC = '750721-04-5130'
-_FATHER_NRIC = '720314-04-1122'
+_MOTHER_NRIC = '030303-04-5130'
+_FATHER_NRIC = '000101-04-1122'
 
 
 class _ChainQS(list):
@@ -1817,7 +1817,7 @@ def _epf_doc(*, nric=_MOTHER_NRIC, name=_MOTHER):
 def _chain_app(docs, *, route='str', earner='mother'):
     app = SimpleNamespace(income_route=route, income_earner=earner,
                           income_working_members=['mother'] if route == 'salary' else [],
-                          profile=SimpleNamespace(name=_STUDENT, nric='050101-04-9999'),
+                          profile=SimpleNamespace(name=_STUDENT, nric='030303-04-9999'),
                           cohort=SimpleNamespace(year=2026))
     app.documents = _ChainDocs(docs)
     for d in docs:
@@ -1865,7 +1865,7 @@ class TestIcNumberChain(SimpleTestCase):
 
     # ── One-digit OCR drift still chains WHEN the name corroborates ────────────
     def test_one_digit_drift_with_name_corroboration_chains(self):
-        app = _chain_app([_wrong_card_ic(), _bc_doc(mother_nric='750721-04-5131'), _str_doc()])
+        app = _chain_app([_wrong_card_ic(), _bc_doc(mother_nric='030303-04-5131'), _str_doc()])
         self.assertTrue(chain_verified_earner(app, 'mother'))
 
     # ── The chain does NOT fire — reds preserved ──────────────────────────────
@@ -1885,7 +1885,7 @@ class TestIcNumberChain(SimpleTestCase):
     def test_different_number_no_corroboration_stays_blocked(self):
         # Wrong person entirely: BC mother number != STR number, and the card disagrees too.
         ic = _wrong_card_ic()
-        _chain_app([ic, _bc_doc(mother_nric='990101-14-7777'), _str_doc()])
+        _chain_app([ic, _bc_doc(mother_nric='000101-14-7777'), _str_doc()])
         chk = student_income_ic_check(ic)
         self.assertFalse(chk['chain_verified'])
         self.assertEqual(doc_match_verdict(ic), 'mismatch')
@@ -1946,20 +1946,20 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
         return student_bc_check(bc)['child_status']
 
     def test_both_agree_is_green(self):
-        self.assertEqual(self._child_status(child=_STUDENT, child_nric='050101-04-9999'), 'match')
+        self.assertEqual(self._child_status(child=_STUDENT, child_nric='030303-04-9999'), 'match')
 
     def test_name_agrees_but_number_does_not_is_amber_not_red(self):
-        self.assertEqual(self._child_status(child=_STUDENT, child_nric='060202-05-1234'), 'check')
+        self.assertEqual(self._child_status(child=_STUDENT, child_nric='000101-05-1234'), 'check')
 
     def test_a_matching_number_rescues_a_differently_spelt_name(self):
         # Request #19, on the child row: exact number, tolerable spelling → amber, never red.
         self.assertEqual(
-            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric='050101-04-9999'),
+            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric='030303-04-9999'),
             'check_name')
 
     def test_a_row_that_was_already_red_stays_red(self):
         self.assertEqual(
-            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric='060202-05-1234'),
+            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric='000101-05-1234'),
             'mismatch')
 
     def test_a_name_with_no_number_is_decided_by_the_name(self):

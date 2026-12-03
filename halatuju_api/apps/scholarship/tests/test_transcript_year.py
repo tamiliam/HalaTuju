@@ -80,7 +80,7 @@ class TestTheReader(SimpleTestCase):
 
 
 def _wiring_doc(kind):
-    student = make_student(name='Siti Aminah', nric='050101-14-1234', exam_type=kind, results_exam_type=kind,
+    student = make_student(name='Siti Aminah', nric='000101-14-1234', exam_type=kind, results_exam_type=kind,
                            higher_cgpa=3.29, completed_qualifications=['spm', kind])
     app = make_application('shortlisted', student=student)
     return ApplicantDocument.objects.create(application=app, doc_type='higher_results',

@@ -18,10 +18,10 @@ MATRIC_INST = 'KOLEJ MATRIKULASI KEJURUTERAAN JOHOR'
 
 def _doc(programme, institution, *, chosen_pathway, course_name='', pick_inst='', pre_u_inst=''):
     app = SimpleNamespace(
-        profile=SimpleNamespace(name='Ali bin Abu', nric='050101-01-1234'),
+        profile=SimpleNamespace(name='Ali bin Abu', nric='030303-01-1234'),
         chosen_programme={'course_name': course_name, 'institution': pick_inst},
         chosen_pathway=chosen_pathway, pre_u_track='', pre_u_institution=pre_u_inst, cohort=None)
-    fields = {'candidate_name': 'Ali bin Abu', 'candidate_nric': '050101-01-1234',
+    fields = {'candidate_name': 'Ali bin Abu', 'candidate_nric': '030303-01-1234',
               'programme': programme, 'institution': institution}
     return SimpleNamespace(doc_type='offer_letter', application=app,
                            vision_fields={'fields': fields, 'student_verdict': 'ok'})

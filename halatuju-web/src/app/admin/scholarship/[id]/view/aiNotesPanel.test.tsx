@@ -36,12 +36,12 @@ const higher = (w?: string[]) => base('higher_results', { results_kind: 'stpm', 
   candidate_name: 'Ali Contoh', exam: 'STPM', kind_held: 'stpm', kind_detected: 'stpm', kind_status: 'match',
   cgpa_slip: 3.5, cgpa_entered: 3.5, cgpa_status: 'match', grades_status: 'match', missing: [], mismatched: [],
   unrecognised: [], readable: true, note: '', note_kind: '', note_path: '', uncertain: [] } }, w)
-const semester = (w?: string[]) => base('semester_result', { semester_check: { name: 'Ali Contoh', nric: '050505050005', cgpa: '3.71', name_status: 'match', nric_status: 'match' } }, w)
+const semester = (w?: string[]) => base('semester_result', { semester_check: { name: 'Ali Contoh', nric: '030303050005', cgpa: '3.71', name_status: 'match', nric_status: 'match' } }, w)
 const bill = (w?: string[]) => base('water_bill', {}, w)
 const leaving = (activities: string, w?: string[]) => base('school_leaving_cert', { school_leaving_check: {
-  school: 'Sekolah Contoh', school_status: 'match', name: 'Ali Contoh', name_status: 'match', nric: '050505050005',
+  school: 'Sekolah Contoh', school_status: 'match', name: 'Ali Contoh', name_status: 'match', nric: '030303050005',
   nric_status: 'match', kelakuan: 'Sederhana', kelakuan_status: 'concern', activities } }, w)
-const app = (doc: unknown) => ({ name: 'Ali Contoh', nric: '050505050005', school: 'Sekolah Contoh', income_route: '',
+const app = (doc: unknown) => ({ name: 'Ali Contoh', nric: '030303050005', school: 'Sekolah Contoh', income_route: '',
   income_earner: '', documents: [doc], verdict: [] }) as unknown as AdminScholarshipDetail
 
 function open(doc: unknown) {

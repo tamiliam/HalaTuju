@@ -35,7 +35,7 @@ class _Base(TestCase):
             name='Rohini', email='rohini@example.com')
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya')
+            supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 
     def setUp(self):
         self.app = ScholarshipApplication.objects.create(
@@ -44,7 +44,7 @@ class _Base(TestCase):
 
     def _other_app(self, uid='stud2'):
         p = StudentProfile.objects.create(
-            supabase_user_id=uid, nric='800101-14-5678', name='Bala Jr')
+            supabase_user_id=uid, nric='000101-14-5678', name='Bala Jr')
         return ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=p, status='interviewing',
             notify_email=f'{uid}@example.com', assigned_to=self.reviewer)
