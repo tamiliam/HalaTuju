@@ -75,7 +75,7 @@ class OtherDoorsTest(TestCase):
 
     def test_the_ic_the_student_is_shown_is_never_someone_elses_reference_line(self):
         app = make_application('submitted')
-        read = {'candidate_nric': '991231-01-0001', 'candidate_nric_source': 'reference_line'}
+        read = {'candidate_nric': '000101-01-0001', 'candidate_nric_source': 'reference_line'}
         clean_offer_fields(read, profile_nric=app.profile.nric)
         chk = student_offer_check(_offer(app, **read))
         self.assertEqual(chk['candidate_nric'], '')               # serializers → checklistsPathway.tsx

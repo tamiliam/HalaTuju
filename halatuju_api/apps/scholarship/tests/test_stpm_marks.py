@@ -24,7 +24,7 @@ READ = {'candidate_name': 'TEST CALON', 'exam': 'SIJIL TINGGI PERSEKOLAHAN MALAY
 
 
 def _app(**profile):
-    student = make_student(name='Test Calon', nric='030101-14-5678', **{**HELD, **profile})
+    student = make_student(name='Test Calon', nric='030303-14-5678', **{**HELD, **profile})
     return make_application('profile_complete', student=student)
 
 

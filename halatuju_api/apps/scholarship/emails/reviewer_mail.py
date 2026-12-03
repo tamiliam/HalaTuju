@@ -6,7 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.core.mail import EmailMessage
 from .sending import _send_html, _send_plain
-from .shared import _P, logger
+from .shared import _P, _log_send_failure, logger
 
 
 # ── Reviewer emails — shared bits (one greeting, one CTA, one sign-off) ────────
@@ -78,9 +78,9 @@ def _reviewer_render(kind, to_email, context, reply_to=None):
         ctx = dict(context)
         ctx.setdefault('dashboard_link', _reviewer_dashboard_cta())
         subject, text_body, html_body = partner_comms.render(kind, tpl, ctx)
-    except Exception:
-        logger.warning('Reviewer template render failed for %s; using the built-in body',
-                       kind, exc_info=True)
+    except Exception as exc:
+        logger.warning('Reviewer template render failed for %s (%s); using the built-in body',
+                       kind, type(exc).__name__)
         return _REVIEWER_LEGACY
     # ⚠ The SENDER stays `interview@` with the interview unsubscribe headers, the same envelope
     # these five have always used. `_send_html` defaults to it; naming it is cheaper than the
@@ -210,9 +210,9 @@ def _invite_render(kind, context, must_contain=()):
                                'using the built-in body', kind)
                 return None
         return subject, text_body
-    except Exception:
-        logger.warning('Invitation template render failed for %s; using the built-in body',
-                       kind, exc_info=True)
+    except Exception as exc:
+        logger.warning('Invitation template render failed for %s (%s); using the built-in body',
+                       kind, type(exc).__name__)
         return None
 
 
@@ -327,7 +327,7 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
     return f'Your access to {org}', body
 
 
-def send_partner_welcome_email(to_email, name, role, temp_password=None, google=False):
+def send_partner_welcome_email(to_email, name, role, temp_password=None, google=False, *, ref=None):
     """Onboard a new partner admin / reviewer. English-only (internal staff), like every other
     admin-facing email here.
 
@@ -355,8 +355,8 @@ def send_partner_welcome_email(to_email, name, role, temp_password=None, google=
             reply_to=[_P.email_support],
         ).send()
         return True
-    except Exception:
-        logger.warning('Failed to send partner welcome email to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('partner welcome email', exc, ref=ref)
         return False
 
 

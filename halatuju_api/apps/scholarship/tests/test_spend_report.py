@@ -799,7 +799,7 @@ class TestNothingIdentifyingLeaks(_EndpointBase):
     officer's own organisation's students on an admin-only surface."""
 
     PLANTED = {
-        'nric': '880101-14-5501',
+        'nric': '030303-14-5501',
         'contact_phone': '0139998888',
         'address': '12 Jalan Rahsia, Taman Sulit',
         'contact_email': 'secret.student@example.com',

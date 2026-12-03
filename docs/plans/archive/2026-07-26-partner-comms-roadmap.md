@@ -29,7 +29,7 @@ contract."*
    are **five switches**, one per email type, programme-wide. Consequence for the schema — enablement
    is a property of the **template**, not of an (org, kind) pair, which removes a whole table.
 2. **There is no partner console, and HalaTuju partners are not BrightPath partners.** Verified:
-   the only two `partner`-role logins are both *Sivamani Rajagopal* at CUMIG, created **2026-03-17**,
+   the only two `partner`-role logins are both *the same partner contact* at CUMIG, created **2026-03-17**,
    with `owning_organisation_id = NULL` — i.e. **no B40 access at all** (`_b40_scope` → `'none'` for
    role `partner`). They belong to the **HalaTuju course-selector** relationship and see
    `StudentProfile` rows, not bursary applications. Two consequences:

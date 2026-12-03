@@ -5,7 +5,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.conf import settings
 from django.core.mail import EmailMessage
-from .shared import _P, _PROG_EN, _TEAM_EN, logger
+from .shared import _P, _PROG_EN, _TEAM_EN, _log_send_failure
 
 
 def _run_month_label(run):
@@ -72,9 +72,8 @@ def send_payment_countersign_email(run):
                          from_email=settings.DEFAULT_FROM_EMAIL,
                          to=[approver.email]).send()
             sent = True
-        except Exception:
-            logger.warning('Failed to send approval notification for run %s to %s',
-                           run.reference, approver.email, exc_info=True)
+        except Exception as exc:
+            _log_send_failure('approval notification', exc, ref=f'payment run {run.pk}')
     return sent
 
 
@@ -120,9 +119,8 @@ def send_payment_finance_check_email(run):
                          from_email=settings.DEFAULT_FROM_EMAIL,
                          to=[checker.email]).send()
             sent = True
-        except Exception:
-            logger.warning('Failed to send finance-check notification for run %s to %s',
-                           run.reference, checker.email, exc_info=True)
+        except Exception as exc:
+            _log_send_failure('finance-check notification', exc, ref=f'payment run {run.pk}')
     return sent
 
 
@@ -183,7 +181,6 @@ def send_payment_run_email(run):
         msg.attach(f'{run.reference}.csv', sheets.payment_csv_text(run), 'text/csv')
         msg.send()
         return True
-    except Exception:
-        logger.warning('Failed to send the Vircle payment email for run %s',
-                       run.reference, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('Vircle payment email', exc, ref=f'payment run {run.pk}')
         return False

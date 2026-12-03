@@ -28,7 +28,7 @@ PENDING = ('Permohonan Diterima', 'Dalam Proses', 'Dalam Proses Rayuan', 'PERMOH
            'dalam proses\trayuan')
 
 # Synthetic MySTR Semakan Status pages in the three real layouts (invented person, no real values).
-_NAME, _NRIC = 'MEENA A/P TESTKUMAR', '850505105432'
+_NAME, _NRIC = 'MEENA A/P TESTKUMAR', '030303105432'
 _TAIL = ['Maklumat Pembayaran', 'Alasan Permohonan', 'Maklumat Anak', 'Kembali']
 
 

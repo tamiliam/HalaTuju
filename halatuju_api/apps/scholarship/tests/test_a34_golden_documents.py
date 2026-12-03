@@ -106,7 +106,7 @@ def _dm_cases():
         'd62_ic_deferred':             (_doc('ic', vf=_DEFERRED, nric=STUDENT_NRIC, name='X'), {}, None),
         'd63_ic_no_nric':              (_doc('ic', name=STUDENT), {}, None),
         'd64_ic_decode_error_blank':   (_doc('ic', error='empty image'), {}, None),
-        'd65_ic_nric_mismatch':        (_doc('ic', nric='010101-01-0101', name=STUDENT), {}, None),
+        'd65_ic_nric_mismatch':        (_doc('ic', nric='030303-01-0101', name=STUDENT), {}, None),
         'd66_ic_name_mismatch':        (_doc('ic', nric=STUDENT_NRIC, name='MEENA A/P RAJU'), {}, None),
         'd67_ic_ok':                   (_doc('ic', nric=STUDENT_NRIC, name=STUDENT), {}, None),
         'd68_ic_truncated_ok':         (_doc('ic', nric=STUDENT_NRIC, name='ANBU A/L'), {}, None),
@@ -147,9 +147,9 @@ def _hc_cases():
         'h02_ic_deferred':            (_doc('ic', vf=_DEFERRED, nric=STUDENT_NRIC), {}),
         'h03_ic_error':               (_doc('ic', error='empty image', nric=STUDENT_NRIC), {}),
         'h04_ic_no_nric':             (_doc('ic', name=STUDENT), {}),
-        'h05_ic_digits_misread':      (_doc('ic', nric='010101-01-0101', name=STUDENT), {}),
-        'h06_ic_wrong_card':          (_doc('ic', nric='010101-01-0101', name='MEENA A/P RAJU'), {}),
-        'h07_ic_nric_off_no_name':    (_doc('ic', nric='010101-01-0101'), {}),
+        'h05_ic_digits_misread':      (_doc('ic', nric='030303-01-0101', name=STUDENT), {}),
+        'h06_ic_wrong_card':          (_doc('ic', nric='030303-01-0101', name='MEENA A/P RAJU'), {}),
+        'h07_ic_nric_off_no_name':    (_doc('ic', nric='030303-01-0101'), {}),
         'h08_ic_name_mismatch':       (_doc('ic', nric=STUDENT_NRIC, name='MEENA A/P RAJU'), {}),
         'h09_ic_clean':               (_doc('ic', nric=STUDENT_NRIC, name=STUDENT), {}),
         'h10_parent_ic_not_run':      (_doc('parent_ic', run=False, member='father'), {}),
@@ -216,7 +216,7 @@ def _hc_cases():
         # student IC whose name only PARTLY matches (OCR truncation), with and without a good
         # number, and an "other" document whose ADDRESS alone did not read.
         'h65_ic_name_partial':        (_doc('ic', nric=STUDENT_NRIC, name='ANBU A/L'), {}),
-        'h66_ic_misread_name_partial': (_doc('ic', nric='010101-01-0101', name='ANBU A/L'), {}),
+        'h66_ic_misread_name_partial': (_doc('ic', nric='030303-01-0101', name='ANBU A/L'), {}),
         'h67_other_address_unreadable': (_doc('statement_of_intent', address_match='unreadable'), {}),
     }
 

@@ -39,14 +39,14 @@ interview panel that turns the draft profile into the final one.
      OCR-matched to the household, not the self-declared `receives_str`
      checkbox. With no verified STR document, the AI **only recommends** from the
      weaker evidence (EPF, salary, utility-bill proxy) and a human decides.
-     (Theresa: STR ticked but no letter → stays 🔴 / recommend until she uploads
+     (Melinda: STR ticked but no letter → stays 🔴 / recommend until she uploads
      a matching STR letter.)
 3. **Green is expensive; the engine under-claims.** A green tick means "nothing
    to look at here." When in doubt, drop to amber "confirm." The cost of a wrong
    green (waved through) far exceeds a wrong amber (20 seconds confirming
    something fine). This fights automation complacency.
 4. **Resolve before you escalate.** The AI settles what it can from evidence it
-   already holds — *before* it ever bothers a human. (Theresa's name "mismatch"
+   already holds — *before* it ever bothers a human. (Melinda's name "mismatch"
    was an OCR line-break; the patronymic was corroborated by the utility bills.
    The AI should close that itself and never raise it.)
 5. **Missing ≠ failed.** A poor family often *cannot produce* a document.
@@ -116,7 +116,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   bias; auto-resolution rules: multi-line-name truncation, patronymic
   corroboration, address coherence classifier minor/major); serializer field on
   `AdminApplicationDetailSerializer`; scorecard render on the admin page.
-- **Acceptance:** Theresa renders **Identity ✅** (name auto-resolved, no flag
+- **Acceptance:** Melinda renders **Identity ✅** (name auto-resolved, no flag
   raised), **Pathway ✅**, **Academic 🟡**, **Income 🔴**, each with the correct
   evidence + unresolved lists. Zero AI cost (deterministic). Tests per fact +
   the auto-resolution rules.
@@ -128,7 +128,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   `compare_academics` = completeness + accuracy by normalised name); `_verdict_academic` rewritten → `verified`
   when complete+accurate+name-ok, else `review` with specific gaps; widened `vision_fields.fields` FE type + a
   renderer tweak; i18n +3 item codes (parity 1704). **No migration** (grades live in `vision_fields`). 12 new
-  tests; scholarship suite 445 green; `next build` clean. Real-data check: completeness fires on Theresa's existing
+  tests; scholarship suite 445 green; `next build` clean. Real-data check: completeness fires on Melinda's existing
   slip (8/10) with no re-OCR; accuracy pinpoints per-subject disagreements. **Billable real-slip OCR smoke** is a
   user-run follow-up (docs re-extract on re-upload / admin re-run).
 - **Goal:** Read the actual grades off the results slip and check them — the
@@ -138,7 +138,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   **accuracy** (typed grade vs OCR'd grade, per subject: agree/disagree); wire
   into the Academic fact (Sprint 1). Likely an additive field on
   `ApplicantDocument` for the extracted grades.
-- **Acceptance:** Theresa shows "**8 of 10 entered — missing Moral + Kesusasteraan
+- **Acceptance:** Melinda shows "**8 of 10 entered — missing Moral + Kesusasteraan
   Tamil**"; per-subject agreement once grades are read (agree → green, the one
   disagreeing cell → amber). Real-document tested (S15 lesson: heuristics need
   real docs, not just synthetic fixtures).
@@ -149,7 +149,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   race-safe `sync_resolution_items` with auto-resolve + no-re-nag, `resolve_item`, `add_officer_item`); student
   endpoints (list + resolve) + officer endpoints (add + waive/resolve); sync wired into doc upload/delete; admin
   serializer exposes the live open queue. The 3 excluded codes (`ic_service_down`, `grades_unverified`,
-  `str_present_unverified`) confirmed with the user. 9 tests; scholarship suite **454** green. Real-data: Theresa →
+  `str_present_unverified`) confirmed with the user. 9 tests; scholarship suite **454** green. Real-data: Melinda →
   2 tickets (STR upload + add 2 subjects). **Backend only** (S4 = student UI). Migration on branch; **prod
   migrate-first at deploy** (new-model contenttypes workaround + RLS, TD-058).
 - **Goal:** Turn the verdict's gaps into discrete, independently-resolvable
@@ -162,7 +162,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   explanation OR confirm-tap**; officer-raised manual tickets (generalise
   `info_request_note`); re-run verdict on resolution and auto-close satisfied
   tickets (e.g. a postcode confirm clears the utility-bill addr flags).
-- **Acceptance:** Theresa auto-generates: STR letter (doc), mother's IC (doc),
+- **Acceptance:** Melinda auto-generates: STR letter (doc), mother's IC (doc),
   2 missing subjects (confirm/update), postcode confirm (confirm). The name
   ticket is **not** generated (auto-resolved in S1).
 - **Complexity:** Medium-High. New-model migration (contenttypes workaround,
@@ -182,7 +182,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   discrete tickets, each with **upload-or-explain-or-confirm**, Cikgu-Gopal
   tone; async; on resolve → backend re-check (S3) → ticket clears + verdict
   updates. **Stitch prototype first** (UI rule).
-- **Acceptance:** Theresa logs in, sees 4 tickets, clears them; queue empties;
+- **Acceptance:** Melinda logs in, sees 4 tickets, clears them; queue empties;
   verdict flips Income/Academic forward. Pure-logic helpers node-tested.
 - **Complexity:** Medium. No migration.
 
@@ -211,7 +211,7 @@ the **panel integration** that shows draft+caveats and wires to final.
   as a neat, professional evidence drawer (grouped, consistent chips, the
   extracted fields legible) as part of the panel's Stitch design. Designed once,
   with the panel — not patched piecemeal earlier.
-- **Acceptance:** officer opens Theresa, sees draft + remaining caveats, resolves
+- **Acceptance:** officer opens Melinda, sees draft + remaining caveats, resolves
   them, records a verdict, the final profile generates; the override is logged.
   **Stitch prototype first.**
 - **Complexity:** Medium (mostly wiring existing Phase C/D pieces + audit).

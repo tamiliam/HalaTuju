@@ -48,7 +48,7 @@ class HAPrivateConfirmationsBlock(SimpleTestCase):
 
     def test_a_private_offer_with_a_body_confirmation_phrase_blocks(self):
         text = ('KOLEJ ABC\nKPT\nJalan Contoh, 50000 Kuala Lumpur\nRujukan : ABC/1\nTarikh : 1 Jun 2026\n'
-                'Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nSURAT TAWARAN KEMASUKAN\n'
+                'Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nSURAT TAWARAN KEMASUKAN\n'
                 'Anda ditawarkan Diploma Contoh.\nSurat ini juga sebagai pengesahan pelajar.\nYang benar,\nPENGARAH\n')
         _blocks(self, text)
 

@@ -5,7 +5,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.conf import settings
 from django.core.mail import EmailMessage
-from .shared import _PROG_EN, _TEAM_EN, logger
+from .shared import _PROG_EN, _TEAM_EN, _log_send_failure
 
 
 def send_spending_alert_email(lines, *, subject_hint=''):
@@ -45,8 +45,8 @@ def send_spending_alert_email(lines, *, subject_hint=''):
                      f'{": " + subject_hint if subject_hint else ""} — {today:%d %B %Y}'),
             body=body, from_email=settings.DEFAULT_FROM_EMAIL, to=[recipient]).send()
         return True
-    except Exception:
-        logger.warning('Failed to send the spending alert email', exc_info=True)
+    except Exception as exc:
+        _log_send_failure('spending alert email', exc, ref='spending alert')
         return False
 
 
@@ -108,6 +108,6 @@ def send_vircle_wallet_alert_email(application_id, outcome, wallet, *, stored=''
                      f'(application {application_id}) — {today:%d %B %Y}'),
             body=body, from_email=settings.DEFAULT_FROM_EMAIL, to=[recipient]).send()
         return True
-    except Exception:
-        logger.warning('Failed to send the Vircle wallet alert email', exc_info=True)
+    except Exception as exc:
+        _log_send_failure('Vircle wallet alert email', exc, app_id=application_id)
         return False

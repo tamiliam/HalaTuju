@@ -100,7 +100,7 @@ class TestProtectedEndpointsAcceptAuth(TestCase):
     def test_saved_courses_get_accepted(self):
         # Profile with NRIC needed to pass NricGateMiddleware
         StudentProfile.objects.create(
-            supabase_user_id=TEST_USER_ID, nric='010101-01-1234',
+            supabase_user_id=TEST_USER_ID, nric='030303-01-1234',
         )
         response = self.client.get('/api/v1/saved-courses/')
         self.assertEqual(response.status_code, 200)
@@ -112,7 +112,7 @@ class TestProtectedEndpointsAcceptAuth(TestCase):
     def test_profile_put_accepted(self):
         # Profile must exist — protected views use .get() not get_or_create
         StudentProfile.objects.create(
-            supabase_user_id=TEST_USER_ID, nric='010101-01-1234',
+            supabase_user_id=TEST_USER_ID, nric='030303-01-1234',
         )
         response = self.client.put(
             '/api/v1/profile/',
@@ -124,7 +124,7 @@ class TestProtectedEndpointsAcceptAuth(TestCase):
     def test_profile_sync_creates_profile(self):
         # User must have NRIC to pass NricGateMiddleware (sync not whitelisted)
         StudentProfile.objects.create(
-            supabase_user_id=TEST_USER_ID, nric='010101-01-1234',
+            supabase_user_id=TEST_USER_ID, nric='030303-01-1234',
         )
         response = self.client.post(
             '/api/v1/profile/sync/',
@@ -149,23 +149,23 @@ class TestProtectedEndpointsAcceptAuth(TestCase):
         # handle, so it must NOT overwrite a name already on file (the real legal name
         # is set deliberately at apply submit). Other fields still sync normally.
         StudentProfile.objects.create(
-            supabase_user_id=TEST_USER_ID, nric='010101-01-1234',
-            name='SHARMILA A/P SANGGAR', school='Original School',
+            supabase_user_id=TEST_USER_ID, nric='030303-01-1234',
+            name='DEVIKA A/P SUNDRAM', school='Original School',
         )
         response = self.client.post(
             '/api/v1/profile/sync/',
-            {'name': 'Sharmila 1204', 'school': 'New School'},
+            {'name': 'Devika 1204', 'school': 'New School'},
             format='json',
         )
         self.assertEqual(response.status_code, 200)
         get_resp = self.client.get('/api/v1/profile/')
-        self.assertEqual(get_resp.data['name'], 'SHARMILA A/P SANGGAR')  # NOT clobbered
+        self.assertEqual(get_resp.data['name'], 'DEVIKA A/P SUNDRAM')  # NOT clobbered
         self.assertEqual(get_resp.data['school'], 'New School')          # other fields still sync
 
     def test_profile_sync_seeds_blank_name(self):
         # A profile with no name yet → the sync MAY seed it (seed-only, not overwrite).
         StudentProfile.objects.create(
-            supabase_user_id=TEST_USER_ID, nric='010101-01-1234', name='',
+            supabase_user_id=TEST_USER_ID, nric='030303-01-1234', name='',
         )
         response = self.client.post(
             '/api/v1/profile/sync/', {'name': 'Seeded Name'}, format='json')
@@ -176,7 +176,7 @@ class TestProtectedEndpointsAcceptAuth(TestCase):
     def test_profile_put_accepts_name_school(self):
         # Create profile with NRIC
         StudentProfile.objects.create(
-            supabase_user_id=TEST_USER_ID, nric='010101-01-1234',
+            supabase_user_id=TEST_USER_ID, nric='030303-01-1234',
             name='Test',
         )
         # Update via PUT

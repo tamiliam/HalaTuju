@@ -82,7 +82,7 @@ function serveGate(bare: object, byCode: Record<string, object> = {}) {
   gate.mockImplementation((code: string) => Promise.resolve(code ? (byCode[code] ?? ALLOWED) : bare))
 }
 
-const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '080101-14-1234', nric_verified: true }
+const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '030303-14-1234', nric_verified: true }
 const mountAs = (status: string) => render(
   <AuthContext.Provider value={{
     status, profile: status === 'ready' ? profile : null, token: status === 'ready' ? 'tkn' : null,
@@ -95,7 +95,7 @@ const formShown = () => screen.findAllByText('scholarship.apply.section.results'
 
 const complete: ApplyFormState = {
   // `other`, a fixed choice: a source code these intakes do not serve is cleared (per-gift sources).
-  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '080101-14-1234', referringOrg: 'other',
+  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
   homeState: 'Selangor', phone: '012-345 6789',
   householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
   parentName: '', parentPhone: '', callLanguage: '',
@@ -386,7 +386,7 @@ describe('a refused submit (TD-337 codes, and TD-340)', () => {
 
   it('TD-340: an NRIC already taken (a server answer) stays on the About Me tab', async () => {
     claim.mockResolvedValueOnce({ status: 'exists' })
-    const unverified = { ...profile, nric_verified: false, nric: '080101-14-9999' }
+    const unverified = { ...profile, nric_verified: false, nric: '030303-14-9999' }
     // The draft never holds the IC: she lands on About Me and TYPES the one she claims, then walks on.
     seedApplyDraft(complete, 'personal', 'bp')
     render(
@@ -396,7 +396,7 @@ describe('a refused submit (TD-337 codes, and TD-340)', () => {
     )
     await screen.findByTestId('apply-gift-line')
     await screen.findByDisplayValue('Priya')                     // the draft has landed on About Me
-    fireEvent.change(screen.getByDisplayValue('080101-14-9999'), { target: { value: '080101141234' } })
+    fireEvent.change(screen.getByDisplayValue('030303-14-9999'), { target: { value: '030303141234' } })
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'scholarship.apply.continue' }))
     await signAndSubmit('Priya')
     expect(await screen.findByText('scholarship.apply.error.nricTaken')).toBeTruthy()

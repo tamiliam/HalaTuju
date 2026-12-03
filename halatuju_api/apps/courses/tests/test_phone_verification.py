@@ -20,7 +20,7 @@ class TestPhoneVerifyStart(TestCase):
         cache.clear()                       # rate-limit counter lives in the cache
         self.factory = APIRequestFactory()
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='pv-s-1', nric='040815-10-2022', contact_phone='012-345 6789')
+            supabase_user_id='pv-s-1', nric='030303-10-2022', contact_phone='012-345 6789')
 
     def _post(self, data=None):
         request = self.factory.post('/api/v1/profile/verify-phone/send/', data or {}, format='json')
@@ -71,7 +71,7 @@ class TestPhoneVerifyCheck(TestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='pv-c-1', nric='040815-11-2022', contact_phone='012-345 6789')
+            supabase_user_id='pv-c-1', nric='030303-11-2022', contact_phone='012-345 6789')
 
     def _post(self, data):
         request = self.factory.post('/api/v1/profile/verify-phone/check/', data, format='json')
@@ -122,7 +122,7 @@ class TestPhoneVerifyPaused(TestCase):
         cache.clear()
         self.factory = APIRequestFactory()
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='pv-p-1', nric='040815-12-2022', contact_phone='012-345 6789')
+            supabase_user_id='pv-p-1', nric='030303-12-2022', contact_phone='012-345 6789')
 
     @unittest.mock.patch(f'{_W}.start_phone_verification')
     def test_start_paused_403_no_twilio(self, m_start):

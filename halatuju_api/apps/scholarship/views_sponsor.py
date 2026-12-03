@@ -219,7 +219,7 @@ class SponsorRegisterView(SponsorMixin, APIView):
         # Best-effort: alert the admin there's a new sponsor to vet.
         send_sponsor_interest_admin_email(
             name=sponsor.name, email=sponsor.email,
-            organisation=sponsor.organisation, message=sponsor.note,
+            organisation=sponsor.organisation, message=sponsor.note, ref=f'sponsor {sponsor.pk}',
         )
         return Response(SponsorSerializer(sponsor).data, status=status.HTTP_201_CREATED)
 

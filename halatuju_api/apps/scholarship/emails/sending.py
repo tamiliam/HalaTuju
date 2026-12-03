@@ -211,7 +211,7 @@ def _join_line(meeting_url, lang='en'):
 
 
 
-def _send_plain(to_email, subject, body, reply_to=None):
+def _send_plain(to_email, subject, body, reply_to=None, app_id=None):
     if not to_email:
         return False
     _meter_email()
@@ -222,5 +222,5 @@ def _send_plain(to_email, subject, body, reply_to=None):
                      headers=_interview_unsub_headers()).send()
         return True
     except Exception as exc:
-        _log_send_failure('reviewer interview email', exc)
+        _log_send_failure('reviewer interview email', exc, app_id=app_id)
         return False

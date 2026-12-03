@@ -25,10 +25,10 @@ from apps.scholarship.tests.test_doc_parse import _KWSP, _LETTER
 _STUDENT = 'KAVI A/L RAMAN'
 _MOTHER = 'LETCHUMI A/P CONTOH'
 _FATHER = 'RAMAN A/L CONTOH'
-_MOTHER_NRIC = '760101-04-5002'
-_FATHER_NRIC = '730101-04-5001'
+_MOTHER_NRIC = '000101-04-5002'
+_FATHER_NRIC = '000101-04-5011'
 _STRANGER = 'SOMEONE ELSE ENTIRELY'
-_STRANGER_NRIC = '800808-08-8888'
+_STRANGER_NRIC = '030303-08-8888'
 
 
 class _QS(list):
@@ -91,7 +91,7 @@ def _slip(*, name=_MOTHER, nric=_MOTHER_NRIC):
 def _app(docs, *, route='str'):
     app = SimpleNamespace(income_route=route, income_earner='mother',
                           income_working_members=['mother'] if route == 'salary' else [],
-                          profile=SimpleNamespace(name=_STUDENT, nric='050101-04-9999'),
+                          profile=SimpleNamespace(name=_STUDENT, nric='030303-04-9999'),
                           cohort=SimpleNamespace(year=2026))
     app.documents = _Docs(docs)
     for d in docs:
@@ -124,11 +124,11 @@ class TestNameGuard(SimpleTestCase):
         self.assertEqual(clean_person_name('AB'), '')
 
     def test_label_with_glued_ic_is_not_read(self):
-        self.assertEqual(clean_person_name('NAME 800101-14-1234'), '')
+        self.assertEqual(clean_person_name('NAME 000101-14-1234'), '')
 
     def test_real_name_keeps_its_name_and_drops_a_glued_ic(self):
-        self.assertEqual(clean_person_name('SITI BINTI CONTOH 800101141234'), 'SITI BINTI CONTOH')
-        self.assertEqual(clean_person_name(': SITI BINTI CONTOH (800101-14-1234)'), 'SITI BINTI CONTOH')
+        self.assertEqual(clean_person_name('SITI BINTI CONTOH 000101141234'), 'SITI BINTI CONTOH')
+        self.assertEqual(clean_person_name(': SITI BINTI CONTOH (000101-14-1234)'), 'SITI BINTI CONTOH')
         self.assertEqual(clean_person_name(_MOTHER), _MOTHER)
 
     def test_blank_and_none(self):

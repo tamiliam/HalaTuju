@@ -9,7 +9,7 @@ reply-to (the support address). The reminder has its own subject.
 """
 from django.core.mail import EmailMessage
 from .sending import _interview_unsub_headers
-from .shared import _DEFAULT_NAME, _P, _meter_email, logger
+from .shared import _DEFAULT_NAME, _P, _log_send_failure, _meter_email
 from .student_decisions import normalise_lang
 
 
@@ -68,8 +68,8 @@ def send_request_info_email(to_email, applicant_name, programme_name, note, lang
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send request-info email to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('request-info email', exc)
         return False
 
 
@@ -145,8 +145,8 @@ def send_query_reminder_email(to_email, applicant_name, programme_name, n_querie
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send query-reminder email to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('query-reminder email', exc)
         return False
 
 
@@ -202,6 +202,6 @@ def send_query_raised_email(to_email, applicant_name, programme_name, n_queries,
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send query-raised email to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('query-raised email', exc)
         return False

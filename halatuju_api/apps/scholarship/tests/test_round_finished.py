@@ -59,7 +59,7 @@ class TestFinishingARound(TestCase):
         defaults.update(kw)
         return ScholarshipCohort.objects.create(**defaults)
 
-    def _application(self, cohort, *, submitted, nric='900101010101'):
+    def _application(self, cohort, *, submitted, nric='030303010101'):
         """⚠ SUBMITTED IS A STATUS, NOT A TIMESTAMP. `submitted_at` is `auto_now_add`, so it is
         stamped when the row is CREATED and is never null — the first cut of this helper set it to
         None and the count it fed read zero for everybody. `shortlisted` means started-not-yet-
@@ -107,8 +107,8 @@ class TestFinishingARound(TestCase):
         """⚠ SERVED, NOT DERIVED. The badge and the "close for good" dialog both read these; a
         browser copy of the rule would eventually disagree with the control beside it."""
         y = self._year()
-        self._application(y, submitted=True, nric='900101010102')
-        self._application(y, submitted=False, nric='900101010103')
+        self._application(y, submitted=True, nric='030303010102')
+        self._application(y, submitted=False, nric='030303010103')
         self._auth()
         r = self.client.get(f'/api/v1/admin/scholarship/programmes/{self.prog.id}/years/')
         row = r.json()['years'][0]
@@ -229,20 +229,20 @@ class TestTheGracePeriod(TestCase):
         """The 1–7 July 2026 behaviour, pinned. `confirm_profile` reaches the completeness check
         (it raises `IncompleteProfileError` on this bare fixture) rather than being stopped by the
         round — that is the proof the round did not refuse it."""
-        app = self._shortlisted(self._round(), '900101010201')
+        app = self._shortlisted(self._round(), '030303010201')
         with self.assertRaises(Exception) as caught:
             confirm_profile(app)
         self.assertNotIsInstance(caught.exception, RoundFinishedError)
 
     def test_a_FINISHED_round_refuses_a_late_submission(self):
-        app = self._shortlisted(self._round(finished_at=timezone.now()), '900101010202')
+        app = self._shortlisted(self._round(finished_at=timezone.now()), '030303010202')
         with self.assertRaises(RoundFinishedError):
             confirm_profile(app)
 
     def test_the_refusal_comes_BEFORE_the_completeness_check(self):
         """Nothing the student uploads can fix a finished round, so pointing them at a missing
         document would be advice they cannot act on. The order is the message."""
-        app = self._shortlisted(self._round(finished_at=timezone.now()), '900101010203')
+        app = self._shortlisted(self._round(finished_at=timezone.now()), '030303010203')
         with self.assertRaises(RoundFinishedError):
             confirm_profile(app)
         app.refresh_from_db()

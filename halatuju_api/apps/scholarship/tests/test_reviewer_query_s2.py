@@ -33,7 +33,7 @@ class _Base(TestCase):
 
     def _app(self, suffix='1', **kw):
         p = StudentProfile.objects.create(
-            supabase_user_id=f's2-{suffix}', name='Anbu A/L Raj', nric='030101-14-1234',
+            supabase_user_id=f's2-{suffix}', name='Anbu A/L Raj', nric='030303-14-1234',
             household_income=1500, household_size=5)
         # Default: father earns + mother homemaker so the S1 parent gaps don't fire.
         defaults = dict(cohort=self.cohort, profile=p, status='profile_complete',

@@ -11,8 +11,8 @@ from django.test import SimpleTestCase
 
 from apps.scholarship import pathway_engine as pe
 
-NRIC = '990101-14-5678'
-OTHER_NRIC = '980202-10-1234'
+NRIC = '030303-14-5678'
+OTHER_NRIC = '000101-10-1234'
 NAME = 'ZORBEX QUENTARO BIN ALFEN'
 UUM, UPSI = 'UNIVERSITI UTARA MALAYSIA', 'UNIVERSITI PENDIDIKAN SULTAN IDRIS'
 UNIMAS, UTHM = 'UNIVERSITI MALAYSIA SARAWAK', 'UNIVERSITI TUN HUSSEIN ONN MALAYSIA'
@@ -237,7 +237,7 @@ class Ocr14NoIcLockTest(SimpleTestCase):
     def test_a_lock_carrying_an_ic_refuses(self):
         from apps.scholarship import offer_exact
         for lane in ('ua:UNIMAS', 'ua:UTHM'):
-            for ic in (NRIC, OTHER_NRIC, '990101145678'):
+            for ic in (NRIC, OTHER_NRIC, '030303145678'):
                 with self.subTest(lane=lane, ic=ic), mock.patch(self.DIAG, return_value=_lock(lane, ic)):
                     self.assertIsNone(offer_exact.exact_read('x', profile_nric=NRIC))
 
@@ -250,7 +250,7 @@ class Ocr14NoIcLockTest(SimpleTestCase):
     def test_ic_printed_refuses_every_ic_shape(self):
         # The phase 2 UNIMAS / UTHM readers reuse offer_parse_uum.ic_printed (made-up numbers).
         from apps.scholarship.offer_parse_uum import ic_printed
-        for ic in (NRIC, '990101145678', '990101 14 5678', 'No. K/P : 990101-14-5678'):
+        for ic in (NRIC, '030303145678', '030303 14 5678', 'No. K/P : 030303-14-5678'):
             with self.subTest(ic=ic):
                 self.assertTrue(ic_printed(ic))
         self.assertFalse(ic_printed('Tel : 082-583 000'))

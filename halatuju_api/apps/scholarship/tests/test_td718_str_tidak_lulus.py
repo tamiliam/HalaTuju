@@ -18,7 +18,7 @@ from django.test import SimpleTestCase, TestCase
 from apps.scholarship.doc_parse import parse_by_labels
 from apps.scholarship.tests.test_td718_str_not_approved import _desktop_columns, _desktop_rows, _mobile
 
-_NAME, _NRIC = 'MEENA A/P TESTKUMAR', '850505105432'
+_NAME, _NRIC = 'MEENA A/P TESTKUMAR', '030303105432'
 _TAIL = ['Maklumat Pembayaran', 'Alasan Permohonan', 'Maklumat Anak', 'Kembali']
 
 

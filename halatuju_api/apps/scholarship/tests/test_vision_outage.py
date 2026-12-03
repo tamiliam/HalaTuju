@@ -16,7 +16,7 @@ class TestVisionOutage(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        cls.profile = StudentProfile.objects.create(supabase_user_id='vo', nric='030101-14-1234')
+        cls.profile = StudentProfile.objects.create(supabase_user_id='vo', nric='030303-14-1234')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted')
 
@@ -42,7 +42,7 @@ class TestVisionOutage(TestCase):
 
     def test_any_success_is_not_down(self):
         self._doc(error='API quota exceeded')
-        self._doc(nric='030101-14-1234', name='Student')  # a success
+        self._doc(nric='030303-14-1234', name='Student')  # a success
         is_down, _ = detect_vision_outage()
         self.assertFalse(is_down)
 
@@ -70,7 +70,7 @@ class TestVisionOutage(TestCase):
 
     @override_settings(ADMIN_NOTIFY_EMAIL='tamiliam@gmail.com')
     def test_command_no_email_when_ok(self):
-        self._doc(nric='030101-14-1234', name='Student')  # a success → not down
+        self._doc(nric='030303-14-1234', name='Student')  # a success → not down
         call_command('alert_vision_outage')
         self.assertEqual(len(mail.outbox), 0)
 

@@ -36,7 +36,7 @@ describe('SourceStudent', () => {
     render(<SourceStudent id="104" />)
     const profile = await screen.findByTestId('student-profile')
     for (const v of ['SMK Taman Melawati', 'Selangor', 'admin.sourceConsole.level.stpm', '012-345 6789',
-      'harish.k@example.com']) expect(profile.textContent).toContain(v)
+      'arivan.c@example.com']) expect(profile.textContent).toContain(v)
     const app = screen.getByTestId('student-application')
     expect(app.textContent).toContain('Harapan Bursary')
     expect(app.textContent).toContain('admin.sourceConsole.student.toldOn|admin.sourceConsole.stage.awarded,')

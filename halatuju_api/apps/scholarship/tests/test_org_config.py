@@ -413,7 +413,7 @@ class TestPerOrgClarifyCap(TestCase):
         from apps.courses.models import StudentProfile
         from apps.scholarship.models import ApplicantDocument
         profile = make_student(
-            supabase_user_id=f'occ-{suffix}', name='Priya Devi', nric='030101-14-1234',
+            supabase_user_id=f'occ-{suffix}', name='Priya Devi', nric='030303-14-1234',
             household_income=1200, household_size=3)
         app = make_application(
             'profile_complete', cohort=cohort, student=profile,

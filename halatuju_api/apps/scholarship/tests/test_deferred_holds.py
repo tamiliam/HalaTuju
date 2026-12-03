@@ -47,9 +47,9 @@ class _Sync(TestCase):
             'profile_complete', income_route='salary', income_working_members=['father', 'mother'],
             income_earner='', father_name='Ayah Contoh', father_occupation='fisherman', mother_name='Ibu Contoh',
             mother_occupation='private', other_family_members=[],
-            student=make_student(name='PELAJAR CONTOH', nric='080115-05-0132'))
+            student=make_student(name='PELAJAR CONTOH', nric='030303-05-0132'))
         create_document(application=app, doc_type='parent_ic', household_member='father',
-                        vision_name='AYAH CONTOH', vision_nric='700707-05-5671',
+                        vision_name='AYAH CONTOH', vision_nric='030303-05-5671',
                         storage_path=f'test/pic/{app.id}', vision_run_at=timezone.now())
         _doc(app, 'salary_slip', _slip('private', gross_income='1,450.00'), member='father')
         return app

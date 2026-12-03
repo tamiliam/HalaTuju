@@ -20,7 +20,7 @@ from apps.scholarship.vision import _lock_nric_if_confirmed
 from apps.scholarship.tests.factories import create_document
 
 CARD = 'THARANI A/P A.UDAYA KUMAR'
-NRIC = '080722-14-1140'
+NRIC = '030303-14-1140'
 
 
 class _Base(TestCase):
@@ -61,7 +61,7 @@ class TestTakingTheLock(_Base):
         self.assertFalse(self._locked())
 
     def test_a_wrong_digit_leaves_it_open(self):
-        self.profile.nric = '080722-11-1140'      # #106's actual defect
+        self.profile.nric = '030303-11-1140'      # #106's actual defect
         self.profile.save(update_fields=['nric'])
         _lock_nric_if_confirmed(self._ic())
         self.assertFalse(self._locked())
@@ -71,7 +71,7 @@ class TestTakingTheLock(_Base):
         the student. The parent's own name and number are on that card, so without the
         doc_type guard this would lock the student's record to their parent's identity."""
         _lock_nric_if_confirmed(
-            self._ic(name='A.UDAYA KUMAR A/L ANDIAPPAN', nric='720709-10-5105',
+            self._ic(name='A.UDAYA KUMAR A/L ANDIAPPAN', nric='000101-10-5105',
                      doc_type='parent_ic'))
         self.assertFalse(self._locked())
         # …and the student's own card, same call, still does.
@@ -83,7 +83,7 @@ class TestTakingTheLock(_Base):
         reason the lock is stored rather than derived."""
         _lock_nric_if_confirmed(self._ic())
         self.assertTrue(self._locked())
-        _lock_nric_if_confirmed(self._ic(name='SOMEBODY ELSE', nric='990101-05-1234'))
+        _lock_nric_if_confirmed(self._ic(name='SOMEBODY ELSE', nric='000101-05-1234'))
         self.assertTrue(self._locked())
 
     def test_a_clash_with_an_already_verified_holder_is_declined_not_raised(self):

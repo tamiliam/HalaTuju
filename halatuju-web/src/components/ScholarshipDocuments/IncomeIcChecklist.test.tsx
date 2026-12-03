@@ -14,7 +14,7 @@ const t = (key: string) => key
 
 function icDoc(extra: Partial<IncomeIcCheck>): ApplicantDocument {
   const income_ic_check = {
-    member: 'mother', name: 'RAMAN A/L CONTOH', nric: '730101-04-5001', address: '',
+    member: 'mother', name: 'RAMAN A/L CONTOH', nric: '030303-04-5001', address: '',
     name_status: 'match', readable: true, proof_kind: 'str',
     proof_name_status: 'mismatch', proof_nric_status: 'mismatch', chain_verified: true, wrong_card: true,
     ...extra,

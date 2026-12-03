@@ -95,7 +95,7 @@ class TestNricClaim(TestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_invalid_nric_age_too_old_rejected(self):
-        resp = self._post('user-a', {'nric': '800815-01-2022'})  # born 1980, age 46
+        resp = self._post('user-a', {'nric': '000101-01-2022'})  # born 2000, age 26
         self.assertEqual(resp.status_code, 400)
 
     def test_invalid_nric_age_too_young_rejected(self):

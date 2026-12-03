@@ -50,7 +50,7 @@ def _now_on_commit():
 class _Base(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.app = make_application(student=make_student(name='MADE UP STUDENT', nric='010101-01-0101'))
+        cls.app = make_application(student=make_student(name='MADE UP STUDENT', nric='030303-01-0101'))
 
     def doc(self, doc_type='parent_ic', **kw):
         kw.setdefault('storage_path', 'blob')

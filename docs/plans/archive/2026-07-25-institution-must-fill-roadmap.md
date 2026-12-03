@@ -32,7 +32,7 @@ Every blank is pre-review, and they are **five distinct causes needing different
 | **Pre-U split** — the value sits in `pre_u_institution` only; the sponsor card (single-source, no fallback) can't see it | 8 — #19 #94 #124 #129 #140 #142 #144 (+#141 rejected) | Write the canonical college into `chosen_programme.institution` |
 | **Genuine clash** — the offer names a different, usually private institution than the declared public course (#11 UPO vs UPNM · #64 i-CATS vs UPM · #86 Cyberjaya vs UMK · #113 UTAR vs UMK · #93 UniMAIWP vs UMK) | 5 | Nothing automated. `catalogue_institution` correctly refuses to write a conflict; a human decides |
 | **Catalogue gap** — the course has ZERO `course_institutions` rows, so even a clean offer value can't be validated in (#132 UUM law · #136 UPSI education) | 2 | Catalogue data fix |
-| **Real bug** — #48: `autofill_pathway_from_offer` bailed at the wrong-person guard on 2026‑07‑07 because the offer OCR read "LAKSMITHAA" for "LAKSMITHA"; the doubled-letter tolerance shipped 2026‑07‑08 and the function has never re-run | 1 | Re-run (the tolerance is already live — verified: `_name_status` now returns `match`) |
+| **Real bug** — #48: `autofill_pathway_from_offer` bailed at the wrong-person guard on 2026‑07‑07 because the offer OCR read "KOGILAA" for "KOGILA"; the doubled-letter tolerance shipped 2026‑07‑08 and the function has never re-run | 1 | Re-run (the tolerance is already live — verified: `_name_status` now returns `match`) |
 | **No offer on file yet** | ~14 shortlisted | Catalogue-unique fill works for single-campus |
 
 ### Why the institution is blank at all (root cause)

@@ -144,7 +144,7 @@ class UthmNeverLocksTest(SimpleTestCase):
         """Any 12-digit IC-like number refuses: raw spacing, an en dash, a minus sign, a slash, whitespace runs, a
         split over a line break; on page 1's layout, on page 1's plain layer and on a page 2."""
         from apps.scholarship.tests.test_offer_parse_uum import IC_SHAPES
-        for ic in IC_SHAPES + ('990101145678', '990101-14-5678', '990101 – 14 – 5678', '990101−14−5678'):
+        for ic in IC_SHAPES + ('030303145678', '030303-14-5678', '030303 – 14 – 5678', '030303−14−5678'):
             with self.subTest(ic=ic):
                 lay = layout(extra=('No. K/P :' + ' ' * 30 + ic,))
                 self.assertEqual(read_uthm(lay), (None, 'ic_printed'))
@@ -157,15 +157,15 @@ class UthmNeverLocksTest(SimpleTestCase):
                 self.assertEqual(d['guard'], 'ic_printed')
 
     def test_a_matric_or_reference_is_never_the_ic(self):
-        self.assertEqual(run(layout(rows=rows_with('No Matrik', '990101145678')))['guard'], 'ic_printed')
+        self.assertEqual(run(layout(rows=rows_with('No Matrik', '030303145678')))['guard'], 'ic_printed')
         for matric in ('CE27012', 'CE2701234', '27012345', 'C1270123'):
             with self.subTest(matric=matric):
                 self.assertEqual(run(layout(rows=rows_with('No Matrik', matric)))['guard'], 'no_matrik')
-        for ref in ('UTHM.PPA/100-1/2 (12)', 'CE270123', '990101145678'):
+        for ref in ('UTHM.PPA/100-1/2 (12)', 'CE270123', '030303145678'):
             with self.subTest(ref=ref):
                 head = HEAD_A[:3] + (R + 'Rujukan Kami (Our Ref)     : ' + ref, HEAD_A[4])
                 self.assertIn(run(layout(head=head))['guard'], ('reference_printed', 'ic_printed'))
-        head = HEAD_A[:4] + (R + 'Rujukan Tuan (Your Ref)   : 990101-14-5678',)
+        head = HEAD_A[:4] + (R + 'Rujukan Tuan (Your Ref)   : 030303-14-5678',)
         self.assertEqual(run(layout(head=head))['guard'], 'ic_printed')
 
     def test_diploma_asasi_and_non_degree_refuse(self):
@@ -298,9 +298,9 @@ class UthmNoIcAndWiringTest(SimpleTestCase):
     def test_lock_stores_a_blank_ic_over_a_prior_ai_ic(self):
         lay = layout()
         p1 = plain(lay)
-        prior = {'fields': {'candidate_nric': '990101-14-5678', 'candidate_nric_source': 'label'}}
+        prior = {'fields': {'candidate_nric': '030303-14-5678', 'candidate_nric_source': 'label'}}
         ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, prior=prior,
-                                    profile_nric='990101-14-5678', page1_layout=lay, page_texts=[p1])
+                                    profile_nric='030303-14-5678', page1_layout=lay, page_texts=[p1])
         self.assertIsNotNone(ex)
         self.assertEqual(ex['rules_lane'], LANE)
         self.assertEqual((ex['fields']['candidate_nric'], ex['fields']['candidate_nric_source']), ('', 'none'))
@@ -357,6 +357,6 @@ class UthmNoIcAndWiringTest(SimpleTestCase):
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_rules_page_texts', return_value=[p1]), \
                 mock.patch.object(offer_exact, '_not_inked', return_value=[]):
             ex = offer_exact.exact_offer_read(p1, image=b'%PDF', content_type='application/pdf',
-                                              profile_nric='990101-14-5678')
+                                              profile_nric='030303-14-5678')
         self.assertIsNotNone(ex)
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), ('ua:UTHM', ''))

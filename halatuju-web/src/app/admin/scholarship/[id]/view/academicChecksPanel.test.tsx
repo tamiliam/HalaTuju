@@ -48,15 +48,15 @@ const higher = (chips: unknown[], c: Record<string, unknown> = {}) => base('high
     note: '', note_kind: '', note_path: '', uncertain: [{ subject: 'Ekonomi', typed: 'A', slip: 'A-' }], ...c },
 })
 const semester = (chips: unknown[], c: Record<string, unknown> = {}) => base('semester_result', chips, {
-  semester_check: { name: 'SAMPLE SEMESTER NAME', nric: '050505050005', cgpa: '3.71', name_status: 'match',
+  semester_check: { name: 'SAMPLE SEMESTER NAME', nric: '030303050005', cgpa: '3.71', name_status: 'match',
     nric_status: 'match', ...c },
 })
 const leaving = (chips: unknown[], c: Record<string, unknown> = {}) => base('school_leaving_cert', chips, {
   school_leaving_check: { school: 'SMK SAMPLE DOC SCHOOL', school_status: 'partial', name: 'SAMPLE LEAVING NAME',
-    name_status: 'match', nric: '050505050005', nric_status: 'match', kelakuan: 'Baik', kelakuan_status: 'good',
+    name_status: 'match', nric: '030303050005', nric_status: 'match', kelakuan: 'Baik', kelakuan_status: 'good',
     activities: '', ...c },
 })
-const app = (doc: unknown) => ({ name: 'SAMPLE STUDENT', nric: '050505050009', school: 'SMK SAMPLE APP SCHOOL',
+const app = (doc: unknown) => ({ name: 'SAMPLE STUDENT', nric: '030303050009', school: 'SMK SAMPLE APP SCHOOL',
   income_route: '', income_earner: '', documents: [doc], verdict: [] }) as unknown as AdminScholarshipDetail
 
 function open(doc: unknown) {
@@ -83,8 +83,8 @@ describe('the Checks panel for an academic document', () => {
   test.each([
     ['results slip', slip(SLIP), ['SAMPLE SLIP NAME', 'SAMPLE STUDENT']],
     ['higher results', higher(HIGHER), ['SAMPLE HIGHER NAME', 'SAMPLE STUDENT']],
-    ['semester result', semester(SEMESTER), ['SAMPLE SEMESTER NAME', '050505', 'SAMPLE STUDENT']],
-    ['school-leaving', leaving(LEAVING), ['SAMPLE LEAVING NAME', '050505', 'SMK SAMPLE', 'SAMPLE STUDENT']],
+    ['semester result', semester(SEMESTER), ['SAMPLE SEMESTER NAME', '030303', 'SAMPLE STUDENT']],
+    ['school-leaving', leaving(LEAVING), ['SAMPLE LEAVING NAME', '030303', 'SMK SAMPLE', 'SAMPLE STUDENT']],
   ])('%s: names, IC numbers and schools are in the panel, never in the drawer row', async (_n, doc, secrets) => {
     const drawer = open(doc).drawer
     for (const s of secrets) expect(drawer).not.toContain(s)
@@ -130,8 +130,8 @@ describe('the Checks panel for an academic document', () => {
 
   test('semester result: Name, IC No (formatted) and the CGPA as a plain value with no colour', async () => {
     const c = await panel(semester(SEMESTER))
-    expect(text(c, 'checks.academic.onDoc.ic_no')).toBe('050505-05-0005')
-    expect(text(c, 'checks.academic.onApp.ic_no')).toBe('050505-05-0009')
+    expect(text(c, 'checks.academic.onDoc.ic_no')).toBe('030303-05-0005')
+    expect(text(c, 'checks.academic.onApp.ic_no')).toBe('030303-05-0009')
     expect(text(c, 'fact.cgpa')).toBe('3.71')
     expect(row(c, 'fact.cgpa')!.querySelector('dd span')!.className).toBe('')
   })
@@ -141,7 +141,7 @@ describe('the Checks panel for an academic document', () => {
     expect(text(c, 'checks.academic.onDoc.school')).toBe('SMK SAMPLE DOC SCHOOL')
     expect(text(c, 'checks.academic.onApp.school')).toBe('SMK SAMPLE APP SCHOOL')
     expect(text(c, 'checks.academic.onDoc.name')).toBe('SAMPLE LEAVING NAME')
-    expect(text(c, 'checks.academic.onDoc.ic_no')).toBe('050505-05-0005')
+    expect(text(c, 'checks.academic.onDoc.ic_no')).toBe('030303-05-0005')
     expect(text(c, 'fact.behaviour')).toBe('Sederhana')
     expect(row(c, 'fact.behaviour')!.querySelector('dd span')!.className).toContain(STATE_COLOURS.amber.text)
   })
@@ -159,7 +159,7 @@ describe('the Checks panel for an academic document', () => {
     const c = await panel(leaving([chip('type', 'red', 'not_school_leaving_cert'), chip('school', 'red', 'capped'),
       chip('name', 'red', 'capped'), chip('ic_no', 'red', 'capped'), chip('behaviour', 'red', 'capped')]))
     const all = c.textContent || ''
-    for (const s of ['SMK SAMPLE DOC SCHOOL', 'SAMPLE LEAVING NAME', '050505-05-0005', 'Baik']) expect(all).not.toContain(s)
+    for (const s of ['SMK SAMPLE DOC SCHOOL', 'SAMPLE LEAVING NAME', '030303-05-0005', 'Baik']) expect(all).not.toContain(s)
     expect(text(c, 'checks.academic.onDoc.name')).toBe('Not shown')
     expect(text(c, 'checks.academic.onApp.name')).toBe('SAMPLE STUDENT')
     expect(row(c, 'fact.behaviour')).toBeNull()

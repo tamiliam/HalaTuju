@@ -179,6 +179,9 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics
                 if kept is not served['warnings']:
                     served = {**served, 'warnings': kept}
+            if self.chip_audience == 'officer' and isinstance(served.get('warnings'), list) and served['warnings']:
+                from ..vision.warning_words import plain_warnings    # TD-861: staff read words, not field keys
+                served = {**served, 'warnings': plain_warnings(served['warnings'])}
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)

@@ -109,14 +109,14 @@ class TestTidyParentageMarker:
 
     `vision._NAME_NOISE` tolerates 'A/ P' when COMPARING names (added for application #20 so a
     typed space would stop reading as a false Name mismatch against the student's own IC). That
-    tolerance is why nothing ever flagged #20's stored name — she typed 'SHARVANI A/ P
-    KANAGEVELLU' on the truthfulness declaration, `submit_application` promoted the signature to
-    `profile.name` verbatim, and her MyKad reads 'SHARVANI A/P KANAGEVELLU'.
+    tolerance is why nothing ever flagged #20's stored name — she typed 'NIROSHA A/ P
+    BALASUBRAMANIAM' on the truthfulness declaration, `submit_application` promoted the signature to
+    `profile.name` verbatim, and her MyKad reads 'NIROSHA A/P BALASUBRAMANIAM'.
     """
 
     def test_the_real_case(self):
-        assert tidy_parentage_marker('SHARVANI A/ P KANAGEVELLU') == \
-            'SHARVANI A/P KANAGEVELLU'
+        assert tidy_parentage_marker('NIROSHA A/ P BALASUBRAMANIAM') == \
+            'NIROSHA A/P BALASUBRAMANIAM'
 
     @pytest.mark.parametrize('typed', [
         'PRIYA A/ P MURUGAN', 'PRIYA A / P MURUGAN', 'PRIYA A /P MURUGAN',
@@ -131,11 +131,11 @@ class TestTidyParentageMarker:
         assert tidy_parentage_marker(f'RAJ {spaced} KUMAR') == f'RAJ {marker} KUMAR'
 
     def test_idempotent(self):
-        once = tidy_parentage_marker('SHARVANI A/ P KANAGEVELLU')
+        once = tidy_parentage_marker('NIROSHA A/ P BALASUBRAMANIAM')
         assert tidy_parentage_marker(once) == once
 
     def test_leaves_a_name_without_a_marker_completely_alone(self):
-        for name in ['TAN WEI MING', 'NUR AISYAH BINTI ABDULLAH', 'SHARVANI KANAGEVELLU', '']:
+        for name in ['TAN WEI MING', 'NUR AISYAH BINTI ABDULLAH', 'NIROSHA BALASUBRAMANIAM', '']:
             assert tidy_parentage_marker(name) == name
 
     def test_never_touches_spacing_between_NAME_words(self):
@@ -145,5 +145,5 @@ class TestTidyParentageMarker:
 
     def test_cannot_eat_a_letter_from_an_adjacent_name(self):
         # 'A' and 'P' as whole tokens only — a name ENDING in those letters is not a marker.
-        assert tidy_parentage_marker('KALAI A/ P SUPRAMANIAM') == 'KALAI A/P SUPRAMANIAM'
+        assert tidy_parentage_marker('REVATHI A/ P SANTHANAM') == 'REVATHI A/P SANTHANAM'
         assert tidy_parentage_marker('MAYA / P SOMETHING') == 'MAYA / P SOMETHING'

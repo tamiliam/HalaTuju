@@ -35,7 +35,8 @@ class Command(BaseCommand):
                 for (sid, name, contact, category, message, created_at) in rows:
                     ok = send_contact_submission_admin_email(
                         to_email=to_email, name=name, contact=contact,
-                        category=category, message=message, created_at=created_at)
+                        category=category, message=message, created_at=created_at,
+                        ref=f'contact submission {sid}')
                     if ok:
                         cur.execute("UPDATE contact_submissions SET read = true WHERE id = %s", [sid])
                         sent.append(sid)

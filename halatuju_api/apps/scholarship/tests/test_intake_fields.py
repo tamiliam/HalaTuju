@@ -13,7 +13,7 @@ class TestApplicationIntakeFields:
         cohort = ScholarshipCohort.objects.create(
             code='b40-test', name='B40 Test', year=2026, is_active=True, is_open=True)
         profile = StudentProfile.objects.create(
-            supabase_user_id='intake-user', nric='040815-01-2022', name='Test Student')
+            supabase_user_id='intake-user', nric='000101-01-2022', name='Test Student')
         validated = {
             'consent_to_contact': True,
             'field_of_study': 'engineering',
@@ -59,7 +59,7 @@ class TestApplicationIntakeFields:
         cohort = ScholarshipCohort.objects.create(
             code='b40-sure', name='B40 Test', year=2026, is_active=True, is_open=True)
         profile = StudentProfile.objects.create(
-            supabase_user_id='plans-sure', nric='050202-02-2022', name='Sure Student')
+            supabase_user_id='plans-sure', nric='030303-02-2022', name='Sure Student')
         validated = {
             'consent_to_contact': True,
             'pathway_certainty': 'sure',
@@ -92,7 +92,7 @@ class TestApplicationIntakeFields:
         cohort = ScholarshipCohort.objects.create(
             code='b40-unsure', name='B40 Test', year=2026, is_active=True, is_open=True)
         profile = StudentProfile.objects.create(
-            supabase_user_id='plans-unsure', nric='050202-02-3033', name='Unsure Student')
+            supabase_user_id='plans-unsure', nric='030303-02-3033', name='Unsure Student')
         validated = {
             'consent_to_contact': True,
             'pathway_certainty': 'uncertain',
@@ -116,7 +116,7 @@ class TestApplicationIntakeFields:
         cohort = ScholarshipCohort.objects.create(
             code='b40-decl', name='B40 Test', year=2026, is_active=True, is_open=True)
         profile = StudentProfile.objects.create(
-            supabase_user_id='decl-user', nric='050202-02-4044', name='Sign Student')
+            supabase_user_id='decl-user', nric='030303-02-4044', name='Sign Student')
         app = create_application(
             profile=profile, cohort=cohort,
             validated_data={'consent_to_contact': True, 'declaration_name': 'Sign Student'},
@@ -131,7 +131,7 @@ class TestApplicationIntakeFields:
         cohort = ScholarshipCohort.objects.create(
             code='b40-nodecl', name='B40 Test', year=2026, is_active=True, is_open=True)
         profile = StudentProfile.objects.create(
-            supabase_user_id='nodecl-user', nric='050202-02-5055', name='No Sign')
+            supabase_user_id='nodecl-user', nric='030303-02-5055', name='No Sign')
         app = create_application(
             profile=profile, cohort=cohort,
             validated_data={'consent_to_contact': True},
@@ -157,8 +157,8 @@ class TestApplicationIntakeFields:
         assert 'school' in s.errors
 
     def test_create_serializer_accepts_normal_length_name(self):
-        """A realistic long full name (e.g. POVIENTHIRAN A/L R MARIMUTU) is fine."""
+        """A realistic long full name (e.g. THEVENDRAN A/L R MANICKAM) is fine."""
         s = ApplicationCreateSerializer(data={
-            'consent_to_contact': True, 'name': 'POVIENTHIRAN A/L R MARIMUTU', 'school': 'SMK Bandar Puteri Klang',
+            'consent_to_contact': True, 'name': 'THEVENDRAN A/L R MANICKAM', 'school': 'SMK Bandar Puteri Klang',
         })
         assert s.is_valid(), s.errors

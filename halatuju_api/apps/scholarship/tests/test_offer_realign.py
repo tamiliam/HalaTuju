@@ -126,7 +126,7 @@ class SkipTest(_Base):
 
     def test_another_persons_letter(self):
         app = self._app()
-        self._assert_skip(app, _offer(app, UITM_LETTER, nric='990101-01-9999'), 'not_own_letter')
+        self._assert_skip(app, _offer(app, UITM_LETTER, nric='000101-01-9999'), 'not_own_letter')
 
     def test_a_course_open_to_all(self):
         app = self._app(pick={'course_id': 'UE6343002', 'course_name': 'x', 'institution': 'Universiti Teknologi MARA'})
@@ -322,7 +322,7 @@ class ReviewFindingsRealignTest(_Base):
     def test_10_the_backfill_dry_run_plans_on_the_live_offer(self):
         app = self._app()
         _offer(app, UITM_LETTER)                                       # live, Bumi-only
-        newer = _offer(app, UITM_LETTER, nric='990101-01-9999')       # someone else's letter…
+        newer = _offer(app, UITM_LETTER, nric='000101-01-9999')       # someone else's letter…
         newer.superseded_at = timezone.now()                          # …newest, but replaced
         newer.save(update_fields=['superseded_at'])
         out = StringIO()

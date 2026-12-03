@@ -211,7 +211,7 @@ class TestQcFloorRuleNotMet(TestCase):
                                   name='Reviewer', email='rnmrev@example.com')
 
     def setUp(self):
-        p = make_student(supabase_user_id='srnm', nric='030101-14-0077', name='Kavi')
+        p = make_student(supabase_user_id='srnm', nric='030303-14-0077', name='Kavi')
         self.app = make_application('awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
                                     reviewer=self.reviewer)
 
@@ -288,7 +288,7 @@ class TestQcFloorRuleNotMet(TestCase):
         self.assertEqual(app.qc_override_reason, '')
 
     def test_a_decline_is_unaffected(self):
-        p = make_student(supabase_user_id='srnm-d', nric='030101-14-0078', name='Nila')
+        p = make_student(supabase_user_id='srnm-d', nric='030303-14-0078', name='Nila')
         self.app = make_application('awaiting_qc', outcome='decline', cohort=self.cohort, student=p,
                                     reviewer=self.reviewer)
         verdict = self._clean_but(fact('pathway', 'review', ['x'], ['pathway_start_year_outside']))

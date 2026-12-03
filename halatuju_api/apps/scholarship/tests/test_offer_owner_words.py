@@ -24,7 +24,7 @@ INTAKE, CODE = 'SESI I-2031/2032', 'UH6481001'
 #: A synthetic UMS letter's visible text carrying all 11 owner phrases.
 FULL = """BAHAGIAN PERKHIDMATAN AKADEMIK
 Rujukan :      UMS/PPA/100-1/2/3
-No. Kad Pengenalan :      010203-14-5678
+No. Kad Pengenalan :      030303-14-5678
 TAWARAN KEMASUKAN KE UNIVERSITI MALAYSIA SABAH SESI I-2031/2032
 Tahniah, sukacita dimaklumkan bahawa ZORBEX A/L QUENTARO telah ditawarkan tempat
 Program :      Ijazah Sarjana Muda Sains Komputer Dengan Kepujian
@@ -171,7 +171,7 @@ class TestLaterPages(SimpleTestCase):
     def test_a_second_offer_refuses(self):
         for page2 in ('TAWARAN KEMASUKAN KE UNIVERSITI MALAYSIA SABAH',
                       'untuk mendapat Diploma Sains Marin dan sebanyak 90 jam kredit',
-                      'No. Kad Pengenalan : 020304-15-6789',
+                      'No. Kad Pengenalan : 000101-15-6789',
                       'Tarikh Lapor Diri :\n5 Oktober 2031'):
             with self.subTest(page2=page2):
                 self.assertEqual(later_pages_refusal([page2], NRIC, '28 Sep 2031'), 'second_offer')
@@ -231,7 +231,7 @@ class TestLaterPages(SimpleTestCase):
 
     def test_the_conditions_page_still_refuses_a_second_offer_on_it(self):
         head = 'SYARAT-SYARAT TAWARAN KEMASUKAN SESI 2031/2032.\n'
-        for rest in ('TAWARAN KEMASUKAN KE UNIVERSITI MALAYSIA SABAH', 'No. Kad Pengenalan : 020304-15-6789',
+        for rest in ('TAWARAN KEMASUKAN KE UNIVERSITI MALAYSIA SABAH', 'No. Kad Pengenalan : 000101-15-6789',
                      'untuk mendapat Diploma Sains Marin dan sebanyak 90 jam kredit'):
             with self.subTest(rest=rest):
                 self.assertEqual(later_pages_refusal([head + rest], NRIC, '28 Sep 2031'), 'second_offer')
@@ -333,7 +333,7 @@ class TestSecondOfferWired(SimpleTestCase):
     """Round 3 MED 3, wired: a later page showing another IC refuses; the letter's own IC does not."""
 
     def test_a_second_offer_on_page_two_refuses(self):
-        page2 = 'No. Kad Pengenalan :      020304-15-6789'
+        page2 = 'No. Kad Pengenalan :      000101-15-6789'
         self.assertEqual(_digital(ums(), [ums(), page2], text=ums() + page2)['guard'], 'second_offer')
 
     def test_the_letters_own_ic_on_page_two_still_locks(self):
@@ -457,10 +457,10 @@ class TestReviewRoundTwo(SimpleTestCase):
 
     def test_twelve_digits_that_are_not_the_own_ic_refuse(self):
         """Fix 3: any 12-digit run, however spaced; page 1's own IC passes."""
-        for line in ('Rujukan 020304156789', 'Akaun : 1234 5678 9012', 'No : 020304 15 6789'):
+        for line in ('Rujukan 000101156789', 'Akaun : 1234 5678 9012', 'No : 000101 15 6789'):
             with self.subTest(line=line):
                 self.assertEqual(later_pages_refusal([PAGE2 + line], *LATER), 'second_offer')
-        for line in ('No. KP : 010203-14-5678', 'No KP 010203145678'):
+        for line in ('No. KP : 030303-14-5678', 'No KP 030303145678'):
             with self.subTest(line=line):
                 self.assertEqual(later_pages_refusal([PAGE2 + line], *LATER), '')
 

@@ -158,9 +158,9 @@ describe('SourceScholars', () => {
     const { rerender } = render(<SourceScholars />)
     mockGift = 'other'
     rerender(<SourceScholars />)
-    await screen.findByText('Harish A/L Kumar')
+    await screen.findByText('Arivan A/L Contoh')
     await waitFor(() => expect(mockApi.getSourceOverview).toHaveBeenCalledTimes(2))
-    releaseOld(OVERVIEW)   // the OLD gift's list — Harish waits there, not here
+    releaseOld(OVERVIEW)   // the OLD gift's list — Arivan waits there, not here
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByText('admin.sourceConsole.scholars.witnessNeeded')).toBeNull()
   })
@@ -179,7 +179,7 @@ describe('SourceScholars', () => {
   it('reads the contract stage when nothing waits for this source', async () => {
     mockApi.getSourceOverview.mockResolvedValue({ ...OVERVIEW, witness_waiting: [] })
     render(<SourceScholars />)
-    await screen.findByText('Harish A/L Kumar')
+    await screen.findByText('Arivan A/L Contoh')
     await waitFor(() => expect(screen.getByText('admin.scholars.contract.binds')).toBeTruthy())
     expect(screen.queryByText('admin.sourceConsole.scholars.witnessNeeded')).toBeNull()
   })

@@ -28,7 +28,7 @@ class _Base(TestCase):
         self._n += 1
         p = make_student(
             supabase_user_id=f'rem-{self.id()}-{self._n}', name='Test Student',
-            nric=f'0801{self._n:02d}-01-1234')
+            nric=f'030303-01-12{self._n:02d}')
         # The reminder track starts at `shortlisted`; `completed` moves it on one stage, which
         # is the pair the cadence branches on (`profile_completed_at__isnull=True`).
         return make_application(
@@ -43,7 +43,7 @@ class _Base(TestCase):
 
 class TestAnchorOnRelease(_Base):
     def test_shortlist_release_stamps_reminder_anchor(self):
-        p = make_student(supabase_user_id='rel-1', name='X', nric='090101-01-1111')
+        p = make_student(supabase_user_id='rel-1', name='X', nric='030303-01-1111')
         app = make_application(
             'scored', cohort=self.cohort, student=p, notify_email='x@example.com',
             verdict='shortlisted', decision_due_at=self.now - timedelta(hours=1))
@@ -53,7 +53,7 @@ class TestAnchorOnRelease(_Base):
         self.assertEqual(app.reminder_anchor_at, app.shortlisted_at)
 
     def test_decline_release_sets_no_anchor(self):
-        p = make_student(supabase_user_id='rel-2', name='Y', nric='090202-02-2222')
+        p = make_student(supabase_user_id='rel-2', name='Y', nric='000101-02-2222')
         app = make_application(
             'scored', cohort=self.cohort, student=p, notify_email='y@example.com',
             verdict='rejected', bucket='', rejection_category='merit',
@@ -114,7 +114,7 @@ class TestReminderCadence(_Base):
         from zoneinfo import ZoneInfo
         kl = ZoneInfo('Asia/Kuala_Lumpur')
         p = make_student(
-            supabase_user_id=f'tz-{self.id()}', name='TZ Student', nric='081299-01-1234')
+            supabase_user_id=f'tz-{self.id()}', name='TZ Student', nric='030303-01-1234')
         app = make_application(
             'shortlisted', cohort=self.cohort, student=p, notify_email='tz@example.com',
             locale='en', reminder_anchor_at=datetime(2026, 6, 4, 14, 30, tzinfo=kl),
@@ -131,7 +131,7 @@ class TestReminderCadence(_Base):
         from zoneinfo import ZoneInfo
         kl = ZoneInfo('Asia/Kuala_Lumpur')
         p = make_student(
-            supabase_user_id=f'tz2-{self.id()}', name='TZ Student', nric='081299-01-5678')
+            supabase_user_id=f'tz2-{self.id()}', name='TZ Student', nric='030303-01-5678')
         app = make_application(
             'shortlisted', cohort=self.cohort, student=p, notify_email='tz2@example.com',
             locale='en', reminder_anchor_at=datetime(2026, 6, 4, 14, 30, tzinfo=kl),

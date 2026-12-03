@@ -15,7 +15,7 @@ import { profileToApplyDefaults, type ApplyFormState } from '@/lib/scholarship'
 
 const FORM: ApplyFormState = {
   ...profileToApplyDefaults(null),
-  name: 'Priya', nric: '080101-14-1234', householdIncome: '2400', parentName: 'Rajan',
+  name: 'Priya', nric: '030303-14-1234', householdIncome: '2400', parentName: 'Rajan',
   parentPhone: '012-345 6789', declarationName: 'Priya', consentToContact: true,
 }
 const HER = { uid: 'u1', programme: 'bp' }
@@ -35,7 +35,7 @@ describe('what is stored', () => {
     writeApplyDraft(FORM, HER, 'family')
     const text = raw() as string
     for (const k of DRAFT_EXCLUDED) expect(text).not.toContain(`"${k}"`)
-    expect(text).not.toContain('080101-14-1234')
+    expect(text).not.toContain('030303-14-1234')
     expect(JSON.parse(text).form.householdIncome).toBe('2400')
     expect(DRAFT_EXCLUDED).toEqual(['nric', 'declarationName', 'consentToContact'])
   })

@@ -33,7 +33,7 @@ from apps.scholarship.views_bursary import summary_payload
 
 FUNDING = '/api/v1/admin/scholarship/payments/funding-summary/'
 SIGNED = 'https://storage.example/signed/agreement.pdf?token=abc'
-IC = '010203-14-5678'
+IC = '030303-14-5678'
 
 
 def _release(app, amount, days_ago, ref='RUN-1'):
