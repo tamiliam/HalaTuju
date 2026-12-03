@@ -14,9 +14,9 @@ const s = (over: Partial<AdminSponsor>): AdminSponsor => ({
 const PROD = [
   s({ id: 3, name: 'Rajan Sample', given: '100000.00', students: 38, status: 'approved',
       created_at: '2026-06-25T00:00:00Z' }),
-  s({ id: 4, name: 'Tan Wei Ming', given: '20000.00', students: 6, status: 'approved',
+  s({ id: 4, name: 'Alder Fenn Ross', given: '20000.00', students: 6, status: 'approved',
       created_at: '2026-07-08T00:00:00Z' }),
-  s({ id: 6, name: 'tan wei ann', given: '20000.00', students: 1, status: 'approved',
+  s({ id: 6, name: 'alder fenn lee', given: '20000.00', students: 1, status: 'approved',
       created_at: '2026-07-17T00:00:00Z' }),
   s({ id: 8, name: 'Darshan Contoh', given: '10000.00', students: 1, status: 'approved',
       created_at: '2026-07-21T00:00:00Z' }),
@@ -89,9 +89,9 @@ describe('last seen', () => {
 })
 
 describe('name', () => {
-  it('files "tan wei ann" with the other Tans rather than after the capitals', () => {
+  it('files "alder fenn lee" with the other Alders rather than after the capitals', () => {
     expect(names(sortSponsors(PROD, 'name', 'asc')).slice(0, 2))
-      .toEqual(['tan wei ann', 'Tan Wei Ming'])
+      .toEqual(['alder fenn lee', 'Alder Fenn Ross'])
   })
 })
 

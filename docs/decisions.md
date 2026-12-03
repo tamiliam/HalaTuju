@@ -9533,7 +9533,7 @@ the **first typed digit** (position 10 of 13) to sit in `VIRCLE_ID_BAND_MIN`–`
 catches the actual failure — a student typing the last four digits of an 18-digit DuitNow number.
 It costs no extra keystroke and needs no change to the student guide, both owner constraints.
 
-**Trade-offs:** it cannot catch a typo *within* the band (read `6805`, type `6905`) — no format rule
+**Trade-offs:** it cannot catch a typo *within* the band (read `9264`, type `9364`) — no format rule
 can; that is what the echo-back and the held first-time-wallet flag are for. And the band is finite
 (TD-199).
 

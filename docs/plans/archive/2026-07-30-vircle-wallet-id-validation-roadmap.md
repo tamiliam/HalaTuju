@@ -110,7 +110,7 @@ No backfill: all 46 existing IDs already satisfy the new rule.
 2. **It fails safe.** When the band is exhausted a legitimate new number is *rejected* —
    loudly, with the student reporting it — never silently accepted and paid elsewhere. This
    is why the headroom limit is tolerable.
-3. **It cannot catch an in-band typo.** A student reading `6805` but typing `6905` produces a
+3. **It cannot catch an in-band typo.** A student reading `9264` but typing `9364` produces a
    valid-looking wrong number. No format rule reaches that; sprints 2 and 3 do.
 
 ## 4a. Lessons applied (sprint-start step 2 — read before coding)

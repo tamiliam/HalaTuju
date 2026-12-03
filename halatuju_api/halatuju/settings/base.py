@@ -270,10 +270,10 @@ VIRCLE_ID_PREFIX = os.environ.get('VIRCLE_ID_PREFIX', '80004001')   # 8 digits �
 #
 # WHY THIS EXISTS (incident 2026-07-29, brief docs/plans/2026-07-30-vircle-wallet-id-validation-roadmap.md):
 # a Vircle **DuitNow Transfer account number** is 18 digits whose first 13 ARE the eWallet ID,
-# e.g. 800040017680501003 = 8000400176805 + a 5-digit sub-account. A student who reads the Top Up
+# e.g. 800040017926401003 = 8000400179264 + a 5-digit sub-account. A student who reads the Top Up
 # screen instead of the Settings page and types the last FOUR digits of that number produces a
 # perfectly well-formed 13-digit id — in a different band. Three of the first 46 production
-# wallets were wrong exactly this way (…171003 / …171009 / …171001) and the length+prefix check
+# wallets were wrong exactly this way (…171003 / …171009 / …171002) and the length+prefix check
 # accepted every one; Vircle caught two by hand and the third was found by inspection.
 #
 # With the 8-digit prefix the typed part is 5 digits and its first digit is position 9 of 13.
