@@ -10375,7 +10375,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Status:** complete. Part 1 is 65e4f0721; part 2 is this commit. Tests not yet run at commit time.
 
-### [TD-890] Further names in tracked files that may belong to real people, found during TD-887 - LOGGED 2026-12-03 (logged, unassigned, NOT fixed; list only; fixed after the audit)
+### [TD-890] Further names in tracked files that may belong to real people, found during TD-887 - FIXED 2026-12-03 (current files only; git history NOT decided; see the "Fixed" and "On hold" lines below)
 
 **Raised 2026-12-03 (severity high; seen by the TD-887 builders while they worked).** Nothing was changed at these places. File and line only, no values. Line numbers are as at commit 65e4f0721.
 
@@ -10423,6 +10423,12 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 Left for the history-purge decision: migration 0125_donation_signer_emails.py line 10 (migrations are never edited).
 
 On hold with the owner: CHANGELOG.md line 29713 (a support phone and mailbox; public contact or not).
+
+On hold with the owner: a second address of the owner, which stands in docs and inside runnable gcloud commands (for example `docs/decisions.md` 9837 and 15560, `CHANGELOG.md` 518-521; line numbers here and in the two lines above are as at commit 5ce64b86e). Not touched.
+
+Left as they are (lead call, 2026-12-03): the wallet "high-water mark" sentences keep two cut-off 6-digit id tails, because the figures beside them are worked out from the tails: the wallet-id roadmap line 105, `docs/sprint-history.md` 8329-8330 and `docs/technical-debt.md` 3324.
+
+Review (2026-12-03): two fresh reviewers read the whole change and passed it with notes; the notes were fixed on the same branch (a non-reserved email domain in one test, replacements that were only one letter away from the old value, one partner surname, one more wallet id). The 13 application `.py` files and the 2 web application files in the change differ in comments and docstrings only. Git history is NOT in scope; the owner has not decided that.
 
 ### [TD-892] ERROR log lines hold the error class name only, so Sentry gets no stack trace - low
 

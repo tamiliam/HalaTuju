@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-890 - current files no longer hold names, addresses or ids that may belong to real people (tests, comments, docs; 2026-12-03)
+
+- **Problem:** the repository is public. The TD-887 builders listed more places where a tracked file held a value that may belong to a real person: student names from live cases, staff, sponsor and partner names with an email address or a phone, personal email addresses, one partner contact and wallet ids.
+- **Fix:** each such value in the CURRENT files is now an invented one. One invented name stands for one person. New email addresses use example.com or example.org. Every assert keeps its meaning. No value is quoted here or in the debt entry; the debt entry lists file and line only.
+- **Size:** 150 files: 57 API test files, 13 application `.py` files (comments and docstrings only; an AST compare shows 0 code changes), 32 web files (tests, one shared fixture file and comment lines in `src/lib/incomeWizard.ts` and `src/lib/scholarship.ts`), 48 docs files including this file and one static prototype page.
+- **Not changed:** no application code, no migration, no `LICENSE`, no verdict, no money value, no test removed. The guard list in `halatuju-web/src/sandbox/__tests__/sandbox-safety.test.ts` stays. Very common single first names stay. Persona names that also stand in application code stay.
+- **Left on purpose:** migration 0125 line 10 (for the history-purge decision); this file's support-contact line (line 29713 before this entry was added) and a second address of the owner (both on hold with the owner); two cut-off wallet id tails in the "high-water mark" sentences (lead call). Git history is NOT in scope; the owner has not decided that.
+- **Lesson:** after a rename in a shared test module, search the whole tests folder for the old name and run every file that imports the module.
+- **Review:** two fresh Sonnet reviewers, pass with notes; the notes are fixed on the branch; a second short review read the fixes.
+- **Gate:** the touched test files and the files that import them, API and web, through the test queue. The result is in the hand-back to the lead.
+
 ### fix: TD-887 part 2 - web test fixtures and docs use invented names; TD-887 fixed, TD-890 logged (web tests and docs, NOT YET RUN, 2026-12-03)
 
 - **What:** names, addresses, IC numbers and e-wallet numbers in web tests that may belong to real people are now invented. Doc lines that named live students, or a partner contact, now use an invented name, an application number or a neutral phrase.
