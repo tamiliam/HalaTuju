@@ -15,7 +15,7 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 from apps.scholarship.vision import name_match, relationship_name_match
 
-STUDENT, STUDENT_NRIC = 'Mary Anak Johnny', '080808-13-5566'
+STUDENT, STUDENT_NRIC = 'Mary Anak Johnny', '030303-13-5566'
 
 
 def _doc(app, doc_type, **kw):
@@ -73,7 +73,7 @@ class TheHouseholdSTR(TestCase):
             student=make_student(name=STUDENT, nric=STUDENT_NRIC))
 
     def _cards(self, app, father, mother):
-        for member, name, nric in (('father', father, '700707-13-5671'), ('mother', mother, '720808-13-5682')):
+        for member, name, nric in (('father', father, '000101-13-5671'), ('mother', mother, '030303-13-5682')):
             _doc(app, 'parent_ic', household_member=member, vision_run_at=timezone.now(),
                  vision_name=name, vision_nric=nric)
 
@@ -145,5 +145,5 @@ class TheHouseholdSTR(TestCase):
         from apps.scholarship.income_str_ownership import str_recipient_is_stranger
         app = self._app('Tan Ah Kau', 'Lim Mei Ling')
         self._cards(app, 'TAN AH KAU', 'LIM MEI LING')
-        self._str(app, 'TAN AH KOW', nric='650303-07-5123')
+        self._str(app, 'TAN AH KOW', nric='000101-07-5123')
         self.assertIs(str_recipient_is_stranger(app), True)

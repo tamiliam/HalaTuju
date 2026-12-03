@@ -6,7 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.core.mail import EmailMessage
 from .sending import _email_button, _html_email_shell, _send_html
-from .shared import _P, _PROG_EN, _PROG_MS, _TEAM_EN, _TEAM_MS, logger
+from .shared import _P, _PROG_EN, _PROG_MS, _TEAM_EN, _TEAM_MS, _log_send_failure
 
 
 def send_student_assigned_reviewer_email(to_email, *, student_name, english_only=False,
@@ -304,7 +304,8 @@ def send_application_nudge_email(to_email, *, student_name, english_only=False):
                       reply_to=[_P.email_support])
 
 
-def send_contact_submission_admin_email(*, to_email, name, contact, category, message, created_at):
+def send_contact_submission_admin_email(*, to_email, name, contact, category, message, created_at,
+                                        ref=None):
     """Internal: email a public contact-form submission to the team (contact@ via
     ADMIN_NOTIFY_EMAIL). Reply-To is set to the submitter's contact when it looks like
     an email, so a reply goes straight back to them. Plain English. Best-effort → bool."""
@@ -327,6 +328,6 @@ def send_contact_submission_admin_email(*, to_email, name, contact, category, me
             reply_to=reply_to,
         ).send()
         return True
-    except Exception:
-        logger.warning('Failed to send contact-submission email to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('contact-submission email', exc, ref=ref)
         return False

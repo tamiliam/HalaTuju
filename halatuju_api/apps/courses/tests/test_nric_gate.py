@@ -40,7 +40,7 @@ class NricGateMiddlewareTest(TestCase):
 
     def test_allows_user_with_nric(self):
         """Non-anonymous user WITH NRIC should pass through."""
-        StudentProfile.objects.create(supabase_user_id='user-with-nric', nric='010101-01-1234')
+        StudentProfile.objects.create(supabase_user_id='user-with-nric', nric='030303-01-1234')
         request = self.factory.post('/api/v1/saved-courses/')
         request.user_id = 'user-with-nric'
         request.supabase_user = {'is_anonymous': False}

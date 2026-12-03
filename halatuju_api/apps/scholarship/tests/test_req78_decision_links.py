@@ -13,12 +13,12 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 from apps.scholarship.tests.test_income_evidence_homes import _doc
 
 STUDENT = 'DIVYA A/P RAMAN'
-STUDENT_IC = '080808-14-0808'
+STUDENT_IC = '030303-14-0808'
 MOTHER = 'KAMALA A/P SUPPIAH'
-MOTHER_IC = '700101-14-5556'
-FAR_IC = '650505-08-1234'          # a different person's number: many digits out
+MOTHER_IC = '000101-14-5556'
+FAR_IC = '030303-08-1234'          # a different person's number: many digits out
 GUARDIAN = 'RAJA A/L KUMAR'
-GUARDIAN_IC = '690202-10-5557'
+GUARDIAN_IC = '000101-10-5599'
 
 
 class _Base(TestCase):
@@ -154,7 +154,7 @@ class TestTheFatherFallbackReadsTheChildRow(_Base):
     row score as the mother path and the chip; the FATHER row stays the name alone."""
 
     FATHER = 'MURUGAN A/L RAJAN'
-    FATHER_IC = '710303-10-5559'
+    FATHER_IC = '030303-10-5559'
 
     def _status(self, child_nric):
         app = make_application('submitted', cohort=self.cohort,
@@ -249,7 +249,7 @@ class TestTheChainStandsInForTheParentRowOnly(_Base):
                 self.assertNotIn('birth_cert_mismatch', unresolved)
 
     def test_the_father_chain_reads_the_child_row_too(self):
-        father, father_ic = 'MURUGAN A/L SELVAM', '710303-10-5559'  # the patronymic disagrees
+        father, father_ic = 'MURUGAN A/L SELVAM', '030303-10-5559'  # the patronymic disagrees
         for child_nric, confirmed in ((STUDENT_IC, True), (FAR_IC, False)):
             with self.subTest(child_nric=child_nric):
                 app = self._app('str', earner='father')
@@ -273,7 +273,7 @@ class TestTheChainStandsInForTheParentRowOnly(_Base):
         # pull the IC check down to pending while the decision confirms; the two agree on match,
         # and the father's cluster stays complete.
         from apps.scholarship.income_engine import member_cluster_complete
-        father, father_ic = 'RAMAN A/L GOPAL', '710303-10-5559'    # the patronymic agrees
+        father, father_ic = 'RAMAN A/L GOPAL', '030303-10-5559'    # the patronymic agrees
         for route in ('str', 'salary'):
             with self.subTest(route=route):
                 app = self._app(route, earner='father',

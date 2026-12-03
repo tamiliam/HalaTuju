@@ -15,7 +15,7 @@ class TestScholarshipModels(TestCase):
             code='b40-2026', name='B40 Assistance Programme 2026', year=2026,
         )
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='u1', nric='080101-14-1234',
+            supabase_user_id='u1', nric='030303-14-1234',
         )
 
     def test_cohort_str_and_defaults(self):

@@ -13,7 +13,7 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 from apps.scholarship.tests.factories import create_document
 
-STUDENT, STUDENT_NRIC = 'Tan Mei Hua', '080808-14-5566'
+STUDENT, STUDENT_NRIC = 'Tan Mei Hua', '030303-14-5566'
 
 
 def _doc(app, doc_type, **kw):
@@ -31,8 +31,8 @@ class _STRCase(TestCase):
             mother_occupation='homemaker', other_family_members=[],
             student=make_student(name=STUDENT, nric=STUDENT_NRIC))
         if cards:
-            for member, name, nric in (('father', 'TAN AH KAU', '700707-13-5671'),
-                                       ('mother', 'LIM MEI LING', '720808-13-5682')):
+            for member, name, nric in (('father', 'TAN AH KAU', '000101-13-5671'),
+                                       ('mother', 'LIM MEI LING', '030303-13-5682')):
                 _doc(app, 'parent_ic', household_member=member, vision_run_at=timezone.now(),
                      vision_name=name, vision_nric=nric)
         return app
@@ -192,7 +192,7 @@ class CheckTwo(_STRCase):
         near = self._str(app, 'TAN AH KOW')
         item = self._ask(app)
         near.delete()
-        self._str(app, 'TAN AH KOW', nric='700707-13-5671')           # the IC-number page: the father's
+        self._str(app, 'TAN AH KOW', nric='000101-13-5671')           # the IC-number page: the father's
         self._ask(app)
         item.refresh_from_db()
         self.assertEqual(item.status, 'resolved')
@@ -203,7 +203,7 @@ class CheckTwo(_STRCase):
         near = self._str(app, 'TAN AH KOW')
         item = self._ask(app)
         near.delete()
-        self._str(app, 'TAN AH KOW', nric='650303-07-5123')
+        self._str(app, 'TAN AH KOW', nric='000101-07-5123')
         app.documents.filter(doc_type='parent_ic').update(vision_nric='')  # no card's number to compare
         self._ask(app)
         item.refresh_from_db()

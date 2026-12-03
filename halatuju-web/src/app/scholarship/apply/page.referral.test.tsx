@@ -68,7 +68,7 @@ const mount = (saved: string | null = '', chip = '') => {
   return render(
     <AuthContext.Provider value={{
       status: 'ready', token: 'tkn', session: testSession, showAuthGate: () => {},
-      profile: { ...sandboxProfileSpm, results_held: 'spm', nric: '080101-14-1234', nric_verified: true,
+      profile: { ...sandboxProfileSpm, results_held: 'spm', nric: '030303-14-1234', nric_verified: true,
         referral_source: chip },
     } as never}>
       <ScholarshipApplyPage />
@@ -78,7 +78,7 @@ const mount = (saved: string | null = '', chip = '') => {
 
 /** A complete form, as the results detour stashes it. */
 const STASHED: ApplyFormState = {
-  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '080101-14-1234', referringOrg: 'smc',
+  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'smc',
   homeState: 'Selangor', phone: '012-345 6789',
   householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
   parentName: '', parentPhone: '', callLanguage: '',

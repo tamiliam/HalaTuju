@@ -16,8 +16,8 @@ from apps.scholarship.offer_parse_unimap import TEMPLATE_PINS, _pin_digest, unim
 
 BASE = ' ' * 42
 NAME = 'ZORBEX QUENTARO A/L ALFEN'
-IC = '990101145678'
-NRIC = '990101-14-5678'
+IC = '030303145678'
+NRIC = '030303-14-5678'
 CODE = 'UR6599001'
 REF = 'UniMAP/AMD/107/2/' + CODE + '/G/I/SEPT2026(1234)'
 PROGRAMME = 'SARJANA MUDA KEJURUTERAAN ELEKTRIK DENGAN KEPUJIAN'
@@ -207,7 +207,7 @@ class UnimapRefusalTest(SimpleTestCase):
                     layout(rows=rows_with(ROWS, 'Kod Program', ('UR6599002',))),
                     layout(dated='31 Februari 2026'), layout(dated='6 SEPTEMBER 2026'),
                     layout(address=ADDRESS[:1]), layout(address=ADDRESS + ('MALAYSIA', 'ASIA')), layout(phone=''),
-                    layout(ic='990101-14-5678'), layout(name=NAME.title()), layout(rows=ROWS[1:] + ROWS[:1]),
+                    layout(ic='030303-14-5678'), layout(name=NAME.title()), layout(rows=ROWS[1:] + ROWS[:1]),
                     layout(rows=rows_with(ROWS, 'Tempoh Pengajian', ('TIGA (4) TAHUN (8 SEMESTER)',))),
                     layout(rows=rows_with(ROWS, 'No. Matrik', ('BELUM ADA',))),
                     layout(rows=rows_with(ROWS, 'Yuran Dikenakan', ('PERCUMA',))),
@@ -254,7 +254,7 @@ class UnimapRefusalTest(SimpleTestCase):
                     self.assertIsNone(run(lay)['locked'])
 
     def test_a_second_ic_or_code_refuses(self):
-        for extra, reason in (('Penjaga: 750505-03-1234', 'second_ic'), (IC, 'second_ic'),
+        for extra, reason in (('Penjaga: 030303-03-1234', 'second_ic'), (IC, 'second_ic'),
                               ('Kod lain UR6599002', 'second_code'), ('Kod ' + CODE, 'second_code')):
             with self.subTest(reason=reason, size=len(extra)):
                 self.assertEqual(read_unimap(layout(extra=(extra,)))[1], reason)
@@ -479,7 +479,7 @@ class UnimapInkTest(SimpleTestCase):
         ex = exact()
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric'], ex['fields']['candidate_nric_source']),
                          (LANE, NRIC, 'other'))
-        for profile in ('880505-10-1234', '990101-14-5679', ''):
+        for profile in ('000101-10-1234', '030303-14-5679', ''):
             with self.subTest(profile=profile):
                 why_ = {}
                 self.assertIsNone(exact(profile=profile, why_=why_))

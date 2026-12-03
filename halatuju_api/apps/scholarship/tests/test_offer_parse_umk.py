@@ -13,8 +13,8 @@ from apps.scholarship.offer_parse_umk import INK_LABELS, INK_OPTIONAL, LANE, NOT
 from apps.scholarship.offer_parse_umk import umk_ic_elsewhere, umk_ink_targets, umk_later_pages, umk_letter_refusal
 
 NAME = 'ZORBEX QUENTARO BIN ALFEN'
-IC = '990101145678'
-NRIC = '990101-14-5678'
+IC = '030303145678'
+NRIC = '030303-14-5678'
 MATRIC = 'A26A1234'
 PROGRAMME = 'SARJANA MUDA SAINS GUNAAN (BIOTEKNOLOGI) DENGAN KEPUJIAN'
 FACULTY = 'FAKULTI BIOKEJURUTERAAN DAN TEKNOLOGI'
@@ -187,9 +187,9 @@ class UmkIcTest(SimpleTestCase):
     def test_ic_shapes_refuse(self):
         """The labelled row must hold the 12 plain digits: a hyphen, an en dash, a minus, a slash, a space, a
         whitespace run, a tab, a short or long run or a line split refuses; so does no IC at all (UMK prints it)."""
-        for ic in (NRIC, '990101 14 5678', '990101–14–5678', '990101−14−5678', '990101/14/5678',
-                   '990101   14   5678', '990101\t14\t5678', '99010114567', '9901011456789', '',
-                   '990101\n145678', '990101-14-\n5678'):
+        for ic in (NRIC, '030303 14 5678', '030303–14–5678', '030303−14−5678', '030303/14/5678',
+                   '030303   14   5678', '030303\t14\t5678', '03030314567', '0303031456789', '',
+                   '030303\n145678', '030303-14-\n5678'):
             with self.subTest(ic=ic):
                 d = run(layout(ic_row=' ' * 80 + 'NO. KAD PENGENALAN:' + ic))
                 self.assertIsNone(d['locked'])
@@ -203,7 +203,7 @@ class UmkIcTest(SimpleTestCase):
 
     def test_a_second_ic_anywhere_refuses(self):
         from apps.scholarship.tests.test_offer_parse_uum import IC_SHAPES
-        for ic in IC_SHAPES + ('990102145678', '990102-14-5678', NRIC, IC):
+        for ic in IC_SHAPES + ('030303155678', '030303-15-5678', NRIC, IC):
             with self.subTest(ic=ic):
                 lay = layout(extra=('No. K/P waris :' + ' ' * 10 + ic,))
                 self.assertIsNone(run(lay)['locked'])
@@ -216,7 +216,7 @@ class UmkIcTest(SimpleTestCase):
                 self.assertIsNone(d['locked'])
         self.assertEqual(umk_letter_refusal(plain(layout()), NRIC), '')
         self.assertFalse(umk_ic_elsewhere(plain(layout()), NRIC))
-        self.assertTrue(umk_ic_elsewhere(plain(layout()), '990102-14-5678'))
+        self.assertTrue(umk_ic_elsewhere(plain(layout()), '030303-15-5678'))
 
     def test_the_read_ic_must_stand_in_the_plain_layer(self):
         p1 = plain(layout())
@@ -243,7 +243,7 @@ class UmkIcTest(SimpleTestCase):
         verdict's mismatch to show, not the reader's to fix); an implausible IC is blanked, and a blank IC on this
         lane refuses (UMK prints the IC: not in ISSUER_PRINTS_NO_IC)."""
         self.assertNotIn(LANE, offer_exact.ISSUER_PRINTS_NO_IC)
-        for profile in (NRIC, '880505-10-1234', '990102-14-5678', ''):
+        for profile in (NRIC, '000101-10-1234', '030303-15-5678', ''):
             with self.subTest(profile=profile):
                 ex = exact(profile=profile)
                 self.assertIsNotNone(ex)

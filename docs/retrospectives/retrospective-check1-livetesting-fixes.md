@@ -32,11 +32,11 @@ Check-1 arc shipped. All five fixes deployed to prod the same day.
 - The **fixture-based** slip fix ended the deploy-and-pray loop: one capture → freeze 4 real slips → fix against all
   four locally → deploy once, correct.
 - All verdicts recompute per request, so three of the fixes needed **no re-OCR** — the deploy alone corrected the tiles.
-- Every fix shipped with a regression test pinned to the exact real-student case (Sharvani, Divashini, Sharvin).
+- Every fix shipped with a regression test pinned to the exact real-student case (three students; names removed).
 
 ## What Went Wrong
 1. **Slip-parser whack-a-mole before the reset.** *Symptom:* rotation/orphan-gate/split-merge each fixed one slip and
-   broke another (incl. upright Theepicaa); reset to `f507c83`. *Root cause:* iterating against the live UI with no
+   broke another (incl. upright Vaishnavi); reset to `f507c83`. *Root cause:* iterating against the live UI with no
    real-data fixtures — every change was a guess validated only by deploying. *Fix:* the capture-then-fixture
    discipline is now the standing rule (lesson added); a slip-parser change ships only when all four real fixtures pass.
 2. **`offer_no_identity` showed a raw key.** *Symptom:* the student Action Centre rendered

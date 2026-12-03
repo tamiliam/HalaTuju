@@ -5,10 +5,10 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.conf import settings
 from django.core.mail import EmailMessage, send_mail
-from .shared import _P, logger
+from .shared import _P, _log_send_failure
 
 
-def send_sponsor_interest_admin_email(name, email, organisation, message):
+def send_sponsor_interest_admin_email(name, email, organisation, message, *, ref=None):
     """Notify the admin that someone registered interest in sponsoring. English,
     to ``settings.ADMIN_NOTIFY_EMAIL``; skipped silently if unset. Best-effort."""
     to_email = getattr(settings, 'ADMIN_NOTIFY_EMAIL', '') or ''
@@ -26,8 +26,8 @@ def send_sponsor_interest_admin_email(name, email, organisation, message):
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send sponsor-interest email for %s', email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('sponsor-interest email', exc, ref=ref)
         return False
 
 
@@ -70,8 +70,8 @@ def send_org_request_submitted_email(req):
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send org-request submitted email for %s', req.pk, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('org-request submitted email', exc, ref=f'org request {req.pk}')
         return False
 
 
@@ -97,8 +97,8 @@ def send_org_request_questions_email(req, questions):
             to=[to_email],
         ).send()
         return True
-    except Exception:
-        logger.warning('Failed to send org-request questions email for %s', req.pk, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('org-request questions email', exc, ref=f'org request {req.pk}')
         return False
 
 
@@ -118,8 +118,8 @@ def send_org_request_answered_email(req):
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send org-request answered email for %s', req.pk, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('org-request answered email', exc, ref=f'org request {req.pk}')
         return False
 
 
@@ -150,8 +150,8 @@ def send_org_request_quote_email(req):
             to=[to_email],
         ).send()
         return True
-    except Exception:
-        logger.warning('Failed to send org-request quote email for %s', req.pk, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('org-request quote email', exc, ref=f'org request {req.pk}')
         return False
 
 
@@ -172,6 +172,6 @@ def send_org_request_accepted_email(req):
             recipient_list=[to_email],
         )
         return True
-    except Exception:
-        logger.warning('Failed to send org-request accepted email for %s', req.pk, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('org-request accepted email', exc, ref=f'org request {req.pk}')
         return False

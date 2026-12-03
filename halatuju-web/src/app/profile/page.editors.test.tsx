@@ -59,7 +59,7 @@ jest.mock('./sections/edit', () => {
 })
 
 const BASE = {
-  name: 'TEST STUDENT', gender: 'female', nationality: 'malaysian', nric: '050202-02-2022',
+  name: 'TEST STUDENT', gender: 'female', nationality: 'malaysian', nric: '030303-02-2022',
   preferred_state: 'Kedah', address: '12 Jalan A', postal_code: '08000', city: 'Sungai Petani',
   household_income: 2500, household_size: 5, angka_giliran: 'AB123C456',
   contact_email: 'c@example.com', contact_email_verified: true, contact_phone: '012-345 6789',

@@ -26,7 +26,7 @@ Pulau Pinang
 PENYATA AHLI TAHUN 2026
 RINGKASAN AKAUN
 No. Ahli KWSP : 12345678 Tarikh Penyata : 08/07/2026
-No. Kad Pengenalan : 830402025562
+No. Kad Pengenalan : 000101025562
 No. Majikan : 000000000
 JUMLAH SIMPANAN: RM27,044.84
 CARUMAN SEMASA
@@ -100,7 +100,7 @@ class TestTheRequestClearsOnEitherDocument(TestCase):
         from apps.courses.models import StudentProfile
         from apps.scholarship.models import ResolutionItem, ScholarshipApplication
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name='HAVINESH A/L R KANNAN', nric='081211-07-0605',
+            supabase_user_id=uid, name='HAVINESH A/L R KANNAN', nric='030303-07-0605',
             preferred_state='Pulau Pinang', household_income=3900, household_size=5,
             receives_str=True, receives_jkm=False,
         )
@@ -185,7 +185,7 @@ class TestTheSlipDecidesWhetherToAskForEpf(TestCase):
         from apps.courses.models import StudentProfile
         from apps.scholarship.models import ScholarshipApplication
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name='HAVINESH A/L R KANNAN', nric='081211-07-0605',
+            supabase_user_id=uid, name='HAVINESH A/L R KANNAN', nric='030303-07-0605',
             preferred_state='Pulau Pinang', household_income=3900, household_size=5,
             receives_str=False, receives_jkm=False,
         )

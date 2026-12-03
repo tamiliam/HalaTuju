@@ -18,7 +18,7 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'c2q-{self.id()}', name='Priya Devi', nric='030101-14-1234',
+            supabase_user_id=f'c2q-{self.id()}', name='Priya Devi', nric='030303-14-1234',
             household_income=1200, household_size=3,
         )
         self.app = ScholarshipApplication.objects.create(
@@ -451,7 +451,7 @@ class TestPathwayConfirmQuery(_Base):
     routed through Check 2 (source='check2', kind='confirm') so the flag governs it and it
     rides the query email — instead of being a hidden source='system' verdict item."""
 
-    _OFFER = {'candidate_name': 'Priya Devi', 'candidate_nric': '030101141234',
+    _OFFER = {'candidate_name': 'Priya Devi', 'candidate_nric': '030303141234',
               'programme': 'Tingkatan Enam', 'institution': 'SMK Temerloh'}
 
     def _add_offer(self, **over):

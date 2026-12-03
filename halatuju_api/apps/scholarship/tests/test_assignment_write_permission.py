@@ -41,8 +41,8 @@ class TestAssignmentBasedWrite(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p1 = StudentProfile.objects.create(supabase_user_id='s1', nric='030101-14-0001', name='A')
-        p2 = StudentProfile.objects.create(supabase_user_id='s2', nric='030101-14-0002', name='B')
+        p1 = StudentProfile.objects.create(supabase_user_id='s1', nric='030303-14-0001', name='A')
+        p2 = StudentProfile.objects.create(supabase_user_id='s2', nric='030303-14-0002', name='B')
         # X assigned to the admin; Y assigned to the reviewer.
         self.appX = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=p1, status='profile_complete',

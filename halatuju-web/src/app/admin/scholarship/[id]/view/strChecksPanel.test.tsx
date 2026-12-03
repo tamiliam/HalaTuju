@@ -27,16 +27,16 @@ const str = (current_status: string, chips: unknown[], extra: Record<string, unk
   id: 3, doc_type: 'str', household_member: 'father', original_filename: 'x.pdf', storage_path: 'x',
   uploaded_at: '2026-10-30T00:00:00Z', superseded_at: null, download_url: 'https://example.test/x.pdf',
   content_type: 'application/pdf', chips, chip_pill: 'check',
-  str_check: { name: 'SAMPLE EARNER PAGE', nric: '700101010001', status: 'Lulus', year: '2026', member: 'father',
+  str_check: { name: 'SAMPLE EARNER PAGE', nric: '030303010001', status: 'Lulus', year: '2026', member: 'father',
     name_status: 'match', nric_status: 'match', current_status, ic_present: true, ...extra },
 })
 const card = (id: number, member: string, name: string, nric: string, extra: Record<string, unknown> = {}) => ({
   id, doc_type: 'parent_ic', household_member: member, vision_name: name, vision_nric: nric,
   uploaded_at: '2026-10-01T00:00:00Z', superseded_at: null, ...extra,
 })
-const ICS = () => [card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002'),
-  card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
-  card(11, 'father', 'SAMPLE OLD IC', '700101010011', { superseded_at: '2026-10-20T00:00:00Z' })]
+const ICS = () => [card(10, 'mother', 'SAMPLE MOTHER IC', '030303020002'),
+  card(9, 'father', 'SAMPLE FATHER IC', '030303010009'),
+  card(11, 'father', 'SAMPLE OLD IC', '030303010011', { superseded_at: '2026-10-20T00:00:00Z' })]
 const app = (doc: unknown, ics: unknown[] = ICS()) =>
   ({ name: 'SAMPLE STUDENT', income_route: 'str', income_earner: '', documents: [doc, ...ics], verdict: [] }) as unknown as AdminScholarshipDetail
 
@@ -58,13 +58,13 @@ const CURRENT = [chip('recipient', 'green'), chip('ic_no', 'green'), chip('statu
 describe('the Checks panel for an STR page', () => {
   test('the drawer row shows no name and no IC number', () => {
     const text = open(str('current', CURRENT)).drawer
-    for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '700101010001', '700101010009']) expect(text).not.toContain(s)
+    for (const s of ['SAMPLE EARNER', 'SAMPLE FATHER IC', '030303010001', '030303010009']) expect(text).not.toContain(s)
   })
 
   test('the page name and IC No beside the checked member live IC card, the status and the year, with no Rule line', async () => {
     const text = (await panel(str('current', CURRENT))).textContent || ''
     for (const s of ['Name on the document', 'SAMPLE EARNER PAGE', 'Name on the IC', 'SAMPLE FATHER IC',
-      'IC No on the document', '700101-01-0001', 'IC No on the IC', '700101-01-0009',
+      'IC No on the document', '030303-01-0001', 'IC No on the IC', '030303-01-0009',
       'Status', 'Lulus', 'Year', '2026']) {
       expect(text).toContain(s)
     }
@@ -106,7 +106,7 @@ describe('the Checks panel for an STR page', () => {
     const text = (await panel(str('wrong_type', [chip('type', 'red', 'not_str'), chip('recipient', 'red'), chip('status', 'red'),
       chip('current', 'amber')]))).textContent || ''
     expect(text).not.toContain('SAMPLE EARNER PAGE')
-    expect(text).not.toContain('700101-01-0001')
+    expect(text).not.toContain('030303-01-0001')
     expect(text).not.toContain('Lulus')
     expect(text).toContain('2026')
   })
@@ -120,13 +120,13 @@ describe('the Checks panel for an STR page', () => {
   test('only the card of the member the page was checked against shows, not the tag card', async () => {
     const text = (await panel(str('current', CURRENT, { member: 'mother' }))).textContent || ''
     expect(text).toContain('SAMPLE MOTHER IC')
-    expect(text).toContain('720202-02-0002')
+    expect(text).toContain('030303-02-0002')
     expect(text).not.toContain('SAMPLE FATHER IC')
-    expect(text).not.toContain('700101-01-0009')
+    expect(text).not.toContain('030303-01-0009')
   })
 
   test('a wrong card is never shown', async () => {
-    const ics = [card(9, 'father', 'SAMPLE FATHER IC', '700101010009', { income_ic_check: { member: 'father', display_wrong_card: true } })]
+    const ics = [card(9, 'father', 'SAMPLE FATHER IC', '030303010009', { income_ic_check: { member: 'father', display_wrong_card: true } })]
     const c = await panel(str('current', CURRENT), ics)
     expect(c.textContent).toContain('Not shown')
     expect(c.textContent).not.toContain('SAMPLE FATHER IC')

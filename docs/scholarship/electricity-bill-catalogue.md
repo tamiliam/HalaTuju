@@ -48,7 +48,7 @@ We categorise by PRESENTATION**, which is what varies and what a recogniser must
 
 **Two cross-cutting FLAGS (tags, not categories):**
 - **Undated** (~8 live) — no machine-readable billing period. The class that loops the student
-  (the stale/undated re-ask; #130, and app #63 Jayashree 2026-07-09).
+  (the stale/undated re-ask; #130, and app #63 Harini 2026-07-09).
 - **Company/landlord account** — holder is `SDN BHD` / `ENTERPRISE` / `TRADING` etc., not the family
   (rented premises; the bill is the landlord's). ~1 live (EXCELCROP SDN BHD, app #63).
 

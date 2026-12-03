@@ -120,8 +120,8 @@ class TestBlockerAllowance(TestCase):
 
 
 # ── Fix round 4: the dead end is impossible by construction ─────────────────────────────────────────────
-_STUDENT_NRIC, _STUDENT = '060606-14-0001', 'Placeholder Student'
-_FATHER, _FATHER_NRIC = 'Placeholder Father', '700707-14-0003'
+_STUDENT_NRIC, _STUDENT = '030303-14-0001', 'Placeholder Student'
+_FATHER, _FATHER_NRIC = 'Placeholder Father', '000101-14-0003'
 _CHECKED = {'issuer_header': '', 'approver_name': '', 'approver_title': '', 'has_stamp_or_signature': 'no'}
 
 

@@ -23,8 +23,8 @@ def record(actor, verb, subject=None, meta=None):
     try:
         if RECORDER is not None:
             return RECORDER(actor, verb, subject, meta)
-    except Exception:   # the writer is best-effort already; this guards the hand-over itself
-        logger.warning('staff activity hand-over failed for %r', verb, exc_info=True)
+    except Exception as exc:   # the writer is best-effort already; this guards the hand-over itself
+        logger.warning('staff activity hand-over failed for %r: %s', verb, type(exc).__name__)
     return None
 
 

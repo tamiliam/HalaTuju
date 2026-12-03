@@ -105,7 +105,7 @@ class TestRecordVerdictEndpoint(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        cls.profile = StudentProfile.objects.create(supabase_user_id=STUDENT, nric='030101-14-1234', name='Priya')
+        cls.profile = StudentProfile.objects.create(supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya')
         cls.app = ScholarshipApplication.objects.create(cohort=cls.cohort, profile=cls.profile, status='interviewed')
         cls.reviewer = PartnerAdmin.objects.create(supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='Rev', email='r@x.com')
         cls.app.assigned_to = cls.reviewer   # reviewer reviews their assigned applicant
@@ -224,7 +224,7 @@ class TestVerdictMetricsEndpoint(TestCase):
             (_snapshot(identity='verified'), {'identity': 'fail', 'academic': '', 'income': '', 'pathway': ''}),
             (_snapshot(income='gap'), {'identity': '', 'academic': '', 'income': 'pass', 'pathway': ''}),
         ]):
-            p = StudentProfile.objects.create(supabase_user_id=f'm{i}', nric=f'03010{i}-14-1234', name=f'A{i}')
+            p = StudentProfile.objects.create(supabase_user_id=f'm{i}', nric=f'030303-14-123{i}', name=f'A{i}')
             ScholarshipApplication.objects.create(
                 cohort=cls.cohort, profile=p, status='interviewed', assigned_to=rev,   # LL1: a reviewer counts their own
                 ai_verdict_snapshot=snap, officer_verdict=ov, verdict_decided_at=timezone.now())

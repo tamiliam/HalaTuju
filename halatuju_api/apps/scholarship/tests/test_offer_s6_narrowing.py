@@ -59,7 +59,7 @@ def harvested_pages():
 def _letter(head, *, body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\nTempat : {venue}\n',
             venue='IKBN Pekan', addressee='', foot=''):
     return (f'{head}\nJalan Contoh, 26600 Pekan\nTel : 09-000 0000\nRujukan : KBS.600-1/2/3\nTarikh : 1 Jun 2026\n'
-            f'{addressee}Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nTuan,\nSURAT TAWARAN KEMASUKAN\n'
+            f'{addressee}Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nTuan,\nSURAT TAWARAN KEMASUKAN\n'
             'Dengan sukacitanya dimaklumkan bahawa anda ditawarkan tempat.\n' + body.format(venue=venue)
             + 'Sila bawa dokumen asal semasa mendaftar.\nTawaran ini tertakluk kepada syarat.\n'
             f'Sekian, terima kasih.\nYang benar,\nPENGARAH\n{venue}\n{foot}')
@@ -68,7 +68,7 @@ def _letter(head, *, body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 
 def _confirm(head, *, title='PENGESAHAN PELAJAR', addressee=''):
     return (f'{head}\nJalan Contoh, 88400 Kota Kinabalu\nTel : 088-000000\nRujukan : RJ/600-1/2\nTarikh : 1 Jun 2026\n'
             f'{addressee}KEPADA SESIAPA YANG BERKENAAN\n{title}\nDengan ini disahkan bahawa:\nNama : Ali bin Abu\n'
-            'No. Kad Pengenalan : 080808-10-5566\nProgram : Diploma Contoh\nSemester : 3\nSesi : 2026/2027\n'
+            'No. Kad Pengenalan : 030303-10-5566\nProgram : Diploma Contoh\nSemester : 3\nSesi : 2026/2027\n'
             'Sekian, terima kasih.\nYang benar,\nPENGARAH\n')
 
 
@@ -260,7 +260,7 @@ IK = 'INSTITUT KEMAHIRAN BELIA NEGARA PEKAN'
 def _r8(head, *, body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\nTempat : IKBN Pekan\n',
         foot='', sign='PENGARAH\nIKBN Pekan\n'):
     return (f'{head}\nJalan Contoh, 26600 Pekan\nTel : 09-000 0000\nRujukan : KBS.600-1/2/3\nTarikh : 1 Jun 2026\n'
-            'Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nTuan,\nSURAT TAWARAN KEMASUKAN\n'
+            'Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nTuan,\nSURAT TAWARAN KEMASUKAN\n'
             'Dengan sukacitanya dimaklumkan bahawa anda ditawarkan tempat.\n' + body
             + 'Sila bawa dokumen asal semasa mendaftar.\nTawaran ini tertakluk kepada syarat.\n'
             f'Sekian, terima kasih.\nYang benar,\n{sign}{foot}')
@@ -268,11 +268,11 @@ def _r8(head, *, body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Og
 
 _POLY8 = ('KEMENTERIAN PENDIDIKAN TINGGI\nJABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI\n{addr}'
           'Ruj. Kami : JPPKK/600-2/1\n{date}\n{addr2}SURAT TAWARAN PENGAJIAN\nNama : Ali bin Abu\n'
-          'No. Kad Pengenalan : 080808-10-5566\nProgram : Diploma Kejuruteraan Contoh\nInstitusi : Politeknik Contoh\n'
+          'No. Kad Pengenalan : 030303-10-5566\nProgram : Diploma Kejuruteraan Contoh\nInstitusi : Politeknik Contoh\n'
           'Tarikh dan Masa Daftar : 3 Jul 2026\nTawaran ini adalah muktamad dan terbatal sekiranya anda tidak mendaftar '
           'di institusi\nTawaran ini tertakluk kepada kesahihan maklumat dalam borang permohonan\nSekian.\nPENGARAH\n')
 _UA8 = ('UNIVERSITI PUTRA MALAYSIA\nPEJABAT PENDAFTAR\n{addr}Tarikh : {date} 2026\n'
-        'TAWARAN KEMASUKAN KE PROGRAM PENGAJIAN DIPLOMA\nNama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\n'
+        'TAWARAN KEMASUKAN KE PROGRAM PENGAJIAN DIPLOMA\nNama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\n'
         'Program Pengajian : Diploma Contoh\nTarikh pendaftaran : 3 Jul 2026\nPertukaran program adalah tidak '
         'dibenarkan\nTawaran ini adalah muktamad\nSekian.\nPENDAFTAR\n')
 _ESTATE = 'ALI BIN ABU\nRUMAH PEKERJA, LADANG BUKIT CONTOH\nSIME CONTOH PLANTATION BERHAD\n31000 BATU GAJAH, PERAK\n'
@@ -377,7 +377,7 @@ class Round8(SimpleTestCase):
 def _l9(head, addressee='', body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\nTempat : {venue}\n',
         venue='IKBN Pekan', foot='', addr='Jalan Contoh, 26600 Pekan\n'):
     return (f'{head}\n{addr}Tel : 09-000 0000\nRujukan : KBS.600-1/2/3\nTarikh : 1 Jun 2026\n'
-            f'{addressee}Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nTuan,\nSURAT TAWARAN KEMASUKAN\n'
+            f'{addressee}Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nTuan,\nSURAT TAWARAN KEMASUKAN\n'
             'Dengan sukacitanya dimaklumkan bahawa anda ditawarkan tempat.\n' + body.format(venue=venue)
             + 'Sila bawa dokumen asal semasa mendaftar.\nTawaran ini tertakluk kepada syarat.\n'
             f'Sekian, terima kasih.\nYang benar,\nPENGARAH\n{venue}\n{foot}')
@@ -386,17 +386,17 @@ def _l9(head, addressee='', body='Kursus : Sijil Kemahiran Contoh\nTarikh lapor 
 def _c9(head, title='PENGESAHAN PELAJAR', prog='Program : Diploma Contoh\nSemester : 3\nSesi : 2026/2027\n'):
     return (f'{head}\nJalan Contoh, 88400 Kota Kinabalu\nTel : 088-000000\nRujukan : RJ/600-1/2\nTarikh : 1 Jun 2026\n'
             f'KEPADA SESIAPA YANG BERKENAAN\n{title}\nDengan ini disahkan bahawa:\nNama : Ali bin Abu\n'
-            'No. Kad Pengenalan : 080808-10-5566\n' + prog + 'Sekian, terima kasih.\nYang benar,\nPENGARAH\n')
+            'No. Kad Pengenalan : 030303-10-5566\n' + prog + 'Sekian, terima kasih.\nYang benar,\nPENGARAH\n')
 
 
-_REST9 = ('Rujukan : KBS.600-1/2/3\nTarikh : 1 Jun 2026\nNama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\n'
+_REST9 = ('Rujukan : KBS.600-1/2/3\nTarikh : 1 Jun 2026\nNama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\n'
           'Tuan,\nSURAT TAWARAN KEMASUKAN\nDengan sukacitanya dimaklumkan bahawa anda ditawarkan tempat.\n'
           'Kursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\nTempat : IKBN Pekan\n'
           'Sila bawa dokumen asal semasa mendaftar.\nTawaran ini tertakluk kepada syarat.\nSekian, terima kasih.\n'
           'Yang benar,\nPENGARAH\nIKBN Pekan\n')
 _MARA_LOAN = ('MAJLIS AMANAH RAKYAT (MARA)\nBahagian Pembiayaan Pelajaran\nJalan Raja Laut, 50609 Kuala Lumpur\n'
               'Tel : 03-0000 0000\nRujukan : MARA/PP/600-1\nTarikh : 1 Jun 2026\nNama : Ali bin Abu\n'
-              'No. Kad Pengenalan : 080808-10-5566\nTuan,\nSURAT TAWARAN PEMBIAYAAN PENDIDIKAN\n'
+              'No. Kad Pengenalan : 030303-10-5566\nTuan,\nSURAT TAWARAN PEMBIAYAAN PENDIDIKAN\n'
               'Dengan sukacitanya dimaklumkan bahawa anda ditawarkan pembiayaan pendidikan.\n'
               'Program : Diploma Kejuruteraan\nInstitusi : Institut Kemahiran MARA Kuantan\n'
               'Sila hadir ke pejabat MARA negeri untuk menandatangani perjanjian.\n'
@@ -495,7 +495,7 @@ class Round9(SimpleTestCase):
 # ── Owner ruling 2026-11-03 (decisions.md S6 item 9): ONE narrow agency-letterhead lift ───────────────
 def _agency(head, *, title='SURAT TAWARAN KEMASUKAN', venue='Institut Kemahiran MARA Kuantan', extra=''):
     return (f'{head}\nJalan Raja Laut, 50609 Kuala Lumpur\nTel : 03-0000 0000\nRujukan : AG/600-1/2\n'
-            f'Tarikh : 1 Jun 2026\nNama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nTuan,\n{title}\n'
+            f'Tarikh : 1 Jun 2026\nNama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nTuan,\n{title}\n'
             'Dengan sukacitanya dimaklumkan bahawa anda ditawarkan tempat.\nKursus : Sijil Kemahiran Contoh\n'
             f'Tarikh lapor diri : 3 Ogos 2026\nTempat : {venue}\n{extra}Sila bawa dokumen asal semasa mendaftar.\n'
             'Tawaran ini tertakluk kepada syarat.\nSekian, terima kasih.\nYang benar,\nPENGARAH\n')
@@ -825,7 +825,7 @@ class Round10AgencyClosedWorld(SimpleTestCase):
 def _a11(head, *, title='SURAT TAWARAN KEMASUKAN', venue='Institut Kemahiran MARA Kuantan', extra='',
          addr='Jalan Raja Laut, 50609 Kuala Lumpur'):
     return (f'{head}\n{addr}\nTel : 03-0000 0000\nRujukan : AG/600-1/2\nTarikh : 1 Jun 2026\nNama : Ali bin Abu\n'
-            f'No. Kad Pengenalan : 080808-10-5566\nTuan,\n{title}\nDengan sukacitanya dimaklumkan bahawa anda '
+            f'No. Kad Pengenalan : 030303-10-5566\nTuan,\n{title}\nDengan sukacitanya dimaklumkan bahawa anda '
             f'ditawarkan tempat.\nKursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\nTempat : {venue}\n'
             f'{extra}Sila bawa dokumen asal semasa mendaftar.\nTawaran ini tertakluk kepada syarat.\nSekian, terima '
             'kasih.\nYang benar,\nPENGARAH\n')
@@ -1151,7 +1151,7 @@ ROUND13_NEVER_LIFTED = {
 def _c13(head, extra='', addr='Jalan Contoh, 88400 Kota Kinabalu\n'):
     return (f'{head}\n{addr}Tel : 088-000000\nRujukan : UMS/600-1/2\nTarikh : 1 Jun 2026\n'
             'KEPADA SESIAPA YANG BERKENAAN\nPENGESAHAN PELAJAR\nDengan ini disahkan bahawa:\nNama : Ali bin Abu\n'
-            'No. Kad Pengenalan : 080808-10-5566\nProgram : Ijazah Sarjana Muda Contoh\nSemester : 3\n'
+            'No. Kad Pengenalan : 030303-10-5566\nProgram : Ijazah Sarjana Muda Contoh\nSemester : 3\n'
             f'Sesi : 2026/2027\n{extra}Sekian, terima kasih.\nYang benar,\nPENGARAH\n')
 
 
@@ -1185,8 +1185,8 @@ class Round13(SimpleTestCase):
 
     def test_the_normaliser_reads_digits(self):
         from apps.scholarship.genuineness.offer_text import normalise_s6
-        self.assertEqual(normalise_s6('AKADEMI21 Mercu2Academy K0LEJ Ko1ej ACAD3MY 080808-10-5566'),
-                         'AKADEMI 21 Mercu 2 Academy KOLEJ Kolej ACADEMY 080808-10-5566')
+        self.assertEqual(normalise_s6('AKADEMI21 Mercu2Academy K0LEJ Ko1ej ACAD3MY 030303-10-5566'),
+                         'AKADEMI 21 Mercu 2 Academy KOLEJ Kolej ACADEMY 030303-10-5566')
 
     def test_the_common_word_list_never_flags(self):
         """The reviewer's 175 common words (Malay affixes, English compounds) read as no glued name."""

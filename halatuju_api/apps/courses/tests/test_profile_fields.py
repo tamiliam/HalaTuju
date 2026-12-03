@@ -11,13 +11,13 @@ class TestProfileNewFields:
     def test_profile_has_nric_field(self):
         p = StudentProfile.objects.create(
             supabase_user_id='test-nric',
-            nric='010203-14-1234',
+            nric='030303-14-1234',
         )
         p.refresh_from_db()
-        assert p.nric == '010203-14-1234'
+        assert p.nric == '030303-14-1234'
 
     def test_spaced_parentage_marker_is_tidied_at_the_write_boundary(self):
-        # Application #20, 2026-07-30: the student typed 'SHARVANI A/ P KANAGEVELLU' as her
+        # Application #20, 2026-07-30: the student typed 'NIROSHA A/ P BALASUBRAMANIAM' as her
         # truthfulness-declaration signature; submit_application promotes the signature to
         # profile.name VERBATIM, so the stray space became the canonical name behind emails,
         # the payments CSV and the partner exports. Her MyKad reads 'A/P'. Nothing flagged it
@@ -26,9 +26,9 @@ class TestProfileNewFields:
         # ⚠ This asserts the WIRING (save() calls the helper); tidy_parentage_marker's own
         # behaviour is unit-tested in test_stpm_data_loading.TestTidyParentageMarker.
         p = StudentProfile.objects.create(supabase_user_id='test-marker-space',
-                                          name='SHARVANI A/ P KANAGEVELLU')
+                                          name='NIROSHA A/ P BALASUBRAMANIAM')
         p.refresh_from_db()
-        assert p.name == 'SHARVANI A/P KANAGEVELLU'
+        assert p.name == 'NIROSHA A/P BALASUBRAMANIAM'
         # Every typed variant converges, and spacing BETWEEN name words is untouched.
         p.name = 'priya  devi a / p murugan'
         p.save()
@@ -39,9 +39,9 @@ class TestProfileNewFields:
         # Owner 2026-07-16: names are normalised to CAPS at the write boundary so every
         # reader shows them consistently.
         p = StudentProfile.objects.create(supabase_user_id='test-name-caps',
-                                          name='Shaarveshwaar A/L Sarawanan')
+                                          name='Tharanesh A/L Siwakumar')
         p.refresh_from_db()
-        assert p.name == 'SHAARVESHWAAR A/L SARAWANAN'
+        assert p.name == 'THARANESH A/L SIWAKUMAR'
         # a later edit is also normalised
         p.name = 'navitha a/p nadaraj'
         p.save()
@@ -156,7 +156,7 @@ class TestProfileAPINewFields:
     def test_get_profile_returns_new_fields(self):
         StudentProfile.objects.create(
             supabase_user_id='api-test-user',
-            nric='010203-14-1234',
+            nric='030303-14-1234',
             address='Jalan Test',
             contact_phone='+60123456789',
             household_income=2500,
@@ -165,7 +165,7 @@ class TestProfileAPINewFields:
         request = _auth_request('GET')
         response = ProfileView().get(request)
         assert response.status_code == 200
-        assert response.data['nric'] == '010203-14-1234'
+        assert response.data['nric'] == '030303-14-1234'
         assert response.data['address'] == 'Jalan Test'
         assert response.data['contact_phone'] == '+60123456789'
         # TD-061: canonical financial fields replace family_income/siblings.
@@ -175,7 +175,7 @@ class TestProfileAPINewFields:
     def test_put_profile_updates_new_fields(self):
         StudentProfile.objects.create(supabase_user_id='api-test-user')
         request = _auth_request('PUT', data={
-            'nric': '010203-14-1234',   # ignored — read-only via PUT (S7 soft-NRIC gap fix)
+            'nric': '030303-14-1234',   # ignored — read-only via PUT (S7 soft-NRIC gap fix)
             'address': 'New Address',
             'contact_phone': '+60199999999',
             'household_income': 3500,
@@ -432,9 +432,9 @@ class TestNricUniqueness:
     def test_nric_unique_constraint(self):
         from django.db import IntegrityError, transaction
         # Two UNVERIFIED profiles may share an NRIC (still editable, not yet enforced).
-        StudentProfile.objects.create(supabase_user_id='nric-uniq-1', nric='040815-01-2022')
-        StudentProfile.objects.create(supabase_user_id='nric-uniq-2', nric='040815-01-2022')
-        assert StudentProfile.objects.filter(nric='040815-01-2022').count() == 2
+        StudentProfile.objects.create(supabase_user_id='nric-uniq-1', nric='030303-01-2022')
+        StudentProfile.objects.create(supabase_user_id='nric-uniq-2', nric='030303-01-2022')
+        assert StudentProfile.objects.filter(nric='030303-01-2022').count() == 2
 
         # One can be verified...
         p1 = StudentProfile.objects.get(supabase_user_id='nric-uniq-1')

@@ -33,7 +33,7 @@ class TestRunVisionMatch(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='vm', nric='030101-14-1234', name='Muthu Raman',
+            supabase_user_id='vm', nric='030303-14-1234', name='Muthu Raman',
             postal_code='62100', city='Putrajaya')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=cls.profile, status='shortlisted')
@@ -94,9 +94,9 @@ class TestExtractNameHeaderBlocklist(TestCase):
     def test_skips_header_phrases_picks_name(self):
         # "WARGANEGARA MALAYSIA" (20 chars) is LONGER than "MUTHU RAMAN" (11) —
         # the old heuristic would have grabbed it. The blocklist skips it.
-        text = ("KAD PENGENALAN\nMYKAD\n850101-14-5523\nMUTHU RAMAN\n"
+        text = ("KAD PENGENALAN\nMYKAD\n000101-14-5523\nMUTHU RAMAN\n"
                 "WARGANEGARA MALAYSIA\nLELAKI\nISLAM\nNO 12 JALAN ABC\n50000 KUALA LUMPUR")
-        self.assertEqual(self._name(text, '850101-14-5523'), 'MUTHU RAMAN')
+        self.assertEqual(self._name(text, '000101-14-5523'), 'MUTHU RAMAN')
 
     def test_header_only_text_returns_empty(self):
         text = "KAD PENGENALAN\nMYKAD\nWARGANEGARA MALAYSIA\nLELAKI"
@@ -104,8 +104,8 @@ class TestExtractNameHeaderBlocklist(TestCase):
 
     def test_normal_name_still_extracted(self):
         # Regression: a plain card with a parentage marker still reads the name.
-        text = "KAD PENGENALAN\n030101-14-1234\nPRIYA A/L KRISHNAN\nWARGANEGARA MALAYSIA"
-        self.assertEqual(self._name(text, '030101-14-1234'), 'PRIYA A/L KRISHNAN')
+        text = "KAD PENGENALAN\n030303-14-1234\nPRIYA A/L KRISHNAN\nWARGANEGARA MALAYSIA"
+        self.assertEqual(self._name(text, '030303-14-1234'), 'PRIYA A/L KRISHNAN')
 
     def test_name_containing_malaysia_word_kept(self):
         # A name that happens to include a blocklist word is NOT dropped (only
