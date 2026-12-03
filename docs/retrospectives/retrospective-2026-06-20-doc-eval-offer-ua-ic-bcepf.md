@@ -43,7 +43,7 @@ Branch: `feature/doc-eval-harness` (owner-gated, NOT merged to `main`). This bat
 
 ## What Went Wrong
 1. **A false wrong-person flag (#36) shipped into the held-out run before it was caught.**
-   *Symptom:* held-out eval flagged THAVASRI's offer NRIC as DIFFERS though the IC matched.
+   *Symptom:* held-out eval flagged YUVASRI's offer NRIC as DIFFERS though the IC matched.
    *Root cause:* identity equality was an exact string compare on an image-Gemini-read NRIC, which is
    non-deterministic OCR — a single dropped digit read as a different person. The design assumed the
    offer NRIC was as reliable as the OCR'd IC; it isn't.

@@ -17,8 +17,8 @@ corrected on production the same day. **July's RM400 had already reached the rig
 The mechanism, which is the whole sprint:
 
 ```
-800040017680501003     ← DuitNow Transfer Acc No. (18 digits, with a copy button beside it)
-8000400176805          ← first 13 = the eWallet ID we actually want
+800040017926401003     ← DuitNow Transfer Acc No. (18 digits, with a copy button beside it)
+8000400179264          ← first 13 = the eWallet ID we actually want
              01003     ← trailing 5 = sub-account index
 ```
 

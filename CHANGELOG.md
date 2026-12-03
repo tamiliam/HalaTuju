@@ -20287,7 +20287,7 @@ payment run — but it overstated committed funds to anything that sums the colu
 Vircle reported two bursary recipients whose stored eWallet ID was actually their **DuitNow
 Transfer account number**. Investigating found a **third nobody had reported** (app 75), and the
 reason none was caught: a DuitNow number is 18 digits whose **first 13 ARE the eWallet ID**
-(`800040017680501003` = `8000400176805` + a 5-digit sub-account), so a student reading the Top Up
+(`800040017926401003` = `8000400179264` + a 5-digit sub-account), so a student reading the Top Up
 screen types its last four digits into a box that prefixes `800040017` — producing a perfectly
 well-formed id. All three corrected on production; July's payment had already reached the right
 accounts (Vircle caught it by hand).

@@ -20,7 +20,7 @@ Investigating the two reported cases surfaced **a third student nobody had repor
 
 | App | Student | Stored (wrong) | Corrected to |
 |-----|---------|----------------|--------------|
-| 36 | Thavasri A/P Kumarasamy | `8000400171003` | `8000400176805` |
+| 36 | Yuvasri A/P Sathasivam | `8000400171003` | `8000400179264` |
 | 27 | Lavanya A/P Rajakumar | `8000400171009` | `8000400177350` |
 | 75 | Dhanesh A/L Ramasamy | `8000400171002` | `8000400176418` |
 
@@ -39,8 +39,8 @@ The Vircle app's **Top Up** screen shows a *DuitNow Transfer Acc No.* of **18** 
 whose **first 13 digits are the student's e-Wallet ID**:
 
 ```
-800040017680501003     ← DuitNow Acc No. (18 digits, with a copy button beside it)
-8000400176805          ← first 13 = the e-Wallet ID we actually want
+800040017926401003     ← DuitNow Acc No. (18 digits, with a copy button beside it)
+8000400179264          ← first 13 = the e-Wallet ID we actually want
              01003     ← trailing 5 = sub-account index
 ```
 
@@ -295,7 +295,7 @@ variant suffices.
   **Lesson: the existence of a manual management command does not mean a human runs it —
   check Cloud Scheduler before asserting an operational gap.**
 - **Dhanesh's activation is unconfirmed.** His `vircle_activated_at` was stamped against the
-  wrong number and Vircle confirmed only Thavasri's. He has never been paid, so the next run
+  wrong number and Vircle confirmed only Yuvasri's. He has never been paid, so the next run
   is his first, and a payment to a non-activated wallet bounces. Confirm `…176418` is live.
 - **No open payment run exists** (13 cancelled, 3 completed). The August run must be created
   fresh; check the three snapshots before the maker signs, since the snapshot freezes at

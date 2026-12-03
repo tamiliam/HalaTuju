@@ -8316,7 +8316,7 @@ Brief `docs/plans/archive/2026-07-30-vircle-wallet-id-validation-roadmap.md`; re
   stored value. All three corrected on prod 2026-07-30; **July's payment had already reached the
   right accounts** (Vircle caught it by hand), so there was no ledger remediation.
 - **⚠ THE MECHANISM, because every "obvious" fix gets it wrong:** a DuitNow number is **18 digits
-  whose FIRST 13 ARE the eWallet ID** — `800040017680501003` = `8000400176805` + a 5-digit
+  whose FIRST 13 ARE the eWallet ID** — `800040017926401003` = `8000400179264` + a 5-digit
   sub-account. The Action Centre asks for the **last 4 digits** and prefixes `800040017`, so a
   student reading the **Top Up** screen instead of **Settings** types `1003` and produces a
   perfectly well-formed id. This was never "they supplied a rival identifier"; it is an 18-digit
@@ -8350,7 +8350,7 @@ Brief `docs/plans/archive/2026-07-30-vircle-wallet-id-validation-roadmap.md`; re
   (a 2026-07-24 refactor left `{month}` unrendered in a sibling and the goldens stayed green), so it
   now has its own test asserting no placeholder survives.
 - **⚠ REACH LIMIT — the activation email is blind to already-activated accounts.**
-  `pending_activation_rows` filters to a blank "Activated On", and Thavasri + Dhanesh were marked
+  `pending_activation_rows` filters to a blank "Activated On", and Yuvasri + Dhanesh were marked
   active on 24 Jul, so it would NOT have caught either. **The existing 46 need a ONE-OFF sweep**
   (owner email, below).
 - **⛔ CONFIRM-AGAINST-VIRCLE IS OUT OF SCOPE ON TWO GROUNDS — do not re-propose.** The owner
@@ -8365,7 +8365,7 @@ Brief `docs/plans/archive/2026-07-30-vircle-wallet-id-validation-roadmap.md`; re
 - **▶ OWNER, IN ORDER:** (1) **one-off email asking Vircle to confirm all 46 eWallet IDs on file** —
   3 wrong in 46 were found by an odd numeric shape, and an in-band wrong id is invisible to any
   query, so 3 is a floor not a count; (2) confirm **Dhanesh's `…176418` is activated** (his stamp was
-  set against the wrong number and Vircle confirmed only Thavasri's — the August run is his first
+  set against the wrong number and Vircle confirmed only Yuvasri's — the August run is his first
   payment, and a payment to a non-activated wallet bounces); (3) **create the August run fresh** —
   none is open (13 cancelled, 3 completed) — and check the three snapshots before Poongulali signs,
   since `vircle_id_snapshot` freezes at `create_run` and the CSV prefers it over the live record.
