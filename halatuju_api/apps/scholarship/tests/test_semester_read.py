@@ -438,6 +438,24 @@ class CgpaFromTests(SimpleTestCase):
         self.assertFalse(sr.cgpa_from_unseen_pages(transcript_vf(5, cgpa_from='')))
         self.assertFalse(sr.cgpa_from_unseen_pages(transcript_vf(5, 'later_pages', cgpa='')))
 
+    def test_a_later_pages_cgpa_past_the_pages_really_shown_is_flagged(self):   # review r6
+        # A 4-page file whose pages 3 and 4 failed to render: the reader saw 2 pages, so a CGPA from
+        # page 2 may not be the latest.
+        short = transcript_vf(4, 'later_pages')
+        short['semester_reader_inputs']['pages'] = 2
+        self.assertTrue(sr.cgpa_from_unseen_pages(short))
+        self.assertTrue(sr.cgpa_may_not_be_latest(short))
+        # The same 4-page file fully shown keeps today's result.
+        full_4 = transcript_vf(4, 'later_pages')
+        self.assertEqual(full_4['semester_reader_inputs']['pages'], 4)
+        self.assertFalse(sr.cgpa_from_unseen_pages(full_4))
+        self.assertFalse(sr.cgpa_may_not_be_latest(full_4))
+        # A stamp with no 'pages' count falls back to MAX_PAGES, as before.
+        for pages_in_file, flagged in ((4, False), (5, True)):
+            old = transcript_vf(pages_in_file, 'later_pages')
+            del old['semester_reader_inputs']['pages']
+            self.assertEqual(sr.cgpa_from_unseen_pages(old), flagged, pages_in_file)
+
     def test_check_latest_is_either_rule(self):
         self.assertTrue(sr.cgpa_may_not_be_latest(transcript_vf(3)))
         self.assertTrue(sr.cgpa_may_not_be_latest(transcript_vf(5, cgpa_from=None)))     # a 1.0.0 read: page 1

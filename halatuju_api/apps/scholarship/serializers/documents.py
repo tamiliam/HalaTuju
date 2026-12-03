@@ -20,7 +20,11 @@ _CHIP_FALLBACK_LOGGED: set = set()
 #: The semester result's institution read: the officer's row only (study 3.5), never served to the student.
 #: So is the CGPA's term in the check (review r4, A2: the officer's row; the student gets no new value).
 _OFFICER_ONLY_SEMESTER = ('institution', 'institution_status', 'cgpa_term')
-_INSTITUTION_FIELDS = ('institution', 'semester_institution_state')
+#: The stored read's officer-only fields: the institution read and its state, and the CGPA's term (review r6).
+_INSTITUTION_FIELDS = ('institution', 'semester_institution_state', 'semester_cgpa_term')
+#: The reader stamp (``vision_fields['semester_reader_inputs']``) is the officer's only: page counts, where the
+#: CGPA came from and the reader's calls. The student is served none of it (review r6).
+_STAMP_KEY = 'semester_reader_inputs'
 
 
 def _student_view(check):
@@ -35,11 +39,14 @@ def _student_view(check):
 
 
 def _without_institution(vf):
-    """A copy of ``vision_fields`` without the institution read and its state (the stored read is untouched)."""
+    """A copy of ``vision_fields`` without the institution read and its state, the CGPA's term, and the
+    whole reader stamp (review r6). The stored read is untouched."""
     fields = vf.get('fields')
-    if not isinstance(fields, dict) or not set(_INSTITUTION_FIELDS) & fields.keys():
-        return vf
-    return {**vf, 'fields': {k: v for k, v in fields.items() if k not in _INSTITUTION_FIELDS}}
+    if isinstance(fields, dict) and set(_INSTITUTION_FIELDS) & fields.keys():
+        vf = {**vf, 'fields': {k: v for k, v in fields.items() if k not in _INSTITUTION_FIELDS}}
+    if _STAMP_KEY in vf:
+        vf = {k: v for k, v in vf.items() if k != _STAMP_KEY}
+    return vf
 
 
 def _chip_module(audience):
@@ -205,7 +212,7 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 if kept is not served['warnings']:
                     served = {**served, 'warnings': kept}
             if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
-                served = _without_institution(served)     # study 3.5: the Institution is officer only
+                served = _without_institution(served)     # study 3.5, r6: officer-only reads stripped
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)

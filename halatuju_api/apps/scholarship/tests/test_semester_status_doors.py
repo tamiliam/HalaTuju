@@ -80,6 +80,26 @@ class SerializerTests(TestCase):
         self.assertNotIn('ZZ TEST COLLEGE', student)
         self.assertIn('ZZ TEST COLLEGE', officer)
 
+    def test_the_cgpa_term_and_the_page_stamp_are_nowhere_in_the_student_document(self):   # review r6
+        vf = multi_page_vf(stored(semester_doc_kind='transcript', semester_cgpa_term='ZZ TEST TERM NINE'), 3)
+        doc = sem_doc(self.app, vf, 'sem-term-zz')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            student = ApplicantDocumentSerializer(doc).data
+            officer = AdminApplicantDocumentSerializer(doc).data
+        self.assertNotIn('ZZ TEST TERM NINE', json.dumps(student, default=str))
+        self.assertNotIn('semester_reader_inputs', student['vision_fields'])     # the whole stamp is the officer's
+        self.assertNotIn('semester_cgpa_term', student['vision_fields']['fields'])
+        # The officer door still serves the term and the stamp (the cockpit needs them).
+        self.assertIn('ZZ TEST TERM NINE', json.dumps(officer, default=str))
+        self.assertEqual(officer['vision_fields']['fields']['semester_cgpa_term'], 'ZZ TEST TERM NINE')
+        self.assertEqual(officer['vision_fields']['semester_reader_inputs']['cgpa_from'], 'page_1')
+        self.assertEqual(officer['vision_fields']['semester_reader_inputs']['pages_in_file'], 3)
+        self.assertEqual(officer['vision_fields']['semester_reader_inputs']['pages'], 3)
+        self.assertIn('calls', officer['vision_fields']['semester_reader_inputs'])
+        doc.refresh_from_db()                                 # serve-time only: the stored row is untouched
+        self.assertEqual(doc.vision_fields['fields']['semester_cgpa_term'], 'ZZ TEST TERM NINE')
+        self.assertEqual(doc.vision_fields['semester_reader_inputs']['cgpa_from'], 'page_1')
+
     def test_an_old_read_serves_the_same_five_to_both_doors(self):
         for ser in (ApplicantDocumentSerializer, AdminApplicantDocumentSerializer):
             self.assertEqual(set(self.served(OLD, f'sem-old-{ser.__name__}', ser)), OLD_KEYS)

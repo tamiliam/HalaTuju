@@ -242,9 +242,10 @@ def semester_rows(doc, c):
 def _semester_detail_rows(c):
     """Study 3.4 / 3.5. Institution (officer only): Rule 1 'not_shown' / 'untied' amber, 'not_legible' grey
     (reason 'unreadable'). CGPA with no value: 'not_printed' grey (both screens), 'not_legible' grey (reason
-    'unreadable', officer only: the CGPA stays optional). A transcript's page-1 CGPA in a file of more pages
-    ('check_latest', review r4 Finding 1): amber, officer only (check the latest semester), beside the plain
-    value; never green."""
+    'unreadable', officer only: the CGPA stays optional). A CGPA that may not be the latest semester's
+    ('check_latest', `semester_read.cgpa_may_not_be_latest`; review r4 to r6): read off page 1 of a file of
+    more pages (every right kind), or off the later pages of a file longer than the pages the reader was
+    shown. Amber, officer only (check the latest semester), beside the plain value; never green."""
     rows = []
     inst = _word(_get(c, 'institution_status'))
     if inst in ('not_shown', 'untied'):

@@ -23,7 +23,8 @@ none itself. Bump `SEMESTER_READER_VERSION` (and log it) whenever what is asked 
 The stamp (``semester_reader_inputs``) says where the CGPA came from (``cgpa_from``: 'page_1',
 'later_pages' or '' for none; from 1.1.0). `cgpa_may_not_be_latest` reads it: a CGPA read off page 1 of a
 file of more pages may be the FIRST semester's (review r4 Finding 1, r5 Finding 1: every right kind), and a
-CGPA from call 2 in a file longer than `MAX_PAGES` may sit before a page not read (r5 Finding 2).
+CGPA from call 2 in a file of more pages than the reader was shown (the stamp's ``pages``; `MAX_PAGES`
+when a stamp has none) may sit before a page not read (r5 Finding 2, r6).
 """
 
 import re
@@ -283,11 +284,17 @@ def read_semester(data: bytes, content_type: str) -> dict:
     return out(fields, warnings, '')
 
 
+def _whole_number(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _cgpa_source(vision_fields):
-    """``(pages_in_file, cgpa_from)`` of a stored read whose CGPA was read off a right kind of document
-    (`SEMESTER_RIGHT_KINDS`), else None. None also when the page count is not a whole number (no stamp,
-    an old text read, a true/false). A read stamped before ``cgpa_from`` (1.0.0) gives 'page_1': it may
-    have come from call 2, and amber is the careful side."""
+    """``(pages_in_file, cgpa_from, pages_shown)`` of a stored read whose CGPA was read off a right kind of
+    document (`SEMESTER_RIGHT_KINDS`), else None. None also when the page count is not a whole number (no
+    stamp, an old text read, a true/false). A read stamped before ``cgpa_from`` (1.0.0) gives 'page_1': it
+    may have come from call 2, and amber is the careful side. ``pages_shown`` is the stamp's ``pages`` (the
+    pages the reader was really shown: a page that failed to render is not one), or `MAX_PAGES` when the
+    stamp has no such count (review r6)."""
     if not isinstance(vision_fields, dict):
         return None
     fields, stamp = vision_fields.get('fields'), vision_fields.get('semester_reader_inputs')
@@ -295,9 +302,10 @@ def _cgpa_source(vision_fields):
         return None
     pages = stamp.get('pages_in_file')
     if (fields.get('semester_doc_kind') not in SEMESTER_RIGHT_KINDS or not cgpa_is_read(fields.get('cgpa'))
-            or not isinstance(pages, int) or isinstance(pages, bool)):
+            or not _whole_number(pages)):
         return None
-    return pages, stamp.get('cgpa_from', 'page_1')
+    shown = stamp.get('pages')
+    return pages, stamp.get('cgpa_from', 'page_1'), shown if _whole_number(shown) else MAX_PAGES
 
 
 def cgpa_from_page_1_of_many(vision_fields) -> bool:
@@ -311,11 +319,12 @@ def cgpa_from_page_1_of_many(vision_fields) -> bool:
 
 
 def cgpa_from_unseen_pages(vision_fields) -> bool:
-    """True when a stored read's CGPA came from call 2 ('later_pages') in a file of more than `MAX_PAGES`
-    pages: call 2 never saw page 5 onwards, so the latest CGPA may sit on a page not read (review r5,
-    Finding 2). A file of `MAX_PAGES` pages or fewer gives False (every page was read)."""
+    """True when a stored read's CGPA came from call 2 ('later_pages') in a file of more pages than the
+    reader was shown: call 2 never saw the pages past those (page 5 onwards, or a page that failed to
+    render), so the latest CGPA may sit on a page not read (review r5, Finding 2; r6). A file whose every
+    page was shown gives False."""
     source = _cgpa_source(vision_fields)
-    return source is not None and source[0] > MAX_PAGES and source[1] == 'later_pages'
+    return source is not None and source[0] > source[2] and source[1] == 'later_pages'
 
 
 def cgpa_may_not_be_latest(vision_fields) -> bool:

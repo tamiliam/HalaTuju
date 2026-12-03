@@ -169,7 +169,8 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
   'ic_no.not_on_page': `${R}acadNotOnPage`,
   'ic_no.not_printed': `${R}acadIcNotPrinted`,
   'cgpa.not_printed': `${R}acadCgpaNotPrinted`,
-  // Review r4 (Finding 1): a transcript's page-1 CGPA in a file of more pages may not be the latest.
+  // Review r4 to r6: a CGPA that may not be the latest semester's (read off page 1 of a file of more pages,
+  // or off the later pages of a file longer than the pages the reader was shown) is amber, officer only.
   'cgpa.check_latest': `${R}acadCgpaCheckLatest`,
   'institution.not_shown': `${R}acadInstNotShown`,
   'institution.untied': `${R}acadInstUntied`,
