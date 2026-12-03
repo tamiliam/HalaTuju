@@ -52,7 +52,7 @@ const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '030303-14-12
 const complete: ApplyFormState = {
   name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
   homeState: 'Selangor', phone: '012-345 6789',
-  householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
+  householdIncome: '2500', householdSize: '5', receivesStr: true,
   parentName: 'Rajan', parentPhone: '012-777 8888', callLanguage: '',
   pathwayCertainty: 'sure', chosenPathway: 'poly',
   chosenProgramme: { courseId: 'C1', courseName: 'Diploma in Engineering', fieldKey: 'engineering' },

@@ -80,7 +80,7 @@ const mount = (saved: string | null = '', chip = '') => {
 const STASHED: ApplyFormState = {
   name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'smc',
   homeState: 'Selangor', phone: '012-345 6789',
-  householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
+  householdIncome: '2500', householdSize: '5', receivesStr: true,
   parentName: '', parentPhone: '', callLanguage: '',
   pathwayCertainty: 'sure', chosenPathway: 'poly',
   chosenProgramme: { courseId: 'C1', courseName: 'Diploma in Engineering', fieldKey: 'engineering' },

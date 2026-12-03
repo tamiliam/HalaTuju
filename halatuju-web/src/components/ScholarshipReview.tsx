@@ -123,7 +123,6 @@ export default function ScholarshipReview({
         <Field label={s('field.householdIncome')} value={app.household_income != null ? `RM ${app.household_income.toLocaleString()}` : ''} />
         <Field label={s('field.householdSize')} value={app.household_size != null ? String(app.household_size) : ''} />
         <Field label={s('field.receivesStr')} value={yn(app.receives_str)} />
-        <Field label={s('field.receivesJkm')} value={yn(app.receives_jkm)} />
       </Card>
 
       {/* 2. Your results (locked) */}

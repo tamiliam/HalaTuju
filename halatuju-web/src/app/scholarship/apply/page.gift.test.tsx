@@ -198,7 +198,7 @@ describe('submit still names the gift', () => {
     // not serve is cleared from the form (page.referral.test.tsx), and the form needs one.
     name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
     homeState: 'Selangor', phone: '012-345 6789',
-    householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
+    householdIncome: '2500', householdSize: '5', receivesStr: true,
     parentName: '', parentPhone: '', callLanguage: '',
     pathwayCertainty: 'sure', chosenPathway: 'poly',
     chosenProgramme: { courseId: 'C1', courseName: 'Diploma in Engineering', fieldKey: 'engineering' },

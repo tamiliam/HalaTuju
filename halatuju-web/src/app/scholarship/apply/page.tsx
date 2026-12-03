@@ -502,10 +502,6 @@ export default function ScholarshipApplyPage() {
           <span className="flex items-center text-sm text-ground-700">{t('scholarship.apply.strLabel')}<InfoTip text={t('scholarship.apply.tip.str')} /></span>
           <Toggle on={form.receivesStr} onChange={(v) => update('receivesStr', v)} label={t('scholarship.apply.strLabel')} />
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center text-sm text-ground-700">{t('scholarship.apply.jkmLabel')}<InfoTip text={t('scholarship.apply.tip.jkm')} /></span>
-          <Toggle on={form.receivesJkm} onChange={(v) => update('receivesJkm', v)} label={t('scholarship.apply.jkmLabel')} />
-        </div>
         <hr className="border-ground-100" />
         <p className="text-xs font-medium uppercase tracking-wide text-ground-400">{t('scholarship.apply.parentHeading')}</p>
         <div>

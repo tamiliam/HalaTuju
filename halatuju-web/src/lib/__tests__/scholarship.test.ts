@@ -76,7 +76,6 @@ function baseForm(over: Partial<ApplyFormState> = {}): ApplyFormState {
     householdIncome: '2500',
     householdSize: '5',
     receivesStr: true,
-    receivesJkm: false,
     parentName: '',
     parentPhone: '',
     callLanguage: '',
@@ -148,7 +147,7 @@ describe('profileToApplyDefaults', () => {
       referral_source: 'cumig', preferred_state: 'Selangor', contact_phone: '012-345 6789',
       preferred_call_language: 'ta',
       guardians: [{ name: 'Rajan', phone: '011-2222 3333' }],
-      household_income: 2500, household_size: 6, receives_str: true, receives_jkm: false,
+      household_income: 2500, household_size: 6, receives_str: true, receives_jkm: true,
     } as unknown as StudentProfile
     const d = profileToApplyDefaults(profile)
     // About Me
@@ -170,6 +169,8 @@ describe('profileToApplyDefaults', () => {
     // not pre-checked / read from profile
     expect(d.consentToContact).toBe(false)
     expect(d.intendsTertiary2026).toBe(true)
+    // the JKM question was withdrawn: a profile that still carries receives_jkm never seeds the form
+    expect(d).not.toHaveProperty('receivesJkm')
     // spmACount is not an ApplyFormState field at all — a runtime check that it never leaks in.
     expect(({ ...d } as Record<string, unknown>).spmACount).toBeUndefined()
   })
@@ -181,7 +182,7 @@ describe('profileToApplyDefaults', () => {
     expect(d.parentName).toBe('')
     expect(d.householdIncome).toBe('')
     expect(d.receivesStr).toBe(false)
-    expect(d.receivesJkm).toBe(false)
+    expect(d).not.toHaveProperty('receivesJkm')
     // New neutral defaults: language = Any (no preference); support questions = Not sure.
     expect(d.callLanguage).toBe('mixed')
     expect(d.helpUniversity).toBe('unsure')
@@ -216,6 +217,11 @@ describe('profileAcademicSummary', () => {
 })
 
 describe('buildApplicationPayload', () => {
+  it('no longer sends receives_jkm (the question was withdrawn)', () => {
+    const p = buildApplicationPayload(baseForm())
+    expect(p).not.toHaveProperty('receives_jkm')
+    expect(p.receives_str).toBe(true)
+  })
   it('maps About Me + My Family + application fields to a snake_case payload (no academic, no NRIC)', () => {
     const p = buildApplicationPayload(baseForm({ parentName: 'Rajan', parentPhone: '011-2222 3333' }))
     expect(p.name).toBe('Priya')

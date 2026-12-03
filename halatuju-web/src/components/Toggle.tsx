@@ -1,7 +1,7 @@
 'use client'
 
 /** Minimal iOS-style toggle (no external dep, keyboard-accessible). Used across
- *  the B40 apply form for yes/no answers (STR, JKM) and the consent control.
+ *  the B40 apply form for yes/no answers (STR) and the consent control.
  *
  *  ⚠ 44 × 44 TO A THUMB, 44 × 24 TO THE EYE (Mobile M1a, mobile-standard.md rule 3). The button is
  *  the 44 px square a finger has to hit; the track you SEE is the inner span. The button's -10 px
