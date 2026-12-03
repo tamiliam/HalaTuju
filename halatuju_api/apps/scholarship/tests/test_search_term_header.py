@@ -25,7 +25,7 @@ class TestApplicationsAndStudents(TestCase):
         cohort = make_cohort()
         cls.org_admin = make_admin('org_admin', owning_org=cohort.owning_organisation)
         cls.super = make_admin('super', super_admin=True)    # the Students directory is super-only
-        for name, nric in (('SHUHAN RAJ', IC), (TAMIL, '070707-07-0707'), ('AISYAH', '060606-06-0606')):
+        for name, nric in (('VIKRAM RAJ', IC), (TAMIL, '070707-07-0707'), ('AISYAH', '060606-06-0606')):
             make_application('submitted', cohort=cohort, student=make_student(name=name, nric=nric))
 
     def _get(self, url, term=None, **params):
@@ -49,7 +49,7 @@ class TestApplicationsAndStudents(TestCase):
         self._check('/api/v1/admin/students/', 'students')
 
     def test_the_header_wins_over_the_query_string(self):
-        r = self._get('/api/v1/admin/scholarship/applications/', 'aisyah', q='shuhan')
+        r = self._get('/api/v1/admin/scholarship/applications/', 'aisyah', q='vikram')
         self.assertEqual(r.json()['count'], 1)
         self.assertEqual(r.json()['applications'][0]['name'], 'AISYAH')
 

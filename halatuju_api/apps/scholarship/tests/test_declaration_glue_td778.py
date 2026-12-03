@@ -163,7 +163,7 @@ class GluedStaysMismatchTests(SimpleTestCase):
         self.assertFalse(near_miss('KAVITHAP RAJAN', 'KAVITHA RAJAN'))
 
     def test_only_one_split_at_the_end_of_a_part_never_the_front_or_the_last_part(self):
-        for read, ic in (('KUMARAN ALRAJAN', FATHER), ('DEVI APARIVAN', 'DEVI A/P ARIVAN'),
+        for read, ic in (('KUMARAN ALRAJAN', FATHER), ('DEVI APARASAN', 'DEVI A/P ARASAN'),
                          ('KUMARAN RAJANAL', FATHER), ('KUMARANAL RAJANAL', FATHER),
                          ('KUMARANAL A/L RAJAN', FATHER), ('KUMARANAL ALE RAJAN', FATHER)):
             self.assertFalse(near_miss(read, ic), (read, ic))

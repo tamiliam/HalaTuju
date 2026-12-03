@@ -60,7 +60,7 @@ class TestDocStudentVerdict(TestCase):
         # done by student_str_check, not this display verdict. A parent-name recipient not in the
         # narrow reference names must NOT read 'name_mismatch' (it panicked the student into junk).
         self.assertEqual(vision.doc_student_verdict(
-            'str', {'recipient_name': 'VIMALA A/P MUNIANDY', 'status': 'Lulus',
+            'str', {'recipient_name': 'KOMALA A/P PALANIVEL', 'status': 'Lulus',
                     'source_type': 'semakan_status'},
             names=['A Different Student']), 'ok')
 
@@ -79,7 +79,7 @@ class TestExtractDocumentFields(TestCase):
     @patch('apps.scholarship.vision._call_gemini_json')
     def test_extract_str_classifies_source_type(self, mock_call):
         # #5: the STR extractor returns source_type (closed set) alongside the currency facts.
-        mock_call.return_value = {'recipient_name': 'Susila A/P Kanniah', 'recipient_nric': '601006055058',
+        mock_call.return_value = {'recipient_name': 'Kamini A/P Rajoo', 'recipient_nric': '601006055058',
                                   'status': 'Lulus', 'year': '', 'amount': 'RM 1,200',
                                   'source_type': 'semakan_status', 'warnings': []}
         r = vision.extract_document_fields('Semakan Status ... Status Permohonan Semasa Lulus', 'str')
@@ -211,7 +211,7 @@ class TestRunFieldExtraction(TestCase):
         mock_img.return_value = b'fake-bc-image'
         mock_gemini.return_value = {'fields': {'bc_child_name': 'SUBHASHINI',
                                                'bc_father_name': 'ARULRAJ A/L PERUMAL',
-                                               'bc_mother_name': 'KALAISELVI A/P MANIMARAN'},
+                                               'bc_mother_name': 'PUNITHA A/P SUBBIAH'},
                                     'warnings': [], 'error': ''}
         doc = self._doc('birth_certificate')
         vision.run_field_extraction_for_document(
@@ -320,7 +320,7 @@ class TestExtractionSanitizer(TestCase):
         # never a wrong-person child mismatch.
         out = vision._sanitize_extracted_fields('birth_certificate', {
             'bc_child_name': 'ARULRAJ A/L PERUMAL', 'bc_father_name': 'ARULRAJ A/L PERUMAL',
-            'bc_mother_name': 'KALAISELVI A/P MANIMARAN'})
+            'bc_mother_name': 'PUNITHA A/P SUBBIAH'})
         self.assertEqual(out['bc_child_name'], '')
 
     def test_bc_child_header_is_blanked(self):
@@ -331,7 +331,7 @@ class TestExtractionSanitizer(TestCase):
     def test_bc_genuine_child_kept(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
             'bc_child_name': 'SUBHASHINI A/P ARULRAJ', 'bc_father_name': 'ARULRAJ A/L PERUMAL',
-            'bc_mother_name': 'KALAISELVI A/P MANIMARAN'})
+            'bc_mother_name': 'PUNITHA A/P SUBBIAH'})
         self.assertEqual(out['bc_child_name'], 'SUBHASHINI A/P ARULRAJ')
 
 

@@ -154,20 +154,20 @@ class TestRelationshipChecks(SimpleTestCase):
 
     # ── #55: mononym student → father link via the birth certificate ──────────────
     def test_father_via_bc_match(self):
-        # student NILAVENI (no patronymic); BC child=NILAVENI, BC father=KUMARESAN A/L PERUMAL;
-        # earner IC = KUMARESAN A/L PERUMAL.
+        # student THARSHINI (no patronymic); BC child=THARSHINI, BC father=GUNALAN A/L RAJOO;
+        # earner IC = GUNALAN A/L RAJOO.
         self.assertEqual(
-            father_via_bc('NILAVENI', 'KUMARESAN A/L PERUMAL', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'match')
+            father_via_bc('THARSHINI', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'match')
 
     def test_father_via_bc_mismatch_wrong_child_or_father(self):
         self.assertEqual(
-            father_via_bc('SOMEONE A/P ELSE', 'KUMARESAN A/L PERUMAL', 'NILAVENI', 'KUMARESAN A/L PERUMAL'),
+            father_via_bc('SOMEONE A/P ELSE', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'),
             'mismatch')
         self.assertEqual(
-            father_via_bc('NILAVENI', 'OTHERMAN A/L X', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'mismatch')
+            father_via_bc('THARSHINI', 'OTHERMAN A/L X', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'mismatch')
 
     def test_father_via_bc_pending_when_bc_not_read(self):
-        self.assertEqual(father_via_bc('', '', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'pending')
+        self.assertEqual(father_via_bc('', '', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'pending')
 
     def test_father_link_patronymic_wins_ignores_bc(self):
         # A normal applicant (has a patronymic) is unaffected — the BC is never consulted.
@@ -176,24 +176,24 @@ class TestRelationshipChecks(SimpleTestCase):
 
     def test_father_link_mononym_uses_bc(self):
         self.assertEqual(
-            father_link('NILAVENI', 'KUMARESAN A/L PERUMAL', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'match')
+            father_link('THARSHINI', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'match')
 
     def test_father_link_mononym_without_bc_stays_unknown(self):
         # No BC uploaded yet → still 'officer reviews', never a false match/mismatch.
-        self.assertEqual(father_link('NILAVENI', 'KUMARESAN A/L PERUMAL'), 'unknown')
+        self.assertEqual(father_link('THARSHINI', 'GUNALAN A/L RAJOO'), 'unknown')
 
     def test_member_status_father_uses_bc_fallback(self):
         self.assertEqual(
-            member_relationship_status('father', 'NILAVENI', 'KUMARESAN A/L PERUMAL',
-                                       bc_child_name='NILAVENI', bc_father_name='KUMARESAN A/L PERUMAL'),
+            member_relationship_status('father', 'THARSHINI', 'GUNALAN A/L RAJOO',
+                                       bc_child_name='THARSHINI', bc_father_name='GUNALAN A/L RAJOO'),
             'match')
 
     def test_member_status_sibling_does_not_use_bc(self):
         # A sibling earner is verified by the shared patronymic only; the BAPA field is the
         # father's, not the sibling's, so a mononym student's sibling stays 'unknown'.
         self.assertEqual(
-            member_relationship_status('brother', 'NILAVENI', 'BROTHER A/L VENU',
-                                       bc_child_name='NILAVENI', bc_father_name='VENU'),
+            member_relationship_status('brother', 'THARSHINI', 'BROTHER A/L VENU',
+                                       bc_child_name='THARSHINI', bc_father_name='VENU'),
             'unknown')
 
     def test_mother_match(self):
@@ -250,7 +250,7 @@ class TestNameTransliterationTolerance(SimpleTestCase):
         # too (it only ADDS matches) — so the untouched identity path is never weakened.
         pairs = [('KUMARAN', 'KUMARAN A/L KANNIAH'), ('AHMAD BIN ALI', 'ALI BIN OSMAN'),
                  ('KAMALA A/P RAMAN', 'KAMALA A/P RAMAN'), ('SARAVANAN', 'SUPPIAH'),
-                 ('MALARVIZHI A/P SELLAIYAH', 'MALARVIZHI A/P SELLAIYAH')]
+                 ('SARASWATHI A/P MUTHAIYAH', 'SARASWATHI A/P MUTHAIYAH')]
         for a, b in pairs:
             if name_match(a, b) != 'mismatch':
                 self.assertNotEqual(relationship_name_match(a, b), 'mismatch', f'{a} vs {b}')
@@ -1751,7 +1751,7 @@ from apps.scholarship.income_engine import (  # noqa: E402 — import kept besid
 )
 from apps.scholarship.resolution import doc_match_verdict  # noqa: E402 — import kept beside the tests that use it
 
-_STUDENT = 'ANGELINE D/O RAJAN'
+_STUDENT = 'CHRISTINA D/O RAJAN'
 _MOTHER = 'MARY THOMAS'
 _FATHER = 'RAJAN KUMAR'
 _MOTHER_NRIC = '750721-04-5130'
@@ -1954,12 +1954,12 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
     def test_a_matching_number_rescues_a_differently_spelt_name(self):
         # Request #19, on the child row: exact number, tolerable spelling → amber, never red.
         self.assertEqual(
-            self._child_status(child='KALAISELVI A/P MANIMARAN', child_nric='050101-04-9999'),
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric='050101-04-9999'),
             'check_name')
 
     def test_a_row_that_was_already_red_stays_red(self):
         self.assertEqual(
-            self._child_status(child='KALAISELVI A/P MANIMARAN', child_nric='060202-05-1234'),
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric='060202-05-1234'),
             'mismatch')
 
     def test_a_name_with_no_number_is_decided_by_the_name(self):
@@ -1968,4 +1968,4 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
         # NAME ALONE. A far name with no number is still red.
         self.assertEqual(self._child_status(child=_STUDENT, child_nric=''), 'match')
         self.assertEqual(
-            self._child_status(child='KALAISELVI A/P MANIMARAN', child_nric=''), 'mismatch')
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric=''), 'mismatch')

@@ -490,7 +490,7 @@ class TestDocumentApi(TestCase):
         self.app_a.income_route = 'str'
         self.app_a.income_earner = 'mother'
         self.app_a.father_name = 'RAVI A/L KARTHIGESU'
-        self.app_a.mother_name = 'LALITHA A/P KUPPUSAMY'
+        self.app_a.mother_name = 'SUSEELA A/P ARUMUGAM'
         self.app_a.profile_completed_at = timezone.now()          # post-consent → no force-tag
         self.app_a.save(update_fields=['income_route', 'income_earner', 'father_name',
                                        'mother_name', 'profile_completed_at'])
@@ -523,13 +523,13 @@ class TestDocumentApi(TestCase):
         """Guard is a no-op when the name agrees with the tag — the correct tag is never disturbed."""
         from django.utils import timezone
         self.app_a.father_name = 'RAVI A/L KARTHIGESU'
-        self.app_a.mother_name = 'LALITHA A/P KUPPUSAMY'
+        self.app_a.mother_name = 'SUSEELA A/P ARUMUGAM'
         self.app_a.profile_completed_at = timezone.now()
         self.app_a.save(update_fields=['father_name', 'mother_name', 'profile_completed_at'])
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'LALITHA A/P KUPPUSAMY'                  # matches the 'mother' tag
+            doc.vision_name = 'SUSEELA A/P ARUMUGAM'                  # matches the 'mother' tag
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
@@ -743,7 +743,7 @@ class TestDocumentApi(TestCase):
             request_code='income_doc_stale',                  # TD-115: its own slot (a re-request)
             storage_path=_key(self.app_a, 'eb', 'stranger'))
         stranger.vision_fields = {'fields': {'billing_period': '06/2026', 'address': '9 Jln Lain',
-                                             'amount': 'RM90', 'name': 'SURAINDRA A/S MAHA VAAM'}}
+                                             'amount': 'RM90', 'name': 'RAJENDRA A/S MANI VEL'}}
         stranger.save(update_fields=['vision_fields'])
         superseded = dedupe_income_proof(self.app_a, '', 'electricity_bill')
         live = ApplicantDocument.objects.filter(
@@ -1137,7 +1137,7 @@ class TestStrKeepBetterGuard(TestCase):
             application=self.app, doc_type='str', household_member='mother',
             storage_path=_key(self.app, 'str', 'good'), original_filename='str1.pdf', size=111,
             vision_fields={'fields': {'source_type': 'semakan_status', 'status': 'Lulus',
-                                      'year': '', 'recipient_name': 'MATHAVI A/P T',
+                                      'year': '', 'recipient_name': 'GAYATHRI A/P T',
                                       'recipient_nric': '700423-07-5088'},
                            'authenticity': {'status': 'genuine'}},
             vision_run_at=_dj_tz.now())
@@ -1192,7 +1192,7 @@ class TestStrKeepBetterGuard(TestCase):
         # carries the payment-dates page that can reach 'current'; the dashboard cannot).
         good = self._good_semakan()
         resp = self._post_str(fields={'source_type': 'dashboard', 'status': 'Lulus', 'year': '',
-                                      'recipient_name': 'MATHAVI A/P T',
+                                      'recipient_name': 'GAYATHRI A/P T',
                                       'recipient_nric': '700423-07-5088'})
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertTrue(resp.json().get('kept_previous'))
@@ -1213,7 +1213,7 @@ class TestStrKeepBetterGuard(TestCase):
                            'authenticity': {'status': 'genuine'}},
             vision_run_at=_dj_tz.now())
         resp = self._post_str(fields={'source_type': 'dashboard', 'status': 'Lulus', 'year': '',
-                                      'recipient_name': 'MATHAVI A/P T',
+                                      'recipient_name': 'GAYATHRI A/P T',
                                       'recipient_nric': '700423-07-5088'})
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertFalse(resp.json().get('kept_previous'))

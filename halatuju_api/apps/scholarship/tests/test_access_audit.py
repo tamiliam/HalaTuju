@@ -38,7 +38,7 @@ class AccessAuditTest(TestCase):
         )
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         prof = StudentProfile.objects.create(
-            supabase_user_id='s1', name='Shuhan Raj A/L Loganathen', nric='030303-14-0215',
+            supabase_user_id='s1', name='Vikram Raj A/L Selvanathen', nric='030303-14-0215',
         )
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=prof, status='shortlisted', bucket='A',
@@ -63,7 +63,7 @@ class AccessAuditTest(TestCase):
             self.client.get(f'/api/v1/admin/scholarship/applications/{self.app.pk}/')
         line = next(m for m in cm.output if 'applicant_detail_read' in m)
         # Never leak name/NRIC into the access log (it ships to Cloud Logging).
-        self.assertNotIn('Shuhan', line)
+        self.assertNotIn('Vikram', line)
         self.assertNotIn('080918', line)
 
     def test_denied_read_emits_no_audit_line(self):

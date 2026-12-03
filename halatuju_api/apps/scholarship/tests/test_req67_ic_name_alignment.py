@@ -985,12 +985,12 @@ class TheBackfillCommand(TestCase):
 # rewritten takes the card's words TIDIED (``identity.card_display_name``), never its raw spacing.
 
 # 118's shape: typed correctly, the reader GLUED the A/L onto the word before.
-TYPED_AL = 'KAVINRAJ A/L SELVADURAI'
-GLUED_AL = 'KAVINRAJA/L SELVADURAI'
+TYPED_AL = 'SURENRAJ A/L PANDIDURAI'
+GLUED_AL = 'SURENRAJA/L PANDIDURAI'
 # 190 / 602 / 306's shapes: the same name with the "@" spaced differently on the two sides.
-AT_SHAPES = (('LIM MEI LING @ AISYAH', 'LIM MEI LING @AISYAH'),       # 190
-             ('LIM MEI LING @ AISYAH', 'LIM MEI LING@AISYAH'),        # 602
-             ('NUR AINA@SOFEA BINTI HAMID', 'NUR AINA @SOFEA BINTI HAMID'))   # 306
+AT_SHAPES = (('ONG MEI YING @ SAFIYA', 'ONG MEI YING @SAFIYA'),       # 190
+             ('ONG MEI YING @ SAFIYA', 'ONG MEI YING@SAFIYA'),        # 602
+             ('NUR IMAN@ZAHRA BINTI KASSIM', 'NUR IMAN @ZAHRA BINTI KASSIM'))   # 306
 # A 177 shape whose card is ALSO glued: short profile, the signature correct, the card "…DEVIA/P …".
 GLUED_CARD = 'KALPANA DEVIA/P VELAYAN KOOTHAN'
 NRIC_B = '090909-09-0901'
@@ -1073,11 +1073,11 @@ class AnAlignedNameIsTheCardsWordsTidied(TestCase):
         self.assertEqual(self.app.declaration_name, CARD)
 
     def test_an_at_card_is_stored_with_the_at_standing_alone(self):
-        profile = _student('LIM AISYAH', NRIC_B)
-        app = make_application(student=profile, declaration_name='LIM MEI LING @ AISYAH')
-        self.assertEqual(identity.align_name_to_ic(_ic(app, name='LIM MEI LING@AISYAH', nric=NRIC_B)),
+        profile = _student('ONG SAFIYA', NRIC_B)
+        app = make_application(student=profile, declaration_name='ONG MEI YING @ SAFIYA')
+        self.assertEqual(identity.align_name_to_ic(_ic(app, name='ONG MEI YING@SAFIYA', nric=NRIC_B)),
                          identity.ALIGNED)
-        self.assertEqual(_name_of(profile), 'LIM MEI LING @ AISYAH')
+        self.assertEqual(_name_of(profile), 'ONG MEI YING @ SAFIYA')
 
     def test_the_stored_name_is_a_fixed_point_of_save(self):
         identity.align_name_to_ic(_ic(self.app, name=GLUED_CARD))
@@ -1085,7 +1085,7 @@ class AnAlignedNameIsTheCardsWordsTidied(TestCase):
         self.profile.save()
         self.assertEqual(_name_of(self.profile), stored)
         from apps.courses.utils import tidy_parentage_marker
-        for card in (GLUED_CARD, GLUED_AL, 'KAVINRAJ A/ L SELVADURAI', 'kavinraj a / l selvadurai',
+        for card in (GLUED_CARD, GLUED_AL, 'SURENRAJ A/ L PANDIDURAI', 'surenraj a / l pandidurai',
                      'KALPANA DEVI A/PVELAYAN', 'S/OKUMAR RAJ') + tuple(c for _, c in AT_SHAPES):
             with self.subTest(card=card):
                 shown = identity.card_display_name(card)
@@ -1191,10 +1191,10 @@ class ALockedWriteOfTheCardsWordsIsStoredTidied(TestCase):
         self.assertFalse(client.get('/api/v1/profile/').json()['name_card_takeable'])
 
     def test_typing_the_cards_words_with_odd_at_spacing_stores_the_tidied_form(self):
-        profile, _, client = self._locked('LIM AISYAH', 'LIM MEI LING@AISYAH', NRIC_B)
-        r = client.put('/api/v1/profile/', {'name': 'lim mei  ling @aisyah'}, format='json')
+        profile, _, client = self._locked('ONG SAFIYA', 'ONG MEI YING@SAFIYA', NRIC_B)
+        r = client.put('/api/v1/profile/', {'name': 'ong mei  ying @safiya'}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(_name_of(profile), 'LIM MEI LING @ AISYAH')
+        self.assertEqual(_name_of(profile), 'ONG MEI YING @ SAFIYA')
 
     def test_the_form_sync_and_the_signature_promotion_store_it_tidied(self):
         from apps.scholarship.services.intake import create_application
@@ -1221,8 +1221,8 @@ class ALockedWriteOfTheCardsWordsIsStoredTidied(TestCase):
         profile, _, client = self._locked(SHORT_EDIT, GLUED_CARD, NRIC, locked=False)
         self.assertEqual(client.put('/api/v1/profile/', {'name': GLUED_CARD}, format='json').status_code, 200)
         self.assertEqual(_name_of(profile), GLUED_CARD)
-        self.assertIn('name', sync_profile_fields(profile, {'name': 'lim mei ling@aisyah'}))
-        self.assertEqual(_name_of(profile), 'LIM MEI LING@AISYAH')
+        self.assertIn('name', sync_profile_fields(profile, {'name': 'ong mei ying@safiya'}))
+        self.assertEqual(_name_of(profile), 'ONG MEI YING@SAFIYA')
 
     def test_a_write_the_lock_allows_that_is_not_the_cards_words_is_stored_tidied(self):
         """Review N3 (was "stored as sent" at E6): every accepted LOCKED write is tidied. A word
@@ -1274,7 +1274,7 @@ class TheReviewRound(TestCase):
     # S1
     def test_a_glued_marker_she_typed_against_a_correct_card_is_aligned_and_stored_tidied(self):
         for n, (typed, card) in enumerate(((GLUED_AL, TYPED_AL),
-                                           ('KAVINRAJ A/LSELVADURAI', TYPED_AL),
+                                           ('SURENRAJ A/LPANDIDURAI', TYPED_AL),
                                            (GLUED_AL, GLUED_AL))):       # both glued: tidied too
             with self.subTest(typed=typed, card=card):
                 profile, app, doc = self._case(typed, card, f'090909-09-094{n}', signed=False)
@@ -1296,10 +1296,10 @@ class TheReviewRound(TestCase):
 
     def test_what_counts_as_a_glued_marker(self):
         from apps.scholarship.vision.names import has_glued_marker
-        for name in (GLUED_AL, 'KAVINRAJ A/LSELVADURAI', 'kavinraja / l selvadurai', 'RAJS/O KUMAR'):
+        for name in (GLUED_AL, 'SURENRAJ A/LPANDIDURAI', 'surenraja / l pandidurai', 'RAJS/O KUMAR'):
             with self.subTest(name=name):
                 self.assertTrue(has_glued_marker(name))
-        for name in (TYPED_AL, 'KAVINRAJ A / L SELVADURAI', 'KAVINRAJ A/ L SELVADURAI', 'KALAI ARASU',
+        for name in (TYPED_AL, 'SURENRAJ A / L PANDIDURAI', 'SURENRAJ A/ L PANDIDURAI', 'PALANI ARASU',
                      '') + tuple(n for pair in AT_SHAPES for n in pair):
             with self.subTest(name=name):
                 self.assertFalse(has_glued_marker(name))
@@ -1324,15 +1324,15 @@ class TheReviewRound(TestCase):
 
     # N3
     def test_every_accepted_locked_write_is_stored_tidied_and_unlocked_writes_are_not(self):
-        profile, _, _ = self._case('LIM AISYAH', 'LIM MEI LING @ AISYAH', NRIC_B, locked=True)
-        split = 'LIMMEI LING@AISYAH'                                   # same letters, a word glued
+        profile, _, _ = self._case('ONG SAFIYA', 'ONG MEI YING @ SAFIYA', NRIC_B, locked=True)
+        split = 'ONGMEI YING@SAFIYA'                                   # same letters, a word glued
         self.assertTrue(identity.name_change_allowed(profile, split))
-        self.assertEqual(identity.student_name_to_store(profile, split), 'LIMMEI LING @ AISYAH')
+        self.assertEqual(identity.student_name_to_store(profile, split), 'ONGMEI YING @ SAFIYA')
         self.assertIn('name', sync_profile_fields(profile, {'name': split}))
-        self.assertEqual(_name_of(profile), 'LIMMEI LING @ AISYAH')
-        open_, _, _ = self._case('LIM AISYAH', 'LIM MEI LING @ AISYAH', NRIC, locked=False)
+        self.assertEqual(_name_of(profile), 'ONGMEI YING @ SAFIYA')
+        open_, _, _ = self._case('ONG SAFIYA', 'ONG MEI YING @ SAFIYA', NRIC, locked=False)
         self.assertEqual(identity.student_name_to_store(open_, split), split)
-        self.assertEqual(identity.student_name_to_store(open_, 'LIM  AISYAH'), 'LIM  AISYAH')
+        self.assertEqual(identity.student_name_to_store(open_, 'ONG  SAFIYA'), 'ONG  SAFIYA')
 
     # E1 never bypasses the gates
     def test_the_same_words_still_need_the_number_and_a_clean_read(self):

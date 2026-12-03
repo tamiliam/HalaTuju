@@ -82,7 +82,7 @@ class TestIsSpmExam(SimpleTestCase):
     def test_slip_check_reports_no_year_for_a_non_spm_document(self):
         # End to end, the shape the guard exists for — the whole point is what the CHECK returns,
         # not what the predicate says, so assert it there too.
-        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        doc = _slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES,
                         exam='PROGRAM MATRIKULASI KEMENTERIAN PENDIDIKAN SESI 2026/2027',
                         cohort_year=2026)
         out = student_slip_check(doc)
@@ -90,7 +90,7 @@ class TestIsSpmExam(SimpleTestCase):
         self.assertEqual(out['exam_year_status'], '')   # no year → no currency claim either
 
     def test_slip_check_still_reports_the_year_for_a_real_slip(self):
-        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        doc = _slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES,
                         exam='SIJIL PELAJARAN MALAYSIA TAHUN 2023', cohort_year=2026)
         out = student_slip_check(doc)
         self.assertEqual(out['exam_year'], '2023')
@@ -129,7 +129,7 @@ DILAN_BAND_RESULTS = [
     {'subject': 'KIMIA KEPUJIAN TINGGI', 'grade': 'B'},
     {'subject': 'BIOLOGI KEPUJIAN', 'grade': 'C'},
 ]
-KAVINDRAN_GRADES = {  # by grade key — same grades as the slip above
+ARVINDRAN_GRADES = {  # by grade key — same grades as the slip above
     'bm': 'A-', 'eng': 'A-', 'moral': 'A-', 'hist': 'A+', 'math': 'A',
     'addmath': 'C+', 'phy': 'B', 'chem': 'B', 'bio': 'C',
 }
@@ -162,9 +162,9 @@ class TestReadSlipBandStrip(SimpleTestCase):
         d = read_slip(_doc({'results': [{'subject': 'MATEMATIK CEMERLANG TINGGI', 'grade': ''}]}))
         self.assertEqual(d['grades'], {'matematik': 'A'})   # derived from the band
 
-    def test_dilan_slip_now_matches_kavindran_subjects(self):
+    def test_dilan_slip_now_matches_arvindran_subjects(self):
         slip = read_slip(_doc({'results': DILAN_BAND_RESULTS}))
-        cmp = compare_academics(KAVINDRAN_GRADES, slip)
+        cmp = compare_academics(ARVINDRAN_GRADES, slip)
         self.assertEqual(cmp['slip_count'], 9)
         self.assertEqual(cmp['missing'], [])     # was "0 of 9 missing" before the fix
         self.assertTrue(cmp['complete'] and cmp['accurate'])
@@ -173,7 +173,7 @@ class TestReadSlipBandStrip(SimpleTestCase):
 class TestStudentSlipCheck(SimpleTestCase):
     def test_wrong_person_slip_name_mismatch_subjects_and_results_ok(self):
         # The exact case the user tested: someone else's slip, identical grades.
-        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        doc = _slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES,
                         student_verdict='name_mismatch', name_match='not_found')
         chk = student_slip_check(doc)
         self.assertEqual(chk['name'], 'mismatch')
@@ -182,20 +182,20 @@ class TestStudentSlipCheck(SimpleTestCase):
         self.assertEqual(chk['candidate_name'], 'DILAN A/L SEKARAN')
 
     def test_all_match(self):
-        doc = _slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES)
+        doc = _slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES)
         chk = student_slip_check(doc)
         self.assertEqual((chk['name'], chk['subjects'], chk['results']),
                          ('match', 'match', 'match'))
 
     def test_missing_subject(self):
-        grades = dict(KAVINDRAN_GRADES)
+        grades = dict(ARVINDRAN_GRADES)
         grades.pop('bio')   # student didn't enter Biologi
         chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, grades))
         self.assertEqual(chk['subjects'], 'mismatch')
         self.assertTrue(any('BIOLOGI' in m.upper() for m in chk['missing']))
 
     def test_grade_mismatch(self):
-        grades = dict(KAVINDRAN_GRADES)
+        grades = dict(ARVINDRAN_GRADES)
         grades['math'] = 'B+'   # typed B+, slip says A
         chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, grades))
         self.assertEqual(chk['results'], 'mismatch')
@@ -204,33 +204,33 @@ class TestStudentSlipCheck(SimpleTestCase):
 
     def test_pending_when_not_extracted_or_skipped(self):
         # review_manually = Gemini skipped (rate-limited) → genuinely pending.
-        doc = _slip_doc([], KAVINDRAN_GRADES, student_verdict='review_manually')
+        doc = _slip_doc([], ARVINDRAN_GRADES, student_verdict='review_manually')
         chk = student_slip_check(doc)
         self.assertEqual((chk['subjects'], chk['results']), ('pending', 'pending'))
 
     def test_extracted_but_empty_table_is_unreadable(self):
         # The doc 191 case: Gemini ran (name read, name_mismatch) but the subject table
         # came back EMPTY → "couldn't read", not "pending" (so the UI nudges a re-upload).
-        doc = _slip_doc([], KAVINDRAN_GRADES, student_verdict='name_mismatch',
+        doc = _slip_doc([], ARVINDRAN_GRADES, student_verdict='name_mismatch',
                         name_match='not_found')
         chk = student_slip_check(doc)
         self.assertEqual(chk['name'], 'mismatch')
         self.assertEqual((chk['subjects'], chk['results']), ('unreadable', 'unreadable'))
 
     def test_exam_year_surfaced(self):
-        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES))
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES))
         self.assertEqual(chk['exam_year'], '2025')
         self.assertIn('SIJIL PELAJARAN MALAYSIA', chk['exam'])
         self.assertEqual(chk['exam_year_status'], '')          # no cohort → no currency signal
 
     def test_exam_year_current_for_cohort_minus_one(self):
         # SPM 2025 is the expected exam for a 2026 intake cohort → 'current' (green).
-        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES, cohort_year=2026))
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES, cohort_year=2026))
         self.assertEqual(chk['exam_year_status'], 'current')
 
     def test_exam_year_off_when_stale(self):
         # An SPM 2023 slip against a 2026 cohort → 'off' (amber).
-        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, KAVINDRAN_GRADES,
+        chk = student_slip_check(_slip_doc(DILAN_BAND_RESULTS, ARVINDRAN_GRADES,
                                            exam='SIJIL PELAJARAN MALAYSIA TAHUN 2023', cohort_year=2026))
         self.assertEqual((chk['exam_year'], chk['exam_year_status']), ('2023', 'off'))
 

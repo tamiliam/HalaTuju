@@ -101,33 +101,33 @@ class TestNameMatch(TestCase):
         self.assertEqual(name_match('', ''), 'mismatch')
 
     def test_ocr_space_split_in_name_still_matches(self):
-        # An OCR space split a token (SANGEETHA → "SANGEET HA") — the boundary moved so
+        # An OCR space split a token (VASANTHA → "VASANT HA") — the boundary moved so
         # the token sets differ, but it is the same name; the glued fallback rescues it.
-        # (#31: the mother's salary slip OCR'd "SANGEET HA" vs her IC "SANGEETHA".)
+        # (#31: the mother's salary slip OCR'd "VASANT HA" vs her IC "VASANTHA".)
         self.assertEqual(
-            name_match('SANGEET HA PUSHPAM A/P VEERAPPAN', 'SANGEETHA PUSHPAM A/P VEERAPPAN'), 'match')
+            name_match('VASANT HA KUMARI A/P PALANISAMY', 'VASANTHA KUMARI A/P PALANISAMY'), 'match')
         # the merge direction too (OCR glued two words).
         self.assertEqual(
-            name_match('SANGEETHAPUSHPAM VEERAPPAN', 'SANGEETHA PUSHPAM VEERAPPAN'), 'match')
+            name_match('VASANTHAKUMARI PALANISAMY', 'VASANTHA KUMARI PALANISAMY'), 'match')
         # but a genuinely different spelling must STILL mismatch — no over-merge.
         self.assertEqual(name_match('SIVA KUMAR', 'SIRA KUMAR'), 'mismatch')
 
     def test_glued_parentage_marker_still_matches(self):
-        # #48: the offer's OCR glued the A/P onto the given name ("KOGILAA/P GOVINDAN") —
+        # #48: the offer's OCR glued the A/P onto the given name ("MALINAA/P MANIKKAM") —
         # _NAME_NOISE's \b never fires mid-word, so the stray "a"+"p" polluted both the token
         # set and the glued comparison → a false red Name chip on the student's own offer.
         self.assertEqual(
-            name_match('KOGILAA/P GOVINDAN', 'KOGILA A/P GOVINDAN'), 'match')
+            name_match('MALINAA/P MANIKKAM', 'MALINA A/P MANIKKAM'), 'match')
         # forward glue (marker stuck to the FOLLOWING name) and A/L too.
         self.assertEqual(
-            name_match('KOGILA A/PGOVINDAN', 'KOGILA A/P GOVINDAN'), 'match')
+            name_match('MALINA A/PMANIKKAM', 'MALINA A/P MANIKKAM'), 'match')
         self.assertEqual(
-            name_match('MAGESWARANA/L NADARAJAN', 'MAGESWARAN A/L NADARAJAN'), 'match')
+            name_match('SATHIYANA/L RAJAGOPAL', 'SATHIYAN A/L RAJAGOPAL'), 'match')
         # slash-form only: letters "al"/"ap" INSIDE a name are untouched (no over-split).
-        self.assertEqual(name_match('KALAI SELVI', 'KALAI SELVI'), 'match')
-        self.assertEqual(name_match('KALAI SELVI', 'KALAI SELVA'), 'mismatch')
+        self.assertEqual(name_match('MALAR SELVI', 'MALAR SELVI'), 'match')
+        self.assertEqual(name_match('MALAR SELVI', 'MALAR SELVA'), 'mismatch')
         # and a genuinely different person still mismatches with a glued marker present.
-        self.assertEqual(name_match('SOMEONEA/P ELSE', 'KOGILA A/P GOVINDAN'), 'mismatch')
+        self.assertEqual(name_match('SOMEONEA/P ELSE', 'MALINA A/P MANIKKAM'), 'mismatch')
 
     def test_spaced_parentage_marker_matches(self):
         # #20: the student typed "A/ P" with a stray space, so the typed profile/declaration
@@ -154,8 +154,8 @@ class TestRelationshipNameMatch(TestCase):
     def test_ocr_space_split_matches(self):
         # The #31 income-document case end-to-end: salary slip vs the earner's IC.
         self.assertEqual(
-            relationship_name_match('SANGEET HA PUSHPAM A/P VEERAPPAN',
-                                    'SANGEETHA PUSHPAM A/P VEERAPPAN'), 'match')
+            relationship_name_match('VASANT HA KUMARI A/P PALANISAMY',
+                                    'VASANTHA KUMARI A/P PALANISAMY'), 'match')
 
     def test_romanisation_still_folds(self):
         self.assertEqual(
@@ -382,7 +382,7 @@ SELANGOR"""
         """The state line sits directly below the postcode on MyKad — must be
         captured even though it's all-caps with no digits (same shape as a name)."""
         text = """000101-02-5709
-KAVINDRAN A/L SELVAPATHI
+ARVINDRAN A/L SELVAPATHI
 C12A JALAN CONTOH 3
 08000 SUNGAI PETANI
 KEDAH"""
@@ -390,7 +390,7 @@ KEDAH"""
         self.assertIn('C12A JALAN CONTOH 3', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
-        self.assertNotIn('KAVINDRAN', result)
+        self.assertNotIn('ARVINDRAN', result)
 
     def test_picks_up_taman_line_above_postcode(self):
         """The taman/kampung line is all-caps with no digits (same shape as a
@@ -399,7 +399,7 @@ KEDAH"""
         a real MyKad. The name is identified by parentage markers
         (A/L, A/P, BIN, BINTI, S/O, D/O, @) — addresses never have those."""
         text = """000101-02-5709
-KAVINDRAN A/L SELVAPATHI
+ARVINDRAN A/L SELVAPATHI
 C12A JALAN CONTOH 3
 TAMAN CONTOH
 08000 SUNGAI PETANI
@@ -409,7 +409,7 @@ KEDAH"""
         self.assertIn('TAMAN CONTOH', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
-        self.assertNotIn('KAVINDRAN', result)
+        self.assertNotIn('ARVINDRAN', result)
         self.assertNotIn('A/L', result)
 
     def test_drops_malay_name_with_binti(self):
@@ -448,7 +448,7 @@ MYKAD"""
 
     def test_strips_alamat_label(self):
         text = """000101-02-5709
-KAVINDRAN A/L SELVAPATHI
+ARVINDRAN A/L SELVAPATHI
 Alamat: NO 5, JALAN BAHAGIA
 68000 AMPANG"""
         result = _extract_address(text)
@@ -490,7 +490,7 @@ class TestAddressCardLabelStrip(TestCase):
     def test_drops_mykad_label_from_address(self):
         # 'MyKad' sits in the up-walk window above the postcode and must be dropped.
         text = """000101-02-5709
-KAVINDRAN A/L SELVAPATHI
+ARVINDRAN A/L SELVAPATHI
 MyKad
 C12A JALAN CONTOH 3
 08000 SUNGAI PETANI

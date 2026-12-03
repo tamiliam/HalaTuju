@@ -50,7 +50,7 @@ class TestPensionChain(TestCase):
 
     def _app(self, uid='p1', father_occupation='retired'):
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name='KIRIIYARASAN A/L TESTAN', nric='070101-07-0101',
+            supabase_user_id=uid, name='THAMILARASAN A/L TESTAN', nric='070101-07-0101',
             household_income=1200, household_size=5,
         )
         # A retired father, mother a homemaker — the father's pension is the invisible income.
@@ -115,7 +115,7 @@ class TestStrRouteSalaryPicture(TestCase):
 
     def _app(self, *, uid, father_occupation, earner='father'):
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name='KIRIIYARASAN A/L TESTAN', nric='070101-07-0102',
+            supabase_user_id=uid, name='THAMILARASAN A/L TESTAN', nric='070101-07-0102',
             household_income=1200, household_size=5)
         app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=profile, status='profile_complete',
