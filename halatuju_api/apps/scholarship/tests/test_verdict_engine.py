@@ -1810,7 +1810,7 @@ class TestRelationshipChecklists(TestCase):
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
                       fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
                               'bc_mother_name': 'MALATHI A/P SENTHURAN', 'bc_mother_nric': '030303-02-5230',
-                              'bc_father_name': 'SELVAM A/L SELVAPATHI'})
+                              'bc_father_name': 'SELVAM A/L SENDURAJAN'})
         chk = student_bc_check(bc)
         # ⚠ CHANGED TWICE, deliberately. #23 (2026-09-08) made a name with no number amber; the
         # owner's #78 ruling (23 Nov 2026) puts it back: NO NUMBER ON THE DOCUMENT = THE NAME

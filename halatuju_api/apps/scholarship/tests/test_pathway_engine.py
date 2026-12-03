@@ -12,7 +12,7 @@ from apps.scholarship.pathway_engine import (
 )
 
 
-def _offer_doc(fields, *, pname='Arvindran Selvapathi', pnric='710829-02-5709',
+def _offer_doc(fields, *, pname='Anbuselan Sendurajan', pnric='710829-02-5709',
                student_verdict='ok', declared=None, cohort_year=None):
     """``declared`` (optional) is the application's declared pathway — either a
     ``{'course_name','institution'}`` dict (chosen_programme) OR a
@@ -35,7 +35,7 @@ def _offer_doc(fields, *, pname='Arvindran Selvapathi', pnric='710829-02-5709',
 
 
 # A UTeM diploma offer (modelled on one of the user's samples) — invented student Tharmarajan's,
-# used as a wrong-person letter on Arvindran's profile.
+# used as a wrong-person letter on Anbuselan's profile.
 THARMARAJAN_OFFER = {
     'candidate_name': 'THARMARAJAN A/L VELUSAMY',
     'candidate_nric': '000101141357',

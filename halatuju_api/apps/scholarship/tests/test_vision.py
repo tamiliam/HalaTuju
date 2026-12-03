@@ -382,7 +382,7 @@ SELANGOR"""
         """The state line sits directly below the postcode on MyKad — must be
         captured even though it's all-caps with no digits (same shape as a name)."""
         text = """000101-02-5709
-ARVINDRAN A/L SELVAPATHI
+ANBUSELAN A/L SENDURAJAN
 C12A JALAN CONTOH 3
 08000 SUNGAI PETANI
 KEDAH"""
@@ -390,7 +390,7 @@ KEDAH"""
         self.assertIn('C12A JALAN CONTOH 3', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
-        self.assertNotIn('ARVINDRAN', result)
+        self.assertNotIn('ANBUSELAN', result)
 
     def test_picks_up_taman_line_above_postcode(self):
         """The taman/kampung line is all-caps with no digits (same shape as a
@@ -399,7 +399,7 @@ KEDAH"""
         a real MyKad. The name is identified by parentage markers
         (A/L, A/P, BIN, BINTI, S/O, D/O, @) — addresses never have those."""
         text = """000101-02-5709
-ARVINDRAN A/L SELVAPATHI
+ANBUSELAN A/L SENDURAJAN
 C12A JALAN CONTOH 3
 TAMAN CONTOH
 08000 SUNGAI PETANI
@@ -409,7 +409,7 @@ KEDAH"""
         self.assertIn('TAMAN CONTOH', result)
         self.assertIn('08000 SUNGAI PETANI', result)
         self.assertIn('KEDAH', result)
-        self.assertNotIn('ARVINDRAN', result)
+        self.assertNotIn('ANBUSELAN', result)
         self.assertNotIn('A/L', result)
 
     def test_drops_malay_name_with_binti(self):
@@ -448,7 +448,7 @@ MYKAD"""
 
     def test_strips_alamat_label(self):
         text = """000101-02-5709
-ARVINDRAN A/L SELVAPATHI
+ANBUSELAN A/L SENDURAJAN
 Alamat: NO 5, JALAN BAHAGIA
 68000 AMPANG"""
         result = _extract_address(text)
@@ -490,7 +490,7 @@ class TestAddressCardLabelStrip(TestCase):
     def test_drops_mykad_label_from_address(self):
         # 'MyKad' sits in the up-walk window above the postcode and must be dropped.
         text = """000101-02-5709
-ARVINDRAN A/L SELVAPATHI
+ANBUSELAN A/L SENDURAJAN
 MyKad
 C12A JALAN CONTOH 3
 08000 SUNGAI PETANI

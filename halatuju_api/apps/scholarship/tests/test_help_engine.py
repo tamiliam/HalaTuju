@@ -238,7 +238,7 @@ class TestIcVerdictRouting(TestCase):
     """verdict_for_document on the student's OWN IC — name + IC-number checks vs the profile."""
 
     @staticmethod
-    def _ic_doc(vision_name, vision_nric, pname='Arvin A/L Selvapathi', pnric='710829-02-5709'):
+    def _ic_doc(vision_name, vision_nric, pname='Anbus A/L Sendurajan', pnric='710829-02-5709'):
         return SimpleNamespace(
             doc_type='ic', vision_run_at='2026-06-05', vision_error='',
             vision_name=vision_name, vision_nric=vision_nric,
@@ -247,7 +247,7 @@ class TestIcVerdictRouting(TestCase):
 
     def test_name_ok_nric_mismatch_is_misread(self):
         # The headline case: name matches, only the IC number differs → likely a glare misread.
-        doc = self._ic_doc('Arvin A/L Selvapathi', '999999-99-9999')
+        doc = self._ic_doc('Anbus A/L Sendurajan', '999999-99-9999')
         self.assertEqual(help_engine.verdict_for_document(doc), 'ic_nric_misread')
 
     def test_both_mismatch_falls_back_to_generic(self):
@@ -263,11 +263,11 @@ class TestIcVerdictRouting(TestCase):
         self.assertEqual(help_engine.verdict_for_document(doc), 'name_mismatch')
 
     def test_all_match_no_coach(self):
-        doc = self._ic_doc('Arvin A/L Selvapathi', '710829-02-5709')
+        doc = self._ic_doc('Anbus A/L Sendurajan', '710829-02-5709')
         self.assertEqual(help_engine.verdict_for_document(doc), '')
 
     def test_unreadable_when_no_nric(self):
-        doc = self._ic_doc('Arvin A/L Selvapathi', '')
+        doc = self._ic_doc('Anbus A/L Sendurajan', '')
         self.assertEqual(help_engine.verdict_for_document(doc), 'unreadable')
 
 

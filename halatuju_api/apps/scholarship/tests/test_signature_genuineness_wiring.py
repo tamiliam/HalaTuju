@@ -20,7 +20,7 @@ GENUINE_SLIP = (
     "JUMLAH MATA PELAJARAN : SEPULUH\nKOD NAMA MATA PELAJARAN GRED\n1103 BAHASA MELAYU A\n"
     "LAYAK MENDAPAT SIJIL\nUJIAN LISAN BAHASA MELAYU: CEMERLANG\n"
     "Slip keputusan ini bukan sijil/pernyataan.\nPENGARAH PEPERIKSAAN\n")
-TYPED_FAKE = "Sijil Pelajaran Malaysia Tahun 2025\nArvindran A/L Selvapathi\n710829-02-5709\nBahasa Melayu A\n"
+TYPED_FAKE = "Sijil Pelajaran Malaysia Tahun 2025\nAnbuselan A/L Sendurajan\n710829-02-5709\nBahasa Melayu A\n"
 # A genuine slip whose OCR dropped the trailing lines (disclaimer + PENGARAH) — text-only it
 # sits in 'review' (~0.60); crediting the visual QR + crest it actually has lifts it to genuine.
 BORDERLINE_SLIP = (
