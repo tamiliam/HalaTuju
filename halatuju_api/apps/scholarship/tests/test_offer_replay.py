@@ -19,7 +19,7 @@ from apps.scholarship.tests.test_offer_reader import text_pdf
 
 #: Invented values. None may appear in any printed output.
 SECRET_NAME = 'ZORBEX A/L QUENTARO'
-SECRET_NRIC = '010203-14-5678'
+SECRET_NRIC = '030303-14-5678'
 SECRET_COLLEGE = 'KOLEJ MATRIKULASI ZANTHARION'
 
 MATRIC_TWIN = f"""KEMENTERIAN PENDIDIKAN
@@ -165,7 +165,7 @@ class TestMissReason(SimpleTestCase):
     def test_an_ic_the_guard_refuses_is_guard_ic_guard(self):
         # A labelled IC that is malformed (no real birth date) and is not the profile's: blanked → no lock.
         bad = MATRIC_TWIN.replace(SECRET_NRIC, '019999-14-5678')
-        diag = rp.parser_diagnosis(bad, profile_nric='020304-14-5678')
+        diag = rp.parser_diagnosis(bad, profile_nric='000101-14-5678')
         self.assertEqual((diag['guard'], diag['locked']), ('ic_guard', False))
 
 
@@ -212,7 +212,7 @@ def _answer(**over):
 
 def _assert_no_value(test, out):
     up = out.upper()
-    for token in ('ZORBEX', 'QUENTARO', 'ZANTHARION', 'QORVANE', '010203', '5678', 'OGOS'):
+    for token in ('ZORBEX', 'QUENTARO', 'ZANTHARION', 'QORVANE', '030303', '5678', 'OGOS'):
         test.assertNotIn(token, up)
 
 

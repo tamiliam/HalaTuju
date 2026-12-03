@@ -29,7 +29,7 @@ class ReviewNudgeTests(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(
             code='c', name='B40', year=2026, owning_organisation=cls.org)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya')
+            supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 
     def _app(self, *, assigned_days_ago, status='interviewing', **kw):
         now = timezone.now()

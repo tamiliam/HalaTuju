@@ -32,9 +32,9 @@ from apps.scholarship.tests.test_income_evidence_homes import (
     FATHER_NAME, FATHER_NRIC, STUDENT_NAME, _doc, _str_doc)
 
 MOTHER_NAME = 'Kamala A/P Suppiah'
-MOTHER_NRIC = '750808-14-5002'
+MOTHER_NRIC = '000101-14-5002'
 STRANGER_NAME = 'Roslan Bin Ahmad'
-STRANGER_NRIC = '880808-10-5533'
+STRANGER_NRIC = '030303-10-5533'
 
 _MOTHERS_STR = dict(recipient_name=MOTHER_NAME, recipient_nric=MOTHER_NRIC)
 _FATHERS_STR = dict(recipient_name=FATHER_NAME, recipient_nric=FATHER_NRIC)
@@ -186,7 +186,7 @@ class TestDocumentsEndpoint(StrIcSlotsBase):
 
     def test_the_students_documents_payload_carries_ic_slots(self):
         uid = 'td309-student'
-        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030101-14-7777')
+        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030303-14-7777')
         self.build('mother_missing', state='shortlisted', student=student)
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(uid)}')
@@ -205,7 +205,7 @@ class TestDocumentsEndpoint(StrIcSlotsBase):
         from datetime import timedelta
         from django.utils import timezone
         uid = 'td309-f5'
-        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030101-14-5555')
+        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030303-14-5555')
         app = self.build('own', state='shortlisted', student=student)          # live STR: settled
         live = app.documents.get(doc_type='str')
         old = _str_doc(app, **_MOTHERS_STR)                        # would name the mother
@@ -227,7 +227,7 @@ class TestDocumentsEndpoint(StrIcSlotsBase):
         force-tagged to the earner — else a mother-tagged STR could become THE STR for the gate and
         Check 2 while the page has no card for it. A `parent_ic` keeps the tag it was sent."""
         uid = 'td309-f2'
-        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030101-14-6666')
+        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030303-14-6666')
         app = self.build('mother_missing', state='shortlisted', student=student)
         self.assertIsNone(app.profile_completed_at)
         client = APIClient()
@@ -254,7 +254,7 @@ class TestDocumentsEndpoint(StrIcSlotsBase):
         his IC. An explicit non-earner tag on a `parent_ic` (and only a `parent_ic` — see
         `test_only_an_ic_escapes_the_pre_consent_force_tag`) is honoured instead."""
         uid = 'td309-uploader'
-        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030101-14-8888')
+        student = make_student(name=STUDENT_NAME, supabase_user_id=uid, nric='030303-14-8888')
         app = self.build('mother_missing', state='shortlisted', student=student)
         self.assertIsNone(app.profile_completed_at)                  # PRE-consent: the force-tag window
         fathers_ic = app.documents.get(doc_type='parent_ic', household_member='father')

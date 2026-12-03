@@ -101,7 +101,7 @@ class TestTheCodeTable(SimpleTestCase):
                 self.assertEqual(bs.birth_state_from_nric(ic(code)), (bs.UNREADABLE, '', ''))
 
     def test_dashes_spaces_and_bare_digits_read_the_same(self):
-        for raw in ('050505-12-1234', '050505121234', '050505 12 1234', ' 050505-12-1234 '):
+        for raw in ('030303-12-1234', '030303121234', '030303 12 1234', ' 030303-12-1234 '):
             with self.subTest(raw=raw):
                 self.assertEqual(bs.birth_state_from_nric(raw), (bs.STATE, 'sabah', '12'))
 
@@ -113,7 +113,7 @@ class TestTheCodeTable(SimpleTestCase):
 
     def test_a_non_ascii_digit_is_unreadable_and_never_crashes(self):
         # '²' is a digit to `str.isdigit()` and `int('²1')` raises — review finding 5.
-        for raw in ('080505-²1-1234', '080505-12-123٤', '０８０５０５-12-1234'):
+        for raw in ('030303-²1-1234', '030303-12-123٤', '030303-12-１２３４'):
             with self.subTest(raw=raw):
                 self.assertEqual(bs.birth_state_from_nric(raw), (bs.UNREADABLE, '', ''))
                 self.assertFalse(bs.check(raw, ['sabah'])[0])

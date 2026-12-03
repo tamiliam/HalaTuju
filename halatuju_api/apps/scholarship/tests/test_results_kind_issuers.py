@@ -143,7 +143,7 @@ class TestTheIssuerTier(SimpleTestCase):
 
 
 def _app(**profile):
-    student = make_student(name='Priya', nric='030101-14-1234', **profile)
+    student = make_student(name='Priya', nric='030303-14-1234', **profile)
     return make_application('shortlisted', student=student)
 
 

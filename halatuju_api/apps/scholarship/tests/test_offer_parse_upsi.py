@@ -104,7 +104,7 @@ class UpsiLockTest(SimpleTestCase):
 
 class UpsiNeverLocksTest(SimpleTestCase):
     def test_an_ic_shaped_number_refuses(self):
-        for ic in ('990101145678', '990101-14-5678', '990101 - 14 - 5678', '990101.14.5678', '990101 14 5678'):
+        for ic in ('030303145678', '030303-14-5678', '030303 - 14 - 5678', '030303.14.5678', '030303 14 5678'):
             with self.subTest(ic=ic):
                 self.assertEqual(run(layout(head_extra=(L + 'No. K/P : ' + ic,)))['guard'], 'ic_printed')
                 self.assertEqual(run(page2=PAGE2 + '\n' + ic)['guard'], 'ic_printed')
@@ -247,9 +247,9 @@ class UpsiNoIcAndWiringTest(SimpleTestCase):
     def test_lock_stores_a_blank_ic_over_a_prior_ai_ic(self):
         lay = layout()
         p1 = plain(lay)
-        prior = {'fields': {'candidate_nric': '990101-14-5678', 'candidate_nric_source': 'label'}}
+        prior = {'fields': {'candidate_nric': '030303-14-5678', 'candidate_nric_source': 'label'}}
         ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, prior=prior,
-                                    profile_nric='990101-14-5678', page1_layout=lay, page_texts=[p1])
+                                    profile_nric='030303-14-5678', page1_layout=lay, page_texts=[p1])
         self.assertIsNotNone(ex)
         self.assertEqual(ex['rules_lane'], LANE)
         self.assertEqual((ex['fields']['candidate_nric'], ex['fields']['candidate_nric_source']), ('', 'none'))
@@ -302,6 +302,6 @@ class UpsiNoIcAndWiringTest(SimpleTestCase):
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_rules_page_texts', return_value=[p1]), \
                 mock.patch.object(offer_exact, '_not_inked', return_value=[]):
             ex = offer_exact.exact_offer_read(p1, image=b'%PDF', content_type='application/pdf',
-                                              profile_nric='990101-14-5678')
+                                              profile_nric='030303-14-5678')
         self.assertIsNotNone(ex)
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), ('ua:UPSI', ''))

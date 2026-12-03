@@ -17,7 +17,7 @@ from apps.scholarship.eval import offer_split
 
 #: Invented values. Each must never appear in the scorer's output.
 SECRET_NAME = 'QUENTARO VELLISHAM A/L ZORBEX'
-SECRET_NRIC = '010203-14-5678'
+SECRET_NRIC = '030303-14-5678'
 SECRET_INST = 'Kolej Zantharion Perlak'
 SECRET_PROG = 'Diploma Kejuruteraan Qorvane'
 SECRET_INTAKE = 'Sesi 2031/2032'
@@ -35,7 +35,7 @@ def _answer(**over):
 
 
 def _read(**over):
-    base = {'candidate_name': SECRET_NAME.lower(), 'candidate_nric': '010203145678',
+    base = {'candidate_name': SECRET_NAME.lower(), 'candidate_nric': '030303145678',
             'institution': SECRET_INST.upper(), 'programme': SECRET_PROG, 'intake': '2031/2032',
             'reporting_date': '17/08/2031', 'offer_date': '', 'issuer': '', 'stream': '',
             'bidang_pengkhususan': ''}
@@ -58,8 +58,8 @@ class TestTidying(SimpleTestCase):
         self.assertNotEqual(orc.tidy_text('MUHAMAD'), orc.tidy_text('MUHAMMAD'))
 
     def test_nric_digits_only(self):
-        self.assertEqual(orc.tidy_nric('010203-14-5678'), '010203145678')
-        self.assertEqual(orc.tidy_nric(' 010203 14 5678 '), '010203145678')
+        self.assertEqual(orc.tidy_nric('030303-14-5678'), '030303145678')
+        self.assertEqual(orc.tidy_nric(' 030303 14 5678 '), '030303145678')
         self.assertEqual(orc.tidy_nric(None), '')
 
     def test_dates_become_d_mon_yyyy(self):
@@ -205,7 +205,7 @@ class TestOutcomes(SimpleTestCase):
         self.assertTrue(orc.fully_exact(out))
 
     def test_one_core_field_not_right_breaks_fully_exact(self):
-        for read in (_read(candidate_nric='010203145679'), _read(institution=''),
+        for read in (_read(candidate_nric='030303145679'), _read(institution=''),
                      _read(intake='2031')):
             with self.subTest(read=sorted(read.items())):
                 self.assertFalse(orc.fully_exact(orc.score_letter(_answer(), read, 'polytechnic')))
@@ -400,7 +400,7 @@ class TestScorerRun(SimpleTestCase):
                           SECRET_DATE, *tidied):
                 self.assertNotIn(value.upper(), up, argv)
             for token in ('QUENTARO', 'VELLISHAM', 'ZORBEX', 'ZANTHARION', 'QORVANE', '2031',
-                          '010203', '145678', 'OGOS'):
+                          '030303', '145678', 'OGOS'):
                 self.assertNotIn(token, up, (argv, token))
 
     def test_output_is_identical_on_rerun(self):

@@ -34,7 +34,7 @@ export const OVERVIEW: SourceOverview = {
   counts: { not_shortlisted: 6, shortlisted: 2, awaiting_review: 3, under_review: 21, awarded: 5,
             rejected: 7, closed: 1, total: 45 },
   scholars: 3,
-  witness_waiting: [{ application_id: 104, student_name: 'Harish A/L Kumar' }],
+  witness_waiting: [{ application_id: 104, student_name: 'Arivan A/L Contoh' }],
   missing_items: [{ application_id: 101, student_name: 'Priya Devi', applied: '2026-10-12',
                     last_activity: '2026-10-20' }],
 }
@@ -49,13 +49,13 @@ export const APPLICATIONS: SourceApplicationList = {
   applications: [
     { id: 101, student_name: 'Priya Devi', school: 'SMK Seri Garing', state: 'Selangor', level: 'spm',
       programme: GIFT, submitted_at: '2026-10-12', stage: 'shortlisted' },
-    { id: 104, student_name: 'Harish A/L Kumar', school: 'SMK Taman Melawati', state: 'Selangor',
+    { id: 104, student_name: 'Arivan A/L Contoh', school: 'SMK Taman Melawati', state: 'Selangor',
       level: 'stpm', programme: GIFT, submitted_at: '2026-09-03', stage: 'awarded' },
   ],
 }
 
 export const LISTED: SourceApplication = {
-  ...APPLICATIONS.applications[1], kind: 'listed', phone: '012-345 6789', email: 'harish.k@example.com',
+  ...APPLICATIONS.applications[1], kind: 'listed', phone: '012-345 6789', email: 'arivan.c@example.com',
   told_at: '2026-10-20', missing_items: [], contract: WAITING_CONTRACT,
 }
 
@@ -69,14 +69,14 @@ export const WITNESS_ONLY: SourceApplication = {
 }
 
 export const AGREEMENT: SourceAgreement = {
-  ...WAITING_CONTRACT, application_id: 104, student_name: 'Harish A/L Kumar', pdf_url: null,
+  ...WAITING_CONTRACT, application_id: 104, student_name: 'Arivan A/L Contoh', pdf_url: null,
   pdf_expires_in: 300, rendered: false,
 }
 
 export const SCHOLARS: SourceScholarList = {
   count: 2, total_pages: 1, page: 1, page_size: 25, next: null, previous: null,
   scholars: [
-    { id: 104, student_name: 'Harish A/L Kumar', programme: GIFT, institution: 'Universiti Malaya',
+    { id: 104, student_name: 'Arivan A/L Contoh', programme: GIFT, institution: 'Universiti Malaya',
       course: 'Bachelor of Engineering', status: 'awarded', contract_stage: 'binds' },
     { id: 105, student_name: 'Janani Muthu', programme: GIFT, institution: 'Politeknik Ungku Omar',
       course: 'Diploma in Accountancy', status: 'active', contract_stage: 'executed' },

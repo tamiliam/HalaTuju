@@ -29,7 +29,7 @@ from apps.scholarship.models import (
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 ADULT_NRIC = '000101-10-1233'   # born 2000 → adult
 MINOR_NRIC = '100101-10-1234'   # born 2010 → minor
-GUARANTOR_NRIC = '700101-10-5555'
+GUARANTOR_NRIC = '030303-10-5555'
 GUARANTOR_NAME = 'Rahmah Binti Ahmad'
 GUARANTOR_PHONE = '013-1112222'
 

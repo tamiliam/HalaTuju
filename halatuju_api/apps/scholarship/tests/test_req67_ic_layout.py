@@ -13,7 +13,7 @@ from django.test import SimpleTestCase
 from apps.scholarship import vision
 from apps.scholarship.vision.mykad import _extract_address, _layout_read
 
-NRIC = '030101-14-1234'
+NRIC = '030303-14-1234'
 H = 12.0          # letter height (px)
 PITCH = 18.0      # ordinary line spacing
 LEFT = 40.0
@@ -152,8 +152,8 @@ class TestLayoutLeavesGoodReadsAlone(SimpleTestCase):
         self.assertEqual(r['address'], 'NO 12 JALAN MAWAR 3, TAMAN SRI MUDA, 47000 SUNGAI BULOH, SELANGOR')
 
     def test_trailing_marker_break_already_read(self):
-        r = read(*card(['THERESA ARUL MARY A/P', 'PHILIPS'], ADDRESS))
-        self.assertEqual(r['name'], 'THERESA ARUL MARY A/P PHILIPS')
+        r = read(*card(['MELINDA JOTI ROSE A/P', 'MICHAEL'], ADDRESS))
+        self.assertEqual(r['name'], 'MELINDA JOTI ROSE A/P MICHAEL')
 
     def test_one_line_name_without_marker(self):
         r = read(*card(['WONG KAR WAI'], ADDRESS))
@@ -219,7 +219,7 @@ class TestAddressWithoutAClearPostcode(SimpleTestCase):
         self.assertEqual(_extract_address(text, skip=['NAIDU']), 'NO 1 JALAN A, 47000 SUNGAI BULOH, SELANGOR')
 
     def test_nric_digits_are_never_a_postcode(self):
-        self.assertEqual(_extract_address('030101-14-12345\n'), '')
+        self.assertEqual(_extract_address('030303-14-12345\n'), '')
 
 
 class TestOtherReadersSeeTextOnly(SimpleTestCase):

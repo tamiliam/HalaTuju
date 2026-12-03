@@ -13,8 +13,8 @@ from django.utils import timezone
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS, make_application, make_student
 
-STUDENT, STUDENT_NRIC = 'DIVASHINI A/P MURUGAN', '080115-05-0132'
-FATHER, FATHER_NRIC = 'MURUGAN A/L SUBRAMANIAM', '700707-05-5671'
+STUDENT, STUDENT_NRIC = 'DIVASHINI A/P MURUGAN', '030303-05-0132'
+FATHER, FATHER_NRIC = 'MURUGAN A/L SUBRAMANIAM', '000101-05-5671'
 FAKE = 'private'          # a suspect payslip naming a formal family = flagged as possibly fake
 
 

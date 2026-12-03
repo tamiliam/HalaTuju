@@ -89,7 +89,7 @@ def _create_supabase_user(supabase_url, service_role_key, email, name, temp_pass
     ):
         return None, True, None
 
-    logger.error('Supabase user creation failed: %s %s', resp.status_code, resp.text)
+    logger.error('Supabase user creation failed: %s', resp.status_code)   # TD-862: no provider body
     return None, False, 'create_failed'
 
 
@@ -116,8 +116,8 @@ def _read_back_user_id(supabase_url, service_role_key, email):
                if isinstance(u, dict) and u.get('id')
                and (u.get('email') or '').strip().lower() == wanted]
         return ids[0] if len(ids) == 1 else None
-    except Exception:
-        logger.warning('Partner invite: read-back of %s failed', email, exc_info=True)
+    except Exception as exc:
+        logger.warning('Partner invite: read-back failed: %s', type(exc).__name__)
         return None
 
 
@@ -152,8 +152,8 @@ def read_auth_user(uid):
             return FAILED
         body = r.json()
         return body if isinstance(body, dict) else FAILED
-    except Exception:  # a lookup failure is an answer, never a 500
-        logger.warning('staff login: could not read auth user %s', uid, exc_info=True)
+    except Exception as exc:  # a lookup failure is an answer, never a 500
+        logger.warning('staff login: could not read auth user %s: %s', uid, type(exc).__name__)
         return FAILED
 
 
@@ -243,11 +243,11 @@ def issue_temp_password(uid, name, password):
                   'user_metadata': password_change_flag.scrubbed_user_metadata({'name': name})},
             headers=_service_headers(cfg[1]), timeout=15,
         )
-    except Exception:
-        logger.error('Supabase password rotation errored for %s', uid, exc_info=True)
+    except Exception as exc:
+        logger.error('Supabase password rotation errored for %s: %s', uid, type(exc).__name__)
         return False
     if resp.status_code not in (200, 201):
-        logger.error('Supabase password rotation failed: %s %s', resp.status_code, resp.text)
+        logger.error('Supabase password rotation failed: %s', resp.status_code)
         return False
     return True
 
@@ -276,12 +276,12 @@ def kill_temp_password(uid, account=None):
                            password_change_flag.EXPIRED: True}},
             headers=_service_headers(cfg[1]), timeout=15,
         )
-    except Exception:
-        logger.error('staff login: killing the temp password of %s errored', uid, exc_info=True)
+    except Exception as exc:
+        logger.error('staff login: killing the temp password of %s errored: %s', uid, type(exc).__name__)
         return FAILED
     if resp.status_code not in (200, 201):
-        logger.error('staff login: killing the temp password of %s failed: %s %s',
-                     uid, resp.status_code, resp.text)
+        logger.error('staff login: killing the temp password of %s failed: %s',
+                     uid, resp.status_code)
         return FAILED
     return 'killed'
 
@@ -294,14 +294,14 @@ def delete_auth_user(uid):
     try:
         resp = http_requests.delete(f'{cfg[0]}/auth/v1/admin/users/{uid}',
                                     headers=_service_headers(cfg[1]), timeout=15)
-    except Exception:
-        logger.error('staff login: deleting auth user %s errored', uid, exc_info=True)
+    except Exception as exc:
+        logger.error('staff login: deleting auth user %s errored: %s', uid, type(exc).__name__)
         return FAILED
     if resp.status_code == 404:
         return GONE
     if resp.status_code not in (200, 204):
-        logger.error('staff login: deleting auth user %s failed: %s %s',
-                     uid, resp.status_code, resp.text)
+        logger.error('staff login: deleting auth user %s failed: %s',
+                     uid, resp.status_code)
         return FAILED
     return 'deleted'
 
@@ -327,8 +327,8 @@ def verify_password(email, password):
         resp = http_requests.post(f'{cfg[0]}/auth/v1/token?grant_type=password',
                                   json={'email': email, 'password': password},
                                   headers=_service_headers(cfg[1]), timeout=15)
-    except Exception:
-        logger.warning('password check: Supabase could not be reached', exc_info=True)
+    except Exception as exc:
+        logger.warning('password check: Supabase could not be reached: %s', type(exc).__name__)
         return FAILED
     if resp.status_code == 200:
         try:
@@ -339,8 +339,8 @@ def verify_password(email, password):
             try:
                 http_requests.post(f'{cfg[0]}/auth/v1/logout?scope=local', timeout=15,
                                    headers={'apikey': cfg[1], 'Authorization': f'Bearer {token}'})
-            except Exception:  # the check's own session lapses on its own; never fail the change
-                logger.warning('password check: could not sign the check session out', exc_info=True)
+            except Exception as exc:  # the check's own session lapses on its own; never fail the change
+                logger.warning('password check: could not sign the check session out: %s', type(exc).__name__)
         return True
     if resp.status_code in (400, 401):
         try:
@@ -380,8 +380,8 @@ def set_password(uid, password, account=None):
     try:
         resp = http_requests.put(f'{cfg[0]}/auth/v1/admin/users/{uid}', json=body,
                                  headers=_service_headers(cfg[1]), timeout=15)
-    except Exception:
-        logger.error('password change: Supabase errored for %s', uid, exc_info=True)
+    except Exception as exc:
+        logger.error('password change: Supabase errored for %s: %s', uid, type(exc).__name__)
         return False
     if resp.status_code == 422:
         return WEAK_PASSWORD
@@ -403,8 +403,8 @@ def sign_out_other_sessions(authorization):
     try:
         resp = http_requests.post(f'{cfg[0]}/auth/v1/logout?scope=others', timeout=15,
                                   headers={'apikey': cfg[1], 'Authorization': f'Bearer {token}'})
-    except Exception:
-        logger.warning('password change: could not sign the other sessions out', exc_info=True)
+    except Exception as exc:
+        logger.warning('password change: could not sign the other sessions out: %s', type(exc).__name__)
         return False
     if resp.status_code not in (200, 204):
         logger.warning('password change: signing the other sessions out answered %s', resp.status_code)

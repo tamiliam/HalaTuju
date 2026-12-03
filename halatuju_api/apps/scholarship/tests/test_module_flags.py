@@ -31,7 +31,7 @@ class TestModuleFlagDrift(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(
             code='c1', name='c1', year=2026, owning_organisation=cls.org)
         prof = StudentProfile.objects.create(
-            supabase_user_id='s1', nric='010101-14-0001', name='Stud')
+            supabase_user_id='s1', nric='030303-14-0001', name='Stud')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=prof, status='submitted')
 

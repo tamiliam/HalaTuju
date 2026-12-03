@@ -169,7 +169,7 @@ class TheDateRuleTest(TestCase):
                  (dict(chosen_pathway='stpm'), {}, 'pre_u'),
                  (dict(status='interviewed'), {}, 'decided'),
                  ({}, dict(status='suspect'), 'not_genuine'),
-                 ({}, dict(nric='990101-01-9999'), 'not_own_letter'))
+                 ({}, dict(nric='000101-01-9999'), 'not_own_letter'))
         for over, letter_over, reason in cases:
             with self.subTest(reason=reason):
                 app = self._old(self._app(**over))

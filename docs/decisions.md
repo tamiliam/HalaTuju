@@ -8979,7 +8979,7 @@ a login, a scope or a screen:
 | Anchor | `PartnerAdmin.org` | `PartnerAdmin.org`, but a separate role and separate endpoints |
 
 **⚠ ONE ORGANISATION CAN HOLD BOTH RELATIONSHIPS AT ONCE, AND CUMIG DOES** — two Referral Partner
-logins (both Sivamani Rajagopal, `owning_organisation` NULL) *and* 13 bursary applications as a
+logins (both the same partner contact, `owning_organisation` NULL) *and* 13 bursary applications as a
 Source Partner. So the same human may end up with a login in each world. That is not a duplicate to
 be tidied away; it is two relationships with one organisation.
 **Alternatives considered:** (A) Widen the existing `partner` role to reach bursary applicants —
@@ -9694,8 +9694,8 @@ never refused.**
 
 **Why not refuse a mismatch.** The bursary flow does have `parent_ic_name_mismatch`, but that check
 exists because there is an IC DOCUMENT to compare against. A sponsor has no IC on file (that is
-TD-192), so the only comparison available is against a name they typed at registration — and "Ve.
-Elanjelian" versus "Elanjelian Venugopal" is the same person. An acceptance screen that tells
+TD-192), so the only comparison available is against a name they typed at registration — and "Se.
+Kavindran" versus "Kavindran Selvapathi" is the same person. An acceptance screen that tells
 someone their own name is wrong is a worse failure than a stored difference an admin can see.
 
 **Alternatives considered:** a tick-box — rejected by the owner, and rightly: typing a name is a
@@ -10040,7 +10040,7 @@ which is what I proposed and the owner initially approved, on my own incorrect p
 
 **Rationale:** the owner corrected it: *"There is no partner console built as of now. You are
 confusing the Halatuju partners with BrightPath partners. They are different."* Verified — the only
-two `partner`-role accounts are both Sivamani Rajagopal at CUMIG, created **2026-03-17**, with
+two `partner`-role accounts are both the same partner contact at CUMIG, created **2026-03-17**, with
 `owning_organisation = NULL`, and `_b40_scope` returns `'none'` for that role. They belong to the
 HalaTuju **course-selector** relationship and see `StudentProfile` rows, not bursary applications.
 Emailing them bursary progress would have disclosed applicant data to an audience attached for a

@@ -34,7 +34,7 @@ class TestApplicationIntake(TestCase):
         )
         cls.profile_a = make_student(
             school='SMK Contoh',
-            supabase_user_id=USER_A, nric='080101-14-1234',
+            supabase_user_id=USER_A, nric='030303-14-1234',
             name='Priya', contact_email='priya@example.com',
             # math A, sej A, tamil_lit A+, eko A-, sci A- => 5 A's
             grades={'bm': 'B+', 'eng': 'B+', 'math': 'A', 'sej': 'A',
@@ -42,7 +42,7 @@ class TestApplicationIntake(TestCase):
         )
         cls.profile_b = make_student(
             school='SMK Contoh',
-            supabase_user_id=USER_B, nric='080202-14-5678',
+            supabase_user_id=USER_B, nric='030303-14-5678',
             name='Nathiyaa', contact_email='nat@example.com',
         )
 
@@ -222,7 +222,7 @@ class TestApplicationIntake(TestCase):
         self.assertEqual(self.profile_a.preferred_call_language, 'ta')
         self.assertEqual(self.profile_a.guardians, [{'name': 'Rajan', 'phone': '011-2222 3333'}])
         # NRIC unchanged — the apply endpoint never writes it.
-        self.assertEqual(self.profile_a.nric, '080101-14-1234')
+        self.assertEqual(self.profile_a.nric, '030303-14-1234')
         # Snapshot captures the committed About-Me values.
         snap = ScholarshipApplication.objects.get(id=resp.json()['id']).intake_snapshot
         self.assertEqual(snap['profile']['preferred_state'], 'Selangor')

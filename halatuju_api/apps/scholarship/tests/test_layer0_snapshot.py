@@ -36,7 +36,7 @@ class _SnapshotCase(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'snap-user-{self.id()}', nric='080505-14-7777',
+            supabase_user_id=f'snap-user-{self.id()}', nric='030303-14-7777',
             student_signals={'x': 1}, address='No. 1, Jalan Snap',
             postal_code='62100', city='Putrajaya')
         self.app = ScholarshipApplication.objects.create(

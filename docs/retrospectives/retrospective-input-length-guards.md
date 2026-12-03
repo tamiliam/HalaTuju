@@ -6,7 +6,7 @@
 
 ## What Was Built
 
-A student (POVIENTHIRAN A/L R MARIMUTU, app #30) reported he could not save the
+A student (THEVENDRAN A/L R MANICKAM, app #30) reported he could not save the
 "Your story" step — only the generic *"Could not save your details. Please try
 again."* Diagnosis traced it to the **"What do your parents/guardians do for a
 living?"** field (`parents_occupation`): a `varchar(255)` column with **no length

@@ -140,7 +140,7 @@
      {
       "code": "nric_match",
       "params": {
-       "nric": "080808-14-0808"
+       "nric": "030303-14-0808"
       }
      },
      {
@@ -332,7 +332,7 @@
     {
      "code": "nric_match",
      "params": {
-      "nric": "080808-14-0808"
+      "nric": "030303-14-0808"
      }
     },
     {
@@ -351,7 +351,7 @@
     {
      "code": "nric_match",
      "params": {
-      "nric": "080808-14-0808"
+      "nric": "030303-14-0808"
      }
     },
     {
@@ -371,7 +371,7 @@
     {
      "code": "nric_match",
      "params": {
-      "nric": "080808-14-0808"
+      "nric": "030303-14-0808"
      }
     }
    ],
@@ -402,8 +402,8 @@
     {
      "code": "nric_mismatch",
      "params": {
-      "ocr_nric": "010101-01-0101",
-      "profile_nric": "080808-14-0808"
+      "ocr_nric": "030303-01-0101",
+      "profile_nric": "030303-14-0808"
      }
     }
    ]
@@ -446,7 +446,7 @@
     {
      "code": "nric_match",
      "params": {
-      "nric": "080808-14-0808"
+      "nric": "030303-14-0808"
      }
     }
    ],
@@ -464,7 +464,7 @@
     {
      "code": "nric_match",
      "params": {
-      "nric": "080808-14-0808"
+      "nric": "030303-14-0808"
      }
     }
    ],
@@ -1580,7 +1580,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -1652,7 +1652,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -1740,7 +1740,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -1858,7 +1858,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -1968,7 +1968,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2078,7 +2078,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2159,7 +2159,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2240,7 +2240,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2332,7 +2332,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2420,7 +2420,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2508,7 +2508,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2596,7 +2596,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2690,7 +2690,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -2768,7 +2768,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3088,7 +3088,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3166,7 +3166,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3254,7 +3254,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3538,7 +3538,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3614,7 +3614,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3691,7 +3691,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3770,7 +3770,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3858,7 +3858,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -3946,7 +3946,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4067,7 +4067,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4148,7 +4148,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4269,7 +4269,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4357,7 +4357,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4442,7 +4442,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4528,7 +4528,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4618,7 +4618,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4738,7 +4738,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4817,7 +4817,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -4896,7 +4896,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -5014,7 +5014,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -5134,7 +5134,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -5272,7 +5272,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -5362,7 +5362,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],
@@ -5452,7 +5452,7 @@
         "guardian": "",
         "ic": "",
         "mother": "",
-        "student": "080808-14-0808",
+        "student": "030303-14-0808",
         "student_name": "ANBU A/L DEVARAJ"
        }
       ],

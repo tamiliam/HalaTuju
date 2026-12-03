@@ -167,7 +167,7 @@ describe('the elective slots', () => {
 describe('a simulated login restores the record (the real AuthProvider hydrate)', () => {
   it('re-hydrates the STPM path and leaves the SPM path hydrate as it was', async () => {
     mockProfile = {
-      nric: '900101-01-1234',
+      nric: '030303-01-1234',
       exam_type: 'stpm',
       grades: { bm: 'A', eng: 'A' },
       stream_subjects: ['phy', 'chem'],
@@ -201,7 +201,7 @@ describe('a simulated login restores the record (the real AuthProvider hydrate)'
     // re-derives the aliran from the grades it was given.
     localStorage.setItem(KEY_SPM_ALIRAN, JSON.stringify(['bio']))
     mockProfile = {
-      nric: '900101-01-1234', exam_type: 'stpm',
+      nric: '030303-01-1234', exam_type: 'stpm',
       spm_prereq_grades: PREREQ, spm_elective_subjects: ELECTIVES, spm_stream: 'science',
     }
     const { unmount } = render(<AuthProvider><div>app</div></AuthProvider>)
@@ -213,7 +213,7 @@ describe('a simulated login restores the record (the real AuthProvider hydrate)'
   })
 
   it('writes nothing for a profile that never entered SPM prerequisites', async () => {
-    mockProfile = { nric: '900101-01-1234', exam_type: 'spm', grades: { bm: 'A' } }
+    mockProfile = { nric: '030303-01-1234', exam_type: 'spm', grades: { bm: 'A' } }
     render(<AuthProvider><div>app</div></AuthProvider>)
     await waitFor(() => expect(localStorage.getItem(KEY_GRADES)).not.toBeNull())
 

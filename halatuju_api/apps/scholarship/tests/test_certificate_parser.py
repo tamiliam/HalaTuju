@@ -37,7 +37,7 @@ def cert(subjects=SUBJECTS, *, count='LIMA', top=None, extra=(), grade_dy=0.0):
                          'Pelajaran Malaysia (SPM) dan')]),
             (260, [(100, 'layak dianugerahi')]),
             (360, [(100, 'SIJIL PELAJARAN MALAYSIA')])]
-    for i, line in enumerate(top or ['AISYAH BINTI RAHMAN', '010101-01-0101', 'JH001A043',
+    for i, line in enumerate(top or ['AISYAH BINTI RAHMAN', '030303-01-0101', 'JH001A043',
                                      'SMK SAINS CONTOH']):
         rows.append((460 + 60 * i, [(100, line)]))
     rows += [(760, [(100, 'Mata Pelajaran'), (2000, 'Gred')]), (810, [(150, 'Subject'), (2000, 'Grade')])]
@@ -80,7 +80,7 @@ class TheCleanCertificate(SimpleTestCase):
     def test_reads_every_field(self):
         r = read(cert())
         self.assertEqual(r['candidate_name'], 'AISYAH BINTI RAHMAN')
-        self.assertEqual(r['nric'], '010101-01-0101')
+        self.assertEqual(r['nric'], '030303-01-0101')
         self.assertEqual(r['exam'], 'SIJIL PELAJARAN MALAYSIA TAHUN 2022')
         self.assertEqual(grades(r), EXPECTED)
         self.assertEqual(r['results'][0]['band'], 'cemerlang')
@@ -184,13 +184,13 @@ class TheSubjectColumn(SimpleTestCase):
 
 class TheIdentity(SimpleTestCase):
     def test_a_second_ic_on_the_page_falls_back(self):
-        self.assertIsNone(read(cert(extra=_phrase(900, 2400, '020202-02-0202'))))
+        self.assertIsNone(read(cert(extra=_phrase(900, 2400, '000101-02-0202'))))
 
     def test_the_same_ic_twice_is_still_one_ic(self):
-        self.assertIsNotNone(read(cert(extra=_phrase(900, 2400, '010101010101'))))
+        self.assertIsNotNone(read(cert(extra=_phrase(900, 2400, '030303010101'))))
 
     def test_a_name_on_two_rows_falls_back(self):
-        top = ['AISYAH BINTI', 'RAHMAN', '010101-01-0101', 'JH001A043', 'SMK CONTOH']
+        top = ['AISYAH BINTI', 'RAHMAN', '030303-01-0101', 'JH001A043', 'SMK CONTOH']
         self.assertIsNone(read(cert(top=top)))
 
     def test_no_ic_row_falls_back(self):
@@ -216,7 +216,7 @@ class TheDigitalPdf(SimpleTestCase):
             line(400, 300 + 16 * i, g)
         for y, s in ((60, 'Calon yang namanya tercatat di bawah telah menduduki peperiksaan'),
                      (72, 'layak dianugerahi'), (100, 'SIJIL PELAJARAN MALAYSIA'),
-                     (130, 'AISYAH BINTI RAHMAN'), (146, '010101-01-0101'), (162, 'JH001A043'),
+                     (130, 'AISYAH BINTI RAHMAN'), (146, '030303-01-0101'), (162, 'JH001A043'),
                      (178, 'SMK CONTOH')):
             line(50, y, s)
         line(50, 260, 'Mata Pelajaran')
@@ -234,7 +234,7 @@ class TheDigitalPdf(SimpleTestCase):
         pdf = self._pdf()
         r = parse_spm_cert('', None, pdf)
         self.assertEqual(grades(r), EXPECTED)
-        self.assertEqual(r['nric'], '010101-01-0101')
+        self.assertEqual(r['nric'], '030303-01-0101')
         self.assertIn('2022', r['exam'])
 
     def test_an_image_upload_without_words_falls_back(self):

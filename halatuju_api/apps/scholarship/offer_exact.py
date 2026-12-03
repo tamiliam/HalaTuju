@@ -389,7 +389,12 @@ def _not_inked(ex, image, layout, lane) -> list:
                    or getattr(mod, 'unimap_ink_targets', None)
                    or mod.pismp_ink_targets)     # own names (one-home rule)
         phrases, values = targets(ex.get('fields'), layout)
-        return ink_missing(page1_ink(image), phrases, values, lane=lane)   # a Type3 font: `TYPE3_LANES`
+        # TD-REBUILD-HIDDEN: a rebuilt file's ink is read from pdfium's copy, the bytes its text and layout came
+        # from (`pdf_rebuild_text.copy_source`); no copy, or no telling: no ink answer, so the lane refuses
+        from . import pdf_rebuild_text
+        source = pdf_rebuild_text.copy_source(image) if image else image
+        ink = None if source is None else page1_ink(source, **({} if source is image else {'account': image}))
+        return ink_missing(ink, phrases, values, lane=lane)   # a Type3 font: `TYPE3_LANES`
     except Exception:  # fail closed: the AI reads the letter, as it always could
         logger.exception('rules lane %s: the ink check failed; the AI reads the letter', lane)
         return ['ink_error']

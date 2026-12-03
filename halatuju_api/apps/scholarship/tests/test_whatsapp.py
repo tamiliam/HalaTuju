@@ -183,7 +183,7 @@ class WhatsAppInboundWebhookTests(TestCase):
         self.client = APIClient()
         self.cohort = ScholarshipCohort.objects.create(code='wi', name='B40', year=2026)
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='wi-stud', nric='030101-14-7777', name='Devi')
+            supabase_user_id='wi-stud', nric='030303-14-7777', name='Devi')
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='interviewing')
         # A prior outbound message maps the number back to this profile (to_number is normalised).

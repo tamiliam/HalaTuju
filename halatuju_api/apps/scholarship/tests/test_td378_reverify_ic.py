@@ -27,7 +27,7 @@ from apps.scholarship.tests.factories import (
 ONLY_BIRTH = dict(min_spm_a_count=None, min_spm_bplus_count=None, min_spm_credit_count=None,
                   min_stpm_pngk=None, min_merit_score=None, income_ceiling=None,
                   per_capita_ceiling=None)
-SABAH_IC = '080505-12-1234'
+SABAH_IC = '030303-12-1234'
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -127,7 +127,7 @@ class TheReverifyAtAwaitingQc(TestCase):
 
     def test_a_changed_ic_after_the_release_makes_the_re_lock_a_fresh_verify(self):
         """The student changed the IC while the lock was released: the reviewer never verified this one."""
-        self.app.profile.nric = '080505-12-5678'
+        self.app.profile.nric = '030303-12-5678'
         self.app.profile.save(update_fields=['nric'])
         self._assert_a_fresh_verify_by_the_qc()
 

@@ -133,7 +133,7 @@ class TestNoUniversityLock(SimpleTestCase):
 #: A made-up polytechnic letter (the government polytechnic family; fake name and IC).
 POLY = """JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 Tarikh: 25/05/2031
-ZORVATH A/L QUENMIR (130212080355)
+ZORVATH A/L QUENMIR (030303080355)
 SURAT TAWARAN PENGAJIAN SESI : 2031/2032
 Program
 Mod Pengajian

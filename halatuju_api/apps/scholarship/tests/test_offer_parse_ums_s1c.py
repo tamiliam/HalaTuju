@@ -254,7 +254,7 @@ class TestReviewRoundTwo(SimpleTestCase):
     def test_a_name_tail_before_a_numbered_address_refuses(self):
         for nxt in ('HAKIM SIMPANG 3', 'HAKIM PEKAN 3', 'HAKIM FELDA SAHABAT 16', 'HAKIM P.O. BOX 12',
                     'HAKIM KUARTERS 12', 'HAKIM 88 000 KOTA KINABALU', 'HAKIM BLOCK A3', 'HAKIM SRI 12 JALAN 5',
-                    'HAKIM Kad Pengenalan :      010203-14-5678', 'HAKIM/ KG ZANTHARION', 'HAKIM (KG ZANTHARION)'):
+                    'HAKIM Kad Pengenalan :      030303-14-5678', 'HAKIM/ KG ZANTHARION', 'HAKIM (KG ZANTHARION)'):
             with self.subTest(nxt=nxt):
                 _refused(self, ums(name=f'MUHAMMAD AMIRUL\n{nxt}'), 'candidate_name')
 

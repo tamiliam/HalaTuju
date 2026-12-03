@@ -261,7 +261,7 @@ class S5Test(TestCase):
         self.assertEqual(totals['ic_guard:s5'], 1)
 
     def test_another_persons_labelled_ic_is_counted_as_a_new_red(self):
-        self._profile_ic('020304141111')
+        self._profile_ic('000101141111')
         rows, totals = self._run()
         self.assertEqual(rows[self.key]['new_red'], ['ic'])
         self.assertEqual(totals['new_red:ic'], 1)
@@ -283,5 +283,5 @@ class S5Test(TestCase):
         s5.main(['--eval-dir', self._tmp.name, '--write'], out=lines.append)
         rec = json.load(open(os.path.join(self.c.snap, self.key + s5.SUFFIX), encoding='utf-8'))
         self.assertEqual((rec['s5'], rec['fields']['campus']), ('locked', ''))
-        for secret in ('ZORBEX', 'QUENTARO', '010203'):
+        for secret in ('ZORBEX', 'QUENTARO', self.nric[:6]):
             self.assertNotIn(secret, ' '.join(lines).upper())

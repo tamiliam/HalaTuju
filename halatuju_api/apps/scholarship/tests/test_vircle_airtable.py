@@ -38,7 +38,7 @@ class _Base(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
 
-    def _make(self, uid, status='awarded', nric='080214-08-1234', name='KAVITHA A/P SURESH',
+    def _make(self, uid, status='awarded', nric='030303-08-1234', name='KAVITHA A/P SURESH',
               vircle_id=''):
         profile = StudentProfile.objects.create(
             supabase_user_id=uid, name=name, nric=nric, contact_phone='0123456789',
@@ -54,10 +54,10 @@ class _Base(TestCase):
 # ── The outbound payload ─────────────────────────────────────────────────────
 class TestRecipientPayload(_Base):
     def test_principal_for_a_student_who_can_hold_their_own_account(self):
-        app = self._make('u1', nric='080214081234')   # born 2008 → can register
+        app = self._make('u1', nric='030303081234')   # born 2003 → can register
         p = vircle_airtable.recipient_payload(app)
         self.assertEqual(p, {'Name': 'KAVITHA A/P SURESH',
-                             'NRIC': '080214-08-1234',   # digits → the dashed shape the guide shows
+                             'NRIC': '030303-08-1234',   # digits → the dashed shape the guide shows
                              'Type': 'Principal'})
 
     def test_supplementary_for_a_child_registration(self):
@@ -95,7 +95,7 @@ class TestPushOnConfirm(_Base):
         (url,), kwargs = post.call_args
         self.assertEqual(url, 'https://hooks.airtable.example/wh')
         self.assertEqual(kwargs['json'], {'Name': 'KAVITHA A/P SURESH',
-                                         'NRIC': '080214-08-1234', 'Type': 'Principal'})
+                                         'NRIC': '030303-08-1234', 'Type': 'Principal'})
         self.item.refresh_from_db()
         self.assertEqual(self.item.params.get('airtable_push'), 'sent')
 
@@ -121,9 +121,9 @@ class TestPushOnConfirm(_Base):
 # ── The inbound update ───────────────────────────────────────────────────────
 class TestApplyUpdate(_Base):
     def test_sets_wallet_and_activation_matched_on_nric_digits(self):
-        app = self._make('u1', nric='080214-08-1234')
+        app = self._make('u1', nric='030303-08-1234')
         # Vircle sends bare digits; we store dashed — digits-matching bridges them.
-        out = vircle_airtable.apply_update({'NRIC': '080214081234',
+        out = vircle_airtable.apply_update({'NRIC': '030303081234',
                                             'Wallet ID': '8000400181509',
                                             'Activated On': '08/09/2026'})
         app.refresh_from_db()
@@ -137,7 +137,7 @@ class TestApplyUpdate(_Base):
         # stored id is a human's question — auto-resolving it is how a wrong id becomes a
         # wrong payment with no witness.
         app = self._make('u1', vircle_id='8000400175123')
-        out = vircle_airtable.apply_update({'NRIC': '080214-08-1234',
+        out = vircle_airtable.apply_update({'NRIC': '030303-08-1234',
                                             'Wallet ID': '8000400179999'})
         app.refresh_from_db()
         self.assertEqual(out['wallet'], 'mismatch')
@@ -145,7 +145,7 @@ class TestApplyUpdate(_Base):
 
     def test_an_identical_wallet_reads_kept(self):
         self._make('u1', vircle_id='8000400175123')
-        out = vircle_airtable.apply_update({'NRIC': '080214-08-1234',
+        out = vircle_airtable.apply_update({'NRIC': '030303-08-1234',
                                             'Wallet ID': '="8000400175123"'})
         self.assertEqual(out['wallet'], 'kept')
 
@@ -153,7 +153,7 @@ class TestApplyUpdate(_Base):
         # Same gate as the Action Centre: valid_vircle_id. A DuitNow-shaped or out-of-band
         # value from the webhook is held for a human, never stored.
         app = self._make('u1')
-        out = vircle_airtable.apply_update({'NRIC': '080214-08-1234',
+        out = vircle_airtable.apply_update({'NRIC': '030303-08-1234',
                                             'Wallet ID': '8000400101003'})
         app.refresh_from_db()
         self.assertEqual(out['wallet'], 'invalid')
@@ -164,7 +164,7 @@ class TestApplyUpdate(_Base):
         when = timezone.now()
         app.vircle_activated_at = when
         app.save(update_fields=['vircle_activated_at'])
-        out = vircle_airtable.apply_update({'NRIC': '080214-08-1234',
+        out = vircle_airtable.apply_update({'NRIC': '030303-08-1234',
                                             'Activated On': '01/01/2020'})
         app.refresh_from_db()
         self.assertEqual(out['activated'], 'kept')
@@ -174,7 +174,7 @@ class TestApplyUpdate(_Base):
         # Their Recipients table spells it "QR Activated Date" (owner's screenshots, 2026-09-11).
         # It was missing from the alias list, so a date they sent was silently discarded.
         app = self._make('u1')
-        out = vircle_airtable.apply_update({'MYKAD': '080214081234',
+        out = vircle_airtable.apply_update({'MYKAD': '030303081234',
                                             'QR Activated Date': '11/09/2026'})
         app.refresh_from_db()
         self.assertEqual(out['activated'], 'set')
@@ -185,7 +185,7 @@ class TestApplyUpdate(_Base):
         # notification with status Done as the activation date." Every row they have sent so far
         # carries a blank QR Activated Date, so the status is the only signal there is.
         app = self._make('u1')
-        out = vircle_airtable.apply_update({'MYKAD': '080214081234',
+        out = vircle_airtable.apply_update({'MYKAD': '030303081234',
                                             'Principal Wallet ID': '8000400184238',
                                             'Status': 'Done'})
         app.refresh_from_db()
@@ -196,7 +196,7 @@ class TestApplyUpdate(_Base):
         # The dangerous direction. "Pending Vircle Activation" is a present, non-empty value — a
         # bare presence check would read it as an activation and mark an unusable wallet live.
         app = self._make('u1')
-        out = vircle_airtable.apply_update({'MYKAD': '080214081234',
+        out = vircle_airtable.apply_update({'MYKAD': '030303081234',
                                             'Principal Wallet ID': '8000400184238',
                                             'Status': 'Pending Vircle Activation'})
         app.refresh_from_db()
@@ -207,7 +207,7 @@ class TestApplyUpdate(_Base):
     def test_a_dated_row_keeps_its_own_date_rather_than_today(self):
         # When Vircle DO fill the column, that date wins over the arrival time.
         app = self._make('u1')
-        vircle_airtable.apply_update({'MYKAD': '080214081234',
+        vircle_airtable.apply_update({'MYKAD': '030303081234',
                                       'QR Activated Date': '01/03/2026',
                                       'Status': 'Done'})
         app.refresh_from_db()
@@ -221,15 +221,15 @@ class TestApplyUpdate(_Base):
         # passes it to the child, and spending is tracked on the principal. A row carrying only a
         # supplementary id must store nothing — paying it would pay a wallet nobody reconciles.
         app = self._make('u1')
-        out = vircle_airtable.apply_update({'MYKAD': '080214081234',
+        out = vircle_airtable.apply_update({'MYKAD': '030303081234',
                                             'Supp Wallet ID': '8000400184299'})
         app.refresh_from_db()
         self.assertEqual(out['wallet'], 'none')
         self.assertEqual(app.vircle_id, '')
 
     def test_unknown_nric_reports_no_match(self):
-        self._make('u1', nric='080214-08-1234')
-        out = vircle_airtable.apply_update({'NRIC': '990101-14-5678',
+        self._make('u1', nric='030303-08-1234')
+        out = vircle_airtable.apply_update({'NRIC': '000101-14-5678',
                                             'Wallet ID': '8000400175123'})
         self.assertEqual(out, {'ok': False, 'reason': 'no_match'})
 
@@ -237,7 +237,7 @@ class TestApplyUpdate(_Base):
         # Restricted to VIRCLE_SETUP_STATES — a webhook row can never write onto a closed-out
         # application, even with a matching NRIC.
         app = self._make('u1', status='rejected')
-        out = vircle_airtable.apply_update({'NRIC': '080214-08-1234',
+        out = vircle_airtable.apply_update({'NRIC': '030303-08-1234',
                                             'Wallet ID': '8000400175123'})
         app.refresh_from_db()
         self.assertEqual(out['reason'], 'no_match')
@@ -256,8 +256,8 @@ class TestTheWalletDoorShouts(_Base):
     """
 
     def test_setting_a_wallet_emails_a_person(self):
-        app = self._make('u1', nric='080214-08-1234')
-        vircle_airtable.apply_update({'NRIC': '080214081234', 'Wallet ID': '8000400181509'})
+        app = self._make('u1', nric='030303-08-1234')
+        vircle_airtable.apply_update({'NRIC': '030303081234', 'Wallet ID': '8000400181509'})
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body
         self.assertIn('8000400181509', body)
@@ -268,7 +268,7 @@ class TestTheWalletDoorShouts(_Base):
         exactly what an attempt on an already-funded student looks like. It writes nothing, so
         without an email it leaves no trace a person will ever see."""
         app = self._make('u1', vircle_id='8000400175123')
-        out = vircle_airtable.apply_update({'NRIC': '080214-08-1234',
+        out = vircle_airtable.apply_update({'NRIC': '030303-08-1234',
                                             'Wallet ID': '8000400179999'})
         self.assertEqual(out['wallet'], 'mismatch')
         self.assertEqual(len(mail.outbox), 1)
@@ -282,12 +282,12 @@ class TestTheWalletDoorShouts(_Base):
     def test_it_NEVER_names_the_student(self):
         """⚠ Wallet + application id are what a person needs to check the row. A name is not, and
         internal alerts get forwarded. Same rule as `send_spending_alert_email`."""
-        self._make('u1', nric='080214-08-1234', name='KAVITHA A/P SURESH')
-        vircle_airtable.apply_update({'NRIC': '080214081234', 'Wallet ID': '8000400181509'})
+        self._make('u1', nric='030303-08-1234', name='KAVITHA A/P SURESH')
+        vircle_airtable.apply_update({'NRIC': '030303081234', 'Wallet ID': '8000400181509'})
         self.assertEqual(len(mail.outbox), 1)
         whole = mail.outbox[0].body + mail.outbox[0].subject
         self.assertNotIn('KAVITHA', whole.upper())
-        self.assertNotIn('080214', whole)          # nor the NRIC they were matched on
+        self.assertNotIn('030303', whole)          # nor the NRIC they were matched on
 
     def test_a_FAILED_SAVE_sends_NOTHING(self):
         """⚠⚠ FOUND BY A BITE-CHECK THAT NOTHING ELSE CAUGHT. Moving the alert to before the
@@ -299,11 +299,11 @@ class TestTheWalletDoorShouts(_Base):
         nothing to tell them otherwise. Ordering is invisible to a test that only counts emails on
         the happy path; it takes a failing save to see it at all.
         """
-        self._make('u1', nric='080214-08-1234')
+        self._make('u1', nric='030303-08-1234')
         with mock.patch.object(ScholarshipApplication, 'save',
                                side_effect=RuntimeError('database went away')):
             with self.assertRaises(RuntimeError):
-                vircle_airtable.apply_update({'NRIC': '080214081234',
+                vircle_airtable.apply_update({'NRIC': '030303081234',
                                               'Wallet ID': '8000400181509'})
         self.assertEqual(mail.outbox, [])
 
@@ -331,18 +331,18 @@ class TestTheWalletDoorShouts(_Base):
         """No email for `kept`, `invalid`, `no_match` or an activation-only row. An alert that
         arrives when nothing happened is an alert that gets filtered, and then the one that
         matters is filtered with it."""
-        self._make('u1', nric='080214-08-1234', vircle_id='8000400175123')
-        vircle_airtable.apply_update({'NRIC': '080214081234',
+        self._make('u1', nric='030303-08-1234', vircle_id='8000400175123')
+        vircle_airtable.apply_update({'NRIC': '030303081234',
                                       'Wallet ID': '8000400175123'})          # kept
-        vircle_airtable.apply_update({'NRIC': '080214081234',
+        vircle_airtable.apply_update({'NRIC': '030303081234',
                                       'Activated On': '08/09/2026'})          # activation only
         vircle_airtable.apply_update({'NRIC': '999999999999',
                                       'Wallet ID': '8000400188888'})          # no_match
         self.assertEqual(mail.outbox, [])
 
     def test_an_invalid_wallet_is_refused_AND_silent(self):
-        self._make('u1', nric='080214-08-1234')
-        out = vircle_airtable.apply_update({'NRIC': '080214081234', 'Wallet ID': '123'})
+        self._make('u1', nric='030303-08-1234')
+        out = vircle_airtable.apply_update({'NRIC': '030303081234', 'Wallet ID': '123'})
         self.assertEqual(out['wallet'], 'invalid')
         self.assertEqual(mail.outbox, [])
 
@@ -351,10 +351,10 @@ class TestTheWalletDoorShouts(_Base):
         escaping the alert would turn our mail server's bad afternoon into Vircle's retry storm,
         about our data question — and, worse here, would abort the wallet write that had already
         been saved. The alert fails ALONE."""
-        app = self._make('u1', nric='080214-08-1234')
+        app = self._make('u1', nric='030303-08-1234')
         with mock.patch('apps.scholarship.emails.send_vircle_wallet_alert_email',
                         side_effect=RuntimeError('smtp is down')):
-            out = vircle_airtable.apply_update({'NRIC': '080214081234',
+            out = vircle_airtable.apply_update({'NRIC': '030303081234',
                                                 'Wallet ID': '8000400181509'})
         self.assertEqual(out['wallet'], 'set')
         app.refresh_from_db()
@@ -362,8 +362,8 @@ class TestTheWalletDoorShouts(_Base):
 
     @override_settings(ADMIN_NOTIFY_EMAIL='')
     def test_with_no_recipient_configured_it_is_simply_quiet(self):
-        self._make('u1', nric='080214-08-1234')
-        out = vircle_airtable.apply_update({'NRIC': '080214081234',
+        self._make('u1', nric='030303-08-1234')
+        out = vircle_airtable.apply_update({'NRIC': '030303081234',
                                             'Wallet ID': '8000400181509'})
         self.assertEqual(out['wallet'], 'set')
         self.assertEqual(mail.outbox, [])
@@ -379,9 +379,9 @@ class TestRelaySheetRefresh(_Base):
     PATCH = 'apps.scholarship.vircle.sync_relay_sheet'
 
     def test_a_stored_wallet_refreshes_the_sheet(self):
-        self._make('u1', nric='080214-08-1234')
+        self._make('u1', nric='030303-08-1234')
         with mock.patch(self.PATCH) as sync:
-            out = vircle_airtable.apply_update({'NRIC': '080214081234',
+            out = vircle_airtable.apply_update({'NRIC': '030303081234',
                                                 'Wallet ID': '8000400181509'})
         self.assertEqual(out['wallet'], 'set')
         self.assertEqual(sync.call_count, 1)
@@ -389,9 +389,9 @@ class TestRelaySheetRefresh(_Base):
     def test_a_stored_ACTIVATION_refreshes_the_sheet_too(self):
         """#144's activation was the whole reason this exists — the wallet was already stored, so
         only the activation column moved, and it is the column a person goes to the sheet to read."""
-        self._make('u2', nric='080214-08-1234', vircle_id='8000400181509')
+        self._make('u2', nric='030303-08-1234', vircle_id='8000400181509')
         with mock.patch(self.PATCH) as sync:
-            out = vircle_airtable.apply_update({'NRIC': '080214081234', 'Status': 'Done'})
+            out = vircle_airtable.apply_update({'NRIC': '030303081234', 'Status': 'Done'})
         self.assertEqual(out['activated'], 'set')
         self.assertEqual(sync.call_count, 1)
 
@@ -399,15 +399,15 @@ class TestRelaySheetRefresh(_Base):
         """⚠ The fixture must be able to tell the answers apart: each of these three rows is a
         REAL inbound shape that stores nothing. Rewriting the sheet for them would put us back to
         writing a whole file for no news — the thing this change removes."""
-        self._make('u3', nric='080214-08-1234', vircle_id='8000400175123')
+        self._make('u3', nric='030303-08-1234', vircle_id='8000400175123')
         # ⚠ The invalid row needs a student with NO stored wallet. On the one above, '123' is a
         # MISMATCH, not an invalid id — the two branches are reached in that order, so a fixture
         # that cannot separate them proves nothing about either.
-        self._make('u3b', nric='070101-07-1111', vircle_id='')
+        self._make('u3b', nric='000101-07-1111', vircle_id='')
         with mock.patch(self.PATCH) as sync:
-            kept = vircle_airtable.apply_update({'NRIC': '080214081234',
+            kept = vircle_airtable.apply_update({'NRIC': '030303081234',
                                                  'Wallet ID': '8000400175123'})
-            invalid = vircle_airtable.apply_update({'NRIC': '070101071111', 'Wallet ID': '123'})
+            invalid = vircle_airtable.apply_update({'NRIC': '000101071111', 'Wallet ID': '123'})
             nomatch = vircle_airtable.apply_update({'NRIC': '999999999999',
                                                     'Wallet ID': '8000400188888'})
         self.assertEqual((kept['wallet'], invalid['wallet'], nomatch.get('reason')),
@@ -418,9 +418,9 @@ class TestRelaySheetRefresh(_Base):
         """A mismatch writes NOTHING (the field decides where money goes). The sheet must keep
         showing the stored id — a refresh here would be harmless today and a lie the day the
         mismatch branch ever starts writing."""
-        self._make('u4', nric='080214-08-1234', vircle_id='8000400175123')
+        self._make('u4', nric='030303-08-1234', vircle_id='8000400175123')
         with mock.patch(self.PATCH) as sync:
-            out = vircle_airtable.apply_update({'NRIC': '080214081234',
+            out = vircle_airtable.apply_update({'NRIC': '030303081234',
                                                 'Wallet ID': '8000400179999'})
         self.assertEqual(out['wallet'], 'mismatch')
         sync.assert_not_called()
@@ -429,9 +429,9 @@ class TestRelaySheetRefresh(_Base):
         """⚠⚠ THE CONTRACT, again. Drive is the third party we cannot control, on the end of a
         request we do not own. The refresh fails ALONE: the wallet stays saved, the caller still
         gets its answer, and the daily net will catch the sheet up."""
-        app = self._make('u5', nric='080214-08-1234')
+        app = self._make('u5', nric='030303-08-1234')
         with mock.patch(self.PATCH, side_effect=RuntimeError('drive is down')):
-            out = vircle_airtable.apply_update({'NRIC': '080214081234',
+            out = vircle_airtable.apply_update({'NRIC': '030303081234',
                                                 'Wallet ID': '8000400181509'})
         self.assertEqual(out['wallet'], 'set')
         app.refresh_from_db()
@@ -441,10 +441,10 @@ class TestRelaySheetRefresh(_Base):
     def test_through_the_URL_too(self):
         """The view/service seam: a unit test on `apply_update` cannot prove the ENDPOINT still
         answers once Drive is in its path."""
-        self._make('u6', nric='080214-08-1234')
+        self._make('u6', nric='030303-08-1234')
         with mock.patch(self.PATCH) as sync:
             r = APIClient().post('/api/v1/internal/vircle/airtable/',
-                                 {'NRIC': '080214-08-1234', 'Wallet ID': '8000400181509'},
+                                 {'NRIC': '030303-08-1234', 'Wallet ID': '8000400181509'},
                                  format='json', HTTP_X_VIRCLE_SECRET='s3cret')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['wallet'], 'set')
@@ -458,14 +458,14 @@ class TestInboundEndpoint(_Base):
 
     def setUp(self):
         self.client = APIClient()
-        self.app = self._make('u1', nric='080214-08-1234')
+        self.app = self._make('u1', nric='030303-08-1234')
 
     def test_no_secret_is_403(self):
-        r = self.client.post(self.URL, {'NRIC': '080214-08-1234'}, format='json')
+        r = self.client.post(self.URL, {'NRIC': '030303-08-1234'}, format='json')
         self.assertEqual(r.status_code, 403)
 
     def test_wrong_secret_is_403(self):
-        r = self.client.post(self.URL, {'NRIC': '080214-08-1234'}, format='json',
+        r = self.client.post(self.URL, {'NRIC': '030303-08-1234'}, format='json',
                              HTTP_X_VIRCLE_SECRET='wrong')
         self.assertEqual(r.status_code, 403)
 
@@ -473,14 +473,14 @@ class TestInboundEndpoint(_Base):
     def test_unset_secret_refuses_everything(self):
         # Dark by default: with no secret configured, even an empty header must not pass —
         # ''=='' would otherwise open the endpoint to the world.
-        r = self.client.post(self.URL, {'NRIC': '080214-08-1234'}, format='json',
+        r = self.client.post(self.URL, {'NRIC': '030303-08-1234'}, format='json',
                              HTTP_X_VIRCLE_SECRET='')
         self.assertEqual(r.status_code, 403)
 
     def test_good_secret_applies_the_update_through_the_url(self):
         # Through the URL, not the service — the view/service seam lesson (2026-08-18).
         r = self.client.post(self.URL,
-                             {'NRIC': '080214081234', 'Wallet ID': '8000400181509'},
+                             {'NRIC': '030303081234', 'Wallet ID': '8000400181509'},
                              format='json', HTTP_X_VIRCLE_SECRET='s3cret')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['wallet'], 'set')

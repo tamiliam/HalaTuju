@@ -92,7 +92,7 @@ class _Fixture(TestCase):
                           chosen_programme={'institution': 'Universiti Malaya'})
         cls.scholar_agreement = BursaryAgreement.objects.create(
             application=cls.scholar, version='2026-v1', student_signed_at=told,
-            guarantor_signed_at=told, award_amount=5000, guarantor_nric='700101-14-5003')
+            guarantor_signed_at=told, award_amount=5000, guarantor_nric='000101-14-5003')
         cls.in_gift2 = app('submitted', name='Hari Gift Two', source=cls.source, c=cohort2)
         cls.others = app('submitted', name='Indra Other Source', source=cls.other)
         # Another source's student, witnessed by OURS by override (C14): a contract waits for us.

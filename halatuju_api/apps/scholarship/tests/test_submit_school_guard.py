@@ -49,23 +49,23 @@ class TestSubmitSchool(TestCase):
         return StudentProfile.objects.get(supabase_user_id=USER).school
 
     def test_blank_sent_keeps_the_stored_school(self):
-        make_student(supabase_user_id=USER, nric='080101-14-1234', school='SMK Contoh')
+        make_student(supabase_user_id=USER, nric='030303-14-1234', school='SMK Contoh')
         resp = self._post(school='')
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertEqual(self._school(), 'SMK Contoh')
 
     def test_omitted_keeps_the_stored_school(self):
-        make_student(supabase_user_id=USER, nric='080101-14-1234', school='SMK Contoh')
+        make_student(supabase_user_id=USER, nric='030303-14-1234', school='SMK Contoh')
         self.assertEqual(self._post().status_code, 201)
         self.assertEqual(self._school(), 'SMK Contoh')
 
     def test_a_new_school_sent_replaces_it(self):
-        make_student(supabase_user_id=USER, nric='080101-14-1234', school='SMK Contoh')
+        make_student(supabase_user_id=USER, nric='030303-14-1234', school='SMK Contoh')
         self.assertEqual(self._post(school='SMK Lain').status_code, 201)
         self.assertEqual(self._school(), 'SMK Lain')
 
     def test_no_school_anywhere_is_a_400_on_school(self):
-        make_student(supabase_user_id=USER, nric='080101-14-1234', school='')
+        make_student(supabase_user_id=USER, nric='030303-14-1234', school='')
         for sent in ({}, {'school': ''}, {'school': '   '}):
             resp = self._post(**sent)
             self.assertEqual(resp.status_code, 400, sent)
@@ -73,6 +73,6 @@ class TestSubmitSchool(TestCase):
         self.assertFalse(ScholarshipApplication.objects.filter(profile_id=USER).exists())
 
     def test_no_school_stored_but_one_sent_is_accepted(self):
-        make_student(supabase_user_id=USER, nric='080101-14-1234', school='')
+        make_student(supabase_user_id=USER, nric='030303-14-1234', school='')
         self.assertEqual(self._post(school='SMK Contoh').status_code, 201)
         self.assertEqual(self._school(), 'SMK Contoh')

@@ -9,7 +9,7 @@ from apps.courses.models import StudentProfile
 from apps.scholarship import vision
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication, ScholarshipCohort
 
-_CLEAN = {'nric': '030101-14-1234', 'name': 'PRIYA', 'address': '', 'error': ''}
+_CLEAN = {'nric': '030303-14-1234', 'name': 'PRIYA', 'address': '', 'error': ''}
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False)
@@ -17,7 +17,7 @@ class TestIcCaptureTag(TestCase):
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         profile = StudentProfile.objects.create(
-            supabase_user_id='s', nric='030101-14-1234', name='Priya')
+            supabase_user_id='s', nric='030303-14-1234', name='Priya')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=profile, status='shortlisted')
         self.doc = ApplicantDocument.objects.create(
@@ -38,7 +38,7 @@ class TestIcCaptureTag(TestCase):
         with patch.object(vision, '_fetch_image_bytes', return_value=b'img'), \
              patch.object(vision, 'extract_mykad', return_value={'nric': '', 'name': 'PRIYA', 'address': '', 'error': ''}), \
              patch.object(vision, '_should_gemini_ic', return_value=True), \
-             patch.object(vision, '_gemini_ic_second_opinion', return_value={'nric': '030101-14-1234', 'name': 'PRIYA'}), \
+             patch.object(vision, '_gemini_ic_second_opinion', return_value={'nric': '030303-14-1234', 'name': 'PRIYA'}), \
              patch.object(vision, '_merge_ic_reads', return_value=dict(_CLEAN)):
             vision.run_vision_for_document(self.doc)
         self.assertEqual(self._cap(), 'ai')

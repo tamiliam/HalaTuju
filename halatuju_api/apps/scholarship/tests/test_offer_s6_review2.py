@@ -25,7 +25,7 @@ _FILL = ('Dengan sukacitanya dimaklumkan bahawa anda ditawarkan tempat.\nSila ba
          'Tawaran ini tertakluk kepada syarat.\nSila sahkan penerimaan dalam tempoh tujuh hari.\n')
 
 
-def _offer(head, body='Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nKursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\n'):
+def _offer(head, body='Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nKursus : Sijil Kemahiran Contoh\nTarikh lapor diri : 3 Ogos 2026\n'):
     return f'{head}\n{HEAD}SURAT TAWARAN KEMASUKAN\n{body}{_FILL}{TAIL}'
 
 
@@ -56,7 +56,7 @@ class H1PaddingAndShape(SimpleTestCase):
         self.assertNotEqual(_g(text)['status'], 'genuine')
 
     def test_each_part_of_the_structure_is_needed(self):
-        for part in ('Rujukan : ABC/600-1/2\n', TAIL, 'Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\n'):
+        for part in ('Rujukan : ABC/600-1/2\n', TAIL, 'Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\n'):
             with self.subTest(missing=part.split()[0]):
                 self.assertNotEqual(_g(REAL_IKBN.replace(part, ''))['status'], 'genuine')
 
@@ -66,7 +66,7 @@ class H2TheFirstInstitutionIsTheIssuer(SimpleTestCase):
         for head, mention in (('KOLEJ TEKNIK ABC\nDiiktiraf JABATAN PEMBANGUNAN KEMAHIRAN', 'setara ILP'),
                               ('AKADEMI ABC\nMAJLIS AMANAH RAKYAT', 'dengan kerjasama IKM')):
             with self.subTest(head=head.splitlines()[0]):
-                text = _offer(head, f'Nama : Ali\nNo. Kad Pengenalan : 080808-10-5566\nKursus : Sijil Contoh ({mention})\nTarikh lapor diri 3 Ogos 2026\n')
+                text = _offer(head, f'Nama : Ali\nNo. Kad Pengenalan : 030303-10-5566\nKursus : Sijil Contoh ({mention})\nTarikh lapor diri 3 Ogos 2026\n')
                 self.assertNotEqual(_g(text)['status'], 'genuine')
 
 
@@ -162,7 +162,7 @@ class Learnable(SimpleTestCase):
         self.assertEqual(ruling_of(_g(REAL_IKBN)), 'tvet_offer')
         conf = ('POLITEKNIK CONTOH\nKEMENTERIAN PENDIDIKAN TINGGI\nJalan Contoh, 93050 Kuching\nRujukan : PO/1\n'
                 'Tarikh : 1 Jun 2026\nKEPADA SESIAPA YANG BERKENAAN\nPENGESAHAN PELAJAR\nDengan ini disahkan:\n'
-                'Nama : Ali\nNo. Kad Pengenalan : 080808-10-5566\nProgram : Diploma\nInstitusi : Contoh\n'
+                'Nama : Ali\nNo. Kad Pengenalan : 030303-10-5566\nProgram : Diploma\nInstitusi : Contoh\n'
                 'Semester : 3\nSekian.\nYang benar,\nPENGARAH\n')   # round 4: a confirmation is 12+ lines
         # CHANGED by help H2 owner 16 Nov: all confirmations suspect (was `confirmation`, genuine)
         self.assertEqual(ruling_of(_g(conf)), 'confirmation_check')

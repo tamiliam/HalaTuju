@@ -213,6 +213,9 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                     served = {**served, 'warnings': kept}
             if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
                 served = _without_institution(served)     # study 3.5, r6: officer-only reads stripped
+            if self.chip_audience == 'officer' and isinstance(served.get('warnings'), list) and served['warnings']:
+                from ..vision.warning_words import plain_warnings    # TD-861: staff read words, not field keys
+                served = {**served, 'warnings': plain_warnings(served['warnings'])}
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)

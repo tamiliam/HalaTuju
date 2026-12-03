@@ -22,7 +22,7 @@ from apps.scholarship.str_application_page import guard_str_source, is_applicati
 from apps.scholarship.tests.test_doc_parse import (
     _DASHBOARD, _LETTER, _SALINAN, _SARA_ONLY, _SEMAKAN, _SEMAKAN_COLUMNS, _currency)
 
-_NAME, _NRIC = 'DEVARAJ A/L MUNUSAMY', '700707145671'
+_NAME, _NRIC = 'DEVARAJ A/L MUNUSAMY', '000101145671'
 _PAIRS = [('No. MyKad', _NRIC), ('Nama', _NAME), ('Umur', '56'), ('Jantina', 'Lelaki'),
           ('Status Perkahwinan', 'Berkahwin'), ('No. Telefon Bimbit', '0120000000'),
           ('Alamat', '1 JALAN CONTOH, TAMAN UJIAN'), ('Poskod', '00000'), ('Bandar', 'BANDAR UJIAN'),

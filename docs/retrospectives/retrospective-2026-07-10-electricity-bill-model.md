@@ -6,7 +6,7 @@
 
 ## What Was Built
 
-A three-part response to a real stuck student (#63 Jayashree) and an owner request to model electricity
+A three-part response to a real stuck student (#63 Harini) and an owner request to model electricity
 bills the way the salary agent modelled payslips.
 
 1. **Staleness/currency fix (905c9926).** The recheck looped a student re-uploading the same ~4-month

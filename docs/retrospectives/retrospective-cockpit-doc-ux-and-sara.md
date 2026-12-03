@@ -21,7 +21,7 @@ Follow-up batch after the verification-accuracy pass, driven by the owner review
 
 ## What Went Well
 
-- **Real files settled every design question.** The SARA letter (#63), the 6 STR screens, Swetha's bills, and — for the
+- **Real files settled every design question.** The SARA letter (#63), the 6 STR screens, Kavinaya's bills, and — for the
   extraction audit — live samples of every doc type were pulled and read, not guessed. The audit's conclusion (most
   "AI-captured" docs are actually fixed-format/standardised-issuer and many are digital PDFs with clean text layers) is
   grounded in the actual uploads.

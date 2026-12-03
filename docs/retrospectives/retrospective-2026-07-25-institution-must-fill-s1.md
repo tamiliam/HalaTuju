@@ -23,7 +23,7 @@ one campus: Universiti Tun Hussein Onn Malaysia. Neither was read.
    student-made pick — and all 39 live blanks carry no `source` key, i.e. every one is a student pick.
 2. **The one writer that fills it sat below four guards.** `autofill_pathway_from_offer` returns early
    on a name/IC mismatch, on junk in both slots, and on a genuine pathway clash. On 2026-07-07 #48's
-   offer OCR read the name as "LAKSMITHAA" for "LAKSMITHA" (a doubled letter) and the function returned
+   offer OCR read the name as "KOGILAA" for "KOGILA" (a doubled letter) and the function returned
    at the first guard. **CORRECTION (added 2026-07-25, after the owner challenged the diagnosis):
    that guard no longer fires.** The doubled-letter tolerance shipped 2026-07-08 and `_name_status`
    recomputes live, so `chk['name']` reads `match` today (the IC guard reads `unreadable`, not

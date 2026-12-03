@@ -31,7 +31,7 @@ def _name_status(candidate: str, profile_name: str, extracted: bool) -> str:
     """'match' / 'partial' / 'mismatch' / 'unreadable' / 'pending'.
 
     Identity is ANCHORED on the IC (exact ``name_match`` there); the offer-letter name is soft
-    corroboration read by image OCR, which echoes/doubles letters ("LAKSMITHAA" for LAKSMITHA,
+    corroboration read by image OCR, which echoes/doubles letters ("KOGILAA" for KOGILA,
     #48). So a ``name_match`` mismatch is RESCUED when the tolerant same-person-across-two-
     documents matcher reads a clean match (doubled letter / w–v / boundary noise) — the exact
     counterpart of ``_nric_close`` below for the offer NRIC. A genuinely different name still flags.

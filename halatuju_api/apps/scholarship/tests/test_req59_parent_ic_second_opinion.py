@@ -21,7 +21,7 @@ from apps.scholarship.tests.factories import make_application, make_student
 from apps.scholarship.tests.factories import create_document
 
 _IMAGE = b'\xff\xd8\xff\xe0 not a real jpeg, never decoded'
-STUDENT_NRIC = '050101-14-1234'
+STUDENT_NRIC = '030303-14-1234'
 FATHER_NRIC = '700101-14-5677'
 
 
@@ -305,7 +305,7 @@ class TheStudentsMergeIsTheOldMergeExactly(TestCase):
         profiles = [None, SimpleNamespace(nric=STUDENT_NRIC, name='Arun A/L Kumar'),
                     SimpleNamespace(nric='', name=''), SimpleNamespace(nric=STUDENT_NRIC, name='')]
         reads = ['', 'ARUN A/L KUMAR', 'ARUN A/L KUMAP', 'ARUN', 'SOMEONE ELSE']
-        nrics = ['', STUDENT_NRIC, '050101-14-1284', FATHER_NRIC]
+        nrics = ['', STUDENT_NRIC, '030303-14-1284', FATHER_NRIC]
         n = 0
         for prof in profiles:
             for dn in reads:

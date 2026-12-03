@@ -422,7 +422,7 @@ describe('documentFacts', () => {
   })
 
   it('str → Name, IC No, Status, Year (keys recipient / ic_no / status / current; chip Sprint 4)', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001', name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001', name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
       .toEqual([
         { key: 'recipient', status: 'verified' },
         { key: 'ic_no', status: 'not' },
@@ -800,7 +800,7 @@ describe('documentFacts', () => {
   })
 
   it('TD-742 str: a recipient not read is grey, never the forced green', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001',
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001',
       name_status: 'match', nric_status: 'match', display_name_status: 'not_read', display_nric_status: 'match' }) })).slice(0, 2))
       .toEqual([
         { key: 'recipient', status: 'unknown' },
@@ -809,7 +809,7 @@ describe('documentFacts', () => {
   })
 
   it('TD-742 str: an older payload without display fields reads the decision fields', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001',
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001',
       name_status: 'match', nric_status: 'match' }) })).slice(0, 2))
       .toEqual([
         { key: 'recipient', status: 'verified' },
@@ -821,7 +821,7 @@ describe('documentFacts', () => {
   //    The amount, contribution and EPF statement date are plain values in the drawer, not facts. ──
   it('epf facts: Name + IC No only; no Date chip (the engine never checks the EPF date)', () => {
     expect(documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '700101-01-0001', name_status: 'match', nric_status: 'match',
+      income_proof_check: { name: 'X', nric: '030303-01-0001', name_status: 'match', nric_status: 'match',
         member: 'mother', ic_present: true, points: [
           { key: 'avgContribution', value: '300.00' },
           { key: 'totalAccumulated', value: '1000.00' },
@@ -849,11 +849,11 @@ describe('documentFacts', () => {
     const ic = (facts: ReturnType<typeof documentFacts>) => facts.filter((f) => f.key.startsWith('ic_no'))
 
     it('a number READ that differs from the IC on file → ic_no red', () => {
-      expect(ic(slip('700101-01-0002', 'mismatch'))).toEqual([{ key: 'ic_no', status: 'not' }])
+      expect(ic(slip('030303-01-0002', 'mismatch'))).toEqual([{ key: 'ic_no', status: 'not' }])
     })
     it('the same on an EPF statement', () => {
       expect(ic(documentFacts(doc({ doc_type: 'epf', income_proof_check: { name: 'X',
-        nric: '700101-01-0002', name_status: 'match', nric_status: 'mismatch', member: 'father',
+        nric: '030303-01-0002', name_status: 'match', nric_status: 'mismatch', member: 'father',
         ic_present: true, points: [] } })))).toEqual([{ key: 'ic_no', status: 'not' }])
     })
     it('a slip the reader could not read at all → ic_no amber (a person must look)', () => {
@@ -863,8 +863,8 @@ describe('documentFacts', () => {
       }
     })
     it('the neighbours are unchanged: a match is plain green, an absent number on a READ slip shows nothing', () => {
-      expect(ic(slip('751206-08-5941', 'match'))).toEqual([{ key: 'ic_no', status: 'verified' }])
-      expect(ic(slip('751206-08-5941', 'no_ref'))).toEqual([{ key: 'ic_no', status: 'unknown' }])
+      expect(ic(slip('030303-08-5941', 'match'))).toEqual([{ key: 'ic_no', status: 'verified' }])
+      expect(ic(slip('030303-08-5941', 'no_ref'))).toEqual([{ key: 'ic_no', status: 'unknown' }])
       expect(ic(slip('', 'no_ref', { vision_fields: { student_verdict: 'ok' } } as Partial<AdminApplicantDocument>)))
         .toEqual([])
       // review F2: an `incomplete` slip with no number read shows no IC chip (as the comment says)
@@ -872,7 +872,7 @@ describe('documentFacts', () => {
         .toEqual([])
     })
     it('a WRONG-TYPE slip keeps the plain red IC chip — the Wrong type chip says why', () => {
-      const f = slip('751206-06-5041', 'mismatch', { authenticity: { status: 'not_salary_slip', reason: 'x' } })
+      const f = slip('030303-06-5041', 'mismatch', { authenticity: { status: 'not_salary_slip', reason: 'x' } })
       expect(ic(f)).toEqual([{ key: 'ic_no', status: 'not' }])
       expect(ic(slip('', 'no_ref', { authenticity: { status: 'not_salary_slip', reason: 'x' },
         vision_fields: { student_verdict: 'wrong_doc' } } as Partial<AdminApplicantDocument>))).toEqual([])
@@ -915,7 +915,7 @@ describe('documentFacts', () => {
 
   it('6-extend: an EPF flagged not_epf → RED reads + a red Type chip', () => {
     const facts = documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
+      income_proof_check: { name: 'X', nric: '030303-04-5130', name_status: 'match', nric_status: 'match',
         member: 'mother', ic_present: true, points: [] },
       authenticity: { status: 'not_epf', reason: 'withdrawal form' } }))
     expect(facts.find((f) => f.key === 'name')!.status).toBe('not')
@@ -955,7 +955,7 @@ describe('documentFacts', () => {
 
   it('6-extend: a GENUINE authenticity adds no cap (normal chips stand)', () => {
     const facts = documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
+      income_proof_check: { name: 'X', nric: '030303-04-5130', name_status: 'match', nric_status: 'match',
         member: 'mother', ic_present: true, points: [{ key: 'avgContribution', value: '300' }] },
       authenticity: { status: 'genuine', reason: '' } }))
     expect(facts.find((f) => f.key === 'name')!.status).toBe('verified')
@@ -1719,17 +1719,17 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
     }
   }
 
-  // The #56 case: Vanitha interviewed and recorded the decline, Suresh QC-accepted it. Before
+  // The #56 case: Sevanthi interviewed and recorded the decline, Suresh QC-accepted it. Before
   // this, the card read a lone "Declined by Suresh" — the reviewer had vanished from the record.
   it('shows reviewer-declined then QC-accepted-the-decline (the #56 case)', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'vanitha@example.com',
-      verdict_decided_by_name: 'Vanitha',
+      verdict_decided_by: 'sevanthi@example.com',
+      verdict_decided_by_name: 'Sevanthi',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
     expect(steps).toEqual([
-      { kind: 'reviewerDeclined', name: 'Vanitha', date: '2026-07-22T00:00:00Z' },
+      { kind: 'reviewerDeclined', name: 'Sevanthi', date: '2026-07-22T00:00:00Z' },
       { kind: 'qcAcceptedDecline', name: 'Suresh Thirugnanam', date: '2026-07-23T00:00:00Z' },
     ])
   })
@@ -1775,12 +1775,12 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('threads a reopened DECLINE: declined → reopened → QC accepted the decline', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'vanitha@example.com',
-      verdict_decided_by_name: 'Vanitha',
+      verdict_decided_by: 'sevanthi@example.com',
+      verdict_decided_by_name: 'Sevanthi',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
         reopened_by: 'suresh@example.com', reopened_by_name: 'Suresh Thirugnanam',
-        reviewer_name: 'Vanitha', reason: 'Confirm with the student first.',
+        reviewer_name: 'Sevanthi', reason: 'Confirm with the student first.',
         created_at: '2026-07-22T06:00:00Z',
       },
     }))

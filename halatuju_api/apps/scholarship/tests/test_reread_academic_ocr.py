@@ -67,7 +67,7 @@ def _canon(value) -> str:
 
 class RereadAcademicOcr(TestCase):
     def setUp(self):
-        self.app = make_application('shortlisted', student=make_student(name='Calon', nric='030101-14-1234'))
+        self.app = make_application('shortlisted', student=make_student(name='Calon', nric='030303-14-1234'))
         gemini = mock.patch(GEMINI, side_effect=AssertionError('Gemini must never be called'))
         gemini.start()
         self.addCleanup(gemini.stop)
@@ -116,7 +116,7 @@ class RereadAcademicOcr(TestCase):
         self._slip(exam='PEPERIKSAAN PERCUBAAN SPM 2024')                   # a trial: not SPM results
         self._slip(exam='SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2024')          # a higher result in the slot
         create_document(application=self.app, doc_type='results_slip', storage_path='t/c',
-                        vision_fields={'fields': {'candidate_name': NAME, 'nric': '030101141234',
+                        vision_fields={'fields': {'candidate_name': NAME, 'nric': '030303141234',
                                                   'exam': 'SIJIL PELAJARAN MALAYSIA TAHUN 2024',
                                                   'results': [{'subject': 'Sejarah', 'grade': 'B'}]},
                                        'student_verdict': 'ok', 'capture': 'deterministic', 'error': ''})
@@ -478,6 +478,6 @@ class RereadAcademicOcr(TestCase):
         self._slip(), self._higher()
         with mock.patch(FETCH, return_value=b'img'), mock.patch(WORDS, side_effect=[_ok(), _ok(None, MATRIC_TEXT)]):
             out = self._run('--apply') + self._run()
-        for secret in (NAME, 'CALON', SCHOOL, 'REKAAN', 'KOLEJ', '030101', 'SESI', 'BAHASA'):
+        for secret in (NAME, 'CALON', SCHOOL, 'REKAAN', 'KOLEJ', '030303', 'SESI', 'BAHASA'):
             self.assertNotIn(secret, out.upper())
         self.assertEqual(slip_school({}, {SLIP_SCHOOL_READ: SCHOOL}), SCHOOL)
