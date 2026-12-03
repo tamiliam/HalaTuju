@@ -247,7 +247,7 @@ def send(inv, account, organisation, temp_password, google, *, actor=None):
     from .emails import send_mentor_invitation_email
     ok, error = send_mentor_invitation_email(
         account.email, name=account.name, org_name=getattr(organisation, 'name', ''),
-        temp_password=temp_password, google=google)
+        temp_password=temp_password, google=google, ref=f'invitation {inv.pk}')
     invitations.record_send(inv, ok, error, actor=actor)
     return ok
 

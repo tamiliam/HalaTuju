@@ -109,8 +109,8 @@ def call_gemini(course_name: str, field_key: str, masco_list: list[dict]) -> lis
             return result
 
         except Exception as e:
-            last_error = str(e)
-            logger.warning(f'Gemini {model_name} failed: {e}')
+            last_error = type(e).__name__   # TD-862: class only
+            logger.warning(f'Gemini {model_name} failed: {type(e).__name__}')
             continue
 
     logger.error(f'All Gemini models failed for "{course_name}": {last_error}')

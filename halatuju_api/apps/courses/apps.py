@@ -71,7 +71,7 @@ class CoursesConfig(AppConfig):
             self._last_retry_at = time.monotonic()
             self._load_data()
         except Exception as e:
-            logger.warning(f"Course data retry failed: {e}")
+            logger.warning("Course data retry failed: %s", type(e).__name__)
         finally:
             self._retry_lock.release()
         return self.requirements_df
@@ -97,7 +97,7 @@ class CoursesConfig(AppConfig):
             self._load_data()
         except Exception as e:
             # Don't crash startup if DB is empty or unavailable
-            logger.warning(f"Could not load course data at startup: {e}")
+            logger.warning("Could not load course data at startup: %s", type(e).__name__)
             logger.warning("Data will need to be loaded manually or after migration")
 
     def _load_data(self):
