@@ -51,8 +51,7 @@ class Command(BaseCommand):
                 if not clarify:
                     continue
                 self.stdout.write(
-                    f"  [dry-run] would email app #{app.pk} ({len(clarify)} questions) -> "
-                    f"{app.notify_email or '(no email)'}")
+                    f"  [dry-run] would email app #{app.pk} ({len(clarify)} questions)")
                 n += 1
             self.stdout.write(self.style.SUCCESS(f"Query emails: {n} would be sent"))
             return

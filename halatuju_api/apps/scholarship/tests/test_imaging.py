@@ -28,7 +28,7 @@ class TestConvertHeic(TestCase):
 
     def _doc(self, *, ct='image/heic', fn='IMG_1234.HEIC'):
         prof = StudentProfile.objects.create(
-            supabase_user_id=str(uuid.uuid4()), nric='030101-14-1234', name='S')
+            supabase_user_id=str(uuid.uuid4()), nric='030303-14-0216', name='S')
         app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=prof, status='shortlisted')
         return ApplicantDocument.objects.create(

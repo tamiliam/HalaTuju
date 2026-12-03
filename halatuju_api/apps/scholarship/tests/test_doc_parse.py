@@ -11,8 +11,8 @@ from apps.scholarship.doc_parse import (find_value, has, first_nric, first_amoun
 
 class TestFindValue(SimpleTestCase):
     def test_same_line_after_separator(self):
-        self.assertEqual(find_value('No. Kad Pengenalan : 800817-07-5636', r'no\.?\s*kad pengenalan'),
-                         '800817-07-5636')
+        self.assertEqual(find_value('No. Kad Pengenalan : 030303-14-0236', r'no\.?\s*kad pengenalan'),
+                         '030303-14-0236')
 
     def test_falls_to_next_non_empty_line_when_label_alone(self):
         text = 'Nama\n\nRUSHAINDRA KUMARI A/P JAYARAM\n'
@@ -35,8 +35,8 @@ class TestMarkersAndScalars(SimpleTestCase):
         self.assertFalse(has('plain text', r'dashboard'))
 
     def test_first_nric_normalises_spacing_and_dashes(self):
-        self.assertEqual(first_nric('No 800817 07 5636 here'), '800817-07-5636')
-        self.assertEqual(first_nric('800817-07-5636'), '800817-07-5636')
+        self.assertEqual(first_nric('No 030303 14 0236 here'), '030303-14-0236')
+        self.assertEqual(first_nric('030303-14-0236'), '030303-14-0236')
         self.assertEqual(first_nric('no ic at all'), '')
 
     def test_first_amount_strips_commas(self):
@@ -94,7 +94,7 @@ class TestDispatcher(SimpleTestCase):
 # dengan jumlah RM<x>" line is the STR-specific entitlement (≠ combined ≠ SARA figure).
 _LETTER = """KEMENTERIAN KEWANGAN MALAYSIA
 No. Rujukan : STR-01(A)(i)
-No Pengenalan : 900101015555
+No Pengenalan : 030303140239
 Tarikh : 09/01/2026
 AHMAD BIN TESTABU
 12 JALAN UJIAN, 50000 KUALA LUMPUR
@@ -112,7 +112,7 @@ Maklumat Pemohon
 Nama
 No. MyKad
 SITI A/P TESTAMMA
-950202025656
+030303140240
 Status Pedalaman
 Status Permohonan Semasa i
 Lulus
@@ -134,7 +134,7 @@ Status Pedalaman
 Status Permohonan Semasa
 Fasa Bayaran
 YOGESWARY A/P TESTAMMA
-880311085266
+030303140242
 Tidak
 Lulus
 Fasa 1 Fasa 2 Fasa 3 Fasa 4
@@ -149,7 +149,7 @@ RM 700
 # on the next line; the Jumlah tiles are surface signatures, not decision variables. No date.
 _DASHBOARD = """Dashboard
 NALINI A/P TESTAMMA
-800723145840
+030303140244
 Profil
 Status Permohonan STR
 Lulus
@@ -167,7 +167,7 @@ MAKLUMAT PEMOHON
 Nama :
 RAJA A/L TESTAN
 No. MyKad
-800808085858
+030303140246
 """
 
 # A SARA-only Perdana Menteri letter (the #63 shape) — no STR entitlement, no NRIC.
@@ -186,7 +186,7 @@ class TestStrParser(SimpleTestCase):
         r = parse_by_labels('str', _LETTER)
         self.assertEqual(r['source_type'], 'letter')
         self.assertEqual(r['recipient_name'], 'AHMAD BIN TESTABU')
-        self.assertEqual(r['recipient_nric'], '900101-01-5555')
+        self.assertEqual(r['recipient_nric'], '030303-14-0239')
         self.assertEqual(r['status'], 'diluluskan')
         self.assertEqual(r['year'], '2026')
         self.assertEqual(r['amount'], 'RM1200')      # the STR line, NOT RM2,400 / the SARA RM1,200
@@ -195,7 +195,7 @@ class TestStrParser(SimpleTestCase):
         r = parse_by_labels('str', _SEMAKAN)
         self.assertEqual(r['source_type'], 'semakan_status')
         self.assertEqual(r['recipient_name'], 'SITI A/P TESTAMMA')   # read despite labels-then-values
-        self.assertEqual(r['recipient_nric'], '950202-02-5656')
+        self.assertEqual(r['recipient_nric'], '030303-14-0240')
         self.assertEqual(r['status'], 'Lulus')        # the stray "i" was rejected → body word
         self.assertEqual(r['year'], '')               # no year on the page → current (#5)
         self.assertEqual(r['amount'], 'RM1200')       # keseluruhan total, not the RM600 paid
@@ -207,7 +207,7 @@ class TestStrParser(SimpleTestCase):
         self.assertEqual(r['source_type'], 'semakan_status')
         self.assertEqual(r['status'], 'Lulus')
         self.assertEqual(r['recipient_name'], 'YOGESWARY A/P TESTAMMA')
-        self.assertEqual(r['recipient_nric'], '880311-08-5266')
+        self.assertEqual(r['recipient_nric'], '030303-14-0242')
 
     def test_dashboard_classified_and_status_reads_lulus_not_str(self):
         # #23: the dashboard heading "Status Permohonan STR" must NOT (a) mis-tag the surface as
@@ -215,7 +215,7 @@ class TestStrParser(SimpleTestCase):
         r = parse_by_labels('str', _DASHBOARD)
         self.assertEqual(r['source_type'], 'dashboard')
         self.assertEqual(r['recipient_name'], 'NALINI A/P TESTAMMA')
-        self.assertEqual(r['recipient_nric'], '800723-14-5840')
+        self.assertEqual(r['recipient_nric'], '030303-14-0244')
         self.assertEqual(r['status'], 'Lulus')          # the VALUE, not the "STR" heading leak
         self.assertEqual(r['amount'], '')               # dashboard amounts are signatures, not variables
 
@@ -239,7 +239,7 @@ class TestStrParser(SimpleTestCase):
 # #945: a MySTR Semakan Status page whose current status is "Kekal Kelulusan Asal" (the original
 # approval stands), with a dated Maklumat Pembayaran line. Invented person. Built in BOTH OCR orders
 # the file models: label-then-value on adjacent lines, and the labels column then the values column.
-_KK_NAME, _KK_NRIC = 'KAVITHA A/P TESTRAJ', '910415105123'
+_KK_NAME, _KK_NRIC = 'KAVITHA A/P TESTRAJ', '030303140249'
 
 
 def _semakan_page(status, *, columns=False, appeal=''):
@@ -273,7 +273,7 @@ class TestStrKekalKelulusanAsal(SimpleTestCase):
                 self.assertEqual(r['status'], 'Kekal Kelulusan Asal')
                 self.assertEqual(r['year'], '2026')
                 self.assertEqual(r['recipient_name'], _KK_NAME)
-                self.assertEqual(r['recipient_nric'], '910415-10-5123')
+                self.assertEqual(r['recipient_nric'], '030303-14-0249')
                 self.assertEqual(_currency(r), 'current')      # was '' → 'unreadable' before the fix
 
     def test_case_and_spacing_do_not_matter(self):
@@ -368,7 +368,7 @@ Baki Terdahulu (RM)
 268.45
 Caj Semasa (RM)
 308.22
-Tenaga Nasional Berhad 199001009294 (200866-W)
+Tenaga Nasional Berhad 999999999901 (200866-W)
 """
 
 
@@ -421,7 +421,7 @@ class TestElectricityParser(SimpleTestCase):
         # Students often submit the myTNB "Express Payment / Verify Your Account" screen
         # instead of the full bill — account + address + a single AMOUNT DUE, no name/arrears.
         txt = ("myTNB\nExpress Payment\nPay your electricity bill conveniently here\n"
-               "1. Verify Your Account\n220716208404\n"
+               "1. Verify Your Account\n030303140250\n"
                "2, JLN JASA TIGA 25/27C, TMN SRI MUDA, 40400,\nSHAH ALAM, Selangor.\n"
                "MY AMOUNT DUE\n212.05\nDue Date 14-May-2026\n"
                "I AM PAYING (RM)\n0.00\nNote: You may pay up to RM 250.00")
@@ -443,7 +443,7 @@ Selangor
 PENYATA AHLI TAHUN 2026
 RINGKASAN AKAUN
 No. Ahli KWSP : 12345678 Tarikh Penyata : 10/06/2026
-No. Kad Pengenalan : 800101015555
+No. Kad Pengenalan : 030303140253
 No. Majikan : 001307002
 JUMLAH SIMPANAN: RM150,000.50
 Akaun Persaraan (Akaun 1) 140,000.00 9,000.00 0.00 0.00 149,000.00
@@ -468,7 +468,7 @@ class TestEpfParser(SimpleTestCase):
     def test_kwsp_penyata_full_read(self):
         r = parse_by_labels('epf', _KWSP)
         self.assertEqual(r['name'], 'AHMAD BIN TESTABU')
-        self.assertEqual(r['nric'], '800101-01-5555')
+        self.assertEqual(r['nric'], '030303-14-0253')
         self.assertEqual(r['employer'], '001307002')
         self.assertEqual(r['latest_balance'], 'RM150000.50')
         self.assertEqual(r['monthly_contribution'], 'RM460.00')   # the LAST (most recent) row
@@ -554,7 +554,7 @@ class TestEpfParser(SimpleTestCase):
         r = parse_by_labels('epf', TEXT_LAYER)
         self.assertEqual(r['latest_balance'], 'RM8150.00')
         self.assertEqual((r['name'], r['nric'], r['statement_date']),
-                         ('RAVI A/L CONTOHSAMY', '820202-02-5252', '31/10/2026'))
+                         ('RAVI A/L CONTOHSAMY', '030303-14-0208', '31/10/2026'))
         self.assertEqual((r['months_counted'], r['monthly_contribution']), ('2', 'RM550.00'))
 
     def test_a_figure_inside_the_note_is_never_the_balance(self):
@@ -793,7 +793,7 @@ _BC = """JPN. LM15
 KERAJAAN MALAYSIA
 SIJIL KELAHIRAN
 BIRTH CERTIFICATE
-080808-10-1234
+030303-14-0254
 No. Daftar
 Register No
 CA99999
@@ -803,13 +803,13 @@ KANAK-KANAK / CHILD
 Tarikh dan Waktu Kelahiran 08 OGOS 2008
 Nama TESTFATHER A/L TESTGRANDF
 Name
-No. Kad Pengenalan 750101-10-1111
+No. Kad Pengenalan 030303-14-0257
 BAPA/FATHER
 IBU / MOTHER
 Nama
 Name
 TESTMOTHER A/P TESTGRANDM
-No. Kad Pengenalan 800202 - 14 - 2222
+No. Kad Pengenalan 030303 - 14 - 0258
 """
 
 # LM05 with a MONONYM child (the #55 / JAYASHREE shape).
@@ -821,11 +821,11 @@ KANAK-KANAK
 Nama
 TESTDAD A/L GRANDPA
 No. Kad Pengenalan
-750101-10-1111
+030303-14-0257
 Nama
 TESTMUM A/P GRANDMA
 No. Kad Pengenalan
-800202-14-2222
+030303-14-0258
 """
 
 
@@ -835,15 +835,15 @@ class TestBcParser(SimpleTestCase):
         self.assertEqual(r['bc_child_name'], 'TESTCHILD A/P TESTFATHER')   # not the "Name" label
         self.assertEqual(r['bc_child_nric'], '')                          # No.Daftar IC not a parent
         self.assertEqual(r['bc_father_name'], 'TESTFATHER A/L TESTGRANDF')
-        self.assertEqual(r['bc_father_nric'], '750101-10-1111')
+        self.assertEqual(r['bc_father_nric'], '030303-14-0257')
         self.assertEqual(r['bc_mother_name'], 'TESTMOTHER A/P TESTGRANDM')
-        self.assertEqual(r['bc_mother_nric'], '800202-14-2222')           # normalised from spaced
+        self.assertEqual(r['bc_mother_nric'], '030303-14-0258')           # normalised from spaced
 
     def test_lm05_mononym_child(self):
         r = parse_by_labels('birth_certificate', _BC_MONONYM)
         self.assertEqual(r['bc_child_name'], 'TESTKID')                   # mononym, not a parent
         self.assertEqual(r['bc_father_name'], 'TESTDAD A/L GRANDPA')
-        self.assertEqual(r['bc_father_nric'], '750101-10-1111')
+        self.assertEqual(r['bc_father_nric'], '030303-14-0257')
         self.assertEqual(r['bc_mother_name'], 'TESTMUM A/P GRANDMA')
 
     def test_letterhead_not_taken_as_child(self):
@@ -857,10 +857,10 @@ TAANUSIYA A/P TESTFATHER
 KANAK-KANAK
 Nama
 TESTDAD A/L GRANDPA
-No. Kad Pengenalan 750101-10-1111
+No. Kad Pengenalan 030303-14-0257
 Nama
 TESTMUM A/P GRANDMA
-No. Kad Pengenalan 800202-14-2222
+No. Kad Pengenalan 030303-14-0258
 """
         r = parse_by_labels('birth_certificate', bc)
         self.assertEqual(r['bc_child_name'], 'TAANUSIYA A/P TESTFATHER')   # not "KERAJAAN MALAYSIA"
@@ -870,22 +870,22 @@ No. Kad Pengenalan 800202-14-2222
         bc = """SIJIL KELAHIRAN
 Nama
 KERAJAAN MALAYSIA
-No. Kad Pengenalan 750101-10-1111
-No. Kad Pengenalan 800202-14-2222
+No. Kad Pengenalan 030303-14-0257
+No. Kad Pengenalan 030303-14-0258
 """
         self.assertIsNone(parse_by_labels('birth_certificate', bc))
 
     def test_misslotted_ic_in_bc_slot_returns_none(self):
         # A MyKad uploaded into the BC slot (the "mother ic.png" case) → not a BC → Gemini.
         self.assertIsNone(parse_by_labels('birth_certificate',
-                          'KAD PENGENALAN\nMYKAD\nNAMA SESEORANG BIN ALI\n800101-10-1234'))
+                          'KAD PENGENALAN\nMYKAD\nNAMA SESEORANG BIN ALI\n030303-14-0260'))
 
     def test_partial_bc_one_parent_falls_to_gemini(self):
         partial = """SIJIL KELAHIRAN
 BIRTH CERTIFICATE
 Nama Penuh ANAK A/P BAPA
 Nama IBU A/P DATUK
-No. Kad Pengenalan 800202-14-2222
+No. Kad Pengenalan 030303-14-0258
 """
         self.assertIsNone(parse_by_labels('birth_certificate', partial))
 

@@ -80,7 +80,7 @@ class TestEveryRoleSeesTheSamePayload(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(
             code='c-pay', name='B40', year=2026, owning_organisation=cls.org)
         profile = StudentProfile.objects.create(
-            supabase_user_id='pay-prof', nric='030101-14-1234', name='Priya')
+            supabase_user_id='pay-prof', nric='030303-14-0216', name='Priya')
         cls.app = ScholarshipApplication.objects.create(
             cohort=cls.cohort, profile=profile, status='shortlisted',
             owning_organisation=cls.org, assigned_to_id=None,

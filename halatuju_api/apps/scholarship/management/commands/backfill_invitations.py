@@ -58,7 +58,7 @@ class Command(BaseCommand):
             else:
                 still_open += 1
             made += 1
-            self.stdout.write(f'  {a.email:38} {a.role:10} '
+            self.stdout.write(f'  partner admin #{a.id:<6} {a.role:10} '
                               f'{"password" if issued else "google/existing":16} {state}')
             if o['apply']:
                 inv = invitations.create_or_refresh(

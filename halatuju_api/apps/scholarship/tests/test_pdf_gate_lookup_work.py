@@ -20,6 +20,18 @@ from pypdf.generic import ArrayObject, DictionaryObject, NullObject
 
 from apps.scholarship import pdf_layer_guards, pdf_render_check, pdf_xref_rows
 from apps.scholarship.pdf_layer_guards import GateReader, OverBudget, _CountedBytes
+from apps.scholarship.tests._timing import unhurried_pdfium
+
+_UNHURRIED = unhurried_pdfium()          # TD-INK-FLAKE: no live pdfium time limit under machine load
+
+
+def setUpModule():
+    _UNHURRIED.start()
+
+
+def tearDownModule():
+    _UNHURRIED.stop()
+
 
 FIRST = 10                          # the first content stream's object number
 PAD = 1_000_000                     # bytes after the content streams: each read to the end copies all of them

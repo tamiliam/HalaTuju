@@ -136,8 +136,10 @@ class TestAssignNotifyQueue(TestCase):
     def test_a_failed_email_is_logged_and_the_other_still_goes(self):
         self._assign(self.reviewer)
         with patch(REVIEWER_MAIL, side_effect=RuntimeError('brevo')), patch(STUDENT_MAIL) as stu:
-            self.assertEqual(assign_notify.send_pending()['sent'], 1)
-            self.assertEqual(assign_notify.send_pending()['sent'], 0)       # never re-sent
+            # Honest status: a reviewer mail that raised is recorded 'failed', no longer 'sent'.
+            counts = assign_notify.send_pending()
+            self.assertEqual((counts['sent'], counts['failed']), (0, 1))
+            self.assertEqual(assign_notify.send_pending()['failed'], 0)     # never re-sent
         stu.assert_called_once()
 
     def test_a_failing_run_retries_then_is_marked_failed(self):
