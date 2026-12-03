@@ -10422,9 +10422,9 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 Left for the history-purge decision: migration 0125_donation_signer_emails.py line 10 (migrations are never edited).
 
-On hold with the owner: CHANGELOG.md line 29713 (a support phone and mailbox; public contact or not).
+Fixed 2026-12-03 (owner call): the old support-contact line in CHANGELOG.md (line 29713 as at commit 5ce64b86e) now holds an invented address and an invented phone number. The live app shows neither value; an earlier change moved all user-facing copy to the contact@ mailbox.
 
-On hold with the owner: a second address of the owner, which stands in docs and inside runnable gcloud commands (for example `docs/decisions.md` 9837 and 15560, `CHANGELOG.md` 518-521; line numbers here and in the two lines above are as at commit 5ce64b86e). Not touched.
+Owner call 2026-12-03 (leave it; listed for the git-history decision): a second address of the owner stands in docs and inside runnable gcloud commands (for example `docs/decisions.md` 9837 and 15560, `CHANGELOG.md` 518-521; line numbers here and in the two lines above are as at commit 5ce64b86e). Not touched. Git history is cleaned later as its own planned job, with the owner yes at run time.
 
 Left as they are (lead call, 2026-12-03): the wallet "high-water mark" sentences keep two cut-off 6-digit id tails, because the figures beside them are worked out from the tails: the wallet-id roadmap line 105, `docs/sprint-history.md` 8329-8330 and `docs/technical-debt.md` 3324.
 
