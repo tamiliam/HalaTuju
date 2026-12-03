@@ -24,7 +24,7 @@ from apps.scholarship.tests.factories import (
 ONLY_BIRTH = dict(min_spm_a_count=None, min_spm_bplus_count=None, min_spm_credit_count=None,
                   min_stpm_pngk=None, min_merit_score=None, income_ceiling=None,
                   per_capita_ceiling=None)
-SABAH_IC, SELANGOR_IC = '080505-12-1234', '080505-10-1234'
+SABAH_IC, SELANGOR_IC = '030303-12-1234', '030303-10-1234'
 STATE_REASON = 'born in Selangor (IC code 10); this intake accepts Sabah'
 LIST = '/api/v1/admin/scholarship/applications/'
 
@@ -162,7 +162,7 @@ class TestTheStateMarker(TestCase):
         self.assertEqual(rc.chip(a, set()), 'state')
 
     def test_every_failing_ic_kind_carries_it(self):
-        for nric in (SELANGOR_IC, '080505-71-1234', '080505-82-1234', ''):
+        for nric in (SELANGOR_IC, '030303-71-1234', '030303-82-1234', ''):
             with self.subTest(nric=nric):
                 ok, reason = bs.check(nric, ['sabah'])
                 self.assertFalse(ok)

@@ -23,7 +23,7 @@ from apps.scholarship.tests.factories import create_document, make_application, 
 
 V = 'apps.scholarship.vision.'
 NAME = 'MUTHU A/L RAMAN'
-NRIC = '030101-14-1234'
+NRIC = '030303-14-1234'
 OUTAGE = 'All AI models failed: 503 overloaded'
 
 #: Every top-level name ``apps/scholarship/vision.py`` defined or imported on 2026-11-09 (8e8c77b),
@@ -498,7 +498,7 @@ class TestPdfPaths(SimpleTestCase):
     def test_a_mykad_pdf_is_rasterised_then_parsed(self):
         with mock.patch(V + '_pdf_first_page_png', return_value=b'PNG'), \
                 mock.patch(V + '_vision_document_text',
-                           return_value={'text': 'KAD PENGENALAN\n030101-14-1234\nMUTHU A/L RAMAN\n', 'error': None}) as ocr:
+                           return_value={'text': 'KAD PENGENALAN\n030303-14-1234\nMUTHU A/L RAMAN\n', 'error': None}) as ocr:
             r = vision.extract_mykad(b'%PDF-1.7', 'application/pdf')
         ocr.assert_called_once_with(b'PNG')
         self.assertEqual(r['nric'], NRIC)

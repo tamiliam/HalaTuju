@@ -19,7 +19,7 @@ from apps.scholarship.bursary import guarantor_identity_check
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, auth_token, make_application, make_student
 
-NAME, NRIC = 'IBU CONTOH', '750101-14-5678'
+NAME, NRIC = 'IBU CONTOH', '030303-14-5678'
 _OPEN, _GONE = int(time.time()) + 3600, int(time.time()) - 60
 
 
@@ -38,7 +38,7 @@ class TheGuarantorCheck(TestCase):
 
     def test_inside_the_window_a_differing_value_is_try_later(self):
         _parent_ic(self.app, until=_OPEN)
-        self.assertEqual(guarantor_identity_check(self.app, NAME, '750101-14-0000'), 'parent_ic_service_down')
+        self.assertEqual(guarantor_identity_check(self.app, NAME, '030303-14-0000'), 'parent_ic_service_down')
         self.assertEqual(guarantor_identity_check(self.app, 'SOMEONE ELSE', NRIC), 'parent_ic_service_down')
 
     def test_a_match_still_passes(self):
@@ -47,12 +47,12 @@ class TheGuarantorCheck(TestCase):
 
     def test_after_the_window_a_mismatch_shows_as_before(self):
         _parent_ic(self.app, until=_GONE)
-        self.assertEqual(guarantor_identity_check(self.app, NAME, '750101-14-0000'), 'parent_ic_nric_mismatch')
+        self.assertEqual(guarantor_identity_check(self.app, NAME, '030303-14-0000'), 'parent_ic_nric_mismatch')
         self.assertEqual(guarantor_identity_check(self.app, 'SOMEONE ELSE', NRIC), 'parent_ic_name_mismatch')
 
     def test_a_fully_read_card_is_unchanged(self):
         _parent_ic(self.app)
-        self.assertEqual(guarantor_identity_check(self.app, NAME, '750101-14-0000'), 'parent_ic_nric_mismatch')
+        self.assertEqual(guarantor_identity_check(self.app, NAME, '030303-14-0000'), 'parent_ic_nric_mismatch')
         self.assertEqual(guarantor_identity_check(self.app, NAME, NRIC), 'ok')
 
 
@@ -73,13 +73,13 @@ class TheMinorsConsent(TestCase):
 
     def test_a_differing_nric_against_a_half_read_card_is_try_later(self):
         _parent_ic(self.app, until=_OPEN)
-        resp = self._post('750101-14-0000')
+        resp = self._post('030303-14-0000')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error'], 'parent_ic_service_down')
 
     def test_after_the_window_it_is_a_mismatch_again(self):
         _parent_ic(self.app, until=_GONE)
-        resp = self._post('750101-14-0000')
+        resp = self._post('030303-14-0000')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error'], 'parent_ic_nric_mismatch')
 

@@ -75,7 +75,7 @@ INCOME = {
     'no_size': dict(household_income=7000, household_size=None),
     'rich': dict(household_income=20000, household_size=3),
 }
-NRICS = ('050101-10-1234', '050101-12-1234', '050101-82-1234')
+NRICS = ('030303-10-1234', '030303-12-1234', '030303-82-1234')
 
 COHORTS = {
     'cohort_1': COHORT_1, 'cohort_3': COHORT_3, 'cohort_4': COHORT_4, 'cohort_5': COHORT_5,
@@ -130,9 +130,9 @@ class TestEquivalence(SimpleTestCase):
         self.assertGreater(len(found['same']), 4000)
         # Owner ruling B: below the floor, or CGPA missing, on intakes 3 and 4 - still refused,
         # however strong the SPM grades (no SPM door for a post-SPM holder).
-        for x in (('cohort_3', 'stpm_19_mid', 'b40', '050101-12-1234'), ('cohort_4', 'asasi_low', 'str', '050101-10-1234'),
-                  ('cohort_4', 'matric_nokoko', 'b40', '050101-10-1234'), ('cohort_4', 'matric_nocgpa', 'b40', NRICS[0]),
-                  ('cohort_3', 'dip_nocgpa', 'b40', '050101-12-1234')):
+        for x in (('cohort_3', 'stpm_19_mid', 'b40', '030303-12-1234'), ('cohort_4', 'asasi_low', 'str', '030303-10-1234'),
+                  ('cohort_4', 'matric_nokoko', 'b40', '030303-10-1234'), ('cohort_4', 'matric_nocgpa', 'b40', NRICS[0]),
+                  ('cohort_3', 'dip_nocgpa', 'b40', '030303-12-1234')):
             self.assertIn(x, found['same'])
         # (b) only where a floor stands with no SPM bar that can fail - intake 5 and the every-bar-0
         # shape - and only for students with no final post-SPM result. (b2) is the same shape where

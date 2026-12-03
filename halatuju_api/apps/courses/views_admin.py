@@ -186,8 +186,8 @@ def _invitations_for(admins):
                     .order_by('partner_admin_id', '-created_at')):
             out.setdefault(inv.partner_admin_id, inv)   # newest per admin wins
         return out
-    except Exception:   # noqa: BLE001 — the staff table must render without it
-        logger.warning('Could not load invitations for the staff list', exc_info=True)
+    except Exception as exc:   # noqa: BLE001 — the staff table must render without it
+        logger.warning('Could not load invitations for the staff list: %s', type(exc).__name__)
         return {}
 
 
@@ -227,8 +227,8 @@ def _record_invitation(created_admin, role, organisation, *, invited_by, credent
             organisation=organisation, partner_admin=created_admin,
             invited_by=invited_by,   # TD-444: the caller's admin; a Resend's refresh keeps the first
             credential_issued=credential_issued)
-    except Exception:   # noqa: BLE001
-        logger.warning('Could not record the invitation for %s', created_admin.email, exc_info=True)
+    except Exception as exc:   # noqa: BLE001
+        logger.warning('Could not record the invitation for admin %s: %s', created_admin.pk, type(exc).__name__)
         return None
 
 
@@ -308,8 +308,8 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             try:
                 from apps.scholarship import public as scholarship_public
                 scholarship_public.invitations.accept_for_admin(admin)
-            except Exception:   # noqa: BLE001 — bookkeeping never blocks a sign-in
-                logger.warning('Could not close the invitation for %s', admin.email, exc_info=True)
+            except Exception as exc:   # noqa: BLE001 — bookkeeping never blocks a sign-in
+                logger.warning('Could not close the invitation for admin %s: %s', admin.pk, type(exc).__name__)
         # reviewer_profile_complete: gates the reviewer's first-login landing (they stay on
         # /admin/profile until their compulsory fields are filled). True for every non-reviewer.
         from apps.scholarship import public as scholarship_public
@@ -543,7 +543,7 @@ def _fetch_auth_data(user_ids, purpose='CSV export'):
     Failures are logged but never break the caller. TD-294 (2026-10-03): ``purpose`` names the
     caller in that ERROR line — the officer's applicant-detail GET reads the login email through
     here too, and its failure used to be reported as a "CSV export" nobody had run. Since TD-290
-    the line reaches Cloud Logging at ERROR severity with its traceback in ``stack_trace``.
+    the line reaches Cloud Logging at ERROR severity; since TD-862 it names the class, no traceback.
     """
     if not user_ids:
         return {}
@@ -558,8 +558,8 @@ def _fetch_auth_data(user_ids, purpose='CSV export'):
                 uid: {'email': email or '', 'last_sign_in': lsi or ''}
                 for uid, email, lsi in cur.fetchall()
             }
-    except Exception:
-        logger.exception('Failed to fetch auth.users data for %s', purpose)
+    except Exception as exc:   # a failed look-up must never break the caller
+        logger.error('Failed to fetch auth.users data for %s: %s', purpose, type(exc).__name__)   # TD-862
         return {}
 
 
@@ -617,8 +617,8 @@ def _mentor_linked(admin):
     try:
         mentoring = _scholarship_staff_modules()[2]
         mentoring.end_if_self(admin.mentor, by='')
-    except Exception:   # a sign-in must never fail on this
-        logging.getLogger('apps.courses.views_admin').exception('end_if_self failed (admin %s)', admin.pk)
+    except Exception as exc:   # a sign-in must never fail on this
+        logger.error('end_if_self failed (admin %s): %s', admin.pk, type(exc).__name__)
 
 
 class AdminSetPasswordView(PartnerAdminMixin, APIView):
@@ -686,7 +686,7 @@ class AdminSetPasswordView(PartnerAdminMixin, APIView):
         except Exception:  # noqa: BLE001
             return Response({'error': 'supabase_unreachable'}, status=502)
         if pr.status_code not in (200, 201):
-            logger.error('set-password failed: %s %s', pr.status_code, pr.text)
+            logger.error('set-password failed: %s', pr.status_code)   # TD-862: no provider body
             return Response({'error': 'set_password_failed'}, status=502)
         return Response({'ok': True})
 
@@ -762,7 +762,7 @@ class AdminCourseDataCheckView(PartnerAdminMixin, APIView):
         try:
             call_command('course_data_check', stdout=io.StringIO())
         except Exception as e:  # noqa: BLE001 — report, never 500 the dashboard
-            import logging
-            logging.getLogger(__name__).warning('course_data_check failed: %s', e, exc_info=True)
-            return Response({'error': str(e)[:300], **_course_data_payload()}, status=200)
+            logger.warning('course_data_check failed: %s', type(e).__name__)   # TD-862: class only
+            return Response({'error': f'The check could not run ({type(e).__name__}).',
+                             **_course_data_payload()}, status=200)
         return Response(_course_data_payload())

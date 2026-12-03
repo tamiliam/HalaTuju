@@ -72,7 +72,7 @@ describe('the IC field is gated by the stored lock', () => {
   })
 
   it('formats the loaded number before putting it in the editable box', () => {
-    // 11 production profiles store the IC with no dashes (050202022022), so the raw value
+    // 11 production profiles store the IC with no dashes (030303022022), so the raw value
     // renders as a wall of digits. formatIc is a no-op on the properly formatted rows.
     expect(src).toMatch(/setNricDraft\(formatIc\(profileData\.nric \|\| ''\)\)/)
     expect(src).not.toMatch(/setNricDraft\(profileData\.nric \|\| ''\)/)

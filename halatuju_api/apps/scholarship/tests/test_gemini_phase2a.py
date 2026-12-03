@@ -159,7 +159,7 @@ class TheGenuinenessJobsStayOn2_5(_RealSeam):
 
 # ── The offer reader's second read (2.6.0; it replaced 2.5.0's reporting-date re-ask on 2.5) ────────
 
-LETTER = {'candidate_name': 'ZORBEX A/L QUENTARO', 'candidate_nric': '010203-14-5678',
+LETTER = {'candidate_name': 'ZORBEX A/L QUENTARO', 'candidate_nric': '030303-14-5678',
           'candidate_nric_source': 'label', 'programme': 'IJAZAH SARJANA MUDA QORVANE',
           'institution': 'UNIVERSITI QORVANE', 'campus': 'KAMPUS PERLAK', 'intake': 'SESI 1-2031/2032',
           'offer_date': '3 Mac 2031', 'reporting_date': '', 'reporting_date_label': '', 'warnings': []}
@@ -167,7 +167,7 @@ DATED = {**LETTER, 'reporting_date': '17 Ogos 2031', 'reporting_date_label': 'Ta
 #: The live blank read (docs 7395, 7409): programme, institution and intake MISSING, not empty.
 BLANK = {k: v for k, v in LETTER.items() if k not in ('programme', 'institution', 'intake')}
 #: A second read that found everything — and a DIFFERENT identity, which must never be taken.
-RESCUE = {**LETTER, 'candidate_name': 'QUENTARO A/L ZORBEX', 'candidate_nric': '990101-14-9999',
+RESCUE = {**LETTER, 'candidate_name': 'QUENTARO A/L ZORBEX', 'candidate_nric': '000101-14-9999',
           'reporting_date': '20 Julai 2031', 'reporting_date_label': 'Tarikh Pendaftaran',
           'warnings': ['The campus line is faint.']}
 THREE_EIGHT = 'gemini-3.8-flash'
@@ -225,7 +225,7 @@ class TheOfferSecondRead(SimpleTestCase):
                          ('IJAZAH SARJANA MUDA QORVANE', 'UNIVERSITI QORVANE', 'SESI 1-2031/2032'))
         self.assertEqual((f['reporting_date'], f['reporting_date_label']), ('20 Jul 2031', 'Tarikh Pendaftaran'))
         self.assertEqual(f['candidate_name'], 'ZORBEX A/L QUENTARO')            # identity: first read only
-        self.assertEqual(ex['_raw_identity']['candidate_nric'], '010203-14-5678')
+        self.assertEqual(ex['_raw_identity']['candidate_nric'], '030303-14-5678')
         self.assertIn('The campus line is faint.', ex['warnings'])                # the rescue's own warnings
         shown = ex['offer_reader_inputs']
         self.assertIs(shown['primary_blank'], True)

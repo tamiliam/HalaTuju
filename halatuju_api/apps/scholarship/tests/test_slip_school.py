@@ -42,7 +42,7 @@ class TestSlipSchool(SimpleTestCase):
 
 
 def _slip_doc(school_rows, profile_school):
-    student = make_student(name='Priya', nric='030101-14-1234', school=profile_school)
+    student = make_student(name='Priya', nric='030303-14-1234', school=profile_school)
     app = make_application('shortlisted', student=student)
     vf = {'fields': {'candidate_name': 'PRIYA', '_debug_rows': school_rows}, 'student_verdict': 'ok'}
     return create_document(application=app, doc_type='results_slip', storage_path='t/slip', vision_fields=vf)
@@ -73,7 +73,7 @@ class TestSlipSchoolServed(TestCase):
         self.assertEqual((merged['school'], merged['school_status']), ('SMK CONVENT', 'match'))
 
     def test_a_higher_result_in_the_spm_slot_serves_no_school(self):
-        student = make_student(name='Priya', nric='030101-14-1234', school='SMK CONVENT')
+        student = make_student(name='Priya', nric='030303-14-1234', school='SMK CONVENT')
         app = make_application('shortlisted', student=student)
         stpm_cert = {'candidate_name': 'PRIYA', 'exam': 'MALAYSIA HIGHER SCHOOL CERTIFICATE 2025',
                      '_debug_rows': ['SEKOLAH : SMK CONVENT'],
@@ -121,7 +121,7 @@ class TestCollegeRead(SimpleTestCase):
 
 class TestHigherCheckServesTheCollege(TestCase):
     def test_student_higher_check_carries_institution(self):
-        student = make_student(name='Priya', nric='030101-14-1234', exam_type='matric',
+        student = make_student(name='Priya', nric='030303-14-1234', exam_type='matric',
                                results_exam_type='matric', higher_cgpa=3.5, higher_koko=8,
                                completed_qualifications=['spm', 'matric'])
         app = make_application('shortlisted', student=student)

@@ -58,4 +58,27 @@ _TEAM_MS = _P.team_signoff('ms')     # 'Pasukan Program Bursari BrightPath'
 # `AuditLoggerNameTest` holds it (H11, H15, and this package since H16).
 logger = logging.getLogger('apps.scholarship.emails')
 
+
+def _log_send_failure(kind, exc, *, app_id=None, ref=None):
+    """TD-842 steps 2 and 3: the one failed-send warning. The text still begins ``Failed to send``
+    (the scrape metric counts it). It holds the mail kind, the record it is about and the
+    exception CLASS only: never the address, never ``exc_info`` (provider errors repeat the
+    recipient). The record is, in this order: an explicit ``app_id``; a short ``ref`` (a label and
+    a record id such as ``invitation 12``, never an address or a name); the application id the
+    usage context names; else ``-``. Look the record up by its id."""
+    from .. import usage
+    if app_id is None and ref:
+        where = ref
+    else:
+        where = f"application {app_id or usage.current_context().get('app_id') or '-'}"
+    logger.warning('Failed to send %s (%s): %s', kind, where, type(exc).__name__)
+
+
+def _send_error_text(exc):
+    """TD-860: the text an invitation stores as ``last_send_error`` (and staff are shown) when a
+    send fails: a fixed phrase and the exception CLASS. Never ``str(exc)``: a mail provider's error
+    can repeat the invitee's address."""
+    return f'Mail could not be sent ({type(exc).__name__})'
+
+
 _DEFAULT_NAME = {'en': 'applicant', 'ms': 'pemohon', 'ta': 'விண்ணப்பதாரர்'}

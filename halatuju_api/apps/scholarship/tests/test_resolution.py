@@ -27,8 +27,8 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'res-{self.id()}', name='THERESA ARUL MARY A/P A.PHILIPS',
-            nric='080115-05-0132', preferred_state='Melaka',
+            supabase_user_id=f'res-{self.id()}', name='MELINDA JOTI ROSE A/P S.MICHAEL',
+            nric='030303-05-0132', preferred_state='Melaka',
             household_income=1800, household_size=4, receives_str=False, receives_jkm=False,
         )
         # Check-2 gate: queries only exist AFTER the student submits their /application
@@ -159,7 +159,7 @@ class TestIdempotencyAndLifecycle(_Base):
         # A 'confirm' ticket whose underlying condition PERSISTS (here an NRIC mismatch —
         # the IC's number differs from the typed one) must not be re-created once the
         # student resolves it: confirm = acknowledge/explain, not fix-the-data.
-        _add_ic(self.app, nric='710829-02-5709', name=self.profile.name)  # != profile.nric
+        _add_ic(self.app, nric='000101-02-5709', name=self.profile.name)  # != profile.nric
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
         _add_doc(self.app, 'str', name_match='found')
         sync_resolution_items(self.app)
@@ -242,7 +242,7 @@ class TestStudentQueueViewGate(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.profile = make_student(supabase_user_id='res-view-stu', nric='030101-14-1234',
+        self.profile = make_student(supabase_user_id='res-view-stu', nric='030303-14-1234',
                                     name='Stu')
         self.app = make_application('shortlisted', cohort=self.cohort, student=self.profile)
         # Two tickets already in the DB (as if generated prematurely under old behaviour).
@@ -292,7 +292,7 @@ class TestCheck2QueriesInStudentQueue(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.profile = make_student(
-            supabase_user_id='c2-stu', nric='030101-14-1234', name='Stu',
+            supabase_user_id='c2-stu', nric='030303-14-1234', name='Stu',
             household_income=1200, household_size=5)
         self.app = make_application(
             'profile_complete', cohort=self.cohort, student=self.profile,
@@ -760,7 +760,7 @@ class TestAnswerRelevanceNudgeView(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.profile = make_student(
-            supabase_user_id='rel-stu', nric='030101-14-1234', name='Stu')
+            supabase_user_id='rel-stu', nric='030303-14-1234', name='Stu')
         self.app = make_application('profile_complete', cohort=self.cohort,
                                     student=self.profile)
         self.item = add_officer_item(self.app, kind='explanation',

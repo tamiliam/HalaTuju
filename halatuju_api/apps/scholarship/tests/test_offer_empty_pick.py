@@ -141,7 +141,7 @@ class SkipTest(_Base):
         app = self._app(status='interviewed')
         self._skip(app, _offer(app), 'decided')
         app = self._app()
-        self._skip(app, _offer(app, nric='990101-01-9999'), 'not_own_letter')
+        self._skip(app, _offer(app, nric='000101-01-9999'), 'not_own_letter')
         app = self._app()
         self._skip(app, _offer(app, status='not_offer_letter'), 'not_offer_letter')
         app = self._app(chosen_pathway='stpm')

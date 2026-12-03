@@ -40,7 +40,7 @@ HEADS = {'UPM': 'UNIVERSITI PUTRA MALAYSIA\nBahagian Akademik', 'UM': 'UNIVERSIT
 def _ua(head, pre, title, body='Dengan ini disahkan bahawa penama di bawah adalah pelajar yang sedang mengikuti '
                                'pengajian.'):
     return (f'{head}\nJalan Contoh, 31600 Bandar Contoh\nRujukan : CONTOH/600-1/2\nTarikh : 1 Jun 2026\n{pre}\n'
-            f'{title}\n{body}\nNama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nProgram : Ijazah Contoh\n'
+            f'{title}\n{body}\nNama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nProgram : Ijazah Contoh\n'
             f'{_SIG}\nSekian, terima kasih.\nYang benar,\nPENDAFTAR\n')
 
 
@@ -48,7 +48,7 @@ def _matric_en(pre='', ic=True):
     """MATRIC_EN with the reviewer's extra lines (the Malay Division name, an IC line): the family reads it."""
     text = MATRIC_EN.replace('MATRICULATION DIVISION\nRef', 'MATRICULATION DIVISION\nBAHAGIAN MATRIKULASI\nRef')
     if ic:
-        text = text.replace('Name : Ali bin Abu\n', 'Name : Ali bin Abu\nI.C. No. : 080808-10-5566\n')
+        text = text.replace('Name : Ali bin Abu\n', 'Name : Ali bin Abu\nI.C. No. : 030303-10-5566\n')
     return text.replace('OFFER OF ADMISSION TO THE', pre + 'OFFER OF ADMISSION TO THE', 1)
 
 
@@ -94,7 +94,7 @@ class TheCapReadsTheWholePage(SimpleTestCase):
 
 #: The reviewer's p4 shape: a matric college / polytechnic letterhead, a confirmation title, a subject line.
 def _own_score(head, subject='', ident=True):
-    idl = 'Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\n' if ident else 'Penama: Ali bin Abu\n'
+    idl = 'Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\n' if ident else 'Penama: Ali bin Abu\n'
     return (f'{head}\nJalan Contoh, 31600 Bandar Contoh\nRujukan : CONTOH/600-1/2\nTarikh : 1 Jun 2026\n'
             f'PENGESAHAN PELAJAR\n{subject}\nDengan ini disahkan bahawa penama di bawah adalah pelajar yang sedang '
             f'mengikuti pengajian.\n{idl}Program : Ijazah Contoh\n{_SIG}\nSekian, terima kasih.\nYang benar,\n'

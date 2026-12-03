@@ -31,7 +31,7 @@ OFFER_REF = 'Ruj. Tuan : Surat Tawaran bertarikh 1 Mei 2025'
 
 def letter(head, title, pre='', ref='Rujukan : CONTOH/600-1/2'):
     return (f'{head}\nJalan Contoh, 31600 Bandar Contoh\n{ref}\nTarikh : 1 Jun 2026\n{pre}\n{title}\n{_STD}\n'
-            f'Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nProgram : Ijazah Contoh\n{_SIG}\n'
+            f'Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nProgram : Ijazah Contoh\n{_SIG}\n'
             'Sekian, terima kasih.\nYang benar,\nPENDAFTAR\n')
 
 
@@ -56,7 +56,7 @@ class H1LongTitleRest(_Caps):
             self.assert_caps(title, pre=_ADDR)
 
     def test_a_long_name_glued_before_the_ic_caps(self):
-        for title in ('PENGESAHAN PELAJAR MUHAMMAD HAFIZ BIN ABDUL RAHMAN A/L MUTHU KRISHNAN 080808-10-5566',
+        for title in ('PENGESAHAN PELAJAR MUHAMMAD HAFIZ BIN ABDUL RAHMAN A/L MUTHU KRISHNAN 030303-10-5566',
                       'PENGESAHAN STATUS PELAJAR SITI NUR AISYAH BINTI MOHD FAIZAL HAKIMI BIN ABDULLAH'):
             self.assert_caps(title)
 

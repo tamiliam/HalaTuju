@@ -23,7 +23,7 @@ const lookup = (m: unknown, key: string): unknown =>
 
 function strDoc(current_status: StrCheck['current_status'], extra: Partial<StrCheck> = {}, auth?: string): ApplicantDocument {
   const str_check = {
-    name: 'SAMPLE EARNER', nric: '000000000000', status: 'Lulus', year: '2099', member: 'father',
+    name: 'SAMPLE EARNER', nric: '030303010001', status: 'Lulus', year: '2099', member: 'father',
     name_status: 'match', nric_status: 'match', current_status, ic_present: true, ...extra,
   }
   return { id: 1, doc_type: 'str', str_check, authenticity: auth ? { status: auth, reason: '' } : null } as unknown as ApplicantDocument

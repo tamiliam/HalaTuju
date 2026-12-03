@@ -30,7 +30,7 @@ Rujukan : CONTOH/600-1/2
 Tarikh : 1 Jun 2026
 {body}
 Nama : Ali bin Abu
-No. Kad Pengenalan : 080808-10-5566
+No. Kad Pengenalan : 030303-10-5566
 Program : Diploma Contoh
 Institusi : Contoh
 Bidang : Sains
@@ -49,7 +49,7 @@ Ref : CONTOH/600-1/2
 Date : 1 June 2026
 {body}
 Name : Ali bin Abu
-I.C. No. : 080808-10-5566
+I.C. No. : 030303-10-5566
 Programme : Diploma Contoh
 Faculty : Contoh
 

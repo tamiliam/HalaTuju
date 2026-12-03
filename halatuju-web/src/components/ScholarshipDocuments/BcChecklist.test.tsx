@@ -19,7 +19,7 @@ const FATHER_NONE = chip('father', 'grey', 'none', 'no_father')
 
 const bcDoc = (mother_status: string, extra: object = {}) => ({
   id: 1, doc_type: 'birth_certificate',
-  bc_check: { child_name: 'A CHILD', child_status: 'match', mother_name: 'A MOTHER', mother_nric: '000000-00-0000',
+  bc_check: { child_name: 'A CHILD', child_status: 'match', mother_name: 'A MOTHER', mother_nric: '030303-14-5002',
               mother_status, father_name: '', father_status: 'no_ref', bc_number: '', link: 'amber' },
   ...extra,
 }) as unknown as ApplicantDocument

@@ -383,7 +383,7 @@ describe('documentFacts', () => {
   })
 
   it('str → Name, IC No, Status, Year (keys recipient / ic_no / status / current; chip Sprint 4)', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001', name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001', name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
       .toEqual([
         { key: 'recipient', status: 'verified' },
         { key: 'ic_no', status: 'not' },
@@ -763,7 +763,7 @@ describe('documentFacts', () => {
   })
 
   it('TD-742 str: a recipient not read is grey, never the forced green', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001',
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001',
       name_status: 'match', nric_status: 'match', display_name_status: 'not_read', display_nric_status: 'match' }) })).slice(0, 2))
       .toEqual([
         { key: 'recipient', status: 'unknown' },
@@ -772,7 +772,7 @@ describe('documentFacts', () => {
   })
 
   it('TD-742 str: an older payload without display fields reads the decision fields', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '700101010001',
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001',
       name_status: 'match', nric_status: 'match' }) })).slice(0, 2))
       .toEqual([
         { key: 'recipient', status: 'verified' },

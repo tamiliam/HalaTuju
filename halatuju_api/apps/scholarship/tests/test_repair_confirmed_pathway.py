@@ -25,7 +25,7 @@ class TestRepairConfirmedPathway(TestCase):
 
     def _app(self, uid, **kwargs):
         profile = StudentProfile.objects.create(
-            supabase_user_id=uid, name='RASEKA A/P MURUGESE', nric='080101-05-4321')
+            supabase_user_id=uid, name='RASEKA A/P MURUGESE', nric='030303-05-4321')
         return ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=profile, status='shortlisted', **kwargs)
 

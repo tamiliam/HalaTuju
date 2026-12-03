@@ -263,7 +263,7 @@ class ServedPayloadTests(TestCase):
                     self.assertIn(str(d.pk), line)
                     self.assertIn('ValueError', line)
                     self.assertNotIn('SECRET', line)
-                    self.assertNotIn('000101-01', line)
+                    self.assertNotIn('030303-14', line)  # the IC the raise carries must not reach the log
 
     def test_n6_the_fallback_logs_once_per_exception_type_and_always_counts(self):
         d = self.doc('ic')

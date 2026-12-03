@@ -9,7 +9,7 @@ from django.test import SimpleTestCase
 
 from apps.scholarship.eval import parent_ic_dryrun as dr
 
-STUDENT = '070315-10-1235'
+STUDENT = '030303-10-1235'
 FATHER = '750620-08-5671'
 
 

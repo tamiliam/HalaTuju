@@ -20,7 +20,7 @@ class _Base(TestCase):
 
     def _app(self, *, pathway, track, institution):
         profile = StudentProfile.objects.create(
-            supabase_user_id=f'confirm-{self.id()}', name='NILA A/P RAJU', nric='080101-05-1234',
+            supabase_user_id=f'confirm-{self.id()}', name='NILA A/P RAJU', nric='030303-05-1234',
             household_income=1800, household_size=4, receives_str=False, receives_jkm=False,
         )
         return ScholarshipApplication.objects.create(
@@ -220,7 +220,7 @@ class TestConfirmRefreshesTheProfile(_Base):
         self.assertEqual(prof.pre_u_institution, '')
         self.assertEqual(prof.chosen_programme['source'], 'offer_letter_confirmed')
         self.assertEqual(prof.name, 'NILA A/P RAJU')            # nothing but the pathway moved
-        self.assertEqual(prof.nric, '080101-05-1234')
+        self.assertEqual(prof.nric, '030303-05-1234')
         self.assertEqual(prof.household_income, 1800)
 
     def test_same_school_same_type_confirm_never_touches_the_profile(self):

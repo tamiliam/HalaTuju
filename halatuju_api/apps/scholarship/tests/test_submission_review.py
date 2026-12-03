@@ -21,7 +21,7 @@ class _Base(TestCase):
     def setUp(self):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'sr-{self.id()}',
-            name='Priya Devi', nric='030101-14-1234', school='SMK Taman',
+            name='Priya Devi', nric='030303-14-1234', school='SMK Taman',
             exam_type='SPM', household_income=1200, household_size=5,
             preferred_state='Selangor', receives_str=True, receives_jkm=False,
         )

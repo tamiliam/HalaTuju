@@ -40,7 +40,7 @@ class Command(BaseCommand):
                           nudge_sent_at__isnull=True, consents__is_active=True)
                   .select_related('profile').distinct())
             for app in qs:
-                self.stdout.write(f"  [dry-run] would nudge app #{app.pk} -> {app.notify_email or '(no email)'}")
+                self.stdout.write(f"  [dry-run] would nudge app #{app.pk}")
             self.stdout.write(self.style.SUCCESS(f"Nudges: {qs.count()} would be sent"))
             return
         result = send_application_nudges()

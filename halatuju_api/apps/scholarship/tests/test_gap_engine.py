@@ -23,7 +23,7 @@ class TestGapEngine(TestCase):
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id=STUDENT, nric='030101-14-1234', name='Priya',
+            supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya',
             student_signals={'field_interest': {'field_health': 3},
                              'work_preference_signals': {'people_helping': 3}})
         cls.app = ScholarshipApplication.objects.create(
@@ -141,7 +141,7 @@ class TestGapEngine(TestCase):
     def test_thin_narrative_builds_prompt(self):
         thin = ScholarshipApplication.objects.create(
             cohort=self.cohort,
-            profile=StudentProfile.objects.create(supabase_user_id='thin', nric='050101-14-2222'),
+            profile=StudentProfile.objects.create(supabase_user_id='thin', nric='030303-14-2222'),
             status='shortlisted')
         # Should not raise even with empty narrative.
         self.assertIn('APPLICANT', gap_engine._build_gap_prompt(thin))
@@ -152,7 +152,7 @@ class TestSuggestGapsEndpoint(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        cls.profile = StudentProfile.objects.create(supabase_user_id=STUDENT, nric='030101-14-1234', name='Priya')
+        cls.profile = StudentProfile.objects.create(supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya')
         cls.app = ScholarshipApplication.objects.create(cohort=cls.cohort, profile=cls.profile, status='shortlisted')
         cls.reviewer = PartnerAdmin.objects.create(supabase_user_id=REVIEWER, role='reviewer', is_active=True,
                                                    name='Rev', email='r@x.com')

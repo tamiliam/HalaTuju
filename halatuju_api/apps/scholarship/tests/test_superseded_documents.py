@@ -120,7 +120,7 @@ class TestResolvedMember(TestCase):
     def test_blank_income_doc_resolves_by_name(self):
         app = _app()
         app.father_name = 'RAVI A/L PERIAKARUPPAN'
-        app.mother_name = 'SELVI A/P VELLAYAN'
+        app.mother_name = 'LALITHA A/P KUPPUSAMY'
         app.save(update_fields=['father_name', 'mother_name'])
         from apps.scholarship.income_engine import resolved_member_for
         # a blank-tagged father IC resolves to 'father' by the name on the card
@@ -142,16 +142,16 @@ class TestResolvedMember(TestCase):
         # #45: an STR on the salary route is the FATHER's; blank-tagged, it resolves to 'father' by the
         # RECIPIENT name (not the declared income_earner) — the docs box now files it as the verdict does.
         app = _app()
-        app.father_name = 'SARAVANAN A/L CHANTHIRAN'
-        app.mother_name = 'REMAVATHY A/P SELVARAJOO'
+        app.father_name = 'THANGARAJ A/L PONNUSAMY'
+        app.mother_name = 'VASUKI A/P ELUMALAI'
         app.save(update_fields=['father_name', 'mother_name'])
         from apps.scholarship.income_engine import resolved_member_for, name_contradicts_tag
         blank_str = _doc(app, 'str', member='',
-                         vision_fields={'fields': {'recipient_name': 'SARAVANAN A/L CHANTHIRAN'}})
+                         vision_fields={'fields': {'recipient_name': 'THANGARAJ A/L PONNUSAMY'}})
         self.assertEqual(resolved_member_for(app, blank_str), 'father')
         # a father's STR MIS-TAGGED 'mother' self-corrects to 'father' (the #80 class, now for STR too).
         mis = _doc(app, 'str', member='mother',
-                   vision_fields={'fields': {'recipient_name': 'SARAVANAN A/L CHANTHIRAN'}})
+                   vision_fields={'fields': {'recipient_name': 'THANGARAJ A/L PONNUSAMY'}})
         self.assertEqual(name_contradicts_tag(app, mis), 'father')
 
 

@@ -31,7 +31,7 @@ IDENT = {
     'name': 'Zxqvbn Identifiable',
     'school': 'SMK Secret Place',
     'city': 'Siretown',
-    'nric': '050505-10-9991',          # born 2005 → adult in 2026
+    'nric': '030303-10-9991',          # born 2003 → adult in 2026
     'contact_phone': '012-9998888',
     'contact_email': 'leak@secret.example',
 }

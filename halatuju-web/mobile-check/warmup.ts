@@ -1,6 +1,6 @@
 /**
- * Playwright `globalSetup` for `npm run mobile-check` (Mobile M1b): visit every page ONCE, one at
- * a time, before anything is measured.
+ * Playwright `globalSetup` for `npm run mobile-check` (Mobile M1b): visit every page ONCE PER
+ * LANGUAGE, one at a time, before anything is measured.
  *
  * WHY. `next dev` compiles a route the first time it is asked for. With three workers asking for
  * three cold routes at once on a busy machine, the compiles starve the pages' main threads and a
@@ -8,12 +8,56 @@
  * Profiles session, 2026-10-31). Visiting each URL serially first pays every compile up front; the
  * measured visits then hit warm routes. Nothing is measured or recorded here.
  *
+ * WHY EVERY LANGUAGE (TD-889, 2026-12-03). Malay and Tamil arrive as lazy message slices
+ * (`src/lib/messageChunks.ts`), and `next dev` compiles a slice the first time a page asks for it.
+ * A warm-up in English alone left every ms/ta slice cold, so those compiles ran INSIDE the measured
+ * cells and 76 ms/ta cells timed out on the network-idle wait. So: one pass in English (the routes),
+ * then one pass each in Malay and Tamil with the language set the same way the measured cell sets
+ * it (`pages.pw.ts` measureCell), waiting until the words have arrived and the network is quiet.
+ *
  * Read-only like the spec: every non-GET request, Supabase auth and Turnstile are aborted. A page
  * that fails to load here is not an error — the measured visit will report it properly.
  * Only a LOCAL base is warmed: a deployed site has nothing to compile.
  */
-import { chromium } from '@playwright/test'
-import { BASE, isLocal, publicTargets, PUBLIC_BASE, sandboxTargets } from './targets'
+import { chromium, type Browser } from '@playwright/test'
+import {
+  BASE, EXPECTED_LANG, isLocal, LOCALE_KEY, LOCALES, publicTargets, PUBLIC_BASE, sandboxTargets,
+  type Locale,
+} from './targets'
+
+/** One serial pass over every URL in one language. English is the app's default: nothing is set. */
+async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise<void> {
+  // A context of its own: localStorage is kept per context, so one language never leaks into the next.
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.route('**/*', (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || url.pathname.startsWith('/auth/v1/')
+      || url.hostname === 'challenges.cloudflare.com') return route.abort()
+    return route.continue()
+  })
+  if (locale !== 'en') {
+    await page.addInitScript(([key, value]) => {
+      try { window.localStorage.setItem(key, value) } catch { /* storage blocked: the measured visit reports it */ }
+    }, [LOCALE_KEY, locale])
+  }
+  for (const url of urls) {
+    try {
+      await page.goto(url, { waitUntil: 'load', timeout: 180_000 })
+      if (locale !== 'en') {
+        // The slices are asked for after hydration, so "load" is too early: wait for the words
+        // (`<html lang>` changes when the catalogue is committed), then for the network to go quiet.
+        await page.waitForFunction(
+          (lang) => document.documentElement.lang === lang, EXPECTED_LANG[locale], { timeout: 90_000, polling: 200 })
+        await page.waitForLoadState('networkidle', { timeout: 60_000 })
+      }
+    } catch {
+      // The measured visit reports a page that will not load; warming it is best effort.
+    }
+  }
+  await context.close()
+}
 
 export default async function warmUp(): Promise<void> {
   const urls = [
@@ -23,21 +67,8 @@ export default async function warmUp(): Promise<void> {
   if (urls.length === 0) return
   const started = Date.now()
   const browser = await chromium.launch()
-  const page = await browser.newPage()
-  await page.route('**/*', (route) => {
-    const req = route.request()
-    const url = new URL(req.url())
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || url.pathname.startsWith('/auth/v1/')
-      || url.hostname === 'challenges.cloudflare.com') return route.abort()
-    return route.continue()
-  })
-  for (const url of urls) {
-    try {
-      await page.goto(url, { waitUntil: 'load', timeout: 180_000 })
-    } catch {
-      // The measured visit reports a page that will not load; warming it is best effort.
-    }
-  }
+  // English first: it compiles every route. Then Malay and Tamil compile their message slices.
+  for (const locale of LOCALES) await warmIn(browser, urls, locale)
   await browser.close()
-  console.log(`mobile-check: warmed ${urls.length} page(s) in ${Math.round((Date.now() - started) / 1000)} s`)
+  console.log(`mobile-check: warmed ${urls.length} page(s) in ${LOCALES.length} languages in ${Math.round((Date.now() - started) / 1000)} s`)
 }

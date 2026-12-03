@@ -28,7 +28,7 @@ from apps.scholarship.tests.factories import (
     make_programme, make_student,
 )
 
-GUAR_NAME, GUAR_NRIC, GUAR_PHONE = 'Rahmah Binti Ahmad', '700101-10-5555', '013-1112222'
+GUAR_NAME, GUAR_NRIC, GUAR_PHONE = 'Rahmah Binti Ahmad', '030303-10-5555', '013-1112222'
 BASE = '/api/v1/admin/scholarship/contract-templates/'
 
 
