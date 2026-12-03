@@ -10275,6 +10275,26 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (semester results method, branch semester-method, 8ce233ca0 to fd4cb8631).** Reviews: three rounds, fresh Opus, adversarial; round 1 led to fixes, round 2 PASS WITH FIXES, round 3 PASS WITH FIXES (no blocker, no student leak). The round-3 fixes (findings 1, 2 and 4) were verified by tests and gates by the lead's call, with no fourth review. Left open, logged, not built: (1) Round 3 finding 3: a CGPA printed with commas over the scale, such as "3,50/4,00", reads blank and not legible (`vision/semester_read.py`, `_CGPA_OUT_OF` and `cgpa_text`: the scale part accepts a dot only). **Fix:** let the scale part take a comma, with a test. The fix changes the `semester_reader` digest, so it needs a re-pin; that is allowed in place only while 1.0.0 has not shipped, and a new version number after it. (2) An older API without the new statuses is drawn by the web's status-only fallback chip (`lib/cockpitDocFacts.ts`); it was left alone. (3) The real re-read of the stored semester documents has NOT been run (paid; the owner's yes, with the count of decided cases, at run time); until it runs, old reads keep their old words. (4) Finding 5 of round 3 (warning text reaching the student) is TD-848; the pass-stamp window is TD-847; the log leaks found beside it are TD-842.
 
+### [TD-891] Semester results: always read the later pages of a multi-page file - low
+
+**Logged 2026-12-03, unassigned, not scheduled (semester method review r4 to r6).** Today a multi-page semester file shows amber "check the latest semester" for the officer, because the CGPA came from page 1 (or from pages the reader was not shown). The full fix is to always read the later pages of a multi-page file, so the latest semester's CGPA is read (one more paid AI call per transcript). NOT approved; it needs the owner's yes. Notes: (4) the student number is stored and compared nowhere; (5) the student's `vision_fields` still carry the `semester_*` state fields (the stamp, the institution read and the CGPA term were removed from the student's copy in r4 to r6).
+
+### [TD-902] reread_academic_ocr.py can re-read a decided case - low
+
+**Logged 2026-12-03, unassigned, not scheduled (semester method review).** `reread_academic_ocr.py` has the same hole the semester re-read job had: a decided case can be re-read (about lines 148, 259 and 316). The semester job now skips decided cases; this one does not. Not part of TD-891.
+
+### [TD-905] A multi-page file of the wrong document kind with a CGPA stays green - low
+
+**Logged 2026-12-03, unassigned, not scheduled (Opus r3 note N3).** A multi-page file with a wrong document kind and a CGPA read stays green (kind_status '' and no check_latest), because check_latest covers the right kinds only.
+
+### [TD-906] The student's copy of a semester document still carries free-text warnings and three fields - low
+
+**Logged 2026-12-03, unassigned, not scheduled (found by the last review of r6, outside its diff).** The student's copy of a semester document still carries `vision_fields.warnings` (the AI's free-text notes) and `fields.semester`, `fields.programme` and `fields.semester_cgpa_label`. A warning could repeat the CGPA's term in free text. Already so before review r6. No fix started. Related: TD-848.
+
+### [TD-907] A failed PDF page count means unread later pages are never flagged - low
+
+**Logged 2026-12-03, unassigned, not scheduled (found by the last review of r6, outside its diff).** When the PDF page count fails it returns 0; `pages_in_file` then falls back to the count of rendered pages, so unread later pages are never flagged as "check the latest semester". Already so before r6. No fix started.
+
 ### [TD-847] Semester re-read: the window between the decided-case check and the pass stamp - low
 
 **Raised 2026-12-02 (semester results method; lead: raise it as a debt line, no fix now).** In `reextract_documents` (`management/commands/reextract_documents.py`, the read loop) the decided-case check `_decided_now(doc)` runs just BEFORE each read; then the read runs (a paid AI call), then the row is saved with its new read and its pass stamp (`vf[marker]`, `True` or `'error'`, `doc.save(update_fields=['vision_fields'])`). The window is the time between the check and the save: a case decided in that time still has its stored read replaced and the pass stamp written, and the evidence fingerprint kept in its decision context (`verdict_context.evidence_fingerprint`, which hashes the whole `vision_fields`) then no longer matches the rows. The only reader that compares the two is the read-only LL5 replay, which counts the case as `evidence_changed`; no live case re-opens. The window is a few seconds per row; the job is run by hand on a short list of ids. Not fixed. **Fix direction:** check again after the read and before the save, or save only while the row is unchanged. The lead's note gave the name of the item only; this entry states what the code does. Check the wording against the lead's intent when the real re-read is planned.

@@ -1,5 +1,13 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-03 - Semester results method: amber "check the latest semester" and the CGPA rules (review r4 to r6)
+
+- **Amber for the officer, in two cases.** (a) Every right kind of document (semester result, stage or year result, transcript), when the file has more than one page and the CGPA came from page 1. (b) A CGPA from the later pages, when the file has more pages than the reader was really shown. A one-page slip keeps today's result. No extra AI call.
+- **One neutral line** on screen for both cases: "May not be the latest semester. Check the latest semester." (en, ms, ta).
+- **A comma CGPA is served with a dot** ("3,45" to "3.45"). **A zero CGPA ("0", "0.00") counts as not read:** the safe side, a person looks.
+- **The student's copy gets no CGPA term and no reader stamp** (and still no institution). The student is served 'read'. The officer's copy is unchanged; the stored row is never written. The cockpit chip follows the served cgpa_status.
+- **Waits for the owner:** the full fix (always read the later pages, one more paid call per transcript, TD-891) and the paid re-read of the stored documents. Neither is approved. Also logged: TD-902, TD-905, TD-906, TD-907.
+
 ## 2026-12-02 - Semester results method: the owner's choices 1a to 5a and the lead's calls through three review rounds
 
 The method reads a semester result slip from the page picture (page 1 first) and says how it got each answer. The owner chose option (a) on all five questions on 1 Dec 2026 (`docs/semester-results-study.md`, 3.6). The lead made the calls below during the build and its reviews (2 Dec 2026). Plan: `docs/plans/2026-12-01-semester-results-build.md`.

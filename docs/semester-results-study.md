@@ -525,3 +525,13 @@ Name and IC are identity checks, so the build gets an adversarial review before 
 - **Clash:** the `spm-slip-guard-2` work also edits `field_extraction.py` near the dispatcher (lines 386-395). Expect a rebase.
 - **Version locks:** do not edit `sanitize._sanitize_extracted_fields` or `_drop_expected_warnings` (offer reader lock, `model_registry.py` 129-130), and do not reuse `offer_exact.ISSUER_PRINTS_NO_IC` (verdict engine lock, line 70). `judge._any_field_filled` and `field_extraction._read_higher_results` are pinned by `results_doc` (lines 79-80), which is bumped anyway.
 - **The `_academic_doc` hold** also changes today's semester reads that failed for other reasons (for example no OCR text): they stop resolving the request. That is the right outcome, but it moves live cases, so it goes through the adversarial review.
+
+## As built after review (3 Dec 2026)
+
+Review rounds r4 to r6 changed the method as follows. The body of this study is unchanged.
+
+- The officer sees the CGPA with its term on the CGPA row.
+- Amber "check the latest semester" (check_latest, officer only; the student is served 'read'): every right kind of document in a file of more than one page when the CGPA came from page 1, and a CGPA from the later pages when the file has more pages than the reader was really shown. No extra AI call. A one-page slip keeps today's result.
+- A comma CGPA is served with a dot ("3,45" to "3.45"). A zero CGPA ("0", "0.00") counts as not read.
+- The student's copy carries no institution read, no CGPA term and no reader stamp. The officer's copy is unchanged.
+- Still open: TD-891 (always read the later pages; paid; the owner's yes needed), TD-902 (the academic re-read job can re-read a decided case), TD-905 (a multi-page file of the wrong kind with a CGPA stays green), TD-906 (the student's copy still carries free-text warnings and three fields), TD-907 (a failed PDF page count means unread later pages are never flagged).
