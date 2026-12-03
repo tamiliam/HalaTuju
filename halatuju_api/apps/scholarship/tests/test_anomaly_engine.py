@@ -100,20 +100,25 @@ class TestAddressStateMismatch(_Base):
         self.assertNotIn('address_state_mismatch', codes)
 
 
-class TestJkmHighIncome(_Base):
-    def test_flag_when_jkm_with_income_over_3000(self):
+class TestJkmHighIncomeRetired(_Base):
+    """Item D (owner, 2026-12-03): the JKM rule is retired. An unchecked JKM tick set against a
+    self-reported income no longer raises a flag; need rests on the income documents."""
+
+    def test_no_flag_when_jkm_ticked_with_income_5000(self):
         self.profile.receives_jkm = True
         self.profile.household_income = 5000
         self.profile.save()
-        codes = [a['code'] for a in detect_anomalies(self.app)]
-        self.assertIn('jkm_high_income', codes)
+        anomalies = detect_anomalies(self.app)
+        self.assertNotIn('jkm_high_income', [a['code'] for a in anomalies])
+        self.assertEqual(anomalies, [])
 
-    def test_no_flag_when_jkm_with_low_income(self):
+    def test_no_flag_just_over_the_old_threshold(self):
         self.profile.receives_jkm = True
-        self.profile.household_income = 2500
+        self.profile.household_income = 3001     # the old rule fired above RM3,000
         self.profile.save()
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('jkm_high_income', codes)
+        self.assertEqual(codes, [])
 
 
 class TestHouseholdSizeOne(_Base):
@@ -270,18 +275,18 @@ class TestAnomalyShape(_Base):
     def test_multiple_flags_in_registration_order(self):
         """Order is stable + matches the _DETECTORS tuple — so the admin
         always sees the same flags in the same order for the same data."""
-        # Trigger flags from two detectors registered in this order (jkm_high_income then
+        # Trigger flags from two detectors registered in this order (household_size_one then
         # funding_other_without_note) and confirm the output preserves _DETECTORS order.
-        self.profile.receives_jkm = True
-        self.profile.household_income = 5000
+        # (Item D: re-pointed from the retired jkm_high_income; it still proves the order.)
+        self.profile.household_size = 1
         self.profile.save()
         FundingNeed.objects.create(
             application=self.app, categories=['other'], funding_note='',
         )
         codes = [a['code'] for a in detect_anomalies(self.app)]
-        # jkm comes before funding_other in _DETECTORS.
+        # household_size_one comes before funding_other in _DETECTORS.
         self.assertEqual(codes, [
-            'jkm_high_income',
+            'household_size_one',
             'funding_other_without_note',
         ])
 

@@ -36,6 +36,8 @@ class ApplicationCreateSerializer(serializers.ModelSerializer):
         required=False, allow_null=True, min_value=1, write_only=True,
     )
     receives_str = serializers.BooleanField(required=False, write_only=True)
+    # Accepted and ignored (item D): the form no longer asks it and nothing writes it to the
+    # profile. Kept so an old cached form that still posts it submits with no error.
     receives_jkm = serializers.BooleanField(required=False, write_only=True)
 
     # About Me + My Family (apply-form rebuild S9): the form edits these profile

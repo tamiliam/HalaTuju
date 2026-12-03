@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 from apps.courses.models import PartnerAdmin, StudentProfile
 from apps.scholarship import gap_engine
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
+from apps.scholarship.tests.factories import make_application, make_student
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 REVIEWER, VIEWER, STUDENT = 'gap-reviewer', 'gap-viewer', 'gap-student'
@@ -145,6 +146,17 @@ class TestGapEngine(TestCase):
             status='shortlisted')
         # Should not raise even with empty narrative.
         self.assertIn('APPLICANT', gap_engine._build_gap_prompt(thin))
+
+    def test_prompt_never_sends_the_jkm_tick(self):
+        """Item D (owner, 2026-12-03): the unchecked JKM tick is not sent to the AI, and its retired
+        flag cannot reach the prompt either. The STR line stays exactly as it was."""
+        ticked = make_application('shortlisted', student=make_student(
+            household_income=5000, household_size=4, receives_str=True, receives_jkm=True))
+        prompt = gap_engine._build_gap_prompt(ticked)
+        flags = prompt.split('PRE-INTERVIEW FLAGS', 1)[1].split('ALREADY ANSWERED', 1)[0]
+        self.assertNotIn('(unavailable)', flags)   # the flag summary really ran
+        self.assertNotIn('jkm', prompt.lower())
+        self.assertIn('Receives STR: yes', prompt)
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

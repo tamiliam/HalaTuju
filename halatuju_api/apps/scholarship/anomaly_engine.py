@@ -148,17 +148,9 @@ def _detect_address_state_mismatch(application) -> Optional[Anomaly]:
     })
 
 
-def _detect_jkm_high_income(application) -> Optional[Anomaly]:
-    """JKM aid is usually for low-income / disability / caregiver households;
-    flag if the family is claiming JKM but reports income > RM3,000."""
-    profile = application.profile
-    if not profile or not profile.receives_jkm:
-        return None
-    income = profile.household_income or 0
-    if income <= 3000:
-        return None
-    return Anomaly('jkm_high_income', {'income': income})
-
+# Retired (item D, 2026-12-03): `jkm_high_income` set an unchecked JKM tick against a
+# self-reported income. Need rests on income documents, so the rule is gone. An old stored
+# interview answer keyed `jkm_high_income` stays in the database and is simply never asked.
 
 # Utilities eating more than this share of declared monthly income looks
 # disproportionate (e.g. RM180 of bills on a declared RM600 income = 30%).
@@ -428,7 +420,6 @@ _DETECTORS = (
     _detect_vision_nric_mismatch,
     _detect_vision_name_mismatch,
     _detect_address_state_mismatch,
-    _detect_jkm_high_income,
     _detect_utility_high_vs_income,
     _detect_household_size_one,
     _detect_first_in_family_with_siblings_studying,
