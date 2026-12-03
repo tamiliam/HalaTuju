@@ -53,7 +53,7 @@ async function panel(doc: unknown, ics?: unknown[]) {
   return r.container
 }
 
-// The page's number (700101010001) is on no card here, so its IC No chip is red (TD-809: a green one
+// The page's number (030303010001) is on no card here, so its IC No chip is red (TD-809: a green one
 // would mean the number is on another card, and the panel would list it too).
 const CURRENT = [chip('recipient', 'green'), chip('ic_no', 'red'), chip('status', 'green'), chip('current', 'green')]
 const SPLIT = [chip('recipient', 'green'), chip('ic_no', 'green'), chip('status', 'green'), chip('current', 'green')]
@@ -142,11 +142,11 @@ describe('the Checks panel for an STR page', () => {
   })
 
   test('TD-808: an IC card whose own check names no member is not shown (a legacy blank-earner case)', async () => {
-    const ics = [card(9, '', 'SAMPLE UNTAGGED IC', '700101010009')]
+    const ics = [card(9, '', 'SAMPLE UNTAGGED IC', '030303010009')]
     const c = await panel(str('current', CURRENT), ics)
     expect(c.textContent).toContain('Not shown')
     expect(c.textContent).not.toContain('SAMPLE UNTAGGED IC')
-    expect(c.textContent).not.toContain('700101-01-0009')
+    expect(c.textContent).not.toContain('030303-01-0009')
   })
 })
 
@@ -155,9 +155,9 @@ describe('TD-809: the name and the IC No matched different members', () => {
     [...c.querySelectorAll('[data-doc-type="str"] .text-xs')].find((r) => r.textContent?.startsWith(label))!.querySelector('dd')!.textContent
 
   test('the number is on the other parent card: both cards, the checked member first', async () => {
-    const c = await panel(str('current', SPLIT, { nric: '720202-02-0002' }))
+    const c = await panel(str('current', SPLIT, { nric: '030303-02-0002' }))
     expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC · SAMPLE MOTHER IC')
-    expect(row(c, 'IC No on the IC')).toBe('700101-01-0009 · 720202-02-0002')
+    expect(row(c, 'IC No on the IC')).toBe('030303-01-0009 · 030303-02-0002')
     expect(c.textContent).not.toContain('SAMPLE OLD IC')
   })
 
@@ -165,11 +165,11 @@ describe('TD-809: the name and the IC No matched different members', () => {
     const ics = [...ICS(), card(12, 'guardian', 'SAMPLE GUARDIAN IC', '650505050005')]
     const c = await panel(str('current', SPLIT), ics)
     expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC · SAMPLE MOTHER IC · SAMPLE GUARDIAN IC')
-    expect(row(c, 'IC No on the IC')).toBe('700101-01-0009 · 720202-02-0002 · 650505-05-0005')
+    expect(row(c, 'IC No on the IC')).toBe('030303-01-0009 · 030303-02-0002 · 650505-05-0005')
   })
 
   test('the number is on the checked member card: that card alone', async () => {
-    const c = await panel(str('current', SPLIT, { nric: '700101-01-0009' }))
+    const c = await panel(str('current', SPLIT, { nric: '030303-01-0009' }))
     expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
     expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
   })
@@ -177,7 +177,7 @@ describe('TD-809: the name and the IC No matched different members', () => {
   test('a red or amber IC No chip never lists another card', async () => {
     for (const st of ['red', 'amber', 'grey']) {
       const chips = [chip('recipient', 'green'), chip('ic_no', st), chip('status', 'green'), chip('current', 'green')]
-      const c = await panel(str('current', chips, { nric: '720202020002' }))
+      const c = await panel(str('current', chips, { nric: '030303020002' }))
       expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
       c.remove()
     }
@@ -185,9 +185,9 @@ describe('TD-809: the name and the IC No matched different members', () => {
 
   test('a wrong or half-read other card is never listed', async () => {
     for (const flag of [{ display_wrong_card: true }, { deferred: true }]) {
-      const ics = [card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
-        card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002', { income_ic_check: { member: 'mother', ...flag } })]
-      const c = await panel(str('current', SPLIT, { nric: '720202020002' }), ics)
+      const ics = [card(9, 'father', 'SAMPLE FATHER IC', '030303010009'),
+        card(10, 'mother', 'SAMPLE MOTHER IC', '030303020002', { income_ic_check: { member: 'mother', ...flag } })]
+      const c = await panel(str('current', SPLIT, { nric: '030303020002' }), ics)
       expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
       expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
       c.remove()
@@ -196,9 +196,9 @@ describe('TD-809: the name and the IC No matched different members', () => {
 
   test('TD-808 with TD-809: another card whose own check names no member or another member is never listed', async () => {
     for (const check of [{}, { member: 'father' }]) {
-      const ics = [card(9, 'father', 'SAMPLE FATHER IC', '700101010009'),
-        card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002', { income_ic_check: check })]
-      const c = await panel(str('current', SPLIT, { nric: '720202020002' }), ics)
+      const ics = [card(9, 'father', 'SAMPLE FATHER IC', '030303010009'),
+        card(10, 'mother', 'SAMPLE MOTHER IC', '030303020002', { income_ic_check: check })]
+      const c = await panel(str('current', SPLIT, { nric: '030303020002' }), ics)
       expect(row(c, 'Name on the IC')).toBe('SAMPLE FATHER IC')
       expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
       c.remove()
@@ -206,13 +206,13 @@ describe('TD-809: the name and the IC No matched different members', () => {
   })
 
   test('no checked member card: Not shown, never the other card alone', async () => {
-    const c = await panel(str('current', SPLIT, { nric: '720202020002' }), [card(10, 'mother', 'SAMPLE MOTHER IC', '720202020002')])
+    const c = await panel(str('current', SPLIT, { nric: '030303020002' }), [card(10, 'mother', 'SAMPLE MOTHER IC', '030303020002')])
     expect(row(c, 'Name on the IC')).toBe('Not shown')
     expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
   })
 
   test('a wrong type (red Type chip) lists no other card', async () => {
-    const c = await panel(str('wrong_type', [chip('type', 'red', 'not_str'), ...SPLIT], { nric: '720202020002' }))
+    const c = await panel(str('wrong_type', [chip('type', 'red', 'not_str'), ...SPLIT], { nric: '030303020002' }))
     expect(c.textContent).not.toContain('SAMPLE MOTHER IC')
   })
 })
