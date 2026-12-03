@@ -38,6 +38,7 @@ Branch semester-method (8ce233ca0 to fd4cb8631 before this docs commit, 15 commi
   - **Release note:** API and web ship in the same train; the two deliberate CGPA rules (comma to dot; zero = not read) are part of the owner's phone check.
   - **Owner phone check:** (1) a multi-page semester file shows amber "check the latest semester" with the term shown; (2) a one-page slip stays green.
   - **Tests:** targeted API 316 passed with 1588 subtests; targeted jest 5 suites, 460 tests; typecheck shows only the 3 known baseline errors. Full gates owed: they run once after the rebase on the new live.
+- **First-load budget (4 Dec 2026), staff applicant page.** The post-award panels (bursary agreement, tranche ledger, scholar-file link, close card) now load as their own chunk, and only for a case that can draw one of them (`view/LazyPostAwardPanels.tsx`), because the page sat at 250.09 kB against the 250 kB first-load ceiling. Nothing the page shows or does has changed.
 
 ### test: Clean 1 / TD-843 - the fake-IC guard reads the test folders by a glob (tests only, NOT YET RUN, 2026-12-02)
 
