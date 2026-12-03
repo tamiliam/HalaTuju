@@ -95,7 +95,7 @@ Keep in en, ms and ta: `admin.scholarship.docsDrawer.fact.wrong_card` (the profi
 
 ## Code review of the diff (step 4b)
 
-Each round of every sprint had its own fresh reviewer (cap 3, all within it). The close edits (docs, one retired word, tests) were checked by the targeted runs above. Findings left open from the arc are in `docs/technical-debt.md`: TD-856, TD-NEW-1 to TD-NEW-6 (real numbers from the lead).
+Each round of every sprint had its own fresh reviewer (cap 3, all within it). The close edits (docs, one retired word, tests) were checked by the targeted runs above. Findings left open from the arc are in `docs/technical-debt.md`: TD-856, TD-908 to TD-913.
 
 ## Code health (taken 4 Dec, not written to `docs/code-health.md`)
 

@@ -176,7 +176,7 @@ Older state blocks and the Mobile-native arc's milestone-by-milestone rules: `do
 
 ### Document chip standard arc: CLOSED 4 Dec 2026 (head `602e4e5de` plus the close commits; docs `halatuju_api/docs/document-chip-standard.md`)
 - Every document family is on the standard: the server sends the chips and the pill, both screens draw only those; the officer profile ticks read the served officer chips (`parentName` keeps the old rule). Retrospective: `docs/retrospectives/retrospective-2026-12-04-chip-standard.md`.
-- Left from the arc: TD-NEW-1 to TD-NEW-6 (shrink the web `documentFacts` layer, `supportFacts`, test-only date helpers, the tick dry run only on branch `chip-tickdry7`, the Sol ms/ta review list, the fake-IC guard exceptions); TD-856 and TD-901 (19 ms/ta phone-test timeouts; lead numbers them).
+- Left from the arc: TD-908 to TD-913 (shrink the web `documentFacts` layer, `supportFacts`, test-only date helpers, the tick dry run only on branch `chip-tickdry7`, the Sol ms/ta review list, the fake-IC guard exceptions); TD-856 and TD-901 (19 ms/ta phone-test timeouts; its row comes with the Misc lane's branch).
 - Owed owner phone checks (list and status in the retrospective): Doc 7 (5 checks), tick switch, Fix 3 (TD-807) after release, Fix 4 v2 three-line case, chip-land3 (10 items). New chip words need `python -m apps.scholarship.eval.chip_words_catalog` and a translation.
 
 ### Learning loop (LL): LL1-LL6 LIVE (LL6 on 26 Nov 2026, main ee2d58f7b); LL6 closed as a build, its owner steps are open; LL7 round 3 waits

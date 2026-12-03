@@ -10530,26 +10530,26 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Raised 2026-12-03 (a full mobile-check on the reviewer stack lost 76 of 848 cells; the owner chose fix A).** The warm-up in `halatuju-web/mobile-check/warmup.ts` opened each page once, in English. Malay and Tamil come as lazy message slices, and `next dev` compiles a slice the first time a page asks for it. On a busy machine those compiles ran inside the measured ms/ta cells and the network-idle wait timed out. **Fixed 2026-12-03 (branch `misc-td889-warmup`):** the warm-up makes one pass per language (en, ms, ta) and, for ms and ta, waits for `<html lang>` and a quiet network. Suite file only; the 30 s step timeouts, retries (0) and workers are not changed. **Still open:** the warm-up is about three times longer. If the run time becomes a problem, warm one page per message slice in ms and ta in place of every page.
 
-### [TD-NEW-1] The web `documentFacts` read is now used only by the parentName tick and by tests - low
+### [TD-908] The web `documentFacts` read is now used only by the parentName tick and by tests - low
 
 **Raised 2026-12-04 (chip arc close, after the profile ticks switched to the served chips, 602e4e5de).** In `halatuju-web/src/lib/cockpitDocFacts.ts`, `documentFacts` is read in production code only by the old-rule helper in `fieldVerification.ts` that the `parentName` tick uses (line 86), plus `strFact` (a test) and `utilityBillValues` (used by `billChecks.ts`, which stays). Everything else in the file (the per-type fact builders and their small helpers) has no other reader. **Fix:** keep what `parentName`, `billChecks.ts` and the tests need; delete the rest in one change with its tests; or move `parentName` onto the served chips (an owner decision, Doc 7 tick (c)) and delete the whole fact layer. *(Chip arc close)*
 
-### [TD-NEW-2] `supportFacts` (income_support_doc) is read by no profile tick - low
+### [TD-909] `supportFacts` (income_support_doc) is read by no profile tick - low
 
-**Raised 2026-12-04 (chip arc close).** `supportFacts` in `halatuju-web/src/lib/incomeChecks.ts` is called only from `documentFacts` (`cockpitDocFacts.ts:272`), and no tick reads an income-support document. It goes with TD-NEW-1: delete it when `documentFacts` is shrunk. *(Chip arc close)*
+**Raised 2026-12-04 (chip arc close).** `supportFacts` in `halatuju-web/src/lib/incomeChecks.ts` is called only from `documentFacts` (`cockpitDocFacts.ts:272`), and no tick reads an income-support document. It goes with TD-908: delete it when `documentFacts` is shrunk. *(Chip arc close)*
 
-### [TD-NEW-3] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low
+### [TD-910] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low
 
-**Raised 2026-12-04 (chip arc close, after Clean 2).** `slipDateStatus`, `parseBillingMonth` and `INCOME_DOC_CURRENT_MONTHS` have no screen caller; the file's own header says it is kept for its pinned tests (`lib/__tests__/incomeChips.test.tsx`). The server owns the date rule. **Fix:** delete them with those tests, after a check that nothing else imports them. Can go with TD-NEW-1. *(Chip arc close)*
+**Raised 2026-12-04 (chip arc close, after Clean 2).** `slipDateStatus`, `parseBillingMonth` and `INCOME_DOC_CURRENT_MONTHS` have no screen caller; the file's own header says it is kept for its pinned tests (`lib/__tests__/incomeChips.test.tsx`). The server owns the date rule. **Fix:** delete them with those tests, after a check that nothing else imports them. Can go with TD-908. *(Chip arc close)*
 
-### [TD-NEW-4] The read-only tick dry run lives only on an unlanded branch - low (record only)
+### [TD-911] The read-only tick dry run lives only on an unlanded branch - low (record only)
 
 **Raised 2026-12-04 (chip arc close).** `apps/scholarship/eval/tick_dry_run.py` (commit 03b94ede9) exists only on branch `chip-tickdry7`; it is not in this tree. It was a one-off: it counted, read-only against live, how many officer profile ticks would change under the switch (result on 3 Dec: 1241 applications, 0 ticks change). Not landed on purpose. If a later tick change needs the same count, rebuild it from that commit. Delete the branch when nobody needs it. *(Chip arc close)*
 
-### [TD-NEW-5] Malay and Tamil words from the chip arc await Sol's review - low (list)
+### [TD-912] Malay and Tamil words from the chip arc await Sol's review - low (list)
 
 **Raised 2026-12-04 (chip arc close).** The English words the arc added or changed have ms and ta drafts but no Sol review. The exact list of keys is in `docs/retrospectives/retrospective-2026-12-04-chip-standard.md` (section "Words for Sol"). Close this row when Sol has reviewed the list. *(Chip arc close)*
 
-### [TD-NEW-6] The fake-IC guard keeps counted exceptions that a fixed test clock could remove - low
+### [TD-913] The fake-IC guard keeps counted exceptions that a fixed test clock could remove - low
 
 **Raised 2026-12-04 (chip arc close; the TD-843 leftover).** `apps/scholarship/tests/test_fake_ics_guard.py` still lists `EXCEPTIONS` for numbers no agreed fake can carry (parent-age rules, minor cases, the claim endpoint's 15-23 age check, a phone number). Checked 2026-12-04: no IC-like value remains in `doc_chip_parity.json` or `test_doc_chips_academic_r2.py` (0 hits by the guard's own pattern), so those two files are no longer part of the plan. The claim-endpoint exceptions (25 numbers) can go once that check takes a fixed date in tests (see TD-870). *(Chip arc close)*

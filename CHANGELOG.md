@@ -11,7 +11,7 @@ Display only. Migration: none. Services: halatuju-web. Phone check: none (docs +
 - **Profile ticks:** they read the served officer chips (switch a). The `parentName` tick keeps the old rule; the offer ticks are unchanged. Live read-only count on 3 Dec: 1241 applications, 0 ticks change.
 - **Retired:** the word `scholarship.docs.icCheck.notGenuine` (Doc 7 replaced it; nothing served it). Removed from en, ms and ta, from the chip-words catalog generator and its fixture, and from two tests. Sol: drop it in ms and ta if Sol's copy still has it.
 - **No verdict, ladder, band, award or `verdict_engine` change in the arc** (the one digest change, `2d0ade79`, is Fix 3).
-- **Docs:** `document-chip-standard.md` marks every family done; retrospective `docs/retrospectives/retrospective-2026-12-04-chip-standard.md` (owed phone checks and the one list of words for Sol are there); six leftovers logged as TD-NEW-1 to TD-NEW-6 in the debt register.
+- **Docs:** `document-chip-standard.md` marks every family done; retrospective `docs/retrospectives/retrospective-2026-12-04-chip-standard.md` (owed phone checks and the one list of words for Sol are there); six leftovers logged as TD-908 to TD-913 in the debt register.
 
 ### feat: profile ticks read the served chips (switch a, web only, branch chip-tickswitch, not pushed)
 - The officer cockpit's profile ticks (name, NRIC, school, grades, CGPA, address, STR) now read the chips the server sends on each document, the same chips the drawer draws, instead of the web's own copy of the rule.
