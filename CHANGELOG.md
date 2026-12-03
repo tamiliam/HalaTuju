@@ -104,6 +104,10 @@ All notable changes to this project will be documented in this file.
 - **Fix (tests only):** one per-file date pin (jest 30 `useFakeTimers` with `now` 2026-06-15 and every timer, microtask and `performance` in `doNotFake`, so only `Date` is faked; real timers restored in `afterAll`). No change to `validateIc`, any product code, any IC value or any expected value; no global clock.
 - **Files:** `halatuju-web/src/components/AuthGateModal.claim.test.tsx` (8 cases). One more file fails from 1 Jan 2027: `halatuju-web/src/lib/__tests__/ic-utils.test.ts` (3 cases). The TD-843 chunk 1 branch pins that file, so this branch must land together with it and not alone. The sweep found no other web test that fails in 2027; tests with born-2005, born-2006 and born-2008 ICs first fail in 2029 or later.
 
+### fix: TD-861 - staff read plain words in the AI notes, not field keys (display only, 2026-12-02)
+
+- **fix (TD-861):** old stored AI notes that name a field by its code ("candidate_nric is missing") now show to staff in words ("IC number is missing"). New `vision/warning_words.py` (a map for the six readers plus an underscore fallback), called in the shared `ApplicantDocumentSerializer.to_representation` after `shown_warnings`, officer payload only (`chip_audience == 'officer'`). A copy is served; the stored read, the write path and the student payload are unchanged (student copy: TD-848). Tests: `test_warning_words.py`.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
