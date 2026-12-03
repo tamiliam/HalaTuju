@@ -53,8 +53,9 @@ The corpus dry run (``eval/parent_ic_dryrun.py``) CANNOT show this effect: it re
 already holds cached text for all of its EPF statements, so it prints the same figures before and after.
 Instead, before any paid run the lead runs two read-only counts on live data (counts only, never a number
 or a name), worked out per card with ``income_engine.parent_ic_sources.parent_ic_sources(doc)`` and
-``ocr_keep.ids_with_kept_text``. A card is not confirmed today when ``vision_fields['parent_ic_rules']['failed']``
-is not empty or the key is missing; the same family member's EPF is one ``parent_ic_sources`` returns for it.
+``ocr_keep.ids_with_kept_text``. A card is not confirmed today when its stored rules outcome has a failure
+or is missing (the exact key is in TD-886); the same family member's EPF is one ``parent_ic_sources`` returns
+for it.
 Count A (new confirm): cards not confirmed today, with a genuine EPF of the same member that has no stored text
 and carries the card's 12-digit IC, and no other source with a full 12-digit number. Count B (lost veto): cards
 refused today by ``corroboration_mismatch``, with a genuine EPF of the same member that has no stored text and
