@@ -89,7 +89,7 @@ describe('an unusable income document is listed, marked, and chased', () => {
 
   it('a DECLARED amount + a letter that READ is evidence — no Missing row, no reason', async () => {
     // The owner's third way (2026-07-25). This household could submit and was chased for a payslip
-    // it cannot produce (F1, application 144 / Janani); the panel now agrees it is evidenced.
+    // it cannot produce (F1, application 144 / Revathi); the panel now agrees it is evidenced.
     const letter = buildDocument('income_support_doc', { id: 403, household_member: 'father' })
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
       documents: [fatherIc(), letter],

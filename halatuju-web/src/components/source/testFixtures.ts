@@ -78,13 +78,13 @@ export const SCHOLARS: SourceScholarList = {
   scholars: [
     { id: 104, student_name: 'Arivan A/L Contoh', programme: GIFT, institution: 'Universiti Malaya',
       course: 'Bachelor of Engineering', status: 'awarded', contract_stage: 'binds' },
-    { id: 105, student_name: 'Janani Muthu', programme: GIFT, institution: 'Politeknik Ungku Omar',
+    { id: 105, student_name: 'Thilaga Muthu', programme: GIFT, institution: 'Politeknik Ungku Omar',
       course: 'Diploma in Accountancy', status: 'active', contract_stage: 'executed' },
   ],
 }
 
 export const SCHOLAR: SourceScholar = {
-  ...SCHOLARS.scholars[1], phone: '011-222 3333', email: 'janani@example.com',
+  ...SCHOLARS.scholars[1], phone: '011-222 3333', email: 'thilaga@example.com',
   contract: { status: 'executed', student_signed_at: '2026-06-01',
               guarantor_signed_at: '2026-06-01', witness_signed_at: '2026-06-03',
               foundation_signed_at: '2026-06-05', witness_is_you: true, can_witness: false },

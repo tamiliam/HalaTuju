@@ -85,7 +85,7 @@ const analysis = (over: Partial<api.OrgRequestAnalysis> = {}): api.OrgRequestAna
 
 const approvedAnalysis = (over: Partial<api.OrgRequestAnalysis> = {}) =>
   analysis({
-    approved_at: '2026-07-31T04:00:00Z', approved_by_name: 'Se. Kavindran',
+    approved_at: '2026-07-31T04:00:00Z', approved_by_name: 'Se. Arvindran',
     is_current: true, ...over,
   })
 
