@@ -59,8 +59,8 @@ class TestNameMatch(TestCase):
             {'priya', 'krishnan'},
         )
         self.assertEqual(
-            canonical_name_tokens('Ahmad bin Yusoff'),
-            {'ahmad', 'yusoff'},
+            canonical_name_tokens('Hafiz bin Zainuddin'),
+            {'hafiz', 'zainuddin'},
         )
         self.assertEqual(
             canonical_name_tokens('Nurul Binti Hassan'),  # case-insensitive
@@ -70,7 +70,7 @@ class TestNameMatch(TestCase):
     def test_match_exact(self):
         self.assertEqual(name_match('Priya Krishnan', 'priya krishnan'), 'match')
         # parentage tokens absorbed
-        self.assertEqual(name_match('AHMAD BIN YUSOFF', 'Ahmad Yusoff'), 'match')
+        self.assertEqual(name_match('HAFIZ BIN ZAINUDDIN', 'Hafiz Zainuddin'), 'match')
 
     def test_honorific_prefix_stripped(self):
         # An offer letter addressed to "SDRI <name>" (Saudari) still matches the profile
@@ -78,7 +78,7 @@ class TestNameMatch(TestCase):
         # the match to 'partial'.
         self.assertEqual(
             name_match('SDRI HARINI A/P MANOHARAN', 'Harini Manoharan'), 'match')
-        self.assertEqual(name_match('ENCIK AHMAD BIN YUSOFF', 'Ahmad Yusoff'), 'match')
+        self.assertEqual(name_match('ENCIK HAFIZ BIN ZAINUDDIN', 'Hafiz Zainuddin'), 'match')
 
     def test_partial_when_one_is_subset(self):
         # IC has a middle name the profile omits
@@ -93,7 +93,7 @@ class TestNameMatch(TestCase):
         )
 
     def test_mismatch_when_disjoint(self):
-        self.assertEqual(name_match('Priya Krishnan', 'Ahmad Yusoff'), 'mismatch')
+        self.assertEqual(name_match('Priya Krishnan', 'Hafiz Zainuddin'), 'mismatch')
 
     def test_empty_returns_mismatch(self):
         self.assertEqual(name_match('', 'Priya'), 'mismatch')
@@ -141,7 +141,7 @@ class TestNameMatch(TestCase):
             name_match('ELARA A/ P RAMACHANDRAN', 'ELARA A/P RAMACHANDRAN'), 'match')
         # other spacing variants of every slash marker
         self.assertEqual(name_match('PRIYA A / P DEVI', 'Priya Devi'), 'match')
-        self.assertEqual(name_match('AHMAD S /O YUSOFF', 'Ahmad Yusoff'), 'match')
+        self.assertEqual(name_match('HAFIZ S /O ZAINUDDIN', 'Hafiz Zainuddin'), 'match')
         self.assertEqual(name_match('SITI D/ O OMAR', 'Siti Omar'), 'match')
         # a genuinely different spelling around a spaced marker still mismatches.
         self.assertEqual(name_match('SIVA A / P KUMAR', 'Sira Kumar'), 'mismatch')
@@ -243,7 +243,7 @@ NO 12 JALAN MAHKOTA
         self.assertEqual(m('ANJALI A / P'), 'A/P')
         self.assertEqual(m('HARINI AP'), 'A/P')
         self.assertEqual(m('HARISH AL'), 'A/L')
-        self.assertEqual(m('AHMAD BIN'), 'BIN')
+        self.assertEqual(m('HAFIZ BIN'), 'BIN')
         for glued in ('FAISAL', 'PRATAP', 'VIMAL', 'KAMAL', 'BILAL'):
             self.assertEqual(m(glued), '', f'{glued} must not read as a marker')
 

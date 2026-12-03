@@ -172,10 +172,10 @@ class TestBackfillUntaggedIncomeDocs(TestCase):
         ever diverge, a document files one way at upload and another way here."""
         app = self._app('u-name')
         app.father_name = 'RAVI A/L KARTHIGESU'
-        app.mother_name = 'KAMALA A/P SUBRAMANIAM'
+        app.mother_name = 'LAKSHMI A/P VEERAPAN'
         app.save(update_fields=['father_name', 'mother_name'])
         blank = self._doc(app, kind='parent_ic', name='mum.jpg')
-        blank.vision_name = 'KAMALA A/P SUBRAMANIAM'      # the NAME says mother...
+        blank.vision_name = 'LAKSHMI A/P VEERAPAN'      # the NAME says mother...
         blank.vision_run_at = timezone.now()
         blank.save(update_fields=['vision_name', 'vision_run_at'])
         self._run('--apply')

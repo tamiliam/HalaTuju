@@ -39,33 +39,33 @@ class TestMarkerPlace(SimpleTestCase):
         self.assertEqual(rel.member_relationship_status('father', student, card), 'pending')
 
     def test_brother_card_in_the_father_slot_goes_to_pending(self):
-        student, card = 'KAVIN A/L MURUGESAN', 'RAVIN A/L MURUGESAN'
+        student, card = 'DEVAN A/L ARUMUGAM', 'LEVAN A/L ARUMUGAM'
         self.assertEqual(_today(student, card), 'match')
         self.assertEqual(rel.member_relationship_status('father', student, card), 'pending')
 
     def test_real_father_card_stays_green(self):
-        for student, card in (('KAVIN A/L MURUGESAN', 'MURUGESAN A/L SAMYNATHAN'),
+        for student, card in (('DEVAN A/L ARUMUGAM', 'ARUMUGAM A/L MUTHUKANNU'),
                               ('NURUL BINTI HASSANUDIN', 'HASSANUDIN BIN OSMANALI'),
-                              ('PRIYA A/P MURUGESAN', 'MURUGESAN S/O SAMYNATHAN')):
+                              ('PRIYA A/P ARUMUGAM', 'ARUMUGAM S/O MUTHUKANNU')):
             with self.subTest(card=card):
                 self.assertFalse(rel.marker_out_of_place('father', student, card))
                 self.assertEqual(rel.member_relationship_status('father', student, card), 'match')
 
     def test_sibling_slots_expect_the_marker_after_the_joiner(self):
-        student = 'KAVIN A/L MURUGESAN'
+        student = 'DEVAN A/L ARUMUGAM'
         for member in ('brother', 'sister'):
             with self.subTest(member=member):
                 self.assertEqual(rel.member_relationship_status(
-                    member, student, 'RAVIN A/L MURUGESAN'), 'match')
+                    member, student, 'LEVAN A/L ARUMUGAM'), 'match')
                 self.assertEqual(rel.member_relationship_status(
-                    member, student, 'MURUGESAN A/L SAMYNATHAN'), 'pending')
+                    member, student, 'ARUMUGAM A/L MUTHUKANNU'), 'pending')
 
     def test_cannot_work_out_the_place_stays_as_today(self):
-        student = 'KAVIN A/L MURUGESAN'
-        for card in ('MURUGESAN SAMYNATHAN',          # no joiner
-                     'SAMYNATHAN MURUGESAN',          # no joiner, marker last
-                     'RAVIN ANAK MURUGESAN',          # a joiner outside the owner's list
-                     'MURUGESAN A/L',                 # nothing after the joiner
+        student = 'DEVAN A/L ARUMUGAM'
+        for card in ('ARUMUGAM MUTHUKANNU',          # no joiner
+                     'MUTHUKANNU ARUMUGAM',          # no joiner, marker last
+                     'LEVAN ANAK ARUMUGAM',          # a joiner outside the owner's list
+                     'ARUMUGAM A/L',                 # nothing after the joiner
                      '',                              # blank card
                      'RAJENDRAN A/L KANNAPPAN'):      # today's no-match
             with self.subTest(card=card):
@@ -73,13 +73,13 @@ class TestMarkerPlace(SimpleTestCase):
                 self.assertEqual(rel.father_relationship(student, card), _today(student, card))
 
     def test_todays_no_match_is_unchanged(self):
-        student, card = 'KAVIN A/L MURUGESAN', 'RAJENDRAN A/L KANNAPPAN'
+        student, card = 'DEVAN A/L ARUMUGAM', 'RAJENDRAN A/L KANNAPPAN'
         self.assertEqual(rel.member_relationship_status('father', student, card), 'mismatch')
 
     def test_newly_derived_marker_is_never_moved(self):
         # TD-408's promise: a marker only a bare ANAK / BT gives never yields a new pending.
-        for student in ('JAMES ANAK MURUGESAN', 'AISYAH BT HASSANUDIN'):
-            for card in ('RAVIN A/L MURUGESAN', 'OSMAN BIN HASSANUDIN'):
+        for student in ('JAMES ANAK ARUMUGAM', 'AISYAH BT HASSANUDIN'):
+            for card in ('LEVAN A/L ARUMUGAM', 'OSMAN BIN HASSANUDIN'):
                 with self.subTest(student=student, card=card):
                     self.assertFalse(rel.marker_out_of_place('father', student, card))
                     self.assertEqual(rel.father_relationship(student, card), _today(student, card))
@@ -87,7 +87,7 @@ class TestMarkerPlace(SimpleTestCase):
     def test_only_moves_match_to_pending(self):
         cases = [('SITI BINTI ABDULLAH', c) for c in ('JOHN BIN ABDULLAH', 'ABDULLAH BIN OSMANALI',
                                                      'ABDULLAH', '', 'YUSOF BIN KARIMAN')]
-        cases += [('KAVIN A/L MURUGESAN', c) for c in ('RAVIN A/L MURUGESAN', 'RAJENDRAN A/L SAMY')]
+        cases += [('DEVAN A/L ARUMUGAM', c) for c in ('LEVAN A/L ARUMUGAM', 'RAJENDRAN A/L SAMY')]
         for student, card in cases:
             for member in ('father', 'brother', 'sister'):
                 with self.subTest(student=student, card=card, member=member):
@@ -110,7 +110,7 @@ class TestPendingReachesNoStudent(TestCase):
 
     def _app(self, suffix, card_name):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'pb-{suffix}', name='KAVIN A/L MURUGESAN', nric='050505-05-0505',
+            supabase_user_id=f'pb-{suffix}', name='DEVAN A/L ARUMUGAM', nric='050505-05-0505',
             household_income=1500, household_size=5)
         app = make_application('shortlisted', cohort=self.cohort, student=p,
                                income_route='salary', income_working_members=['father'])
@@ -126,8 +126,8 @@ class TestPendingReachesNoStudent(TestCase):
         from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
         from apps.scholarship.services.blockers import document_red_blockers
         from apps.scholarship.verdict_engine import build_verdict
-        green_app, green_ic = self._app('g', 'MURUGESAN A/L SAMYNATHAN')
-        app, ic = self._app('p', 'RAVIN A/L MURUGESAN')
+        green_app, green_ic = self._app('g', 'ARUMUGAM A/L MUTHUKANNU')
+        app, ic = self._app('p', 'LEVAN A/L ARUMUGAM')
 
         self.assertEqual(income_engine.student_income_ic_check(green_ic)['name_status'], 'match')
         self.assertEqual(income_engine.student_income_ic_check(ic)['name_status'], 'pending')
@@ -151,7 +151,7 @@ class TestPendingReachesNoStudent(TestCase):
 
 
 #: The real father's card (the marker is his own name) and a brother's card in the father's slot.
-_FATHER_CARD, _BROTHER_CARD = 'MURUGESAN A/L SAMYNATHAN', 'RAVIN A/L MURUGESAN'
+_FATHER_CARD, _BROTHER_CARD = 'ARUMUGAM A/L MUTHUKANNU', 'LEVAN A/L ARUMUGAM'
 
 
 class _ReviewFixtures:
@@ -164,7 +164,7 @@ class _ReviewFixtures:
 
     def _household(self, suffix, card_name, route, members=(), earner=''):
         p = StudentProfile.objects.create(
-            supabase_user_id=f'pbr-{suffix}', name='KAVIN A/L MURUGESAN', nric='050505-05-0505',
+            supabase_user_id=f'pbr-{suffix}', name='DEVAN A/L ARUMUGAM', nric='050505-05-0505',
             household_income=1500, household_size=5)
         app = make_application('shortlisted', cohort=self.cohort, student=p, income_route=route,
                                income_working_members=list(members), income_earner=earner)
@@ -364,7 +364,7 @@ class TestReviewFix2StrPrecedenceStillSettles(_ReviewFixtures, TestCase):
                          ['income_not_means_tested', 'father_marker_out_of_place'])
 
     def test_brother_card_current_str_is_amber_with_the_controls_tickets(self):
-        today, now = self._pair('bc', 'KAVIN A/L MURUGESAN', _BROTHER_CARD, _FATHER_CARD)
+        today, now = self._pair('bc', 'DEVAN A/L ARUMUGAM', _BROTHER_CARD, _FATHER_CARD)
         ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
         self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
 
