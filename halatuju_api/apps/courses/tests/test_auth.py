@@ -150,16 +150,16 @@ class TestProtectedEndpointsAcceptAuth(TestCase):
         # is set deliberately at apply submit). Other fields still sync normally.
         StudentProfile.objects.create(
             supabase_user_id=TEST_USER_ID, nric='030303-01-1234',
-            name='SHARMILA A/P SANGGAR', school='Original School',
+            name='DEVIKA A/P SUNDRAM', school='Original School',
         )
         response = self.client.post(
             '/api/v1/profile/sync/',
-            {'name': 'Sharmila 1204', 'school': 'New School'},
+            {'name': 'Devika 1204', 'school': 'New School'},
             format='json',
         )
         self.assertEqual(response.status_code, 200)
         get_resp = self.client.get('/api/v1/profile/')
-        self.assertEqual(get_resp.data['name'], 'SHARMILA A/P SANGGAR')  # NOT clobbered
+        self.assertEqual(get_resp.data['name'], 'DEVIKA A/P SUNDRAM')  # NOT clobbered
         self.assertEqual(get_resp.data['school'], 'New School')          # other fields still sync
 
     def test_profile_sync_seeds_blank_name(self):

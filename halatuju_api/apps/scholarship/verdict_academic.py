@@ -30,7 +30,7 @@ def _verdict_academic(application, spm_only=False):
     # student checklist uses), NOT the supporting-doc `vision_name_match` column. That
     # column is an unreliable full-text heuristic for a results slip: a perfectly-read
     # slip can carry 'not_found' there for some name spellings, and must never be mistaken
-    # for "the slip could not be read" (it falsely flagged Sharvani's clean, fully-read slip).
+    # for "the slip could not be read" (it falsely flagged Nirosha's clean, fully-read slip).
     name_status = _slip_name_status(slip)
     if name_status == 'mismatch':
         # A RED Name chip (owner 2026-07-07 ladder: −1, stacking with subject/grade chips + the genuineness

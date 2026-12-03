@@ -150,10 +150,10 @@ class TestSchoolLeavingCheck(TestCase):
 
     def test_a_genuinely_different_name_still_flags(self):
         # The tolerance must not swallow a real wrong-person cert (#30's cert read
-        # "POOVENTHIMANAR MARIMUTU" against "POVIENTHIRAN A/L R MARIMUTU" — too far to rescue,
+        # "THEVENTHIRAJAN MANICKAM" against "THEVENDRAN A/L R MANICKAM" — too far to rescue,
         # correctly a human's call).
         c = student_school_leaving_check(self._doc({
-            'name': 'SITI NURHALIZA BINTI TARUDIN', 'nric': '030303-10-1495',
+            'name': 'NURUL HUDA BINTI KAMARUDDIN', 'nric': '030303-10-1495',
             'school': 'SMK SEKSYEN 10 KOTA DAMANSARA', 'kelakuan': 'TERPUJI'}))
         self.assertEqual(c['name_status'], 'mismatch')
 

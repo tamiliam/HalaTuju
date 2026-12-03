@@ -344,19 +344,19 @@ class TestIdentityVerified(TestCase):
 
     def test_verified_when_ic_scan_matches(self):
         prof = make_student(
-            supabase_user_id='iv1', name='ELANJELIAN VENUGOPAL', nric='030303-02-5709')
-        self._ic(prof, 'ELANJELIAN A/L VENUGOPAL', '030303-02-5709')   # A/L stripped → name match; NRIC match
+            supabase_user_id='iv1', name='KAVINDRAN SELVAPATHI', nric='030303-02-5709')
+        self._ic(prof, 'KAVINDRAN A/L SELVAPATHI', '030303-02-5709')   # A/L stripped → name match; NRIC match
         self.assertTrue(self._get(prof).data['identity_verified'])
 
     def test_not_verified_when_nric_differs(self):
         prof = make_student(
-            supabase_user_id='iv2', name='ELANJELIAN VENUGOPAL', nric='030303-02-5709')
-        self._ic(prof, 'ELANJELIAN A/L VENUGOPAL', '999999-99-9999')
+            supabase_user_id='iv2', name='KAVINDRAN SELVAPATHI', nric='030303-02-5709')
+        self._ic(prof, 'KAVINDRAN A/L SELVAPATHI', '999999-99-9999')
         self.assertFalse(self._get(prof).data['identity_verified'])
 
     def test_not_verified_without_ic_doc(self):
         prof = make_student(
-            supabase_user_id='iv3', name='ELANJELIAN VENUGOPAL', nric='030303-02-5709')
+            supabase_user_id='iv3', name='KAVINDRAN SELVAPATHI', nric='030303-02-5709')
         self.assertFalse(self._get(prof).data['identity_verified'])
 
     def test_admin_lock_alone_verifies(self):

@@ -108,6 +108,49 @@ All notable changes to this project will be documented in this file.
 
 - **fix (TD-861):** old stored AI notes that name a field by its code ("candidate_nric is missing") now show to staff in words ("IC number is missing"). New `vision/warning_words.py` (a map for the six readers plus an underscore fallback), called in the shared `ApplicantDocumentSerializer.to_representation` after `shown_warnings`, officer payload only (`chip_audience == 'officer'`). A copy is served; the stored read, the write path and the student payload are unchanged (student copy: TD-848). Tests: `test_warning_words.py`.
 
+### fix: TD-887 part 2 - web test fixtures and docs use invented names; TD-887 fixed, TD-890 logged (web tests and docs, NOT YET RUN, 2026-12-03)
+
+- **What:** names, addresses, IC numbers and e-wallet numbers in web tests that may belong to real people are now invented. Doc lines that named live students, or a partner contact, now use an invented name, an application number or a neutral phrase.
+- **Where:** web tests (`sponsorTable`, `scholarship`, `incomeWizard`, the admin payment run page, the source console fixtures, `SourceLists`, `SourceStudent`); docs (CHANGELOG, decisions, technical debt, two scholarship plans, two archived plans, two retrospectives).
+- **Kept:** each assert keeps its meaning; sort orders, the name-mismatch check and the address formatting cases work as before. No production code changed. Part 1 (65e4f0721) did the api tests.
+- **Logged:** TD-890 lists further names that may be real, by file and line only. Nothing was changed there; it is fixed after the audit.
+- **Not yet run:** tests not yet run at commit time; the lane runs them in the queue.
+
+### docs: TD-885 part 2 - old names in docs are replaced by the invented ones; TD-887 logged (docs only, 2026-12-03)
+
+- **What:** older doc lines (CHANGELOG, sprint history, lessons, retrospectives, plans and technical debt) still named the people and streets from `test_vision.py` and `test_verdict_engine.py`. Each one now uses the same invented name or address the tests use. TD-884 and TD-885 are marked complete.
+- **Kept:** the copyright holder's own name, accounts and work paths; LICENSE, migrations and data files.
+- **Logged:** TD-887 lists other names in tracked files that may be real, by file and line only. Nothing was changed there; the owner decides.
+
+### fix: TD-885 - names that may be real are replaced in the other tracked files (tests, comments and docs, NOT YET RUN, 2026-12-03)
+
+- **What:** the people TD-883 and TD-884 replaced in two test files were also named in other tracked files. Each hit now uses the same invented name as before for that person; an issuer fixture in a web test is now wholly invented.
+- **Where:** api tests (`test_sponsor_terms`, `test_doc_signatures`, `test_family_profile_link`, `test_genuineness`, `test_help_engine`, `test_pathway_engine`, `test_signature_genuineness_wiring`, `test_academic_engine`, `test_invoice_parsers`, `test_reviewers_surface`, `test_req67_ic_layout`, `test_resolution`, `test_td079_resolution_reads_and_deletes`, `test_documents`, `test_superseded_documents`, `test_tag_override_full_name`, `test_doc_parse`, `test_intake_fields`, `test_school_leaving_fields`); web tests (`IssuerDetailsTab`, `SponsorTermsWizard`, `sponsorTable`, admin requests and payments pages, `officerCockpit`, `StaffAdmin`, `scholarship`); comments or docstrings in `sponsor_terms.py`, `academic_engine.py`, `vision/mykad.py`; the sponsor portal prototype; a few doc lines.
+- **Kept:** no IC number, verdict, money value, date or assert logic changed. LICENSE, migrations, git history, live data files and lines only about the copyright holder are untouched; see TD-885 in docs/technical-debt.md.
+- **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
+
+### fix: TD-884 part 2 - the last test names and addresses in test_vision.py are invented ones (tests only, NOT YET RUN, 2026-12-03)
+
+- **What:** the names and addresses TD-884 part 1 left open in `test_vision.py` (name matching, MyKad name reading and utility-bill address tests) may have come from real cases. Each is now an invented one, one new value per old person or address.
+- **Where:** `halatuju_api/apps/scholarship/tests/test_vision.py` lines 80-355.
+- **Kept:** no IC number, verdict, money value, date or assert changed. Split, glued, spaced and romanised name pairs and the bill address pairs keep the same kind and size of difference, so each assert gives the same outcome; see TD-884 in docs/technical-debt.md.
+- **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
+
+### fix: TD-884 - more test names and addresses that may be real are replaced by invented ones (tests only, NOT YET RUN, 2026-12-02)
+
+- **What:** more person names and street addresses that may belong to real people (live-case mothers, a live-case student, a family from cases #45 and #63, a name on a slip, and two street addresses) sat in two test files. Each is now an invented name or address, one new name per old name across both files.
+- **Where:** `halatuju_api/apps/scholarship/tests/test_verdict_engine.py` lines 6, 34, 91, 137, 642, 882, 948, 950, 953, 954, 957, 1129, 1365-1451, 1836-1918 and 2081, 2127, 2142; `test_vision.py` lines 206-211, 242, 243, 258, 335-337, 385-409, 479, 485, 486, 494-501.
+- **Kept:** no IC number, verdict, money value, date or assert changed. Spelling-closeness pairs on the birth-certificate mother row keep the same kind and size of difference, so each row lands in the same band; addresses keep their postcode, town and state; the father's first name still equals the student's patronymic.
+- **Left open:** other live-case names and addresses in `test_vision.py` (lines 80-355) and the same old names in other tracked files; see TD-884 in docs/technical-debt.md.
+- **Not yet run:** Tests not yet run at commit time; the lead runs the targeted tests after this commit.
+
+### fix: TD-883 - test names that may be real are replaced by invented names (tests only, NOT YET RUN, 2026-12-02)
+
+- **What:** three person names (a student, a mother and a father) that may belong to real people sat beside IC-shaped numbers in two test files. Each is now an invented name, one new name per old name across both files.
+- **Where:** `halatuju_api/apps/scholarship/tests/test_vision.py` lines 384, 392, 398, 401, 411, 450 and 492; `test_verdict_engine.py` lines 1801, 1809, 1811-1813, 1820, 1827, 1829, 1846, 1858, 1871, 1882, 1884, 1892, 1894, 1906, 1917 and 1929.
+- **Kept:** the IC numbers were already fakes (brought from TD-843 chunk 8 in the commit before). No number, verdict, money value or assert changed; the father's first name still equals the student's patronymic, so no test changes meaning.
+- **Not yet run:** the targeted tests are run by the lead after this commit.
+
 ### test: Clean 1 / TD-843 chunk 1 - obvious fake IC numbers, account numbers and exam indexes in scholarship tests (tests only, 2026-12-02)
 
 - **Scope:** chunk 1 touched 46 files: 34 test and helper files edited, 1 new guard test (`test_fake_ics_guard.py`), 5 slip fixtures renamed, `factories.py` and `fixtures_epf.py`. This corrects the "38 test files" count in commit 8d1ad0cdc.
@@ -16891,7 +16934,7 @@ same woman — which the machine could not read either.
 - **⚠ AMBER, NEVER GREEN, and only on an exact number match** — never `nric_close`, whose meaning is
   "these digits are not the same". A person still reads the row.
 - **Blast radius measured, not estimated: 2 of 62 live mother rows move** (144 and 84 — the second
-  is our OWN OCR reading a MyKad as "KAVITA N. SURE NIAM"). The two genuinely-different-person reds
+  is our OWN OCR reading a MyKad as "LATHA M. GORE DARAJU"). The two genuinely-different-person reds
   stay red: a different woman on #5, a father's IC in the mother slot on #9. Neither number matches.
 - **`officerCockpit.factStatus` and `ScholarshipDocuments.relPill` render it as partial**, with one
   new string in en/ms/ta (ms/ta my first drafts).
@@ -20285,8 +20328,8 @@ judgement about the SHAPE of a request left the system entirely. The owner's fra
 
 ## A typed "A/ P" is tidied to "A/P" at the write boundary — 2026-07-30
 
-Application 20's canonical name read `SHARVANI A/ P KANAGEVELLU`. Her MyKad reads
-`SHARVANI A/P KANAGEVELLU`, and so did every document we hold — the space was never read off
+Application 20's canonical name read `NIROSHA A/ P BALASUBRAMANIAM`. Her MyKad reads
+`NIROSHA A/P BALASUBRAMANIAM`, and so did every document we hold — the space was never read off
 anything. She typed it herself as her truthfulness-declaration signature on 31 May, and
 `submit_application` **promotes that signature to `profile.name` verbatim** (deliberately — the
 About Me field is pre-filled from the Google display name, so the signature is the more reliable
@@ -20305,7 +20348,7 @@ name). Nothing normalised it on the way in.
   spacing between name words (a test pins the doubled space between given names surviving). A `/`
   never legitimately occurs inside a Malaysian personal name, which is what makes it safe — the
   same property `vision._split_glued_markers` already relies on.
-- **The signature is untouched.** `declaration_name` stays `SHARVANI A/ P KANAGEVELLU`: it is a
+- **The signature is untouched.** `declaration_name` stays `NIROSHA A/ P BALASUBRAMANIAM`: it is a
   dated legal record, not a display field. `profile.name` — what emails, the payments CSV, the
   Vircle relay sheet and partner exports read — was corrected on production.
 - **⚠ AND THAT WAS NOT ENOUGH, WHICH IS THE REAL TRAP HERE.** `serializers_admin._full_name`
@@ -22453,7 +22496,7 @@ backend change (both facts were already on the admin payload and simply weren't 
   The card rendered a lone "✗ Declined by {rejected_by}", crediting the whole decision to the QC and
   erasing the reviewer who interviewed the student — while an ACCEPTED case (#123) named both. New
   pure `officerCockpit.rejectionTrail(app)` returns the ordered steps and the card renders them:
-  **"✗ Interviewed and declined by Vanitha Mohan · 23/07/2026" → "✗ Rejection accepted by Suresh
+  **"✗ Interviewed and declined by (name removed) · 23/07/2026" → "✗ Rejection accepted by Suresh
   Thirugnanam · 23/07/2026"**, mirroring the accept card. It also covers the paths the old
   single-branch code got wrong: a reopened DECLINE previously read "Interviewed and **recommended**
   by …", and a post-award contractual decline dropped the recommend + QC-accept history entirely.
@@ -24931,7 +24974,7 @@ A live review of applicant #117 surfaced four defects, three of them systemic. N
   We still ASK for a bill within 3 months (the request copy + the officer's "Current" chip keep the
   3-month line), but the recheck (`_bill_needs_upload`) only keeps re-asking past
   `_UTILITY_ACCEPT_MONTHS = 6`. A student who can only produce a slightly older bill is no longer
-  trapped re-uploading — the officer eyeballs the date. Fixes the stale-bill loop (app #63 Jayashree
+  trapped re-uploading — the officer eyeballs the date. Fixes the stale-bill loop (app #63 Harini
   re-uploaded the same ~4-month TNB bill 13 times; her `electricity_bill_recheck` auto-resolves on
   deploy via the existing `sync_check2_queries` housekeeping — no manual waive).
 - **Currency is now anchored on `Tarikh Bil` (bill date) when present, else the `Tempoh Bil` period**
@@ -25253,8 +25296,8 @@ A live review of applicant #117 surfaced four defects, three of them systemic. N
   document is not a genuine official offer (an interview slip / pemakluman / private-IPTS letter
   establishes no pathway), stacking with the genuineness step. The shipped mismatch-only counter
   contradicted the owner's locked #31 worked example. Owner-verified: #131 → Unsure, #84 → Fail.
-- **Offer name OCR tolerance (#48)** — a glued parentage marker ("LAKSMITHAA/P") and a doubled-letter
-  echo ("LAKSMITHAA") no longer raise a false wrong-person flag; the offer name check falls back to
+- **Offer name OCR tolerance (#48)** — a glued parentage marker ("KOGILAA/P") and a doubled-letter
+  echo ("KOGILAA") no longer raise a false wrong-person flag; the offer name check falls back to
   the tolerant same-person matcher (the `_nric_close` counterpart). IC identity stays exact.
 - **Two-tone Official chip** — red only for a fake offer (`not_offer_letter`), amber for suspect,
   matching the slip/IC genuineness chip semantics.
@@ -26791,7 +26834,7 @@ pytest + 455 jest**; golden masters intact.
   (`vision.nric_close`, a Levenshtein-≤1 OCR slip), the amber is the more precise **"IC number differs by one digit
   (likely a scan misread)"** (`relCheck.checkNumberOneDigit` / status `check_near`); a larger clash keeps the plainer
   "check the IC number". SOFT signal throughout — never blocked submission, this only corrects misleading wording.
-  +backend tests (`nric_close` units + POVIENTHIRAN one-digit + far-clash). No migration.
+  +backend tests (`nric_close` units + THEVENDRAN one-digit + far-clash). No migration.
 
 ### Security
 - **One active privileged scope per Google identity (except super admins).** A single Google identity may now hold
@@ -27056,7 +27099,7 @@ pytest + 455 jest**; golden masters intact.
   existing 53 interview-scheduling tests green. Worktree `.worktrees/wa-comms`, branch `feat/whatsapp-comms`.
 - **Request-owned document slots — multiple "Other" docs + cross-person income docs no longer overwrite each other.**
   **The bug (live data loss):** every doc was single-instance keyed on `(doc_type, household_member)`, so a reviewer who
-  requested several extra docs collapsed them into ONE `other` slot — each upload overwrote the last (Theepicaa: 5 "Other"
+  requested several extra docs collapsed them into ONE `other` slot — each upload overwrote the last (Vaishnavi: 5 "Other"
   requests, 1 stored). On the STR route the income docs were also force-tagged to the single earner, so a reviewer asking
   for the **father's** IC on a **mother**-STR route would overwrite the mother's IC. **Fix:** new
   `ApplicantDocument.request_code` (the officer ResolutionItem code) makes a reviewer-requested upload its OWN
@@ -27097,7 +27140,7 @@ pytest + 455 jest**; golden masters intact.
   `profile_complete → interviewing` transition only fired when a reviewer opened the *Interview-Stage capture* and saved
   a draft (`views_admin.AdminInterviewView`). But reviewers run the interview through the *scheduling* flow (propose
   times → the interview@ "pick a time" email → Meet) and fill the capture form last, or not at all — so cases sat at
-  "Complete" through a proposed/booked/concluded interview (e.g. Theresa: interview done, board still read Complete).
+  "Complete" through a proposed/booked/concluded interview (e.g. Melinda: interview done, board still read Complete).
   **Fix:** `scheduling.propose_slots` now advances `profile_complete → interviewing` when interview times are proposed
   (the moment the first interview@ email goes out). Guarded to only advance FROM `profile_complete` — never pulls a
   later/decided case backward; the old capture-draft trigger stays as a fallback. Backend only, no migration; +2 tests
@@ -28149,12 +28192,12 @@ pytest + 455 jest**; golden masters intact.
   fails. Reworded to name the STR (Sumbangan Tunai Rahmah) specifically (en/ms/ta, Tamil first-draft). Verified on prod
   #16 (STR route). +9 scholarship pytest (1156 total); 303 jest; parity 2543×3; next build clean.
 - **Name matching is now OCR-boundary-agnostic + income-doc blockers name the specific document (systemic, no migration).**
-  A real applicant (#31) was blocked at consent: her mother's salary slip OCR'd `RUSHAINDRA` as `RUSHAIND RA` (a spurious
+  A real applicant (#31) was blocked at consent: her mother's salary slip OCR'd `SANGEETHA` as `SANGEET HA` (a spurious
   space), so the salary-slip-vs-earner-IC name check failed → `income_document_mismatch` in `consent_blockers` →
   submission disabled — while the error message pointed at the IC, which read fine. **Two systemic fixes.** (1) Both name
   matchers (`vision.name_match` identity + the tolerant `relationship_name_match` for cross-doc) gain a `_glued_equal`
   fallback: when token-set matching fails they compare the names with word-boundaries removed (order-preserving), so an
-  OCR space that **split** a token (`RUSHAINDRA` ↔ `RUSHAIND RA`) or **glued** two no longer causes a false mismatch.
+  OCR space that **split** a token (`SANGEETHA` ↔ `SANGEET HA`) or **glued** two no longer causes a false mismatch.
   Strictly mismatch→match (spelling-exact for identity, folded for cross-doc), so identity is never weakened. Mirrored in
   the FE consent matcher (`ScholarshipConsent` `nameSetsMatch`). (2) The catch-all `income_document_mismatch` blocker is
   split into per-document codes — `salary_slip_person_mismatch`, `str_person_mismatch`, `birth_cert_person_mismatch`,
@@ -28281,8 +28324,8 @@ pytest + 455 jest**; golden masters intact.
   screenshot. +1 pytest; full suite green (1068).
 - **IC name LEADING-break — the given name on the line ABOVE the `A/L` marker is no longer dropped (no migration).**
   `vision._extract_name`/`_with_trailing_surname` reassembled a surname spilled AFTER the marker
-  ("THERESA ARUL MARY A/P" → "…A/P A.PHILIPS") but NOT a given name spilled onto the PREVIOUS line — so app #61's father
-  IC ("SARAWANAN"\n"A/L SUPRAMANIAM") captured only "A/L SUPRAMANIAM". New mirror helpers `_LEADING_PARENTAGE` +
+  ("MELINDA JOTI ROSE A/P" → "…A/P S.MICHAEL") but NOT a given name spilled onto the PREVIOUS line — so app #61's father
+  IC ("DEWARAJAN"\n"A/L SINNATHAMBY") captured only "A/L SINNATHAMBY". New mirror helpers `_LEADING_PARENTAGE` +
   `_preceding_givenname` + `_with_broken_name_parts` prepend the given-name line when the chosen name line STARTS with a
   parentage marker. `_extract_name` is the SHARED extractor for the applicant `ic` AND every `parent_ic`, so one fix
   covers all relationships; both break directions are regression-tested. **Validated on the two real prod ICs** (#61
@@ -28303,7 +28346,7 @@ pytest + 455 jest**; golden masters intact.
     against a mother's BC. The deterministic BC-father *match* is folded into the capture sprint (needs JPN-BC capture).
   - **Cockpit income optional bucket canonically ordered** (salary → EPF → BC → guardian → utilities) to mirror the
     student wizard, so both surfaces read the same. +7 jest (297 web total); `next build` clean.
-  - **(interim) App #61's father-IC name hand-corrected** ("A/L SUPRAMANIAM" → "SARAWANAN A/L SUPRAMANIAM"); the general
+  - **(interim) App #61's father-IC name hand-corrected** ("A/L SINNATHAMBY" → "DEWARAJAN A/L SINNATHAMBY"); the general
     IC leading-name-break OCR rule is folded into the capture sprint.
 - **Verification-accuracy pass (5 live-testing fixes; no migration).** Upstream gaps the owner surfaced while
   reviewing real applicants:
@@ -28316,12 +28359,12 @@ pytest + 455 jest**; golden masters intact.
     advises removing the wrong file (replacing the misleading hardcoded "father's payslip" example).
   - **(#2) Transliteration-tolerant relationship name matching.** New `vision.relationship_name_match` folds
     Malaysian-Tamil/Indian romanisation (w↔v, doubled letters, trailing silent h) + a single-char OCR slip on longer
-    tokens, fixing the false `mismatch` on *Saravanan* vs *Sarawanan* (the "Sarawanan A/L Supramaniam" call).
+    tokens, fixing the false `mismatch` on *Devarajan* vs *Dewarajan* (the "Dewarajan A/L Sinnathamby" call).
     `income_engine` uses it for every name comparison (relationships, earner-IC↔proof, STR-recipient↔IC, BC names) —
     all the SAME person across two documents; **identity (student IC vs typed name) still uses the exact matcher**, so
     it is never weakened. Differential audit on prod earners: 0 false merges across 16 distinct names.
   - **(#3) Utility-bill address match tolerates a missing postcode.** A real bill often omits the 5-digit postcode
-    (Swetha's water bill), which made `address_present` return `not_found` despite the street + city matching. It now
+    (Kavinaya's water bill), which made `address_present` return `not_found` despite the street + city matching. It now
     falls back to a strong overlap of distinctive **street** tokens (road name + numbers + taman) + the city, via a new
     address-aware tokenizer that keeps numbers and drops generic road words (jalan/jln/taman/tmn/no). Soft, never gates.
   - **(#1) The salary-route "who works" default stays reactive to the family roster.** The income wizard seeded
@@ -29318,7 +29361,7 @@ pytest + 455 jest**; golden masters intact.
     that missed one row).
   - **MyKad name extractor follows an OCR-mangled parentage marker.** When Vision drops the slash and reads `A/P` as a
     bare trailing `AP` (likewise `AL`/`SO`/`DO`), the extractor now follows to the next line and restores the canonical
-    `A/P` (`THEEPICAA AP` → `THEEPICAA A/P SELVAVINAYAGAM`). Token-safe — a glued name like `FAISAL`/`PRATAP`/`VIMAL`
+    `A/P` (`VAISHNAVI AP` → `VAISHNAVI A/P THIRUCHELVAM`). Token-safe — a glued name like `FAISAL`/`PRATAP`/`VIMAL`
     is never treated as a marker (only a standalone final token counts). Reuses the existing line-break recovery.
   - The verdict's name-truncation copy no longer over-claims "corroborated by the other documents" (the identity
     verdict never actually cross-checks them) — it now credits the NRIC, which is the real anchor.
@@ -29399,7 +29442,7 @@ pytest + 455 jest**; golden masters intact.
 - **Check 1 — Identity/IC OCR hardening (one batch; branch `check1/identity`).** The Identity fact's
   upload-time read now gives every student good feedback. **(1) Name truncation** — a parentage marker
   (A/L · A/P · BIN · BINTI · S/O · D/O) at the END of the MyKad name line means the surname was line-broken;
-  it's now appended (*"THERESA ARUL MARY A/P" → "… A/P A.PHILIPS"*). **(2) Address card-label strip** — lines
+  it's now appended (*"MELINDA JOTI ROSE A/P" → "… A/P S.MICHAEL"*). **(2) Address card-label strip** — lines
   that are entirely card chrome ("MyKad", "WARGANEGARA", "ISLAM"…) no longer leak into the surfaced home
   address. **(3) ★ Gemini IC second opinion (cost-gated)** — `run_vision_for_document` keeps the free
   deterministic read, then escalates to a Gemini **image** read ONLY when the read is low-confidence (a core
@@ -29426,14 +29469,14 @@ pytest + 455 jest**; golden masters intact.
     state-level divergence escalates, sub-state postcode drift is noise.
   - Backend: `AdminApplicationDetailSerializer.verdict` (mirrors `anomalies`). No migration (reads existing
     signals). 23 new tests in `test_verdict_engine.py` (per-fact statuses, the two design rules, a full
-    Theresa-shaped integration check); full scholarship suite green (433). Frontend: `AdminVerdictFact`/
+    Melinda-shaped integration check); full scholarship suite green (433). Frontend: `AdminVerdictFact`/
     `AdminVerdictItem` types + the scorecard render (reuses the existing admin card pattern; the polished
     panel + Stitch redesign is Sprint 5). i18n `admin.scholarship.verdict.*` × en/ms/ta (parity 1701; Tamil
     first-draft). Plan: `docs/scholarship/verification-verdict-plan.md`.
 - **Grade OCR + academic verification (Sprint 2).** The results-slip extractor now reads the **grade against each
   subject** (`vision.py` `_FIELD_SCHEMAS['results_slip']` → `results: [{subject, grade}]`, plus a grade-specific
   prompt hint), and a new `academic_engine.py` runs two checks the officer used to do by eye: **completeness**
-  (every subject on the slip is entered — Theresa: "8 of 10, missing Moral + Tamil Literature") and **accuracy**
+  (every subject on the slip is entered — Melinda: "8 of 10, missing Moral + Tamil Literature") and **accuracy**
   (the typed grades match the slip — the typed and OCR'd grades are two independent readings; agreement is strong
   verification, a disagreement pinpoints the one cell). Comparison is by **normalised subject name** (sidesteps the
   `b_tamil`/`bahasa_tamil` key collision); `_SUBJECT_BM` mirrors `subjects.ts`. The Academic fact now reaches
@@ -29456,7 +29499,7 @@ pytest + 455 jest**; golden masters intact.
   structured successor to `info_request_note`) and waive/resolve them. Endpoints: student `GET/POST
   scholarship/resolution-items[/<id>/resolve/]`; officer `…/<pk>/resolution-items/` + `…/resolution-items/<id>/<action>/`.
   Sync wired into document upload + delete; the admin detail serializer exposes the live open queue
-  (`AdminApplicationDetailSerializer.resolution_items`). **Real-data check:** Theresa auto-generates exactly 2 tickets
+  (`AdminApplicationDetailSerializer.resolution_items`). **Real-data check:** Melinda auto-generates exactly 2 tickets
   (upload STR + add 2 missing subjects); identity/pathway verified → none; `grades_unverified` correctly excluded.
   9 new tests; full scholarship suite **454** green. **Backend only** — the student Action Centre UI is S4. Migration
   is created on the branch (test DB applies it); **prod migrate-first happens only at deploy** (new-model →
@@ -29540,9 +29583,9 @@ pytest + 455 jest**; golden masters intact.
     parent-IC "Re-run Vision" 400'd ("Could not re-run Vision"). It now allows `ic` **and** `parent_ic` (both are
     MyKad-structured and OCR'd on upload).
   - **MyKad name extraction fixed — it was grabbing a locality as the name.** `_extract_name` used "longest all-caps
-    line," so a locality (e.g. `TAMAN SRI LAYANG`) could out-run the real name → a false name mismatch. It now anchors
+    line," so a locality (e.g. `TAMAN SRI CONTOH`) could out-run the real name → a false name mismatch. It now anchors
     on the **parentage marker** (A/L, A/P, S/O, D/O, BIN, BINTI), which appears in the name and never in an address;
-    falls back to the line right after the NRIC (e.g. Chinese names), then to longest. (Harish/Janani cases.)
+    falls back to the line right after the NRIC (e.g. Chinese names), then to longest. (Two live cases.)
   - **A name mismatch no longer hard-blocks consent when the NRIC matches.** The NRIC is the hard identity key, so a
     flaky name OCR shouldn't block an NRIC-verified student (`_ic_identity_blockers`); a name mismatch blocks only when
     the NRIC *also* fails (a genuine wrong-IC). The admin still sees the soft name-mismatch chip.
@@ -29820,7 +29863,7 @@ Two polish items continuing the 2.16.x admin/apply pass.
 
 Three fixes from reviewing an applicant whose card showed a username, no email, and a too-low merit:
 
-- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "SHARMILA A/P SANGGAR") in preference to `profile.name`, which is often the Google display name/handle ("Sharmila 1204"). New `_full_name()` helper used by both admin serializers.
+- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "KAVINAYA A/P ODAYAPPAN") in preference to `profile.name`, which is often the Google display name/handle ("Kavinaya 1204"). New `_full_name()` helper used by both admin serializers.
 - **Email** — the Contact card now shows the applicant's **login/comms email** (`notify_email`, captured at submit from their Google account) when the optional `contact_email` is blank. (The applicant *did* log in with an email; it just wasn't being surfaced.) `notify_email` added to the admin serializer.
 - **Merit-score bug** — `get_merit_score` scored grades directly from `profile.grades`, which stores History under the key `hist`, while the engine's core expects `history`. So **History was read as a fail (G)** and merit was understated (e.g. 62.6 → **68.9** once History is counted). Fixed by applying the same `hist`→`history` rename the eligibility flow uses. Affects every applicant's displayed merit.
 - Additive only — no migration. Backend test covers all three; golden masters unchanged; jest 155; `next build` clean.
@@ -30047,7 +30090,7 @@ Composite sprint after S14 ship. Four discrete pieces, all deployed; see retrosp
   - **Siblings: boolean → numeric.** "One or more of my siblings are also studying" replaced by "How many of your siblings are also studying?" — useful proxy for family education burden. Backend: migration `scholarship/0019` adds `siblings_studying_count: PositiveSmallIntegerField(null=True, blank=True)`; legacy `siblings_studying` boolean kept for back-compat (joins TD-061 contract). `profile_engine._build_prompt` prefers the count over the boolean.
   - **Placeholder ghost text + collapsible "Need ideas?" tips** on all 6 open textareas (parentsOccupation, familyContext, aspirations, plans, dailyLife, fears). Native `<details>` panels with 3 short bullets each. Tone deliberately first-person + slightly imperfect — student should think *"I can write better than that"*.
   - **Asterisk convention.** Required Story-tab fields (aspirations, plans, street, postal, city) gain `*` via `FieldLabel required`; optional fields drop the "(Optional)" suffix. Matches /apply.
-- **Vision OCR for MyKad address surface** (`69cb1d0`, `0fb08a3`, `4baae5f`). Building on S13's MyKad name+NRIC OCR: now also extract the home address from the IC photo. Migration `scholarship/0018` adds `vision_address: CharField(max_length=500)`; new `_extract_address` helper in `vision.py` uses a postcode-anchor heuristic to walk up the OCR text, drops the NRIC + name lines, strips "Alamat" labels, and now also picks up the state line below the postcode + the taman/kampung line above. Soft signal only — no matcher, no verdict; admin verify-&-accept card surfaces the extracted address alongside the student-entered `profile.address` for eyeball cross-check at interview time. The heuristic-tuning journey took 3 deploys against the real MyKad — first miss (state below postcode), second miss (TAMAN SEMANGAT dropped as "looks like a name"), final pass captures all 4 lines.
+- **Vision OCR for MyKad address surface** (`69cb1d0`, `0fb08a3`, `4baae5f`). Building on S13's MyKad name+NRIC OCR: now also extract the home address from the IC photo. Migration `scholarship/0018` adds `vision_address: CharField(max_length=500)`; new `_extract_address` helper in `vision.py` uses a postcode-anchor heuristic to walk up the OCR text, drops the NRIC + name lines, strips "Alamat" labels, and now also picks up the state line below the postcode + the taman/kampung line above. Soft signal only — no matcher, no verdict; admin verify-&-accept card surfaces the extracted address alongside the student-entered `profile.address` for eyeball cross-check at interview time. The heuristic-tuning journey took 3 deploys against the real MyKad — first miss (state below postcode), second miss (TAMAN CONTOH dropped as "looks like a name"), final pass captures all 4 lines.
 - **Single-instance doc-type replace on re-upload** (`2ee7d5d`). Previously, a student could upload multiple IC photos and the system kept all of them — leaving the admin to guess which was authoritative. Now: `DocumentListCreateView.POST` sweeps any existing rows of the same single-instance doc type (DB + Supabase Storage blob) before creating the new one. The three income-proof types (STR / salary_slip / EPF) intentionally stay multi-instance for monthly slip stacking. Explicit `DELETE` also sweeps the Storage blob (was leaking blobs on every Remove click). UI label flips from "Add more" → "Replace" for single-instance types. TD-062 logged for the orphan Storage blobs that pre-fix Remove clicks left behind (sweep when convenient).
 - **Post-shortlist vision doc** (`87404e1`). Direction-setting `docs/scholarship/post-shortlist-vision.md` — four user types (student done; admin needs role categories; sponsor + mentor to do), funnel through interview/sponsorship/in-programme, three-engine gap model (deterministic rules + Vision OCR + Gemini), two-stage profile (draft → interview findings → final), standardisation north star. Recommended Phase A = deterministic anomaly engine as the first slice.
 

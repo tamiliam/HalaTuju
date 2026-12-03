@@ -27,7 +27,7 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'res-{self.id()}', name='THERESA ARUL MARY A/P A.PHILIPS',
+            supabase_user_id=f'res-{self.id()}', name='MELINDA JOTI ROSE A/P S.MICHAEL',
             nric='030303-05-0132', preferred_state='Melaka',
             household_income=1800, household_size=4, receives_str=False, receives_jkm=False,
         )

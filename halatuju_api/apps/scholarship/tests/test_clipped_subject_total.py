@@ -14,10 +14,10 @@ from django.test import SimpleTestCase
 from apps.scholarship.academic_engine import _declared_subject_count, parse_spm_slip
 from apps.scholarship.tests import test_academic_engine as slip_fixtures
 
-# Its HEADER / SHARMILA rows, as plain lists. ⚠ Never bind the TestCase class itself at module
+# Its HEADER / DEVIKA rows, as plain lists. ⚠ Never bind the TestCase class itself at module
 # level: pytest collects any TestCase it finds in a module's namespace, whatever the name.
 _HEADER = slip_fixtures.TestParseSpmSlip.HEADER
-_SHARMILA = slip_fixtures.TestParseSpmSlip.SHARMILA
+_DEVIKA = slip_fixtures.TestParseSpmSlip.DEVIKA
 
 
 class ClippedDeclaredTotalTest(SimpleTestCase):
@@ -49,9 +49,9 @@ class ClippedLineRestoresTheUnderReadGuardTest(SimpleTestCase):
     def test_a_clipped_line_with_FEWER_rows_than_declared_is_now_rejected(self):
         # Four rows recovered, the clipped line declares ten: before TD-217 the anchor missed,
         # the guard did not run and this half-read slip was emitted. Now → None → Gemini.
-        self.assertIsNone(self._parse('JMLAH MATA PELAJARAN : SEPULUH', _SHARMILA[:4]))
+        self.assertIsNone(self._parse('JMLAH MATA PELAJARAN : SEPULUH', _DEVIKA[:4]))
 
     def test_a_clipped_line_that_the_rows_meet_still_parses(self):
-        out = self._parse('JMLAH MATA PELAJARAN : SEMBILAN', _SHARMILA)
+        out = self._parse('JMLAH MATA PELAJARAN : SEMBILAN', _DEVIKA)
         self.assertIsNotNone(out)
         self.assertEqual(len(out['results']), 9)

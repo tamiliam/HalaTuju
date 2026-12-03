@@ -25,7 +25,7 @@ class _Base(TestCase):
 
     def _app(self, *, decided, version='', snapshot=None, tag=''):
         prof = StudentProfile.objects.create(
-            supabase_user_id=f'bf-{self.id()}-{tag}', name='SWETHA A/P PILAAPPARAO',
+            supabase_user_id=f'bf-{self.id()}-{tag}', name='KAVINAYA A/P ODAYAPPAN',
             nric='030303-14-0220')
         return ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=prof, status='profile_complete',

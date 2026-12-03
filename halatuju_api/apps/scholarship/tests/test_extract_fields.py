@@ -211,7 +211,7 @@ class TestRunFieldExtraction(TestCase):
         mock_img.return_value = b'fake-bc-image'
         mock_gemini.return_value = {'fields': {'bc_child_name': 'TAANUSIYA',
                                                'bc_father_name': 'MUGINDRAN A/L ATHIAH',
-                                               'bc_mother_name': 'THAVAMALAR A/P VIJAYAN'},
+                                               'bc_mother_name': 'KALAISELVI A/P MANIMARAN'},
                                     'warnings': [], 'error': ''}
         doc = self._doc('birth_certificate')
         vision.run_field_extraction_for_document(
@@ -320,7 +320,7 @@ class TestExtractionSanitizer(TestCase):
         # never a wrong-person child mismatch.
         out = vision._sanitize_extracted_fields('birth_certificate', {
             'bc_child_name': 'MUGINDRAN A/L ATHIAH', 'bc_father_name': 'MUGINDRAN A/L ATHIAH',
-            'bc_mother_name': 'THAVAMALAR A/P VIJAYAN'})
+            'bc_mother_name': 'KALAISELVI A/P MANIMARAN'})
         self.assertEqual(out['bc_child_name'], '')
 
     def test_bc_child_header_is_blanked(self):
@@ -331,7 +331,7 @@ class TestExtractionSanitizer(TestCase):
     def test_bc_genuine_child_kept(self):
         out = vision._sanitize_extracted_fields('birth_certificate', {
             'bc_child_name': 'TAANUSIYA A/P MUGINDRAN', 'bc_father_name': 'MUGINDRAN A/L ATHIAH',
-            'bc_mother_name': 'THAVAMALAR A/P VIJAYAN'})
+            'bc_mother_name': 'KALAISELVI A/P MANIMARAN'})
         self.assertEqual(out['bc_child_name'], 'TAANUSIYA A/P MUGINDRAN')
 
 

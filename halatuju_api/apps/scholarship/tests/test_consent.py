@@ -345,7 +345,7 @@ class TestConsentApi(TestCase):
         # the name) must NOT block a student whose NRIC verified.
         self._make_ready(self.app_adult, self.adult)
         ic = self._ic_doc(self.app_adult)
-        ic.vision_name = 'TAMAN SRI LAYANG'            # name OCR miss; NRIC still matches
+        ic.vision_name = 'TAMAN SRI CONTOH'            # name OCR miss; NRIC still matches
         ic.save()
         self._auth(ADULT)
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')
@@ -603,15 +603,15 @@ class TestIncomeGateV2(TestCase):
         from apps.scholarship.income_engine import student_income_proof_check
         app = self._app(route='str', earner='mother')
         ic = self._doc(app, 'parent_ic')                          # mother's IC (untagged on STR)
-        ic.vision_name, ic.vision_nric = 'Vasagi Sadayel', '030303-01-6280'
+        ic.vision_name, ic.vision_nric = 'Malarvizhi Sellaiyah', '030303-01-6280'
         ic.save()
         str_doc = self._doc(app, 'str')                           # the actual income proof (matches)
-        str_doc.vision_fields = {'fields': {'recipient_name': 'Vasagi Sadayel',
+        str_doc.vision_fields = {'fields': {'recipient_name': 'Malarvizhi Sellaiyah',
                                             'recipient_nric': '030303-01-6280',
                                             'status': 'diluluskan', 'year': '2026'}}
         str_doc.save()
         slip = self._doc(app, 'salary_slip')                      # untagged → the STR earner cluster
-        slip.vision_fields = {'fields': {'name': 'Pilaapparao Appana', 'nric': '030303-05-5058'}}
+        slip.vision_fields = {'fields': {'name': 'Odayappan Vellaichamy', 'nric': '030303-05-5058'}}
         slip.save()
         self.assertEqual(student_income_proof_check(slip)['name_status'], 'mismatch')  # it IS wrong-person
         self.assertNotIn('salary_slip_person_mismatch', self._red_blockers(app))       # …but does NOT block
@@ -619,15 +619,15 @@ class TestIncomeGateV2(TestCase):
     def test_str_route_optional_epf_mismatch_does_not_block(self):
         app = self._app(route='str', earner='mother')
         ic = self._doc(app, 'parent_ic')
-        ic.vision_name, ic.vision_nric = 'Vasagi Sadayel', '030303-01-6280'
+        ic.vision_name, ic.vision_nric = 'Malarvizhi Sellaiyah', '030303-01-6280'
         ic.save()
         str_doc = self._doc(app, 'str')
-        str_doc.vision_fields = {'fields': {'recipient_name': 'Vasagi Sadayel',
+        str_doc.vision_fields = {'fields': {'recipient_name': 'Malarvizhi Sellaiyah',
                                             'recipient_nric': '030303-01-6280',
                                             'status': 'diluluskan', 'year': '2026'}}
         str_doc.save()
         epf = self._doc(app, 'epf')
-        epf.vision_fields = {'fields': {'name': 'Pilaapparao Appana', 'nric': '030303-05-5058'}}
+        epf.vision_fields = {'fields': {'name': 'Odayappan Vellaichamy', 'nric': '030303-05-5058'}}
         epf.save()
         self.assertEqual(self._red_blockers(app), [])   # EPF mismatch on the STR route never blocks
 
