@@ -283,7 +283,7 @@ def build():
 
     sections = [
         ('About Me', 'Name, NRIC (one-time, pre-filled at sign-in), contact, school, preferred call language'),
-        ('My Family', 'Household income, household size, who supports the family, STR/JKM if applicable'),
+        ('My Family', 'Household income, household size, who supports the family, STR if applicable'),
         ('My Results', 'Your SPM / STPM grades (re-uses what you have already entered on HalaTuju)'),
         ('My Plans', 'What you intend to study, where, and how confident you are (it is fine to be still deciding)'),
         ('Support', 'Other scholarships you are pursuing, anything else you would like us to know, consent to contact'),

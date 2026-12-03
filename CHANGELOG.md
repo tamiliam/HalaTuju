@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: the JKM tick is retired - no cockpit warning, no JKM question on the bursary form (owner decision, 2026-12-03)
+
+- **API (c52a6fd69):** the `jkm_high_income` rule is gone from the anomaly engine. The submit accepts and ignores `receives_jkm` and no longer writes it to the profile. The gap prompt no longer sends the tick. The STR line stays. No migration. No PROMPT_VERSION change.
+- **Web (165de5bfc):** the JKM switch is gone from the bursary apply form (the STR switch stays). The "Receives JKM" row is gone from Your application. The scholarship deck, landing and onboarding text no longer mention JKM as a signal.
+- **Why:** need rests on income documents that can be checked, not on an unchecked tick.
+- **Live counts before the change (read-only, run by the lead on 3 Dec 2026):** profiles with the tick = 52. The warning fired on 3 rejected and 5 shortlisted applications. The gate bound and fired on 5 (the 5 held shortlisted cases, which this change unblocks). Stored interview answers about it = 0.
+- **Saved AI interview questions (read-only count, 3 Dec 2026):** 42 applications hold saved AI gaps; 0 mention JKM or welfare; no shortlisted application holds any saved AI gap. So no held case keeps a JKM question after the release.
+- **Old findings:** no code generates a `jkm_high_income` finding any more. An old or late-saved one is accepted and is harmless; 0 exist today. Old stored JKM interview text may still be read by the refine prompt; left on purpose (0 exist).
+- **Deliberate test changes:** `TestJkmHighIncome.test_flag_when_jkm_with_income_over_3000` is now `TestJkmHighIncomeRetired.test_no_flag_when_jkm_ticked_with_income_5000`. `TestJkmHighIncome.test_no_flag_when_jkm_with_low_income` is now `TestJkmHighIncomeRetired.test_no_flag_just_over_the_old_threshold`. `TestAnomalyShape.test_multiple_flags_in_registration_order` uses two other flags. `TestEveryFlagIsRouted.test_the_flag_set_is_discovered_whole` floor goes from 19 to 18, plus a check that `jkm_high_income` is not produced. Web: two `scholarship.test.ts` tests now expect no `receivesJkm`.
+- **Reviews:** API Opus round 1 failed on a fixture budget point only, fixed; Opus round 2 PASS WITH NOTES. Web Sonnet PASS. Notes left as they are: the profile writer still receives the tick gated "do not claim" (`profile_prompts.py`); a superuser can still edit `receives_jkm` in the Django admin; nothing reads either into a flag.
+- **Left on purpose:** the `receives_jkm` model field and its column stay (no migration). The read-only serializers still show the stored value.
+- **Release note:** the API and web parts ship in the SAME train, never the web first. An old cached form that still sends `receives_jkm` submits with no error.
+- **Owner phone checks:** (a) open one held case in the cockpit: the JKM question is gone from the flags and the interview list, and Approve and Decline work as before. (b) Open the bursary apply form: the STR switch is there and no JKM switch.
+- **Guide and FAQ:** no change needed (they do not mention JKM).
+
 ### docs: OCR roadmap close-out notes (2026-12-03)
 
 `docs/plans/ocr-first-roadmap.md` gets a "Close-out (OCR lane, 3 Dec 2026)" section: what is on main, what waits for the 16:00 train on 4 Dec, what waits for the owner or the lead (phone checks, the EPF paid run, lane switches, the OCR-15 capture and census), and the debt handed to the lead. Docs only. No code, no migration.

@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-03 — The JKM tick no longer drives a warning, a gate or a profile write (owner)
+
+Owner decision, yes on 2 Dec 2026, confirmed 3 Dec 2026 11:00 MYT after seeing the live counts.
+- **Decision.** The "receives JKM" tick on the bursary form is retired. The `jkm_high_income` warning is gone from the cockpit anomaly engine, so it can no longer hold a case. The submit accepts and ignores `receives_jkm` and does not write it to the profile. The gap prompt no longer sends it. The web form has no JKM switch. STR stays.
+- **Why.** Need stays on auditable income evidence (see the need-signal principle: no subjective proxies). An unchecked tick is not evidence, and it held 5 shortlisted cases.
+- **Counts (3 Dec 2026, read-only).** 52 profiles with the tick; the warning fired on 3 rejected and 5 shortlisted applications; 0 stored interview answers and 0 saved AI gaps mention JKM or welfare.
+- **Left on purpose.** The `receives_jkm` field and column stay (no migration); the Django admin and read-only serializers still show it; the profile writer still gets it gated "do not claim". Nothing turns it into a flag.
+- **Ship.** API and web in the same train, never web first. See the 2026-12-03 CHANGELOG entry.
+
 ## 2026-11-28 — TD-799: a spending row's direction comes from its DuitNow type alone
 
 Vircle's export swapped the TX Type words around 16 Nov 2026: a payment to a shop arrives as "Received" (Entry Type DEBIT) and money in from a person as "Spend" (CREDIT). Older files carry the old, correct words, and Entry Type has drifted too. The DuitNow type is the one column that has meant the same thing in every export.
