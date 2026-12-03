@@ -10481,3 +10481,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 **Note:** some staff names are real admin accounts that the product still uses; `sandbox-safety.test.ts`:93 keeps them on purpose as a guard list. The owner decides whether staff names in docs and tests count as private. These lists come from searches for the names TD-887 met; the audit should search more widely.
 
 **Fix (after the audit):** the same method as TD-884 and TD-887: invented names, and each assert keeps its meaning.
+
+### [TD-889] The phone test warm-up was English only, so Malay and Tamil cells timed out - low
+
+**Raised 2026-12-03 (a full mobile-check on the reviewer stack lost 76 of 848 cells; the owner chose fix A).** The warm-up in `halatuju-web/mobile-check/warmup.ts` opened each page once, in English. Malay and Tamil come as lazy message slices, and `next dev` compiles a slice the first time a page asks for it. On a busy machine those compiles ran inside the measured ms/ta cells and the network-idle wait timed out. **Fixed 2026-12-03 (branch `misc-td889-warmup`):** the warm-up makes one pass per language (en, ms, ta) and, for ms and ta, waits for `<html lang>` and a quiet network. Suite file only; the 30 s step timeouts, retries (0) and workers are not changed. **Still open:** the warm-up is about three times longer. If the run time becomes a problem, warm one page per message slice in ms and ta in place of every page.
