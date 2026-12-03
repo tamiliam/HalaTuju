@@ -10422,7 +10422,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 Left for the history-purge decision: migration 0125_donation_signer_emails.py line 10 (migrations are never edited).
 
-Fixed 2026-12-03 (owner call): the old support-contact line in CHANGELOG.md (line 29713 as at commit 5ce64b86e) now holds an invented address and an invented phone number. The live app shows neither value; an earlier change moved all user-facing copy to the contact@ mailbox.
+Fixed 2026-12-03 (owner call): the old support-contact line in CHANGELOG.md (line 29713 as at commit 5ce64b86e) now holds the public support contacts that the owner gave, in place of a personal phone number and a personal address. The live app shows neither old value; an earlier change moved all user-facing copy to the contact@ mailbox.
 
 Owner call 2026-12-03 (leave it; listed for the git-history decision): a second address of the owner stands in docs and inside runnable gcloud commands (for example `docs/decisions.md` 9837 and 15560, `CHANGELOG.md` 518-521; line numbers here and in the two lines above are as at commit 5ce64b86e). Not touched. Git history is cleaned later as its own planned job, with the owner yes at run time.
 
