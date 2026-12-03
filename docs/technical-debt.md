@@ -10423,3 +10423,19 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 Left for the history-purge decision: migration 0125_donation_signer_emails.py line 1 (migrations are never edited).
 
 On hold with the owner: CHANGELOG.md line 29713 (a support phone and mailbox; public contact or not).
+
+### [TD-892] ERROR log lines hold the error class name only, so Sentry gets no stack trace - low
+
+**Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** TD-842, TD-860 and TD-862 changed every error log line in the mail modules and the courses app to hold an id and the error class name only. That closed the leak of addresses and raw error text. The cost: these ERROR lines no longer carry a traceback, so an operator (and Sentry) sees the class of the error but not where it came from. Examples: `apps/scholarship/services/decline.py:551` and `:568`, `apps/courses/views_staff.py:157`, `apps/courses/views_admin.py:562`, `apps/courses/supabase_admin.py:247`, `:280`, `:298`, `:384`, and the payment-run mails. This is a deliberate trade-off, not a bug. **Option when someone picks it up:** send the traceback to Sentry only (with its own data scrubbing on), and keep the log line as it is. The owner must decide.
+
+### [TD-893] Two old log lines still write an address - low
+
+**Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** TD-842, TD-860 and TD-862 did not change these lines, so they still write an email address to the log: `apps/courses/supabase_admin.py:77-79` (a warning that names the invitee address) and `apps/scholarship/sponsor_notify.py:93` (the address and a full traceback; `:104` also logs a traceback). The deliberate AUDIT line at `apps/courses/views_staff.py:192` is not part of this entry (the lead ruled that it stays). **Fix when scheduled:** the same pattern as TD-860: log the row id and the error class name only, and add a test that reads the log.
+
+### [TD-894] notify_contact_submissions prints the text of a database error - low
+
+**Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** `apps/scholarship/management/commands/notify_contact_submissions.py:46` prints `str(e)` of a database error to stdout. The text of a database error can repeat the values of a row, and the job output goes to the Cloud Run log. **Fix when scheduled:** print the error class name only, and add a test.
+
+### [TD-895] Old stored invitation send errors keep the raw provider text - low
+
+**Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** From TD-860 on, a failed invitation stores "Mail could not be sent (ErrorClass)" in `last_send_error`. Rows that failed before that change still hold the raw text from the mail provider, and that text can hold an address. No back-fill was made, and the purge of expired invitations blanks the email and the name but not this field. **A fix is a write to live rows, so it needs the owner's yes.** Two parts when scheduled: (1) a one-off, counted clean-up of the old rows; (2) make the purge blank `last_send_error` too.
