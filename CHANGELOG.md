@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-841 campus list - the full API suite on the stack head found 4 old tests the campus work broke (2026-12-03)
+
+- **Import door:** `offer_exact.ipg_campus_names` read `Institution` straight from `apps.courses.models`. It now reads it through `apps.courses.public` (a re-export of the same model). Same query, same rows, same answers. The model register records the new digest under 2.10.3 `also_ok`, and the TD-841 known-gap entry now names the new import line.
+- **Dry-run truth tests:** three tests built a report summary by hand without the `ipg_campus_list` key the campus work added. They now pass an empty campus-list summary. Tests only.
+- **Why missed:** the campus rounds ran targeted tests only; both test files are older than the campus branch.
+
 ### test: Clean 1 / TD-843 - the fake-IC guard reads the test folders by a glob (tests only, NOT YET RUN, 2026-12-02)
 
 - **What changed:** `test_fake_ics_guard.py` no longer keeps a list of 284 file names. It now guards every text file (`.py`, `.json`, `.html`, `.txt`, `.csv`) in `apps/scholarship/tests/` and `apps/courses/tests/`, with their fixture sub-folders: 947 files today (901 Python, 21 JSON, 25 HTML). A new test file or fixture is guarded from its first commit, with no list to update.

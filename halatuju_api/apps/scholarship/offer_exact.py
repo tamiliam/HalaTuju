@@ -229,8 +229,8 @@ def ipg_campus_names() -> tuple:
     time from the catalogue (`apps.courses` Institution, institution_id IPG-*); never written in code. Fails
     closed: a read that fails (logged) gives (), and an empty list locks no campus."""
     try:
-        from apps.courses.models import Institution
-        return tuple(Institution.objects.filter(institution_id__startswith='IPG-')
+        from apps.courses import public as courses_public
+        return tuple(courses_public.Institution.objects.filter(institution_id__startswith='IPG-')
                      .values_list('institution_name', flat=True))
     except Exception:  # fail closed: no list, no campus lock (the AI reads the letter)
         logger.exception('rules lane ua:PISMP: the IPG campus list could not be read; no campus locks')

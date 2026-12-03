@@ -172,7 +172,7 @@ _KNOWN_GAPS = {
             'can open or close a rules lane with no offer_parse bump; THIS match can only send a letter to the '
             'AI, never change what the parser read. Other catalogue rows can: the IPG-* rows change what the '
             'PISMP lane reads (TD-841; the Institution entry below).'),
-        'apps/courses/models/__init__.py:Institution via apps/scholarship/offer_exact.py': (
+        'apps/courses/public.py:Institution via apps/scholarship/offer_exact.py': (
             'KNOWN GAP (TD-841). offer_exact.ipg_campus_names reads the catalogue Institution rows IPG-* at '
             'run time: the closed campus list the PISMP rules lane matches TEMPAT PENGAJIAN against. These '
             'rows are live data that change without a deploy, so adding, removing or renaming an IPG-* row '
