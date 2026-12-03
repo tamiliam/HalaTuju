@@ -22,7 +22,7 @@ Investigating the two reported cases surfaced **a third student nobody had repor
 |-----|---------|----------------|--------------|
 | 36 | Thavasri A/P Kumarasamy | `8000400171003` | `8000400176805` |
 | 27 | Lavanya A/P Rajakumar | `8000400171009` | `8000400177350` |
-| 75 | Pravin A/L Kannan | `8000400171001` | `8000400176929` |
+| 75 | Dhanesh A/L Ramasamy | `8000400171002` | `8000400176418` |
 
 All three were corrected in production on 2026-07-30 via guarded `UPDATE` (old value in the
 `WHERE` clause). Post-correction state verified: 46 wallets on file, 0 in the suspect band,
@@ -46,7 +46,7 @@ whose **first 13 digits are the student's e-Wallet ID**:
 
 The Action Centre asks for the **last 4 digits**, prefixing `800040017`. A student reading
 the DuitNow field types its final four — `1003` — producing `8000400171003`. That is
-exactly the value that was stored. Lavanya (`1009`) and Pravin (`1001`) match the same
+exactly the value that was stored. Lavanya (`1009`) and Dhanesh (`1002`) match the same
 shape, all three ending `100x` from sub-accounts `0100x`.
 
 **So this was never "the student supplied a rival identifier".** It was an 18-digit number
@@ -143,7 +143,7 @@ THIS scope, with what each changes:
    idiom. These fixtures must be updated **deliberately**, to in-band suffixes — not by loosening the
    rule. Run the FULL suite, never new-tests-only.
 6. **"A spec's worked examples must become executable tests in the SAME change"** (2026-07-08). → the
-   three real production values (`…171003`, `…171009`, `…171001`) become named regression tests, and
+   three real production values (`…171003`, `…171009`, `…171002`) become named regression tests, and
    all 46 genuine values are asserted to pass.
 7. **"Validate a parser/heuristic against REAL data before deploy"** (L86 / 2026-06-11 / 2026-07-25).
    → already satisfied: the band rule was tested against all 46 live wallets and the 3 known-bad
@@ -294,9 +294,9 @@ variant suffices.
   01:00) was therefore never going to send a stale number.
   **Lesson: the existence of a manual management command does not mean a human runs it —
   check Cloud Scheduler before asserting an operational gap.**
-- **Pravin's activation is unconfirmed.** His `vircle_activated_at` was stamped against the
+- **Dhanesh's activation is unconfirmed.** His `vircle_activated_at` was stamped against the
   wrong number and Vircle confirmed only Thavasri's. He has never been paid, so the next run
-  is his first, and a payment to a non-activated wallet bounces. Confirm `…176929` is live.
+  is his first, and a payment to a non-activated wallet bounces. Confirm `…176418` is live.
 - **No open payment run exists** (13 cancelled, 3 completed). The August run must be created
   fresh; check the three snapshots before the maker signs, since the snapshot freezes at
   creation and the CSV prefers it over the live record.

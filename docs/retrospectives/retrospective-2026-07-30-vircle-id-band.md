@@ -10,7 +10,7 @@
 
 Vircle reported two bursary recipients whose stored eWallet ID was actually their **DuitNow
 Transfer account number**. Investigating the two surfaced **a third nobody had reported** — app 75
-(PRAVIN) — found by the numeric shape of the stored value rather than by any alert. All three were
+(DHANESH) — found by the numeric shape of the stored value rather than by any alert. All three were
 corrected on production the same day. **July's RM400 had already reached the right accounts**
 (Vircle caught the mismatch by hand at the payment-run stage), so no ledger remediation was needed.
 
@@ -130,7 +130,7 @@ Logged in full in `docs/decisions.md` (3 entries):
 
 - **ms/ta first drafts** for `walletIdEcho`, `walletIdCheck`, `errorDuitnow`.
 - **Owner, in order:** the one-off sweep asking Vircle to confirm all 46 IDs on file; confirm
-  Pravin's `…176929` is activated; create the August run fresh and check the three snapshots before
+  Dhanesh's `…176418` is activated; create the August run fresh and check the three snapshots before
   the maker signs.
 - **TD-199** — the band's ~55-student headroom before roll-over.
 - **Held, not scheduled:** the first-time-wallet flag (advisory only, per decisions.md 2026-07-24).

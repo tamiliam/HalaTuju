@@ -8037,8 +8037,8 @@ is assigned; it is a paid feature, so it comes after #7.
 1. **`BILLING_USAGE_ENABLED` — DUE TODAY, 1 AUGUST. Still not flipped.** Env var via
    `--update-env-vars`, not a deploy.
 2. ~~**Confirm 46 eWallet IDs with Vircle**~~ — **DONE (owner, 2026-08-01).** ⚠ Note for whoever
-   audits the August run: `…176929` does NOT appear in `bank_accounts.account_number` on
-   production, so the eWallet identifiers evidently live outside that table. Pravin's activation
+   audits the August run: `…176418` does NOT appear in `bank_accounts.account_number` on
+   production, so the eWallet identifiers evidently live outside that table. Dhanesh's activation
    could not be verified independently; the item is closed on the owner's word.
 3. **Decide TD-198** — an awarded student cannot be declined directly and there is no admin
    withdrawal route once the award email has gone. **47 sit in `awarded`.**
@@ -8110,8 +8110,8 @@ waiting: **application #106 is `shortlisted` with a red income card that should 
 **▶ OWNER, DATED AND OUTRANKING THE ABOVE:**
 1. **`BILLING_USAGE_ENABLED` flips 1 AUGUST — tomorrow.** Env var via `--update-env-vars`, not a
    deploy.
-2. **Confirm 46 eWallet IDs with Vircle before the August payment run**, and check Pravin's
-   `…176929` is activated (his stamp was set against the wrong number).
+2. **Confirm 46 eWallet IDs with Vircle before the August payment run**, and check Dhanesh's
+   `…176418` is activated (his stamp was set against the wrong number).
 3. **Decide TD-198** — an awarded student cannot be declined directly and there is no admin
    withdrawal route once the award email has gone. **47 sit in `awarded`.**
 4. **Tamil first drafts** — the whole `admin.requests.owner.analysis*` block plus
@@ -8312,7 +8312,7 @@ Brief `docs/plans/archive/2026-07-30-vircle-wallet-id-validation-roadmap.md`; re
 **NO migration.** `pytest` **3893** scholarship + **1260** courses/reports · `jest` **1184** ·
 `tsc` clean.
 - **Why:** Vircle reported two recipients whose stored eWallet ID was their **DuitNow Transfer
-  account number**. A **third nobody reported** (app 75, PRAVIN) was found by the shape of the
+  account number**. A **third nobody reported** (app 75, DHANESH) was found by the shape of the
   stored value. All three corrected on prod 2026-07-30; **July's payment had already reached the
   right accounts** (Vircle caught it by hand), so there was no ledger remediation.
 - **⚠ THE MECHANISM, because every "obvious" fix gets it wrong:** a DuitNow number is **18 digits
@@ -8350,7 +8350,7 @@ Brief `docs/plans/archive/2026-07-30-vircle-wallet-id-validation-roadmap.md`; re
   (a 2026-07-24 refactor left `{month}` unrendered in a sibling and the goldens stayed green), so it
   now has its own test asserting no placeholder survives.
 - **⚠ REACH LIMIT — the activation email is blind to already-activated accounts.**
-  `pending_activation_rows` filters to a blank "Activated On", and Thavasri + Pravin were marked
+  `pending_activation_rows` filters to a blank "Activated On", and Thavasri + Dhanesh were marked
   active on 24 Jul, so it would NOT have caught either. **The existing 46 need a ONE-OFF sweep**
   (owner email, below).
 - **⛔ CONFIRM-AGAINST-VIRCLE IS OUT OF SCOPE ON TWO GROUNDS — do not re-propose.** The owner
@@ -8364,7 +8364,7 @@ Brief `docs/plans/archive/2026-07-30-vircle-wallet-id-validation-roadmap.md`; re
   `AUDIT vircle_id_set`.
 - **▶ OWNER, IN ORDER:** (1) **one-off email asking Vircle to confirm all 46 eWallet IDs on file** —
   3 wrong in 46 were found by an odd numeric shape, and an in-band wrong id is invisible to any
-  query, so 3 is a floor not a count; (2) confirm **Pravin's `…176929` is activated** (his stamp was
+  query, so 3 is a floor not a count; (2) confirm **Dhanesh's `…176418` is activated** (his stamp was
   set against the wrong number and Vircle confirmed only Thavasri's — the August run is his first
   payment, and a payment to a non-activated wallet bounces); (3) **create the August run fresh** —
   none is open (13 cancelled, 3 completed) — and check the three snapshots before Poongulali signs,
