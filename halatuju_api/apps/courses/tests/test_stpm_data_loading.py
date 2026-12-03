@@ -145,5 +145,5 @@ class TestTidyParentageMarker:
 
     def test_cannot_eat_a_letter_from_an_adjacent_name(self):
         # 'A' and 'P' as whole tokens only — a name ENDING in those letters is not a marker.
-        assert tidy_parentage_marker('REVATHI A/ P SANTHANAM') == 'REVATHI A/P SANTHANAM'
+        assert tidy_parentage_marker('ANUSHYA A/ P MARIMUTHU') == 'ANUSHYA A/P MARIMUTHU'
         assert tidy_parentage_marker('MAYA / P SOMETHING') == 'MAYA / P SOMETHING'

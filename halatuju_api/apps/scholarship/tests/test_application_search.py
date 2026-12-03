@@ -48,7 +48,7 @@ class ApplicationSearchTest(TestCase):
             )
 
         mk('s1', 'Vikram Raj A/L Selvanathen', '080918-08-1813',
-           phone='+60 12-345 6789', email='vikram.b40@mailtest.org')
+           phone='+60 12-345 6789', email='student.b40@example.org')
         # NAVIN mirrors the real bug: email only in notify_email, contact_email blank.
         mk('s2', 'NAVIN A/L RAJENDRAN', '070707-07-0707', status='submitted',
            notify_email='navin@notifyonly.test')
@@ -78,7 +78,7 @@ class ApplicationSearchTest(TestCase):
         self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 
     def test_search_by_email(self):
-        body = self.client.get('/api/v1/admin/scholarship/applications/?q=mailtest.org').json()
+        body = self.client.get('/api/v1/admin/scholarship/applications/?q=example.org').json()
         self.assertEqual(body['count'], 1)
         self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 

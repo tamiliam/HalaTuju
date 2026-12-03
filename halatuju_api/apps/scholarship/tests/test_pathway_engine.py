@@ -34,10 +34,10 @@ def _offer_doc(fields, *, pname='Arvindran Selvapathi', pnric='710829-02-5709',
     )
 
 
-# A UTeM diploma offer (modelled on one of the user's samples) — invented student Tineshwaran's,
+# A UTeM diploma offer (modelled on one of the user's samples) — invented student Tharmarajan's,
 # used as a wrong-person letter on Arvindran's profile.
-TINESHWARAN_OFFER = {
-    'candidate_name': 'TINESHWARAN A/L MUNIANDY',
+THARMARAJAN_OFFER = {
+    'candidate_name': 'THARMARAJAN A/L VELUSAMY',
     'candidate_nric': '000101141357',
     'programme': 'DIPLOMA KEJURUTERAAN ELEKTRIK',
     'institution': 'Universiti Teknikal Malaysia Melaka',
@@ -50,7 +50,7 @@ TINESHWARAN_OFFER = {
 
 class TestStudentOfferCheck(SimpleTestCase):
     def test_wrong_person_fails_name_and_ic(self):
-        chk = student_offer_check(_offer_doc(TINESHWARAN_OFFER))
+        chk = student_offer_check(_offer_doc(THARMARAJAN_OFFER))
         self.assertEqual(chk['name'], 'mismatch')
         self.assertEqual(chk['ic'], 'mismatch')
         # Data points still surfaced.
@@ -62,7 +62,7 @@ class TestStudentOfferCheck(SimpleTestCase):
     def test_own_letter_matches(self):
         # Same person on the profile → both identity checks pass.
         chk = student_offer_check(_offer_doc(
-            TINESHWARAN_OFFER, pname='Tineshwaran Muniandy', pnric='000101-14-1357'))
+            THARMARAJAN_OFFER, pname='Tharmarajan Velusamy', pnric='000101-14-1357'))
         self.assertEqual(chk['name'], 'match')
         self.assertEqual(chk['ic'], 'match')
 
@@ -70,15 +70,15 @@ class TestStudentOfferCheck(SimpleTestCase):
         # The NRIC is the strong check: a small name spelling diff is 'partial'/'mismatch'
         # but the IC still confirms identity.
         chk = student_offer_check(_offer_doc(
-            TINESHWARAN_OFFER, pname='Tineshwaran A/L Muniandi', pnric='000101141357'))
+            THARMARAJAN_OFFER, pname='Tharmarajan A/L Velusami', pnric='000101141357'))
         self.assertEqual(chk['ic'], 'match')
 
     def test_ocr_flaky_offer_nric_still_matches(self):
         # The offer NRIC is OCR-flaky (image-Gemini drops/garbles a digit — observed on #36).
         # A near-match (dropped pair) is OCR noise, not a different person → 'match' (identity is
         # anchored on the IC + profile NRIC, read reliably). No false wrong-person flag.
-        fields = dict(TINESHWARAN_OFFER, candidate_nric='0001011357')   # '14' pair dropped
-        chk = student_offer_check(_offer_doc(fields, pname='Tineshwaran Muniandy',
+        fields = dict(THARMARAJAN_OFFER, candidate_nric='0001011357')   # '14' pair dropped
+        chk = student_offer_check(_offer_doc(fields, pname='Tharmarajan Velusamy',
                                              pnric='000101-14-1357'))
         self.assertEqual(chk['ic'], 'match')
 
@@ -132,13 +132,13 @@ class TestStudentOfferCheck(SimpleTestCase):
         # ("MALINAA A/P MANIKKAM" for MALINA). The name_match mismatch is rescued by the
         # tolerant same-person matcher (the _nric_close counterpart for the name), so the
         # student's own letter never raises a false wrong-person flag.
-        fields = dict(TINESHWARAN_OFFER, candidate_name='MALINAA A/P MANIKKAM',
+        fields = dict(THARMARAJAN_OFFER, candidate_name='MALINAA A/P MANIKKAM',
                       candidate_nric='')
         chk = student_offer_check(_offer_doc(fields, pname='MALINA A/P MANIKKAM',
                                              pnric='080725-04-0054'))
         self.assertEqual(chk['name'], 'match')
         # a genuinely different person is STILL a mismatch (no over-rescue).
-        chk2 = student_offer_check(_offer_doc(TINESHWARAN_OFFER, pname='MALINA A/P MANIKKAM',
+        chk2 = student_offer_check(_offer_doc(THARMARAJAN_OFFER, pname='MALINA A/P MANIKKAM',
                                               pnric='080725-04-0054'))
         self.assertEqual(chk2['name'], 'mismatch')
 
@@ -148,7 +148,7 @@ class TestStudentOfferCheck(SimpleTestCase):
         # strict read said mismatch and only a full tolerant 'match' rescued, so the student's own
         # letter blocked. It now reads 'partial' (amber), never red, and never blocks.
         from apps.scholarship.doc_red_keys import person_red
-        fields = dict(TINESHWARAN_OFFER, candidate_name='YAMINAA KUMMARAN DEVI SELVAM RANI',
+        fields = dict(THARMARAJAN_OFFER, candidate_name='YAMINAA KUMMARAN DEVI SELVAM RANI',
                       candidate_nric='')
         chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
                                              pnric='080725-04-0054'))
@@ -158,7 +158,7 @@ class TestStudentOfferCheck(SimpleTestCase):
     def test_req67_fewer_offer_parts_with_echo_is_partial(self):
         # The other direction: the letter carries FEWER parts than the profile, with an echo.
         # name_match already calls the clean form of this 'partial'; the echo must not turn it red.
-        fields = dict(TINESHWARAN_OFFER, candidate_name='YAMINAA KUMMARAN', candidate_nric='')
+        fields = dict(THARMARAJAN_OFFER, candidate_name='YAMINAA KUMMARAN', candidate_nric='')
         chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
                                              pnric='080725-04-0054'))
         self.assertEqual(chk['name'], 'partial')
@@ -169,7 +169,7 @@ class TestStudentOfferCheck(SimpleTestCase):
         for offer_name in ('PRIYA KUMMARAN DEVI SELVAM RANI',     # first name differs
                            'YAMINAA RAJAN DEVI SELVAM RANI',      # second name differs
                            'SITI AMINAH ABDULLAH'):               # nothing in common
-            fields = dict(TINESHWARAN_OFFER, candidate_name=offer_name, candidate_nric='')
+            fields = dict(THARMARAJAN_OFFER, candidate_name=offer_name, candidate_nric='')
             chk = student_offer_check(_offer_doc(fields, pname='YAMINAA KUMARAN DEVI',
                                                  pnric='080725-04-0054'))
             self.assertEqual(chk['name'], 'mismatch', offer_name)
@@ -177,18 +177,18 @@ class TestStudentOfferCheck(SimpleTestCase):
 
     def test_grossly_different_nric_still_mismatches(self):
         # A genuinely different person's NRIC (many digits differ) is still a real mismatch.
-        fields = dict(TINESHWARAN_OFFER, candidate_nric='990101050101')
-        chk = student_offer_check(_offer_doc(fields, pname='Tineshwaran Muniandy',
+        fields = dict(THARMARAJAN_OFFER, candidate_nric='990101050101')
+        chk = student_offer_check(_offer_doc(fields, pname='Tharmarajan Velusamy',
                                              pnric='000101-14-1357'))
         self.assertEqual(chk['ic'], 'mismatch')
 
     def test_ic_unreadable_when_absent_but_extracted(self):
-        fields = dict(TINESHWARAN_OFFER, candidate_nric='')
+        fields = dict(THARMARAJAN_OFFER, candidate_nric='')
         chk = student_offer_check(_offer_doc(fields))
         self.assertEqual(chk['ic'], 'unreadable')
 
     def test_pending_when_not_extracted(self):
-        chk = student_offer_check(_offer_doc(TINESHWARAN_OFFER, student_verdict=None))
+        chk = student_offer_check(_offer_doc(THARMARAJAN_OFFER, student_verdict=None))
         # Nothing run yet → identity checks can't be trusted; but fields still echoed.
         # (extracted=False only flips empty-field statuses to 'pending'; here fields are
         # present so name/ic compute normally — assert the data echo instead.)
@@ -310,22 +310,22 @@ class TestOfferPathwayMatch(SimpleTestCase):
 class TestStudentOfferCheckPathway(SimpleTestCase):
     """student_offer_check surfaces the offer-vs-declared reconciliation."""
 
-    _OWN = dict(pname='Tineshwaran Muniandy', pnric='000101-14-1357')
+    _OWN = dict(pname='Tharmarajan Velusamy', pnric='000101-14-1357')
 
     def test_pathway_unknown_when_nothing_declared(self):
-        chk = student_offer_check(_offer_doc(TINESHWARAN_OFFER, **self._OWN))
+        chk = student_offer_check(_offer_doc(THARMARAJAN_OFFER, **self._OWN))
         self.assertEqual(chk['pathway'], 'unknown')
 
     def test_pathway_match_on_naming_quirk(self):
         chk = student_offer_check(_offer_doc(
-            TINESHWARAN_OFFER, **self._OWN,
+            THARMARAJAN_OFFER, **self._OWN,
             declared={'pre_u_institution': 'UTeM Melaka'}))
         # Offer institution "Universiti Teknikal Malaysia Melaka" shares "melaka".
         self.assertEqual(chk['pathway'], 'match')
 
     def test_pathway_mismatch_on_different_field(self):
         chk = student_offer_check(_offer_doc(
-            TINESHWARAN_OFFER, **self._OWN,
+            THARMARAJAN_OFFER, **self._OWN,
             declared={'course_name': 'Diploma Senibina', 'institution': 'UTeM'}))
         # Offer is "Diploma Kejuruteraan Elektrik" — a different field → mismatch.
         self.assertEqual(chk['pathway'], 'mismatch')
@@ -337,12 +337,12 @@ class TestChosenInstitutionStatus(SimpleTestCase):
     tick: the offer institution vs the SHOWN `chosen_programme.institution` — distinct from
     `institution_status`, which compares the pre-U `pre_u_institution` (blank for tertiary)."""
 
-    _OWN = dict(pname='Tineshwaran Muniandy', pnric='000101-14-1357')
+    _OWN = dict(pname='Tharmarajan Velusamy', pnric='000101-14-1357')
 
     def test_matches_shown_chosen_programme_institution(self):
         # A poly student: chosen_programme.institution set, pre_u_institution blank.
         chk = student_offer_check(_offer_doc(
-            TINESHWARAN_OFFER, **self._OWN,
+            THARMARAJAN_OFFER, **self._OWN,
             declared={'institution': 'Universiti Teknikal Malaysia Melaka'}))
         self.assertEqual(chk['chosen_institution_status'], 'match')
         # The pre-U comparison has nothing to compare (pre_u_institution is blank).
@@ -350,12 +350,12 @@ class TestChosenInstitutionStatus(SimpleTestCase):
 
     def test_clashes_on_a_different_institution(self):
         chk = student_offer_check(_offer_doc(
-            TINESHWARAN_OFFER, **self._OWN,
+            THARMARAJAN_OFFER, **self._OWN,
             declared={'institution': 'Politeknik Sultan Idris Shah'}))
         self.assertEqual(chk['chosen_institution_status'], 'clash')
 
     def test_unknown_when_no_chosen_programme_institution(self):
-        chk = student_offer_check(_offer_doc(TINESHWARAN_OFFER, **self._OWN))
+        chk = student_offer_check(_offer_doc(THARMARAJAN_OFFER, **self._OWN))
         self.assertEqual(chk['chosen_institution_status'], 'unknown')
 
 

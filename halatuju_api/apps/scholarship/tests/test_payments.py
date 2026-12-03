@@ -203,7 +203,7 @@ class TestEligibility(TestCase):
         self.assertTrue(payments.eligibility(app, date(2026, 8, 1))['started'])
 
     def test_continuing_pismp_not_paid_before_september(self):
-        # Tavanisah case: a continuing PISMP student (reported a prior year) is excluded from an
+        # One student's case: a continuing PISMP student (reported a prior year) is excluded from an
         # August run and only appears in September (the PISMP floor).
         app = _make_app(self.cohort, self.org, pathway='pismp', reporting=date(2024, 8, 26))
         self.assertFalse(payments.eligibility(app, date(2026, 8, 1))['started'])

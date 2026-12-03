@@ -105,7 +105,7 @@ class MisreadConnectorReadsCloseTests(SimpleTestCase):
 
     def test_the_case_1048_shape(self):
         # A long given name one letter off, ALE for A/L, a five-letter father's name two letters off.
-        self.assertTrue(near_miss('Kandasamyrbj Ale Raxyn', 'KANDASAMYRAJ A/L RAMAN'))
+        self.assertTrue(near_miss('Muthusamyrbj Ale Raxyn', 'MUTHUSAMYRAJ A/L RAMAN'))
 
 
 class GluedStaysMismatchTests(SimpleTestCase):

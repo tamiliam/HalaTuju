@@ -214,8 +214,8 @@ def _same_utility_holder(a, b):
 
 def _reconciled_holder_name(application, raw_name):
     """The cleanest read of THIS account holder across the household's utility bills.
-    A wrinkled / cut bill can drop a letter — 'HANA BALAN A/L NARAYANAN' for the clean
-    'THANA BALAN A/L NARAYANAN' — so when another bill carries the SAME person's name,
+    A wrinkled / cut bill can drop a letter — 'HANA KUMAR A/L RAJENDRAN' for the clean
+    'THANA KUMAR A/L RAJENDRAN' — so when another bill carries the SAME person's name,
     prefer the LONGEST, most complete read. Deterministic + auditable; no AI guess.
     Returns ``raw_name`` unchanged when nothing reconciles."""
     raw = (raw_name or '').strip()
@@ -243,7 +243,7 @@ def utility_check(doc, today=None):
     f = _doc_fields(doc)
     # Reconcile OCR variants of the holder across the household's bills — a wrinkled bill
     # that dropped a letter is reported under its clean form, so the row + the flag quote
-    # the full name (e.g. 'HANA BALAN' read from a creased bill → 'THANA BALAN').
+    # the full name (e.g. 'HANA KUMAR' read from a creased bill → 'THANA KUMAR').
     name = _reconciled_holder_name(app, (f.get('name', '') or '').strip())
     monthly = _parse_rm(f.get('amount'))
     arrears = _arrears_amount(f.get('unpaid_balance'))
