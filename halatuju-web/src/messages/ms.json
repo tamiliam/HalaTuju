@@ -1683,7 +1683,6 @@
         "icNo": "No. KP",
         "name": "Nama",
         "address": "Alamat",
-        "notGenuine": "Ini tidak kelihatan seperti foto MyKad sebenar. Sila muat naik semula foto MyKad sebenar anda yang jelas. Tiada apa-apa disekat.",
         "action": {
           "reupload": "Muat naik foto KP anda yang jelas",
           "reuploadTheirs": "Muat naik foto KP mereka yang jelas",

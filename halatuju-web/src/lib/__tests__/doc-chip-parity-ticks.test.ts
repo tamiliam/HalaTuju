@@ -1,9 +1,11 @@
 /**
- * Tick parity pin. The profile ticks (`fieldVerification.ts`) read `documentFacts`; the drawer and the student
- * screen draw the chips the SERVER serves. For every officer case in the shared parity fixture, each fact that
- * FEEDS A TICK must agree with the served chip of the same key on the ONE thing a tick reads: clean match
- * (fact `verified` exactly when the chip is green). A fact with no served chip, or a chip with no fact, counts
- * as not green. Amber / grey / red differences that cannot move a tick are not pinned here.
+ * Tick parity pin. The switched profile ticks (`fieldVerification.ts`) read the chips the SERVER serves; only
+ * `parentName` still reads `documentFacts`. For every officer case in the shared parity fixture, each fact that
+ * FEEDS A TICK must still agree with the served chip of the same key on the ONE thing a tick reads: clean match
+ * (fact `verified` exactly when the chip is green). This keeps the fieldVerification test helper (chips built
+ * from `documentFacts`) honest, and still pins parentName's old rule.
+ * A fact with no served chip, or a chip with no fact, counts as not green. Amber / grey / red differences that
+ * cannot move a tick are not pinned here.
  * (The sibling `doc-chip-parity.test.ts` pins the drawing; this pins the tick feed.)
  */
 import { documentFacts } from '@/lib/cockpitDocFacts'

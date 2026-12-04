@@ -86,18 +86,14 @@ describe('GenuinenessNote — an uploaded sample (H9)', () => {
   const note = (label: string) => ({ key: 'genuineness', status: 'partial', state: 'amber', student_action: 'none',
     kind: 'note', label: `scholarship.docs.${label}` })
 
-  test('the IC checklist draws the served note: sample, or not a real MyKad', () => {
-    const { unmount } = render(<ICChecklist doc={ic([note('genuineness.sampleDoc')])} t={t} />)
+  test('the IC checklist draws the served sample-copy note', () => {
+    render(<ICChecklist doc={ic([note('genuineness.sampleDoc')])} t={t} />)
     expect(screen.getByText('scholarship.docs.genuineness.sampleDoc')).toBeTruthy()
-    unmount()
-    render(<ICChecklist doc={ic([note('icCheck.notGenuine')])} t={t} />)
-    expect(screen.getByText('scholarship.docs.icCheck.notGenuine')).toBeTruthy()
   })
 
   test('B1: no served note chip, no amber note, even when the raw authenticity says not genuine', () => {
     const { container } = render(<ICChecklist doc={ic([])} t={t} />)
     expect(container.textContent).not.toContain('genuineness')
-    expect(container.textContent).not.toContain('notGenuine')
     expect(container.querySelector('.bg-caution-50')).toBeNull()
   })
 })

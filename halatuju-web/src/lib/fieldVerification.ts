@@ -4,9 +4,12 @@ import type { AdminApplicantDocument, AdminScholarshipDetail } from './admin-api
 /**
  * Field-level "verified" ticks for the officer cockpit (owner 2026-07-15). Purely a DISPLAY
  * projection of the document-matching the engines already do: a field is "verified" only when its
- * typed value MATCHES an uploaded, machine-read document. The ticks read `documentFacts`; the drawer
- * and the student screen draw the chips the SERVER serves. The two are kept in step by the tick parity
- * test against the shared fixture. No backend / no MODEL_VERSION involvement — read-only, additive.
+ * typed value MATCHES an uploaded, machine-read document. The switched ticks (name, NRIC, school, grades,
+ * CGPA, address, STR) read the chips the SERVER serves on each document (`doc.chips`, officer audience), the
+ * same chips the drawer and the student screen draw. A document with no served chips ticks nothing.
+ * `parentName` stays on the old rule (`documentFacts` + `guardian_ic_name_match`); the offer ticks read the
+ * offer's `pathway_check`. The tick parity test against the shared fixture still pins facts = chips.
+ * No backend / no MODEL_VERSION involvement — read-only, additive.
  * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity-ticks.test.ts
  *
  * Rules are CONSERVATIVE: a tick shows only on the engine's strongest "clean match" (`verified`)
@@ -70,9 +73,16 @@ export function shownInstitution(
   return (offer?.pathway_check?.institution || '').trim()
 }
 
-/** True when the document's own distilled facts mark `factKey` as a clean match. */
+/** True when the document's SERVED chips hold a green fact chip for `factKey` (first chip by key). */
 function factVerified(doc: AdminApplicantDocument, factKey: string): boolean {
-  // Profile ticks still use the old rules (owner pick s9a = a). To move them onto served chips, change this one place.
+  const chip = (doc.chips || []).find((c) => c.key === factKey && c.kind === 'fact')
+  return chip?.state === 'green'
+}
+
+/** OLD RULE, used ONLY by parentName: the web's own `documentFacts` read. Owner rule (Doc 7 Q-B / tick (c)):
+ * parentName stays on the old rule; the served parent_ic Name chip compares to the income proof, not the
+ * contact name. */
+function factVerifiedOldRule(doc: AdminApplicantDocument, factKey: string): boolean {
   return documentFacts(doc).some((f) => f.key === factKey && f.status === 'verified')
 }
 
@@ -112,8 +122,8 @@ export function fieldVerifications(
   // 2026-11-06, app 262: a typed subject not on the slip was flagged, yet the grades still ticked).
   set('grades', 'results_slip', ['subjects', 'results'], 'resultsSlip')
   // A Matriculation / Asasi / Diploma student's CGPA entered against the CGPA read off her results
-  // (owner 2026-11-06) — the `documentFacts` cgpa fact. A wrong-type page caps it red (TD-858, closed), so it
-  // agrees with the served chip on every row of src/lib/__tests__/doc-chip-parity-ticks.test.ts.
+  // (owner 2026-11-06) — the served cgpa chip. A wrong-type page caps it red (TD-858, closed); the same
+  // agreement is pinned on every row of src/lib/__tests__/doc-chip-parity-ticks.test.ts.
   set('higherCgpa', 'higher_results', 'cgpa', 'higherResults')
 
   // Pathway (all three offer-based ticks). An offer is USABLE for verification unless it's a
@@ -189,10 +199,11 @@ export function fieldVerifications(
   //  · Parent name (request #45): the CONTACT name matches the name read off a live parent/guardian
   //    IC. It used to tick whenever ANY parent IC was read — app 171 showed it beside the mother's
   //    name with only the father's IC on file. The name match is the server's (`vision.name_match`,
-  //    served as `guardian_ic_name_match`); the drawer's Name chip must ALSO be green, so a card
-  //    whose genuineness says it is not an IC cannot lend its read name. No match → no tick.
+  //    served as `guardian_ic_name_match`); the old `documentFacts` Name fact must ALSO be verified (readable, not capped by
+  //    a wrong-type card), so a card that is not an IC cannot lend its read name. NOT the drawer's chip:
+  //    since Doc 7 that chip compares the card with the income proof. No match → no tick.
   const matched = new Set(app.guardian_ic_name_match || [])
-  if (docs.some((d) => d.doc_type === 'parent_ic' && matched.has(d.id) && factVerified(d, 'name'))) {
+  if (docs.some((d) => d.doc_type === 'parent_ic' && matched.has(d.id) && factVerifiedOldRule(d, 'name'))) {
     out.parentName = { source: 'parentIc' }
   }
   //  · STR: only when the proof is BOTH approved (Lulus) AND current (dated).
