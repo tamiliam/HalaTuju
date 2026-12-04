@@ -169,8 +169,9 @@ def _families():
                               'check_name', 'check_one', 'check_both', 'no_ref', 'not_read')),
             [_D + 'relCheck.' + k for k in rel_keys]),
         'academic': _fam(
+            # institution: the semester method's Institution row (doc_chips_academic._semester_detail_rows)
             ('type', 'name', 'subjects', 'results', 'kind', 'cgpa', 'school', 'ic_no', 'behaviour',
-             'examYear', 'stpmExamYear') + _GEN_KEYS,
+             'examYear', 'stpmExamYear', 'institution') + _GEN_KEYS,
             ('type', 'name', 'subjects', 'results', 'kind', 'cgpa', 'school', 'icNo', 'behaviour', 'exam'),
             academic_reasons,
             [lab + k for lab in set(labels.values()) for k in
