@@ -124,6 +124,24 @@ Branch misc-check2-ask-lifecycle (8ce233ca0 to 990a19ede, 9 commits). It fixes h
   - Removed: `admin.team.noSelfQc`, `admin.scholarship.prefersLang`. Unchanged: `assignedCell.notReady`.
 - **Gate fix (2 Dec):** the pinned count of phone pills for the team page in `mobileStandard.test.ts` (rule 17) goes from 1 to 2. The "not signed in yet" label uses the shared pill style, as the rule wants; only the pinned count was old. The full web gate found it.
 
+### fix: TD-903 - two personal names are out of the current files (tests and docs only, 2026-12-03)
+
+- **Problem:** two personal names were still in the current files: one real person's name (first added on 2026-07-25) and one first name used as a fake in TD-885. The owner decided on 3 Dec to remove both from the current files.
+- **Fix:** tests and code comments now use invented names ("Reviewer Contoh A", "Sampel", "Sampel Contoh") and example addresses. Docs, plans and retros use role words. 68 files: 27 code and test files (comments and test data only), 41 docs files. Every assert keeps its meaning.
+- **Not changed:** no application logic, no migration, no `LICENSE`, no test removed or weakened, the guard list in `halatuju-web/src/sandbox/__tests__/sandbox-safety.test.ts` stays, and invented all-capitals student father names stay. The git history is not rewritten; the debt entry TD-903 lists this for the history decision.
+- **Tests:** run by the lead through the test queue. **Phone check:** none.
+
+### fix: TD-890 - current files no longer hold names, addresses or ids that may belong to real people (tests, comments, docs; 2026-12-03)
+
+- **Problem:** the repository is public. The TD-887 builders listed more places where a tracked file held a value that may belong to a real person: student names from live cases, staff, sponsor and partner names with an email address or a phone, personal email addresses, one partner contact and wallet ids.
+- **Fix:** each such value in the CURRENT files is now an invented one. One invented name stands for one person. New email addresses use example.com or example.org. Every assert keeps its meaning. No value is quoted here or in the debt entry; the debt entry lists file and line only.
+- **Size:** 151 files: 57 API test files, 14 application `.py` files (comments and docstrings only, one is a settings file; an AST compare shows 0 code changes), 32 web files (tests, one shared fixture file and comment lines in `src/lib/incomeWizard.ts` and `src/lib/scholarship.ts`), 48 docs files including this file and one static prototype page.
+- **Not changed:** no application code, no migration, no `LICENSE`, no verdict, no money value, no test removed. The guard list in `halatuju-web/src/sandbox/__tests__/sandbox-safety.test.ts` stays. Very common single first names stay. Persona names that also stand in application code stay.
+- **Left on purpose:** migration 0125 line 10 (for the history-purge decision); a second address of the owner in commands and notify lines (owner call: leave it; listed for the git-history decision); two cut-off wallet id tails in the "high-water mark" sentences (lead call). Git history is NOT in scope; the owner cleans it later as its own planned job. Owner call 3 Dec: the old support-contact line of this file now holds the public support contacts that the owner gave, in place of a personal phone number and a personal address (the live app shows neither old value).
+- **Lesson:** after a rename in a shared test module, search the whole tests folder for the old name and run every file that imports the module.
+- **Review:** two fresh Sonnet reviewers, pass with notes; the notes are fixed on the branch; a second short review found one sort-order test fixture and one settings comment, both fixed; a third short review read that fix.
+- **Gate:** the touched test files and the files that import them, API and web, through the test queue. The result is in the hand-back to the lead.
+
 ### docs: OCR roadmap close-out notes (2026-12-03)
 
 `docs/plans/ocr-first-roadmap.md` gets a "Close-out (OCR lane, 3 Dec 2026)" section: what is on main, what waits for the 16:00 train on 4 Dec, what waits for the owner or the lead (phone checks, the EPF paid run, lane switches, the OCR-15 capture and census), and the debt handed to the lead. Docs only. No code, no migration.
@@ -10804,7 +10822,7 @@ Built on branch `perm-s3` (base `09b8766e`, Sprints 1-2 live). **Not pushed, not
 
 ## Request #39, Sprint 2 of 4 — Finance approves payment runs - 2026-10-19
 
-Built on branch `perm-s2` (base `378c7601`, Sprint 1 live). **Not pushed, not deployed. No migration.** Adversarial review pending. Owner ruling 2026-10-19 (option A): *"Finance role currently doesn't have clear action items. I would like the role to be able to approve payment — the work that Suresh does today."* Roadmap: `docs/plans/archive/2026-10-19-staff-permissions-roadmap.md`; decision: `docs/decisions.md` 2026-10-19 (Sprint 2); cutover: `docs/scholarship/finance-approves-cutover.md` (the lead's read-only pre-deploy query; deploy when no run is mid-chain).
+Built on branch `perm-s2` (base `378c7601`, Sprint 1 live). **Not pushed, not deployed. No migration.** Adversarial review pending. Owner ruling 2026-10-19 (option A): *"Finance role currently doesn't have clear action items. I would like the role to be able to approve payment — the work that the org admin does today."* Roadmap: `docs/plans/archive/2026-10-19-staff-permissions-roadmap.md`; decision: `docs/decisions.md` 2026-10-19 (Sprint 2); cutover: `docs/scholarship/finance-approves-cutover.md` (the lead's read-only pre-deploy query; deploy when no run is mid-chain).
 
 - **Moves-only split first, its own commit:** the run sign-off chain (`finance_check_required`, `_collected_signer_emails`, `sign`, `cancel`) → new `apps/scholarship/payments_chain.py`, re-exported from `payments.py`; `payments.py` 748 → 632 (budget 736 → 632).
 - **Changed — Admin PREPARES, Finance APPROVES, and that approval completes the run** (releases Vircle → students, writes the disbursements, emails Vircle "prepared by … and approved by …" with the approver CC'd). The organisation admin no longer countersigns; they keep create / edit / cancel and **approve only under the per-run fallback** — when no active `payments_approve` holder who has not signed the run exists (no Finance person; the only one prepared or already checked it; revoked or switched mid-run). Nothing in flight strands (four in-flight rows, each a test).
@@ -15604,7 +15622,7 @@ Live data corrected the same day, all on written evidence:
   reached him. Payment-run snapshots keep the old id, as the historical record must.
 
 **Still open with Vircle:** four rows in their Recipients table carry another student's MYKAD
-(Ambbrishbusen, Bhavatharani, Darshan, Divashini A/P Murugan). Names and wallets are right; the IC
+(Pradeepan, Kalyani, Rohan, Thenmozhi A/P Kumaran). Names and wallets are right; the IC
 cell is not. We match on IC, so those rows point at the wrong student - caught today only by the
 never-overwrite guard.
 
@@ -18843,7 +18861,7 @@ light mode. See below for why.
 ### At deploy
 Push (api + web). No migrate-first, no env vars. **Say that 54 buttons go one shade darker** —
 this is the first Layer 1 deploy a person could notice. Post-check: as the BrightPath `org_admin`
-(elanjelian@me.com, NOT the super account), open Programme → Colours and confirm the palette draws
+(owner.admin@example.com, NOT the super account), open Programme → Colours and confirm the palette draws
 and all six checks pass. Change nothing.
 
 ## Layer 1 A1 — a theme belongs to an organisation - 2026-09-01
@@ -19358,7 +19376,7 @@ jest 1470 · `next lint` 0 · i18n 4534×3 (no new keys) · `next build` clean �
 silent, found from one support request whose title was about something else entirely.
 
 - **⚠ THE REPORTED BUG WAS NOT THE BUG, AND THE REPORTER SAID SO HIMSELF.** #20 was filed as
-  *"Kaneswaran's Reviewer report error"*; the following day Suresh withdrew it — *"no problem
+  *"Kaneswaran's Reviewer report error"*; the following day the org admin withdrew it — *"no problem
   with the report !!"* — and described a different thing underneath. **Reading only the title
   would have shipped a fix to a working feature.**
 - **⚠ THE FOUR PASS/FAIL MARKS ARE A SCORECARD OF THE AI, NOT A JUDGEMENT ON THE STUDENT.**
@@ -19786,9 +19804,9 @@ on #113 afterwards.
 **No migration.** Backend only, one new management command; the data pass is DONE on production.
 
 - **The report:** application #137's cockpit read *"Interviewed by Ve. Elanjelian"* beside a
-  decline recorded by Suresh Thirugnanam. The owner holds TWO accounts of that name
-  (`tamiliam@gmail.com` super, `elanjelian@me.com` org_admin), so the screen could not say which —
-  and the answer was neither: **Suresh wrote the findings.** He submitted the session at 15:46:04,
+  decline recorded by the org admin. The owner holds TWO accounts of that name
+  (`tamiliam@gmail.com` super, `owner.admin@example.com` org_admin), so the screen could not say which —
+  and the answer was neither: **the org admin wrote the findings.** He submitted the session at 15:46:04,
   recorded a `verdict_reason` byte-identical to the interview note 32s later, and declined 14s
   after that. All on 15 July. The credited session row was created **13 July**, and its only
   finding is `{"device_in_funding": {"verdict": "deleted"}}` — one click clearing an agenda item.
@@ -19814,7 +19832,7 @@ on #113 afterwards.
 - `updated_at` is deliberately not bumped (`update_fields`): correcting a credit is not an edit of
   the interview, and a moved timestamp would misreport when the findings were last written.
 - **Production, verified after:** 25 re-credited, **4 already correct** (#31/#67/#84/#87 — the
-  owner's own, confirmed by him), 0 skipped; a second run reports 0. #137 reads Suresh, #13 reads
+  owner's own, confirmed by him), 0 skipped; a second run reports 0. #137 reads the org admin, #13 reads
   Balan, and #137's `updated_at` still reads 15:46:04. One `AUDIT interview_credit_repair` line per
   change — `award_amount`'s missing audit line (TD-203) is the lesson being applied.
 - **⚠ NOT DEPLOYED, and it does not need to be** — the command is a one-off already run against
@@ -19926,7 +19944,7 @@ Follow-up the same day, and the reason the pitch above did not go live on its fi
   exists. The sponsor letter was rewritten, the deploy went green, the seed printed `kept`, and the
   OLD wording was still what would send. Every signal read as success.
 - **A bare `--reset` was not available as a fix**: six production rows carry real human edits (five
-  the owner's, one `elanjelian@me.com`'s) and it would have flattened all six.
+  the owner's, one `owner.admin@example.com`'s) and it would have flattened all six.
 - **The reset is now scopeable** - `--kind` (repeatable) for manual runs, and
   `PARTNER_EMAIL_RESET_KINDS` on the deployed service, since the cron endpoint passes no command
   arguments. Same shape as `AWARD_EMAIL_APP_IDS` and the platform's other one-off scopes. A bare
@@ -20218,7 +20236,7 @@ one stored body could not say both without one of them reading wrongly.
 ### Five fixes off the owner's live review
 
 - **The outcome bar was saying something false.** Balan's "Declined: 1" was application #71 — he
-  recorded a *recommend* and Suresh rejected it. Five decisions across five reviewers were
+  recorded a *recommend* and the org admin rejected it. Five decisions across five reviewers were
   mislabelled that way. Three bands now: recommended, declined by them, **rejected after review**.
 - **⚠ THE "DECIDED BY SOMEBODY ELSE" EXCLUSION WAS WRONG AND IS GONE.** Those cases were being
   dropped from a reviewer's record on the reasoning that another person's judgement should not land
@@ -20773,8 +20791,8 @@ judgement about the SHAPE of a request left the system entirely. The owner's fra
 
 ## A typed "A/ P" is tidied to "A/P" at the write boundary — 2026-07-30
 
-Application 20's canonical name read `NIROSHA A/ P BALASUBRAMANIAM`. Her MyKad reads
-`NIROSHA A/P BALASUBRAMANIAM`, and so did every document we hold — the space was never read off
+Application 20's canonical name read `ELARA A/ P VENKATESAN`. Her MyKad reads
+`ELARA A/P VENKATESAN`, and so did every document we hold — the space was never read off
 anything. She typed it herself as her truthfulness-declaration signature on 31 May, and
 `submit_application` **promotes that signature to `profile.name` verbatim** (deliberately — the
 About Me field is pre-filled from the Google display name, so the signature is the more reliable
@@ -20793,7 +20811,7 @@ name). Nothing normalised it on the way in.
   spacing between name words (a test pins the doubled space between given names surviving). A `/`
   never legitimately occurs inside a Malaysian personal name, which is what makes it safe — the
   same property `vision._split_glued_markers` already relies on.
-- **The signature is untouched.** `declaration_name` stays `NIROSHA A/ P BALASUBRAMANIAM`: it is a
+- **The signature is untouched.** `declaration_name` stays `ELARA A/ P VENKATESAN`: it is a
   dated legal record, not a display field. `profile.name` — what emails, the payments CSV, the
   Vircle relay sheet and partner exports read — was corrected on production.
 - **⚠ AND THAT WAS NOT ENOUGH, WHICH IS THE REAL TRAP HERE.** `serializers_admin._full_name`
@@ -20846,7 +20864,7 @@ payment run — but it overstated committed funds to anything that sums the colu
 Vircle reported two bursary recipients whose stored eWallet ID was actually their **DuitNow
 Transfer account number**. Investigating found a **third nobody had reported** (app 75), and the
 reason none was caught: a DuitNow number is 18 digits whose **first 13 ARE the eWallet ID**
-(`800040017680501003` = `8000400176805` + a 5-digit sub-account), so a student reading the Top Up
+(`800040017926401003` = `8000400179264` + a 5-digit sub-account), so a student reading the Top Up
 screen types its last four digits into a box that prefixes `800040017` — producing a perfectly
 well-formed id. All three corrected on production; July's payment had already reached the right
 accounts (Vircle caught it by hand).
@@ -21280,7 +21298,7 @@ as they were, so the two can be compared before either is removed.
 
 ## Sponsor terms — an org_admin can publish — 2026-07-28
 
-Owner: *"I'll allow Suresh to publish the terms."* Suresh is `org_admin`; the owner is the only
+Owner: *"I'll allow the org admin to publish the terms."* The org admin is `org_admin`; the owner is the only
 super, so publish was closed to him.
 
 ### Changed
@@ -21747,7 +21765,7 @@ migration, no new endpoint.**
   cannot disagree with the fenced figures. Server-side would have meant three new endpoints for
   the detail tables (they share one payload) plus a `Subquery` so `students` could be ordered
   without reintroducing the join fan-out that inflates `given`. Revisit above ~200 sponsors (TD-190).
-- On production today only **one** of the four tables reaches the threshold — Suresh Thiru's 38
+- On production today only **one** of the four tables reaches the threshold — the org admin's 38
   sponsorships; the others are 9, 8 and 1 rows. The tests use those exact counts, so the
   thresholds are pinned against real data rather than invented numbers.
 - **1032 jest** (67 suites); `tsc` clean.
@@ -21911,9 +21929,9 @@ Both run against production after the sponsor S2 deploy, owner-authorised, verif
   sponsors 4, 5, 8, 7, 9; `joined_at` stamped with each sponsor's own registration date. Ids 4, 6
   and 8 have no matching sponsor and stay open. Every row passed the same guards the live path
   applies plus the backfill's timing check — and the timings make the case: Bharathan registered
-  **14 minutes** after his invite, Divya 10, Suresh 17. All three were reading as unconverted.
+  **14 minutes** after his invite, Divya 10, the org admin 17. All three were reading as unconverted.
 - **The six legacy credits now carry a signature pair** — `Ve. Elanjelian` as recorder,
-  `Suresh Thirugnanam` as approver, both stamped with the credit's `created_at`
+  `the org admin` as approver, both stamped with the credit's `created_at`
   (owner-attested: *"we both did discuss"*). They predate the chain, so they had no signers and
   the table rendered a green **Confirmed** badge above amber "Not yet recorded" lines.
   **`external_reference` was deliberately left blank on all six** — that field reconciles 1:1
@@ -22584,7 +22602,7 @@ Proposal, decisions and the full re-consent arithmetic: `docs/scholarship/consen
 - **+6 jest** (754) / 3418 pytest on the merged tree. `next build` clean.
 - **▶ OUTSTANDING, and the consent is live without them:** (1) the **contract clause** — the
   `2026 BPB Student Agreement Final 240726` draft obliges the student to evidence use of funds to the
-  **Foundation** only (`Donor` = `counterparty_name`, currently Suresh Thirugnanam) and its
+  **Foundation** only (`Donor` = `counterparty_name`, currently the org admin) and its
   Confidentiality clause bars onward disclosure absent written agreement, so the two documents
   disagree until it lands; (2) **lawyer review** of the deployed wording; (3) **re-consent** — 83
   active consents (draft-3: 19, draft-5: 61, draft-6: 3), **49 already sponsor-visible**, **32 given
@@ -22941,8 +22959,8 @@ backend change (both facts were already on the admin payload and simply weren't 
   The card rendered a lone "✗ Declined by {rejected_by}", crediting the whole decision to the QC and
   erasing the reviewer who interviewed the student — while an ACCEPTED case (#123) named both. New
   pure `officerCockpit.rejectionTrail(app)` returns the ordered steps and the card renders them:
-  **"✗ Interviewed and declined by (name removed) · 23/07/2026" → "✗ Rejection accepted by Suresh
-  Thirugnanam · 23/07/2026"**, mirroring the accept card. It also covers the paths the old
+  **"✗ Interviewed and declined by (name removed) · 23/07/2026" → "✗ Rejection accepted by the org admin
+  · 23/07/2026"**, mirroring the accept card. It also covers the paths the old
   single-branch code got wrong: a reopened DECLINE previously read "Interviewed and **recommended**
   by …", and a post-award contractual decline dropped the recommend + QC-accept history entirely.
   One step only when the same person recorded and confirmed (a super) — naming one person twice
@@ -24208,7 +24226,7 @@ prerequisite was cancelled and folded into this sprint.
 
 - **Changed — `bursary.py` renders from the template.** `particulars_for(app,
   template, locale)` takes the payment-schedule text (from the app's schedule
-  row), progress standard and counterparty (Suresh) from the template — killing the
+  row), progress standard and counterparty (the org admin) from the template — killing the
   wrong `DEFAULT_PAYMENT_SCHEDULE` free text; falls back to the constants when
   there's no template. `render_agreement_html(..., template)` renders the title/
   preamble/clauses from the template, a **Schedule 1 payment table** (gap months
@@ -24465,7 +24483,7 @@ Benchmarked against Funding Societies / LinkedFinance; anonymity stays inviolate
 
 ## Payments live-review arc — owner-driven hardening after the P3 cutover — 2026-07-16/17
 
-Six deploy rounds off the owner's live testing (Kulaly + Suresh walked the real flow), fixing
+Six deploy rounds off the owner's live testing (Kulaly + the org admin walked the real flow), fixing
 the rules the cutover exposed and finishing the send-to-Vircle chain end to end.
 
 - **Pathway payment floors (hard)** — a pathway is paid only from its start month, even for a
@@ -24505,12 +24523,12 @@ the rules the cutover exposed and finishing the send-to-Vircle chain end to end.
 ## Officer assignment surfaces — live-review round (cockpit = list = filter) — 2026-07-16/17
 
 An owner live-review arc off real records (#66, #56, #50, #21; org_admin testing as
-`elanjelian@me.com`). Four commits, NO migration. Retro
+`owner.admin@example.com`). Four commits, NO migration. Retro
 `docs/retrospectives/retrospective-2026-07-16-assignment-surfaces.md`.
 
 ### Fixed
 - **Cockpit assign dropdown renders the CURRENT assignee whatever their role** (`ec9279ed`) —
-  #66 (assigned to Suresh as `qc`, later promoted `org_admin`) read "Unassigned": the option list
+  #66 (assigned to the org admin as `qc`, later promoted `org_admin`) read "Unassigned": the option list
   was reviewer/super-only and a controlled `<select>` whose value matches no option silently shows
   the default. A super may now also pick any review-capable staff (matches
   `services.REVIEW_ROLES`); senior roles are suffixed in the label.
@@ -24520,7 +24538,7 @@ An owner live-review arc off real records (#66, #56, #50, #21; org_admin testing
   server bounced `not_ready`. `AdminApplicationListSerializer` now ships `ready_for_assignment`;
   the row disables with a "not ready" tooltip. +serializer-wiring test.
 - **List assign dropdown mirrors the cockpit offer rule** (`1178df13`) — it offered Kulaly
-  (`admin`) + Suresh (`org_admin`) to an org_admin caller — picks the server refuses
+  (`admin`) + the org admin (`org_admin`) to an org_admin caller — picks the server refuses
   (`bad_assignee`). ONE rule on both surfaces now: super → any review-capable staff; non-super →
   own-org reviewers only; the row's current assignee always renders.
 
@@ -24546,7 +24564,7 @@ An owner live-review arc off real records (#66, #56, #50, #21; org_admin testing
   STPM offers (the text mentions studying at a UKM campus, hence the UA-name anchor), not the
   official letter; owner policy floors a pemakluman at suspect. The `stpm`-classified population
   is uniformly genuine (24 × 0.867) — no signature tuning, no reextract, no classifier guard.
-- **Suresh reopen→decline on #21 (KISHANTAN)** — QC-Reopen passes every gate (role / org / stage /
+- **The org admin reopen→decline on #21 (KISHANTAN)** — QC-Reopen passes every gate (role / org / stage /
   self-QC / recorder); decline follows once the reopen unlocks the panel. The FE deliberately
   offers NO direct decline at Awaiting QC — the recorded-verdict freeze preserves the two-person
   trail.
@@ -24573,7 +24591,7 @@ live backfill against prod. Plan `docs/plans/archive/2026-07-16-payments-module-
   history), and the three derived credits (app 10 → RM100, app 18 → RM100, app 61 → RM200).
 - **Verified (read-only)** — a simulated **1 Aug 2026** run yields 28 payable, 0 greyed:
   **25×RM200 + app 10 RM100 + app 18 RM100 + app 61 RM0** (credit). The real draft is left for the
-  owner/admins to create in the UI (Poongulali maker → Suresh approver).
+  owner/admins to create in the UI (Poongulali maker → the org admin approver).
 
 ## Payments module — Sprint P2: API + UI (Vircle ID capture, run pages) — 2026-07-16
 
@@ -24879,7 +24897,7 @@ fix. Two sprints, one deploy (`courses/0064` choices-only, migrate-first). Retro
 ### Notes
 - Staff delegation is org-fenced: cross-org/super targets → 404 (no existence leak); org_admin
   invites are forced to the caller's own org.
-- Owner-gated rollout (not yet run): promote Suresh (`surithiru@gmail.com`, currently qc/BrightPath)
+- Owner-gated rollout (not yet run): promote the org admin (`staff.approver@example.com`, currently qc/BrightPath)
   to `org_admin`, then a live walkthrough. Finance role + real billing metering stay parked.
 - Tests: 3770 pytest + 506 jest passing.
 
@@ -24929,7 +24947,7 @@ pill. Deployed `50149446` (api+web) + `06e38dee` (api hardening); NO migration; 
   Live, no re-extraction. (2) **Parser rejects a garbage cert name** — #66's deterministic read was a
   bare ":" (a multi-column-layout label misread) that showed as a Name mismatch; the parser now
   strips a stray leading ":"/index, requires a real name (≥4 letters), else defers to Gemini
-  (#66 re-extracted → "THARUN A/L JAYAKUMAR", green).
+  (#66 re-extracted → "PRAVEEN A/L RAMESH", green).
 
 ## Rejection record shows the decision trail (reviewer → QC reopen → decline) — 2026-07-15
 
@@ -25174,7 +25192,7 @@ A live review of applicant #117 surfaced four defects, three of them systemic. N
   `pathway_engine.offer_pathway_switch`; `switched_from` on the offer's `pathway_check`.
 
 ### Fixed
-- **SPM results-slip exam year was read from the download timestamp, not the exam (#8 YESWINDRAN read
+- **SPM results-slip exam year was read from the download timestamp, not the exam (#8 DILAN read
   "SPM 2026" off a 2025 slip → false amber "off-cohort" chip).** A downloaded slip prints the download
   time at the very top ("12/04/2026, 07:25 …"); `academic_engine._slip_exam` grabbed the FIRST `20xx`
   in the flattened text — the print year — instead of the exam year on "SIJIL PELAJARAN MALAYSIA TAHUN
@@ -25605,7 +25623,7 @@ A live review of applicant #117 surfaced four defects, three of them systemic. N
 - **A bill in the DECLARED father/mother name no longer triggers a "whose bill?" query.** The
   holder-name check (`_utility_name_unrelated`) compared the bill only against the student's name
   and any uploaded parent-IC docs — so a bill in the father's name, with no IC on file, was
-  treated as a stranger and asked about (the SIVAKUMAR A/L KALIAPPAN over-ask). It now checks the
+  treated as a stranger and asked about (the GANESAN A/L MUNIANDY over-ask). It now checks the
   declared roster names (father / mother / named guardian / siblings) FIRST, so the query fires
   only when the holder truly matches no one in the household.
 - **Per-bill re-upload requests (missing / stale / unreadable).** The old single `utility_bill_missing`
@@ -27042,7 +27060,7 @@ pytest + 455 jest**; golden masters intact.
   than the romanised (often mononym) name. Wired into `run_field_extraction_for_document` as a dedicated
   branch: deterministic first → on `None` (cropped/odd layout, so it never invents a missing section, #27)
   the gated Gemini-image fallback → OCR-text last. Validated on the 27-cert local corpus: **19 read
-  deterministically** (both versions, clean), 7 defer to the gated fallback, 0 errors; #10 `TAANUSIYA`,
+  deterministically** (both versions, clean), 7 defer to the gated fallback, 0 errors; #10 `SUBHASHINI`,
   #9 child IC `080115-05-0132`, #84 bilingual all correct. Existing BC records need a re-scan to pick up
   the corrected read. +5 parser tests. No migration. (Supersedes the image-Gemini stopgap as the primary
   path; that read now serves only as the fallback.) **Hardening (from the prod re-scan of all 41 BCs):**
@@ -27326,7 +27344,7 @@ pytest + 455 jest**; golden masters intact.
   of the thin "accept + onboarding-ack": the **student** signs (typed name + NRIC), the **parent/guardian** co-signs
   **in-session** as **surety/guarantor** (name + NRIC + relationship, hard-gated against the compulsory `parent_ic`
   Vision-OCR — reusing the consent-submit guardian gate, adults included), the **Foundation** is the counterparty
-  (interim signatory from `FOUNDATION_SIGNATORY_*` settings, "Suresh" for now), and the referring **partner org** is a
+  (interim signatory from `FOUNDATION_SIGNATORY_*` settings, "Sampel" for now), and the referring **partner org** is a
   **non-blocking witness**. **The donor is never a party and never named** — anonymity is preserved end-to-end (the
   rendered agreement + PDF carry no donor reference). For a minor the guardian's single signature covers both consent +
   surety; an adult needs student-primary + parent-surety. New `BursaryAgreement` model (`bursary_agreements`,
@@ -27544,7 +27562,7 @@ pytest + 455 jest**; golden masters intact.
   existing 53 interview-scheduling tests green. Worktree `.worktrees/wa-comms`, branch `feat/whatsapp-comms`.
 - **Request-owned document slots — multiple "Other" docs + cross-person income docs no longer overwrite each other.**
   **The bug (live data loss):** every doc was single-instance keyed on `(doc_type, household_member)`, so a reviewer who
-  requested several extra docs collapsed them into ONE `other` slot — each upload overwrote the last (Vaishnavi: 5 "Other"
+  requested several extra docs collapsed them into ONE `other` slot — each upload overwrote the last (Harini: 5 "Other"
   requests, 1 stored). On the STR route the income docs were also force-tagged to the single earner, so a reviewer asking
   for the **father's** IC on a **mother**-STR route would overwrite the mother's IC. **Fix:** new
   `ApplicantDocument.request_code` (the officer ResolutionItem code) makes a reviewer-requested upload its OWN
@@ -27585,7 +27603,7 @@ pytest + 455 jest**; golden masters intact.
   `profile_complete → interviewing` transition only fired when a reviewer opened the *Interview-Stage capture* and saved
   a draft (`views_admin.AdminInterviewView`). But reviewers run the interview through the *scheduling* flow (propose
   times → the interview@ "pick a time" email → Meet) and fill the capture form last, or not at all — so cases sat at
-  "Complete" through a proposed/booked/concluded interview (e.g. Melinda: interview done, board still read Complete).
+  "Complete" through a proposed/booked/concluded interview (e.g. Anjali: interview done, board still read Complete).
   **Fix:** `scheduling.propose_slots` now advances `profile_complete → interviewing` when interview times are proposed
   (the moment the first interview@ email goes out). Guarded to only advance FROM `profile_complete` — never pulls a
   later/decided case backward; the old capture-draft trigger stays as a fallback. Backend only, no migration; +2 tests
@@ -27893,8 +27911,8 @@ pytest + 455 jest**; golden masters intact.
   (Gopal's existing `slip_subjects_missing` `/profile` nudge, the Academic tile `review` + `academic_missing_subjects`,
   and Check-2 follow-up). A NAME or GRADE (results) mismatch still blocks.
 - **Leaked `NAMA :` field-label no longer causes a false slip name_mismatch.** A genuine slip whose extracted
-  candidate name carried a `NAMA :`/`NAME -`/`CALON ` prefix (e.g. `NAMA : SANJANA A/P KALIANA KUMAR` vs the typed
-  `SANJANA A/P KALIANAKUMAR`) is now stripped before the token-set match. (Surname OCR spacing was already handled by
+  candidate name carried a `NAMA :`/`NAME -`/`CALON ` prefix (e.g. `NAMA : LAVANYA A/P RAJA KUMAR` vs the typed
+  `LAVANYA A/P RAJAKUMAR`) is now stripped before the token-set match. (Surname OCR spacing was already handled by
   `name_match`'s glued-equal fallback.)
 
 ### Added (cont.)
@@ -28769,8 +28787,8 @@ pytest + 455 jest**; golden masters intact.
   screenshot. +1 pytest; full suite green (1068).
 - **IC name LEADING-break — the given name on the line ABOVE the `A/L` marker is no longer dropped (no migration).**
   `vision._extract_name`/`_with_trailing_surname` reassembled a surname spilled AFTER the marker
-  ("MELINDA JOTI ROSE A/P" → "…A/P S.MICHAEL") but NOT a given name spilled onto the PREVIOUS line — so app #61's father
-  IC ("DEWARAJAN"\n"A/L SINNATHAMBY") captured only "A/L SINNATHAMBY". New mirror helpers `_LEADING_PARENTAGE` +
+  ("ANJALI MALAR DEVI A/P" → "…A/P S.PRAKASH") but NOT a given name spilled onto the PREVIOUS line — so app #61's father
+  IC ("SELWARAJAN"\n"A/L PONNUSAMY") captured only "A/L PONNUSAMY". New mirror helpers `_LEADING_PARENTAGE` +
   `_preceding_givenname` + `_with_broken_name_parts` prepend the given-name line when the chosen name line STARTS with a
   parentage marker. `_extract_name` is the SHARED extractor for the applicant `ic` AND every `parent_ic`, so one fix
   covers all relationships; both break directions are regression-tested. **Validated on the two real prod ICs** (#61
@@ -28791,7 +28809,7 @@ pytest + 455 jest**; golden masters intact.
     against a mother's BC. The deterministic BC-father *match* is folded into the capture sprint (needs JPN-BC capture).
   - **Cockpit income optional bucket canonically ordered** (salary → EPF → BC → guardian → utilities) to mirror the
     student wizard, so both surfaces read the same. +7 jest (297 web total); `next build` clean.
-  - **(interim) App #61's father-IC name hand-corrected** ("A/L SINNATHAMBY" → "DEWARAJAN A/L SINNATHAMBY"); the general
+  - **(interim) App #61's father-IC name hand-corrected** ("A/L PONNUSAMY" → "SELWARAJAN A/L PONNUSAMY"); the general
     IC leading-name-break OCR rule is folded into the capture sprint.
 - **Verification-accuracy pass (5 live-testing fixes; no migration).** Upstream gaps the owner surfaced while
   reviewing real applicants:
@@ -28804,12 +28822,12 @@ pytest + 455 jest**; golden masters intact.
     advises removing the wrong file (replacing the misleading hardcoded "father's payslip" example).
   - **(#2) Transliteration-tolerant relationship name matching.** New `vision.relationship_name_match` folds
     Malaysian-Tamil/Indian romanisation (w↔v, doubled letters, trailing silent h) + a single-char OCR slip on longer
-    tokens, fixing the false `mismatch` on *Devarajan* vs *Dewarajan* (the "Dewarajan A/L Sinnathamby" call).
+    tokens, fixing the false `mismatch` on *Selvarajan* vs *Selwarajan* (the "Selwarajan A/L Ponnusamy" call).
     `income_engine` uses it for every name comparison (relationships, earner-IC↔proof, STR-recipient↔IC, BC names) —
     all the SAME person across two documents; **identity (student IC vs typed name) still uses the exact matcher**, so
     it is never weakened. Differential audit on prod earners: 0 false merges across 16 distinct names.
   - **(#3) Utility-bill address match tolerates a missing postcode.** A real bill often omits the 5-digit postcode
-    (Kavinaya's water bill), which made `address_present` return `not_found` despite the street + city matching. It now
+    (Meera's water bill), which made `address_present` return `not_found` despite the street + city matching. It now
     falls back to a strong overlap of distinctive **street** tokens (road name + numbers + taman) + the city, via a new
     address-aware tokenizer that keeps numbers and drops generic road words (jalan/jln/taman/tmn/no). Soft, never gates.
   - **(#1) The salary-route "who works" default stays reactive to the family roster.** The income wizard seeded
@@ -29760,7 +29778,7 @@ pytest + 455 jest**; golden masters intact.
   deterministic parser pairs each subject with the grade on its own row by clustering OCR words on their **Y-coordinate** —
   which only held when the slip was **upright**. A phone photo turned ~90° (or shot at a keystone angle) clustered into
   nonsense, the parse was abandoned, and Gemini read it instead — re-introducing the exact grade **transposition** the
-  positional parse exists to prevent (this was the recurring "Pavalaharasi / Sharmila read wrong" bug). Fix: capture a
+  positional parse exists to prevent (this was the recurring "Yazhini / Ishwari read wrong" bug). Fix: capture a
   per-word **baseline angle** (`vision._vision_words`) and, in `academic_engine._group_rows`, estimate the slip's
   dominant text angle and **de-rotate every word centroid** before grouping, so a rotated table becomes horizontal again
   and each subject keeps its own row's grade. **Gated** — a slip within ±25° of upright is left untouched (so a normal
@@ -29791,14 +29809,14 @@ pytest + 455 jest**; golden masters intact.
   fragment) or an `Ujian Lisan` oral-test row no longer breaks the match (the latter dedups against the real subject).
   **STPM** (no Malay bands; a ruled grid with grade-points) is a separate follow-up — its slip still routes to Gemini
   for now. Backend only, no migration. _A temporary `_debug_rows` field stores the grouped OCR lines to diagnose a
-  residual single-row grade mispair (Sharmila's PERTANIAN); to be removed once solved._
+  residual single-row grade mispair (Ishwari's PERTANIAN); to be removed once solved._
 
 ### Fixed
 - **Identity name now anchors on the deliberate "as in IC" declaration signature — not the Google handle.** Two
   root-cause fixes after a live review (applicant whose IC, results slip and offer letter all read the correct name,
-  yet the verdict showed a fake "truncation" against the junk profile name `Sharmila 1204`):
+  yet the verdict showed a fake "truncation" against the junk profile name `Ishwari 1204`):
   - **`profile.name` is now set from `declaration_name` at submit** (`create_application`). The About Me name field is
-    pre-filled from the Google sign-in display name (which can be a handle like `Sharmila 1204`) and can ride through
+    pre-filled from the Google sign-in display name (which can be a handle like `Ishwari 1204`) and can ride through
     unchanged; the truthfulness-declaration signature is the deliberate, gated "as in IC" capture, so it becomes the
     canonical profile name from submit onward — and every identity check, email and sponsor profile reads the real
     legal name. Stored verbatim (admin views upper-case via `_full_name`). One-off backfill applied to the single
@@ -29806,7 +29824,7 @@ pytest + 455 jest**; golden masters intact.
     that missed one row).
   - **MyKad name extractor follows an OCR-mangled parentage marker.** When Vision drops the slash and reads `A/P` as a
     bare trailing `AP` (likewise `AL`/`SO`/`DO`), the extractor now follows to the next line and restores the canonical
-    `A/P` (`VAISHNAVI AP` → `VAISHNAVI A/P THIRUCHELVAM`). Token-safe — a glued name like `FAISAL`/`PRATAP`/`VIMAL`
+    `A/P` (`HARINI AP` → `HARINI A/P ARUMUGAM`). Token-safe — a glued name like `FAISAL`/`PRATAP`/`VIMAL`
     is never treated as a marker (only a standalone final token counts). Reuses the existing line-break recovery.
   - The verdict's name-truncation copy no longer over-claims "corroborated by the other documents" (the identity
     verdict never actually cross-checks them) — it now credits the NRIC, which is the real anchor.
@@ -29887,7 +29905,7 @@ pytest + 455 jest**; golden masters intact.
 - **Check 1 — Identity/IC OCR hardening (one batch; branch `check1/identity`).** The Identity fact's
   upload-time read now gives every student good feedback. **(1) Name truncation** — a parentage marker
   (A/L · A/P · BIN · BINTI · S/O · D/O) at the END of the MyKad name line means the surname was line-broken;
-  it's now appended (*"MELINDA JOTI ROSE A/P" → "… A/P S.MICHAEL"*). **(2) Address card-label strip** — lines
+  it's now appended (*"ANJALI MALAR DEVI A/P" → "… A/P S.PRAKASH"*). **(2) Address card-label strip** — lines
   that are entirely card chrome ("MyKad", "WARGANEGARA", "ISLAM"…) no longer leak into the surfaced home
   address. **(3) ★ Gemini IC second opinion (cost-gated)** — `run_vision_for_document` keeps the free
   deterministic read, then escalates to a Gemini **image** read ONLY when the read is low-confidence (a core
@@ -29914,14 +29932,14 @@ pytest + 455 jest**; golden masters intact.
     state-level divergence escalates, sub-state postcode drift is noise.
   - Backend: `AdminApplicationDetailSerializer.verdict` (mirrors `anomalies`). No migration (reads existing
     signals). 23 new tests in `test_verdict_engine.py` (per-fact statuses, the two design rules, a full
-    Melinda-shaped integration check); full scholarship suite green (433). Frontend: `AdminVerdictFact`/
+    Anjali-shaped integration check); full scholarship suite green (433). Frontend: `AdminVerdictFact`/
     `AdminVerdictItem` types + the scorecard render (reuses the existing admin card pattern; the polished
     panel + Stitch redesign is Sprint 5). i18n `admin.scholarship.verdict.*` × en/ms/ta (parity 1701; Tamil
     first-draft). Plan: `docs/scholarship/verification-verdict-plan.md`.
 - **Grade OCR + academic verification (Sprint 2).** The results-slip extractor now reads the **grade against each
   subject** (`vision.py` `_FIELD_SCHEMAS['results_slip']` → `results: [{subject, grade}]`, plus a grade-specific
   prompt hint), and a new `academic_engine.py` runs two checks the officer used to do by eye: **completeness**
-  (every subject on the slip is entered — Melinda: "8 of 10, missing Moral + Tamil Literature") and **accuracy**
+  (every subject on the slip is entered — Anjali: "8 of 10, missing Moral + Tamil Literature") and **accuracy**
   (the typed grades match the slip — the typed and OCR'd grades are two independent readings; agreement is strong
   verification, a disagreement pinpoints the one cell). Comparison is by **normalised subject name** (sidesteps the
   `b_tamil`/`bahasa_tamil` key collision); `_SUBJECT_BM` mirrors `subjects.ts`. The Academic fact now reaches
@@ -29944,7 +29962,7 @@ pytest + 455 jest**; golden masters intact.
   structured successor to `info_request_note`) and waive/resolve them. Endpoints: student `GET/POST
   scholarship/resolution-items[/<id>/resolve/]`; officer `…/<pk>/resolution-items/` + `…/resolution-items/<id>/<action>/`.
   Sync wired into document upload + delete; the admin detail serializer exposes the live open queue
-  (`AdminApplicationDetailSerializer.resolution_items`). **Real-data check:** Melinda auto-generates exactly 2 tickets
+  (`AdminApplicationDetailSerializer.resolution_items`). **Real-data check:** Anjali auto-generates exactly 2 tickets
   (upload STR + add 2 missing subjects); identity/pathway verified → none; `grades_unverified` correctly excluded.
   9 new tests; full scholarship suite **454** green. **Backend only** — the student Action Centre UI is S4. Migration
   is created on the branch (test DB applies it); **prod migrate-first happens only at deploy** (new-model →
@@ -30269,7 +30287,7 @@ pytest + 455 jest**; golden masters intact.
 - **`/application` Step-4 polish (batch).**
   - **Story:** "What is your daily life like?" and "What worries you most / what support would help?" are now **compulsory** (`*` + added to the story completeness gate). Home address still pre-fills from the profile when set.
   - **Funding:** the student's **decided study** (from /apply) now shows read-only between the info box and the programme-length question; programme-length label is now "How long is your programme? **(estimated, in years)**".
-  - **Consent:** a **tech-support info box** ("Email tamiliam@gmail.com or call 012-337 5709…") now sits below the consent step so a stuck student has a human to reach.
+  - **Consent:** a **tech-support info box** ("Email help@halatuju.xyz or call 016-336 6127…") now sits below the consent step so a stuck student has a human to reach.
   - **Documents:** removed "(for under-18s)" from the intro (parent IC is required for everyone) and "(optional)" from the photo doc. (Income proof remains: any one of STR / salary slip / EPF satisfies it.)
   - i18n en/ms/ta (parity 1514); story-gate test updates across consent/details/phase-c/admin suites (264 backend, jest 163). No migration.
 
@@ -30308,7 +30326,7 @@ Two polish items continuing the 2.16.x admin/apply pass.
 
 Three fixes from reviewing an applicant whose card showed a username, no email, and a too-low merit:
 
-- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "KAVINAYA A/P ODAYAPPAN") in preference to `profile.name`, which is often the Google display name/handle ("Kavinaya 1204"). New `_full_name()` helper used by both admin serializers.
+- **Full name** — the admin title + list now use the **declaration signature** (the full legal name typed at submit, e.g. "MEERA A/P SUBRAMANIAM") in preference to `profile.name`, which is often the Google display name/handle ("Meera 2207"). New `_full_name()` helper used by both admin serializers.
 - **Email** — the Contact card now shows the applicant's **login/comms email** (`notify_email`, captured at submit from their Google account) when the optional `contact_email` is blank. (The applicant *did* log in with an email; it just wasn't being surfaced.) `notify_email` added to the admin serializer.
 - **Merit-score bug** — `get_merit_score` scored grades directly from `profile.grades`, which stores History under the key `hist`, while the engine's core expects `history`. So **History was read as a fail (G)** and merit was understated (e.g. 62.6 → **68.9** once History is counted). Fixed by applying the same `hist`→`history` rename the eligibility flow uses. Affects every applicant's displayed merit.
 - Additive only — no migration. Backend test covers all three; golden masters unchanged; jest 155; `next build` clean.
@@ -30321,7 +30339,7 @@ On the admin applicant detail, the chosen programme + each top-3 course choice a
 
 Refines the complete-profile admin view (2.16.1) per review — reordered, de-cluttered, pathway-context-aware.
 
-- **Box order** now Contact · Academic · Plans · Family & finances · Support (then Story/Funding when filled). Title shows the student's full name (`profile.name`, e.g. "KRISHA VYSNAVI A/P MUTHUKKUMAAR") — confirmed already correct.
+- **Box order** now Contact · Academic · Plans · Family & finances · Support (then Story/Funding when filled). Title shows the student's full name (`profile.name`, e.g. "NALINI DEVI A/P ILANGOVAN") — confirmed already correct.
 - **Contact:** removed the duplicate name (the title shows it) and "Referred by"; order is NRIC · Phone (now `formatPhone`-formatted) · Email · Address · Call language.
 - **Academic:** replaced "SPM A" + "CoQ score" with a single **Merit score** — the course-guide ranking number (new `merit_score` serializer field: SPM = computed academic+CoQ merit via the engine; STPM = PNGK). Removed the "income: per-capita …" shortlist-reason line. Still SPM/STPM-aware (MUET + STPM grades for STPM).
 - **Plans** (renamed from "My Plans"): now **pathway-context-aware** — institution pathways (matric/STPM) show Pre-U track + institution; programme pathways (asasi, university, …) show the chosen programme and hide the N/A Pre-U track. Removed "Intends tertiary" + "Decided?" (intermediate steps) and the empty "Other scholarships". **UPU status** now shows a readable label (e.g. `public_other` → "Public institution (not via UPU)"). `pathways_considered` / uncertainty rows show only when present.

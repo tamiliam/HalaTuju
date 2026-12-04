@@ -109,13 +109,13 @@ class TestStrCurrency(SimpleTestCase):
 
 class TestFatherNameFromIc(SimpleTestCase):
     def test_a_p_connector(self):
-        self.assertEqual(father_name_from_ic('DIVASHINI A/P MURUGAN'), 'MURUGAN')
+        self.assertEqual(father_name_from_ic('THENMOZHI A/P KUMARAN'), 'KUMARAN')
 
     def test_a_l_connector(self):
-        self.assertEqual(father_name_from_ic('SHARVIN A/L MARAN'), 'MARAN')
+        self.assertEqual(father_name_from_ic('NAVEEN A/L SEGAR'), 'SEGAR')
 
     def test_spaced_connector(self):
-        self.assertEqual(father_name_from_ic('NIROSHA A / P BALASUBRAMANIAM'), 'BALASUBRAMANIAM')
+        self.assertEqual(father_name_from_ic('ELARA A / P RAMACHANDRAN'), 'RAMACHANDRAN')
 
     def test_bin_and_binti(self):
         self.assertEqual(father_name_from_ic('AHMAD BIN ALI'), 'ALI')
@@ -138,81 +138,81 @@ class TestFatherNameFromIc(SimpleTestCase):
 class TestRelationshipChecks(SimpleTestCase):
     def test_father_match_subset_of_full_name(self):
         # Father's given name from the student IC appears in the earner's fuller IC name.
-        self.assertEqual(father_relationship('DIVASHINI A/P MURUGAN', 'MURUGAN A/L KESAVAN'), 'match')
+        self.assertEqual(father_relationship('THENMOZHI A/P KUMARAN', 'KUMARAN A/L KANNIAH'), 'match')
 
     def test_father_exact_match(self):
         self.assertEqual(father_relationship('AHMAD BIN ALI', 'ALI BIN OSMAN'), 'match')
 
     def test_father_mismatch_disjoint(self):
-        self.assertEqual(father_relationship('DIVASHINI A/P MURUGAN', 'RAJU A/L SAMY'), 'mismatch')
+        self.assertEqual(father_relationship('THENMOZHI A/P KUMARAN', 'RAJU A/L SAMY'), 'mismatch')
 
     def test_father_unknown_without_patronymic(self):
         self.assertEqual(father_relationship('TAN WEI MING', 'TAN AH KOW'), 'unknown')
 
     def test_father_pending_without_earner_name(self):
-        self.assertEqual(father_relationship('DIVASHINI A/P MURUGAN', ''), 'pending')
+        self.assertEqual(father_relationship('THENMOZHI A/P KUMARAN', ''), 'pending')
 
     # ── #55: mononym student → father link via the birth certificate ──────────────
     def test_father_via_bc_match(self):
-        # student NILAVENI (no patronymic); BC child=NILAVENI, BC father=KUMARESAN A/L PERUMAL;
-        # earner IC = KUMARESAN A/L PERUMAL.
+        # student THARSHINI (no patronymic); BC child=THARSHINI, BC father=GUNALAN A/L RAJOO;
+        # earner IC = GUNALAN A/L RAJOO.
         self.assertEqual(
-            father_via_bc('NILAVENI', 'KUMARESAN A/L PERUMAL', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'match')
+            father_via_bc('THARSHINI', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'match')
 
     def test_father_via_bc_mismatch_wrong_child_or_father(self):
         self.assertEqual(
-            father_via_bc('SOMEONE A/P ELSE', 'KUMARESAN A/L PERUMAL', 'NILAVENI', 'KUMARESAN A/L PERUMAL'),
+            father_via_bc('SOMEONE A/P ELSE', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'),
             'mismatch')
         self.assertEqual(
-            father_via_bc('NILAVENI', 'OTHERMAN A/L X', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'mismatch')
+            father_via_bc('THARSHINI', 'OTHERMAN A/L X', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'mismatch')
 
     def test_father_via_bc_pending_when_bc_not_read(self):
-        self.assertEqual(father_via_bc('', '', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'pending')
+        self.assertEqual(father_via_bc('', '', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'pending')
 
     def test_father_link_patronymic_wins_ignores_bc(self):
         # A normal applicant (has a patronymic) is unaffected — the BC is never consulted.
         self.assertEqual(
-            father_link('THARANESH A/L SIVAKUMAR', 'SIWAKUMAR A/L MARIMUTHU'), 'match')
+            father_link('KAVIRAJAN A/L DEVAKUMAR', 'DEWAKUMAR A/L MUTHUSAMY'), 'match')
 
     def test_father_link_mononym_uses_bc(self):
         self.assertEqual(
-            father_link('NILAVENI', 'KUMARESAN A/L PERUMAL', 'NILAVENI', 'KUMARESAN A/L PERUMAL'), 'match')
+            father_link('THARSHINI', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'match')
 
     def test_father_link_mononym_without_bc_stays_unknown(self):
         # No BC uploaded yet → still 'officer reviews', never a false match/mismatch.
-        self.assertEqual(father_link('NILAVENI', 'KUMARESAN A/L PERUMAL'), 'unknown')
+        self.assertEqual(father_link('THARSHINI', 'GUNALAN A/L RAJOO'), 'unknown')
 
     def test_member_status_father_uses_bc_fallback(self):
         self.assertEqual(
-            member_relationship_status('father', 'NILAVENI', 'KUMARESAN A/L PERUMAL',
-                                       bc_child_name='NILAVENI', bc_father_name='KUMARESAN A/L PERUMAL'),
+            member_relationship_status('father', 'THARSHINI', 'GUNALAN A/L RAJOO',
+                                       bc_child_name='THARSHINI', bc_father_name='GUNALAN A/L RAJOO'),
             'match')
 
     def test_member_status_sibling_does_not_use_bc(self):
         # A sibling earner is verified by the shared patronymic only; the BAPA field is the
         # father's, not the sibling's, so a mononym student's sibling stays 'unknown'.
         self.assertEqual(
-            member_relationship_status('brother', 'NILAVENI', 'BROTHER A/L VENU',
-                                       bc_child_name='NILAVENI', bc_father_name='VENU'),
+            member_relationship_status('brother', 'THARSHINI', 'BROTHER A/L VENU',
+                                       bc_child_name='THARSHINI', bc_father_name='VENU'),
             'unknown')
 
     def test_mother_match(self):
         self.assertEqual(
-            mother_relationship('DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN',
-                                'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'), 'match')
+            mother_relationship('THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN',
+                                'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'), 'match')
 
     def test_mother_mismatch_wrong_child(self):
         self.assertEqual(
             mother_relationship('SOMEONE ELSE', 'KAMALA A/P RAMAN',
-                                'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'), 'mismatch')
+                                'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'), 'mismatch')
 
     def test_mother_mismatch_wrong_mother(self):
         self.assertEqual(
-            mother_relationship('DIVASHINI A/P MURUGAN', 'STRANGER WOMAN',
-                                'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'), 'mismatch')
+            mother_relationship('THENMOZHI A/P KUMARAN', 'STRANGER WOMAN',
+                                'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'), 'mismatch')
 
     def test_mother_pending_when_bc_blank(self):
-        self.assertEqual(mother_relationship('', '', 'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'),
+        self.assertEqual(mother_relationship('', '', 'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'),
                          'pending')
 
     def test_guardian_match_and_mismatch(self):
@@ -224,33 +224,33 @@ class TestRelationshipChecks(SimpleTestCase):
 class TestNameTransliterationTolerance(SimpleTestCase):
     """#2 (2026-06-11) — relationship / cross-document name matching tolerates Malaysian-
     Tamil/Indian romanisation + OCR variance, so a real family link is not falsely red-flagged
-    (the 'Siwakumar A/L Marimuthu' example). It is STRICTLY more lenient than the exact identity
+    (the 'Dewakumar A/L Muthusamy' example). It is STRICTLY more lenient than the exact identity
     matcher — it can only turn a mismatch into a match, never the reverse."""
 
     def test_father_v_w_transliteration_matches(self):
-        # Student IC patronymic 'SIVAKUMAR' (v) vs the father's own IC 'SIWAKUMAR' (w) is ONE
+        # Student IC patronymic 'DEVAKUMAR' (v) vs the father's own IC 'DEWAKUMAR' (w) is ONE
         # name — it must NOT read as a mismatch.
         self.assertEqual(
-            father_relationship('THARANESH A/L SIVAKUMAR', 'SIWAKUMAR A/L MARIMUTHU'),
+            father_relationship('KAVIRAJAN A/L DEVAKUMAR', 'DEWAKUMAR A/L MUTHUSAMY'),
             'match')
 
     def test_matcher_folds_w_v_doubles_and_trailing_h(self):
-        self.assertNotEqual(relationship_name_match('SIVAKUMAR', 'SIWAKUMAR'), 'mismatch')     # v/w
+        self.assertNotEqual(relationship_name_match('DEVAKUMAR', 'DEWAKUMAR'), 'mismatch')     # v/w
         self.assertNotEqual(relationship_name_match('LETCHUMANAN', 'LECHUMANAN'), 'mismatch')  # 1-char
         self.assertNotEqual(relationship_name_match('VINOTH', 'VINOT'), 'mismatch')            # silent h
 
     def test_genuinely_different_people_still_mismatch(self):
         # The tolerance must NOT merge distinct names — a false family link is the real harm.
         for a, b in [('SUPPIAH', 'RAMASAMY'), ('RAMASAMY', 'RAMAKRISHNAN'),
-                     ('MURUGAN', 'KESAVAN'), ('SIVA', 'SIRA'), ('VANI', 'RATHA')]:
+                     ('KUMARAN', 'KANNIAH'), ('SIVA', 'SIRA'), ('VANI', 'RATHA')]:
             self.assertEqual(relationship_name_match(a, b), 'mismatch', f'{a} vs {b}')
 
     def test_strictly_more_lenient_than_identity_matcher(self):
         # Differential audit: wherever the EXACT identity matcher matches, the tolerant one must
         # too (it only ADDS matches) — so the untouched identity path is never weakened.
-        pairs = [('MURUGAN', 'MURUGAN A/L KESAVAN'), ('AHMAD BIN ALI', 'ALI BIN OSMAN'),
+        pairs = [('KUMARAN', 'KUMARAN A/L KANNIAH'), ('AHMAD BIN ALI', 'ALI BIN OSMAN'),
                  ('KAMALA A/P RAMAN', 'KAMALA A/P RAMAN'), ('SARAVANAN', 'SUPPIAH'),
-                 ('MALARVIZHI A/P SELLAIYAH', 'MALARVIZHI A/P SELLAIYAH')]
+                 ('SARASWATHI A/P MUTHAIYAH', 'SARASWATHI A/P MUTHAIYAH')]
         for a, b in pairs:
             if name_match(a, b) != 'mismatch':
                 self.assertNotEqual(relationship_name_match(a, b), 'mismatch', f'{a} vs {b}')
@@ -439,23 +439,23 @@ class TestSalaryRoute(SimpleTestCase):
     def test_member_relationship_routes_to_patronymic_for_siblings(self):
         # A brother's IC carries the SAME father's name as the student → match.
         self.assertEqual(
-            member_relationship_status('brother', 'DIVASHINI A/P MURUGAN',
-                                       'RAJESH A/L MURUGAN'), 'match')
+            member_relationship_status('brother', 'THENMOZHI A/P KUMARAN',
+                                       'RAJESH A/L KUMARAN'), 'match')
 
     def test_member_relationship_sister_mismatch(self):
         self.assertEqual(
-            member_relationship_status('sister', 'DIVASHINI A/P MURUGAN',
+            member_relationship_status('sister', 'THENMOZHI A/P KUMARAN',
                                        'PRIYA A/P STRANGER'), 'mismatch')
 
     def test_member_relationship_mother_uses_birth_cert(self):
         self.assertEqual(
-            member_relationship_status('mother', 'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN',
-                                       bc_child_name='DIVASHINI A/P MURUGAN',
+            member_relationship_status('mother', 'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN',
+                                       bc_child_name='THENMOZHI A/P KUMARAN',
                                        bc_mother_name='KAMALA A/P RAMAN'), 'match')
 
     def test_member_relationship_guardian_uses_letter(self):
         self.assertEqual(
-            member_relationship_status('guardian', 'DIVASHINI A/P MURUGAN', 'RAJA A/L KUMAR',
+            member_relationship_status('guardian', 'THENMOZHI A/P KUMARAN', 'RAJA A/L KUMAR',
                                        letter_name='RAJA A/L KUMAR'), 'match')
 
 
@@ -468,7 +468,7 @@ class TestIncomeIcCheck(SimpleTestCase):
         _empty_qs = SimpleNamespace(order_by=lambda *a, **k: SimpleNamespace(first=lambda: None),
                                     first=lambda: None)
         app = SimpleNamespace(income_earner='', income_route='',
-                              profile=SimpleNamespace(name='DIVASHINI A/P MURUGAN'),
+                              profile=SimpleNamespace(name='THENMOZHI A/P KUMARAN'),
                               documents=SimpleNamespace(filter=lambda **kw: _empty_qs))
         return SimpleNamespace(doc_type='parent_ic', household_member=member,
                                vision_nric=nric, vision_name=ic_name, vision_address=address,
@@ -479,15 +479,15 @@ class TestIncomeIcCheck(SimpleTestCase):
         self.assertIsNone(student_income_ic_check(SimpleNamespace(doc_type='ic')))
 
     def test_father_match_surfaces_values_and_links(self):
-        chk = student_income_ic_check(self._doc('father', 'MURUGAN A/L KESAVAN'))
+        chk = student_income_ic_check(self._doc('father', 'KUMARAN A/L KANNIAH'))
         self.assertEqual(chk['member'], 'father')
-        self.assertEqual(chk['name'], 'MURUGAN A/L KESAVAN')
+        self.assertEqual(chk['name'], 'KUMARAN A/L KANNIAH')
         self.assertEqual(chk['nric'], '030303-01-1234')
         self.assertEqual(chk['name_status'], 'match')
         self.assertTrue(chk['readable'])
 
     def test_brother_shared_patronymic_matches(self):
-        chk = student_income_ic_check(self._doc('brother', 'RAJESH A/L MURUGAN'))
+        chk = student_income_ic_check(self._doc('brother', 'RAJESH A/L KUMARAN'))
         self.assertEqual(chk['name_status'], 'match')
 
     def test_sibling_disjoint_name_mismatches(self):
@@ -1296,18 +1296,18 @@ class TestUtilityBillRecheck(SimpleTestCase):
 
 class TestUtilityNameAgainstRoster(SimpleTestCase):
     """Owner 2026-07-08 — a bill in the DECLARED father/mother name is NOT a stranger, even with no
-    parent IC on file (the SIVAKUMAR A/L KALIAPPAN over-ask)."""
+    parent IC on file (the GANESAN A/L MUNIANDY over-ask)."""
 
     def test_declared_father_name_is_related(self):
         app = _app([], student_name='Anand')
-        app.father_name = 'SIVAKUMAR A/L KALIAPPAN'
+        app.father_name = 'GANESAN A/L MUNIANDY'
         app.mother_name = ''
         app.other_family_members = []
-        self.assertFalse(_utility_name_unrelated(app, 'SIVAKUMAR A/L KALIAPPAN'))
+        self.assertFalse(_utility_name_unrelated(app, 'GANESAN A/L MUNIANDY'))
 
     def test_true_stranger_still_flags(self):
         app = _app([], student_name='Anand')
-        app.father_name = 'SIVAKUMAR A/L KALIAPPAN'
+        app.father_name = 'GANESAN A/L MUNIANDY'
         app.mother_name = ''
         app.other_family_members = []
         self.assertTrue(_utility_name_unrelated(app, 'RANDOM STRANGER BIN NOBODY'))
@@ -1440,31 +1440,31 @@ class TestUtilityReasonable(SimpleTestCase):
 
 class TestHolderNameReconciliation(SimpleTestCase):
     def test_cut_letter_recovered_from_clean_bill(self):
-        # The water bill was creased so the 'T' was cut → 'HANA BALAN'; the electricity
-        # bill reads it cleanly → 'THANA BALAN'. Both rows should report the clean name.
-        docs = [_bill('water_bill', {'amount': '89', 'name': 'HANA BALAN A/L NARAYANAN'}),
-                _bill('electricity_bill', {'amount': '67', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='THARANESH A/L SIWAKUMAR')
-        self.assertEqual(utility_check(docs[0])['name'], 'THANA BALAN A/L NARAYANAN')   # water row
-        self.assertEqual(utility_check(docs[1])['name'], 'THANA BALAN A/L NARAYANAN')   # elec row
+        # The water bill was creased so the 'T' was cut → 'HIVA MOHAN'; the electricity
+        # bill reads it cleanly → 'THIVA MOHAN'. Both rows should report the clean name.
+        docs = [_bill('water_bill', {'amount': '89', 'name': 'HIVA MOHAN A/L SUBRAMANI'}),
+                _bill('electricity_bill', {'amount': '67', 'name': 'THIVA MOHAN A/L SUBRAMANI'})]
+        app = _app(docs, household_size=5, student_name='KAVIRAJAN A/L DEWAKUMAR')
+        self.assertEqual(utility_check(docs[0])['name'], 'THIVA MOHAN A/L SUBRAMANI')   # water row
+        self.assertEqual(utility_check(docs[1])['name'], 'THIVA MOHAN A/L SUBRAMANI')   # elec row
 
     def test_holder_unknown_flag_quotes_the_clean_name(self):
-        docs = [_bill('water_bill', {'amount': '89', 'name': 'HANA BALAN A/L NARAYANAN'}),
-                _bill('electricity_bill', {'amount': '67', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='THARANESH A/L SIWAKUMAR')
-        self.assertEqual(utility_holder_unknown(app), 'THANA BALAN A/L NARAYANAN')
+        docs = [_bill('water_bill', {'amount': '89', 'name': 'HIVA MOHAN A/L SUBRAMANI'}),
+                _bill('electricity_bill', {'amount': '67', 'name': 'THIVA MOHAN A/L SUBRAMANI'})]
+        app = _app(docs, household_size=5, student_name='KAVIRAJAN A/L DEWAKUMAR')
+        self.assertEqual(utility_holder_unknown(app), 'THIVA MOHAN A/L SUBRAMANI')
 
     def test_two_genuinely_different_holders_never_merge(self):
         # Father's bill vs a stranger's bill — different people, so neither is rewritten.
-        docs = [_bill('water_bill', {'amount': '50', 'name': 'SIWAKUMAR A/L MARIMUTHU'}),
-                _bill('electricity_bill', {'amount': '50', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='THARANESH A/L SIWAKUMAR')
-        self.assertEqual(utility_check(docs[0])['name'], 'SIWAKUMAR A/L MARIMUTHU')
-        self.assertEqual(utility_check(docs[1])['name'], 'THANA BALAN A/L NARAYANAN')
+        docs = [_bill('water_bill', {'amount': '50', 'name': 'DEWAKUMAR A/L MUTHUSAMY'}),
+                _bill('electricity_bill', {'amount': '50', 'name': 'THIVA MOHAN A/L SUBRAMANI'})]
+        app = _app(docs, household_size=5, student_name='KAVIRAJAN A/L DEWAKUMAR')
+        self.assertEqual(utility_check(docs[0])['name'], 'DEWAKUMAR A/L MUTHUSAMY')
+        self.assertEqual(utility_check(docs[1])['name'], 'THIVA MOHAN A/L SUBRAMANI')
 
     def test_single_bill_unchanged(self):
-        app = _app([_bill('water_bill', {'amount': '40', 'name': 'HANA BALAN A/L NARAYANAN'})], household_size=4)
-        self.assertEqual(_reconciled_holder_name(app, 'HANA BALAN A/L NARAYANAN'), 'HANA BALAN A/L NARAYANAN')
+        app = _app([_bill('water_bill', {'amount': '40', 'name': 'HIVA MOHAN A/L SUBRAMANI'})], household_size=4)
+        self.assertEqual(_reconciled_holder_name(app, 'HIVA MOHAN A/L SUBRAMANI'), 'HIVA MOHAN A/L SUBRAMANI')
 
 
 # ── Arrears: a CREDIT balance must read as zero owed, not positive arrears ────────────
@@ -1584,15 +1584,15 @@ class TestUtilityCheck(SimpleTestCase):
         self.assertEqual(utility_check(app2.documents.filter(doc_type='water_bill').first(), today=self.TODAY)['outstanding_status'], '')
 
     def test_name_note_unrelated_when_stranger(self):
-        docs = [_bill('water_bill', {'amount': '20', 'name': 'RAJESWARI A/P RAMALINGAM'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, household_size=4, student_name='DIVASHINI A/P MURUGAN')
+        docs = [_bill('water_bill', {'amount': '20', 'name': 'KALAIVANI A/P MUTHUVELLU'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, household_size=4, student_name='THENMOZHI A/P KUMARAN')
         self.assertEqual(utility_check(docs[0], today=self.TODAY)['name_note'], 'unrelated')
 
     def test_name_note_blank_when_matches_parent_ic(self):
-        docs = [_bill('water_bill', {'amount': '20', 'name': 'MURUGAN A/L KESAVAN'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, household_size=4, student_name='DIVASHINI A/P MURUGAN')
+        docs = [_bill('water_bill', {'amount': '20', 'name': 'KUMARAN A/L KANNIAH'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, household_size=4, student_name='THENMOZHI A/P KUMARAN')
         self.assertEqual(utility_check(docs[0], today=self.TODAY)['name_note'], '')
 
     def test_name_note_blank_when_blank_name(self):
@@ -1608,19 +1608,19 @@ class TestUtilityCheck(SimpleTestCase):
 
 class TestUtilityHolderUnknown(SimpleTestCase):
     def test_returns_name_when_stranger(self):
-        docs = [_bill('water_bill', {'amount': '20', 'name': 'RAJESWARI A/P RAMALINGAM'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, student_name='DIVASHINI A/P MURUGAN')
-        self.assertEqual(utility_holder_unknown(app), 'RAJESWARI A/P RAMALINGAM')
+        docs = [_bill('water_bill', {'amount': '20', 'name': 'KALAIVANI A/P MUTHUVELLU'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, student_name='THENMOZHI A/P KUMARAN')
+        self.assertEqual(utility_holder_unknown(app), 'KALAIVANI A/P MUTHUVELLU')
 
     def test_none_when_holder_is_a_parent(self):
-        docs = [_bill('electricity_bill', {'amount': '20', 'name': 'MURUGAN A/L KESAVAN'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, student_name='DIVASHINI A/P MURUGAN')
+        docs = [_bill('electricity_bill', {'amount': '20', 'name': 'KUMARAN A/L KANNIAH'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, student_name='THENMOZHI A/P KUMARAN')
         self.assertIsNone(utility_holder_unknown(app))
 
     def test_none_when_no_utility_bill(self):
-        app = _app([_bill('ic')], student_name='DIVASHINI A/P MURUGAN')
+        app = _app([_bill('ic')], student_name='THENMOZHI A/P KUMARAN')
         self.assertIsNone(utility_holder_unknown(app))
 
 
@@ -1751,7 +1751,7 @@ from apps.scholarship.income_engine import (  # noqa: E402 — import kept besid
 )
 from apps.scholarship.resolution import doc_match_verdict  # noqa: E402 — import kept beside the tests that use it
 
-_STUDENT = 'ANGELINE D/O RAJAN'
+_STUDENT = 'CHRISTINA D/O RAJAN'
 _MOTHER = 'MARY THOMAS'
 _FATHER = 'RAJAN KUMAR'
 _MOTHER_NRIC = '030303-04-5130'
@@ -1954,12 +1954,12 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
     def test_a_matching_number_rescues_a_differently_spelt_name(self):
         # Request #19, on the child row: exact number, tolerable spelling → amber, never red.
         self.assertEqual(
-            self._child_status(child='KALAISELVI A/P MANIMARAN', child_nric='030303-04-9999'),
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric='030303-04-9999'),
             'check_name')
 
     def test_a_row_that_was_already_red_stays_red(self):
         self.assertEqual(
-            self._child_status(child='KALAISELVI A/P MANIMARAN', child_nric='000101-05-1234'),
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric='000101-05-1234'),
             'mismatch')
 
     def test_a_name_with_no_number_is_decided_by_the_name(self):
@@ -1968,4 +1968,4 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
         # NAME ALONE. A far name with no number is still red.
         self.assertEqual(self._child_status(child=_STUDENT, child_nric=''), 'match')
         self.assertEqual(
-            self._child_status(child='KALAISELVI A/P MANIMARAN', child_nric=''), 'mismatch')
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric=''), 'mismatch')

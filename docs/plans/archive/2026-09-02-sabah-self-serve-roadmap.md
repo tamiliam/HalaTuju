@@ -22,7 +22,7 @@ form's referring-school list is still a hard-coded constant) and the Sabah **app
 
 **The requirement, in the owner's words:**
 
-> *"I should simply say, Suresh, as org admin you may start the new programme, and you can do
+> *"I should simply say, the org admin, as org admin you may start the new programme, and you can do
 > everything on your own without any work from me."*
 
 That is the acceptance test for the whole roadmap. Not "Sabah runs" — **Sabah runs without an
@@ -90,7 +90,7 @@ the screen, with an unexplained failure.** The API is right; the screen is behin
 - **Sprint E (erasure) and the DPA.** Still hard-blocking *Inspire* (a second organisation with new
   applicant data). Sabah is a second **programme inside BrightPath**, whose data agreement position
   is unchanged, so it does not gate this.
-- **The CLBG.** Money stays off-platform (sponsors pay Suresh personally; he credits by hand) — the
+- **The CLBG.** Money stays off-platform (sponsors pay the org admin personally; he credits by hand) — the
   same interim BrightPath already runs on. Not a new condition for Sabah.
 
 ---
@@ -210,13 +210,13 @@ Sabah. S4 unblocks the money and is worthless before S2 (there is no programme t
 S3 can slip after launch if the first intake's thresholds are set once at creation. S5 is a
 narrowing, not a fence, and the org fence is unchanged either way.
 
-**Minimum to hand Suresh the keys: S1 + S2 + S4.** S3 and S5 make it comfortable rather than
+**Minimum to hand the org admin the keys: S1 + S2 + S4.** S3 and S5 make it comfortable rather than
 possible.
 
 > **⚠ RE-CUT 2026-09-03.** The owner added **S0 (the shape)** and it changed the rest. S3 shipped as
 > a tab inside it; S4 and S5 merged into **S-ASSIGN** with a third piece (sources). So the sequence
 > is now **S1 ✅ → S2 ✅ → S0 ✅ → S-ASSIGN**, and **S-ASSIGN is the only thing left between the owner
-> and the sentence to Suresh.** Four remaining sprints became one.
+> and the sentence to the org admin.** Four remaining sprints became one.
 >
 > Also owed, and not engineering: **TD-229 — is the agreement wording one per organisation, or one
 > per gift?** Asked twice, unanswered. It does not block S-ASSIGN, and it does block a Sabah student
@@ -227,7 +227,7 @@ possible.
 **Record nothing until the programme is inked AND the money has changed hands**, with a bank
 reference for `external_reference` (decisions.md, 2026-07-26). "Ready to launch" starts the
 BUILDING. **No sprint in this roadmap creates a Sabah row**; S2 creates the *screen* that lets
-Suresh create it when both conditions are met.
+The org admin create it when both conditions are met.
 
 ## Verification, every sprint
 

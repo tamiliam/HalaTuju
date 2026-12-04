@@ -72,7 +72,7 @@ the production values (pure functions, no DB — script kept in the session scra
 | 144 | interviewed | no_ref | no_ref | no |
 
 **Application 16 is the owner's test record (name removed).** Its certificate belongs to
-`VAISHNAVI A/P THIRUCELVAM` (a different person, correctly read as a mismatch). It holds an approved
+`KAVYA A/P MANOHARAN` (a different person, correctly read as a mismatch). It holds an approved
 2026 STR in the mother's name, so income IS established and the check is skipped today.
 
 **So: no real student is affected. Zero of the seven.**

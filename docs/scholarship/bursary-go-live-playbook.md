@@ -66,7 +66,7 @@ After code deploy + migrate-first, and BEFORE flipping the flag:
    nobody. Re-run `SELECT count(*) FROM contract_templates WHERE programme_id IS NULL;` after the
    migration AND after the deploy; both must be 0.
 2. In `/admin/contracts/<id>` (open the gift first; the breadcrumb names it): the org admin
-   (Suresh) fills the counterparty **NRIC**, reviews the clauses/quiz/schedule, records the
+   (the org admin) fills the counterparty **NRIC**, reviews the clauses/quiz/schedule, records the
    **lawyer-vetting attestation** (who + date), and **Submits for deployment**. A **super** then
    **Deploys** (the same gift's previous active version, if any, auto-archives; another gift's is
    untouched).

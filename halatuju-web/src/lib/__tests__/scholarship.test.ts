@@ -361,7 +361,7 @@ describe('applyFormError', () => {
   })
   it('hard-blocks when the declaration name does not match the About Me name', () => {
     // Name entered twice and they differ → blocked (the name-plus-number vs full-name case).
-    expect(applyFormError(baseForm({ name: 'Kavinaya 1204', declarationName: 'Kavinaya A/P Odayappan' }))).toBe('declarationMismatch')
+    expect(applyFormError(baseForm({ name: 'Meera 1204', declarationName: 'Meera A/P Subramaniam' }))).toBe('declarationMismatch')
     // Forgiving on case/whitespace — those never trap a genuine student.
     expect(applyFormError(baseForm({ name: 'Priya  Devi', declarationName: ' priya devi ' }))).toBeNull()
     // Checked after the declaration-present gate (an empty signature is 'declaration', not a mismatch).

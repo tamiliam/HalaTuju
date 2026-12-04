@@ -88,7 +88,7 @@ class SponsorDetailBase(TestCase):
                 sponsor=cls.sponsor, programme=prog, status='approved')
 
         cls.maker_a = _admin(cls.org_a, 'admin', 'Poongulali Veeran', 'kulaly@a.com')
-        cls.approver_a = _admin(cls.org_a, 'org_admin', 'Suresh Thirugnanam', 'suresh@a.com')
+        cls.approver_a = _admin(cls.org_a, 'org_admin', 'Sampel Contoh', 'sampel@a.com')
         cls.org_admin_b = _admin(cls.org_b, 'org_admin', 'Beta Admin', 'beta@b.com')
         cls.superadmin = PartnerAdmin.objects.create(
             supabase_user_id='sd-super', role='super', is_active=True,

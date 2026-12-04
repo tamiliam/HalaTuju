@@ -42,7 +42,7 @@ def _org(code, name=None, email='partner@example.org', owner=None):
     org, _ = ReferralSource.objects.update_or_create(
         organisation=owner or _tenant(), code=code,
         defaults={'name': name or code.upper(), 'contact_email': email,
-                  'contact_person': 'Sivamani', 'is_active': True},
+                  'contact_person': 'Partner One', 'is_active': True},
     )
     return org
 

@@ -12,17 +12,17 @@ const s = (over: Partial<AdminSponsor>): AdminSponsor => ({
 
 /** The nine production sponsors, near enough — the figures are the real ones. */
 const PROD = [
-  s({ id: 3, name: 'Suresh Thiru', given: '100000.00', students: 38, status: 'approved',
+  s({ id: 3, name: 'Rajan Sample', given: '100000.00', students: 38, status: 'approved',
       created_at: '2026-06-25T00:00:00Z' }),
-  s({ id: 4, name: 'Chong Lee Min', given: '20000.00', students: 6, status: 'approved',
+  s({ id: 4, name: 'Alder Fenn Ross', given: '20000.00', students: 6, status: 'approved',
       created_at: '2026-07-08T00:00:00Z' }),
-  s({ id: 6, name: 'chong lee ai', given: '20000.00', students: 1, status: 'approved',
+  s({ id: 6, name: 'alder fenn lee', given: '20000.00', students: 1, status: 'approved',
       created_at: '2026-07-17T00:00:00Z' }),
   s({ id: 8, name: 'Darshan Contoh', given: '10000.00', students: 1, status: 'approved',
       created_at: '2026-07-21T00:00:00Z' }),
   s({ id: 2, name: 'Kavitha a/p Contoh', given: '0.00', students: 0, status: 'rejected',
       created_at: '2026-06-15T00:00:00Z' }),
-  s({ id: 1, name: 'Se. Kavindran', given: '2000.00', students: 0, status: 'approved',
+  s({ id: 1, name: 'Se. Mathivanan', given: '2000.00', students: 0, status: 'approved',
       created_at: '2026-05-31T00:00:00Z', last_seen_at: '2026-07-28T00:00:00Z' }),
 ]
 
@@ -45,7 +45,7 @@ describe('the column set', () => {
 
 describe('given', () => {
   it('sorts as money, so 100,000 leads and 9,000 does not beat 20,000', () => {
-    expect(names(sortSponsors(PROD, 'given', 'desc'))[0]).toBe('Suresh Thiru')
+    expect(names(sortSponsors(PROD, 'given', 'desc'))[0]).toBe('Rajan Sample')
     expect(names(sortSponsors(PROD, 'given', 'asc'))[0]).toBe('Kavitha a/p Contoh')
   })
 })
@@ -80,18 +80,18 @@ describe('status', () => {
 
 describe('last seen', () => {
   it('keeps the eight with no sign-in recorded at the bottom, both directions', () => {
-    // Only Se. Kavindran has a stamp; the column started recording on 2026-07-27, so the rest
+    // Only Se. Mathivanan has a stamp; the column started recording on 2026-07-27, so the rest
     // are UNKNOWN rather than dormant-since-forever.
-    expect(names(sortSponsors(PROD, 'lastSeen', 'desc'))[0]).toBe('Se. Kavindran')
-    expect(names(sortSponsors(PROD, 'lastSeen', 'asc'))[0]).toBe('Se. Kavindran')
-    expect(names(sortSponsors(PROD, 'lastSeen', 'asc')).slice(-1)[0]).not.toBe('Se. Kavindran')
+    expect(names(sortSponsors(PROD, 'lastSeen', 'desc'))[0]).toBe('Se. Mathivanan')
+    expect(names(sortSponsors(PROD, 'lastSeen', 'asc'))[0]).toBe('Se. Mathivanan')
+    expect(names(sortSponsors(PROD, 'lastSeen', 'asc')).slice(-1)[0]).not.toBe('Se. Mathivanan')
   })
 })
 
 describe('name', () => {
-  it('files "chong lee ai" with the other Chongs rather than after the capitals', () => {
+  it('files "alder fenn lee" with the other Alders rather than after the capitals', () => {
     expect(names(sortSponsors(PROD, 'name', 'asc')).slice(0, 2))
-      .toEqual(['chong lee ai', 'Chong Lee Min'])
+      .toEqual(['alder fenn lee', 'Alder Fenn Ross'])
   })
 })
 

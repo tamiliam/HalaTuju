@@ -47,11 +47,11 @@ class ApplicationSearchTest(TestCase):
                 notify_email=notify_email,
             )
 
-        mk('s1', 'Shuhan Raj A/L Loganathen', '030303-08-1813',
-           phone='+60 12-345 6789', email='shuhan.b40@mailtest.org')
-        # THARUN mirrors the real bug: email only in notify_email, contact_email blank.
-        mk('s2', 'THARUN A/L JAYAKUMAR', '000101-07-0707', status='submitted',
-           notify_email='tharun@notifyonly.test')
+        mk('s1', 'Vikram Raj A/L Selvanathen', '030303-08-1813',
+           phone='+60 12-345 6789', email='student.b40@example.org')
+        # NAVIN mirrors the real bug: email only in notify_email, contact_email blank.
+        mk('s2', 'NAVIN A/L RAJENDRAN', '000101-07-0707', status='submitted',
+           notify_email='navin@notifyonly.test')
         mk('s3', 'Aisyah Binti Ali', '030303-06-0606')
 
     def setUp(self):
@@ -62,25 +62,25 @@ class ApplicationSearchTest(TestCase):
         return sorted(a['name'] for a in body['applications'])
 
     def test_search_by_name(self):
-        body = self.client.get('/api/v1/admin/scholarship/applications/?q=shuhan').json()
+        body = self.client.get('/api/v1/admin/scholarship/applications/?q=vikram').json()
         self.assertEqual(body['count'], 1)
         # The list serializer renders names uppercased.
-        self.assertEqual(body['applications'][0]['name'], 'SHUHAN RAJ A/L LOGANATHEN')
+        self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 
     def test_search_by_nric(self):
         body = self.client.get('/api/v1/admin/scholarship/applications/?q=000101').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'THARUN A/L JAYAKUMAR')
+        self.assertEqual(body['applications'][0]['name'], 'NAVIN A/L RAJENDRAN')
 
     def test_search_by_phone(self):
         body = self.client.get('/api/v1/admin/scholarship/applications/?q=345 6789').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'SHUHAN RAJ A/L LOGANATHEN')
+        self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 
     def test_search_by_email(self):
-        body = self.client.get('/api/v1/admin/scholarship/applications/?q=mailtest.org').json()
+        body = self.client.get('/api/v1/admin/scholarship/applications/?q=example.org').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'SHUHAN RAJ A/L LOGANATHEN')
+        self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 
     def test_search_by_notify_email_when_contact_email_blank(self):
         # Regression: most applicants have an email only in notify_email; the search
@@ -88,21 +88,21 @@ class ApplicationSearchTest(TestCase):
         body = self.client.get(
             '/api/v1/admin/scholarship/applications/?q=notifyonly.test').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'THARUN A/L JAYAKUMAR')
+        self.assertEqual(body['applications'][0]['name'], 'NAVIN A/L RAJENDRAN')
 
     def test_search_by_phone_digits_only(self):
         # Stored "+60 12-345 6789"; officer types plain digits — must still match.
         body = self.client.get(
             '/api/v1/admin/scholarship/applications/?q=0123456789').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'SHUHAN RAJ A/L LOGANATHEN')
+        self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 
     def test_search_by_nric_digits_only(self):
         # Stored "030303-08-1813"; a dash-less search must still match.
         body = self.client.get(
             '/api/v1/admin/scholarship/applications/?q=030303081813').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'SHUHAN RAJ A/L LOGANATHEN')
+        self.assertEqual(body['applications'][0]['name'], 'VIKRAM RAJ A/L SELVANATHEN')
 
     def test_search_case_insensitive(self):
         body = self.client.get('/api/v1/admin/scholarship/applications/?q=AISYAH').json()
@@ -122,4 +122,4 @@ class ApplicationSearchTest(TestCase):
         body = self.client.get(
             '/api/v1/admin/scholarship/applications/?q=a&status=submitted').json()
         self.assertEqual(body['count'], 1)
-        self.assertEqual(body['applications'][0]['name'], 'THARUN A/L JAYAKUMAR')
+        self.assertEqual(body['applications'][0]['name'], 'NAVIN A/L RAJENDRAN')

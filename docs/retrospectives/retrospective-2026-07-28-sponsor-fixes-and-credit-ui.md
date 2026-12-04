@@ -181,7 +181,7 @@ Two smaller calls worth recording here:
 
 - Referral conversion, corrected: **5 of 8** (was reported as 0 of 8). Backfill targets referral
   ids 1, 2, 3, 5, 7 → sponsors 4, 5, 8, 7, 9; ids 4, 6, 8 are genuinely still open.
-- Students by sponsor (production): Suresh Thiru 38, Chong Lee Min 6, chong lee ai 1,
+- Students by sponsor (production): a sponsor contact 38, Chong Lee Min 6, chong lee ai 1,
   Goban Arasu 1.
 - New TD: **TD-183** (sponsor-module ms/ta first drafts, ~70 leaves), **TD-184** (the credit chain
   has never been driven end-to-end by a human). No TD rows resolved; TD-176 was already correctly
@@ -192,7 +192,7 @@ Two smaller calls worth recording here:
 ## Carry
 
 1. **Owner smoke, and it is the last real gap (TD-184):** record a credit as Poongulali
-   (`admin`), sign as her, countersign as Suresh (`org_admin`), confirm `available` moves.
+   (`admin`), sign as her, countersign as the org admin (`org_admin`), confirm `available` moves.
 2. **Run `backfill_referral_attribution`** — report, read it, then `--apply`.
 3. **ms/ta review** of the `admin.sponsors.*` block (TD-183), ideally in the same sitting as the
    partner-comms drafts (TD-180).

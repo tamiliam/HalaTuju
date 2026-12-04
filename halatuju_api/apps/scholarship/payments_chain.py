@@ -9,7 +9,7 @@ at its bottom (the re-export), so a top-level import here would be circular whic
 first. It also keeps `mock.patch('apps.scholarship.payments.complete')` reaching `sign`.
 
 THE CHAIN SINCE REQUEST #39 SPRINT 2 (owner, 2026-10-19, option A: *"Finance role currently doesn't
-have clear action items. I would like the role to be able to approve payment — the work that Suresh
+have clear action items. I would like the role to be able to approve payment — the work that Sampel
 does today."*). It reads PERMISSIONS (`PartnerAdmin.has_perm`), not roles:
 
     draft         --(payments_prepare: the MAKER signs)----------------------------> admin_signed

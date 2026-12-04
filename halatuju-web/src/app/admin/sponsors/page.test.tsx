@@ -38,7 +38,7 @@ const SPONSORS = [
     given: '20000.00', students: 6, last_seen_at: '2026-07-24T00:00:00Z',
   },
   {
-    id: 6, name: 'Chong Lee Min', email: 'lee@example.com', phone: '', source: '',
+    id: 6, name: 'Tan Wei Ming', email: 'lee@example.com', phone: '', source: '',
     organisation: '', note: '', status: 'approved',
     reviewed_at: null, reviewed_by: '', created_at: '2026-07-08T00:00:00Z',
     given: '0.00', students: 0, last_seen_at: null,
@@ -97,7 +97,7 @@ describe('sponsors list columns', () => {
     // `last_seen_at` has only been recorded since 2026-07-27, so a null means we do not
     // know — the earlier copy ("Not since joining") asserted history this field lacks.
     render(<AdminSponsorsList />)
-    await waitFor(() => expect(screen.getAllByText('Chong Lee Min').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('Tan Wei Ming').length).toBeGreaterThan(0))
     const cell = ui().getByText('admin.sponsors.seen.never')
     expect(cell).toBeTruthy()
     expect(cell.getAttribute('title')).toBe('admin.sponsors.seen.neverHint')
@@ -168,7 +168,7 @@ describe('sortable headers', () => {
     fireEvent.click(given)
     expect(screen.getAllByRole('row')[1].textContent).toContain('Bharathan Nair')
     fireEvent.click(given)
-    expect(screen.getAllByRole('row')[1].textContent).toContain('Chong Lee Min')
+    expect(screen.getAllByRole('row')[1].textContent).toContain('Tan Wei Ming')
   })
 
   it('marks the sorted column for a screen reader', async () => {

@@ -51,7 +51,7 @@ the 4-role admin realignment, two post-deploy fixes, and the B40 income-gate pol
 ## What Went Wrong
 
 1. **First answer to the per-capita question trusted a stale role label.** *Symptom:* my initial
-   data analysis treated the two "Sivamani" accounts as reviewers (their `role` column said so).
+   data analysis treated the two "Partner One" accounts as reviewers (their `role` column said so).
    *Root cause:* I read the `role` column as ground truth; two identically-named "reviewers" sharing
    one organisation was a tell I didn't question. *Fix:* when a role/label drives a data answer,
    sanity-check it against the owner if the shape looks odd, before computing on it.

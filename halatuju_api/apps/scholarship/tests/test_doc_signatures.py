@@ -20,7 +20,7 @@ def test_every_signature_result_carries_the_model_version():
 GENUINE_SLIP = """KEMENTERIAN PENDIDIKAN
 LEMBAGA PEPERIKSAAN
 SIJIL PELAJARAN MALAYSIA TAHUN 2025
-NAMA : SHANTHINI A/P RAJU
+NAMA : YOGESWARI A/P RAJU
 NO. PENGENALAN DIRI : 030303-10-1234
 ANGKA GILIRAN : BA013A001
 SEKOLAH : SMK CONVENT
@@ -63,7 +63,7 @@ KOD NAMA MATA PELAJARAN GRED
 
 # A typed/fabricated "slip" — plain text, none of the official furniture.
 TYPED_FAKE = """Sijil Pelajaran Malaysia Tahun 2025
-Kavindran A/L Selvapathi
+Anbuselan A/L Sendurajan
 030303-02-5709
 Bahasa Melayu A
 Biologi B
@@ -122,24 +122,24 @@ SIJIL KELAHIRAN
 Akta Pendaftaran Kelahiran dan Kematian, 1957
 Kawasan Pendaftaran : SELANGOR DAN WILAYAH PERSEKUTUAN
 KANAK-KANAK
-Nama : TAANUSIYA
+Nama : SUBHASHINI
 Tarikh Kelahiran : 14 MEI 2008
 Tempat Kelahiran : HOSPITAL BERSALIN KUALA LUMPUR
 Taraf Kewarganegaraan : WARGANEGARA
 BAPA
-Nama : MUGINDRAN A/L ATHIAH
+Nama : ARULRAJ A/L PERUMAL
 No. Kad Pengenalan : 030303-14-5221
 IBU
-Nama : KALAISELVI A/P MANIMARAN
+Nama : PUNITHA A/P SUBBIAH
 No. Kad Pengenalan : 000101-14-2468
 No. Daftar : BZ 46718
 Disahkan bahawa maklumat di atas adalah seperti yang dicatat dalam Daftar Kelahiran
 PENDAFTAR BESAR KELAHIRAN DAN KEMATIAN MALAYSIA
 """
 # A typed fake BC — names + NRICs + Ibu/Bapa labels only, no official furniture (the a16 pattern).
-TYPED_FAKE_BC = "Kavindran A/L Selvapathi\nPONMALAR A/P R. Krishnan\n030303-14-1357\nIbu\nSelvapathi A/L Ramasamy\n000101-14-2459\nBapa\n"
+TYPED_FAKE_BC = "Anbuselan A/L Sendurajan\nPONMALAR A/P R. Krishnan\n030303-14-1357\nIbu\nSendurajan A/L Ramasamy\n000101-14-2459\nBapa\n"
 # Only the lower third in frame (cropped/zoomed — the a27 pattern): IBU section + certification.
-CROPPED_BC = "IBU\nNama : THAMARAI A/P VEERASINGAM\nNo. Kad Pengenalan : 030303-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
+CROPPED_BC = "IBU\nNama : MANJULA A/P GOPALAN\nNo. Kad Pengenalan : 030303-43-5610\nTaraf Kewarganegaraan : WARGANEGARA\nDisahkan bahawa maklumat\n"
 
 
 def test_genuine_bc_scores_genuine_and_types_as_bc():
@@ -165,7 +165,7 @@ def test_cropped_bc_is_flagged_not_genuine():
 # ── EPF (KWSP Penyata Ahli) — same approach + band; catches wrong-type mis-slots ──
 GENUINE_EPF = """KWSP EPF
 SULIT DAN PERSENDIRIAN
-THINAGARAN A/L PERIASAMY
+MOGANRAJ A/L SUPPIAH
 NO 1 JALAN CONTOH 1/1, 50000 KUALA LUMPUR
 PENYATA AHLI TAHUN 2026
 No. Ahli KWSP : 5174701   Tarikh Penyata : 13/06/2026
@@ -200,7 +200,7 @@ def test_wrong_type_kwsp_doc_is_not_epf():
 from apps.scholarship.genuineness.results_doc import misfiled_as  # noqa: E402 — import kept beside the tests that use it
 
 GENUINE_PAYSLIP = """SLIP GAJI BULAN JUN 2026
-NAMA : RAVI A/L PERIAKARUPPAN
+NAMA : RAVI A/L KARTHIGESU
 JAWATAN : PEMANDU LORI
 PENDAPATAN
 Gaji Pokok 1800.00
@@ -348,7 +348,7 @@ def test_poly_text_alone_is_genuine_and_visuals_are_bonus():
 # offer from a mere ANNOUNCEMENT (which carries only the identity strings).
 GENUINE_PISMP_OFFER = """INSTITUT PENDIDIKAN GURU MALAYSIA
 KEMENTERIAN PENDIDIKAN MALAYSIA
-NAMA: TAVANISAH A/P CONTOH
+NAMA: KASTURI A/P CONTOH
 NO. KAD PENGENALAN: 030303100916
 Tarikh : 13 Ogos 2024
 TAWARAN MENGIKUTI PROGRAM IJAZAH SARJANA MUDA PERGURUAN (PISMP) KEMENTERIAN PENDIDIKAN MALAYSIA
@@ -466,7 +466,7 @@ SALINAN_COPY = """LHDN MALAYSIA
 KERAJAAN MALAYSIA
 SUMBANGAN TUNAI RAHMAH (STR)
 MAKLUMAT PEMOHON
-Nama : SARAVANAN A/L PUSPANATHAN
+Nama : JEGANATHAN A/L ARUMUGAM
 No. MyKad : 000101143579
 SALINAN
 """

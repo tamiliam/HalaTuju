@@ -35,9 +35,9 @@ not XLSX, with **eleven** columns:
 | # | Header | Example | Note |
 |---|---|---|---|
 | A | `transaction_date` | `30 Aug 2026` | **DATE ONLY — the time of day is gone.** July had `12 Jul 2026, 20:37:59`. |
-| B | `wallet_id` | `8000400176805` | 13 digits — the SAME shape as our stored `vircle_id`. This is the join. |
+| B | `wallet_id` | `8000400179264` | 13 digits — the SAME shape as our stored `vircle_id`. This is the join. |
 | C | `transaction_id` | `1026083032545` | The idempotency key. Appears to encode the date; do not rely on that. |
-| D | `Wallet User` | `THAVASRI A/P …` | **The ACCOUNT HOLDER — not necessarily the student.** See below. |
+| D | `Wallet User` | `YUVASRI A/P …` | **The ACCOUNT HOLDER — not necessarily the student.** See below. |
 | E | `Child User` | `null` | New since July. See below. |
 | F | `Merchant Name` | `99 Speedmart` | July called this `Receiver`. |
 | G | `duitnow_type` | `STATIC_MERCHANT` / `DYNAMIC_MERCHANT` | The only trustworthy person-vs-shop signal. |

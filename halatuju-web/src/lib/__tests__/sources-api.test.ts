@@ -117,12 +117,12 @@ describe('Source console admin-api', () => {
 
   test('the witness POST and the profile PATCH carry their bodies and refusal codes', async () => {
     mockFetch(409, { error: 'already_witnessed', code: 'already_witnessed' })
-    await expect(witnessAsSource(5, { witness_name: 'Audrey', confirm: true }, { token: 't' }))
+    await expect(witnessAsSource(5, { witness_name: 'Meena', confirm: true }, { token: 't' }))
       .rejects.toMatchObject({ code: 'already_witnessed', status: 409 })
     expect(call()[0]).toContain('/api/v1/admin/source/applications/5/witness/')
-    expect(JSON.parse(call()[1].body!)).toEqual({ witness_name: 'Audrey', confirm: true })
+    expect(JSON.parse(call()[1].body!)).toEqual({ witness_name: 'Meena', confirm: true })
     mockFetch(200, {})
-    await updateSourceProfile({ user: { name: 'Audrey' } }, { token: 't' })
+    await updateSourceProfile({ user: { name: 'Meena' } }, { token: 't' })
     expect(call()[0]).toContain('/api/v1/admin/source/profile/')
     expect(call()[1].method).toBe('PATCH')
   })

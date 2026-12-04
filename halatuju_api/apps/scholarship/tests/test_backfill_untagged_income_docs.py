@@ -103,13 +103,13 @@ class TestBackfillUntaggedIncomeDocs(TestCase):
         # a ONE-DIGIT OCR misread; a plainly different number is used here so the fixture does not
         # ride on how near a near-miss may be.
         ic = self._doc(app, member='father', kind='parent_ic', name='father-ic.jpg')
-        ic.vision_name = 'RAVI A/L PERIAKARUPPAN'
+        ic.vision_name = 'RAVI A/L KARTHIGESU'
         ic.vision_nric = '030303-08-5941'
         ic.vision_run_at = timezone.now()
         ic.save(update_fields=['vision_name', 'vision_nric', 'vision_run_at'])
         good = self._doc(app, member='father', name='Scanned.pdf')
         good.vision_fields = {'authenticity': {'status': 'genuine'},
-                              'fields': {'name': 'RAVI A/L PERIAKARUPPAN', 'nric': '030303-01-1234',
+                              'fields': {'name': 'RAVI A/L KARTHIGESU', 'nric': '030303-01-1234',
                                          'gross_income': '2375.73', 'period': 'March 2026'},
                               'student_verdict': 'ok'}
         good.vision_run_at = timezone.now()
@@ -171,11 +171,11 @@ class TestBackfillUntaggedIncomeDocs(TestCase):
         first; the single-earner fallback is only for a document nothing can be read from. If these
         ever diverge, a document files one way at upload and another way here."""
         app = self._app('u-name')
-        app.father_name = 'RAVI A/L PERIAKARUPPAN'
-        app.mother_name = 'KAMALA A/P SUBRAMANIAM'
+        app.father_name = 'RAVI A/L KARTHIGESU'
+        app.mother_name = 'LAKSHMI A/P VEERAPAN'
         app.save(update_fields=['father_name', 'mother_name'])
         blank = self._doc(app, kind='parent_ic', name='mum.jpg')
-        blank.vision_name = 'KAMALA A/P SUBRAMANIAM'      # the NAME says mother...
+        blank.vision_name = 'LAKSHMI A/P VEERAPAN'      # the NAME says mother...
         blank.vision_run_at = timezone.now()
         blank.save(update_fields=['vision_name', 'vision_run_at'])
         self._run('--apply')

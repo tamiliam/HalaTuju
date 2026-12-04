@@ -32,7 +32,7 @@ def _org(code, name=None, email='partner@example.org'):
     org, _ = ReferralSource.objects.update_or_create(
         organisation=_tenant(), code=code,
         defaults={'name': name or code.upper(), 'contact_email': email,
-                  'contact_person': 'Sivamani', 'is_active': True},
+                  'contact_person': 'Partner One', 'is_active': True},
     )
     return org
 
@@ -79,7 +79,7 @@ class TestRender(TestCase):
             counts = {k: 0 for k, _ in partner_comms.STAGE_LINES}
             counts['total'] = 2
             subject, text, html = partner_comms.render(tpl.kind, tpl, {
-                'org_name': 'SMC', 'contact_person': 'Sivamani', 'count': 2,
+                'org_name': 'SMC', 'contact_person': 'Partner One', 'count': 2,
                 'counts': counts, 'names': ['A B', 'C D'], 'student_name': 'A B',
                 'rows': [('A B', date(2026, 6, 1), date(2026, 6, 2))],
             })

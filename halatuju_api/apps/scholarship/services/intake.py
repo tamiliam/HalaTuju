@@ -165,7 +165,7 @@ def create_application(*, profile, cohort, validated_data, to_email, lang='en', 
     # Promote the declaration signature — the name the student deliberately typed
     # "as in their IC" on the truthfulness declaration — to the canonical profile
     # name. It is the most reliable name we hold: the About Me field is pre-filled
-    # from the Google sign-in display name (often a handle like "Sharmila 1204") and
+    # from the Google sign-in display name (often a handle like "Devika 1204") and
     # can ride through unchanged, whereas the declaration is a deliberate, gated
     # capture. Promoting it means profile.name carries the real legal name from
     # submit onward, so every identity check, email and sponsor profile reads it

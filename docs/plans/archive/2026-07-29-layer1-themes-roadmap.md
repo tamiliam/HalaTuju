@@ -729,11 +729,11 @@ is justified above on its own merits. See the standing constraint in the Layer 0
 
 **Recommended: F1 → F2a → F2b → F3 → F4 → F5 → A1 → A2 → A3 → F6 → F7.**
 
-Every surface Suresh named — student application, administration pages, sponsor pages — is repainted
+Every surface the org admin named — student application, administration pages, sponsor pages — is repainted
 before the editor appears, so the first colour he sets lands coherently across all three. The public
 course guide follows, then the flip.
 
-**The alternative, and why I do not recommend it:** running arc A straight after F1 gets Suresh a
+**The alternative, and why I do not recommend it:** running arc A straight after F1 gets the org admin a
 colour editor five sprints sooner. But `primary-N` is unevenly distributed — his colour would
 transform the student journey, barely touch the admin console and do nothing at all to the sponsor
 portal. A tenant's first experience of the feature would be "it half works", which generates more
@@ -793,6 +793,6 @@ dark. Arc A alone gives a tenant colour where `primary-N` already reaches. They 
    **▶ Recommend Layer 0 Sprint 5 goes first** and lands the shell, because its tab is the one that
    completes work already shipped: sprints 2, 3a and 3b are all plumbing, and **until that screen
    exists an `org_admin` cannot actually change anything.** Three sprints of Layer 0 have shipped and
-   Suresh still has no control to touch. Not a blocker for F1 — nothing in F1 touches that route —
+   The org admin still has no control to touch. Not a blocker for F1 — nothing in F1 touches that route —
    but it is the sequencing question worth putting to the owner before A2 is scheduled.
 

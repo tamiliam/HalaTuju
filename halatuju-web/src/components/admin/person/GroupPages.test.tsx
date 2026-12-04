@@ -131,7 +131,7 @@ describe('one page per group', () => {
   })
 
   it('an organisation admin: the Admin (lead) chip; Permissions shows LOCKED switches under one line (M2)', async () => {
-    const p = person({ admin_id: 1, name: 'Suresh Nair', email: 'suresh@example.org', tables: ['admins'], lead: true })
+    const p = person({ admin_id: 1, name: 'Sampel Nair', email: 'sampel@example.org', tables: ['admins'], lead: true })
     viewer = { role: 'reviewer', is_super_admin: true }
     mA.getStaffPermissions.mockResolvedValue(staffView(p, { role: 'org_admin', editable: false, permissions: ['see_all', 'spending'] }))
     await draw('admins', 1)

@@ -64,13 +64,13 @@ class AReversedPatronymicIsAnotherPerson(SimpleTestCase):
                     self.assertEqual(match(a, b), want)
 
     def test_a_glued_or_split_token_inside_one_part_still_matches(self):
-        self.assertEqual(name_match('KOGILA A/P GOVINDAN', 'KOGILAA/P GOVINDAN'), 'match')      # #48 glue
-        self.assertEqual(name_match('SANGEET HA A/P KUMAR', 'SANGEETHA A/P KUMAR'), 'match')  # OCR space
+        self.assertEqual(name_match('MALINA A/P MANIKKAM', 'MALINAA/P MANIKKAM'), 'match')      # #48 glue
+        self.assertEqual(name_match('MAHESWA RI A/P KUMAR', 'MAHESWARI A/P KUMAR'), 'match')  # OCR space
 
     def test_the_tolerant_matcher_still_folds_within_each_part(self):
-        self.assertEqual(relationship_name_match('DEVARAJAN A/L SINNATHAMBY', 'DEWARAJAN A/L SINNATHAMBY'),
+        self.assertEqual(relationship_name_match('SELVARAJAN A/L PONNUSAMY', 'SELWARAJAN A/L PONNUSAMY'),
                          'match')
-        self.assertEqual(name_match('DEVARAJAN A/L SINNATHAMBY', 'DEWARAJAN A/L SINNATHAMBY'), 'mismatch')
+        self.assertEqual(name_match('SELVARAJAN A/L PONNUSAMY', 'SELWARAJAN A/L PONNUSAMY'), 'mismatch')
 
 
 class ANameWithoutAConnectorIsUnchanged(SimpleTestCase):
@@ -138,7 +138,7 @@ class TheFathersNameOffTheStudentsName(SimpleTestCase):
         for student, father in (('MARY ANAK JOHNNY', 'JOHNNY'), ('MARY AK JOHNNY', 'JOHNNY'),
                                 ('SITI BT AHMAD', 'AHMAD'), ('SITI BT. AHMAD', 'AHMAD'),
                                 ('SITI BTE AHMAD', 'AHMAD'), ('PETER ANAK LELAKI GABRIEL', 'GABRIEL'),
-                                ('AHMAD BIN ALI', 'ALI'), ('DIVASHINI A/P MURUGAN', 'MURUGAN')):
+                                ('AHMAD BIN ALI', 'ALI'), ('THENMOZHI A/P KUMARAN', 'KUMARAN')):
             with self.subTest(student):
                 self.assertEqual(father_name_from_ic(student), father)
 

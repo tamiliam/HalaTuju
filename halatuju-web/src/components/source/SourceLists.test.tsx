@@ -121,7 +121,7 @@ describe('a gift change resets the list', () => {
 
   it.each([
     ['Applications', SourceApplications, 'getSourceApplications', 'Priya Devi'],
-    ['Scholars', SourceScholars, 'getSourceScholars', 'Janani Muthu'],
+    ['Scholars', SourceScholars, 'getSourceScholars', 'Thilaga Muthu'],
   ] as const)('%s: back to page 1, and the old gift\'s rows go at once', async (_n, List, call, row) => {
     mockApi.getSourceApplications.mockResolvedValue(PAGED)
     mockApi.getSourceScholars.mockResolvedValue(SCHOLARS_PAGED)
@@ -146,7 +146,7 @@ describe('SourceScholars', () => {
     mockApi.getSourceScholars.mockResolvedValue({ ...SCHOLARS,
       scholars: [{ ...SCHOLARS.scholars[1], status: 'maintenance' }] })
     render(<SourceScholars />)
-    await screen.findByText('Janani Muthu')
+    await screen.findByText('Thilaga Muthu')
     expect(screen.getByText('admin.sourceConsole.scholarStatus.active')).toBeTruthy()
     expect(screen.queryByText(/statuses\.maintenance|scholarStatus\.maintenance/)).toBeNull()
   })
@@ -158,16 +158,16 @@ describe('SourceScholars', () => {
     const { rerender } = render(<SourceScholars />)
     mockGift = 'other'
     rerender(<SourceScholars />)
-    await screen.findByText('Arivan A/L Contoh')
+    await screen.findByText('Arasan A/L Contoh')
     await waitFor(() => expect(mockApi.getSourceOverview).toHaveBeenCalledTimes(2))
-    releaseOld(OVERVIEW)   // the OLD gift's list — Arivan waits there, not here
+    releaseOld(OVERVIEW)   // the OLD gift's list — Arasan waits there, not here
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByText('admin.sourceConsole.scholars.witnessNeeded')).toBeNull()
   })
 
   it('lists scholar, institution, course, status and contract — "Your witness needed" from the Overview', async () => {
     render(<SourceScholars />)
-    await screen.findByText('Janani Muthu')
+    await screen.findByText('Thilaga Muthu')
     const needed = screen.getByText('admin.sourceConsole.scholars.witnessNeeded').closest('a') as HTMLAnchorElement
     expect(needed.getAttribute('href')).toBe('/admin/scholarship/104?step=witness')
     expect(screen.getByText('admin.scholars.contract.executed')).toBeTruthy()
@@ -179,7 +179,7 @@ describe('SourceScholars', () => {
   it('reads the contract stage when nothing waits for this source', async () => {
     mockApi.getSourceOverview.mockResolvedValue({ ...OVERVIEW, witness_waiting: [] })
     render(<SourceScholars />)
-    await screen.findByText('Arivan A/L Contoh')
+    await screen.findByText('Arasan A/L Contoh')
     await waitFor(() => expect(screen.getByText('admin.scholars.contract.binds')).toBeTruthy())
     expect(screen.queryByText('admin.sourceConsole.scholars.witnessNeeded')).toBeNull()
   })
@@ -190,7 +190,7 @@ describe('SourceScholar', () => {
     render(<SourceScholar id="105" />)
     const details = await screen.findByTestId('scholar-details')
     expect(details.textContent).toContain('011-222 3333')
-    expect(details.textContent).toContain('janani@example.com')
+    expect(details.textContent).toContain('thilaga@example.com')
     expect(details.textContent).toContain('Politeknik Ungku Omar')
     expect(screen.getByTestId('source-contract').textContent).toContain('admin.sourceConsole.contract.youWitnessed')
     expect(document.body.textContent).not.toMatch(/RM|admin\.scholars\.money/)

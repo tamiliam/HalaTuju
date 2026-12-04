@@ -445,10 +445,10 @@ class TestUtilityClarifyQueries(_Base):
 
     def test_bill_in_declared_father_name_not_flagged(self):
         # Owner 2026-07-08: a bill in the DECLARED father's name is fine even with no parent IC on
-        # file — the SIVAKUMAR A/L KALIAPPAN over-ask. The 'whose bill?' query must not fire.
-        self.app.father_name = 'SIVAKUMAR A/L KALIAPPAN'
+        # file — the GANESAN A/L MUNIANDY over-ask. The 'whose bill?' query must not fire.
+        self.app.father_name = 'GANESAN A/L MUNIANDY'
         self.app.save()
-        self._add_water_bill(name='SIVAKUMAR A/L KALIAPPAN', address_match='found')
+        self._add_water_bill(name='GANESAN A/L MUNIANDY', address_match='found')
         sync_check2_queries(self.app)
         self.assertNotIn('utility_holder_unknown', self._codes())
 

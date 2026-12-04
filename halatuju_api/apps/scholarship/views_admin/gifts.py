@@ -19,7 +19,7 @@ from ..start_year import FIELD as START_YEARS_FIELD
 # Until now neither a Programme nor a ScholarshipCohort could be created anywhere: no endpoint, no
 # screen, and `scholarship` registers no models in Django admin either. Standing up a second gift
 # meant an engineer writing SQL. That is the whole reason this exists — the owner's acceptance test
-# is "Suresh, as org admin, can do everything on his own without any work from me".
+# is "Sampel, as org admin, can do everything on his own without any work from me".
 #
 # ⚠ THE FENCE IS THE ORGANISATION, EXACTLY AS `AdminProgrammeConfigurationView` DOES IT:
 # `organisation_id` derived from the caller's own `owning_organisation`, and anything outside it is

@@ -215,7 +215,7 @@ class TestTheGate(TestCase):
     """`needs_terms` is the whole rule: an active version exists and this sponsor has no row."""
 
     def setUp(self):
-        self.sponsor = Sponsor.objects.create(supabase_user_id='s1', name='Se. Kavindran',
+        self.sponsor = Sponsor.objects.create(supabase_user_id='s1', name='Se. Anbuselan',
                                               email='a@b.com')
 
     def test_no_active_version_means_nobody_is_gated(self):
@@ -230,7 +230,7 @@ class TestTheGate(TestCase):
     def test_accepting_clears_the_gate(self):
         terms = _draft()
         sponsor_terms.publish(terms, allowed=True)
-        sponsor_terms.record_acceptance(self.sponsor, terms, signed_name='Se. Kavindran')
+        sponsor_terms.record_acceptance(self.sponsor, terms, signed_name='Se. Anbuselan')
         state = sponsor_terms.acceptance_state(self.sponsor)
         self.assertFalse(state['needs_terms'])
         self.assertTrue(state['terms_accepted'])
@@ -261,16 +261,16 @@ class TestTheGate(TestCase):
 
 class TestTheSignature(TestCase):
     def setUp(self):
-        self.sponsor = Sponsor.objects.create(supabase_user_id='s1', name='Se. Kavindran',
+        self.sponsor = Sponsor.objects.create(supabase_user_id='s1', name='Se. Anbuselan',
                                               email='a@b.com')
         self.terms = _draft()
         sponsor_terms.publish(self.terms, allowed=True)
 
     def test_typing_a_name_records_it_as_the_signature(self):
         row, created = sponsor_terms.record_acceptance(
-            self.sponsor, self.terms, signed_name='  Se. Kavindran  ')
+            self.sponsor, self.terms, signed_name='  Se. Anbuselan  ')
         self.assertTrue(created)
-        self.assertEqual(row.signed_name, 'Se. Kavindran')
+        self.assertEqual(row.signed_name, 'Se. Anbuselan')
         self.assertEqual(row.basis, 'accepted')
         self.assertIsNotNone(row.accepted_at)
 
@@ -281,12 +281,12 @@ class TestTheSignature(TestCase):
             self.assertEqual(cm.exception.code, 'signature_required')
 
     def test_a_name_that_differs_from_the_account_is_RECORDED_never_refused(self):
-        # There is no IC to check against, and "Se. Kavindran" vs "Kavindran Selvapathi" is the
+        # There is no IC to check against, and "Se. Anbuselan" vs "Anbuselan Sendurajan" is the
         # same person. Refusing someone their own name would be worse than storing the difference.
         row, _ = sponsor_terms.record_acceptance(
-            self.sponsor, self.terms, signed_name='Kavindran Selvapathi')
-        self.assertEqual(row.signed_name, 'Kavindran Selvapathi')
-        self.assertEqual(row.registered_name_at_acceptance, 'Se. Kavindran')
+            self.sponsor, self.terms, signed_name='Anbuselan Sendurajan')
+        self.assertEqual(row.signed_name, 'Anbuselan Sendurajan')
+        self.assertEqual(row.registered_name_at_acceptance, 'Se. Anbuselan')
 
     def test_accepting_twice_does_not_create_a_second_row(self):
         sponsor_terms.record_acceptance(self.sponsor, self.terms, signed_name='A B')
@@ -593,13 +593,13 @@ class TestWordImport(TestCase):
         # contracts.segment_docx rewrites a donor's name/NRIC/address into {{tokens}}. Sponsor
         # terms have no merge tokens by design, so that behaviour must not come along for the ride.
         structure.return_value = self._docx(
-            [{'heading': 'Parties', 'body': 'between Se. Kavindran, NRIC 000000-00-0000, '
+            [{'heading': 'Parties', 'body': 'between Se. Anbuselan, NRIC 000000-00-0000, '
                                             'of 1 Jalan Test ("Donor")', 'level': 0}],
-            preamble='between Se. Kavindran, NRIC 000000-00-0000, of 1 Jalan Test ("Donor")')
+            preamble='between Se. Anbuselan, NRIC 000000-00-0000, of 1 Jalan Test ("Donor")')
         out = sponsor_terms.import_docx(b'x')
         blob = out['intro'] + out['sections'][0]['body_en']
         self.assertNotIn('{{', blob)
-        self.assertIn('Se. Kavindran', blob)
+        self.assertIn('Se. Anbuselan', blob)
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,
@@ -610,7 +610,7 @@ class TestSponsorFacing(TestCase):
 
     def setUp(self):
         self.sponsor = Sponsor.objects.create(
-            supabase_user_id='sp1', name='Se. Kavindran', email='a@b.com',
+            supabase_user_id='sp1', name='Se. Anbuselan', email='a@b.com',
             phone='+60 12', source='friend', consent_at=timezone.now(), status='approved')
         self.terms = _draft('2026-sponsor-1')
         sponsor_terms.publish(self.terms, allowed=True)
@@ -645,13 +645,13 @@ class TestSponsorFacing(TestCase):
 
     def test_typing_a_name_accepts_and_clears_the_gate(self):
         res = self._client().post('/api/v1/sponsor/terms/accept/',
-                                  {'version': '2026-sponsor-1', 'signed_name': 'Se. Kavindran'},
+                                  {'version': '2026-sponsor-1', 'signed_name': 'Se. Anbuselan'},
                                   format='json')
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.data['terms']['needs_terms'])
         row = SponsorTermsAcceptance.objects.get(sponsor=self.sponsor)
-        self.assertEqual(row.signed_name, 'Se. Kavindran')
-        self.assertEqual(row.registered_name_at_acceptance, 'Se. Kavindran')
+        self.assertEqual(row.signed_name, 'Se. Anbuselan')
+        self.assertEqual(row.registered_name_at_acceptance, 'Se. Anbuselan')
         self.assertIsNotNone(row.accepted_at)
 
     def test_a_stale_version_is_refused_with_409_rather_than_recorded(self):

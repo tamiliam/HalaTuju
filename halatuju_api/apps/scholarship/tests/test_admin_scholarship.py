@@ -469,7 +469,7 @@ class TestAdminScholarship(TestCase):
         """Full name from the declaration signature (not the Google handle); email
         falls back to the login/notify email; merit counts History ('hist' key)."""
         StudentProfile.objects.filter(pk=self.profile.pk).update(
-            name='krisha1204', contact_email='', coq_score=7, stream_subjects=[],
+            name='meena0815', contact_email='', coq_score=7, stream_subjects=[],
             grades={'bm': 'A', 'eng': 'A', 'math': 'A', 'hist': 'A',
                     'phy': 'A', 'chem': 'A', 'bio': 'A', 'addmath': 'A'},
         )
@@ -486,22 +486,22 @@ class TestAdminScholarship(TestCase):
         self.assertGreater(body['merit_score'], 85)
 
     def test_admin_name_tidies_a_spaced_parentage_marker_in_the_signature(self):
-        """The surface the owner actually reads. Application #20 typed 'NIROSHA A/ P
-        BALASUBRAMANIAM' as her declaration signature; her MyKad reads 'A/P'. Correcting
+        """The surface the owner actually reads. Application #20 typed 'ELARA A/ P
+        RAMACHANDRAN' as her declaration signature; her MyKad reads 'A/P'. Correcting
         `profile.name` did NOT fix this header, because `_full_name` prefers the signature
         by design — so the marker is tidied at display time. The stored signature stays
         verbatim (a dated legal record); only what the admin sees is normalised."""
         ScholarshipApplication.objects.filter(pk=self.app.id).update(
-            declaration_name='NIROSHA A/ P BALASUBRAMANIAM')
+            declaration_name='ELARA A/ P RAMACHANDRAN')
         self._auth(ADMIN)
         body = self.client.get(f'/api/v1/admin/scholarship/applications/{self.app.id}/').json()
-        self.assertEqual(body['name'], 'NIROSHA A/P BALASUBRAMANIAM')
+        self.assertEqual(body['name'], 'ELARA A/P RAMACHANDRAN')
         # The signature itself is untouched on the payload — it is evidence, not a label.
-        self.assertEqual(body['declaration_name'], 'NIROSHA A/ P BALASUBRAMANIAM')
+        self.assertEqual(body['declaration_name'], 'ELARA A/ P RAMACHANDRAN')
         # And the applications LIST, which shares _full_name, agrees with the detail page.
         rows = self.client.get('/api/v1/admin/scholarship/applications/').json()['applications']
         row = next(r for r in rows if r['id'] == self.app.id)
-        self.assertEqual(row['name'], 'NIROSHA A/P BALASUBRAMANIAM')
+        self.assertEqual(row['name'], 'ELARA A/P RAMACHANDRAN')
 
     def test_admin_detail_verified_email(self):
         """The admin card shows only a VERIFIED email: a verified contact_email when

@@ -92,10 +92,10 @@ _INTERLEAVED = _words([
 _CROPPED = _words([
     (120, 'SIJIL KELAHIRAN'),
     (300, 'IBU / MOTHER'),
-    (380, 'THAMARAI A / P VEERA'),
+    (380, 'MANJULA A / P GOPAL'),
     (480, 'No. Kad Pengenalan 030303-10-5555'),
     (600, 'PEMBERITAHU / INFORMANT'),
-    (680, 'THAMARAI A / P VEERA'),
+    (680, 'MANJULA A / P GOPAL'),
     (800, 'Disahkan bahawa maklumat'),
 ])
 

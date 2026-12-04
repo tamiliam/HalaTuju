@@ -182,7 +182,7 @@ def income_doc_blockers(application):
     # No cluster complete yet — list what's still needed so the student can finish at least one.
     # Income is shown ANY ONE way (owner 2026-07-25): a payslip, an EPF statement, a declared amount
     # backed by a supporting letter, OR a non-breached household STR (means-test, P3). So a cash /
-    # informal earner (an e-hailing father, or Janani's mother with a ketua-kampung letter) is never
+    # informal earner (an e-hailing father, or one applicant's mother with a ketua-kampung letter) is never
     # trapped behind a salary slip they can't produce. `member_income_evidenced` is the single source,
     # shared with `member_cluster_complete`, so the gate and the wizard agree. IC + relationship docs
     # stay required (identity/link).

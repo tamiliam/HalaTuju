@@ -45,10 +45,10 @@ monthly payment run, sign it off (Admin → Org Admin), and send it to Vircle.
    RM1,000 = 5 months.) The RM300 figures in the July batch were mistakes, not a rate.
 7. **Regularise the July payment run** (the 30/6/2026 batch, i.e. the "1 July" payment) —
    one-time corrections that the system must apply and never repeat:
-   - **TAANUSIYA A/P MUGINDRAN** (app 10) and **DIVASHINI A/P MURUGAN** (app 18) were paid
+   - **SUBHASHINI A/P ARULRAJ** (app 10) and **THENMOZHI A/P KUMARAN** (app 18) were paid
      RM300 instead of RM200 → pay **RM100 on the 1 Aug 2026 run**, then RM200/month from
      1 Sep 2026.
-   - **MUGILAN ARIVAN A/L KAVINDRAN** (app 61, UA diploma/university, reports 19 July) was paid
+   - **DHARSHAN KIRAN A/L SELVAM** (app 61, UA diploma/university, reports 19 July) was paid
      RM200 before starting his programme → **skip the 1 Aug 2026 run**, resume RM200/month
      from 1 Sep 2026.
 8. **Vircle ID capture:** today's IDs come from the owner's CSV (one-off import). In future the
@@ -72,8 +72,8 @@ monthly payment run, sign it off (Admin → Org Admin), and send it to Vircle.
 - **Prod data is ready.** All 30 awarded applications have `reporting_date`,
   `chosen_pathway`, and `award_amount` populated, and all 30 match the CSV by NRIC
   (digits-only comparison; 0 mismatches). Pathways: matric(12), stpm(5), poly(5), asasi(2),
-  pismp(3), university(3). TAANUSIYA/DIVASHINI verified as STPM RM3,000 (awards stay as-is
-  under the 15-month rule); MUGILAN verified as `university`, reporting 2026-07-19.
+  pismp(3), university(3). SUBHASHINI/THENMOZHI verified as STPM RM3,000 (awards stay as-is
+  under the 15-month rule); DHARSHAN verified as `university`, reporting 2026-07-19.
 - **Vircle ID is NOT in the database.** It exists only in the CSV (13 digits; all 30 share the
   prefix `8000400175`). New field + import + Action-Centre capture needed.
 - **Vircle confirmation** = `ResolutionItem(code='vircle_setup_pending', status='resolved')`
@@ -109,8 +109,7 @@ backfill, and future runs alike.
 **D2 — Sign-off = maker → approver, typed full names, two people.**
 `draft → admin_signed → completed` (+ `cancelled`). This is a **maker–checker chain** (owner,
 2026-07-16): the **maker** (first signature, role `admin` — at BrightPath: Poongulali Veeran)
-prepares and signs the run; the **approver** (countersignature, role `org_admin` — Suresh
-Thiru) approves it. The two signers must be **different people** (`super` may fill either
+prepares and signs the run; the **approver** (countersignature, role `org_admin` — the org admin) approves it. The two signers must be **different people** (`super` may fill either
 slot, still not both on one run). The typed name must match the signer's `PartnerAdmin.name`
 exactly (trimmed, case-insensitive) — mirrors the bursary agreement's typed-signature pattern.
 Amounts/exclusions lock after the first signature (editing reverts the run to draft and clears
@@ -179,9 +178,9 @@ amount_due = clamp(RATE − payment_credit, 0, award_amount − paid_to_date)
 
 `payment_credit` is a per-application "paid ahead of schedule" balance (new field, default 0).
 It is how the **July regularisation** is encoded once and consumed automatically:
-- TAANUSIYA (app 10): credit **100** → Aug run defaults to RM100, credit clears, Sep+ RM200. ✓
-- DIVASHINI (app 18): credit **100** → same. ✓
-- MUGILAN (app 61): credit **200** (paid before starting) → Aug run defaults to RM0 —
+- SUBHASHINI (app 10): credit **100** → Aug run defaults to RM100, credit clears, Sep+ RM200. ✓
+- THENMOZHI (app 18): credit **100** → same. ✓
+- DHARSHAN (app 61): credit **200** (paid before starting) → Aug run defaults to RM0 —
   shown in the run as included-at-zero with the reason "credit from advance payment" — credit
   clears, Sep+ RM200. ✓
 
@@ -377,17 +376,17 @@ locks; a student resolving the Vircle task with a bad ID is rejected, with a goo
 Deploy api+web (the feature's single deploy). Run `import_vircle_csv` on prod (dry-run first,
 owner eyeballs the reconciliation, then live). Verify in prod: paid-to-date figures match the
 owner's sheet for all 30; create the real **1 Aug 2026 draft run** and check it shows RM100
-for apps 10 and 18, RM0/skip for MUGILAN (app 61), RM200 for everyone else eligible.
+for apps 10 and 18, RM0/skip for DHARSHAN (app 61), RM200 for everyone else eligible.
 Docs: CHANGELOG, `docs/scholarship/role-matrix.md` (payments powers), project CLAUDE.md
 Next-Sprint note, retrospective. `wat_lint` + sprint-close per workflow.
 
 **Prod sign-off readiness (verified 2026-07-16):** the full D2 chain exists on BrightPath
-today — maker **Poongulali Veeran** (`kulaly29@gmail.com`, active `admin`) and approver
-**Suresh Thiru** (`surithiru@gmail.com`, active `org_admin`). No role changes needed.
+today — maker **Poongulali Veeran** (`staff.maker@example.com`, active `admin`) and approver
+**The org admin** (`staff.approver@example.com`, active `org_admin`). No role changes needed.
 
 ## 9. Settled with the owner (2026-07-16)
 
-1. **"Should have been RM2000" was a typo for RM200/month** — TAANUSIYA's and DIVASHINI's
+1. **"Should have been RM2000" was a typo for RM200/month** — SUBHASHINI's and THENMOZHI's
    awards stay RM3,000 STPM over 15 months; no award data fix.
 2. **Vircle ID prefix is strictly `8000400175`** (running numbers); the student types only the
    final 3 digits (D9).

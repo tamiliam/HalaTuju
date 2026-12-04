@@ -26,7 +26,7 @@ then fixed. One coherent deliverable: make the Check-1 matchers + income/STR coa
 
 ## What Went Well
 
-- **Prod data drove every fix, not synthetic samples.** Kavinaya's two real bills (#3), the 6 real STR screens viewed via
+- **Prod data drove every fix, not synthetic samples.** Meera's two real bills (#3), the 6 real STR screens viewed via
   signed URLs (#5 — confirmed the year is genuinely absent, not an OCR miss), and the 16-earner differential audit (#2)
   meant each change was validated against reality before any code (applying L86/L92 up front).
 - **Scoping kept blast radius small.** #2 was scoped to a NEW tolerant matcher aliased into `income_engine` only, so the

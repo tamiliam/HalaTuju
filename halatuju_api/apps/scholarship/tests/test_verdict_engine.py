@@ -3,7 +3,7 @@
 Real-ORM fixtures (not SimpleNamespace) so every attribute the engine reads
 resolves to a real value — lesson #55. One+ case per fact status, the two
 design rules that bite (name-truncation auto-resolve; STR-gated income), plus a
-full Prema-shaped integration check.
+full Sheela-shaped integration check.
 """
 from django.test import TestCase
 from django.utils import timezone
@@ -31,7 +31,7 @@ class _Base(TestCase):
     def setUp(self):
         self.profile = make_student(
             supabase_user_id=f'verdict-{self.id()}',
-            name='PREMA LATHA JOY A/P S.ANTONY',
+            name='SHEELA MARY GRACE A/P S.XAVIER',
             nric='030303-05-0132',
             preferred_state='Melaka',
             household_income=1800,
@@ -88,7 +88,7 @@ class TestIdentity(_Base):
     def test_name_truncation_auto_resolves_to_verified(self):
         # The key rule: OCR read only line 1 of the name (patronymic on line 2
         # dropped). The typed name is a SUPERSET → resolved, NOT a mismatch.
-        _add_ic(self.app, nric=self.profile.nric, name='PREMA LATHA JOY A/P')
+        _add_ic(self.app, nric=self.profile.nric, name='SHEELA MARY GRACE A/P')
         f = _facts(self.app)['identity']
         self.assertEqual(f['status'], 'verified')
         self.assertEqual(f['unresolved'], [])
@@ -219,7 +219,7 @@ class TestAcademicGrades(_Base):
         self.assertIn('academic_grade_mismatch', _codes(f['unresolved']))
 
     def test_clean_slip_with_not_found_name_match_is_not_unreadable(self):
-        # Regression (Nirosha): a perfectly-read slip (sv='ok') whose supporting-doc
+        # Regression (Elara): a perfectly-read slip (sv='ok') whose supporting-doc
         # vision_name_match happens to be 'not_found' must NOT be flagged "could not be
         # read". The slip's OWN sv-authoritative name check governs → verified.
         self.profile.grades = {'bm': 'A-', 'eng': 'A+', 'math': 'A', 'hist': 'B+'}
@@ -235,7 +235,7 @@ class TestAcademicGrades(_Base):
         self.assertEqual(f['status'], 'verified')
 
     def test_not_found_name_with_missing_subject_is_review_not_unreadable(self):
-        # Nirosha exactly: clean read + one subject not entered → review with the
+        # Elara exactly: clean read + one subject not entered → review with the
         # missing-subjects nudge ONLY; never the contradictory "could not be read".
         self.profile.grades = {'bm': 'A-'}
         self.profile.save()
@@ -262,8 +262,8 @@ def _parent_ic(app, name, member='', nric=''):
 
 class TestIncome(_Base):
     def _wizard(self, route='', earner='', members=None):
-        # Father derivable from the student-IC patronymic 'DIVASHINI A/P MURUGAN' → MURUGAN.
-        self.profile.name = 'DIVASHINI A/P MURUGAN'
+        # Father derivable from the student-IC patronymic 'THENMOZHI A/P KUMARAN' → KUMARAN.
+        self.profile.name = 'THENMOZHI A/P KUMARAN'
         self.profile.save()
         self.app.income_route = route
         self.app.income_earner = earner
@@ -287,9 +287,9 @@ class TestIncome(_Base):
     def test_str_father_complete_is_verified(self):
         # Whole cluster adds up: current STR whose recipient = the father IC + patronymic.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'Lulus', 'year': '2026'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'Lulus', 'year': '2026'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('str_verified', _codes(f['evidence']))
@@ -301,9 +301,9 @@ class TestIncome(_Base):
         # ('Lulus'/'Diluluskan') and no payment. Approval can't be confirmed → unreadable → the
         # band matrix puts it at Unsure (recommend/amber), NOT verified and NOT a blue review.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'year': '2026'})   # no status
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'year': '2026'})   # no status
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'recommend')
         self.assertIn('str_not_current', _codes(f['unresolved']))
@@ -313,9 +313,9 @@ class TestIncome(_Base):
         # Lulus but a PRIOR-year date (stale): Status green, Current amber → Unsure (recommend),
         # not a blue review off the verified earner IC (str-proof-spec.md band matrix).
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'Lulus', 'year': '2023'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'Lulus', 'year': '2023'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'recommend')
         self.assertIn('str_not_current', _codes(f['unresolved']))
@@ -326,9 +326,9 @@ class TestIncome(_Base):
         # (a genuine STR shows it), so a misread status reads 'unreadable' → Unsure (amber), which
         # the student/officer settles with a clean re-read, never off a number.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'STR',
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'STR',
                          'source_type': 'semakan_status', 'amount': 'RM850'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'recommend')                 # amber / Unsure
@@ -339,9 +339,9 @@ class TestIncome(_Base):
         # NO salary docs to assess, the failed STR → Unsure (recommend/amber). The income fact raises
         # str_not_current(wrong_type) but NOT document_not_genuine — wrong KIND, not a forgery (#13/SARA).
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         d = _add_doc(self.app, 'str', student_verdict='ok',
-                     fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'approved',
+                     fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved',
                              'source_type': 'unknown'})
         d.vision_fields['authenticity'] = {'status': 'suspect', 'reason': 'no STR signatures'}
         d.save(update_fields=['vision_fields'])
@@ -355,7 +355,7 @@ class TestIncome(_Base):
         # STR route, father earner (IC present + patronymic match via _wizard's name), cohort gross
         # ceiling set, household size given — the setup the salary fall-through reads.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         self.cohort.income_ceiling = 5860
         self.cohort.save()
         self.profile.household_size = size
@@ -367,7 +367,7 @@ class TestIncome(_Base):
         # off the verified earner IC. The verdict still says "not an STR" too.
         self._str_route_with_ceiling(5)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'approved', 'source_type': 'unknown'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved', 'source_type': 'unknown'})
         _add_doc(self.app, 'salary_slip', member='father',
                  fields={'gross_income': 'RM3,800', 'gross_income_ytd': 'RM84,774.59'})
         f = _facts(self.app)['income']
@@ -381,7 +381,7 @@ class TestIncome(_Base):
         # line for a large household (big breach-room) → Probable (review + green salary evidence).
         self._str_route_with_ceiling(6)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'approved', 'source_type': 'unknown'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved', 'source_type': 'unknown'})
         _add_doc(self.app, 'salary_slip', member='father', fields={'gross_income': 'RM687.50'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'review')
@@ -392,7 +392,7 @@ class TestIncome(_Base):
         # (gap / RED). Advisory only (officer still places the verdict), but the tile is red.
         self._str_route_with_ceiling(3)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'MURUGAN A/L KESAVAN', 'status': 'approved', 'source_type': 'unknown'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved', 'source_type': 'unknown'})
         _add_doc(self.app, 'salary_slip', member='father', fields={'gross_income': 'RM12,000'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'gap')                       # red / Fail
@@ -405,7 +405,7 @@ class TestIncome(_Base):
         # blue 'review' read off the verified earner-IC green (the STR provably belongs to
         # someone else, so nothing about THIS household's income is probable).
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
         _add_doc(self.app, 'str', student_verdict='ok',
                  fields={'recipient_name': 'SOMEONE ELSE BIN OTHER', 'status': 'Lulus', 'year': '2026'})
         f = _facts(self.app)['income']
@@ -443,7 +443,7 @@ class TestIncome(_Base):
         self._wizard(route='str', earner='mother')
         _parent_ic(self.app, 'KAMALA A/P RAMAN')
         _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                 fields={'bc_child_name': 'DIVASHINI A/P MURUGAN', 'bc_mother_name': 'KAMALA A/P RAMAN'})
+                 fields={'bc_child_name': 'THENMOZHI A/P KUMARAN', 'bc_mother_name': 'KAMALA A/P RAMAN'})
         _add_doc(self.app, 'str', student_verdict='ok',
                  fields={'recipient_name': 'KAMALA A/P RAMAN', 'status': 'Lulus', 'year': '2026'})
         f = _facts(self.app)['income']
@@ -480,7 +480,7 @@ class TestIncome(_Base):
         self._wizard(route='str', earner='mother')
         _parent_ic(self.app, 'KAMALA A/P RAMAN')
         d = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                     fields={'bc_child_name': 'DIVASHINI A/P MURUGAN',
+                     fields={'bc_child_name': 'THENMOZHI A/P KUMARAN',
                              'bc_mother_name': 'KAMALA A/P RAMAN'})
         d.vision_fields = dict(d.vision_fields, authenticity={'status': 'not_birth_certificate',
                                                               'reason': 'x'})
@@ -543,7 +543,7 @@ class TestIncome(_Base):
 
 class TestIncomeSalary(_Base):
     def _wizard(self, members):
-        self.profile.name = 'DIVASHINI A/P MURUGAN'   # patronymic → MURUGAN
+        self.profile.name = 'THENMOZHI A/P KUMARAN'   # patronymic → KUMARAN
         self.profile.save()
         self.app.income_route = 'salary'
         self.app.income_working_members = members
@@ -560,9 +560,9 @@ class TestIncomeSalary(_Base):
         # IC present + patronymic match + payslip whose per-capita clears the B40 line
         # (RM2,000 / household 4 = RM500 < RM1,584) → verified.
         self._wizard(['father'])
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father',
-                 fields={'name': 'MURUGAN A/L KESAVAN', 'gross_income': 'RM2,000'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': 'RM2,000'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('relationship_confirmed', _codes(f['evidence']))
@@ -574,9 +574,9 @@ class TestIncomeSalary(_Base):
         # name, so a lone working sibling is still machine-verifiable. EPF contribution
         # RM480 ≈ 24% of ~RM2,000 → per-capita RM500 < RM1,584 → verified.
         self._wizard(['brother'])
-        _parent_ic(self.app, 'RAJESH A/L MURUGAN', member='brother')
+        _parent_ic(self.app, 'RAJESH A/L KUMARAN', member='brother')
         _add_doc(self.app, 'epf', student_verdict='ok', member='brother',
-                 fields={'name': 'RAJESH A/L MURUGAN', 'monthly_contribution': 'RM480'})
+                 fields={'name': 'RAJESH A/L KUMARAN', 'monthly_contribution': 'RM480'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('relationship_confirmed', _codes(f['evidence']))
@@ -592,7 +592,7 @@ class TestIncomeSalary(_Base):
     def test_ic_present_no_financial_is_recommend_interview(self):
         # Never blocks: IC present, relationship fine, but no payslip/EPF (informal).
         self._wizard(['father'])
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'recommend')
         self.assertIn('income_unverified_needs_interview', _codes(f['unresolved']))
@@ -639,7 +639,7 @@ class TestIncomeSalary(_Base):
 
 class TestPathway(_Base):
     # An offer whose Name + IC match the applicant's profile.
-    _OWN_OFFER = {'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
+    _OWN_OFFER = {'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
                   'candidate_nric': '030303-05-0132',
                   'institution': 'KOLEJ MATRIKULASI MELAKA',
                   'programme': 'PROGRAM MATRIKULASI'}
@@ -879,14 +879,14 @@ class TestPathway(_Base):
     def test_offer_lone_ic_mismatch_is_probable(self):
         # A LONE IC mismatch (name matches) is likewise 1 red chip → −1 → 'review' (🔵 Probable).
         _add_doc(self.app, 'offer_letter', student_verdict='ok',
-                 fields={'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
+                 fields={'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
                          'candidate_nric': '999999-99-9999'})
         f = _facts(self.app)['pathway']
         self.assertEqual(f['status'], 'review')
         self.assertIn('offer_name_mismatch', _codes(f['unresolved']))
 
     def test_offer_notice_without_identity_is_no_identity_unsure(self):
-        # Sharvin: a general UTM NOTICE whose body read fine (issuer/institution/programme present) but
+        # Naveen: a general UTM NOTICE whose body read fine (issuer/institution/programme present) but
         # carries NO candidate name or IC. S6: both are yellow chips (not counted), so the base band's own
         # under-claim holds it ('review', shown Unsure for want of a green). The officer is still told
         # "no identity on it" (offer_no_identity), never "ask for a clearer copy".
@@ -945,16 +945,16 @@ class TestPathway(_Base):
         self.assertIn('offer_letter_missing', _codes(f['unresolved']))
 
 
-# ── Integration: the Prema case ──────────────────────────────────────────────
+# ── Integration: the Sheela case ──────────────────────────────────────────────
 
-class TestPremaIntegration(_Base):
+class TestSheelaIntegration(_Base):
     def test_full_verdict_shape(self):
         # IC: NRIC matches, name truncated by OCR (line-2 patronymic dropped).
-        _add_ic(self.app, nric=self.profile.nric, name='PREMA LATHA JOY A/P',
+        _add_ic(self.app, nric=self.profile.nric, name='SHEELA MARY GRACE A/P',
                 address='TB 456 JALAN CONTOH 4, 76460 ALOR GAJAH, MELAKA')
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
         _add_doc(self.app, 'offer_letter', student_verdict='ok',
-                 fields={'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
+                 fields={'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
                          'candidate_nric': '030303-05-0132',
                          'institution': 'KOLEJ MATRIKULASI MELAKA',
                          'programme': 'PROGRAM MATRIKULASI'})
@@ -1001,7 +1001,7 @@ class TestIncomeCluster(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'cluster-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'cluster-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132')
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
@@ -1013,8 +1013,8 @@ class TestIncomeCluster(TestCase):
 
     def test_proof_check_matches_member_ic(self):
         from apps.scholarship.income_engine import student_income_proof_check
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father', nric='000101-01-1111')
-        slip = self._slip('father', 'MURUGAN A/L KESAVAN', nric='000101-01-1111')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric='000101-01-1111')
+        slip = self._slip('father', 'KUMARAN A/L KANNIAH', nric='000101-01-1111')
         chk = student_income_proof_check(slip)
         self.assertEqual(chk['name_status'], 'match')
         self.assertEqual(chk['nric_status'], 'match')
@@ -1025,7 +1025,7 @@ class TestIncomeCluster(TestCase):
     def test_proof_no_member_ic_yet(self):
         from apps.scholarship.income_engine import student_income_proof_check
         from apps.scholarship.help_engine import verdict_for_document
-        slip = self._slip('father', 'MURUGAN A/L KESAVAN')        # no IC for father
+        slip = self._slip('father', 'KUMARAN A/L KANNIAH')        # no IC for father
         chk = student_income_proof_check(slip)
         self.assertFalse(chk['ic_present'])
         # The proof's coach nudges to add the member's IC (cluster anchor missing).
@@ -1033,8 +1033,8 @@ class TestIncomeCluster(TestCase):
 
     def test_cluster_consistent_is_silent(self):
         from apps.scholarship.income_engine import income_cluster_advice
-        ic = _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
-        self._slip('father', 'MURUGAN A/L KESAVAN')
+        ic = _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
+        self._slip('father', 'KUMARAN A/L KANNIAH')
         self.assertEqual(income_cluster_advice(self.app, 'father'), '')
         from apps.scholarship.help_engine import verdict_for_document
         self.assertEqual(verdict_for_document(ic), '')           # IC anchors, nothing to say
@@ -1047,7 +1047,7 @@ class TestIncomeCluster(TestCase):
     def test_cluster_person_mismatch_proof_vs_ic(self):
         from apps.scholarship.income_engine import income_cluster_advice
         from apps.scholarship.help_engine import verdict_for_document
-        ic = _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father', nric='000101-01-1111')
+        ic = _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric='000101-01-1111')
         self._slip('father', 'SOMEONE ELSE BIN OTHER', nric='000101-02-2222')
         self.assertEqual(income_cluster_advice(self.app, 'father'), 'income_proof_person_mismatch')
         # The single cluster coach is anchored on the IC and speaks the coherence verdict.
@@ -1056,15 +1056,15 @@ class TestIncomeCluster(TestCase):
     def test_proof_coach_silent_when_ic_present(self):
         # No second Gopal: when the member's IC anchors the cluster, the proof stays quiet.
         from apps.scholarship.help_engine import verdict_for_document
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
-        slip = self._slip('father', 'MURUGAN A/L KESAVAN')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
+        slip = self._slip('father', 'KUMARAN A/L KANNIAH')
         self.assertEqual(verdict_for_document(slip), '')
 
     def test_cluster_nudges_add_ic_when_proof_but_no_ic(self):
         # The single cluster coach now speaks even before the IC: a payslip with no IC for
         # that member → "add the IC" (this nudge moved off the payslip row into the cluster).
         from apps.scholarship.income_engine import income_cluster_advice
-        self._slip('father', 'MURUGAN A/L KESAVAN')        # proof, no father IC
+        self._slip('father', 'KUMARAN A/L KANNIAH')        # proof, no father IC
         self.assertEqual(income_cluster_advice(self.app, 'father'), 'income_ic_needed')
 
     def test_cluster_silent_when_nothing_uploaded(self):
@@ -1075,7 +1075,7 @@ class TestIncomeCluster(TestCase):
         # Salary route: IC matches but the salary slip (the income proof) isn't up → nudge it
         # as the next step (was silent for a father, who needs no relationship doc).
         from apps.scholarship.income_engine import income_cluster_advice
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         self.assertEqual(income_cluster_advice(self.app, 'father'), 'income_proof_needed')
 
     def test_cluster_salary_slip_comes_before_the_birth_certificate(self):
@@ -1099,7 +1099,7 @@ class TestIncomeClusterStr(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'clusterstr-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'clusterstr-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132')
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
@@ -1108,9 +1108,9 @@ class TestIncomeClusterStr(TestCase):
     def test_str_proof_checks_against_untagged_earner_ic(self):
         from apps.scholarship.income_engine import student_income_proof_check
         from apps.scholarship.help_engine import verdict_for_document
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='', nric='000101-01-1111')  # untagged
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='', nric='000101-01-1111')  # untagged
         slip = _add_doc(self.app, 'salary_slip', student_verdict='ok', member='',       # untagged
-                        fields={'name': 'MURUGAN A/L KESAVAN', 'nric': '000101-01-1111',
+                        fields={'name': 'KUMARAN A/L KANNIAH', 'nric': '000101-01-1111',
                                 'gross_income': 'RM2000', 'period': 'May 2026'})
         chk = student_income_proof_check(slip)
         self.assertIsNotNone(chk)                       # NOT None for an STR-route slip
@@ -1124,9 +1124,9 @@ class TestIncomeClusterStr(TestCase):
     def test_str_proof_person_mismatch_voiced_on_ic(self):
         from apps.scholarship.income_engine import income_cluster_advice
         from apps.scholarship.help_engine import verdict_for_document
-        ic = _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='', nric='000101-01-1111')
+        ic = _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='', nric='000101-01-1111')
         _add_doc(self.app, 'salary_slip', student_verdict='ok', member='',
-                 fields={'name': 'THAMARAI A/P NAGAPPAN', 'nric': '000101-02-5330',
+                 fields={'name': 'SUMATHI A/P RENGASAMY', 'nric': '000101-02-5330',
                          'gross_income': 'RM9900', 'period': 'May 2026'})
         self.assertEqual(income_cluster_advice(self.app, 'father'), 'income_proof_person_mismatch')
         self.assertEqual(verdict_for_document(ic), 'income_proof_person_mismatch')
@@ -1134,12 +1134,12 @@ class TestIncomeClusterStr(TestCase):
     def test_str_proof_no_ic_yet_nudges(self):
         from apps.scholarship.help_engine import verdict_for_document
         slip = _add_doc(self.app, 'salary_slip', student_verdict='ok', member='',
-                        fields={'name': 'MURUGAN A/L KESAVAN'})
+                        fields={'name': 'KUMARAN A/L KANNIAH'})
         self.assertEqual(verdict_for_document(slip), 'income_ic_needed')
 
     def _str(self, *, year='2026', status='diluluskan'):
         return _add_doc(self.app, 'str', student_verdict='ok', member='',
-                        fields={'recipient_name': 'MURUGAN A/L KESAVAN',
+                        fields={'recipient_name': 'KUMARAN A/L KANNIAH',
                                 'recipient_nric': '000101-01-1111',
                                 'status': status, 'year': year, 'amount': 'RM500'})
 
@@ -1151,14 +1151,14 @@ class TestIncomeClusterStr(TestCase):
 
     def test_str_stale_voiced_in_cluster_with_ic(self):
         from apps.scholarship.income_engine import income_cluster_advice
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='', nric='000101-01-1111')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='', nric='000101-01-1111')
         self._str(year='2024')
         self.assertEqual(income_cluster_advice(self.app, 'father'), 'str_not_current')
 
     def test_str_current_cluster_is_silent(self):
         # Father needs NO relationship doc (patronymic) — once the IC matches the STR, silent.
         from apps.scholarship.income_engine import income_cluster_advice
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='', nric='000101-01-1111')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='', nric='000101-01-1111')
         self._str(year='2026')
         self.assertEqual(income_cluster_advice(self.app, 'father'), '')
 
@@ -1166,8 +1166,8 @@ class TestIncomeClusterStr(TestCase):
         # The earner IC now reports whether it MATCHES the income proof (the STR) — the
         # student-facing "Matches the STR document" check.
         from apps.scholarship.income_engine import student_income_ic_check
-        ic = _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='', nric='000101-01-1111')
-        self._str(year='2026')                              # recipient MURUGAN, nric 000101-01-1111
+        ic = _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='', nric='000101-01-1111')
+        self._str(year='2026')                              # recipient KUMARAN, nric 000101-01-1111
         chk = student_income_ic_check(ic)
         self.assertEqual(chk['proof_kind'], 'str')
         self.assertEqual(chk['proof_name_status'], 'match')
@@ -1194,7 +1194,7 @@ class TestIncomeClusterStr(TestCase):
                  fields={'recipient_name': 'KAMALA A/P RAMAN', 'recipient_nric': '030303-01-2222',
                          'status': 'diluluskan', 'year': '2026'})
         _add_doc(self.app, 'birth_certificate', student_verdict='ok', member='',
-                 fields={'bc_child_name': 'DIVASHINI A/P MURUGAN', 'bc_mother_name': 'KAMALA A/P RAMAN'})
+                 fields={'bc_child_name': 'THENMOZHI A/P KUMARAN', 'bc_mother_name': 'KAMALA A/P RAMAN'})
         self.assertEqual(income_cluster_advice(self.app, 'mother'), '')
 
     def test_mother_rel_doc_unreadable_when_bc_uploaded_but_unread(self):
@@ -1230,20 +1230,20 @@ class TestIncomePerCapita(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'percap-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'percap-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132', household_size=4)
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
             income_route='salary', income_working_members=['father'])
 
     def _father(self, gross=None, epf_contrib=None):
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         if gross is not None:
             _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father',
-                     fields={'name': 'MURUGAN A/L KESAVAN', 'gross_income': gross, 'period': 'May 2026'})
+                     fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': gross, 'period': 'May 2026'})
         if epf_contrib is not None:
             _add_doc(self.app, 'epf', student_verdict='ok', member='father',
-                     fields={'name': 'MURUGAN A/L KESAVAN', 'monthly_contribution': epf_contrib})
+                     fields={'name': 'KUMARAN A/L KANNIAH', 'monthly_contribution': epf_contrib})
 
     def test_below_ceiling_is_verified(self):
         self._father(gross='RM2,000')      # 2000 / 4 = 500 < 1584
@@ -1287,14 +1287,14 @@ class TestIncomeDeclared(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'decl-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'decl-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132', household_size=4)
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
             income_route='salary', income_working_members=['father'],
             income_declared={'father': 1500})
         # A confirmed father earner (IC + patronymic) so the cluster otherwise adds up.
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
 
     def _str(self):   # a valid (approved, dateless → unconfirmed) STR document
         _add_doc(self.app, 'str', fields={'status': 'Lulus', 'source_type': ''})
@@ -1353,7 +1353,7 @@ class TestSalaryRouteStrSettle(TestCase):
         cls.cohort = make_cohort(code='p3', name='B40', year=2026,
                                                       per_capita_ceiling=1584)
 
-    def _app(self, *, name='DIVASHINI A/P MURUGAN', **kw):
+    def _app(self, *, name='THENMOZHI A/P KUMARAN', **kw):
         profile = make_student(
             supabase_user_id=f'p3-{self.id()}', name=name, nric='030303-05-0132', household_size=4)
         return make_application(
@@ -1362,15 +1362,15 @@ class TestSalaryRouteStrSettle(TestCase):
     def test_current_str_recipient_confirmed_settles_green(self):
         # #45: the father IS the STR recipient (current STR) but drives e-hailing with no payslip;
         # the salary headroom can't compute → pre-P3 this fell to 'unsure'. Now Certain (green).
-        app = self._app(name='PAVITHRA A/P THANGARAJ', income_route='salary', income_earner='mother',
+        app = self._app(name='DEEPIKA A/P MAHENDRAN', income_route='salary', income_earner='mother',
                         income_working_members=['father', 'mother'])
-        _parent_ic(app, 'THANGARAJ A/L PONNUSAMY', member='father')   # patronymic → father confirmed
-        _parent_ic(app, 'VASUKI A/P ELUMALAI', member='mother')
+        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father')   # patronymic → father confirmed
+        _parent_ic(app, 'SAROJA A/P KANDIAH', member='mother')
         _add_doc(app, 'birth_certificate', student_verdict='ok',
-                 fields={'bc_child_name': 'PAVITHRA A/P THANGARAJ',
-                         'bc_mother_name': 'VASUKI A/P ELUMALAI'})
+                 fields={'bc_child_name': 'DEEPIKA A/P MAHENDRAN',
+                         'bc_mother_name': 'SAROJA A/P KANDIAH'})
         _add_doc(app, 'str', student_verdict='ok', member='father',
-                 fields={'recipient_name': 'THANGARAJ A/L PONNUSAMY', 'status': 'Lulus', 'year': '2026'})
+                 fields={'recipient_name': 'MAHENDRAN A/L RAMASAMY', 'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('str_verified', _codes(f['evidence']))
@@ -1378,13 +1378,13 @@ class TestSalaryRouteStrSettle(TestCase):
     def test_unconfirmed_str_recipient_confirmed_is_probable_blue(self):
         # #63: mother's Lulus STR with no date (unconfirmed) whose recipient is the confirmed mother →
         # Probable (blue), not a false 'unsure'.
-        app = self._app(name='HARINI A/P GANESAN', income_route='salary',
+        app = self._app(name='KEERTHANA A/P MURALI', income_route='salary',
                         income_working_members=['mother'])
-        _parent_ic(app, 'LALITHA A/P KUPPUSAMY', member='mother')
+        _parent_ic(app, 'SUSEELA A/P ARUMUGAM', member='mother')
         _add_doc(app, 'birth_certificate', student_verdict='ok',
-                 fields={'bc_child_name': 'HARINI A/P GANESAN', 'bc_mother_name': 'LALITHA A/P KUPPUSAMY'})
+                 fields={'bc_child_name': 'KEERTHANA A/P MURALI', 'bc_mother_name': 'SUSEELA A/P ARUMUGAM'})
         _add_doc(app, 'str', student_verdict='ok', member='mother',
-                 fields={'recipient_name': 'LALITHA A/P KUPPUSAMY', 'status': 'Lulus'})   # no year → unconfirmed
+                 fields={'recipient_name': 'SUSEELA A/P ARUMUGAM', 'status': 'Lulus'})   # no year → unconfirmed
         f = _facts(app)['income']
         self.assertEqual(f['status'], 'review')
         self.assertIn('str_verified', _codes(f['evidence']))
@@ -1393,9 +1393,9 @@ class TestSalaryRouteStrSettle(TestCase):
     def test_stranger_str_does_not_settle(self):
         # Fraud guard: an approved current STR whose recipient matches NO household member's IC proves
         # nothing about this family → falls through to the salary assessment (not greened).
-        app = self._app(name='PAVITHRA A/P THANGARAJ', income_route='salary',
+        app = self._app(name='DEEPIKA A/P MAHENDRAN', income_route='salary',
                         income_working_members=['father'])
-        _parent_ic(app, 'THANGARAJ A/L PONNUSAMY', member='father')
+        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father')
         _add_doc(app, 'str', student_verdict='ok', member='father',
                  fields={'recipient_name': 'SOMEONE ELSE BINTI NOBODY', 'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
@@ -1404,11 +1404,11 @@ class TestSalaryRouteStrSettle(TestCase):
 
     def test_wrong_type_str_still_falls_through(self):
         # V5 preserved: a non-STR in the STR slot (wrong_type) never settles B40 on the salary route.
-        app = self._app(name='PAVITHRA A/P THANGARAJ', income_route='salary',
+        app = self._app(name='DEEPIKA A/P MAHENDRAN', income_route='salary',
                         income_working_members=['father'])
-        _parent_ic(app, 'THANGARAJ A/L PONNUSAMY', member='father')
+        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father')
         _add_doc(app, 'str', student_verdict='ok', member='father',
-                 fields={'recipient_name': 'THANGARAJ A/L PONNUSAMY', 'status': 'approved',
+                 fields={'recipient_name': 'MAHENDRAN A/L RAMASAMY', 'status': 'approved',
                          'source_type': 'unknown'})
         f = _facts(app)['income']
         self.assertNotEqual(f['status'], 'verified')
@@ -1429,15 +1429,15 @@ class TestSalaryRouteStrSettle(TestCase):
         # MOTHER's IC number (a household benefit covering both spouses). Exhaustive household match
         # hits the father by NAME (and the mother by NRIC) → a genuine household STR → settles B40
         # GREEN, route-/tag-agnostic (declared earner 'mother', STR mistagged 'mother', route salary).
-        app = self._app(name='PAVITHRA A/P THANGARAJ', income_route='salary', income_earner='mother',
+        app = self._app(name='DEEPIKA A/P MAHENDRAN', income_route='salary', income_earner='mother',
                         income_working_members=['father', 'mother'])
-        _parent_ic(app, 'THANGARAJ A/L PONNUSAMY', member='father', nric='030303-10-5289')
-        _parent_ic(app, 'VASUKI A/P ELUMALAI', member='mother', nric='000101-43-5234')
+        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father', nric='030303-10-5289')
+        _parent_ic(app, 'SAROJA A/P KANDIAH', member='mother', nric='000101-43-5234')
         _add_doc(app, 'birth_certificate', student_verdict='ok',
-                 fields={'bc_child_name': 'PAVITHRA A/P THANGARAJ',
-                         'bc_mother_name': 'VASUKI A/P ELUMALAI'})
+                 fields={'bc_child_name': 'DEEPIKA A/P MAHENDRAN',
+                         'bc_mother_name': 'SAROJA A/P KANDIAH'})
         _add_doc(app, 'str', student_verdict='ok', member='mother',      # mistagged; name is the father's
-                 fields={'recipient_name': 'THANGARAJ A/L PONNUSAMY',
+                 fields={'recipient_name': 'MAHENDRAN A/L RAMASAMY',
                          'recipient_nric': '000101-43-5234',             # ← the MOTHER's IC number
                          'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
@@ -1447,8 +1447,8 @@ class TestSalaryRouteStrSettle(TestCase):
     def test_str_nric_match_alone_settles(self):
         # Either-match on ONE field: the recipient NAME is an OCR garble that hits no IC, but the
         # recipient NRIC matches the father's IC → still a household STR → settles.
-        app = self._app(name='PAVITHRA A/P THANGARAJ', income_route='str', income_earner='father')
-        _parent_ic(app, 'THANGARAJ A/L PONNUSAMY', member='father', nric='030303-10-5289')
+        app = self._app(name='DEEPIKA A/P MAHENDRAN', income_route='str', income_earner='father')
+        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father', nric='030303-10-5289')
         _add_doc(app, 'str', student_verdict='ok', member='father',
                  fields={'recipient_name': 'UNREADABLE GARBLE XYZ', 'recipient_nric': '030303-10-5289',
                          'status': 'Lulus', 'year': '2026'})
@@ -1479,7 +1479,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
         cls.cohort = make_cohort(code='nostr', name='B40', year=2026,
                                                       income_ceiling=5860, per_capita_ceiling=1584)
 
-    def _app(self, *, name='DIVASHINI A/P MURUGAN', size=4, **kw):
+    def _app(self, *, name='THENMOZHI A/P KUMARAN', size=4, **kw):
         """Defaults reproduce #106's production row: route 'str', earner 'father', and
         `income_working_members` EMPTY — she accepted the wizard prefill and never ticked a salary
         checkbox, so the earners can only be reconstructed from the documents she tagged."""
@@ -1492,7 +1492,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
             'shortlisted', cohort=self.cohort, student=profile, **kw)
 
     def _documented_father(self, app, gross='1,450.00'):
-        _parent_ic(app, 'MURUGAN A/L VELLAICHAMY', member='father')
+        _parent_ic(app, 'KUMARAN A/L KARUPPAIYAH', member='father')
         return _add_doc(app, 'salary_slip', student_verdict='ok', member='father',
                         fields={'gross_income': gross})
 
@@ -1630,7 +1630,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
         app = self._app()
         self._documented_father(app)
         str_doc = _add_doc(app, 'str', student_verdict='ok', member='father',
-                           fields={'recipient_name': 'MURUGAN A/L VELLAICHAMY',
+                           fields={'recipient_name': 'KUMARAN A/L KARUPPAIYAH',
                                    'status': 'Lulus', 'year': '2026'})
         str_doc.vision_fields = dict(str_doc.vision_fields,
                                      authenticity={'status': 'suspect', 'probability': 0.5})
@@ -1646,7 +1646,7 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
         app = self._app()
         self._documented_father(app)
         _add_doc(app, 'str', student_verdict='ok', member='father',
-                 fields={'recipient_name': 'MURUGAN A/L VELLAICHAMY', 'status': 'Lulus'})
+                 fields={'recipient_name': 'KUMARAN A/L KARUPPAIYAH', 'status': 'Lulus'})
         f = _facts(app)['income']
         self.assertIn('str_verified', _codes(f['evidence']))
 
@@ -1671,7 +1671,7 @@ class TestUnemploymentEvidence(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'unemp-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'unemp-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132', household_size=4)
         # Salary route, mother works; father is unemployed with an all-zeros EPF.
         self.app = make_application(
@@ -1700,7 +1700,7 @@ class TestHouseholdSizeConfirm(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'hs-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'hs-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132', household_size=2)
         # Described = student + father + mother = 3, but household_size entered as 2 → over-count.
         self.app = make_application(
@@ -1729,7 +1729,7 @@ class TestUtilityAndEpf(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'ue-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f'ue-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132', household_size=4)
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
@@ -1737,9 +1737,9 @@ class TestUtilityAndEpf(TestCase):
 
     def test_epf_points_use_monthly_contribution_not_balance(self):
         from apps.scholarship.income_engine import student_income_proof_check
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         epf = _add_doc(self.app, 'epf', student_verdict='ok', member='father',
-                       fields={'name': 'MURUGAN A/L KESAVAN', 'monthly_contribution': 'RM480',
+                       fields={'name': 'KUMARAN A/L KANNIAH', 'monthly_contribution': 'RM480',
                                'latest_balance': 'RM1,150,410.53', 'year': '2026'})
         pts = {p['key']: p['value'] for p in student_income_proof_check(epf)['points']}
         # The contribution figure (avg over the months; falls back to the single month for
@@ -1753,7 +1753,7 @@ class TestUtilityAndEpf(TestCase):
         # → no income estimate (NOT the balance).
         from apps.scholarship.income_engine import earner_monthly_income
         _add_doc(self.app, 'epf', student_verdict='ok', member='father',
-                 fields={'name': 'MURUGAN A/L KESAVAN', 'latest_balance': 'RM1,150,410.53'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'latest_balance': 'RM1,150,410.53'})
         amt, src = earner_monthly_income(self.app, 'father')
         self.assertIsNone(amt)
         self.assertEqual(src, 'unknown')
@@ -1798,7 +1798,7 @@ class TestRelationshipChecklists(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'rel-{self.id()}', name='MUGILAN ARIVAN A/L KAVINDRAN',
+            supabase_user_id=f'rel-{self.id()}', name='DHARSHAN KIRAN A/L SELVAM',
             nric='030303-02-0919', household_size=4)
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
@@ -1806,57 +1806,57 @@ class TestRelationshipChecklists(TestCase):
 
     def test_bc_check_child_mother_father(self):
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'MALATHI A/P SENTHURAN', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
-                              'bc_mother_name': 'SEVANTHI A/P KUMARAVEL', 'bc_mother_nric': '030303-02-5230',
-                              'bc_father_name': 'KAVINDRAN A/L SELVAPATHI'})
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
+                              'bc_mother_name': 'MALATHI A/P SENTHURAN', 'bc_mother_nric': '030303-02-5230',
+                              'bc_father_name': 'SELVAM A/L SENDURAJAN'})
         chk = student_bc_check(bc)
         # ⚠ CHANGED TWICE, deliberately. #23 (2026-09-08) made a name with no number amber; the
         # owner's #78 ruling (23 Nov 2026) puts it back: NO NUMBER ON THE DOCUMENT = THE NAME
         # ALONE, as the decision has always read it. The child name matches → green.
         self.assertEqual(chk['child_status'], 'match')      # child name matches; no number read
         self.assertEqual(chk['mother_status'], 'match')     # mother name+NRIC = the mother IC
-        # father vs the student's patronymic (A/L KAVINDRAN → KAVINDRAN). Name-only by
+        # father vs the student's patronymic (A/L SELVAM → SELVAM). Name-only by
         # construction — there is no father NRIC reference — so it is untouched by the one-cell
         # rule and stays green; whether it should is the owner's open question.
         self.assertEqual(chk['father_status'], 'match')
 
     def test_bc_mother_mismatch(self):
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'MALATHI A/P SENTHURAN', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
                               'bc_mother_name': 'STRANGER WOMAN', 'bc_mother_nric': '000101-11-3456'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'mismatch')
 
     def test_bc_mother_SPELT_DIFFERENTLY_but_same_nric_is_amber_not_red(self):
         """BrightPath #19, application 144 — the mirror of the rule below it.
 
-        Her mother's MyKad reads SUGUNARAJAANIKAMOLI; the certificate reads SUGUNA RAJANI KAMALI.
+        Her mother's MyKad reads SHANTIMALAANIKUMORI; the certificate reads SHANTI MALANI KUMARI.
         Both carry 000101-14-5030. Twelve government-issued digits identify one person; a Tamil
         name transliterated into Latin script does not, which is why JPN issues a letter attesting
         that two spellings are the same human being. Today's red told her to fetch "a corrected
         birth certificate" she cannot get.
         """
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'SUGUNARAJAANIKAMOLI A/P ILANGOVAN',
+        _parent_ic(self.app, 'SHANTIMALAANIKUMORI A/P NADESAN',
                    member='mother', nric='000101-14-5030')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
-                              'bc_mother_name': 'SUGUNA RAJANI KAMALI A/P ILANGOVAN',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
+                              'bc_mother_name': 'SHANTI MALANI KUMARI A/P NADESAN',
                               'bc_mother_nric': '000101-14-5030'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check_name')
 
     def test_and_OUR_OWN_misread_of_the_mykad_lands_in_the_same_amber(self):
         """Application 84, the second live case and the one that shows this is not one student's
-        problem: the names differ because OUR OCR read her MyKad as "LATHA M. GORE DARAJU" instead
-        of GOVINDARAJU. A red there tells a student to correct a document that is already right."""
+        problem: the names differ because OUR OCR read her MyKad as "GEETA M. RARE DARAJU" instead
+        of RAVINDARAJU. A red there tells a student to correct a document that is already right."""
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'LATHA M. GORE DARAJU', member='mother', nric='000101-10-6789')
+        _parent_ic(self.app, 'GEETA M. RARE DARAJU', member='mother', nric='000101-10-6789')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
-                              'bc_mother_name': 'LATHA M. GOVINDARAJU',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
+                              'bc_mother_name': 'GEETA M. RAVINDARAJU',
                               'bc_mother_nric': '000101-10-6789'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check_name')
 
@@ -1866,10 +1866,10 @@ class TestRelationshipChecklists(TestCase):
         forgiven. Measured over all 62 live mother rows before shipping — this case and #9 (a
         father's IC in the mother slot) stay red; only 144 and 84 move."""
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'THANABAKIYAM A/P SINNASAMY', member='mother', nric='030303-08-6434')
+        _parent_ic(self.app, 'PARAMESWARI A/P CHINNAPPAN', member='mother', nric='030303-08-6434')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
-                              'bc_mother_name': 'KOGILAVANI A/P VELAYUDAM',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
+                              'bc_mother_name': 'SIVAGAMI A/P MARIAPPAN',
                               'bc_mother_nric': '6106928'})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'mismatch')
 
@@ -1879,9 +1879,9 @@ class TestRelationshipChecklists(TestCase):
         close number + far name is AMBER ('check_both': both cells read, a person reads the row),
         no longer red — only both far, or far + missing, blocks."""
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'MALATHI A/P SENTHURAN', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
                               'bc_mother_name': 'STRANGER WOMAN',
                               'bc_mother_nric': '030303-02-5231'})   # one digit out
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check_both')
@@ -1889,22 +1889,22 @@ class TestRelationshipChecklists(TestCase):
     def test_a_differing_name_with_NO_nric_read_stays_red(self):
         """Nothing to vouch with. An unread number must not be treated as agreement."""
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'SEVANTHI A/P KUMARAVEL', member='mother', nric='030303-02-5230')
+        _parent_ic(self.app, 'MALATHI A/P SENTHURAN', member='mother', nric='030303-02-5230')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
                               'bc_mother_name': 'STRANGER WOMAN', 'bc_mother_nric': ''})
         self.assertEqual(student_bc_check(bc)['mother_status'], 'mismatch')
 
     def test_bc_mother_name_match_one_digit_misread_is_green(self):
-        # THEVENDRAN case: the BC mother NAME matches the verified mother IC, but the AI
+        # One case: the BC mother NAME matches the verified mother IC, but the AI
         # misread ONE digit of her NRIC off the green JPN security paper (serial 5692 → 5693).
         # ⚠ CHANGED BY #78 (owner's table, 23 Nov 2026): exact name + close number is GREEN
         # ("one exact and the other close"); it was the amber 'check_near'. Never red.
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'VIJAYALETCHUMI A/P MUNIANDY', member='mother', nric='000101-10-5692')
+        _parent_ic(self.app, 'THILAGAVATHY A/P KARUPPIAH', member='mother', nric='000101-10-5692')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
-                              'bc_mother_name': 'VIJAYALETCHUMI A/P MUNIANDY',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
+                              'bc_mother_name': 'THILAGAVATHY A/P KARUPPIAH',
                               'bc_mother_nric': '000101-10-5693'})  # AI misread: 2 → 3
         self.assertEqual(student_bc_check(bc)['mother_status'], 'match')
 
@@ -1912,10 +1912,10 @@ class TestRelationshipChecklists(TestCase):
         # Same name, but the NRIC differs by more than one digit → the plainer amber 'check'
         # (still never a red 'mismatch', because the name vouches for the link).
         from apps.scholarship.income_engine import student_bc_check
-        _parent_ic(self.app, 'VIJAYALETCHUMI A/P MUNIANDY', member='mother', nric='000101-10-5692')
+        _parent_ic(self.app, 'THILAGAVATHY A/P KARUPPIAH', member='mother', nric='000101-10-5692')
         bc = _add_doc(self.app, 'birth_certificate', student_verdict='ok',
-                      fields={'bc_child_name': 'MUGILAN ARIVAN A/L KAVINDRAN',
-                              'bc_mother_name': 'VIJAYALETCHUMI A/P MUNIANDY',
+                      fields={'bc_child_name': 'DHARSHAN KIRAN A/L SELVAM',
+                              'bc_mother_name': 'THILAGAVATHY A/P KARUPPIAH',
                               'bc_mother_nric': '030303-10-1234'})  # wholly different number
         self.assertEqual(student_bc_check(bc)['mother_status'], 'check')
 
@@ -1926,7 +1926,7 @@ class TestRelationshipChecklists(TestCase):
         _parent_ic(self.app, 'RAJA A/L KUMAR', member='guardian', nric='000101-05-5555')
         g = _add_doc(self.app, 'guardianship_letter', student_verdict='ok',
                      fields={'guardian_name': 'RAJA A/L KUMAR', 'guardian_nric': '000101-05-5555',
-                             'ward_name': 'MUGILAN ARIVAN A/L KAVINDRAN', 'doc_kind': 'court_order'})
+                             'ward_name': 'DHARSHAN KIRAN A/L SELVAM', 'doc_kind': 'court_order'})
         chk = student_guardianship_check(g)
         self.assertEqual(chk['guardian_status'], 'match')   # guardian name+NRIC = the guardian IC
         self.assertEqual(chk['ward_status'], 'match')       # ward = the student
@@ -1946,7 +1946,7 @@ class TestCodeHealthS4IncomeConsistency(TestCase):
 
     def _app(self, size, working=('father',), declared=None):
         profile = make_student(
-            supabase_user_id=f's4-{self.id()}', name='DIVASHINI A/P MURUGAN',
+            supabase_user_id=f's4-{self.id()}', name='THENMOZHI A/P KUMARAN',
             nric='030303-05-0132', household_size=size)
         return make_application(
             'shortlisted', cohort=self.cohort, student=profile,
@@ -1954,9 +1954,9 @@ class TestCodeHealthS4IncomeConsistency(TestCase):
             income_declared=declared or {})
 
     def _father(self, app, gross):
-        _parent_ic(app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father')
         _add_doc(app, 'salary_slip', student_verdict='ok', member='father',
-                 fields={'name': 'MURUGAN A/L KESAVAN', 'gross_income': gross, 'period': 'May 2026'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': gross, 'period': 'May 2026'})
 
     def test_gross_ceiling_rescues_high_per_capita_small_household(self):
         # #14: household of 3, gross RM5,400 → per-capita RM1,800 (> 1,584) but gross
@@ -2005,7 +2005,7 @@ class TestCodeHealthS4IncomeConsistency(TestCase):
         # sibling needs no rel doc). The old ordering returned blue 'review' and hid
         # income_declared_needs_evidence behind it.
         app = self._app(size=4, working=('father', 'brother'), declared={'father': 1500})
-        _parent_ic(app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father')
         _parent_ic(app, 'RAJU A/L SAMY', member='brother')
         f = _facts(app)['income']
         self.assertIn('father_patronymic_mismatch', _codes(f['unresolved']))  # the review item
@@ -2078,7 +2078,7 @@ class TestGenuinenessLadder(_Base):
 
     # ── Reporting-date BONUS (owner 2026-07-08) ──
     _BONUS_FIELDS = {'reporting_date': '9 Jun 2026', 'reporting_date_label': 'Tarikh Mendaftar',
-                     'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
+                     'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
                      'candidate_nric': '030303-05-0132',
                      'institution': 'UNIVERSITI PENDIDIKAN SULTAN IDRIS', 'programme': 'Diploma X'}
 
@@ -2124,7 +2124,7 @@ class TestGenuinenessLadder(_Base):
         # S6: fake(−2) alone = 🟡 Unsure (was −3 Fail with the Pathway chip); it still blocks (rule 1).
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
                      fields={'reporting_date': '19 September 2026', 'reporting_date_label': 'Tarikh',
-                             'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
+                             'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
                              'candidate_nric': '030303-05-0132',
                              'institution': 'UNIVERSITI ANTARABANGSA MAIWP', 'programme': 'Foundation'})
         d.vision_fields = dict(d.vision_fields, authenticity={
@@ -2139,7 +2139,7 @@ class TestGenuinenessLadder(_Base):
         self.app.chosen_pathway = 'stpm'           # same family as the Tingkatan Enam offer (place clash)
         self.app.pre_u_institution = 'SMK Mentakab'; self.app.save()
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
-                     fields={'candidate_name': 'PREMA LATHA JOY A/P S.ANTONY',
+                     fields={'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
                              'candidate_nric': '030303-05-0132',
                              'institution': 'SMK Temerloh', 'programme': 'Tingkatan Enam'})
         self._auth(d, 'suspect')
@@ -2163,7 +2163,7 @@ class TestGiftWithNoIncomeTest(_Base):
         self.app.refresh_from_db()
 
     def _wizard(self, members):
-        self.profile.name = 'DIVASHINI A/P MURUGAN'   # patronymic → MURUGAN
+        self.profile.name = 'THENMOZHI A/P KUMARAN'   # patronymic → KUMARAN
         self.profile.save()
         self.app.income_route = 'salary'
         self.app.income_working_members = members
@@ -2189,9 +2189,9 @@ class TestGiftWithNoIncomeTest(_Base):
     def test_no_ceilings_says_not_means_tested(self):
         self._no_income_test()
         self._wizard(['father'])
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father',
-                 fields={'name': 'MURUGAN A/L KESAVAN', 'gross_income': 'RM2,000'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': 'RM2,000'})
         codes = _codes(_facts(self.app)['income']['unresolved'])
         self.assertIn('income_not_means_tested', codes)
         # ⚠ THE ABSENCE IS THE HALF THAT MATTERS: the retired sentence asserted a defect in
@@ -2200,7 +2200,7 @@ class TestGiftWithNoIncomeTest(_Base):
 
     def test_a_gift_that_does_test_income_keeps_the_old_sentence(self):
         self._wizard(['father'])
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         codes = _codes(_facts(self.app)['income']['unresolved'])
         self.assertIn('income_unverified_needs_interview', codes)
         self.assertNotIn('income_not_means_tested', codes)
@@ -2209,7 +2209,7 @@ class TestGiftWithNoIncomeTest(_Base):
         # Plan §5: this sprint changes the SENTENCE, never the tile. Amber either way —
         # a human places income, and nothing is blocked. A band moving here is a bug.
         self._wizard(['father'])
-        _parent_ic(self.app, 'MURUGAN A/L KESAVAN', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
         self.assertEqual(_facts(self.app)['income']['status'], 'recommend')
         self._no_income_test()
         self.assertEqual(_facts(self.app)['income']['status'], 'recommend')

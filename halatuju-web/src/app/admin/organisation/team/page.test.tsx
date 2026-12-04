@@ -641,7 +641,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     manageable: true, tables: ['admins', 'reviewers'], admin_keys: ['see_all', 'spending'],
     reviewer_keys: ['review'], lead: false, remove: { admins: null, reviewers: 'has_open_cases' },
   } as unknown as api.AdminItem
-  const LEAD = { id: 32, name: 'Suresh T', email: 'suresh@example.org', role: 'org_admin',
+  const LEAD = { id: 32, name: 'Sampel T', email: 'sampel@example.org', role: 'org_admin',
     is_active: true, is_super_admin: false, org_name: null, created_at: '2026-01-01T00:00:00Z',
     manageable: false, tables: ['admins', 'reviewers', 'mentors'], admin_keys: [], reviewer_keys: ['review'],
     lead: true, remove: {} } as unknown as api.AdminItem
@@ -680,7 +680,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
 
   it('the organisation admin reads "Organisation admin (lead)", with no editor and no Remove', async () => {
     await openAdmins()
-    const row = rowOf('Suresh T')
+    const row = rowOf('Sampel T')
     expect(within(row).getByText('admin.team.leadChip')).toBeTruthy()
     expect(within(row).queryByText('admin.team.edit.admins')).toBeNull()
     expect(within(row).queryByTestId('remove-from-admins')).toBeNull()
@@ -822,7 +822,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
 
   it('Add Reviewer lists the server candidates and adds the one picked', async () => {
     mockApi.getTeamCandidates.mockResolvedValue({ table: 'reviewers', candidates: [
-      { id: 32, name: 'Suresh T', email: 'suresh@example.org', lead: true, mentor_only: false,
+      { id: 32, name: 'Sampel T', email: 'sampel@example.org', lead: true, mentor_only: false,
         signed_in: true, tables: ['admins'], consequences: [] }] })
     mockApi.changeTeamTable.mockResolvedValue({ id: 32, table: 'reviewers', action: 'add', dry_run: true,
       role: 'org_admin', role_changed: false, added: ['review'], removed: [], consequences: [],

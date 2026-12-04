@@ -3,7 +3,7 @@
 **Date:** 2026-07-15
 **Scope:** Two sprints, one deploy. (A) backend: the `org_admin` role, a platform-surface
 security partition, and org-scoped staff endpoints; (B) frontend: the Administration panel
-(Stitch v2). Ends with BrightPath's lead (Suresh) ready to become the first organisation
+(Stitch v2). Ends with BrightPath's lead (the org admin) ready to become the first organisation
 admin in the wild.
 **Commits:** `1b14566e` (Sprint A) · `e903f11b` (Sprint B).
 **Migration:** `courses/0064` (choices-only, no DDL) recorded on prod via Supabase MCP before push.
@@ -70,9 +70,9 @@ admin in the wild.
 ## Rollout — OWNER-GATED (not yet executed)
 
 Promote BrightPath's lead to organisation admin (his account is verified: `id=4`,
-`surithiru@gmail.com`, currently `role='qc'`, active, already bound to BrightPath):
+`staff.approver@example.com`, currently `role='qc'`, active, already bound to BrightPath):
 ```sql
-UPDATE partner_admins SET role='org_admin' WHERE email='surithiru@gmail.com';
+UPDATE partner_admins SET role='org_admin' WHERE email='staff.approver@example.com';
 ```
 Then the live walkthrough with him (owner-led): he sees only the org section, invites one reviewer
 end-to-end, still QCs, and CANNOT reach Students / Dashboard / Course Data. Left for the owner

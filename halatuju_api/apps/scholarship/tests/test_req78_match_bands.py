@@ -311,7 +311,7 @@ def test_father_path_no_child_row_that_passes_today_turns_red(child, child_nric)
 
 # --- review round 2, Finding 2: with no number the LINK name decides; typed-only is AMBER ------
 
-LINK, TYPED = 'DEVI A/P KAVINDRAN', 'DEVI'      # a typed name with no connector: the IC name links
+LINK, TYPED = 'DEVI A/P ANBUSELAN', 'DEVI'      # a typed name with no connector: the IC name links
 
 
 def test_the_probe_names_behave_as_the_ruling_needs():
@@ -340,7 +340,7 @@ def test_a_ward_only_the_typed_name_passes_is_amber_too():
 
 
 @pytest.mark.parametrize('child, band', [
-    ('DEVI A/P KAVINDRAN', GREEN),      # the link name passes: green, as the decision always said
+    ('DEVI A/P ANBUSELAN', GREEN),      # the link name passes: green, as the decision always said
     ('DEVI KUMARI', AMBER),              # only the typed name passes: the officer looks
     ('KAVITHA A/P MUNIAN', RED),         # neither passes: red, as today
 ])
@@ -362,7 +362,7 @@ def test_when_the_typed_name_is_the_link_name_nothing_differs_from_today():
     from apps.scholarship.vision import relationship_name_match as m
     rnd = random.Random(78)
     words = ['ARUN', 'RANI', 'VANI', 'DEVI', 'KUMAR', 'RAJAN', 'MUNIAN', 'LATHA', 'SITI', 'AMINAH',
-             'MOHD', 'ALI', 'ABU', 'K', 'M', 'SELVAM', 'KAVITHA', 'KAVINDRAN', 'NUR', 'AISYAH']
+             'MOHD', 'ALI', 'ABU', 'K', 'M', 'SELVAM', 'KAVITHA', 'ANBUSELAN', 'NUR', 'AISYAH']
 
     def name():
         parts = rnd.sample(words, rnd.randint(1, 3))

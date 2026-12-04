@@ -30,7 +30,7 @@ def _member_income_documented(application, member):
     chase list went quiet on exactly the families the gate was holding shut: a BLANK EPF and a
     ``not_salary`` photo each read 'satisfied' (F4 / F5), and income proved the owner's third way
     (a declared amount + a letter that read) read 'need_proof' and was chased for a payslip the
-    family cannot produce (F1, application 144 / Janani). Both directions are now the gate's own
+    family cannot produce (F1, application 144). Both directions are now the gate's own
     answer.
 
     ⚠ IT STILL DOES NOT COUNT AN STR, AND THAT IS THE OWNER'S RULING, NOT AN OVERSIGHT. An STR

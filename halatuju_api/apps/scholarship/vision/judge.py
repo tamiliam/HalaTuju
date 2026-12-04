@@ -46,7 +46,7 @@ _DOC_NAME_LABEL_RE = re.compile(r'^\s*(?:NAMA(?:\s+CALON)?|NAME|CALON)\s*[:.\-]?
 def _strip_name_label(s: str) -> str:
     """Drop a leaked field label ('NAMA :', 'NAME -', 'CALON ') that Gemini sometimes prepends
     to an extracted candidate name, so it doesn't pollute the token-set name match (it turned a
-    genuine slip — 'NAMA : SANJANA A/P KALIANA KUMAR' vs the typed 'SANJANA A/P KALIANAKUMAR' —
+    genuine slip — 'NAMA : NANDHINI A/P SELVA KUMAR' vs the typed 'NANDHINI A/P SELVAKUMAR' —
     into a false name_mismatch). Requires a trailing separator+space, so a real name is untouched."""
     return _DOC_NAME_LABEL_RE.sub('', s or '').strip()
 

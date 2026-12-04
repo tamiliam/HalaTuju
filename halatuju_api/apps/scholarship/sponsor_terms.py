@@ -503,7 +503,7 @@ def record_acceptance(sponsor, terms, *, signed_name, locale='en', ip_address=No
     `BursaryAgreement.student_signed_name` and the credit chain's `*_signed_name` fields.
 
     ⚠ A name that differs from the account name is RECORDED, never refused. There is no IC to
-    check against, "Se. Kavindran" and "Kavindran Selvapathi" are the same person, and refusing
+    check against, "Se. Anbuselan" and "Anbuselan Sendurajan" are the same person, and refusing
     someone their own name on an acceptance screen is a worse failure than storing a difference an
     admin can see. `registered_name_at_acceptance` freezes the account name so the divergence is
     permanently visible.

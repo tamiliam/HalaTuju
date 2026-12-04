@@ -347,7 +347,7 @@ fence.
 
 **⚠ REWRITTEN 2026-10-19 — request #39 Sprint 2, owner ruling (option A):** *"Finance role currently
 doesn't have clear action items. I would like the role to be able to approve payment — the work that
-Suresh does today."* The gates read **permissions** (`apps/scholarship/payments_chain.py`); the
+The org admin does today."* The gates read **permissions** (`apps/scholarship/payments_chain.py`); the
 presets give exactly the access below. The earlier wording (Finance CHECKS, the org admin
 countersigns) is superseded; see `docs/decisions.md` 2026-10-19.
 

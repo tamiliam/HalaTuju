@@ -38,7 +38,7 @@ from apps.scholarship.tests.factories import make_application, make_student
 
 STUDENT, STUDENT_NRIC = 'Vimal A/L Rasanthiran', '030303-10-2468'
 FATHER, FATHER_NRIC = 'Rasanthiran A/L Velappan', '000101-10-5135'
-MOTHER, MOTHER_NRIC = 'Shalini A/P Kumaresan', '030303-10-6248'
+MOTHER, MOTHER_NRIC = 'Shalini A/P Karunakaran', '030303-10-6248'
 OUTSIDER, OUTSIDER_NRIC = 'Gunalan A/L Muthiah', '000101-10-7351'     # nobody in this household
 
 

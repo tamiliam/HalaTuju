@@ -327,12 +327,12 @@ class TestDocumentApi(TestCase):
         is attributed to the household member by the NAME Vision reads off it — a blank-tagged income
         doc is never persisted where the person is determinable."""
         self.app_a.income_route = 'salary'
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
         self.app_a.save(update_fields=['income_route', 'father_name'])
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'RAVI A/L PERIAKARUPPAN'
+            doc.vision_name = 'RAVI A/L KARTHIGESU'
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
@@ -353,7 +353,7 @@ class TestDocumentApi(TestCase):
         """The guard also REPLACES: a name-derived income doc supersedes the prior live copy in that
         person's slot, so a memberless re-upload (e.g. answering income_doc_stale) doesn't duplicate."""
         self.app_a.income_route = 'salary'
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
         self.app_a.save(update_fields=['income_route', 'father_name'])
         old = ApplicantDocument.objects.create(
             application=self.app_a, doc_type='parent_ic', household_member='father',
@@ -361,7 +361,7 @@ class TestDocumentApi(TestCase):
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'RAVI A/L PERIAKARUPPAN'
+            doc.vision_name = 'RAVI A/L KARTHIGESU'
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
@@ -405,7 +405,7 @@ class TestDocumentApi(TestCase):
         from django.utils import timezone
         self.app_a.income_route = 'str'
         self.app_a.income_earner = 'father'
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
         self.app_a.profile_completed_at = timezone.now()          # POST-consent, as #73 was
         self.app_a.save(update_fields=['income_route', 'income_earner', 'father_name',
                                        'profile_completed_at'])
@@ -489,8 +489,8 @@ class TestDocumentApi(TestCase):
         from django.utils import timezone
         self.app_a.income_route = 'str'
         self.app_a.income_earner = 'mother'
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
-        self.app_a.mother_name = 'LALITHA A/P KUPPUSAMY'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
+        self.app_a.mother_name = 'SUSEELA A/P ARUMUGAM'
         self.app_a.profile_completed_at = timezone.now()          # post-consent → no force-tag
         self.app_a.save(update_fields=['income_route', 'income_earner', 'father_name',
                                        'mother_name', 'profile_completed_at'])
@@ -500,7 +500,7 @@ class TestDocumentApi(TestCase):
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'RAVI A/L PERIAKARUPPAN'             # the FATHER, though tagged mother
+            doc.vision_name = 'RAVI A/L KARTHIGESU'             # the FATHER, though tagged mother
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
@@ -522,14 +522,14 @@ class TestDocumentApi(TestCase):
     def test_tag_not_corrected_when_name_matches_tag(self, mock_vision, _dl):
         """Guard is a no-op when the name agrees with the tag — the correct tag is never disturbed."""
         from django.utils import timezone
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
-        self.app_a.mother_name = 'LALITHA A/P KUPPUSAMY'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
+        self.app_a.mother_name = 'SUSEELA A/P ARUMUGAM'
         self.app_a.profile_completed_at = timezone.now()
         self.app_a.save(update_fields=['father_name', 'mother_name', 'profile_completed_at'])
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'LALITHA A/P KUPPUSAMY'                  # matches the 'mother' tag
+            doc.vision_name = 'SUSEELA A/P ARUMUGAM'                  # matches the 'mother' tag
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
@@ -557,7 +557,7 @@ class TestDocumentApi(TestCase):
 
         def _read(doc):
             from django.utils import timezone as _tz
-            doc.vision_name = 'JAYAKUMAR A/L ANNAMARI'             # matches neither NRIC 'name'
+            doc.vision_name = 'RAVINDRAN A/L MUTHAIYAN'             # matches neither NRIC 'name'
             doc.vision_run_at = _tz.now()
             doc.save(update_fields=['vision_name', 'vision_run_at'])
         mock_vision.side_effect = _read
@@ -703,7 +703,7 @@ class TestDocumentApi(TestCase):
         """Owner 2026-07-08: water/electricity bills dedup like STR — household-wide (blank member
         tags collapse), newest billing period kept, older copies → Old/Replaced."""
         from apps.scholarship.income_engine import dedupe_income_proof
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
         self.app_a.save(update_fields=['father_name'])
 
         def ebill(tag, period, request_code=''):
@@ -713,7 +713,7 @@ class TestDocumentApi(TestCase):
                 application=self.app_a, doc_type='electricity_bill', household_member='',
                 request_code=request_code, storage_path=_key(self.app_a, 'eb', tag))
             d.vision_fields = {'fields': {'billing_period': period, 'address': '12 Jln Mawar',
-                                          'amount': 'RM90', 'name': 'RAVI A/L PERIAKARUPPAN'}}
+                                          'amount': 'RM90', 'name': 'RAVI A/L KARTHIGESU'}}
             d.save(update_fields=['vision_fields'])
             return d
         may = ebill('may', '05/2026')
@@ -730,20 +730,20 @@ class TestDocumentApi(TestCase):
         """A clean, known-holder bill is NOT superseded by a NEWER bill in a stranger's name — the
         clean-rank ranks above recency, so a bad scan can't bury a verified bill (owner 2026-07-08)."""
         from apps.scholarship.income_engine import dedupe_income_proof
-        self.app_a.father_name = 'RAVI A/L PERIAKARUPPAN'
+        self.app_a.father_name = 'RAVI A/L KARTHIGESU'
         self.app_a.save(update_fields=['father_name'])
         clean = ApplicantDocument.objects.create(
             application=self.app_a, doc_type='electricity_bill', household_member='',
             storage_path=_key(self.app_a, 'eb', 'clean'))
         clean.vision_fields = {'fields': {'billing_period': '05/2026', 'address': '12 Jln Mawar',
-                                          'amount': 'RM90', 'name': 'RAVI A/L PERIAKARUPPAN'}}
+                                          'amount': 'RM90', 'name': 'RAVI A/L KARTHIGESU'}}
         clean.save(update_fields=['vision_fields'])
         stranger = ApplicantDocument.objects.create(          # newer period, but a stranger's name
             application=self.app_a, doc_type='electricity_bill', household_member='',
             request_code='income_doc_stale',                  # TD-115: its own slot (a re-request)
             storage_path=_key(self.app_a, 'eb', 'stranger'))
         stranger.vision_fields = {'fields': {'billing_period': '06/2026', 'address': '9 Jln Lain',
-                                             'amount': 'RM90', 'name': 'SURAINDRA A/S MAHA VAAM'}}
+                                             'amount': 'RM90', 'name': 'RAJENDRA A/S MANI VEL'}}
         stranger.save(update_fields=['vision_fields'])
         superseded = dedupe_income_proof(self.app_a, '', 'electricity_bill')
         live = ApplicantDocument.objects.filter(
@@ -1006,7 +1006,7 @@ class TestRequestOwnedSlots(TestCase):
     """A reviewer-requested document lands in its OWN slot, keyed by the officer request
     code (doc_type, household_member, request_code). So multiple 'Other' docs — and a
     cross-person income doc — coexist instead of overwriting each other. Plus the 'other'
-    per-application cap. Regression for the live data loss (Vaishnavi: 5 requests, 1 stored)."""
+    per-application cap. Regression for the live data loss (Harini: 5 requests, 1 stored)."""
     USER = 'ros-user'
 
     @classmethod
@@ -1137,7 +1137,7 @@ class TestStrKeepBetterGuard(TestCase):
             application=self.app, doc_type='str', household_member='mother',
             storage_path=_key(self.app, 'str', 'good'), original_filename='str1.pdf', size=111,
             vision_fields={'fields': {'source_type': 'semakan_status', 'status': 'Lulus',
-                                      'year': '', 'recipient_name': 'MATHAVI A/P T',
+                                      'year': '', 'recipient_name': 'GAYATHRI A/P T',
                                       'recipient_nric': '030303-07-5088'},
                            'authenticity': {'status': 'genuine'}},
             vision_run_at=_dj_tz.now())
@@ -1192,7 +1192,7 @@ class TestStrKeepBetterGuard(TestCase):
         # carries the payment-dates page that can reach 'current'; the dashboard cannot).
         good = self._good_semakan()
         resp = self._post_str(fields={'source_type': 'dashboard', 'status': 'Lulus', 'year': '',
-                                      'recipient_name': 'MATHAVI A/P T',
+                                      'recipient_name': 'GAYATHRI A/P T',
                                       'recipient_nric': '030303-07-5088'})
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertTrue(resp.json().get('kept_previous'))
@@ -1213,7 +1213,7 @@ class TestStrKeepBetterGuard(TestCase):
                            'authenticity': {'status': 'genuine'}},
             vision_run_at=_dj_tz.now())
         resp = self._post_str(fields={'source_type': 'dashboard', 'status': 'Lulus', 'year': '',
-                                      'recipient_name': 'MATHAVI A/P T',
+                                      'recipient_name': 'GAYATHRI A/P T',
                                       'recipient_nric': '030303-07-5088'})
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertFalse(resp.json().get('kept_previous'))

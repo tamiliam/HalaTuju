@@ -51,7 +51,7 @@ const ACTIVE = row({ ...({ phone: '+60 12-555 0101' } as unknown as Partial<api.
 const INVITED = row({ id: 2, name: 'Ms Priya Devi', status: 'invited', signed_in: false, last_seen_at: null })
 const INACTIVE = row({ id: 3, name: 'Encik Faizal', status: 'inactive', deactivated_at: '2026-10-20T00:00:00Z' })
 // A staff mentor who has not signed in yet (their sign-in is People's): listed all the same.
-const STAFF = row({ id: 5, name: 'Suresh', staff_role: 'org_admin', signed_in: false, lead: true,
+const STAFF = row({ id: 5, name: 'Sampel', staff_role: 'org_admin', signed_in: false, lead: true,
   tables: ['admins', 'reviewers', 'mentors'], meetings_90: 3, last_meeting: '2026-10-20', concerns_open: 0 })
 const STOPPED = row({ id: 6, name: 'Stopped Staff', staff_role: 'reviewer', status: 'inactive',
   deactivated_at: '2026-10-20T00:00:00Z', tables: ['reviewers'] })
@@ -140,7 +140,7 @@ describe('Team → Mentors', () => {
     expect(screen.queryByText('admin.delete')).toBeNull()
     fireEvent.click(screen.getByTestId('mentor-action-5'))
     const sheet = await screen.findByTestId('mentor-remove')
-    expect(sheet.textContent).toContain('admin.mentors.confirm.stop {"name":"Suresh"}')
+    expect(sheet.textContent).toContain('admin.mentors.confirm.stop {"name":"Sampel"}')
     expect(mockApi.mentorAction).not.toHaveBeenCalled()
     fireEvent.click(within(sheet).getByTestId('mentor-remove-confirm'))
     await waitFor(() => expect(mockApi.mentorAction).toHaveBeenCalledWith(5, 'stop', { token: 'tok' }, {}))
@@ -183,7 +183,7 @@ describe('Team → Mentors', () => {
   })
 
   it('M1a review: Remove from Mentors refused has_scholars names the API count, in the reader\'s words', async () => {
-    mockApi.mentorAction.mockRejectedValue(Object.assign(new Error('Suresh still mentors 2 scholars.'),
+    mockApi.mentorAction.mockRejectedValue(Object.assign(new Error('Sampel still mentors 2 scholars.'),
       { status: 409, code: 'has_scholars', body: { code: 'has_scholars', scholars_now: 2 } }))
     mockApi.getMentors.mockResolvedValue(FREE_NOW())   // the list said none; the server knows better
     render(<TeamMentors />)

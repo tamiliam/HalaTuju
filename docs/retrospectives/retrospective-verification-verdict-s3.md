@@ -38,7 +38,7 @@ phone call the exception, not the routine.
   `sync` safe to call from anywhere (upload, delete, student GET, admin GET)
   without dedupe bookkeeping. The "no re-nag" rule is the same constraint doing
   double duty.
-- **Real-data check matched the design first try:** Melinda → exactly 2 tickets
+- **Real-data check matched the design first try:** Anjali → exactly 2 tickets
   (STR upload + add 2 subjects); the three excluded codes produced none.
 
 ## What Went Wrong

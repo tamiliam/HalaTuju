@@ -153,7 +153,7 @@ states and the open confirmation. Parity **4865 × 3**; **ms and ta are my first
 
 ## Owner post-check
 
-As the BrightPath `org_admin` (`elanjelian@me.com`):
+As the BrightPath `org_admin` (`owner.admin@example.com`):
 
 1. **Programme → Configuration → Intake year** — the amber caution is now **above** the table.
 2. Each round has an **Edit** link: name and both dates, with the year and short code named as

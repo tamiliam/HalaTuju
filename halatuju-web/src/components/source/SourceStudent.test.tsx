@@ -23,7 +23,7 @@ jest.mock('@/lib/i18n', () => ({
 }))
 jest.mock('@/lib/admin-auth-context', () => ({
   useAdminAuth: () => ({ token: 'tok', role: { role: 'source_partner', source_name: 'MUETMyWay',
-                                               admin_name: 'Audrey Koh Sui Ean' } }),
+                                               admin_name: 'Meena Lim Hui Min' } }),
 }))
 jest.mock('@/lib/admin-api')
 const mockApi = api as jest.Mocked<typeof api>
@@ -36,7 +36,7 @@ describe('SourceStudent', () => {
     render(<SourceStudent id="104" />)
     const profile = await screen.findByTestId('student-profile')
     for (const v of ['SMK Taman Melawati', 'Selangor', 'admin.sourceConsole.level.stpm', '012-345 6789',
-      'arivan.c@example.com']) expect(profile.textContent).toContain(v)
+      'arasan.c@example.com']) expect(profile.textContent).toContain(v)
     const app = screen.getByTestId('student-application')
     expect(app.textContent).toContain('Harapan Bursary')
     expect(app.textContent).toContain('admin.sourceConsole.student.toldOn|admin.sourceConsole.stage.awarded,')
@@ -105,11 +105,11 @@ describe('SourceWitness', () => {
 
   it('starts with the user\'s own name, and stays dead until the box is ticked and a name given', async () => {
     await open()
-    expect(screen.getByDisplayValue('Audrey Koh Sui Ean')).toBeTruthy()
+    expect(screen.getByDisplayValue('Meena Lim Hui Min')).toBeTruthy()
     expect(sign().disabled).toBe(true)
     fireEvent.click(screen.getByRole('checkbox'))
     expect(sign().disabled).toBe(false)
-    fireEvent.change(screen.getByDisplayValue('Audrey Koh Sui Ean'), { target: { value: '   ' } })
+    fireEvent.change(screen.getByDisplayValue('Meena Lim Hui Min'), { target: { value: '   ' } })
     expect(sign().disabled).toBe(true)
     expect(screen.getByText('admin.sourceConsole.witness.intro|MUETMyWay')).toBeTruthy()
     expect(screen.getByText('admin.sourceConsole.witness.confirm|MUETMyWay')).toBeTruthy()
@@ -136,11 +136,11 @@ describe('SourceWitness', () => {
     mockApi.witnessAsSource.mockResolvedValue({ ...AGREEMENT, witness_signed_at: '2026-10-30',
                                                 can_witness: false })
     await open()
-    fireEvent.change(screen.getByDisplayValue('Audrey Koh Sui Ean'), { target: { value: ' Audrey Koh ' } })
+    fireEvent.change(screen.getByDisplayValue('Meena Lim Hui Min'), { target: { value: ' Meena Lim ' } })
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(sign())
     await waitFor(() => expect(mockApi.witnessAsSource).toHaveBeenCalledWith(
-      '104', { witness_name: 'Audrey Koh', confirm: true }, { token: 'tok' }))
+      '104', { witness_name: 'Meena Lim', confirm: true }, { token: 'tok' }))
     expect((await screen.findByTestId('witness-done')).textContent).toContain('admin.sourceConsole.witness.done')
     expect(screen.queryByRole('checkbox')).toBeNull()
   })

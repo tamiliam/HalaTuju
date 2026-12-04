@@ -14,18 +14,18 @@ import type {
 const GIFT = { code: 'flag', name: 'Harapan Bursary' }
 
 export const PROFILE: SourceProfile = {
-  user: { name: 'Audrey Koh Sui Ean', email: 'muetmyway@example.org' },
-  source: { name: 'MUETMyWay', code: 'muet', contact_person: 'Audrey Koh Sui Ean',
-            contact_email: 'muetmyway@example.org', phone: '016-845 1270', organisation: 'Harapan' },
+  user: { name: 'Meena Lim Hui Min', email: 'muetmyway@example.org' },
+  source: { name: 'MUETMyWay', code: 'muet', contact_person: 'Meena Lim Hui Min',
+            contact_email: 'muetmyway@example.org', phone: '010-000 0000', organisation: 'Harapan' },
 }
 
 /** `admin/me/` for the same source user (common profile S1). */
 export const ME: AdminMe = {
-  id: 9, name: 'Audrey Koh Sui Ean', email: 'muetmyway@example.org', role: 'source_partner', is_super: false,
+  id: 9, name: 'Meena Lim Hui Min', email: 'muetmyway@example.org', role: 'source_partner', is_super: false,
   organisation: { id: 2, name: 'Harapan' }, source: { id: 3, name: 'MUETMyWay' }, referral_partner: null,
   programmes: [{ id: 5, code: 'flag', name: 'Flagship' }], permissions: [],
   first_seen_at: '2026-10-30T09:00:00Z', last_seen_at: '2026-10-31T08:00:00Z',
-  job_title: '', highest_position: '', about: '', phone: '016-845 1270', share_phone_with_team: false,
+  job_title: '', highest_position: '', about: '', phone: '010-000 0000', share_phone_with_team: false,
   share_phone_with_students: true, photo_url: null,
 }
 
@@ -34,7 +34,7 @@ export const OVERVIEW: SourceOverview = {
   counts: { not_shortlisted: 6, shortlisted: 2, awaiting_review: 3, under_review: 21, awarded: 5,
             rejected: 7, closed: 1, total: 45 },
   scholars: 3,
-  witness_waiting: [{ application_id: 104, student_name: 'Arivan A/L Contoh' }],
+  witness_waiting: [{ application_id: 104, student_name: 'Arasan A/L Contoh' }],
   missing_items: [{ application_id: 101, student_name: 'Priya Devi', applied: '2026-10-12',
                     last_activity: '2026-10-20' }],
 }
@@ -49,13 +49,13 @@ export const APPLICATIONS: SourceApplicationList = {
   applications: [
     { id: 101, student_name: 'Priya Devi', school: 'SMK Seri Garing', state: 'Selangor', level: 'spm',
       programme: GIFT, submitted_at: '2026-10-12', stage: 'shortlisted' },
-    { id: 104, student_name: 'Arivan A/L Contoh', school: 'SMK Taman Melawati', state: 'Selangor',
+    { id: 104, student_name: 'Arasan A/L Contoh', school: 'SMK Taman Melawati', state: 'Selangor',
       level: 'stpm', programme: GIFT, submitted_at: '2026-09-03', stage: 'awarded' },
   ],
 }
 
 export const LISTED: SourceApplication = {
-  ...APPLICATIONS.applications[1], kind: 'listed', phone: '012-345 6789', email: 'arivan.c@example.com',
+  ...APPLICATIONS.applications[1], kind: 'listed', phone: '012-345 6789', email: 'arasan.c@example.com',
   told_at: '2026-10-20', missing_items: [], contract: WAITING_CONTRACT,
 }
 
@@ -69,22 +69,22 @@ export const WITNESS_ONLY: SourceApplication = {
 }
 
 export const AGREEMENT: SourceAgreement = {
-  ...WAITING_CONTRACT, application_id: 104, student_name: 'Arivan A/L Contoh', pdf_url: null,
+  ...WAITING_CONTRACT, application_id: 104, student_name: 'Arasan A/L Contoh', pdf_url: null,
   pdf_expires_in: 300, rendered: false,
 }
 
 export const SCHOLARS: SourceScholarList = {
   count: 2, total_pages: 1, page: 1, page_size: 25, next: null, previous: null,
   scholars: [
-    { id: 104, student_name: 'Arivan A/L Contoh', programme: GIFT, institution: 'Universiti Malaya',
+    { id: 104, student_name: 'Arasan A/L Contoh', programme: GIFT, institution: 'Universiti Malaya',
       course: 'Bachelor of Engineering', status: 'awarded', contract_stage: 'binds' },
-    { id: 105, student_name: 'Janani Muthu', programme: GIFT, institution: 'Politeknik Ungku Omar',
+    { id: 105, student_name: 'Thilaga Muthu', programme: GIFT, institution: 'Politeknik Ungku Omar',
       course: 'Diploma in Accountancy', status: 'active', contract_stage: 'executed' },
   ],
 }
 
 export const SCHOLAR: SourceScholar = {
-  ...SCHOLARS.scholars[1], phone: '011-222 3333', email: 'janani@example.com',
+  ...SCHOLARS.scholars[1], phone: '011-222 3333', email: 'thilaga@example.com',
   contract: { status: 'executed', student_signed_at: '2026-06-01',
               guarantor_signed_at: '2026-06-01', witness_signed_at: '2026-06-03',
               foundation_signed_at: '2026-06-05', witness_is_you: true, can_witness: false },

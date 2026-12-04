@@ -152,8 +152,8 @@ class TestLayoutLeavesGoodReadsAlone(SimpleTestCase):
         self.assertEqual(r['address'], 'NO 12 JALAN MAWAR 3, TAMAN SRI MUDA, 47000 SUNGAI BULOH, SELANGOR')
 
     def test_trailing_marker_break_already_read(self):
-        r = read(*card(['MELINDA JOTI ROSE A/P', 'MICHAEL'], ADDRESS))
-        self.assertEqual(r['name'], 'MELINDA JOTI ROSE A/P MICHAEL')
+        r = read(*card(['ANJALI MALAR DEVI A/P', 'PRAKASH'], ADDRESS))
+        self.assertEqual(r['name'], 'ANJALI MALAR DEVI A/P PRAKASH')
 
     def test_one_line_name_without_marker(self):
         r = read(*card(['WONG KAR WAI'], ADDRESS))

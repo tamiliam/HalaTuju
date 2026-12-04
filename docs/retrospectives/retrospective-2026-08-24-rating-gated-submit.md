@@ -1,7 +1,7 @@
 # Retrospective — a rating of the AI decided a student's case (BrightPath #20)
 
 **Date:** 2026-08-24 · **Lane:** sprint · **Migration:** none · **Files:** 9 + one backfill command
-**Request:** BrightPath #20, submitted by Suresh Thirugnanam 2026-08-20, analysis 41 → comment 65.
+**Request:** BrightPath #20, submitted by the org admin 2026-08-20, analysis 41 → comment 65.
 
 ---
 

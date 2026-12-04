@@ -20,9 +20,9 @@ const mockApi = api as jest.Mocked<typeof api>
 
 function issuer(over: Partial<api.InvoiceIssuerSettings> = {}): api.InvoiceIssuerSettings {
   return {
-    legal_name: 'Kavindran Selvapathi', registration_no: '',
+    legal_name: 'Mathivanan Perumalsamy', registration_no: '',
     address: '1, Jalan Contoh 1/1, 50000 Kuala Lumpur', email: 'issuer@example.com', phone: '03-0000 0000',
-    bank_name: 'Maybank', bank_account_name: 'KAVINDRAN A/L SELVAPATHI',
+    bank_name: 'Maybank', bank_account_name: 'MATHIVANAN A/L PERUMALSAMY',
     bank_account_no: '0000000000', payment_terms_days: 30, missing: [], ...over,
   }
 }

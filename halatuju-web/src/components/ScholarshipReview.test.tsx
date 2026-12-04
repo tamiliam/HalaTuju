@@ -9,7 +9,7 @@
  * fourth way: a declared amount backed by a school / ketua-kampung / penghulu / employer letter)
  * only the officer cockpit's copy was corrected, on 2026-09-07. So the one document proving an
  * informally-employed parent's wage sat under "Additional documents" on the confirmation screen
- * the student is asked to check before she submits. Real student: Janani.
+ * the student is asked to check before she submits. Real student: Revathi.
  *
  * All three readers now share `@/lib/docCategory`. This file asserts what she SEES: the letter
  * under Household income, and a genuine extra still under Additional documents — because a fix

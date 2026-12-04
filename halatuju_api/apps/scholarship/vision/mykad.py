@@ -32,7 +32,7 @@ _MYKAD_HEADER_TOKENS = frozenset({
 _PARENTAGE_MARKER = re.compile(r'\b(a\s*/\s*[lp]|s\s*/\s*o|d\s*/\s*o|bin|binti)\b', re.IGNORECASE)
 
 # A parentage marker at the END of the name line means the surname was line-broken
-# onto the NEXT OCR line (e.g. "MELINDA JOTI ROSE A/P" then "S.MICHAEL"). When this
+# onto the NEXT OCR line (e.g. "ANJALI MALAR DEVI A/P" then "S.PRAKASH"). When this
 # fires we append that next line so the full name is captured, not the truncated one.
 _TRAILING_PARENTAGE = re.compile(r'(?:a\s*/\s*[lp]|s\s*/\s*o|d\s*/\s*o|bin|binti)\s*$', re.IGNORECASE)
 
@@ -88,8 +88,8 @@ def _with_trailing_surname(name: str, lines: list[str]) -> str:
     """If ``name`` ends with a parentage marker (A/L, A/P, BIN, BINTI, S/O, D/O — or the
     OCR-mangled slash-less AP/AL/SO/DO), the surname spilled onto the next OCR line —
     append it and normalise the marker. Resolves the truncated-IC name deterministically
-    ("MELINDA JOTI ROSE A/P" → "…A/P S.MICHAEL"; "VAISHNAVI AP" → "VAISHNAVI A/P
-    THIRUCHELVAM"), so the value the student + admin SEE is the full, clean name.
+    ("ANJALI MALAR DEVI A/P" → "…A/P S.PRAKASH"; "HARINI AP" → "HARINI A/P
+    SELVARAJAH"), so the value the student + admin SEE is the full, clean name.
     Only fires when a real continuation line exists — a dangling marker is left as-is."""
     canon = _trailing_marker_canonical(name)
     if not canon:
@@ -101,7 +101,7 @@ def _with_trailing_surname(name: str, lines: list[str]) -> str:
 
 
 # A parentage marker at the START of the name line means the GIVEN name was line-broken
-# onto the PREVIOUS OCR line (e.g. "DEWARAJAN" then "A/L SINNATHAMBY") — the mirror of the
+# onto the PREVIOUS OCR line (e.g. "DEWAKUMAR" then "A/L MUTHUSAMY") — the mirror of the
 # trailing case. Prepend that previous line so the full name is captured.
 _LEADING_PARENTAGE = re.compile(r'^(a\s*/\s*[lp]|s\s*/\s*o|d\s*/\s*o|bin|binti)\b', re.IGNORECASE)
 
@@ -128,9 +128,9 @@ def _preceding_givenname(name: str, lines: list[str]) -> str:
 
 def _with_broken_name_parts(name: str, lines: list[str]) -> str:
     """Reassemble a line-broken MyKad name deterministically: append a surname spilled onto
-    the NEXT line (trailing marker, "MELINDA JOTI ROSE A/P" → "…A/P S.MICHAEL") AND/OR prepend
-    a given name spilled onto the PREVIOUS line (leading marker, "A/L SINNATHAMBY" with
-    "DEWARAJAN" above → "DEWARAJAN A/L SINNATHAMBY" — app #61/#31). Both lookups use the
+    the NEXT line (trailing marker, "ANJALI MALAR DEVI A/P" → "…A/P S.PRAKASH") AND/OR prepend
+    a given name spilled onto the PREVIOUS line (leading marker, "A/L MUTHUSAMY" with
+    "DEWAKUMAR" above → "DEWAKUMAR A/L MUTHUSAMY" — app #61/#31). Both lookups use the
     ORIGINAL marked line, so they compose. Shared by the applicant IC + every parent_ic."""
     full = _with_trailing_surname(name, lines)
     if _LEADING_PARENTAGE.search(name or ''):
@@ -489,7 +489,7 @@ def _layout_read(words, text: str, nric: str):
         return None
     name_lines = [_SPACED_MARKER.sub(lambda m: f'{m.group(1)}/{m.group(2)}'.upper(),
                                      by_key[_compact(ln['text'])]) for ln in block]
-    # A slash the OCR dropped ("VAISHNAVI AP" then the surname) is closed up as the line-order
+    # A slash the OCR dropped ("HARINI AP" then the surname) is closed up as the line-order
     # read does — only where a further name line follows the marker.
     fixed = []
     for i, ln in enumerate(name_lines):

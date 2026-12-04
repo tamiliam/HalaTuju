@@ -19,13 +19,13 @@ SEKOLAH MENENGAH KEBANGSAAN MAXWELL
 08 Jun 2026
 """
 
-# #117 (KIRIIYARASAN): the OCR text layer joined each label to its value on ONE line (glued), which
+# #117 (THAMILARASAN): the OCR text layer joined each label to its value on ONE line (glued), which
 # broke the line-anchored reads — name ran into the NRIC label, the institution sat after its label,
 # and the real 'Tarikh Lapor Diri' line was skipped by the TARIKH guard.
 STPM_GLUED = """PEJABAT TIMBALAN KETUA PENGARAH PENDIDIKAN MALAYSIA
 SEKTOR OPERASI SEKOLAH
 Tarikh CETAK : 14 April 2026
-Nama: KIRIIYARASAN A/L MUNIANDY No. Kad Pengenalan: 030303140499
+Nama: THAMILARASAN A/L PALANIVEL No. Kad Pengenalan: 030303140499
 TAWARAN KEMASUKAN KE TINGKATAN ENAM SEMESTER 1 TAHUN 2026
 2.1 Bidang SAINS
 2.2 Pusat Tingkatan Enam KOLEJ TINGKATAN ENAM GOMBAK
@@ -54,7 +54,7 @@ RM499.00
 
 POLY = """JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 Tarikh: 25/05/2026
-JANANI A/P SURESH (030303080994)
+REVATHI A/P KANNAN (030303080994)
 SURAT TAWARAN PENGAJIAN SESI : 2026/2027
 Program
 Mod Pengajian
@@ -68,7 +68,7 @@ Tarikh dan Masa Daftar: 20 JUN 2026 (8.30 PAGI)
 """
 
 
-# #125 (RUBESHAN): an Asasi-TVET-at-Politeknik letter whose info block is INTERLEAVED
+# #125 (GOWTHAMAN): an Asasi-TVET-at-Politeknik letter whose info block is INTERLEAVED
 # (label, value, label, value) rather than block-grouped. The _info_block_pairs zip mis-paired
 # it — the institution landed in the programme slot and the 'Tarikh dan Masa Daftar' line in the
 # institution slot (the stored fault). The parser now reads it correctly (per-label recovery +
@@ -76,7 +76,7 @@ Tarikh dan Masa Daftar: 20 JUN 2026 (8.30 PAGI)
 # faithfully reproduces the stored mis-slot signature rather than the exact bytes.
 POLY_ASASI_INTERLEAVED = """JABATAN PENDIDIKAN POLITEKNIK DAN KOLEJ KOMUNITI
 Tarikh: 15 JUN 2026
-RUBESHAN A/L SANTHASWARAN (030303080735)
+GOWTHAMAN A/L RAVICHANDRAN (030303080735)
 SURAT TAWARAN PENGAJIAN SESI : 2026/2027
 Program
 :ASASI TEKNOLOGI KEJURUTERAAN (ASASI TVET)
@@ -97,7 +97,7 @@ class TestGovtOfferParser(SimpleTestCase):
         self.assertEqual((d['guard'], d['empty_required']), ('asasi_ai_read', []))
         r = d['fields']
         self.assertEqual(d['family'], 'polytechnic')
-        self.assertEqual(r['candidate_name'], 'RUBESHAN A/L SANTHASWARAN')
+        self.assertEqual(r['candidate_name'], 'GOWTHAMAN A/L RAVICHANDRAN')
         self.assertIn('ASASI TEKNOLOGI KEJURUTERAAN', r['programme'])
         self.assertEqual(r['institution'], 'POLITEKNIK SULTAN IDRIS SHAH')
         self.assertNotIn('Tarikh', r['institution'])
@@ -118,7 +118,7 @@ class TestGovtOfferParser(SimpleTestCase):
         # #117: every label glued to its value on one line. All four reads must still land.
         r = parse_govt_offer(STPM_GLUED)
         self.assertEqual(r['_family'], 'stpm')
-        self.assertEqual(r['candidate_name'], 'KIRIIYARASAN A/L MUNIANDY')   # truncated at the NRIC label
+        self.assertEqual(r['candidate_name'], 'THAMILARASAN A/L PALANIVEL')   # truncated at the NRIC label
         self.assertEqual(r['candidate_nric'], '030303-14-0499')
         self.assertEqual(r['institution'], 'KOLEJ TINGKATAN ENAM GOMBAK')    # value after the label
         self.assertEqual(r['stream'], 'SAINS')                               # Bidang
@@ -147,7 +147,7 @@ class TestGovtOfferParser(SimpleTestCase):
     def test_polytechnic(self):
         r = parse_govt_offer(POLY)
         self.assertEqual(r['_family'], 'polytechnic')
-        self.assertEqual(r['candidate_name'], 'JANANI A/P SURESH')
+        self.assertEqual(r['candidate_name'], 'REVATHI A/P KANNAN')
         self.assertEqual(r['candidate_nric'], '030303-08-0994')
         self.assertEqual(r['programme'], 'DIPLOMA PENGAJIAN PERNIAGAAN')   # S5: the code leaves it
         self.assertEqual(r['programme_code'], 'DPM')
@@ -179,7 +179,7 @@ class TestGovtOfferParser(SimpleTestCase):
 MATRIC_INTERLEAVED = """KEMENTERIAN PENDIDIKAN
 Bahagian Matrikulasi
 Tarikh: 27 APRIL 2026
-AHBINAAYAH A/P CHANDRA
+NANDHINI A/P SELVAM
 K/P: 000101141410
 TAWARAN KEMASUKAN PROGRAM MATRIKULASI KEMENTERIAN PENDIDIKAN SESI 2026/2027
 SAINS

@@ -112,21 +112,21 @@ class TestVircleId(TestCase):
 
     # ── The issued band (incident 2026-07-29) ─────────────────────────────────
     # A Vircle DuitNow Transfer number is 18 digits whose first 13 ARE the eWallet ID:
-    #     800040017680501003  =  8000400176805  +  01003
+    #     800040017926401003  =  8000400179264  +  01003
     # A student reading the Top Up screen types its LAST digits into a box that prefixes the
     # wallet block — producing a well-formed id in the wrong band. Three live cases under the
-    # old 4-digit box (…171003 / …171009 / …171001). Under the 5-digit box the same mistake
+    # old 4-digit box (…171003 / …171009 / …171002). Under the 5-digit box the same mistake
     # produces …101003 etc. — the band digit is 0 either way.
 
     def test_rejects_a_duitnow_number_truncated_to_five_digits(self):
         """What a student typing the last FIVE digits of the DuitNow number now produces — the
         current-form shape of the 2026-07-29 incident."""
-        for wrong in ('8000400101003', '8000400101009', '8000400101001'):
+        for wrong in ('8000400101003', '8000400101009', '8000400101002'):
             self.assertFalse(payments.valid_vircle_id(wrong), wrong)
 
     def test_accepts_the_corrected_ids_for_those_same_students(self):
         """Their real eWallet IDs, supplied by Vircle — the same students, in band."""
-        for right in ('8000400176805', '8000400177350', '8000400176929'):
+        for right in ('8000400179264', '8000400177218', '8000400176418'):
             self.assertTrue(payments.valid_vircle_id(right), right)
 
     def test_accepts_across_the_whole_issued_band(self):
@@ -142,7 +142,7 @@ class TestVircleId(TestCase):
     def test_rejects_a_whole_duitnow_number(self):
         """18 digits — refused on length, so the student is told rather than silently truncated
         (we hold ONE sample of that structure; deriving the wallet id from it would be a guess)."""
-        self.assertFalse(payments.valid_vircle_id('800040017680501003'))
+        self.assertFalse(payments.valid_vircle_id('800040017926401003'))
 
     @override_settings(VIRCLE_ID_BAND_MIN='0', VIRCLE_ID_BAND_MAX='9')
     def test_band_bounds_come_from_settings(self):
@@ -203,7 +203,7 @@ class TestEligibility(TestCase):
         self.assertTrue(payments.eligibility(app, date(2026, 8, 1))['started'])
 
     def test_continuing_pismp_not_paid_before_september(self):
-        # Tavanisah case: a continuing PISMP student (reported a prior year) is excluded from an
+        # One student's case: a continuing PISMP student (reported a prior year) is excluded from an
         # August run and only appears in September (the PISMP floor).
         app = _make_app(self.cohort, self.org, pathway='pismp', reporting=date(2024, 8, 26))
         self.assertFalse(payments.eligibility(app, date(2026, 8, 1))['started'])
@@ -443,7 +443,7 @@ class TestSignOff(TestCase):
             name='Poongulali Veeran', email='maker@x.com')
         cls.approver = PartnerAdmin.objects.create(
             supabase_user_id='ap', role='org_admin', is_active=True, owning_organisation=cls.org,
-            name='Suresh Thiru', email='approver@x.com')
+            name='Sampel Contoh', email='approver@x.com')
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rv', role='reviewer', is_active=True, owning_organisation=cls.org,
             name='Rev Iewer', email='rev@x.com')
@@ -474,12 +474,12 @@ class TestSignOff(TestCase):
         run = self._run()
         payments.sign(run, self.maker, 'Poongulali Veeran')
         mail.outbox = []
-        payments.sign(run, self.approver, 'Suresh Thiru')
+        payments.sign(run, self.approver, 'Sampel Contoh')
         vircle = [m for m in mail.outbox if m.to == ['gokula@vircle.com']]
         self.assertEqual(len(vircle), 1)
         msg = vircle[0]
         self.assertIn('payment instruction', msg.subject)
-        self.assertIn('Suresh Thiru', msg.body)
+        self.assertIn('Sampel Contoh', msg.body)
         # Owner 2026-07-17: the countersigning approver is CC'd on the Vircle instruction.
         self.assertEqual(msg.cc, ['approver@x.com'])
         fname, content, mime = msg.attachments[0]
@@ -504,7 +504,7 @@ class TestSignOff(TestCase):
         run.refresh_from_db()
         self.assertEqual(run.status, 'admin_signed')
         self.assertEqual(run.admin_signed_email, 'maker@x.com')
-        payments.sign(run, self.approver, 'suresh thiru')   # case-insensitive
+        payments.sign(run, self.approver, 'sampel contoh')   # case-insensitive
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
         self.assertEqual(run.org_admin_signed_email, 'approver@x.com')
@@ -541,7 +541,7 @@ class TestSignOff(TestCase):
         payments.sign(run, self.superadmin, 'Super One')   # maker
         run.refresh_from_db()
         self.assertEqual(run.status, 'admin_signed')
-        payments.sign(run, self.approver, 'Suresh Thiru')  # approver
+        payments.sign(run, self.approver, 'Sampel Contoh')  # approver
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
 

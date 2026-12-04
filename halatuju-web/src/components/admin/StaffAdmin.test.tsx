@@ -31,7 +31,7 @@ const draw = (rows: AdminItem[]) => render(<StaffTable rows={rows} canAct={false
 const ui = () => within(document.querySelector('[data-testid="table-scroller"]') as HTMLElement)
 
 it('says a paused reviewer is paused, instead of calling them active', () => {
-  draw([row({ id: 1, name: 'Sevanthi', paused: true, paused_at: '2026-08-02T17:11:18Z' })])
+  draw([row({ id: 1, name: 'Reviewer Contoh A', paused: true, paused_at: '2026-08-02T17:11:18Z' })])
   expect(ui().getByText('admin.reviewers.status.paused')).toBeTruthy()
   expect(screen.queryByText('admin.active')).toBeNull()
 })
@@ -84,7 +84,7 @@ describe('the row actions (2026-09-09)', () => {
   it('M1b (owner O3): draws NO Delete on any staff table — Delete lives on Team -> Staff', () => {
     const t = act([row({ id: 3, name: 'Fresh', role: 'admin', deletable: true,
                          invitation: { status: 'accepted' } as AdminItem['invitation'] }),
-                   row({ id: 4, name: 'Kulaly', role: 'admin', deletable: false, work: { payment_runs_made: 25 },
+                   row({ id: 4, name: 'Rani', role: 'admin', deletable: false, work: { payment_runs_made: 25 },
                          invitation: { status: 'accepted' } as AdminItem['invitation'] })])
     expect(t.queryByText('admin.delete')).toBeNull()
     expect(t.getAllByText('admin.revoke')).toHaveLength(2)   // the platform screens keep Revoke

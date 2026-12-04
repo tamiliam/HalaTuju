@@ -30,7 +30,7 @@ Every capability statement MUST derive from `docs/scholarship/role-matrix.md` an
 
 ## Screenshots
 
-Reuse the existing `/public/reviewer-guide/` images where still accurate. New chapters ship with the Stitch-style placeholder blocks + descriptive alt text + a **screenshot manifest** (`docs/plans/<date>-manual-screenshot-manifest.md`: page, state, which account role, crop hints) for an owner-assisted capture pass — the owner's `elanjelian@me.com` org_admin test account STAYS an org_admin until that pass is done (revert to reviewer afterwards is an owner action). Screenshots must show demo/anonymised data only (standing PII rule).
+Reuse the existing `/public/reviewer-guide/` images where still accurate. New chapters ship with the Stitch-style placeholder blocks + descriptive alt text + a **screenshot manifest** (`docs/plans/<date>-manual-screenshot-manifest.md`: page, state, which account role, crop hints) for an owner-assisted capture pass — the owner's `owner.admin@example.com` org_admin test account STAYS an org_admin until that pass is done (revert to reviewer afterwards is an owner action). Screenshots must show demo/anonymised data only (standing PII rule).
 
 ## Code & tests
 
@@ -42,7 +42,7 @@ Reuse the existing `/public/reviewer-guide/` images where still accurate. New ch
 
 1. Push (one deploy) → verify build by SHORT_SHA → smoke: each role lands on its own chapter (owner has accounts to check reviewer/org_admin/super; General admin via any `admin` account).
 2. Owner screenshot pass per the manifest → images dropped into `/public/manual/` → follow-up docs-only commit fills the placeholders (rides the next push, no dedicated deploy).
-3. THEN owner reverts `elanjelian@me.com` → reviewer.
+3. THEN owner reverts `owner.admin@example.com` → reviewer.
 4. Sprint close: CHANGELOG, retro, `role-matrix.md` gains a line pointing at the manual as the user-facing rendering of the matrix, currency rule now covers ALL chapters (any role-power change updates its chapter + FAQ in the same change), memory update.
 
 ## Sizing & risks

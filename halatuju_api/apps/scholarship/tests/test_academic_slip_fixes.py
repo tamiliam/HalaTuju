@@ -15,23 +15,23 @@ from apps.scholarship.vision import doc_student_verdict, _strip_name_label
 
 class TestNameLabelStrip(TestCase):
     def test_strips_leaked_label(self):
-        self.assertEqual(_strip_name_label('NAMA : SANJANA A/P KALIANA KUMAR'),
-                         'SANJANA A/P KALIANA KUMAR')
-        self.assertEqual(_strip_name_label('NAME - DINESH A/L MAHADEVAN'), 'DINESH A/L MAHADEVAN')
+        self.assertEqual(_strip_name_label('NAMA : LAVANYA A/P RAJA KUMAR'),
+                         'LAVANYA A/P RAJA KUMAR')
+        self.assertEqual(_strip_name_label('NAME - HARISH A/L GUNASEGAR'), 'HARISH A/L GUNASEGAR')
 
     def test_leaves_real_name_untouched(self):
-        self.assertEqual(_strip_name_label('SANJANA A/P KALIANAKUMAR'), 'SANJANA A/P KALIANAKUMAR')
+        self.assertEqual(_strip_name_label('LAVANYA A/P RAJAKUMAR'), 'LAVANYA A/P RAJAKUMAR')
 
     def test_verdict_ok_despite_label_and_spacing(self):
-        # #2 end-to-end: 'NAMA :' prefix + a surname OCR-split ('KALIANA KUMAR') vs the typed
-        # 'KALIANAKUMAR' → still 'ok' (was a false name_mismatch).
-        v = doc_student_verdict('results_slip', {'candidate_name': 'NAMA : SANJANA A / P KALIANA KUMAR'},
-                                names=['SANJANA A/P KALIANAKUMAR'])
+        # #2 end-to-end: 'NAMA :' prefix + a surname OCR-split ('RAJA KUMAR') vs the typed
+        # 'RAJAKUMAR' → still 'ok' (was a false name_mismatch).
+        v = doc_student_verdict('results_slip', {'candidate_name': 'NAMA : LAVANYA A / P RAJA KUMAR'},
+                                names=['LAVANYA A/P RAJAKUMAR'])
         self.assertEqual(v, 'ok')
 
     def test_genuine_wrong_name_still_mismatches(self):
         v = doc_student_verdict('results_slip', {'candidate_name': 'NAMA : SOMEONE ELSE BINTI OTHER'},
-                                names=['SANJANA A/P KALIANAKUMAR'])
+                                names=['LAVANYA A/P RAJAKUMAR'])
         self.assertEqual(v, 'name_mismatch')
 
 
@@ -42,7 +42,7 @@ class _SlipBase(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'slip-{self.id()}', name='DINESH A/L MAHADEVAN',
+            supabase_user_id=f'slip-{self.id()}', name='HARISH A/L GUNASEGAR',
             nric='030303-14-0212', grades={'bm': 'A'})       # declared ONLY Bahasa Melayu
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
@@ -53,7 +53,7 @@ class _SlipBase(TestCase):
             application=self.app, doc_type='results_slip', storage_path=f'{self.app.id}/rs/x',
             vision_run_at=timezone.now(),
             vision_fields={'student_verdict': sv,
-                           'fields': {'candidate_name': 'DINESH A/L MAHADEVAN', 'results': results}})
+                           'fields': {'candidate_name': 'HARISH A/L GUNASEGAR', 'results': results}})
 
 
 class TestUndeclaredSubjectIsSoft(_SlipBase):

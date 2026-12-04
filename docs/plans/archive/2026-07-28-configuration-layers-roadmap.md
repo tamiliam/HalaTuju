@@ -9,11 +9,11 @@ This file is the durable home; the working plan file under `.claude/plans/` is d
 
 ## Why this exists
 
-Suresh (BrightPath's `org_admin`) wants his own UI/UX team to shape how things are organised across
+The org admin (BrightPath's `org_admin`) wants his own UI/UX team to shape how things are organised across
 the student application, the console and the sponsor portal. The owner's governing concern is not
 the design — it is durability:
 
-> *"Suresh's team may have the enthusiasm today, but this may not last. And we don't want to end up
+> *"The org admin's team may have the enthusiasm today, but this may not last. And we don't want to end up
 > with a broken system."*
 
 That rules out the obvious answers. Repo access makes an external team a third party to a system
@@ -32,7 +32,7 @@ survives whoever holds the job.
 
 ### Owner decisions taken during planning (do not re-litigate)
 
-1. **Sandbox now, no repo access.** Suresh's team gets a fake-data surface, not the codebase.
+1. **Sandbox now, no repo access.** The org admin's team gets a fake-data surface, not the codebase.
 2. **Layer 0 is CATALOGUE-ONLY.** Organisations tick from a set we build and translate. They never
    author free text. New catalogue items remain our work.
 3. **Layer 0 DOES cover the student application** — an organisation configures what its programme
@@ -43,7 +43,7 @@ survives whoever holds the job.
 ### Twelve sprints, but only five are new
 
 Sprints 6–12 are the **themes arc already owed** since 2026-07-28 (`2026-07-27-nav-ia-roadmap.md`
-§"Theming is NOT part of this roadmap"). Suresh's request adds Sprints 1–5. Phase 2 is approved
+§"Theming is NOT part of this roadmap"). The org admin's request adds Sprints 1–5. Phase 2 is approved
 separately, after Layer 0 lands. Nothing in Phase 1 depends on Phase 2.
 
 ---
@@ -141,7 +141,7 @@ TD numbers collided twice on 2026-07-28 for the same reason; this is the third i
 
 # Phase 0 — the sandbox
 
-## Sprint 1 — A fake-data sandbox Suresh's team can open in a browser
+## Sprint 1 — A fake-data sandbox the org admin's team can open in a browser
 
 **Goal.** A hosted URL rendering the real components against synthetic data — no repo access, no
 login, no real personal data, and unable to render in production.
@@ -356,7 +356,7 @@ them, completes, and the generated sponsor profile doesn't mention them — audi
 
 **Complexity: medium-high** (~26 files).
 
-## Sprint 5 — The screen Suresh's team actually touches
+## Sprint 5 — The screen the org admin's team actually touches
 
 ### ✅ SHIPPED 2026-08-30 (worktree `.worktrees/layer0-sprint5`) — **LAYER 0 IS COMPLETE**
 

@@ -9,8 +9,8 @@ present with the flag) · browser-checked, console clean.
 
 ## Why this sprint exists
 
-Suresh wants his UI/UX team shaping our screens. The owner's reason for *not* handing over the
-repository was the sharpest thing said in planning: *"Suresh's team may have the enthusiasm today,
+The org admin wants his UI/UX team shaping our screens. The owner's reason for *not* handing over the
+repository was the sharpest thing said in planning: *"The org admin's team may have the enthusiasm today,
 but this may not last. And we don't want to end up with a broken system."*
 
 A sandbox is the smallest thing that lets an outside team work hands-on while the system stays
@@ -73,11 +73,11 @@ Four properties, all mechanical, because this is handed to people outside the or
 ## Deliberately not done
 
 One surface (Documents) is mounted, not five. The mounting pattern is what needed proving; adding
-surfaces is now cheap and can follow what Suresh's team actually asks to see. No editing in the
+surfaces is now cheap and can follow what the org admin's team actually asks to see. No editing in the
 sandbox — that is Sprint 5, and it needs Layer 0 underneath it to mean anything.
 
 ## Owner step
 
 The sandbox is **built but not deployed**. It needs a second Cloud Run service, and a decision on
 whether the URL should be private (Cloud Run IAM, not code) — which also decides how it reaches
-Suresh's team.
+The org admin's team.

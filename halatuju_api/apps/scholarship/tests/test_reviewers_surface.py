@@ -266,7 +266,7 @@ class TestTheFigures(_Base):
         # backwards: a reviewer's decline ALWAYS routes through QC, and QC accepting it stamps
         # `rejected_by` with the QC's name. So a rejector who is not the reviewer is the ORDINARY
         # case. It mislabelled 6 of BrightPath's 13 rejections — telling five volunteers they had
-        # been overruled when they had declined a student and been agreed with. Sevanthi's #56 is
+        # been overruled when they had declined a student and been agreed with. Malathi's #56 is
         # this exact shape, and the owner spotted it by reading her record.
         app = self._app(reviewer=self.reviewer, status='rejected', decided_days_ago=5,
                         nric_seed='31')

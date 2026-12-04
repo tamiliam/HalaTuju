@@ -8,7 +8,7 @@ The three items deferred from / carried alongside the deterministic-capture spri
 
 - **(1) IC leading-name-break fix** (correctness, the carried debt). `vision._extract_name` could reassemble a surname
   spilled onto the NEXT OCR line (trailing marker) but not a given name spilled onto the PREVIOUS line — so app #61's
-  father IC ("DEWARAJAN"\n"A/L SINNATHAMBY") captured only "A/L SINNATHAMBY". New mirror helpers `_LEADING_PARENTAGE`,
+  father IC ("SELWARAJAN"\n"A/L PONNUSAMY") captured only "A/L PONNUSAMY". New mirror helpers `_LEADING_PARENTAGE`,
   `_preceding_givenname`, `_with_broken_name_parts` prepend the given-name line when the chosen name line STARTS with a
   parentage marker. `_extract_name` is the SHARED extractor for the applicant `ic` AND every `parent_ic`, so one fix
   covers all relationships; both break directions are regression-tested.
@@ -23,7 +23,7 @@ The three items deferred from / carried alongside the deterministic-capture spri
 
 - **Real-file validation again caught the thing that matters.** The IC fix was validated by **rendering the two real
   prod IC PDFs (pypdfium2) and Vision-OCR'ing them**, then running the live `_extract_name` on that text — confirming the
-  real OCR has the leading-break structure (`DEWARAJAN`\n`A/L SINNATHAMBY`) and that the fix reassembles it. That's
+  real OCR has the leading-break structure (`SELWARAJAN`\n`A/L PONNUSAMY`) and that the fix reassembles it. That's
   stronger than the synthetic fixtures alone (which encode my assumption of the structure).
 - **The capture-confidence surface was nearly free** — the `capture` tag was designed into the Sprint-1 seam and the
   admin serializer already passed `vision_fields` through, so item (3) was a type field + a badge + i18n.

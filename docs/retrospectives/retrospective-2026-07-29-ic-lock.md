@@ -101,7 +101,7 @@ the flag copy hedging on which side is wrong — as cases where our reader mangl
 have accused the student. Asked to look at them, the cockpit showed both as **Verified · Exact**
 with Name and IC No green, and running the real matcher confirms it:
 
-    #27  card 'KALIANA KUMAR SANJANA'    typed 'KALIANAKUMAR SANJANA'   -> match
+    #27  card 'RAJA KUMAR LAVANYA'    typed 'RAJAKUMAR LAVANYA'   -> match
     #118 card 'KRISHNAN THACHAYAHNIA/P'  typed 'KRISHNAN THACHAYAHNI'   -> match
 
 `name_match` has a glued-token path for exactly the OCR space-split in #27, and strips a trailing
