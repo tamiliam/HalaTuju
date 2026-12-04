@@ -119,6 +119,9 @@ export const roleOrgAdmin: ManualChapter = {
           <strong> Admins</strong>, <strong>Reviewers</strong> and <strong>Mentors</strong> &mdash; and one person can
           sit in more than one. &ldquo;Also in&rdquo; names the person&rsquo;s other tables; their permissions are
           on their own page (click the name).</span>
+          <span className="mt-2 block">A reviewer who has been invited but has not signed in yet is listed on
+          Reviewers with <strong>Not signed in yet</strong> instead of Active. They cannot be given a case until
+          they sign in.</span>
           <span className="mt-2 block"><strong>Add Admin</strong> and <strong>Add Reviewer</strong> (top right of
           the table) add somebody who is <em>already</em> in your team: added to Admins they get <em>See all
           students</em>, added to Reviewers they get <em>Review assigned students</em>. Nothing they had is taken
@@ -218,17 +221,21 @@ export const roleOrgAdmin: ManualChapter = {
         has the case, the column shows the reviewer&rsquo;s name. For a student at <strong>Awaiting review</strong>
         with nobody yet, it shows <strong>Ready</strong>, with the applicant&rsquo;s language underneath (English,
         Tamil or B. Malaysia), when a reviewer can take the case, or <strong>Not ready yet</strong> with a short
-        date (for example 4 Dec) when it will be ready. At any other stage with nobody it shows a dash. The column
+        date (for example Dec 4) when it will be ready. At any other stage with nobody it shows a dash. The column
         is only a read-out: open the applicant&rsquo;s page to assign or reassign a reviewer there, or to reject
         before interview (see below). You can only assign your own organisation&rsquo;s active reviewers, and never to yourself. A case can only change hands
         while a review is live (Awaiting review / Interviewing) — the control is disabled otherwise.
-        <span className="mt-2 block">To see who can take more, open <strong>People</strong>. Each reviewer shows
+        <span className="mt-2 block">The reviewer filter on Applications (it starts at <strong>Anyone</strong>)
+        lists, under <strong>By reviewer</strong>, the reviewers of the gift you chose, then <strong>Past
+        reviewers</strong>: people who still hold one of that gift&rsquo;s cases but are no longer its reviewers.
+        Use it to find their cases; they are not offered when you assign.</span>
+        <span className="mt-2 block">To see who can take more, open <strong>Team</strong> &rarr; Reviewers. Each reviewer shows
         two figures: <strong>Awaiting review</strong> (cases they have not started) and <strong>Interviewing</strong>
         (cases they are working on). A grey 0 under Awaiting review means they can take a new case now, even
         while their interviews are still running.</span></>
       ),
       img: '/manual/org-admin-assign.png',
-      alt: 'The Assigned column and inline reviewer control (placeholder)',
+      alt: 'The Assigned column on Applications (placeholder)',
     },
     {
       anchor: 'org-admin-reviewer-notes',

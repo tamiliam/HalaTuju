@@ -180,7 +180,7 @@ export const FAQ: Record<Audience, QA[]> = {
     {
       q: <>Why can&rsquo;t I switch off <strong>Review assigned students</strong> for somebody?</>,
       a: <>Because they still have cases assigned to them, and without it they could not open those cases.
-        Hand the cases to someone else first (the <strong>Assigned</strong> control on Applications), then try
+        Hand the cases to someone else first (open each applicant&rsquo;s page and change the reviewer there), then try
         again. The same holds for <strong>Applications</strong> on an admin who is holding a case.</>,
     },
     {
