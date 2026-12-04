@@ -25,7 +25,7 @@ import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
-import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, readTimeShows, drawerChips, drawerPill, reasonWordsFor } from './docChipRow'
+import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, readTimeShows, drawerChips, drawerPill } from './docChipRow'
 
 /** The AI's free-text warnings for a document (any type), blanks dropped. Counted on the row, read in the Checks panel (TD-817). */
 const warningsOf = (d: AdminApplicantDocument): string[] =>
@@ -99,11 +99,14 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
             // chunk grows every route's runtime): a results slip, higher results, semester result or school-leaving certificate.
             const academic = ACADEMIC_DOC_TYPES.includes(d.doc_type) ? { doc: d, app } : undefined
             const relationship = d.doc_type === 'birth_certificate' || d.doc_type === 'guardianship_letter' ? { doc: d, app } : undefined
+            const offer = d.doc_type === 'offer_letter' ? { doc: d, app } : undefined
+            // Chip Doc 7: an IC's Name and IC No are read only in the opened panel, never on the drawer row.
+            const identity = d.doc_type === 'ic' || d.doc_type === 'parent_ic' ? { doc: d, app } : undefined
             setViewerDoc({
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
-              checks: { chips, loadIncome, academic, relationship, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
-                bill: billChecksFor(d, app), notes: warningsOf(d), words: reasonWordsFor(d.doc_type) },
+              checks: { chips, loadIncome, academic, relationship, offer, identity, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
+                bill: billChecksFor(d, app), notes: warningsOf(d), docType: d.doc_type },
             })
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'

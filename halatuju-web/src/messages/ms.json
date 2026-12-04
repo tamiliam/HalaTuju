@@ -1635,7 +1635,6 @@
           "note": "Tambahan yang berguna — muat naik apa yang anda ada."
         }
       },
-      "choose": "Pilih fail",
       "replace": "Gantikan",
       "uploading": "Memuat naik…",
       "remove": "Buang",
@@ -1658,7 +1657,9 @@
         "address_mismatch": "Alamat pada bil ini tidak sepadan dengan alamat rumah anda. Sila pastikan ia bil yang betul.",
         "wrong_doc": "Ini nampaknya bukan jenis dokumen yang betul. Sila semak fail yang anda muat naik.",
         "unreadable": "Kami tidak dapat membaca dokumen ini dengan jelas — pasukan kami akan menyemaknya secara manual.",
-        "review_manually": "Diterima — pasukan kami akan menyemak dokumen ini."
+        "review_manually": "Diterima — pasukan kami akan menyemak dokumen ini.",
+        "incomplete": "Kami telah membaca dokumen ini, tetapi beberapa butiran tidak jelas. Sila muat naik salinan yang lebih jelas.",
+        "read": "Diterima — kami telah membaca dokumen ini."
       },
       "file_too_large": "Setiap fail mestilah di bawah {mb} MB. Sila muat naik gambar yang lebih kecil atau lebih jelas.",
       "doc_limit_reached": "Anda telah mencapai bilangan dokumen maksimum. Sila buang mana-mana yang anda tidak perlukan lagi.",
@@ -1669,10 +1670,6 @@
         "unreadable": "Kami tidak dapat membaca dokumen ini secara automatik — tidak mengapa, pasukan kami akan menyemaknya secara manual."
       },
       "vision": {
-        "good": "Kelihatan baik — NRIC dan nama anda sepadan dengan gambar.",
-        "name-soft": "NRIC anda sepadan tetapi nama pada IC anda tidak. Sila kemas kini <link>profil</link> anda supaya sepadan dengan NRIC anda.",
-        "nric-bad": "Hmm — NRIC yang kami baca pada gambar tidak sepadan dengan yang anda masukkan. Sila semak semula.",
-        "unreadable": "Kami tidak dapat membaca gambar secara automatik — tidak mengapa, pasukan akan menyemak secara manual.",
         "note": "Hanya petunjuk — pasukan sentiasa menyemak dokumen anda."
       },
       "genuineness": {
@@ -1684,39 +1681,31 @@
         "offerNotOffer": "Ini tidak boleh diterima sebagai surat tawaran daripada institusi awam (contohnya, tawaran kolej swasta, atau dokumen yang bukan surat tawaran). Sila muat naik surat tawaran anda daripada universiti awam, politeknik, kolej atau institut kemahiran."
       },
       "icCheck": {
+        "type": "Jenis",
         "icNo": "No. KP",
         "name": "Nama",
         "address": "Alamat",
-        "fromIc": "daripada KP anda",
         "notGenuine": "Ini tidak kelihatan seperti foto MyKad sebenar. Sila muat naik semula foto MyKad sebenar anda yang jelas. Tiada apa-apa disekat.",
-        "match": "Sepadan",
-        "partial": "Sepadan sebahagian",
-        "mismatch": "Tidak sepadan — semak semula",
-        "unreadable": "Tidak dapat dibaca",
-        "none": "Belum dibaca",
-        "fromTheirIc": "daripada IC mereka"
-      },
-      "incomeIcCheck": {
-        "linked": "Berkait dengan keluarga anda",
-        "nameMismatch": "Nama tidak sepadan — semak semula",
-        "reviewing": "Kami akan semak ini",
-        "matchesProof": "Sepadan dengan {doc}",
-        "proofMismatch": "Tidak sepadan dengan {doc}",
-        "wrongCard": "Tidak sepadan dengan sijil kelahiran: kad salah, atau nombor tersalah baca"
+        "action": {
+          "reupload": "Muat naik foto KP anda yang jelas",
+          "reuploadTheirs": "Muat naik foto KP mereka yang jelas",
+          "fixName": "Semak nama yang anda masukkan",
+          "fixIc": "Semak nombor KP yang anda masukkan",
+          "fixProof": "Pastikan ini orang yang sama seperti pada dokumen pendapatan mereka",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda"
+        }
       },
       "incomeProofCheck": {
         "name": "Nama",
         "icNo": "No. KP",
         "amount": "Jumlah",
         "period": "Tempoh",
-        "monthlyContribution": "Caruman bulanan",
         "avgContribution": "Purata caruman bulanan",
         "monthsAveraged": "Bilangan bulan dipuratakan",
         "statementDate": "Tarikh penyata",
         "address": "Alamat pada penyata",
         "totalAccumulated": "Jumlah simpanan (KWSP)",
         "year": "Tahun",
-        "notRead": "Tidak dibaca",
         "fromDoc": "daripada dokumen",
         "type": "Jenis",
         "date": "Tarikh",
@@ -1745,6 +1734,26 @@
         "type": "Jenis",
         "action": { "fixEntry": "Semak nama dan nombor KP yang anda masukkan", "reupload": "Muat naik salinan penuh dokumen yang jelas", "reuploadBc": "Muat naik sijil kelahiran anda" }
       },
+      "offerCheck": {
+        "type": "Jenis",
+        "name": "Nama",
+        "icNo": "No. KP",
+        "course": "Kursus",
+        "reportingDate": "Tarikh lapor diri",
+        "programme": "Program",
+        "institution": "Institusi",
+        "issuer": "Dikeluarkan oleh",
+        "date": "Tarikh",
+        "address": "Alamat",
+        "action": {
+          "reupload": "Muat naik salinan surat tawaran anda yang jelas",
+          "addDoc": "Tambah dokumen yang menunjukkan ini surat tawaran sebenar",
+          "fixName": "Semak nama yang anda masukkan",
+          "fixIc": "Semak nombor KP yang anda masukkan",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda",
+          "mismatchHelp": "Jika kami tersalah baca, muat naik salinan yang lebih jelas. Jika ini bukan surat anda, muat naik surat anda sendiri."
+        }
+      },
       "strCheck": {
         "recipient": "Nama",
         "icNo": "No. KP",
@@ -1766,22 +1775,7 @@
       "semesterCheck": { "type": "Jenis", "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
       "schoolLeavingCheck": { "type": "Jenis", "school": "Sekolah", "name": "Nama", "icNo": "No. KP", "behaviour": "Kelakuan" },
       "pathwayCheck": {
-        "name": "Nama",
-        "ic": "Nombor KP",
-        "programme": "Program",
-        "institution": "Institusi",
-        "issuer": "Dikeluarkan oleh",
-        "date": "Tarikh",
-        "address": "Alamat",
-        "fromLetter": "daripada surat anda",
-        "declaredNote": "Sebelum ini anda memilih:",
-        "status": {
-          "match": "Sepadan",
-          "partial": "Sepadan sebahagian",
-          "mismatch": "Tidak sepadan",
-          "unreadable": "Tidak dapat dibaca",
-          "pending": "Belum disemak"
-        }
+        "declaredNote": "Sebelum ini anda memilih:"
       },
       "unsupportedFormat": "Kami hanya menerima foto atau PDF. Sila muat naik foto atau PDF dokumen anda yang jelas."
     },
@@ -5384,6 +5378,7 @@
           "incomeAmountMisread": "Amaun mungkin tersalah baca.",
           "incomeDateOlder": "Lebih lama daripada 3 bulan.",
           "incomeDateUnknown": "Tarikh tidak ditunjukkan.",
+          "incomeDateFuture": "Tempoh gaji lebih sebulan selepas tarikh muat naik.",
           "incomeEvidenceUnread": "Dokumen tidak dapat dibaca.",
           "strNotStr": "Bukan dokumen STR.",
           "strNameMismatch": "Nama tidak sepadan dengan mana-mana KP keluarga.",
@@ -5405,6 +5400,7 @@
           "acadHigherKind": "Keputusan peringkat tinggi dimuat naik sebagai slip SPM.",
           "acadFinalOwed": "Bukan keputusan akhir. Keputusan akhir belum diserahkan.",
           "acadSuspect": "Mungkin tidak tulen. Semak sendiri.",
+          "typeSuspect": "Dokumen ini kelihatan luar biasa. Semak sendiri.",
           "acadNotSlip": "Bukan slip keputusan SPM.",
           "acadNotHigher": "Bukan dokumen keputusan peringkat tinggi.",
           "acadNotSemester": "Bukan keputusan semester.",
@@ -5418,6 +5414,7 @@
           "acadKindDifferent": "Kelayakan berbeza daripada yang dimasukkan.",
           "acadKindSpm": "Keputusan SPM, bukan peringkat tinggi.",
           "acadKindUnknown": "Kelayakan tidak dapat dikenal pasti.",
+          "acadKindUndeclared": "Jenis tidak diisytiharkan oleh pelajar. Semak sendiri pada dokumen.",
           "acadCgpaLabel": "Angka tidak jelas ditanda sebagai PNGK.",
           "acadBehaviourBad": "Penilaian kelakuan lemah.",
           "acadBehaviourConcern": "Penilaian kelakuan perlu dilihat.",
@@ -5428,7 +5425,21 @@
           "relCheckName": "Ejaan berbeza. No. IC sama.",
           "relCheckBoth": "Ejaan berbeza. No. IC berbeza satu digit.",
           "relCheckOne": "Hanya nama atau No. IC dapat dibandingkan. Semak dengan mata.",
-          "relNotBc": "Bukan sijil kelahiran."
+          "relNotBc": "Bukan sijil kelahiran.",
+          "offerNotOffer": "Bukan surat tawaran daripada institusi awam.",
+          "offerSuspect": "Nampak luar biasa untuk surat tawaran. Semak sendiri pada surat.",
+          "offerNameMismatch": "Nama pada surat tidak sepadan dengan pelajar.",
+          "offerNameNear": "Nama hampir sepadan. Semak sendiri pada surat.",
+          "offerNameUnreadable": "Nama tidak dapat dibaca.",
+          "offerIcMismatch": "No. KP pada surat milik orang lain.",
+          "offerIcUnreadable": "No. KP tidak dapat dibaca.",
+          "offerIcNoProfile": "Profil pelajar tiada No. KP untuk dibandingkan.",
+          "offerPathwayMismatch": "Kursus berbeza daripada pilihan pelajar. Pelajar mengesahkannya semasa penghantaran.",
+          "offerPathwaySwitched": "Menggantikan tawaran terdahulu untuk kursus yang berbeza.",
+          "offerDateNotShown": "Tarikh lapor diri tidak dinyatakan pada surat.",
+          "icNotIc": "Bukan KP.",
+          "icProofMismatch": "Tidak sepadan dengan dokumen pendapatan mereka.",
+          "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca."
         },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",
@@ -5514,6 +5525,20 @@
             "notChecked": "Dimasukkan, belum disemak",
             "notRecognised": "Subjek tidak dikenali",
             "gradePair": "{subject}: {typed} dimasukkan, {slip} pada dokumen"
+          },
+          "offer": {
+            "programme": "Program pada surat",
+            "institution": "Institusi pada surat",
+            "declared": "Dipilih oleh pelajar",
+            "switchedFrom": "Bertukar daripada",
+            "issuer": "Dikeluarkan oleh",
+            "date": "Tarikh surat",
+            "address": "Alamat pada surat",
+            "noIcPrinted": "Pengeluar ini tidak mencetak No. KP",
+            "theAppIc": "nombor KP pada permohonan"
+          },
+          "identity": {
+            "theProof": "dokumen pendapatan mereka"
           }
         },
         "pill": {

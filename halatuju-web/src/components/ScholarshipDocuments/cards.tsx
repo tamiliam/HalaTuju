@@ -11,8 +11,6 @@ import { useState, type ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 import { INCOME_PROOF_TYPES, docFileLayout, formatFileSize } from '@/lib/scholarship'
 import { replaceLimitKey, replacesLeft } from '@/lib/documentReplace'
-import { factStatus } from '@/lib/cockpitDocFacts'
-import { relationshipChips } from '@/lib/relationshipChips'
 import DocumentHelpCoach from '../DocumentHelpCoach'
 
 import {
@@ -28,7 +26,8 @@ import {
   AcademicChecklist,
   ACADEMIC_TYPES,
 } from './checklists'
-import { OfferLetterChecklist, SupportingDocChip } from './checklistsPathway'
+import { OfferLetterChecklist, ServedSoftChips, SupportingDocChip } from './checklistsPathway'
+import { servedChips } from './servedChips'
 import { LazyHigherDetails, LazyKindLine, LazySlipHigherNote } from './LazyHigherResults'
 import { DocSample } from '@/components/DocSample'
 import { docDone } from './docDone'
@@ -235,19 +234,42 @@ export function CollapsibleSection({
 
 // ── Single-type upload card ───────────────────────────────────────────────
 
+// Chip S9 B2: which checklist draws which document, and the check object it needs (the chips come from the server).
+const CHECKLIST: Record<string, [keyof ApplicantDocument, (p: { doc: ApplicantDocument; t: (key: string) => string }) => ReactNode]> = {
+  offer_letter: ['pathway_check', OfferLetterChecklist], parent_ic: ['income_ic_check', IncomeIcChecklist],
+  salary_slip: ['income_proof_check', IncomeProofChecklist], epf: ['income_proof_check', IncomeProofChecklist],
+  str: ['str_check', StrChecklist], water_bill: ['utility_check', UtilityChecklist], electricity_bill: ['utility_check', UtilityChecklist],
+  birth_certificate: ['bc_check', BcChecklist], guardianship_letter: ['guardianship_check', GuardianshipChecklist],
+}
+// These Type chips carry the plain genuineness note, so no second note under them (chip Sprints 2-5).
+const TYPE_CARRIES_NOTE = new Set(['water_bill', 'electricity_bill', 'salary_slip', 'epf', 'str'])
+
 /**
  * WHICH CHECKLIST A DOCUMENT GETS, exported so the jest parity test renders THIS, not a copy. The FIRST
- * read IC on a card gets `ICChecklist` (in `SingleDocCard`); every other document comes here. `lazyHigher`
- * false leaves the two lazy higher-results components out (a test without a token).
+ * read IC on a card gets `ICChecklist` (in `SingleDocCard`); every other document comes here. It draws ONLY
+ * the chips the server served (chip S9 B2); none served = no checks block and no pill.
+ * `lazyHigher` false leaves the two lazy higher-results components out (a test without a token).
  */
 export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
   doc: ApplicantDocument
   t: (key: string, vars?: Record<string, string>) => string
   token: string | null; onChanged?: () => void; lazyHigher?: boolean
 }) {
-  // Chip Sprint 5: an academic document draws its SERVED chips (any list, even a lone Type chip); a
-  // not-read one whose server sends the supporting chip keeps today's chip and note.
-  const served = ACADEMIC_TYPES.includes(d.doc_type) && !!d.chips?.length && !d.chips.some((c) => c.key === 'assist' || c.key === 'match')
+  const chips = servedChips(d)
+  const has = (k: string) => chips.some((c) => c.key === k)
+  // An academic document draws its SERVED chips (any list, even a lone Type chip); a not-read one whose
+  // server sends the supporting chip keeps today's chip and note.
+  const served = ACADEMIC_TYPES.includes(d.doc_type) && chips.length > 0 && !has('assist') && !has('match')
+  const [field, Checklist] = CHECKLIST[d.doc_type] ?? []
+  const own = !!Checklist && chips.length > 0 && !!d[field]
+  // A checklist type the server sent no chips for draws nothing at all (no chip, no note): the server
+  // serves these types' chips and notes itself, and the checklist rows have no value-only drawing.
+  const bare = !!Checklist && chips.length === 0
+  const lazyOwn = (d.doc_type === 'results_slip' && d.academic_check) || (d.doc_type === 'higher_results' && d.higher_check)
+  const noteKey = genuinenessNoteKey(d.authenticity?.doc_seen, d.doc_type, d.authenticity?.status ?? '')
+  // The birth certificate's Type chip carries the plain note (a sample copy stays); the offer letter's gives way to the offer note.
+  const typeNote = own && has('type') && (d.doc_type === 'birth_certificate' ? noteKey === 'scholarship.docs.genuineness.note'
+    : d.doc_type === 'offer_letter' && /genuineness\.offer(Suspect|NotOffer)$/.test(noteKey))
   return (
     <>
     {served && <AcademicChecklist doc={d} t={t} />}
@@ -256,34 +278,8 @@ export function DocChecks({ doc: d, t, token, onChanged, lazyHigher = true }: {
     ) : lazyHigher && d.doc_type === 'higher_results' && d.higher_check ? (
       <LazyHigherDetails doc={d} chk={d.higher_check} token={token} onChanged={onChanged} />
     ) : null}
-    {served || (d.doc_type === 'results_slip' && d.academic_check) || (d.doc_type === 'higher_results' && d.higher_check) ? null
-    : d.doc_type === 'offer_letter' && d.pathway_check ? (
-      <OfferLetterChecklist doc={d} t={t} />
-    ) : d.doc_type === 'parent_ic' && d.income_ic_check ? (
-      <IncomeIcChecklist doc={d} t={t} />
-    ) : (d.doc_type === 'salary_slip' || d.doc_type === 'epf') && d.income_proof_check ? (
-      <IncomeProofChecklist doc={d} t={t} />
-    ) : d.doc_type === 'str' && d.str_check ? (
-      <StrChecklist doc={d} t={t} />
-    ) : (d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && d.utility_check ? (
-      <UtilityChecklist doc={d} t={t} />
-    ) : d.doc_type === 'birth_certificate' && d.bc_check ? (
-      <BcChecklist doc={d} t={t} />
-    ) : d.doc_type === 'guardianship_letter' && d.guardianship_check ? (
-      <GuardianshipChecklist doc={d} t={t} />
-    ) : (
-      <SupportingDocChip doc={d} t={t} />
-    )}
-      {/* chip Sprints 2-5: on a read bill, slip, EPF statement or STR the Type chip carries this, so no second note;
-          an academic document draws the served note */}
-      {served || ((d.doc_type === 'water_bill' || d.doc_type === 'electricity_bill') && d.utility_check)
-        || ((d.doc_type === 'salary_slip' || d.doc_type === 'epf') && d.income_proof_check)
-        || (d.doc_type === 'str' && d.str_check)
-        // chip S6: the birth certificate's Type chip carries the plain note; a special one (a sample copy) stays (server `_type_note`)
-        || (d.doc_type === 'birth_certificate' && d.bc_check
-          && relationshipChips(d, factStatus).some((c) => c.key === 'type')
-          && genuinenessNoteKey(d.authenticity?.doc_seen, d.doc_type, d.authenticity?.status ?? '') === 'scholarship.docs.genuineness.note')
-        ? null : <GenuinenessNote doc={d} t={t} />}
+    {served || lazyOwn || bare ? null : own ? <Checklist doc={d} t={t} /> : d.doc_type === 'ic' ? <SupportingDocChip doc={d} t={t} /> : <ServedSoftChips doc={d} t={t} />}
+    {served || bare || !(own || lazyOwn || d.doc_type === 'ic') || (own && TYPE_CARRIES_NOTE.has(d.doc_type)) || typeNote ? null : <GenuinenessNote doc={d} t={t} />}
     </>
   )
 }
@@ -579,6 +575,7 @@ export function IncomeProofCard({
                   </button>
                 )}
               </div>
+              {/* PARKED (TD-856): the web-computed chip, kept until the owner rules */}
               <SupportingDocChip doc={d} t={t} />
               <DocumentHelpCoach doc={d} token={token} t={t} lang={lang} />
             </li>

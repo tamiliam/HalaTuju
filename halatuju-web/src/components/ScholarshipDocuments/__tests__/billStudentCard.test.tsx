@@ -17,8 +17,16 @@ const t = (key: string) => {
 }
 jest.mock('@/lib/i18n', () => ({ useT: () => ({ t, locale: 'en' }) }))
 
+// The chips the server serves for this bill (`doc_chips_student`, shared parity fixture student_cases).
+const fact = (key: string, state: string, student_action = 'none') => ({
+  key, status: ({ green: 'verified', amber: 'partial', red: 'not' } as Record<string, string>)[state], state,
+  student_action, reason: '', kind: 'fact', label: `scholarship.docs.utilityCheck.${key}`,
+})
+// name_note 'unrelated' -> Name red (fix_entry); current_status 'ageing' -> Date amber (add_doc).
+const CHIPS = [fact('name', 'red', 'fix_entry'), fact('address', 'green'), fact('date', 'amber', 'add_doc')]
+
 const doc = (o: Record<string, unknown> = {}) => ({
-  id: 7, doc_type: 'water_bill',
+  id: 7, doc_type: 'water_bill', chips: CHIPS, chip_pill: 'check',
   utility_check: { name: 'SAMPLE HOLDER', address: '1 JALAN CONTOH', bill_month: 'Aug 2026', monthly_bill: '  84.20 ',
     address_status: 'found', current_status: 'ageing', name_note: 'unrelated', ...o },
 }) as unknown as ApplicantDocument

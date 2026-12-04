@@ -1,38 +1,32 @@
 /**
  * @jest-environment jsdom
  *
- * Document chip standard S0: today's officer-drawer chips against the SHARED parity fixture.
+ * Document chip standard: the officer drawer's DRAWING against the SHARED parity fixture.
  *
  * The api's `doc_chips.chips_for` / `pill_for` (halatuju_api/apps/scholarship/doc_chips.py) is checked
- * against the same file by `test_doc_chips.py`. This half runs TODAY's web: `documentFacts` /
- * `documentPill` (cockpitDocFacts.ts, which calls offerFacts.ts and higherResultsFacts.ts), and the
- * drawer's fallback `drawerChips` (docChipRow.tsx). So the server can only serve what the drawer draws today, or one side
- * goes red. Sprint 1+ moves the screens onto the served chips; this test then retires with them.
+ * against the same file by `test_doc_chips.py`. This half feeds every fixture doc plus its served `chips`
+ * and pill through the drawer's real `ChipLine`, and every chip must come out in served order, with its
+ * state and its words (a fact or year label that exists in en.json, or the plain value). The pill is the
+ * served one. A chip dropped, re-ordered, re-coloured or left without English words goes red.
  *
- * Chip Sprint 5 Phase C: the four ACADEMIC documents (results slip, higher results, semester result,
- * school-leaving certificate) follow the server's newer academic rules, which the old web fallback does
- * not know (porting them would grow the admin page past its bundle budget; the fallback goes in Sprint 9).
- * So for those four this test checks the SERVED drawing instead: the fixture doc plus its served `chips`
- * and pill go through the drawer's real `ChipLine`, and every chip must come out in served order, with
- * its state and its words (a fact or year label that exists in en.json, or the plain value). The pill is
- * the served one. A chip dropped, re-ordered, re-coloured or left without English words still goes red.
+ * Chip Sprint 9 B1 deleted the officer fallback rules (`documentPill`, `incomePlainChips`, the drawer's
+ * old drawing). `relationshipChips` stays as the old reference; no profile tick reads birth-certificate or guardianship facts.
  */
 import { createElement } from 'react'
 import { render } from '@testing-library/react'
-import { documentPill, factStatus } from '@/lib/cockpitDocFacts'
+import { factStatus } from '@/lib/cockpitDocFacts'
 import { relationshipChips } from '@/lib/relationshipChips'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
-import type { ChipPillWord, DocChipData } from '@/lib/docChips'
+import type { DocChipData } from '@/lib/docChips'
 import en from '@/messages/en.json'
+import { servedPill } from '@/test/adminApplicationDetail'
 import { readApi } from '@/test/apiSource'
-// The drawer's FALLBACK drawing (today's functions, for a payload with no `chips`): deleted in Sprint 9.
-import { ChipLine, drawerChips, drawerPill } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { ChipLine, NO_CHIPS_PILL, drawerChips, drawerPill } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 type Chip = { key: string; status?: string; state: string; kind: string; value?: string; reason?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[]; pill: string }
 const cases: Case[] = JSON.parse(readApi('apps/scholarship/tests/fixtures/doc_chip_parity.json')).cases
 const RELATIONSHIP = ['birth_certificate', 'guardianship_letter']
-const ACADEMIC = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
 
 /** English for a key, or a throw: a served chip with no English words must fail here. */
 function t(key: string): string {
@@ -59,34 +53,32 @@ describe('document chip parity (today\'s web vs the shared fixture)', () => {
 
   test.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const doc = c.doc as unknown as AdminApplicantDocument
-    if (ACADEMIC.includes(doc.doc_type)) {
-      expect(servedDrawing(c)).toEqual(c.chips.map((ch) => ({
-        state: ch.kind === 'plain' ? 'plain' : ch.state,
-        words: ch.kind === 'plain' ? String(ch.value)
-          : ch.kind === 'year' ? `admin.scholarship.docsDrawer.${ch.key}` : `admin.scholarship.docsDrawer.fact.${ch.key}`,
-      })))
-      const served = { ...doc, chips: c.chips as DocChipData[], chip_pill: c.pill as ChipPillWord }
-      expect(drawerPill(served)).toBe(c.pill)
-      return
-    }
+    expect(servedDrawing(c)).toEqual(c.chips.map((ch) => ({
+      state: ch.kind === 'plain' ? 'plain' : ch.state,
+      words: ch.kind === 'plain'
+        ? ((ch.key === 'amount' || ch.key === 'contribution') && !/^rm/i.test(String(ch.value)) ? `RM ${ch.value}` : String(ch.value))
+        : ch.kind === 'year' ? `admin.scholarship.docsDrawer.${ch.key}` : `admin.scholarship.docsDrawer.fact.${ch.key}`,
+    })))
+    // The fixture pill is the old web pill; the server serves 'problem' where a fact chip is red (test_doc_chips.py).
+    // Pin the helper to that rule, then feed the drawer the pill the server would serve.
+    const hasRedChip = c.chips.some((ch) => ch.state === 'red' && ch.kind === 'fact')
+    const pill = servedPill(c.chips as DocChipData[])
+    expect(pill).toBe(hasRedChip ? 'problem' : c.pill)
+    const served = { ...doc, chips: c.chips as DocChipData[], chip_pill: pill }
+    expect(drawerPill(served)).toBe(pill)
+    // The profile ticks still read the old relationship rules (owner pick s9a = a): they must keep matching the served chips.
     if (RELATIONSHIP.includes(doc.doc_type)) {
-      // Chip S6: the fallback (`relationshipChips`) must reproduce the served chips, reasons included; the
-      // drawer's own fallback drawing carries no reason, so it is compared on key, status and state.
       expect(relationshipChips(doc, factStatus).map(({ key, status, state, kind, reason }) => ({ key, status, state, kind, reason })))
         .toEqual(c.chips)
-      expect(drawerChips(doc).map(({ key, status, state, kind }) => ({ key, status, state, kind })))
-        .toEqual(c.chips.map(({ reason: _r, ...rest }) => rest))
-      expect(documentPill(doc)).toBe(c.pill)
-      return
     }
-    const web: Chip[] = drawerChips(doc).map((c) => (c.kind === 'year'
-      ? { key: c.key, state: c.state, kind: 'year', value: String(c.value) }
-      : c.kind === 'plain'
-        ? { key: c.key, status: c.status, state: c.state, kind: 'plain', value: String(c.value) }
-        : { key: c.key, status: c.status, state: c.state, kind: 'fact' }))
-    // The year chip's status word is the server's own (the web keeps the raw 'current' / 'off').
-    const want = c.chips.map((ch) => (ch.kind === 'year' ? { key: ch.key, state: ch.state, kind: ch.kind, value: ch.value } : ch))
-    expect(web).toEqual(want)
-    expect(documentPill(doc)).toBe(c.pill)   // today's web: no Problem pill (the server's 'problem' is the one change)
+  })
+
+  test('a document with no chips draws the grey Unread pill and no chips (owner pick s9b = a)', () => {
+    const bare = { id: 1, doc_type: 'ic' } as unknown as AdminApplicantDocument
+    expect(drawerChips(bare)).toEqual([])
+    expect(drawerPill(bare)).toBe(NO_CHIPS_PILL)
+    expect(NO_CHIPS_PILL).toBe('unread')
+    const { container } = render(createElement(ChipLine, { chips: drawerChips(bare), t }))
+    expect(container.querySelectorAll('span[data-chip]')).toHaveLength(0)
   })
 })

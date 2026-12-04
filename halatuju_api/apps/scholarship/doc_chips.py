@@ -36,8 +36,13 @@ document: Type, Name, IC No, the slip's Date, and the copied figures as plain va
 Sprint 5 (academic) moved the results slip and the higher results (Phase A), and the semester result and
 the school-leaving certificate (Phase B), to ``doc_chips_academic`` (one rule for both audiences); the
 year chip stays here.
+
+Chip S7 moved the offer letter to ``doc_chips_offer`` (one rule for both audiences); ``intakeYear`` stays here.
+
+Chip Doc 7 moved the own IC and the earner's IC to ``doc_chips_identity`` (one rule for both audiences).
 """
 import datetime
+import re
 
 STATES = {'verified': 'green', 'partial': 'amber', 'not': 'red', 'unknown': 'grey'}
 STUDENT_ACTIONS = ('none', 'reupload', 'fix_entry', 'add_doc', 'we_check')
@@ -49,7 +54,6 @@ _VERIFIED = frozenset({'match', 'found', 'ok', 'current'})
 _PARTIAL = frozenset({'partial', 'uncertain', 'pending', 'stale', 'unconfirmed', 'check',
                       'check_near', 'check_name', 'check_one', 'check_both', 'close'})
 _NOT = frozenset({'mismatch', 'unreadable', 'not_found', 'rejected'})
-_PATRONYMIC_MEMBER = frozenset({'father', 'brother', 'sister'})
 
 
 # ── small helpers (JS semantics: `!c`, `a ?? b`, `(s || '').trim()`) ────────────────────────
@@ -180,55 +184,25 @@ def _fc(key, cap, gf, status, reason):
 
 # ── per document type (documentFacts) ───────────────────────────────────────────────────────
 
-def _ic_chips(doc, gf, cap):
-    nm, icn = _get(doc, 'vision_name_verdict'), _get(doc, 'vision_nric_verdict')
-    chips = [_fc('name', cap, gf, fact_status(nm), nm), _fc('ic_no', cap, gf, fact_status(icn), icn)]
-    return chips + ([gf] if gf else [])
-
-
-def _parent_ic(doc, gf, cap):
-    c = _check_obj(doc, 'income_ic_check')
-    if c is None:
-        return []
-    readable = _truthy(_get(c, 'readable'))
-    read = 'verified' if readable else 'not'
-    why = 'readable' if readable else 'not_readable'
-    chips = [_fc('name', cap, gf, read, why), _fc('ic_no', cap, gf, read, why)]
-    if gf:
-        chips.append(gf)
-    elif _truthy(_coalesce(_get(c, 'display_wrong_card'), _get(c, 'wrong_card'))):
-        chips.append(_chip('wrong_card', 'partial', 'wrong_card'))
-    elif _word(_get(c, 'member')) in _PATRONYMIC_MEMBER:
-        ns = _get(c, 'name_status')
-        chips.append(_chip('relationship', fact_status(ns), ns))
-    return chips
+def _ic_chips(doc):
+    """Chip Doc 7: the own IC (Type, Name, IC No) and an earner's IC (Type, Name, IC No, Relationship); the
+    rule lives in ``doc_chips_identity`` (one rule for both audiences). An earner's IC with no check: []."""
+    from . import doc_chips_identity as I
+    if _get(doc, 'doc_type') == 'ic':
+        rows = I.ic_rows(doc)
+    else:
+        c = _check_obj(doc, 'income_ic_check')
+        rows = [] if c is None else I.parent_ic_rows(doc, c, officer=True)
+    return [_chip(k, st, why) for k, st, why, _ in rows]
 
 
 def _offer_letter(doc):
-    """``offerFacts``: the owner's offer chip table. No Genuine chip; 'Official' carries it."""
-    c = _check_obj(doc, 'pathway_check')
-    if c is None:
-        return []
-    auth = _get(_get(doc, 'authenticity'), 'status')
-    fake = isinstance(auth, str) and auth.startswith('not_')
-
-    def identity(s):
-        return 'partial' if s == 'unreadable' else fact_status(s)
-
-    name, ic = _get(c, 'name'), _get(c, 'ic')
-    chips = [_chip('name', identity(name), name), _chip('ic_no', identity(ic), ic)]
-    pathway = _get(c, 'pathway')
-    if _truthy(pathway):
-        green = not fake and (pathway == 'match' or _truthy(_get(c, 'pathway_set_by_offer')))
-        chips.append(_chip('pathway', 'verified' if green else 'partial', pathway))
-    if _truthy(auth):
-        chips.append(_chip('official', 'verified' if auth == 'genuine' else ('not' if fake else 'partial'), auth))
-    if not (name == 'pending' and ic == 'pending'):
-        dated = bool(_trim(_get(c, 'reporting_date')))
-        chips.append(_chip('reportingDate', 'verified' if dated else 'partial', 'read' if dated else 'not_printed'))
-    if _truthy(_get(c, 'switched_from')):
-        chips.append(_chip('switched', 'partial', 'switched_from'))
-    return chips
+    """Chip S7: Type (the genuineness chip, shown first), Name, IC No, Pathway, Reporting date; the rule
+    lives in ``doc_chips_offer`` (one rule for both audiences). The year chip ``intakeYear`` stays here."""
+    from . import doc_chips_offer
+    rows = doc_chips_offer.rows_for(doc)
+    return [] if rows is None else [_chip(k, st, why, kind=kind, value=value)
+                                    for k, st, why, _, kind, value in rows]
 
 
 _STR_OFFICER_KEY = {'name': 'recipient', 'ic': 'ic_no', 'status': 'status', 'year': 'current'}
@@ -249,18 +223,36 @@ def _slip_today():
     return datetime.date.today()
 
 
-def _slip_date_status(period):
+#: TD-806: a pay period more than this many months after the month the document was uploaded reads
+#: amber, reason 'future' (a mistyped year can make an old slip look current). Display only.
+SLIP_FUTURE_MONTHS = 1
+
+
+def _upload_month(uploaded):
+    """(year, month) of the served ``uploaded_at`` (ISO text, or a date), or None when missing or junk."""
+    if isinstance(uploaded, datetime.date):
+        return uploaded.year, uploaded.month
+    m = re.match(r'(\d{4})-(\d{2})', uploaded) if isinstance(uploaded, str) else None
+    return (int(m[1]), int(m[2])) if m and 1 <= int(m[2]) <= 12 else None
+
+
+def _slip_date_status(period, uploaded=None):
     """Sprint 3 (owner 2026-11-28, "follow the engine; the chip invents no limit"): the salary slip's
     Date chip from its served pay period. Green within the engine's own limit
     (``income_engine.freshness._INCOME_DOC_CURRENT_MONTHS``, read here, never copied), amber older
     (NEVER red: the engine has no second line), amber when no date is shown or it cannot be read. The
-    age is worked out the way ``freshness._salary_period_age_months`` does (same parser, same sum), so
-    a future-dated slip is current, as it is to ``stale_income_proof``. Display only: no engine reads it."""
+    age is worked out the way ``freshness._salary_period_age_months`` does (same parser, same sum).
+    TD-806: a period more than ``SLIP_FUTURE_MONTHS`` after the upload month (``uploaded``, the served
+    ``uploaded_at``) is amber, reason 'future'; with no upload stamp it is judged by age alone, as
+    before. The engine (``stale_income_proof``) still counts it current. Display only: no engine reads it."""
     from .income_engine.freshness import _INCOME_DOC_CURRENT_MONTHS
     from .income_engine.utilities import _parse_billing_month
     ym = _parse_billing_month(period) if isinstance(period, str) else None
     if not ym:
         return 'partial', 'unknown'
+    up = _upload_month(uploaded)
+    if up and (ym[0] - up[0]) * 12 + (ym[1] - up[1]) > SLIP_FUTURE_MONTHS:
+        return 'partial', 'future'
     today = _slip_today()
     age = (today.year - ym[0]) * 12 + (today.month - ym[1])
     return ('verified', 'current') if age <= _INCOME_DOC_CURRENT_MONTHS else ('partial', 'older')
@@ -312,7 +304,8 @@ def _income_proof(doc, gf, cap):
     if ic is not None:
         chips.append(_fc('ic_no', cap, gf, *ic))
     if dt == 'salary_slip':
-        chips.append(_chip('date', *_slip_date_status(_income_point(c, 'period'))))   # never red
+        chips.append(_chip('date', *_slip_date_status(_income_point(c, 'period'),
+                                                      _get(doc, 'uploaded_at'))))   # never red
     if cap:
         return chips
     key, points = INCOME_VALUE[dt]
@@ -402,10 +395,8 @@ def fact_chips(doc):
     dt = _get(doc, 'doc_type')
     gf = _genuineness_chip(doc)
     cap = gf is not None and gf['status'] == 'not'
-    if dt == 'ic':
-        return _ic_chips(doc, gf, cap)
-    if dt == 'parent_ic':
-        return _parent_ic(doc, gf, cap)
+    if dt in ('ic', 'parent_ic'):                    # chip Doc 7: the identity rules
+        return _ic_chips(doc)
     if dt in _ACADEMIC_TYPES:                        # Sprint 5: the academic rules live in their own module
         from . import doc_chips_academic
         return doc_chips_academic.officer_chips(doc)

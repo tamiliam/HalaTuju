@@ -4,7 +4,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.scholarship import doc_chips, doc_chips_student
+from apps.scholarship import doc_chips, doc_chips_offer, doc_chips_student
 from apps.scholarship.eval import chip_dry_run
 from apps.scholarship.eval import offer_s4_dry_run as dr
 from apps.scholarship.models import ApplicantDocument
@@ -102,19 +102,22 @@ class ChipDryRunTests(TestCase):
                 chip_dry_run.run_dry(allow_sqlite=True)
 
     def test_the_guard_trips_on_a_direct_call_too(self):
-        for module in (doc_chips, doc_chips_student):
+        for module in (doc_chips, doc_chips_student, doc_chips_offer):
             for name in chip_dry_run.public_chip_functions(module):
                 with (self.subTest(module.__name__, name=name),
                       self.assertRaises(chip_dry_run.ChipsRefused) as caught):
                     with chip_dry_run._chips_refused():
                         getattr(module, name)([])
-                self.assertIn('doc_chips / doc_chips_student', str(caught.exception))   # names both modules
+                self.assertIn('doc_chips / doc_chips_student', str(caught.exception))   # names the modules
 
     def test_the_guard_covers_every_public_chip_function_not_only_chips_for(self):
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips),
                          ['chips_for', 'fact_chips', 'fact_status', 'pill_for', 'year_chip'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_student),
                          ['chips_for', 'genuineness_note_key', 'pill_for'])
+        self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_offer),            # chip S7
+                         ['is_empty', 'is_unread', 'offer_rows', 'offer_student_action', 'rows_for',
+                          'student_values'])
 
     def test_the_guard_trips_when_a_verdict_path_calls_year_chip(self):
         from apps.scholarship import verdict_engine

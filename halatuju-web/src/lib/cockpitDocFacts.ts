@@ -9,7 +9,7 @@
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
 import { offerFacts } from '@/lib/offerFacts'
 import { relationshipChips } from '@/lib/relationshipChips'
-import { incomeFacts, supportFacts } from '@/lib/incomeChecks'
+import { supportFacts } from '@/lib/incomeChecks'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
 // ── Per-document verification facts (Sprint 2 redesign) ──────────────────────
@@ -27,6 +27,10 @@ export interface DocumentFactLabel {
   /** i18n key suffix under admin.scholarship.docsDrawer.fact.* */
   key: string
   status: FactStatus
+  /** Chip S7 (offer letter only): the reason word, and the plain value of a copied value. */
+  reason?: string
+  kind?: 'fact' | 'plain'
+  value?: string
 }
 
 /** Map the assorted check-status enums onto a single fact tone. */
@@ -61,7 +65,7 @@ export function factStatus(s: string | undefined | null): FactStatus {
  * (`current_status`; rules in `doc_chips.str_rows`, kept in step by the parity fixture). Status: an
  * approval read green; not an approval red; status not read amber; another year's page / not read yet
  * grey. Year: this year green; no date / earlier / later / not read amber, never red; n/a grey.
- * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity.test.ts
+ * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity-ticks.test.ts
  */
 const STR_STATUS: Record<string, FactStatus> = {
   current: 'verified', unconfirmed: 'verified', rejected: 'not', wrong_type: 'not', not_approved: 'not', unreadable: 'partial',
@@ -216,7 +220,7 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     return facts
   }
   if (dt === 'higher_results') return higherResultsFacts(doc.higher_check, factStatus, gf)   // S3b; + Genuine chip (STPM S3)
-  if (dt === 'offer_letter') return offerFacts(doc, factStatus)   // offer exact-read S6: its own leaf
+  if (dt === 'offer_letter') return offerFacts(doc)   // offer exact-read S6: its own leaf
   if (dt === 'str') {
     // Chip Sprint 4: Type (the genuineness chip) · Name · IC No (only when a number was read) · Status ·
     // Year (keys recipient / ic_no / status / current). A wrong type caps all but the Year red.
@@ -230,14 +234,6 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       { key: 'status', status: cap ? 'not' : strFact('status', c.current_status) },
       { key: 'current', status: strFact('year', c.current_status) },
     ]
-  }
-  if (dt === 'salary_slip' || dt === 'epf') {
-    // Chip Sprint 3 (owner 2026-11-28): Type (the genuineness chip) · Name · IC No · the slip's Date.
-    // The amount / contribution and the EPF statement date are plain values (the drawer's
-    // `drawerChips`). Period, balance and months averaged are not drawn in the drawer; they will show in the
-    // opened-document Checks panel (Phase B). A wrong type caps
-    // Name and IC No red. The rules live in `@/lib/incomeChecks`.
-    return incomeFacts(doc, gf, cap, factStatus)
   }
   if (dt === 'birth_certificate' || dt === 'guardianship_letter') {
     // Chip S6 (rules: `@/lib/relationshipChips`, twin of `doc_chips_relationship.py`): Type first (birth
@@ -279,11 +275,14 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       c.kelakuan_status === 'good' ? 'verified'
         : c.kelakuan_status === 'concern' ? 'partial'
           : c.kelakuan_status === 'bad' ? 'not' : 'unknown'
+    // TD-858: a wrong-type (red) genuineness verdict caps School / Name / IC No red (the reads came off the
+    // wrong document); Behaviour is capped too, matching the server (LEAVING_CAPPED).
+    const st = (v: string | undefined | null): FactStatus => (cap ? 'not' : factStatus(v))
     return [
-      { key: 'school', status: factStatus(c.school_status) },
-      { key: 'name', status: factStatus(c.name_status) },
-      { key: 'ic_no', status: factStatus(c.nric_status) },
-      { key: 'behaviour', status: behaviour },
+      { key: 'school', status: st(c.school_status) },
+      { key: 'name', status: st(c.name_status) },
+      { key: 'ic_no', status: st(c.nric_status) },
+      { key: 'behaviour', status: cap ? 'not' : behaviour },
     ]
   }
   if (dt === 'income_support_doc') {
@@ -300,7 +299,7 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     // even if utility_check read some fields off the wrong document (those reads are then capped
     // red / dropped).
     // Chip Sprint 2 (owner 2026-11-28): Type (the genuineness chip) · Name · Address · Date. The amount
-    // is a plain value (the drawer's `drawerChips`); Reasonable and Outstanding are values in the
+    // is a plain value (the server serves it, the drawer draws it); Reasonable and Outstanding are values in the
     // opened document's Checks panel, never chips. A wrong type caps Name / Address / Date red.
     const tf: DocumentFactLabel[] = gf ? [{ ...gf, key: 'type' }] : []
     if (!c) return tf
@@ -462,23 +461,4 @@ export function schoolLeavingValues(doc: AdminApplicantDocument): UtilityValue[]
     out.push({ labelKey: 'behaviour', value: c.kelakuan.trim() })
   }
   return out
-}
-
-// ── Document pill (the row's aggregate badge) ────────────────────────────────
-
-export type DocumentPill = 'verified' | 'check' | 'unread'
-
-/**
- * The row's badge is the ROLL-UP of its fact colours:
- *   unread  — no fact could be assessed yet (the check hasn't run);
- *   verified— every assessable fact is verified;
- *   check   — at least one fact is partial or not-verified.
- * Deriving from documentFacts means the earner IC (parent_ic) is judged by its income
- * relationship check, not the student-identity verdict it never gets — which removes the
- * old "earner IC always Unread" bug.
- */
-export function documentPill(doc: AdminApplicantDocument): DocumentPill {
-  const facts = documentFacts(doc).filter((f) => f.status !== 'unknown')
-  if (facts.length === 0) return 'unread'
-  return facts.every((f) => f.status === 'verified') ? 'verified' : 'check'
 }

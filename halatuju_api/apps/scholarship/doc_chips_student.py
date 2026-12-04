@@ -12,7 +12,7 @@ fixture (``tests/fixtures/doc_chip_parity.json`` ``student_cases``):
 - ``halatuju-web/src/components/ScholarshipDocuments/checklists.tsx``  ICChecklist, IncomeIcChecklist,
   IncomeProofChecklist, UtilityChecklist, StrChecklist, BcChecklist, GuardianshipChecklist,
   AcademicChecklist (chip S5: draws the served academic chips), GenuinenessNote
-- ``.../checklistsPathway.tsx``  OfferLetterChecklist, SupportingDocChip
+- ``.../checklistsPathway.tsx``  OfferLetterChecklist (chip S7: now ``doc_chips_offer``, one rule), SupportingDocChip
 - ``.../cards.tsx``  which checklist a document gets (the dispatch in ``chips_for``)
 
 The student rules are NOT the officer rules (``doc_chips``); where they differ that is today's code,
@@ -29,7 +29,9 @@ A chip is the officer dict plus ``label``:
   state           green / amber / red / grey (today's student colour)
   student_action  'none' for every chip in Sprint 1, except the bills (Sprint 2), the salary slip /
                   EPF (Sprint 3), the STR (Sprint 4) and the results slip / higher results /
-                  semester result / school-leaving certificate (Sprint 5, ``doc_chips_academic``):
+                  semester result / school-leaving certificate (Sprint 5, ``doc_chips_academic``), the
+                  relationship documents (S6), the offer letter (S7, ``doc_chips_offer``) and the own / earner's IC
+                  (Doc 7, ``doc_chips_identity``):
                   every amber or red chip there carries what the student does next (reupload /
                   fix_entry / add_doc / we_check)
   reason          the engine word the badge was drawn from
@@ -42,9 +44,6 @@ from .doc_chips import (STATES, _address_status, _bill_date_status, _bill_name_s
                         _coalesce, _genuineness_chip, _get, _trim, _truthy, _word, fact_status,
                         _income_ic_status, _income_point, _slip_date_status, _str_rows)
 
-# ICCheckKind -> (status, state). 'unreadable' and 'none' are both grey (two greys on the web).
-_TONE = {'match': 'verified', 'partial': 'partial', 'mismatch': 'not', 'unreadable': 'unknown',
-         'none': 'unknown'}
 # SupportingDocChip palette tones -> status.
 _SUPPORT_TONE = {'good': 'verified', 'warn': 'partial', 'info': 'unknown', 'name-missing': 'partial',
                  'address-missing': 'partial', 'unreadable': 'unknown'}
@@ -80,10 +79,6 @@ def _tpl(obj, key):
 def _chip(key, status, reason, label, kind='fact'):
     return {'key': key, 'status': status, 'state': STATES[status], 'student_action': 'none',
             'reason': '' if reason is None else str(reason), 'kind': kind, 'label': label}
-
-
-def _badge(key, tone, reason, label):
-    return _chip(key, _TONE[tone], reason, label)
 
 
 def _plain(key, label, reason='', value=None):
@@ -124,52 +119,55 @@ def _genuineness_note(doc):
 
 # ── per checklist ───────────────────────────────────────────────────────────────────────────
 
-def _ic_kind(v):
-    return v if v in ('match', 'partial', 'mismatch', 'unreadable') else 'none'
+_IC = _D + 'icCheck.'
+_IC_STUDENT_KEY = {'type': 'type', 'name': 'name', 'ic_no': 'icNo'}
+_IC_ORDER = ('type', 'icNo', 'name')   # the student's rows: Type first, then today's order (IC No, Name)
+
+
+def _identity_chips(rows):
+    """Chip Doc 7: the officer's rules (``doc_chips_identity``) on the student screen, each chip the field name
+    only (``icCheck.<key>``) with what the student does next on an amber / red one, in the student's order."""
+    from . import doc_chips_identity as I
+    chips = []
+    for key, status, reason, capped in rows:
+        skey = _IC_STUDENT_KEY[key]
+        chip = _chip(skey, status, reason, _IC + skey)
+        chip['student_action'] = I.ic_student_action(key, chip['state'], chip['reason'], capped)
+        chips.append(chip)
+    return sorted(chips, key=lambda c: _IC_ORDER.index(c['key']))
 
 
 def _ic_checklist(doc):
-    """``ICChecklist`` (the identity card that has been read). Its own amber note, not the shared one:
-    any status but 'genuine' shows it (so 'likely_genuine' does too, unlike the officer drawer)."""
+    """``ICChecklist`` (the identity card that has been read): Type, IC No, Name, then the address read (a
+    plain value). Its only amber note is a sample copy; the Type chip says "not genuine" (hidden when genuine
+    or likely genuine, so a likely-genuine card has no note either, review r1 choice 2)."""
     if not _truthy(_get(doc, 'vision_run_at')):
         return []
-    nr, nm = _get(doc, 'vision_nric_verdict'), _get(doc, 'vision_name_verdict')
-    chips = [_badge('icNo', _ic_kind(nr), nr, _D + 'icCheck.' + _ic_kind(nr)),
-             _badge('name', _ic_kind(nm), nm, _D + 'icCheck.' + _ic_kind(nm))]
+    from . import doc_chips_identity as I
+    chips = _identity_chips(I.ic_rows(doc))
     if _truthy(_get(doc, 'vision_address')):
-        chips.append(_plain('address', _D + 'icCheck.fromIc'))
+        chips.append(_plain('address', _IC + 'address'))
+    return chips + _sample_note(doc)
+
+
+def _sample_note(doc):
+    """The sample-copy note (any status but genuine), the one note a read IC keeps."""
     auth = _get(doc, 'authenticity')
     s = _get(auth, 'status')
-    if _truthy(s) and s != 'genuine':
-        sample = _get(auth, 'doc_seen') == 'sample_document'
-        chips.append(_note(_D + ('genuineness.sampleDoc' if sample else 'icCheck.notGenuine'), s))
-    return chips
+    if _truthy(s) and s != 'genuine' and _get(auth, 'doc_seen') == 'sample_document':
+        return [_note(_D + 'genuineness.sampleDoc', s)]
+    return []
 
 
 def _income_ic_checklist(doc, c):
-    """``IncomeIcChecklist``: the earner's card against the household's income proof."""
+    """``IncomeIcChecklist``: the earner's card against the household's income proof (Type, IC No, Name),
+    then the address read (a plain value)."""
     if not _truthy(_get(doc, 'vision_run_at')):
         return []
-    proof = _truthy(_get(c, 'proof_kind'))
-
-    def tag(key, status):
-        tone = status if status in ('match', 'mismatch') else 'none'
-        if status == 'mismatch' and _truthy(_get(c, 'display_wrong_card')):
-            label = 'incomeIcCheck.wrongCard'
-        elif status == 'match' and proof:
-            label = 'incomeIcCheck.matchesProof'
-        elif status == 'mismatch' and proof:
-            label = 'incomeIcCheck.proofMismatch'
-        else:
-            label = 'icCheck.fromTheirIc'
-        return _badge(key, tone, status, _D + label)
-
-    chips = []
-    if _truthy(_get(c, 'nric')):
-        chips.append(tag('icNo', _coalesce(_get(c, 'display_proof_nric_status'), _get(c, 'proof_nric_status'))))
-    chips.append(tag('name', _coalesce(_get(c, 'display_proof_name_status'), _get(c, 'proof_name_status'))))
+    from . import doc_chips_identity as I
+    chips = _identity_chips(I.parent_ic_rows(doc, c))
     if _truthy(_get(c, 'address')):
-        chips.append(_plain('address', _D + 'icCheck.fromTheirIc'))
+        chips.append(_plain('address', _IC + 'address'))
     return chips
 
 
@@ -188,8 +186,8 @@ def _income_action(key, state, reason, capped):
         return 'none'
     if key == 'type' or capped:
         return 'reupload'                  # upload the right, whole document
-    if key == 'date':
-        return 'reupload' if reason == 'unknown' else 'add_doc'   # add a slip from the last 3 months
+    if key == 'date':                      # TD-806: a future period: we check it
+        return {'unknown': 'reupload', 'future': 'we_check'}.get(reason, 'add_doc')   # else a recent slip
     return _INCOME_ACTION.get((key, state), 'we_check')
 
 
@@ -214,7 +212,7 @@ def _income_proof_checklist(doc, c):
         rows.append(('icNo', ic))
     slip = _get(doc, 'doc_type') == 'salary_slip'
     if slip:
-        rows.append(('date', _slip_date_status(_income_point(c, 'period'))))
+        rows.append(('date', _slip_date_status(_income_point(c, 'period'), _get(doc, 'uploaded_at'))))
     for key, (status, reason) in rows:
         if cap and key != 'date':
             status, reason = 'not', gf['reason']
@@ -320,35 +318,41 @@ def _relationship_checklist(doc):
     return out
 
 
-def _path_kind(s):
-    if s == 'match':
-        return 'match'
-    if s in ('partial', 'uncertain'):
-        return 'partial'
-    return s if s in ('mismatch', 'unreadable') else 'none'
+_O = _D + 'offerCheck.'
+# Chip S7: the student key and label per officer row key (the Pathway chip reads "Course" to the student).
+_OFFER_STUDENT = {'type': ('type', 'type'), 'name': ('name', 'name'), 'ic_no': ('icNo', 'icNo'),
+                  'pathway': ('pathway', 'course'), 'reportingDate': ('reportingDate', 'reportingDate'),
+                  'switched': ('switched', 'switched')}
 
 
-def _offer_letter_checklist(c):
-    """``OfferLetterChecklist``. A pathway mismatch is AMBER on the student's Programme / Institution
-    rows (the officer's Pathway chip carries it too); the declared note and the start-year line are
-    text lines, not badges, so they carry no chip."""
-    p = _D + 'pathwayCheck.'
+def _offer_checklist(doc, c):
+    """Chip S7: the officer's rules (``doc_chips_offer``) on the student screen: Type, Name, IC No, Course,
+    Reporting date (each the field name only, ``offerCheck.<label>``), with what the student does next on
+    an amber / red one; then the values copied off the letter (programme, institution, issuer, date,
+    address) as plain values, with no "from your letter" tag."""
+    from . import doc_chips_offer as O
+    chips = []
+    for key, status, reason, capped, kind, value in O.offer_rows(doc, c):
+        skey, label = _OFFER_STUDENT[key]
+        if kind == 'plain':
+            chips.append(_plain(skey, _O + label, value=value))
+            continue
+        chip = _chip(skey, status, reason, _O + label)
+        chip['student_action'] = O.offer_student_action(key, chip['state'], chip['reason'], capped)
+        if value is not None:
+            chip['value'] = value             # review r1 nit 4: the Reporting date read, on a status chip too
+        chips.append(chip)
+    return chips + [_plain(key, _O + key, value=v) for key, v in O.student_values(c)]
 
-    def badge(key, s):
-        label = p + 'ic' if s == 'not_printed' else p + 'status.' + _tpl(c, key)
-        return _badge(key, _path_kind(s), s, label)
 
-    chips = [badge('name', _get(c, 'name')), badge('ic', _get(c, 'ic'))]
-    mismatch = _get(c, 'pathway') == 'mismatch'
-    for key in ('programme', 'institution'):
-        if _truthy(_get(c, key)):
-            chips.append(_badge(key, 'partial', 'mismatch', p + 'status.mismatch') if mismatch
-                         else _plain(key, p + 'fromLetter'))
-    date = _get(c, 'offer_date') if _truthy(_get(c, 'offer_date')) else _get(c, 'intake')
-    for key, v in (('issuer', _get(c, 'issuer')), ('date', date), ('address', _get(c, 'address'))):
-        if _truthy(v):
-            chips.append(_plain(key, p + 'fromLetter'))
-    return chips
+def _offer_note(doc, chips):
+    """Chip S7: the offer notes (offerSuspect / offerNotOffer) give way to a Type chip that really shows;
+    the sample-copy note stays, and with no Type chip shown (likely genuine) today's note is kept."""
+    note = _genuineness_note(doc)
+    offer_notes = (_D + 'genuineness.offerSuspect', _D + 'genuineness.offerNotOffer')
+    if any(c['key'] == 'type' for c in chips) and note and note[0]['label'] in offer_notes:
+        return []
+    return note
 
 
 def _supporting_checklist(doc):
@@ -378,7 +382,7 @@ def _listed(doc):
     if dt in _SLIP_TYPES and _truthy(_get(doc, _ACADEMIC[dt])):
         return []                                     # a check that is not an object (a dict is served first)
     pairs = (
-        (('offer_letter',), 'pathway_check', _offer_letter_checklist),
+        (('offer_letter',), 'pathway_check', lambda c: _offer_checklist(doc, c)),
         (('birth_certificate',), 'bc_check', lambda c: _relationship_checklist(doc)),
         (('guardianship_letter',), 'guardianship_check', lambda c: _relationship_checklist(doc)),
     )
@@ -439,8 +443,16 @@ def chips_for(payload):
     if _get(payload, 'doc_type') == 'birth_certificate' and _check_obj(payload, 'bc_check') is not None:
         chips = _listed(payload)                     # S6: the Type chip replaces the plain note (special notes stay)
         return chips + _type_note(payload, chips)
+    if _get(payload, 'doc_type') == 'parent_ic' and _check_obj(payload, 'income_ic_check') is not None:
+        chips = _listed(payload)                     # Doc 7: a read card keeps the sample note only (r1 choice 2);
+        if _truthy(_get(payload, 'vision_run_at')):   # one not read yet keeps today's note
+            return chips + _sample_note(payload)
+        return chips + _type_note(payload, chips)
+    if _get(payload, 'doc_type') == 'offer_letter' and _check_obj(payload, 'pathway_check') is not None:
+        chips = _listed(payload)                     # S7: the Type chip replaces the offer notes (sample stays)
+        return chips + _offer_note(payload, chips)
     if _get(payload, 'doc_type') in _ACADEMIC:
-        from . import doc_chips_academic             # Sprint 5: the four academic types, once read
+        from . import doc_chips_academic            # Sprint 5: the four academic types, once read
         if doc_chips_academic.serves_chips(payload):     # r2: a deferred read is not read; r4: but keeps its Type
             chips = doc_chips_academic.student_chips(payload)
             return chips + _academic_note(payload, chips)
