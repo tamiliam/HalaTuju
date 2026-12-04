@@ -4226,10 +4226,11 @@
       "allAssignees": "Sesiapa sahaja",
       "byReviewer": "Mengikut penemu duga",
       "pastReviewers": "Penemu duga terdahulu",
+      "pastNotSignedIn": "{name} (belum log masuk)",
       "unassigned": "Belum ditugaskan",
       "assigned": "Ditugaskan",
       "source": "Sumber",
-      "merit": "Merit /100",
+      "merit": "Merit",
       "qualShort": "Kelayakan",
       "applied": "Memohon",
       "prev": "Sebelumnya",
@@ -5666,10 +5667,13 @@
       "finalProfile": {
         "title": "Profil akhir (v2 — dengan temu duga)"
       },
-      "prefersLang": "Suka {lang}",
       "assignedCell": {
         "notReady": "Belum sedia",
-        "readyOn": "Sedia pada {date}"
+        "ready": "Sedia",
+        "langEn": "B. Inggeris",
+        "langMs": "B. Malaysia",
+        "langTa": "B. Tamil",
+        "readyOn": "{day} {month}"
       },
       "bursary": {
         "title": "Perjanjian biasiswa",
@@ -10225,6 +10229,7 @@
         "reviewers": "{name} kini dalam Penilai."
       },
       "choose": "Pilih seseorang",
+      "notSignedIn": "Belum log masuk",
       "search": "Cari mengikut nama atau e-mel",
       "none": "Tiada orang lain dalam pasukan boleh ditambah ke jadual ini. Orang baharu dijemput di Jemputan.",
       "loadFailed": "Pasukan tidak dapat dimuatkan. Sila cuba lagi.",
@@ -10241,7 +10246,6 @@
       },
       "leadChip": "Pentadbir organisasi (ketua)",
       "leadNote": "Tetap: setiap kebenaran pentadbir serta kuasa ketua",
-      "noSelfQc": "Tidak pernah menyemak mutu kes yang dinilainya sendiri",
       "removeFrom": {
         "admins": "Keluarkan daripada Pentadbir",
         "reviewers": "Keluarkan daripada Penilai"
@@ -10365,6 +10369,7 @@
       "lead_fixed": "Pentadbir organisasi sentiasa kekal dalam Pentadbir.",
       "qc_sees_all": "Mereka sudah melihat semua pelajar melalui Kawalan mutu, jadi mereka tidak ditambah ke Pentadbir. Keluarkan mereka daripada Penilai dahulu.",
       "not_arrived": "Mereka belum log masuk, jadi mereka tidak boleh dibiarkan dalam Tiada kumpulan. Tarik balik jemputan mereka di Jemputan.",
+      "not_arrived_revoked": "Akses mereka telah ditutup dan mereka tidak pernah log masuk, jadi tiada apa yang perlu dikeluarkan. Untuk membawa mereka kembali, jemput mereka sekali lagi. Jika itu ditolak, hubungi pasukan platform.",
       "self": "Anda tidak boleh melakukan ini pada akaun anda sendiri.",
       "last_org_admin": "Mereka satu-satunya pentadbir dengan kebenaran penuh. Pentadbir lain mesti mempunyai kebenaran penuh dahulu.",
       "sole_org_admin": "Mereka satu-satunya pentadbir dengan kebenaran penuh, jadi mereka tidak boleh digantung atau dipadam.",

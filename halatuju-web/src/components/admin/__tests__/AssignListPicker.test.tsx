@@ -18,7 +18,6 @@ import { listAssignees, type Reviewer } from '@/lib/assignOptions'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
-import { formatDate } from '@/lib/formatDate'
 
 jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string, p?: Record<string, string>) => (p ? `${k}|${Object.values(p).join(',')}` : k) }) }))
 
@@ -92,21 +91,66 @@ describe('the list Assigned cell (F1 / I-13)', () => {
     }
   })
 
-  it('says Waiting for a reviewer with the language note when ready and nobody holds it', () => {
+  it('says Ready with the language note when ready and nobody holds it', () => {
     const c = renderCell()
-    expect(c.textContent).toContain('admin.programmeOverview.attention.unassigned')
-    expect(c.querySelector('.note')?.textContent).toContain('admin.scholarship.prefersLang')
+    expect(c.textContent).toContain('admin.scholarship.assignedCell.ready')
+    expect(c.textContent).not.toContain('attention.unassigned')
+    // 2026-12-02: every language is the short word now ("Tamil"), never "Prefers Tamil".
+    expect(c.querySelector('.note')?.textContent).toBe('admin.scholarship.assignedCell.langTa')
     expect(c.querySelector('select')).toBeNull()
+  })
+
+  it('writes each language as its short word, never "Prefers ..."', () => {
+    const note = (lang: string) => renderCell({ call_language: lang }).querySelector('.note')?.textContent
+    expect(note('ms')).toBe('admin.scholarship.assignedCell.langMs')
+    expect(note('en')).toBe('admin.scholarship.assignedCell.langEn')
+    expect(note('ta')).toBe('admin.scholarship.assignedCell.langTa')
   })
 
   it('leaves out the language note when the student named no single language', () => {
     expect(renderCell({ call_language: 'mixed' }).querySelector('.note')).toBeNull()
   })
 
-  it('says Not ready yet with Ready on <date> inside the 5-day window', () => {
-    const c = renderCell({ ready_for_assignment: false, ready_on: '2026-12-01T09:00:00+08:00' })
+  it('says Not ready yet with the short date (month name, day) inside the 5-day window', () => {
+    const c = renderCell({ ready_for_assignment: false, ready_on: '2026-12-04T09:00:00+08:00' })
     expect(c.textContent).toContain('admin.scholarship.assignedCell.notReady')
-    expect(c.querySelector('.note')?.textContent).toBe(`admin.scholarship.assignedCell.readyOn|${formatDate('2026-12-01T09:00:00+08:00')}`)
+    expect(c.querySelector('.note')?.textContent).toBe('admin.scholarship.assignedCell.readyOn|admin.programmeOverview.months.12,4')
+  })
+
+  it('reads a date-only ready_on by hand, with no zero on the day', () => {
+    const c = renderCell({ ready_for_assignment: false, ready_on: '2026-01-05' })
+    expect(c.querySelector('.note')?.textContent).toBe('admin.scholarship.assignedCell.readyOn|admin.programmeOverview.months.1,5')
+  })
+
+  it.each([
+    ['2026-12-03T17:30:00+00:00', 'months.12,4'],   // 01:30 on 4 Dec in Malaysia (UTC+8)
+    ['2026-12-03T10:00:00+00:00', 'months.12,3'],
+    ['2026-12-04', 'months.12,4'],                  // date-only: used as it is
+    ['2026-12-31T20:00:00+00:00', 'months.1,1'],    // 04:00 on 1 Jan in Malaysia
+  ])('reads %s on the Malaysia calendar day', (ready_on, tail) => {
+    const c = renderCell({ ready_for_assignment: false, ready_on })
+    expect(c.querySelector('.note')?.textContent).toBe(`admin.scholarship.assignedCell.readyOn|admin.programmeOverview.${tail}`)
+  })
+
+  it('shows no date note, and no undefined or NaN, for an unreadable ready_on', () => {
+    const c = renderCell({ ready_for_assignment: false, ready_on: 'not a date' })
+    expect(c.textContent).not.toMatch(/undefined|NaN/)
+    expect(c.querySelector('.note')?.textContent ?? '').toBe('')
+  })
+
+  it('the Malay date is day then month, the English month then day', () => {
+    const readyOn = (m: unknown) => (m as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell.readyOn
+    expect(readyOn(ms)).toBe('{day} {month}')
+    expect(readyOn(en)).toBe('{month} {day}')
+  })
+
+  it('the English words are "Mon d", "Ready", "English", "B. Malaysia" and "Tamil"', () => {
+    const a = (en as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell
+    expect(a.ready).toBe('Ready')
+    expect(a.langEn).toBe('English')
+    expect(a.langMs).toBe('B. Malaysia')
+    expect(a.langTa).toBe('Tamil')
+    expect(a.readyOn.replace('{month}', 'Dec').replace('{day}', '4')).toBe('Dec 4')
   })
 
   it('says Not ready yet without a date note when none is served', () => {
@@ -121,9 +165,10 @@ describe('the list Assigned cell (F1 / I-13)', () => {
 
   it('has its new strings in all three languages', () => {
     for (const m of [en, ms, ta]) {
-      const c = (m as { admin: { scholarship: { assignedCell: { notReady: string; readyOn: string } } } }).admin.scholarship.assignedCell
-      expect(c.notReady.length).toBeGreaterThan(0)
-      expect(c.readyOn).toContain('{date}')
+      const c = (m as { admin: { scholarship: { assignedCell: Record<string, string> } } }).admin.scholarship.assignedCell
+      for (const k of ['notReady', 'ready', 'langEn', 'langMs', 'langTa']) expect(c[k].length).toBeGreaterThan(0)
+      expect(c.readyOn).toContain('{month}')
+      expect(c.readyOn).toContain('{day}')
     }
   })
 })

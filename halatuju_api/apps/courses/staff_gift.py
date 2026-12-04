@@ -216,7 +216,7 @@ def unchosen_rows():
     known to have chosen it. The owner decides each row. A super is never listed: global by design."""
     from . import staff_permissions
     from .models import PartnerAdmin
-    return (PartnerAdmin.objects
+    return (staff_permissions.signed_in(PartnerAdmin.objects)   # a pending invitee is on Invitations
             .filter(staff_permissions.team_holding(('review',)))
             .filter(gift_rows__isnull=True, archived_at__isnull=True)   # M1a: never an archived row
             .exclude(role='super')

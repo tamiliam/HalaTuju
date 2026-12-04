@@ -23,6 +23,13 @@ export function staffStatusKey(a: StaffStanding): StaffStatusKey {
   return 'active'
 }
 
+/** Lead ruling B (2026-12-02): an invitee who never signed in is LISTED, but must not read as
+ *  Active — "Not signed in yet" (`admin.team.notSignedIn`) takes the Active pill's place. Revoked
+ *  and Paused still win. `signed_in` missing (an older api) reads as signed in. */
+export function notSignedInYet(a: StaffStanding & { signed_in?: boolean }): boolean {
+  return staffStatusKey(a) === 'active' && a.signed_in === false
+}
+
 /** The pill's colours, keyed the same way. Critical for revoked, caution for paused: losing access
  *  is not the same event as stepping back, and the two must not share a colour. */
 export const STAFF_STATUS_TONE: Record<StaffStatusKey, string> = {

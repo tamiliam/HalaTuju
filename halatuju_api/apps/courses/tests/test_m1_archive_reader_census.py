@@ -67,6 +67,10 @@ CENSUS = {
     C + 'views_staff.py::AdminRevokeView.patch': (1, 'FENCED', 'the fence: Restore never revives one'),
     # ── scholarship ────────────────────────────────────────────────────────────────────────────────
     S + 'activity_people.py::Actors.__init__': (1, 'KEEPS', 'names on the activity log'),
+    S + 'assignee_filter.py::current_reviewers': (1, 'FILTERED', "the Assigned-to filter's CURRENT reviewers: "
+        'is_active and archived_at IS NULL (an archived member is not current)'),
+    S + 'assignee_filter.py::past_holders': (1, 'KEEPS', 'the holders of cases the caller\'s list holds: an archived '
+        'or revoked holder stays ON PURPOSE, so an old case stays findable by its holder'),
     S + 'award_withdrawal_chain.py::_mail_checkers': (1, 'OWN_ROW', 'checker ids chosen by the chain'),
     S + 'bursary.py::foundation_notify_emails': (1, 'ACTIVE', 'active supers'),
     S + 'emails/payment_mail.py::_instruction_cc': (1, 'ACTIVE', 'active org admins'),

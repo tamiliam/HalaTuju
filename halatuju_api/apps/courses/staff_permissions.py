@@ -239,6 +239,26 @@ def preset_diff(admin):
             [k for k in preset if k not in held] + [k for k in v2_preset if k not in v2_held])
 
 
+def signed_in(staff=None):
+    """THE ONE "has arrived" rule for every list that shows staff as WORKING staff (owner, 2026-12-01).
+
+    A never-signed-in invitee (`first_seen_at` NULL) is never Active, never counted as working staff,
+    never offered in a pick list (lead ruling B, 2026-12-02: the Reviewers table and page still list them,
+    labelled "Not signed in yet"). ``signed_in()`` is the `Q` (to OR with
+    another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset. It IS also a
+    refusal on some write paths: the Reviewers surface's actionable read (`_reviewers` without
+    ``include_revoked``) applies it, so Pause and the gift save answer 404 for a pending person, and
+    `assign_reviewer` refuses ``not_signed_in`` through the one-row twin below. Callers keep their own
+    membership-then-role checks first and ADD this one.
+
+    Its twin for ONE row already in hand is `apps.scholarship.staff_lifecycle.has_signed_in` (the M2d A1
+    home of the same `first_seen_at` fact); this queryset form lives here because courses may not import
+    from scholarship."""
+    from django.db.models import Q
+    cond = Q(first_seen_at__isnull=False)
+    return cond if staff is None else staff.filter(cond)
+
+
 def org_staff(organisation):
     """The organisation's ACTIVE staff, never a super, in id order — the ONE read `holders` filters.
     A caller asking for several keys of one organisation reads this once and passes it as `staff`."""

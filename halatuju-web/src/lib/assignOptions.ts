@@ -10,9 +10,9 @@ export const bucketBadge = (b: string) =>
       : 'bg-ground-100 text-ground-500'
 
 // ── Reviewer language matching (assignment dropdown) ───────────────────────────
-// The "Prefers …" note shows only for a SPECIFIC preferred call language (en/ms/ta — 'mixed'/''
-// show nothing). Its displayed name reuses the shared scholarship.apply.callLang.* keys so it
-// reads "Prefers Tamil", never a bare code; the dropdown options show ✓/⚠ + the reviewer's name
+// The language note shows only for a SPECIFIC preferred call language (en/ms/ta — 'mixed'/''
+// show nothing). It reads the short word from admin.scholarship.assignedCell.lang* ("Tamil",
+// owner 2026-12-02), never a bare code; the dropdown options show ✓/⚠ + the reviewer's name
 // only — the language-code suffix was dropped (owner 2026-07-16).
 export const SPECIFIC_CALL_LANGS = new Set(['en', 'ms', 'ta'])
 export type Reviewer = {

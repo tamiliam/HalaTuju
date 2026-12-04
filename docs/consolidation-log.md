@@ -23,6 +23,9 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 
 - 2026-12-02 429b69e05 84d41c6bd 4a27fbcf3 e30fdc6bf 6e88492db cfcf53199 05c1d6a45 b350112b7 990a19ede fix: Check 2 ask life cycle - a one-tap answer carries what the screen showed, a stale tap is refused, a sync never rewrites a close (TD-849) - api + web, check2_confirms.py, views/resolution.py, views_admin/resolution.py, services/confirmation.py, ActionCard.tsx, OutstandingPanel.tsx
 
+- 2026-12-02 b751d980c cffa3243c a9b43eec0 af942ae0d 1047b5472 c406bc9f6 fix: Reviewer Fix A - a never-signed-in invitee is not working staff (rule B: still listed on the Reviewers table and page, labelled Not signed in yet); plain words in the Assigned column (TD-844) - api + web, staff_permissions.py, staff_languages.py, staff_notifications.py, views_admin/reviewers.py, AssignListPicker.tsx, TeamTables.tsx
+- 2026-12-02 bf5d6d6dd 97dad4ba9 af79f4d57 a5498f77f 063afb41e fix: Reviewer Fix B - the Applications Assigned-to filter reads its own list, per gift (TD-850) - api + web, assignee_filter.py, views_admin/lifecycle.py, views_admin/base.py, scholarship/page.tsx
+
 
 ## Sprints since the last review
 
@@ -945,3 +948,4 @@ misfiled under this section.
 **Close out.** Pending cleared (counter reset). Guardrail (`wat_lint` misclassification check) and the casing guard
 landed in-cycle; the extraction cluster is parked as TD-151 for a dedicated sprint.
 - 2026-11-10 ba65a15a fix(web): team-membership small change - review follow-ups (InfoTip flips above and closes when its i leaves view; phone hidden by default in StaffAdmin via showPhone; web: InfoTip, InfoTipBubble, StaffAdmin, organisations/partners pages + tests; CHANGELOG)
+- 2026-12-02 866ac171c fix: assignable-admins plain reply behind the assign door (TD-851) - api + web, views_admin/lifecycle.py, [id]/view.tsx

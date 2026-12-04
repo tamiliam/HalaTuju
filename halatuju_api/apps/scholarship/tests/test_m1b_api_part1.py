@@ -171,6 +171,16 @@ class TestTheRowSaysWhatTheRemoveAnswers(_Base):
         self.assertEqual(sta.row_fields(self.lead, [self.never_busy], open_counts={self.never_busy.pk: 1})
                          [self.never_busy.pk]['remove'], {'reviewers': sta.NOT_ARRIVED})
 
+    def test_a_revoked_never_signed_in_last_group_does_not_send_you_to_invitations(self):
+        # Revoking closed their invitation, so "withdraw it on Invitations" was a dead end: the row
+        # reads its own code instead. A revoked person who HAS signed in keeps `last_table`.
+        PartnerAdmin.objects.filter(pk__in=[self.never_rev.pk, self.arrived_rev.pk]).update(is_active=False)
+        self.never_rev.refresh_from_db()
+        self.arrived_rev.refresh_from_db()
+        fields = sta.row_fields(self.lead, [self.never_rev, self.arrived_rev])
+        self.assertEqual(fields[self.never_rev.pk]['remove'], {'reviewers': sta.REVOKED_NOT_ARRIVED})
+        self.assertEqual(fields[self.arrived_rev.pk]['remove'], {'reviewers': sta.LAST_TABLE})
+
     def test_every_row_matches_the_action(self):
         expected = {
             self.never_rev.pk: {'reviewers': sta.NOT_ARRIVED},

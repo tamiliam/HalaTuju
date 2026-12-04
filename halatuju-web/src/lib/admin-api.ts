@@ -134,6 +134,9 @@ export type {
   AdminNudge, AdminScholarshipDetail, AdminScholarshipListData, GuardianCallOutcome,
 } from './admin-api/applications'
 export type { AwardWithdrawalRequest } from './admin-api/awardWithdrawal'
+// Reviewer Fix B: the Applications list's "Assigned to" filter, apart from the assign pickers.
+export { getAssigneeFilter } from './admin-api/assigneeFilter'
+export type { AssigneeFilterLists, AssigneeFilterPast, AssigneeFilterPerson } from './admin-api/assigneeFilter'
 
 // Request #55: an organisation admin's notes for the reviewer (append-only).
 export { getReviewerNotes, addReviewerNote, getNewNoteCount } from './admin-api/reviewerNotes'

@@ -36,7 +36,10 @@ export function useApplicationUrlFilters(
     const st = p.get('status')
     if (st && (APPLICATION_STATUSES as readonly string[]).includes(st)) setStatusF(st)
     const as = p.get('assigned')
-    if (as && (as === 'me' || as === 'none' || /^\d+$/.test(as))) setAssignedF(as)
+    // A person id is normalised here ("007" -> "7"), so the state, the select, the API call and the URL agree;
+    // a digit string that is not a safe integer is no person filter.
+    if (as === 'me' || as === 'none') setAssignedF(as)
+    else if (as && /^\d+$/.test(as) && Number.isSafeInteger(Number(as))) setAssignedF(String(Number(as)))
     if (p.get('ready') === '1') setReadyF(true)
     const b = p.get('band')
     if (b === 'overdue' || b === 'due_soon' || b === 'open') setBandF(b)

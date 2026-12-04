@@ -19,6 +19,7 @@ Two narrow claims, both about a NARROWING rather than a fence:
 """
 import jwt
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses import staff_gift
@@ -55,11 +56,14 @@ class _Base(TestCase):
         cls.source = ReferralSource.objects.create(
             organisation=cls.org, code='smc', name='SMC', show_in_apply=True)
 
+        # Working staff have SIGNED IN. (2026-12-01, owner: a never-signed-in invitee is the one row
+        # the assignment list leaves out; the cockpit names such a holder from the case itself.)
+        seen = timezone.now()
         cls.oa = PartnerAdmin.objects.create(
-            supabase_user_id='gs-oa', role='org_admin', is_active=True,
+            supabase_user_id='gs-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@gs.test')
         cls.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='gs-r1', role='reviewer', is_active=True,
+            supabase_user_id='gs-r1', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Anand', email='anand@gs.test')
 
     def setUp(self):

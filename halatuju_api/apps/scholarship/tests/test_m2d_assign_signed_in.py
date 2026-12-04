@@ -1,9 +1,11 @@
 """Sprint M2d A1 (owner, 2026-11-13) — a NEW case goes only to somebody who has SIGNED IN.
 
 "Signed in" is `first_seen_at` set, and it has ONE home, `staff_lifecycle.has_signed_in`: the payment
-chain (`payments_chain._signed_in`) asks the same function. The picker (`assignable-admins`) serves
-`assignable` False for a reviewer who never has, so neither picker offers them — the row itself stays,
-because the cockpit names the CURRENT holder from that list (bug #66). `assign_reviewer` refuses
+chain (`payments_chain._signed_in`) asks the same function. The picker (`assignable-admins`) does not
+offer a reviewer who never has. Until 2026-12-01 their row stayed LISTED with `assignable` False, because
+the cockpit named the CURRENT holder from that list (bug #66); the owner's 2026-12-01 rule (a
+never-signed-in invitee is never offered in a pick list) now leaves the row out altogether, and the cockpit
+names such a holder from the case's own `assigned_to_name` (TD-613 fallback). `assign_reviewer` refuses
 `not_signed_in`, after revoked and paused and before the gift. Re-picking the current holder is still
 the no-op (T1-d), and a case they already hold is never touched.
 
@@ -20,6 +22,7 @@ from apps.scholarship.models import AssignmentEvent, ScholarshipApplication
 from apps.scholarship.services.assignment import may_assign_to
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_programme,
+    make_working_admin,
 )
 
 READY = 'apps.scholarship.services.assignment.is_ready_for_assignment'
@@ -34,8 +37,8 @@ class _Base(TestCase):
         cls.gift = make_programme(organisation=cls.bp, name_en='Gift A1')
         cls.other_gift = make_programme(organisation=cls.bp, name_en='Gift A1 other')
         cls.boss = make_admin('super', super_admin=True, uid='a1-su')
-        cls.oa = make_admin('org_admin', owning_org=cls.bp, uid='a1-oa')
-        cls.arrived = make_admin('reviewer', owning_org=cls.bp, uid='a1-in', first_seen_at=timezone.now())
+        cls.oa = make_working_admin('org_admin', owning_org=cls.bp, uid='a1-oa')
+        cls.arrived = make_working_admin('reviewer', owning_org=cls.bp, uid='a1-in')
         cls.never = make_admin('reviewer', owning_org=cls.bp, uid='a1-never')
 
     def _case(self, **kw):
@@ -72,9 +75,10 @@ class TestOneHomeForSignedIn(_Base):
 
 class TestThePickerLeavesThemOut(_Base):
     def test_a_never_signed_in_reviewer_is_not_offered(self):
+        # Changed 2026-12-01 (owner): was "listed (bug #66), never offered" (`assignable` False). A
+        # never-signed-in invitee is now not LISTED at all; the write still refuses them (below).
         for caller in (self.boss, self.oa):
-            row = self._rows(caller)[self.never.id]          # listed (bug #66), never offered
-            self.assertFalse(row['assignable'])
+            self.assertNotIn(self.never.id, self._rows(caller))
             self.assertFalse(may_assign_to(caller, self.never))
 
     def test_a_signed_in_reviewer_is_unchanged(self):

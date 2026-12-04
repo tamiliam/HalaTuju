@@ -466,6 +466,39 @@ describe('#39 Sprint 4: the permission card, and Pause on the target rule of the
   })
 })
 
+describe('lead ruling B (2026-12-02): an invitee who never signed in has a page, never read as Active', () => {
+  const TWO_GIFTS = [
+    { id: 7, code: 'flagship', name: 'BrightPath Bursary', is_active: true },
+    { id: 9, code: 'sabah', name: 'Sabah Bursary', is_active: false },
+  ]
+
+  it('shows "Not signed in yet" in place of the Active chip, and no Pause or gift edit', async () => {
+    await loaded({ signed_in: false, pausable: false, programmes: TWO_GIFTS, gifts: [] })
+    expect(screen.getByTestId('person-not-signed-in').textContent).toBe('admin.team.notSignedIn')
+    expect(screen.queryByTestId('person-status')).toBeNull()
+    expect(screen.queryByText('admin.reviewers.status.active')).toBeNull()
+    expect(screen.queryByText('admin.reviewers.detail.pause')).toBeNull()
+    expect(screen.getByTestId('gifts-5').textContent).toBe('admin.reviewers.gifts.every')
+    expect(screen.queryByTestId('gifts-edit-5')).toBeNull()
+  })
+
+  it('a signed-in reviewer still reads Active, with no label', async () => {
+    await loaded({ signed_in: true, programmes: TWO_GIFTS, gifts: [] })
+    expect(screen.getByTestId('person-status').textContent).toBe('admin.reviewers.status.active')
+    expect(screen.queryByTestId('person-not-signed-in')).toBeNull()
+    expect(screen.getByTestId('gifts-edit-5')).toBeTruthy()
+  })
+
+  it('a paused invitee who never signed in reads Paused, and still has no gift edit (the save 404s)', async () => {
+    await loaded({ signed_in: false, pausable: false, paused: true, paused_at: '2026-07-30T00:00:00Z',
+      programmes: TWO_GIFTS, gifts: [] })
+    expect(screen.getByTestId('person-status').textContent).toBe('admin.reviewers.status.paused')
+    expect(screen.queryByTestId('person-not-signed-in')).toBeNull()
+    expect(screen.getByTestId('gifts-5').textContent).toBe('admin.reviewers.gifts.every')
+    expect(screen.queryByTestId('gifts-edit-5')).toBeNull()
+  })
+})
+
 /* Mobile M8 follow-up (owner's iPhone, 2026-11-04): four figures in one unwrapped row ran 70 px past the card at
  * 360. Below md they are two by two across the card; from md the row is the one it always was. */
 describe('the summary figures on a phone', () => {

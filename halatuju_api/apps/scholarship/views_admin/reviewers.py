@@ -17,9 +17,13 @@ from .. import staff_activity
 from ..models import ReviewerProfile, ScholarshipApplication
 from ..serializers_admin import ReviewerProfileSerializer
 from ..services import PauseError, may_pause, set_paused
+from ..staff_lifecycle import has_signed_in
 
 from .base import _AdminBase
 from .gift_programmes import AdminProgrammeListView
+from ..staff_languages import (
+    REVIEW_FLUENCY as _REVIEW_FLUENCY, other_language_of, reviewer_languages as _reviewer_languages,
+)
 from ..staff_contact import (
     assigner_sees_phone, new_profile_defaults, works_with_students,
 )
@@ -31,10 +35,6 @@ from ..staff_contact import (
 logger = logging.getLogger('apps.scholarship.views_admin')
 
 
-#: Which languages count as "can review in this" — conversational or better. Mirrors
-#: `AdminAssignableAdminsView.langs`; both read `ReviewerProfile`, so keep them in step.
-_REVIEW_FLUENCY = ('conversational', 'fluent')
-
 #: An application still waiting for this reviewer's verdict. Narrower than "not decided":
 #: `ASSIGNABLE_STATUSES` is where a review is actually outstanding.
 _REVIEWER_OPEN_STATUSES = ('profile_complete', 'interviewing')
@@ -44,20 +44,6 @@ _REVIEWER_OPEN_STATUSES = ('profile_complete', 'interviewing')
 #: recommended on the way. ⚠ EXCEPT `closed` WITHOUT `recommended_at` (TD-352): an officer may now
 #: close a stalled case before QC ever accepted it, so `closed` counts here only with the stamp.
 _REVIEWER_PROGRESSED_STATUSES = ('recommended', 'awarded', 'active', 'maintenance', 'closed')
-
-
-def _reviewer_languages(admin):
-    rp = getattr(admin, 'reviewer_profile', None)
-    if rp is None:
-        return []
-    return [code for code, lvl in (('en', rp.english_fluency),
-                                   ('ms', rp.bm_fluency),
-                                   ('ta', rp.tamil_fluency)) if lvl in _REVIEW_FLUENCY]
-
-
-def _other_language(admin):
-    rp = getattr(admin, 'reviewer_profile', None)
-    return rp.spoken_other_language() if rp is not None else ''
 
 
 def _median_days(values):
@@ -190,7 +176,7 @@ def _reviewer_dict(admin, work):
         'languages': _reviewer_languages(admin),
         # Common profile S2: the optional fourth language, by NAME ('' when none or not spoken well
         # enough) — beside the en/ms/ta codes, never inside them.
-        'other_language': _other_language(admin),
+        'other_language': other_language_of(admin),
         # `open_now` stays: the revoke warning counts both kinds (request #51's analysis).
         'open_now': work['open_now'],
         'awaiting_review': work['awaiting_review'],
@@ -209,6 +195,8 @@ def _reviewer_dict(admin, work):
         # everybody predating the column is empty. 20 of 21 staff carry a value on production; the
         # screen must say "not recorded" rather than accuse somebody of never turning up.
         'last_seen_at': admin.last_seen_at,
+        # Lead ruling B (2026-12-02): False = invited, never signed in: "Not signed in yet", not Active.
+        'signed_in': has_signed_in(admin),
         # ⚠ THE GIFTS THIS PERSON COVERS (S-ASSIGN 2026-09-04; a LIST since multi-gift tagging,
         # 2026-11-06). `[]` MEANS EVERY GIFT — the permissive default, never a missing value; the
         # screen shows one "Every gift" chip for it. `ReviewerGift` rows, never the old column.
@@ -278,8 +266,11 @@ class _ReviewersBase(_AdminBase):
               .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
               .select_related('reviewer_profile', 'mentor')
               .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
+        # ⚠ A PENDING INVITEE (never signed in) IS LISTED on the table and page, labelled by `signed_in`
+        # (lead ruling B, 2026-12-02, keeping the owner's 23 Nov ruling); never pickable. The ACTIONABLE
+        # read (Pause, gifts) is working staff only, as the page's `pausable` says.
         if not include_revoked:
-            qs = qs.filter(is_active=True)
+            qs = staff_permissions.signed_in(qs.filter(is_active=True))
         if org_id is not None:
             qs = qs.filter(owning_organisation_id=org_id)
         return qs
@@ -394,7 +385,7 @@ class AdminReviewerDetailView(_ReviewersBase):
             # Reviewers and a review target; sprint LABELS review round), so the page offers Pause
             # exactly where the endpoint takes it (a Finance + Review person is pausable; Finance +
             # `see_all` outside Reviewers is not). The CALLER side (super / org_admin) stays the page's.
-            'pausable': may_pause(target),
+            'pausable': may_pause(target) and has_signed_in(target),
             # Sprint T3: the ONE person page's header and Profile tab (`staff_person`, all three details).
             'person': staff_person.person(target, rp),
         })

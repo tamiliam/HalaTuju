@@ -43,7 +43,8 @@ class TestDecisionReopen(TestCase):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya')
         self.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='Rev', email='r@x.com')
+            supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='Rev', email='r@x.com',
+            first_seen_at=timezone.now())   # signed in: a never-signed-in invitee is not working staff
         self.superadmin = PartnerAdmin.objects.create(
             supabase_user_id=SUPER, role='super', is_active=True, name='Boss', email='s@x.com')
         # A decided, accepted application with a PUBLISHED sponsor profile.

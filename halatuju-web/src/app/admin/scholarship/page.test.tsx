@@ -53,7 +53,7 @@ beforeEach(() => {
   authRole = { role: 'org_admin' }
   scope = { chosen: '', programme: null }
   mockApi.getScholarshipApplications.mockResolvedValue(EMPTY_LIST)
-  mockApi.getAssignableAdmins.mockResolvedValue({ admins: [], past_assignees: [] })
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })   // the Source filter's names (Sprint C)
 })
 

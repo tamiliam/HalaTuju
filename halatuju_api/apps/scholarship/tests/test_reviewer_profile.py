@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import jwt
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin
@@ -30,21 +31,24 @@ class TestReviewerProfile(TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        # Working staff, so signed in: a never-signed-in invitee is not on the assignable list
+        # (owner, 2026-12-01).
+        seen = timezone.now()
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='reviewer-uid', role='reviewer', is_active=True,
-            name='Reviewer One', email='reviewer1@example.com',
+            name='Reviewer One', email='reviewer1@example.com', first_seen_at=seen,
         )
         cls.other = PartnerAdmin.objects.create(
             supabase_user_id='reviewer2-uid', role='reviewer', is_active=True,
-            name='Reviewer Two', email='reviewer2@example.com',
+            name='Reviewer Two', email='reviewer2@example.com', first_seen_at=seen,
         )
         cls.viewer = PartnerAdmin.objects.create(
             supabase_user_id='viewer-uid', role='admin', is_active=True,
-            name='Viewer', email='viewer@example.com',
+            name='Viewer', email='viewer@example.com', first_seen_at=seen,
         )
         cls.superadmin = PartnerAdmin.objects.create(
             supabase_user_id='super-uid', role='super', is_active=True,
-            name='Super', email='super@example.com',
+            name='Super', email='super@example.com', first_seen_at=seen,
         )
 
     def setUp(self):
@@ -129,7 +133,8 @@ class TestReviewerProfile(TestCase):
         # selective review), and super — never a 'partner'. Mirrors services._can_review.
         partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
-            name='Partner', email='partner@example.com')
+            name='Partner', email='partner@example.com',
+            first_seen_at=timezone.now())   # signed in: the ROLE keeps them off, not the sign-in
         self._auth('super-uid')
         r = self.client.get('/api/v1/admin/scholarship/assignable-admins/')
         self.assertEqual(r.status_code, 200)

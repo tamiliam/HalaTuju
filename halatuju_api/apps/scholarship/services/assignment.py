@@ -98,7 +98,7 @@ def may_hand_to(caller, target):
         return False
     if caller.is_super:
         return True
-    return (surface_gates.may_assign(caller) and caller.owning_organisation_id is not None   # TD-627
+    return (surface_gates.may_assign(caller) and not surface_gates.org_less_non_super(caller)   # TD-627
             and target.owning_organisation_id == caller.owning_organisation_id)
 
 

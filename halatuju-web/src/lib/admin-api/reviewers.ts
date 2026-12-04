@@ -57,6 +57,9 @@ export interface AdminReviewer {
   is_active: boolean
   /** NULL is "not recorded", NEVER "never signed in" — the backfill is best-effort. */
   last_seen_at: string | null
+  /** Lead ruling B (2026-12-02): false = invited, never signed in — listed, labelled "Not signed in
+   *  yet" in place of Active, never pickable. Missing (an older api) reads as signed in. */
+  signed_in?: boolean
   /** The gifts they cover, by code. **`[]` = every gift**, the default — render it as "Every
    *  gift", never as a blank cell that reads as missing data. */
   gifts: ReviewerGiftTag[]

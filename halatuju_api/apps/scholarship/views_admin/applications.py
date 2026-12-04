@@ -84,9 +84,14 @@ class AdminApplicationListView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        scope = self._b40_scope(admin)
-        if scope == 'none':
-            return self._deny_role()   # partner has no B40 Applications access
+        # `owning_organisation__configuration`: a row's readiness reads the organisation's
+        # `query_answer_days` (org-timing Sprint 1) — joined here so it costs no query a row.
+        # org-fence: _case_list_fence — the tenant wall, a reviewer's own cases; partner and finance 403.
+        qs, refusal = self._case_list_fence(admin, ScholarshipApplication.objects.select_related(
+            'profile', 'cohort', 'assigned_to',
+            'owning_organisation__configuration').order_by('-submitted_at'))
+        if refusal is not None:
+            return refusal   # no B40 scope (partner, finance): no Applications access
 
         programme_f = (request.GET.get('programme') or '').strip()
         programme = None
@@ -94,16 +99,6 @@ class AdminApplicationListView(_AdminBase):
             programme = self._programme_by_code(admin, programme_f)
             if programme is None:
                 return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
-
-        # `owning_organisation__configuration`: a row's readiness reads the organisation's
-        # `query_answer_days` (org-timing Sprint 1) — joined here so it costs no query a row.
-        # org-fence: _org_scoped applied immediately below (tenant wall on the list).
-        qs = ScholarshipApplication.objects.select_related(
-            'profile', 'cohort', 'assigned_to',
-            'owning_organisation__configuration').order_by('-submitted_at')
-        qs = self._org_scoped(qs, admin)   # tenant fence (Sprint 3a) — super sees all
-        if scope == 'assigned':
-            qs = qs.filter(assigned_to=admin)   # reviewer sees only their assigned applicants
         if programme is not None:
             # ⚠ REACH THROUGH THE COHORT TOO — the same predicate `programme_delete_blocker` uses.
             # `ScholarshipApplication.programme` is denormalised at first save and SET ONCE, so a

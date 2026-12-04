@@ -232,11 +232,15 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         postAward.setBursary(d.bursary_agreement ?? null)
       })
       .catch(() => { if (id === liveId.current) setError(t('admin.scholarship.loadFailed')) })
-    getAssignableAdmins({ token }, id).then((r) => setAdmins(r.admins)).catch(() => {})   // TD-634: per case
     // Check-2 case summary — fetched lazily (in parallel), server-cached; dark-flag aware.
     getVerdictCaseSummary(id, { token })
       .then((s) => { if (id === liveId.current) setCaseSummary(s) }).catch(() => {})
   }, [token, id, live, liveId, setApp])
+  // TD-851: the picker's list sits behind the assign door, so a viewer without it never asks for it.
+  useEffect(() => {
+    if (!token || !id || !canAssign) return
+    getAssignableAdmins({ token }, id).then((r) => setAdmins(r.admins)).catch(() => {})   // TD-634: per case
+  }, [token, id, canAssign])
 
   // Re-check 4: nothing is drawn against a record that is not this case's (the key makes it so).
   if (!app || app.id !== id) return <RecordState loading={!error} />

@@ -49,23 +49,26 @@ class _Base(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(
             code='pz-2026', name='PZ', year=2026, owning_organisation=cls.org)
 
+        # Working staff have SIGNED IN: Pause and gifts take working staff only (2026-12-01; a pending
+        # invitee is listed but labelled, lead ruling B), so each refusal below stays about the role or the fence.
+        seen = timezone.now()
         cls.oa = PartnerAdmin.objects.create(
-            supabase_user_id='pz-oa', role='org_admin', is_active=True,
+            supabase_user_id='pz-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@pz.test')
         cls.plain_admin = PartnerAdmin.objects.create(
-            supabase_user_id='pz-ad', role='admin', is_active=True,
+            supabase_user_id='pz-ad', role='admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Ravi', email='ravi@pz.test')
         cls.finance = PartnerAdmin.objects.create(
-            supabase_user_id='pz-fi', role='finance', is_active=True,
+            supabase_user_id='pz-fi', role='finance', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Fara', email='fara@pz.test')
         cls.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='pz-r1', role='reviewer', is_active=True,
+            supabase_user_id='pz-r1', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Anand', email='anand@pz.test')
         cls.other_reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='pz-r2', role='reviewer', is_active=True,
+            supabase_user_id='pz-r2', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Kavitha', email='kavitha@pz.test')
         cls.foreign = PartnerAdmin.objects.create(
-            supabase_user_id='pz-x', role='reviewer', is_active=True,
+            supabase_user_id='pz-x', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.other, name='Intruder', email='x@pz2.test')
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='pz-su', role='super', is_active=True,

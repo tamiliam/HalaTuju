@@ -498,11 +498,12 @@ class TestPeopleChipsAndPause(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.org_admin = make_admin('org_admin', owning_org=cls.org)
-        cls.rohini = make_admin('reviewer', owning_org=cls.org,
+        cls.rohini = make_admin('reviewer', owning_org=cls.org, first_seen_at=SEEN,
                                 permissions=['review', 'spending'])
-        cls.fin = make_admin('finance', owning_org=cls.org,
+        cls.fin = make_admin('finance', owning_org=cls.org, first_seen_at=SEEN,
                              permissions=['review', 'payments_approve'])
-        cls.checker = make_admin('reviewer', owning_org=cls.org, permissions=['see_all', 'qc'])
+        cls.checker = make_admin('reviewer', owning_org=cls.org, first_seen_at=SEEN,
+                                 permissions=['see_all', 'qc'])
         cls.plain = make_admin('admin', owning_org=cls.org, pre_s4=True)   # S4: the admin preset (Q-E), not 0101's grant
 
     def test_the_staff_list_serves_the_chips(self):

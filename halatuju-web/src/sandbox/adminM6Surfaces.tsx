@@ -24,7 +24,7 @@ import { AdminAuthContext } from '@/lib/admin-auth-context'
 import { ORG_ADMIN_PAGE_KEYS } from './servedKeys'
 
 /** Same shape as `SURFACES` takes (written out: importing it back would close an import loop). */
-interface Surface { slug: string; title: string; note: string; render: () => ReactNode; routes?: Record<string, () => unknown> }
+interface Surface { slug: string; title: string; note: string; render: () => ReactNode; routes?: Record<string, (url: URL) => unknown> }
 
 const TOKEN = 'sandbox-not-a-real-token'
 
@@ -43,7 +43,7 @@ const row = (id: number, name: string, status: string, bucket: string, qualifica
   assigned_to_id: null, assigned_to_name: null, assignable: true, ready_for_assignment: true, ...extra,
 })
 
-const ADMIN_ROUTES: Record<string, () => unknown> = {
+const ADMIN_ROUTES: Record<string, (url: URL) => unknown> = {
   '/api/v1/admin/scholarship/scopes/': () => ({
     organisations: [{ id: 1, code: 'contoh', name: 'Yayasan Contoh' }],
     programmes: [
@@ -62,7 +62,11 @@ const ADMIN_ROUTES: Record<string, () => unknown> = {
       row(4, 'Tan Contoh Ling', 'submitted', 'B', 'matric', 82.5, { ready_for_assignment: false }),
     ],
   }),
-  '/api/v1/admin/scholarship/assignable-admins/': () => ({
+  // Reviewer Fix B: the list page reads the filter's own list (`?for=filter`); the pickers read the plain one.
+  '/api/v1/admin/scholarship/assignable-admins/': (url: URL) => (url.searchParams.get('for') === 'filter' ? {
+    reviewers: [{ id: 7, name: 'Balan Penyemak' }],
+    past_assignees: [{ id: 8, name: 'Devi Penyemak', signed_in: false }],
+  } : {
     admins: [
       { id: 7, name: 'Balan Penyemak', email: 'balan@sandbox.invalid', role: 'reviewer', languages: ['ms', 'ta'] },
       { id: 8, name: 'Devi Penyemak', email: 'devi@sandbox.invalid', role: 'reviewer', languages: ['en'] },

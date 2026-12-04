@@ -27,7 +27,7 @@ import { Pagination } from '@/components/Pagination'
 import TeamEmails, { TeamTerms } from '@/components/admin/TeamEmails'
 import { formatDate } from '@/lib/formatDate'
 import { roleBadgeClass } from '@/lib/roleBadge'
-import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
+import { STAFF_STATUS_TONE, notSignedInYet, staffStatusKey } from '@/lib/staffStatus'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { byCategory } from '@/lib/adminStaff'
 import { MessageBanner, StaffTable, useStaffAdmin } from '@/components/admin/StaffAdmin'
@@ -176,14 +176,16 @@ export default function AdminReviewersList() {
   // T2: the Admins table's rows — by the served `tables` for anyone active, by the old label for a
   // revoked person (who sits at no table but must keep their Restore), and by the label for a payload
   // from before T2 (no `tables`).
+  // 2026-12-01 (owner): an ACTIVE person who has never signed in (`first_seen_at` null) is a pending
+  // invitee. Lead ruling B (2026-12-02): the server's Reviewers list KEEPS them (labelled "Not signed in
+  // yet" by `signed_in` false, never pickable), but they sit on no Admins table row: this filter keeps
+  // the Admins table to signed-in people, because its shared /admin/admins/ payload also feeds the
+  // platform screens and Resend. A revoked row stays.
   const adminRows = byCategory(admins).reviewers.concat(byCategory(admins).admins).filter((a) =>
-    a.is_active && a.tables ? a.tables.includes('admins')
-      : byCategory([a]).admins.length > 0)
+    (a.is_active === false || a.first_seen_at !== null)
+    && (a.is_active && a.tables ? a.tables.includes('admins')
+      : byCategory([a]).admins.length > 0))
     .sort((x, y) => admins.indexOf(x) - admins.indexOf(y))
-  // The organisation admin's line on the Reviewers table (owner ruling 5: never QC what they reviewed).
-  const leadNote = (r: AdminReviewer) => r.lead
-    ? <span className="mt-0.5 block text-[11px] text-ground-500" data-testid="lead-no-self-qc">{t('admin.team.noSelfQc')}</span>
-    : null
   const paged = usePagedRows(sorted)
   const onSort = (col: ReviewerSortKey) => setSort(nextSort(sort, col, firstDirFor(col)))
 
@@ -316,10 +318,15 @@ export default function AdminReviewersList() {
                       <div className="mt-0.5 truncate text-[11px] text-ground-500">{r.email || '—'}</div>
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${PHONE_PILL_SM} ${
-                    STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
-                    {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
-                  </span>
+                  {notSignedInYet(r) ? (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${PHONE_PILL_SM} bg-ground-100 text-ground-600`}
+                      data-testid={`reviewer-not-signed-in-${r.id}`}>{t('admin.team.notSignedIn')}</span>
+                  ) : (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${PHONE_PILL_SM} ${
+                      STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
+                      {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11px] text-ground-600">
@@ -343,7 +350,6 @@ export default function AdminReviewersList() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {leadNote(r)}
                   <AlsoIn row={r} here="reviewers" />
                   {canManage && <RemoveControl remove={r.remove} table="reviewers" busy={staffBusyId === r.id}
                     counts={{ open_cases: r.open_now }}
@@ -394,7 +400,6 @@ export default function AdminReviewersList() {
                               {t('admin.role.org_admin')}
                             </span>
                           )}
-                          {leadNote(r)}
                         </div>
                       </div>
                     </td>
@@ -425,10 +430,15 @@ export default function AdminReviewersList() {
                         `lib/staffStatus` so this table and the staff table cannot disagree —
                         which they have done twice. */}
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
-                        {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
-                      </span>
+                      {notSignedInYet(r) ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-ground-100 text-ground-600"
+                          data-testid={`reviewer-not-signed-in-${r.id}`}>{t('admin.team.notSignedIn')}</span>
+                      ) : (
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                          STAFF_STATUS_TONE[staffStatusKey(r)]}`}>
+                          {t(`admin.reviewers.status.${staffStatusKey(r)}`)}
+                        </span>
+                      )}
                     </td>
                     {/* ⚠ "NOT RECORDED" IS NOT "NEVER SIGNED IN". The column is best-effort and
                         empty for everybody predating it, so a blank must never read as an

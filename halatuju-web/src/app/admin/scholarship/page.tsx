@@ -16,16 +16,18 @@ import TableFrame from '@/components/admin/TableFrame'
 import CaseListPhoneTools, { type CaseSortKey } from '@/components/admin/CaseListPhoneTools'
 import NewNoteMark from '@/components/admin/NewNoteMark'   // #73: "New note" by the name
 import ReturnedByQcMark from '@/components/admin/ReturnedByQcMark'   // #86
-import { bucketBadge, type Reviewer } from '@/lib/assignOptions'
+import { bucketBadge } from '@/lib/assignOptions'
 import { AssignedCell } from '@/components/admin/AssignListPicker'
 import { canAccess, effectiveRole } from '@/lib/navigation'
 import { holdsDoor } from '@/lib/pageGuard'
 import {
   getScholarshipApplications,
-  getAssignableAdmins,
+  getAssigneeFilter,
   getSourceNames,
   DEFAULT_ADMIN_PAGE_SIZE,
   type AdminScholarshipListData,
+  type AssigneeFilterPast,
+  type AssigneeFilterPerson,
 } from '@/lib/admin-api'
 import { Pagination } from '@/components/Pagination'
 import { lazySource } from '@/components/source/LazySource'
@@ -84,10 +86,10 @@ function StaffScholarshipList() {
   // `?programme=` narrows this list to that gift (TD-296); with none it stays the all-gifts list.
   const urlRead = useGiftInUrl()
   const [data, setData] = useState<AdminScholarshipListData | null>(null)
-  // Reviewers for the assignee filter's "By reviewer" group (the list itself holds no picker, F1 / I-13).
-  const [reviewers, setReviewers] = useState<Reviewer[]>([])
-  // Past assignees (org-fenced, incl. inactive/role-changed) — the filter's "Past reviewers".
-  const [pastAssignees, setPastAssignees] = useState<Array<{ id: number; name: string }>>([])
+  // The assignee filter's two groups (Reviewer Fix B; the list itself holds no picker, F1 / I-13): the
+  // current reviewers of the chosen gift ("By reviewer") and the other holders of its cases ("Past reviewers").
+  const [reviewers, setReviewers] = useState<AssigneeFilterPerson[]>([])
+  const [pastAssignees, setPastAssignees] = useState<AssigneeFilterPast[]>([])
   const [bucket, setBucket] = useState('')
   const [statusF, setStatusF] = useState('')
   const [source, setSource] = useState('')
@@ -176,18 +178,41 @@ function StaffScholarshipList() {
 
   const apps = data?.applications ?? []
 
-  // Reviewers for the assignment dropdown AND the assignee filter's "By reviewer" group — fetched once,
-  // for whoever sees either (TD-623 review: QC reads every application and so gets the filter without
-  // the assign door; the server's `assignable-admins` answers any staff caller, org-scoped for a non-super).
+  // The assignee filter's names (Reviewer Fix B, 2026-12-02): their OWN list (`?for=filter`), never the
+  // assign pickers' — only the current reviewers of the chosen gift and the past holders of its cases,
+  // read again when the gift changes. Waits for `urlRead` like the list; only the newest reply lands
+  // (TD-298). QC reads every application and so gets the filter without the assign door (TD-623 review).
+  // ⚠ The old gift's names go AT ONCE (review L2): a person of the gift you left is never offered while
+  // the new gift's names load, nor after the call fails (`namesLoaded` with empty groups).
+  const [namesLoaded, setNamesLoaded] = useState(false)
   useEffect(() => {
-    if (!token || !canFilterByAssignee) return
-    getAssignableAdmins({ token })
+    if (!token || !canFilterByAssignee || !urlRead) return
+    let current = true
+    setNamesLoaded(false)
+    setReviewers([])
+    setPastAssignees([])
+    getAssigneeFilter(chosen || undefined, { token })
       .then((r) => {
-        setReviewers(r.admins.map((a) => ({ id: a.id, name: a.name, role: a.role, languages: a.languages || [], assignable: a.assignable, paused: a.paused, gifts: a.gifts })))
+        if (!current) return
+        setReviewers(r.reviewers ?? [])
         setPastAssignees(r.past_assignees ?? [])
       })
       .catch(() => {})
-  }, [token, canFilterByAssignee])
+      .finally(() => { if (current) setNamesLoaded(true) })
+    return () => { current = false }
+  }, [token, canFilterByAssignee, urlRead, chosen])
+  // A person filter names someone in the groups, or is not shown at all: once the names are in, a person
+  // they lack (the gift changed, or the call failed) is dropped, so the list is never filtered by someone
+  // the select cannot show. While they load, the select keeps the person (a "Loading" option, below) —
+  // never "Anyone" over a filtered list, and a person from the URL survives the first load.
+  const personF = /^\d+$/.test(assignedF) ? Number(assignedF) : null
+  const personKnown = personF !== null
+    && [...reviewers, ...pastAssignees].some((p) => p.id === personF)
+  useEffect(() => {
+    if (!namesLoaded || personF === null || personKnown) return
+    setAssignedF('')
+    setPage(1)
+  }, [namesLoaded, personF, personKnown])
 
   // The Source filter and tooltips: the source names, read separately — NOT added to the list
   // endpoint (pinned at 4 queries). Since sources Sprint C every list role may read them (reviewer
@@ -262,27 +287,29 @@ function StaffScholarshipList() {
         {canFilterByAssignee && (
           // Admin/super view this filter (it's hidden for reviewers, whose list is self-scoped).
           // "Assigned to me" is dropped — applicants are assigned to reviewers, not to admins —
-          // and replaced with each active reviewer, so an admin can filter by who's reviewing.
+          // and replaced with the chosen gift's current reviewers, so an admin can filter by who's reviewing.
           <select value={assignedF} onChange={(e) => changeFilter(setAssignedF)(e.target.value)} aria-label={t('admin.scholarship.allAssignees')} className="border rounded-lg px-3 py-2 text-sm">
             <option value="">{t('admin.scholarship.allAssignees')}</option>
             <option value="none">{t('admin.scholarship.unassigned')}</option>
             {assignedF === 'me' && <option value="me">{t('admin.scholarship.chip.me')}</option>}
+            {personF !== null && !personKnown && <option value={assignedF}>{t('common.loading')}</option>}
             {reviewers.length > 0 && (
               <optgroup label={t('admin.scholarship.byReviewer')}>
                 {reviewers.map((rv) => <option key={rv.id} value={rv.id}>{rv.name}</option>)}
               </optgroup>
             )}
-            {/* Past reviewers — still on record as some application's assignee but no longer in
-                the current staff list (inactive / role-changed). Filtering by them surfaces
-                their old cases; they are NOT offered by the assign dropdowns. */}
-            {(() => {
-              const past = pastAssignees.filter((p) => !reviewers.some((rv) => rv.id === p.id))
-              return past.length > 0 && (
-                <optgroup label={t('admin.scholarship.pastReviewers')}>
-                  {past.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </optgroup>
-              )
-            })()}
+            {/* Past reviewers — still holding one of the gift's cases but not a current reviewer of it
+                (revoked, role changed, or invited and never signed in — labelled, so they stay findable).
+                Filtering by them surfaces their cases; they are NOT offered by the assign dropdowns. */}
+            {pastAssignees.length > 0 && (
+              <optgroup label={t('admin.scholarship.pastReviewers')}>
+                {pastAssignees.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.signed_in ? p.name : t('admin.scholarship.pastNotSignedIn', { name: p.name })}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         )}
         {canAssign && (

@@ -268,6 +268,18 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         `award_withdrawal_chain` asks the SAME question the case detail asks)."""
         return b40_scope(admin)
 
+    def _case_list_fence(self, admin, qs):
+        """THE Applications list's read fence on ``qs``, ONE home for every reader of "the cases this
+        caller's list holds" (the list itself; the Assigned-to filter, Reviewer Fix B). Returns
+        ``(qs|None, refusal|None)``: no B40 scope (partner, finance) is the list's 403 (`_deny_role`);
+        otherwise the organisation fence (`_org_scoped`), and a reviewer's 'assigned' scope narrows to
+        the cases assigned to them. Lazy: no query runs here."""
+        scope = self._b40_scope(admin)
+        if scope == 'none':
+            return None, self._deny_role()
+        qs = self._org_scoped(qs, admin)   # tenant fence (Sprint 3a) — super sees all
+        return (qs.filter(assigned_to=admin) if scope == 'assigned' else qs), None
+
     # ── Organisation fence (platform Sprint 3a) ────────────────────────────────
     # The tenant wall on the B40 admin surface. Access control keys off
     # PartnerAdmin.owning_organisation (NOT the referral `org`). Invisible while

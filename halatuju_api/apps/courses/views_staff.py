@@ -499,10 +499,9 @@ class AdminListView(PartnerAdminMixin, APIView):
                 # disagreed about who had stepped back (2026-08-03, stored-field-with-no-surface).
                 'paused': a.paused_at is not None,
                 'paused_at': a.paused_at.isoformat() if a.paused_at else None,
-                # ⚠ NULL is NOT RECORDED, never "never signed in". Both columns start empty for
-                # everybody who was already here, and the Supabase backfill is best-effort, so a
-                # screen that renders these must say "not recorded" rather than accuse somebody of
-                # having ignored their invitation.
+                # ⚠ A NULL `first_seen_at` means "never signed in": a pending invitee, NOT working staff
+                # (owner's rule, 2026-12-01). It is not an accusation: the person may simply not have been
+                # asked yet. `last_seen_at` stays "not recorded" for rows that predate the column.
                 'first_seen_at': a.first_seen_at.isoformat() if a.first_seen_at else None,
                 'last_seen_at': a.last_seen_at.isoformat() if a.last_seen_at else None,
                 'dormant_days': _dormant_for(a),

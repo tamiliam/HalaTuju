@@ -215,9 +215,13 @@ class TestFinanceHasNoB40Scope(OrgFenceMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
+        # Both are SIGNED IN: a never-signed-in invitee is on no picker, so the finance person's absence
+        # from the dropdown must be down to the role, and the reviewer (the positive control) must show.
         cls.finance_a = PartnerAdmin.objects.create(
             supabase_user_id='fin-a', role='finance', is_active=True,
-            owning_organisation=cls.org_a, name='Fin A', email='fina@x.com')
+            owning_organisation=cls.org_a, name='Fin A', email='fina@x.com',
+            first_seen_at=timezone.now())
+        PartnerAdmin.objects.filter(pk=cls.reviewer_a.pk).update(first_seen_at=timezone.now())
 
     def test_b40_scope_is_none(self):
         self.assertEqual(_AdminBase()._b40_scope(self.finance_a), 'none')
