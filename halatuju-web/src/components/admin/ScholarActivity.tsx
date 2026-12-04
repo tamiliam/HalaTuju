@@ -41,7 +41,7 @@ function merge(have: Entry[], more: Entry[]): Entry[] {
  * the raw meta, so a payment's run reference reads as a sentence and nothing internal leaks as JSON.
  * ⚠ The photo links are signed for about an hour; they are never kept beyond this page.
  */
-export default function ScholarActivity({ id, token, compact = false, readOnly = false }: {
+export default function ScholarActivity({ id, token, compact = false, readOnly = false, canMarkStaffOnly = false }: {
   id: number
   token: string | null
   /** The Overview's side panel: the latest 6 per load and no filter. */
@@ -49,6 +49,8 @@ export default function ScholarActivity({ id, token, compact = false, readOnly =
   /** A CLOSED file is read-only (owner ruling 2026-10-29): no composer — the server refuses a
    *  write too (409 `file_closed`). */
   readOnly?: boolean
+  /** S5: the server's `controls.can_mark_staff_only` (never a mentor, Q3): off hides the Staff only toggle. */
+  canMarkStaffOnly?: boolean
 }) {
   const { t } = useT()
   const { showToast } = useToast()
@@ -206,7 +208,7 @@ export default function ScholarActivity({ id, token, compact = false, readOnly =
         <p className="mt-3 border-t border-ground-100 pt-3 text-sm text-ground-500" data-testid="activity-read-only">
           {t('admin.scholars.activity.readOnly')}
         </p>
-      ) : <ActivityComposer onSave={save} />}
+      ) : <ActivityComposer onSave={save} canMarkStaffOnly={canMarkStaffOnly} />}
     </section>
   )
 }
