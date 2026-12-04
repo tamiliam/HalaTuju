@@ -36,8 +36,14 @@ export interface AdminResolutionItem {
   resolved_at: string | null
   // Vircle setup task only (served by the serializer for every item; null elsewhere).
   vircle_expected?: 'principal' | 'child' | null
-  // H7: the reasons an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required.
+  // H7 + income S1b: the reasons a Check 2 document ask accepts for "I don't have this"; [] when it
+  // cannot be declined (a post-award task, a question). `decline_list` names their label list
+  // (a document type, or 'general'; null when not declinable). Read through lib/declineList.
   decline_reasons?: string[]
+  decline_list?: string | null
+  // Income S2: the owner-approved tier. The Outstanding panel tags a 'useful' item; it moves no
+  // verdict, stage, score or hold. A payload predating the field reads as 'important'.
+  weight?: 'important' | 'useful'
 }
 
 /** Coordinator raises a new resolution item (free-text or doc request) for the

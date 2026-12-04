@@ -19,7 +19,14 @@ const t = (key: string, params?: Record<string, string>) => {
   return s
 }
 
+// The server serves the year chip (kind 'year', amber off-route, green on-route) and none without a year.
+const yearChip = (exam_year: string, exam_year_status: string) => (exam_year ? [{
+  key: 'stpmExamYear', status: exam_year_status === 'current' ? 'verified' : 'partial',
+  state: exam_year_status === 'current' ? 'green' : 'amber',
+  student_action: 'none', reason: exam_year_status, kind: 'year', value: exam_year }] : [])
+
 const higherDoc = (exam_year: string, exam_year_status: string) => ({
+  chips: yearChip(exam_year, exam_year_status), chip_pill: 'unread',
   id: 7, doc_type: 'higher_results', household_member: '', original_filename: 'stpm.pdf', storage_path: 'x',
   uploaded_at: '2026-10-30T00:00:00Z', superseded_at: null, results_kind: 'stpm',
   higher_check: {

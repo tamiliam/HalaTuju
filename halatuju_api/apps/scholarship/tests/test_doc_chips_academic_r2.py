@@ -154,18 +154,50 @@ class KindUnknownTests(SimpleTestCase):
         self.assertEqual(O.pill_for(O.chips_for(doc)), 'check')
         self.assertEqual(S.pill_for(S.chips_for(doc)), 'check')
 
-    def test_grey_when_nothing_to_compare_or_an_undeclared_upload(self):
+    def test_grey_when_nothing_to_compare(self):
         for name, extra in (('no kind held', {'kind_held': ''}), ('kind held missing', {'kind_held': None}),
-                            ('undeclared upload', {'kind_detected': 'stpm'}),
-                            ('not read', {'kind_detected': '', 'readable': None}),
-                            ('read, nothing usable', {'kind_detected': '', 'readable': False})):
+                            ('not read', {'kind_detected': '', 'readable': None})):
+
             with self.subTest(name):
                 doc = higher(kind_status='', **extra)
                 self.assertEqual(officer(doc)['kind'], 'grey')
                 self.assertEqual(student(doc)['kind'], ('grey', 'none'))
 
+    def test_read_nothing_usable_is_amber_unreadable(self):
+        # TD-815 (2026-12-01): was grey; now amber 'unreadable' like the other chips on that upload.
+        doc = higher(kind_status='', kind_detected='', readable=False)
+        self.assertEqual(officer(doc)['kind'], 'amber')
+        self.assertEqual(reason(doc, 'kind'), 'unreadable')
+        self.assertEqual(student(doc)['kind'], ('amber', 'reupload'))
+
     def test_the_cap_still_wins(self):
         doc = higher(auth('not_higher_results'), kind_status='', kind_detected='')
+        self.assertEqual(student(doc)['kind'], ('red', 'reupload'))
+
+
+class KindUndeclaredTests(SimpleTestCase):
+    """TD-814 (owner 1 Dec, pick a): an undeclared upload (kind held, kind detected, status '') is amber."""
+
+    def test_undeclared_is_amber_we_check_and_the_pill_says_check_for_both(self):
+        doc = higher(kind_status='', kind_detected='stpm', cgpa_entered=None, cgpa_status='pending',
+                     grades_status='not_compared')
+        self.assertEqual(officer(doc)['kind'], 'amber')
+        self.assertEqual(reason(doc, 'kind'), 'kind_undeclared')
+        self.assertEqual(student(doc)['kind'], ('amber', 'we_check'))
+        self.assertEqual(O.pill_for(O.chips_for(doc)), 'check')
+        self.assertEqual(S.pill_for(S.chips_for(doc)), 'check')
+        self.assertEqual(A.student_action('kind', 'amber', 'kind_undeclared', False), 'we_check')
+
+    def test_a_declared_upload_is_unchanged(self):
+        for name, extra, state in (('match', {'kind_status': 'match', 'kind_detected': 'stpm'}, 'green'),
+                                   ('different', {'kind_status': 'different', 'kind_detected': 'matric'}, 'red')):
+            with self.subTest(name):
+                doc = higher(**extra)
+                self.assertEqual(officer(doc)['kind'], state)
+                self.assertNotEqual(reason(doc, 'kind'), 'kind_undeclared')
+
+    def test_the_cap_still_wins(self):
+        doc = higher(auth('not_higher_results'), kind_status='', kind_detected='stpm')
         self.assertEqual(student(doc)['kind'], ('red', 'reupload'))
 
 

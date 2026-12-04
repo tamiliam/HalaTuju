@@ -19,13 +19,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -43,13 +45,15 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_name"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     }
    ],
    "pill": "check"
@@ -67,19 +71,21 @@
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     }
    ],
    "pill": "unread"
   },
   {
-   "name": "ic wrong type caps",
+   "name": "ic wrong type caps, type first",
    "doc": {
     "id": 4,
     "doc_type": "ic",
@@ -93,28 +99,31 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_ic"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "ic suspect keeps reads",
+   "name": "ic suspect keeps reads, type first",
    "doc": {
     "id": 5,
     "doc_type": "ic",
@@ -128,22 +137,25 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "genuine",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_near"
     }
    ],
    "pill": "check"
@@ -163,22 +175,25 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "final_owed"
+    },
+    {
      "key": "name",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_read"
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "finalOwed",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "no_ref"
     }
    ],
    "pill": "unread"
@@ -197,21 +212,24 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "relationship",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -230,18 +248,20 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     }
    ],
-   "pill": "verified"
+   "pill": "unread"
   },
   {
    "name": "parent ic brother check_both",
@@ -257,27 +277,30 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "relationship",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "check_both"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "parent ic unreadable",
+   "name": "parent ic unreadable: name and number amber",
    "doc": {
     "id": 10,
     "doc_type": "parent_ic",
@@ -290,27 +313,30 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     },
     {
      "key": "relationship",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unknown"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "parent ic wrong card display flag",
+   "name": "parent ic wrong card display flag: name and number amber",
    "doc": {
     "id": 11,
     "doc_type": "parent_ic",
@@ -325,21 +351,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "wrong_card"
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrong_card",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "wrong_card"
     }
    ],
    "pill": "check"
@@ -360,27 +382,30 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "relationship",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "partial"
     }
    ],
    "pill": "check"
   },
   {
-   "name": "parent ic legacy wrong card",
+   "name": "parent ic legacy wrong card: name and number amber",
    "doc": {
     "id": 13,
     "doc_type": "parent_ic",
@@ -393,21 +418,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "wrong_card"
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrong_card",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "wrong_card"
     }
    ],
    "pill": "check"
@@ -430,22 +451,25 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_ic"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
-    },
-    {
-     "key": "wrongType",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_ic"
     }
    ],
    "pill": "check"
@@ -1047,38 +1071,38 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "pathway",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "official",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "reportingDate",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "2026-07-01",
+     "reason": "read"
     },
     {
      "key": "intakeYear",
      "status": "verified",
      "state": "green",
      "kind": "year",
-     "value": "2026"
+     "value": "2026",
+     "reason": "current"
     }
    ],
    "pill": "verified"
@@ -1102,34 +1126,39 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "unreadable"
     },
     {
      "key": "pathway",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "official",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "differs"
     },
     {
      "key": "reportingDate",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_shown"
     }
    ],
    "pill": "check"
@@ -1157,31 +1186,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "unknown",
      "state": "grey",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "pathway",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "official",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "set_by_offer"
     },
     {
      "key": "reportingDate",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1 Julai",
+     "reason": "read"
     }
    ],
    "pill": "verified"
@@ -1207,41 +1235,48 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    },
+    {
      "key": "name",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "ic_no",
      "status": "not",
      "state": "red",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "mismatch"
     },
     {
      "key": "pathway",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "official",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_offer_letter"
     },
     {
      "key": "reportingDate",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "x",
+     "reason": "read"
     },
     {
      "key": "intakeYear",
      "status": "partial",
      "state": "amber",
      "kind": "year",
-     "value": "2024"
+     "value": "2024",
+     "reason": "off"
     }
    ],
    "pill": "check"
@@ -1267,28 +1302,33 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
-     "key": "official",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "unknown"
     },
     {
      "key": "reportingDate",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "x",
+     "reason": "read"
     }
    ],
-   "pill": "check"
+   "pill": "verified"
   },
   {
    "name": "offer pending pending",
@@ -1303,18 +1343,34 @@
    "chips": [
     {
      "key": "name",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
     },
     {
      "key": "ic_no",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
     }
    ],
-   "pill": "check"
+   "pill": "unread"
   },
   {
    "name": "offer switched",
@@ -1338,31 +1394,30 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
-     "key": "official",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "switched"
     },
     {
      "key": "reportingDate",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "switched",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "x",
+     "reason": "read"
     }
    ],
    "pill": "check"
@@ -2966,15 +3021,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
     }
    ],
    "pill": "check"
@@ -3050,27 +3107,8 @@
     "doc_type": "offer_letter",
     "pathway_check": {}
    },
-   "chips": [
-    {
-     "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "ic_no",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact"
-    },
-    {
-     "key": "reportingDate",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
-    }
-   ],
-   "pill": "check"
+   "chips": [],
+   "pill": "unread"
   },
   {
    "name": "str empty check object",
@@ -3322,13 +3360,15 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     }
    ],
    "pill": "verified"
@@ -3349,18 +3389,20 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
     }
    ],
-   "pill": "verified"
+   "pill": "unread"
   },
   {
    "name": "parent_ic readable 1, wrong_card an empty object",
@@ -3375,21 +3417,17 @@
    "chips": [
     {
      "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "wrong_card"
     },
     {
      "key": "ic_no",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
-    },
-    {
-     "key": "wrong_card",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "wrong_card"
     }
    ],
    "pill": "check"
@@ -3514,31 +3552,29 @@
      "key": "name",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "ic_no",
      "status": "verified",
      "state": "green",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "match"
     },
     {
      "key": "pathway",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact"
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "switched"
     },
     {
      "key": "reportingDate",
      "status": "partial",
      "state": "amber",
-     "kind": "fact"
-    },
-    {
-     "key": "switched",
-     "status": "partial",
-     "state": "amber",
-     "kind": "fact"
+     "kind": "fact",
+     "reason": "not_shown"
     }
    ],
    "pill": "check"
@@ -6813,73 +6849,6 @@
    "pill": "verified"
   },
   {
-   "name": "S5R2 higher undeclared kind detected stays grey",
-   "doc": {
-    "id": 7627,
-    "doc_type": "higher_results",
-    "higher_check": {
-     "exam_year": "2025",
-     "exam_year_status": "current",
-     "readable": true,
-     "cgpa_slip": 3.5,
-     "cgpa_entered": 3.5,
-     "name": "match",
-     "kind_held": "stpm",
-     "kind_detected": "stpm",
-     "kind_status": "",
-     "cgpa_status": "match",
-     "grades_status": "not_compared",
-     "unrecognised": [],
-     "uncertain": [],
-     "unchecked": []
-    },
-    "authenticity": {
-     "status": "genuine",
-     "reason": "",
-     "doc_seen": ""
-    }
-   },
-   "chips": [
-    {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact",
-     "reason": "match"
-    },
-    {
-     "key": "kind",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact",
-     "reason": ""
-    },
-    {
-     "key": "cgpa",
-     "status": "verified",
-     "state": "green",
-     "kind": "fact",
-     "reason": "match"
-    },
-    {
-     "key": "results",
-     "status": "unknown",
-     "state": "grey",
-     "kind": "fact",
-     "reason": "not_compared"
-    },
-    {
-     "key": "stpmExamYear",
-     "status": "verified",
-     "state": "green",
-     "kind": "year",
-     "value": "2025",
-     "reason": "current"
-    }
-   ],
-   "pill": "verified"
-  },
-  {
    "name": "S5R2 higher final owed is an amber type",
    "doc": {
     "id": 7628,
@@ -7841,6 +7810,1768 @@
     }
    ],
    "pill": "check"
+  },
+  {
+   "name": "TD806 slip period far after the upload is amber",
+   "doc": {
+    "id": 7701,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2026-01-15T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Okt 2099"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "TD806 slip period one month after the upload stays green",
+   "doc": {
+    "id": 7702,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2098-12-20T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Jan 2099"
+      }
+     ]
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1200"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "TD815 higher kind on an unreadable upload with a kind held is amber",
+   "doc": {
+    "id": 7801,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "TD815 higher kind on an unreadable upload with no kind held stays grey",
+   "doc": {
+    "id": 7802,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S5R2 higher undeclared kind detected is amber (TD-814)",
+   "doc": {
+    "id": 7627,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "match",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "kind_undeclared"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_compared"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025",
+     "reason": "current"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "TD-814 higher undeclared upload kind is amber kind_undeclared",
+   "doc": {
+    "id": 9701,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": null,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "kind_undeclared"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_compared"
+    },
+    {
+     "key": "stpmExamYear",
+     "status": "verified",
+     "state": "green",
+     "kind": "year",
+     "value": "2025",
+     "reason": "current"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer suspect type amber first",
+   "doc": {
+    "id": 7700,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer not offer letter: type red, name ic keep, pathway grey",
+   "doc": {
+    "id": 9702,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "mismatch",
+     "ic": "unreadable",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "not_offer_letter",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer likely genuine hides type",
+   "doc": {
+    "id": 9703,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S7 offer name partial amber",
+   "doc": {
+    "id": 7703,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "partial",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "partial"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer name uncertain amber",
+   "doc": {
+    "id": 7704,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "uncertain",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "uncertain"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer name unreadable amber",
+   "doc": {
+    "id": 7705,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "unreadable",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer name mismatch red",
+   "doc": {
+    "id": 7706,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "mismatch",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer name pending grey",
+   "doc": {
+    "id": 7707,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "pending",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S7 offer ic unreadable amber",
+   "doc": {
+    "id": 7708,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "unreadable",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer ic mismatch red",
+   "doc": {
+    "id": 7709,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "mismatch",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer ic pending amber (owner s7a)",
+   "doc": {
+    "id": 7710,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "pending",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer ic not printed grey no reason",
+   "doc": {
+    "id": 7711,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "not_printed",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": ""
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S7 offer pathway mismatch amber",
+   "doc": {
+    "id": 7712,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "mismatch",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer pathway unknown grey, rest green verified",
+   "doc": {
+    "id": 7713,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "unknown",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "unknown"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S7 offer pathway set by offer green",
+   "doc": {
+    "id": 7714,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "unknown",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "pathway_set_by_offer": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "set_by_offer"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S7 offer switched folds into pathway",
+   "doc": {
+    "id": 7715,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "switched_from": {
+      "programme": "SAMPLE A",
+      "institution": "SAMPLE B"
+     }
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "switched"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer switched with mismatch keeps mismatch",
+   "doc": {
+    "id": 7716,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "mismatch",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "switched_from": {
+      "programme": "X"
+     }
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer reporting date not official is plain",
+   "doc": {
+    "id": 7717,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": false
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "1 Jul 2026",
+     "reason": "read"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "S7 offer reporting date blank amber not shown",
+   "doc": {
+    "id": 7718,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "",
+     "reporting_official": false
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_shown"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 offer unread letter grey chips",
+   "doc": {
+    "id": 7719,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "pending",
+     "ic": "pending",
+     "pathway": "unknown",
+     "reporting_date": "",
+     "reporting_official": false
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "pending"
+    }
+   ],
+   "pill": "unread"
+  },
+  {
+   "name": "S7 offer sample copy suspect",
+   "doc": {
+    "id": 7720,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "official"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 r1 offer not offer letter: blank reporting date greys",
+   "doc": {
+    "id": 7721,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "",
+     "reporting_official": false
+    },
+    "authenticity": {
+     "status": "not_offer_letter",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "not_offer_letter"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "S7 r1 offer read letter ic pending amber reads check (owner s7a)",
+   "doc": {
+    "id": 7722,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "pending",
+     "pathway": "unknown",
+     "reporting_date": "x",
+     "reporting_official": false
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "pending"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "unknown"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "plain",
+     "value": "x",
+     "reason": "read"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "ic name unreadable is amber",
+   "doc": {
+    "id": 9704,
+    "doc_type": "ic",
+    "vision_name_verdict": "unreadable",
+    "vision_nric_verdict": "match",
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "ic number unreadable, likely genuine shows no type",
+   "doc": {
+    "id": 9705,
+    "doc_type": "ic",
+    "vision_name_verdict": "match",
+    "vision_nric_verdict": "unreadable",
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "unreadable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "parent ic matches the proof",
+   "doc": {
+    "id": 9706,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "030303-14-0101",
+     "name_status": "match",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "verified"
+  },
+  {
+   "name": "parent ic proof mismatch is red",
+   "doc": {
+    "id": 9707,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "030303-14-0102",
+     "name_status": "match",
+     "proof_name_status": "mismatch",
+     "proof_nric_status": "mismatch"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    },
+    {
+     "key": "ic_no",
+     "status": "not",
+     "state": "red",
+     "kind": "fact",
+     "reason": "mismatch"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "parent ic no proof yet is grey",
+   "doc": {
+    "id": 9708,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "030303-14-0103",
+     "name_status": "match",
+     "display_proof_name_status": "no_ref",
+     "display_proof_nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "no_ref"
+    },
+    {
+     "key": "ic_no",
+     "status": "unknown",
+     "state": "grey",
+     "kind": "fact",
+     "reason": "no_ref"
+    }
+   ],
+   "pill": "unread"
+  },
+  {
+   "name": "parent ic no number read: ic no amber",
+   "doc": {
+    "id": 9709,
+    "doc_type": "parent_ic",
+    "income_ic_check": {
+     "readable": true,
+     "member": "mother",
+     "nric": "",
+     "name_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "not_readable"
+    }
+   ],
+   "pill": "check"
+  },
+  {
+   "name": "parent ic suspect: type first, no relationship chip",
+   "doc": {
+    "id": 9710,
+    "doc_type": "parent_ic",
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "readable": true,
+     "member": "father",
+     "nric": "030303-14-0104",
+     "name_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "kind": "fact",
+     "reason": "suspect"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    },
+    {
+     "key": "ic_no",
+     "status": "verified",
+     "state": "green",
+     "kind": "fact",
+     "reason": "match"
+    }
+   ],
+   "pill": "check"
   }
  ],
  "_about_student": "Chip standard S1: student_cases, SYNTHETIC data only. pytest checks doc_chips_student.chips_for; jest renders today's student checklists on the SAME cases and reads the badges off the screen.",
@@ -7869,7 +9600,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -7877,7 +9608,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "address",
@@ -7885,7 +9616,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.icCheck.fromIc"
+     "label": "scholarship.docs.icCheck.address"
     }
    ]
   },
@@ -7911,22 +9642,22 @@
      "key": "icNo",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.mismatch"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.partial"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student ic unreadable and pending",
+   "name": "student ic unreadable amber reupload and pending amber we check",
    "doc": {
     "id": 9003,
     "doc_type": "ic",
@@ -7945,24 +9676,24 @@
    "chips": [
     {
      "key": "icNo",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.none"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.unreadable"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student ic suspect shows the ic note",
+   "name": "student ic suspect shows the type chip",
    "doc": {
     "id": 9004,
     "doc_type": "ic",
@@ -7980,12 +9711,20 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
      "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -7993,20 +9732,12 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.icCheck.notGenuine"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student ic likely_genuine still shows the note",
+   "name": "student ic likely_genuine: no type chip and no note",
    "doc": {
     "id": 9005,
     "doc_type": "ic",
@@ -8029,7 +9760,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -8037,15 +9768,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.icCheck.notGenuine"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -8068,12 +9791,20 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
      "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -8081,7 +9812,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.match"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "genuineness",
@@ -8128,7 +9859,8 @@
      "address": "SAMPLE ADDRESS 1",
      "proof_kind": "str",
      "proof_name_status": "match",
-     "proof_nric_status": "match"
+     "proof_nric_status": "match",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -8143,7 +9875,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.matchesProof"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -8151,7 +9883,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.matchesProof"
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "address",
@@ -8159,7 +9891,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.address"
     }
    ]
   },
@@ -8175,7 +9907,8 @@
      "address": "",
      "proof_kind": "salary_slip",
      "proof_name_status": "mismatch",
-     "proof_nric_status": "mismatch"
+     "proof_nric_status": "mismatch",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -8188,22 +9921,22 @@
      "key": "icNo",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.proofMismatch"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
      "status": "not",
      "state": "red",
-     "student_action": "none",
+     "student_action": "fix_entry",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.proofMismatch"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
   {
-   "name": "student parent ic wrong card",
+   "name": "student parent ic wrong card: both amber, we check",
    "doc": {
     "id": 9010,
     "doc_type": "parent_ic",
@@ -8215,7 +9948,8 @@
      "proof_kind": "",
      "proof_name_status": "no_ref",
      "proof_nric_status": "mismatch",
-     "display_wrong_card": true
+     "display_wrong_card": true,
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -8226,19 +9960,19 @@
    "chips": [
     {
      "key": "icNo",
-     "status": "not",
-     "state": "red",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.wrongCard"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -8254,7 +9988,8 @@
      "address": "",
      "proof_kind": "",
      "proof_name_status": "no_ref",
-     "proof_nric_status": "no_ref"
+     "proof_nric_status": "no_ref",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -8264,12 +9999,20 @@
    },
    "chips": [
     {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
      "key": "name",
      "status": "unknown",
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -8286,7 +10029,8 @@
      "proof_kind": "str",
      "proof_name_status": "mismatch",
      "proof_nric_status": "no_ref",
-     "display_proof_name_status": "match"
+     "display_proof_name_status": "match",
+     "readable": true
     },
     "authenticity": {
      "status": "genuine",
@@ -8301,7 +10045,7 @@
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.icCheck.fromTheirIc"
+     "label": "scholarship.docs.icCheck.icNo"
     },
     {
      "key": "name",
@@ -8309,7 +10053,7 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.incomeIcCheck.matchesProof"
+     "label": "scholarship.docs.icCheck.name"
     }
    ]
   },
@@ -8325,7 +10069,8 @@
      "address": "",
      "proof_kind": "",
      "proof_name_status": "no_ref",
-     "proof_nric_status": "no_ref"
+     "proof_nric_status": "no_ref",
+     "readable": true
     },
     "authenticity": {
      "status": "suspect",
@@ -9969,15 +11714,31 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
+     "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     },
     {
      "key": "programme",
@@ -9985,7 +11746,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
     },
     {
      "key": "institution",
@@ -9993,7 +11755,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
     },
     {
      "key": "issuer",
@@ -10001,7 +11764,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
     },
     {
      "key": "date",
@@ -10009,7 +11773,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
     },
     {
      "key": "address",
@@ -10017,7 +11782,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
     }
    ]
   },
@@ -10054,31 +11820,49 @@
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
-     "status": "partial",
-     "state": "amber",
+     "key": "icNo",
+     "status": "unknown",
+     "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.partial"
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     },
     {
      "key": "programme",
-     "status": "partial",
-     "state": "amber",
+     "status": "unknown",
+     "state": "grey",
      "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.mismatch"
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
     },
     {
      "key": "institution",
-     "status": "partial",
-     "state": "amber",
+     "status": "unknown",
+     "state": "grey",
      "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.mismatch"
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
     }
    ]
   },
@@ -10113,17 +11897,33 @@
      "key": "name",
      "status": "partial",
      "state": "amber",
-     "student_action": "none",
+     "student_action": "we_check",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.uncertain"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
+     "key": "icNo",
      "status": "unknown",
      "state": "grey",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.ic"
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     },
     {
      "key": "programme",
@@ -10131,7 +11931,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
     },
     {
      "key": "institution",
@@ -10139,7 +11940,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
     },
     {
      "key": "date",
@@ -10147,7 +11949,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "2026"
     }
    ]
   },
@@ -10180,19 +11983,35 @@
    "chips": [
     {
      "key": "name",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.unreadable"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
-     "status": "unknown",
-     "state": "grey",
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.pending"
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     }
    ]
   },
@@ -10224,20 +12043,44 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
+     "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     },
     {
      "key": "programme",
@@ -10245,7 +12088,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
     },
     {
      "key": "institution",
@@ -10253,15 +12097,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.genuineness.offerSuspect"
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
     }
    ]
   },
@@ -10293,20 +12130,44 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
+     "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     },
     {
      "key": "programme",
@@ -10314,7 +12175,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
     },
     {
      "key": "institution",
@@ -10322,15 +12184,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
-    },
-    {
-     "key": "genuineness",
-     "status": "partial",
-     "state": "amber",
-     "student_action": "none",
-     "kind": "note",
-     "label": "scholarship.docs.genuineness.offerNotOffer"
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
     }
    ]
   },
@@ -10362,20 +12217,44 @@
    },
    "chips": [
     {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
      "key": "name",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.name"
     },
     {
-     "key": "ic",
+     "key": "icNo",
      "status": "verified",
      "state": "green",
      "student_action": "none",
      "kind": "fact",
-     "label": "scholarship.docs.pathwayCheck.status.match"
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
     },
     {
      "key": "programme",
@@ -10383,7 +12262,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
     },
     {
      "key": "institution",
@@ -10391,7 +12271,8 @@
      "state": "grey",
      "student_action": "none",
      "kind": "plain",
-     "label": "scholarship.docs.pathwayCheck.fromLetter"
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
     },
     {
      "key": "genuineness",
@@ -14301,68 +16182,6 @@
    ]
   },
   {
-   "name": "student S5R2 higher undeclared kind detected stays grey",
-   "doc": {
-    "id": 9627,
-    "doc_type": "higher_results",
-    "higher_check": {
-     "exam_year": "2025",
-     "exam_year_status": "current",
-     "readable": true,
-     "cgpa_slip": 3.5,
-     "cgpa_entered": 3.5,
-     "name": "match",
-     "kind_held": "stpm",
-     "kind_detected": "stpm",
-     "kind_status": "",
-     "cgpa_status": "match",
-     "grades_status": "not_compared",
-     "unrecognised": [],
-     "uncertain": [],
-     "unchecked": []
-    },
-    "authenticity": {
-     "status": "genuine",
-     "reason": "",
-     "doc_seen": ""
-    }
-   },
-   "chips": [
-    {
-     "key": "name",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.name"
-    },
-    {
-     "key": "kind",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.kind"
-    },
-    {
-     "key": "cgpa",
-     "status": "verified",
-     "state": "green",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.cgpa"
-    },
-    {
-     "key": "results",
-     "status": "unknown",
-     "state": "grey",
-     "student_action": "none",
-     "kind": "fact",
-     "label": "scholarship.docs.slipCheck.results"
-    }
-   ]
-  },
-  {
    "name": "student S5R2 higher final owed is an amber type",
    "doc": {
     "id": 9628,
@@ -15559,6 +17378,3250 @@
      "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.relCheck.father"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
+    }
+   ]
+  },
+  {
+   "name": "student TD806 slip period far after the upload",
+   "doc": {
+    "id": 9701,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2026-01-15T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Okt 2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1200"
+    }
+   ]
+  },
+  {
+   "name": "student TD806 slip period one month after the upload",
+   "doc": {
+    "id": 9702,
+    "doc_type": "salary_slip",
+    "uploaded_at": "2098-12-20T10:00:00+08:00",
+    "income_proof_check": {
+     "name": "SAMPLE EARNER",
+     "nric": "000000000001",
+     "name_status": "match",
+     "nric_status": "match",
+     "points": [
+      {
+       "key": "amount",
+       "value": "1200"
+      },
+      {
+       "key": "period",
+       "value": "Jan 2099"
+      }
+     ]
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.icNo"
+    },
+    {
+     "key": "date",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.incomeProofCheck.date"
+    },
+    {
+     "key": "amount",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.incomeProofCheck.amount",
+     "value": "1200"
+    }
+   ]
+  },
+  {
+   "name": "student TD815 higher kind on an unreadable upload",
+   "doc": {
+    "id": 9801,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "stpm",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    }
+   ]
+  },
+  {
+   "name": "student TD815 higher kind unreadable with no kind held",
+   "doc": {
+    "id": 9802,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "",
+     "exam_year_status": "",
+     "readable": false,
+     "cgpa_slip": null,
+     "cgpa_entered": 3.5,
+     "name": "unreadable",
+     "kind_held": "",
+     "kind_detected": "",
+     "kind_status": "",
+     "cgpa_status": "unreadable",
+     "grades_status": "",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    }
+   ]
+  },
+  {
+   "name": "student S5R2 higher undeclared kind detected is amber (TD-814)",
+   "doc": {
+    "id": 9627,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": 3.5,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "match",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "TD-814 higher undeclared upload kind is amber kind_undeclared",
+   "doc": {
+    "id": 9803,
+    "doc_type": "higher_results",
+    "higher_check": {
+     "exam_year": "2025",
+     "exam_year_status": "current",
+     "readable": true,
+     "cgpa_slip": 3.5,
+     "cgpa_entered": null,
+     "name": "match",
+     "kind_held": "stpm",
+     "kind_detected": "stpm",
+     "kind_status": "",
+     "cgpa_status": "pending",
+     "grades_status": "not_compared",
+     "unrecognised": [],
+     "uncertain": [],
+     "unchecked": []
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.name"
+    },
+    {
+     "key": "kind",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.kind"
+    },
+    {
+     "key": "cgpa",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.cgpa"
+    },
+    {
+     "key": "results",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.slipCheck.results"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer suspect type amber first",
+   "doc": {
+    "id": 9700,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer not offer letter: type red, name ic keep, pathway grey",
+   "doc": {
+    "id": 9804,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "mismatch",
+     "ic": "unreadable",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "not_offer_letter",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer likely genuine hides type",
+   "doc": {
+    "id": 9805,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.offerSuspect"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer name partial amber",
+   "doc": {
+    "id": 9703,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "partial",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer name uncertain amber",
+   "doc": {
+    "id": 9704,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "uncertain",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer name unreadable amber",
+   "doc": {
+    "id": 9705,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "unreadable",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer name mismatch red",
+   "doc": {
+    "id": 9706,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "mismatch",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer name pending grey",
+   "doc": {
+    "id": 9707,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "pending",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer ic unreadable amber",
+   "doc": {
+    "id": 9708,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "unreadable",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer ic mismatch red",
+   "doc": {
+    "id": 9709,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "mismatch",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer ic pending amber (owner s7a)",
+   "doc": {
+    "id": 9710,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "pending",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer ic not printed grey no reason",
+   "doc": {
+    "id": 9711,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "not_printed",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer pathway mismatch amber",
+   "doc": {
+    "id": 9712,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "mismatch",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer pathway unknown grey, rest green verified",
+   "doc": {
+    "id": 9713,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "unknown",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer pathway set by offer green",
+   "doc": {
+    "id": 9714,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "unknown",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": "",
+     "pathway_set_by_offer": true
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer switched folds into pathway",
+   "doc": {
+    "id": 9715,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": "",
+     "switched_from": {
+      "programme": "SAMPLE A",
+      "institution": "SAMPLE B"
+     }
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer switched with mismatch keeps mismatch",
+   "doc": {
+    "id": 9716,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "mismatch",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": "",
+     "switched_from": {
+      "programme": "X"
+     }
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer reporting date not official is plain",
+   "doc": {
+    "id": 9717,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": false,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer reporting date blank amber not shown",
+   "doc": {
+    "id": 9718,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "",
+     "reporting_official": false,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer unread letter grey chips",
+   "doc": {
+    "id": 9719,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "pending",
+     "ic": "pending",
+     "pathway": "unknown",
+     "reporting_date": "",
+     "reporting_official": false,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 student offer sample copy suspect",
+   "doc": {
+    "id": 9720,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "1 Jul 2026",
+     "reporting_official": true,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "add_doc",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "1 Jul 2026"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    },
+    {
+     "key": "genuineness",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "none",
+     "kind": "note",
+     "label": "scholarship.docs.genuineness.sampleDoc"
+    }
+   ]
+  },
+  {
+   "name": "S7 r1 student offer not offer letter: blank reporting date greys",
+   "doc": {
+    "id": 9721,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "match",
+     "pathway": "match",
+     "reporting_date": "",
+     "reporting_official": false,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "not_offer_letter",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.type"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.reportingDate"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "S7 r1 student offer empty check is unread",
+   "doc": {
+    "id": 9722,
+    "doc_type": "offer_letter",
+    "pathway_check": {}
+   },
+   "chips": []
+  },
+  {
+   "name": "S7 r1 student offer read letter ic pending amber (owner s7a)",
+   "doc": {
+    "id": 9723,
+    "doc_type": "offer_letter",
+    "pathway_check": {
+     "name": "match",
+     "ic": "pending",
+     "pathway": "unknown",
+     "reporting_date": "x",
+     "reporting_official": false,
+     "candidate_name": "SAMPLE NAME A",
+     "candidate_nric": "000101010001",
+     "programme": "SAMPLE PROGRAMME",
+     "institution": "SAMPLE INSTITUTE",
+     "issuer": "SAMPLE ISSUER",
+     "offer_date": "1 Oct 2026",
+     "intake": "",
+     "address": "SAMPLE ADDRESS 1",
+     "declared_programme": "",
+     "declared_institution": ""
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.name"
+    },
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.icNo"
+    },
+    {
+     "key": "pathway",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.offerCheck.course"
+    },
+    {
+     "key": "reportingDate",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.reportingDate",
+     "value": "x"
+    },
+    {
+     "key": "programme",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.programme",
+     "value": "SAMPLE PROGRAMME"
+    },
+    {
+     "key": "institution",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.institution",
+     "value": "SAMPLE INSTITUTE"
+    },
+    {
+     "key": "issuer",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.issuer",
+     "value": "SAMPLE ISSUER"
+    },
+    {
+     "key": "date",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.date",
+     "value": "1 Oct 2026"
+    },
+    {
+     "key": "address",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
+     "kind": "plain",
+     "label": "scholarship.docs.offerCheck.address",
+     "value": "SAMPLE ADDRESS 1"
+    }
+   ]
+  },
+  {
+   "name": "student str non-string ic number draws no IC No chip",
+   "doc": {
+    "id": 9806,
+    "doc_type": "str",
+    "str_check": {
+     "name": "SAMPLE EARNER",
+     "nric": 12345,
+     "status": "Lulus",
+     "year": "2026",
+     "name_status": "match",
+     "nric_status": "match",
+     "current_status": "current"
+    },
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "recipient",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.recipient"
+    },
+    {
+     "key": "status",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.status"
+    },
+    {
+     "key": "year",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.strCheck.year"
+    }
+   ]
+  },
+  {
+   "name": "student ic wrong type caps red",
+   "doc": {
+    "id": 9807,
+    "doc_type": "ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "vision_name": "TEST STUDENT ONE",
+    "vision_nric": "030303-14-0105",
+    "vision_address": "",
+    "vision_name_verdict": "match",
+    "vision_nric_verdict": "match",
+    "authenticity": {
+     "status": "not_ic",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
+     "key": "icNo",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student ic name mismatch fix entry",
+   "doc": {
+    "id": 9808,
+    "doc_type": "ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "vision_name": "TEST STUDENT ONE",
+    "vision_nric": "030303-14-0106",
+    "vision_address": "",
+    "vision_name_verdict": "mismatch",
+    "vision_nric_verdict": "match",
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    }
+   },
+   "chips": [
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "not",
+     "state": "red",
+     "student_action": "fix_entry",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic not readable: reupload",
+   "doc": {
+    "id": 9809,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "name": "",
+     "nric": "",
+     "address": "",
+     "readable": false,
+     "proof_kind": "",
+     "proof_name_status": "no_ref",
+     "proof_nric_status": "no_ref"
+    }
+   },
+   "chips": [
+    {
+     "key": "icNo",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "reupload",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic suspect: type chip, no note",
+   "doc": {
+    "id": 9810,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "030303-14-0107",
+     "address": "",
+     "readable": true,
+     "proof_kind": "str",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic likely_genuine read: no type chip and no note",
+   "doc": {
+    "id": 9811,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "likely_genuine",
+     "reason": "",
+     "doc_seen": ""
+    },
+    "income_ic_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000101-14-0871",
+     "address": "",
+     "readable": true,
+     "proof_kind": "str",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
+    }
+   ]
+  },
+  {
+   "name": "student parent ic sample copy: type chip and the sample note",
+   "doc": {
+    "id": 9812,
+    "doc_type": "parent_ic",
+    "vision_run_at": "2026-11-01T09:00:00+08:00",
+    "authenticity": {
+     "status": "suspect",
+     "reason": "",
+     "doc_seen": "sample_document"
+    },
+    "income_ic_check": {
+     "name": "TEST STUDENT ONE",
+     "nric": "000101-14-0872",
+     "address": "",
+     "readable": true,
+     "proof_kind": "str",
+     "proof_name_status": "match",
+     "proof_nric_status": "match",
+     "display_proof_name_status": "match",
+     "display_proof_nric_status": "match",
+     "display_wrong_card": false
+    }
+   },
+   "chips": [
+    {
+     "key": "type",
+     "status": "partial",
+     "state": "amber",
+     "student_action": "we_check",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.type"
+    },
+    {
+     "key": "icNo",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.icNo"
+    },
+    {
+     "key": "name",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
+     "kind": "fact",
+     "label": "scholarship.docs.icCheck.name"
     },
     {
      "key": "genuineness",

@@ -240,13 +240,19 @@ def ask_codes(application) -> set:
     owed = (_owed(application) and not answered(application)) or final_owed_kind(application)
     if not owed:
         return set()
-    return {DECLARE_ASK_CODE if _open(application, (DECLARE_ASK_CODE,)) else ASK_CODE}   # one card
+    return {DECLARE_ASK_CODE if _owning(application, (DECLARE_ASK_CODE,)) else ASK_CODE}   # one card
 
 
-def _open(application, codes) -> bool:
+def _owning(application, codes) -> bool:
+    """Income S1b: the ask still OWNS the card when it is open OR the student declined it ("I don't
+    have this"). A decline closes the ask and changes nothing else: no new card for the same document
+    (ASK_CODE after a declined DECLARE_ASK_CODE) and no S3 ticket raised beside it."""
+    from django.db.models import Q
+
     from .models import ResolutionItem
-    return ResolutionItem.objects.filter(application=application, source='check2', code__in=codes,
-                                         status='open').exists()
+    from .optional_asks import declined_q
+    return ResolutionItem.objects.filter(application=application, source='check2', code__in=codes).filter(
+        Q(status='open') | declined_q()).exists()
 
 
 def ask_owns_higher_tickets(application) -> bool:
@@ -254,7 +260,7 @@ def ask_owns_higher_tickets(application) -> bool:
     higher results? Then it is the one Action-Centre card for that document, and S3's own
     higher-results tickets (`higher_results_unreadable` …, raised on the `late_anchor` card) are not
     raised beside it. The reviewer still sees the reason on the Academic card."""
-    return bool(_owed(application) or undeclared(application)) and _open(application, (ASK_CODE, DECLARE_ASK_CODE))
+    return bool(_owed(application) or undeclared(application)) and _owning(application, (ASK_CODE, DECLARE_ASK_CODE))
 
 
 def owes_higher(application) -> bool:

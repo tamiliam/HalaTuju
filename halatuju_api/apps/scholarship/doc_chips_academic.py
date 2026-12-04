@@ -134,14 +134,30 @@ def _cgpa_row(c):
 
 def _kind_row(c):
     """Kind: match green, different / spm red. The engine's '' has three meanings
-    (``higher_results.student_higher_check``): no kind held (nothing to compare) and an undeclared
-    upload (``kind_detected`` set) are grey; READ (``readable`` True), a kind held and NO kind detected is
-    "cannot tell" (the Academic card needs 'match' to be clean): amber, reason 'kind_unknown' (review r2)."""
+    (``higher_results.student_higher_check``): no kind held (nothing to compare) is grey; an undeclared
+    upload (``kind_detected`` set) is amber 'kind_undeclared' (TD-814); READ (``readable`` True), a kind
+    held and NO kind detected is "cannot tell" (the Academic card needs 'match' to be clean): amber, reason
+    'kind_unknown' (review r2). TD-815: NOT readable (``readable`` False) with a kind held is amber
+    'unreadable' like the other chips on that upload (the student uploads a clearer copy), never grey;
+    an unreadable undeclared upload is likewise amber 'unreadable'."""
+
     k = _get(c, 'kind_status')
+    if _word(k) == '' and _get(c, 'readable') is False and _truthy(_get(c, 'kind_held')):
+        return 'partial', 'unreadable'
     if (_word(k) == '' and _get(c, 'readable') is True and _truthy(_get(c, 'kind_held'))
             and not _truthy(_get(c, 'kind_detected'))):
         return 'partial', 'kind_unknown'
+    if _kind_undeclared(c):
+        return 'partial', 'kind_undeclared'
     return _status(_KIND, k), k
+
+
+def _kind_undeclared(c):
+    """TD-814 (owner 1 Dec, pick a): an undeclared upload is READ, a kind is held, a kind is detected and
+    the engine's kind_status is '' (nothing compared: ``higher_results.student_higher_check``). It is
+    amber 'kind_undeclared' (we_check) so the pill reads Check, as the Academic card is held at Unsure."""
+    return (_word(_get(c, 'kind_status')) == '' and _get(c, 'readable') is True
+            and _truthy(_get(c, 'kind_held')) and _truthy(_get(c, 'kind_detected')))
 
 
 def _items(v):
@@ -300,7 +316,7 @@ def _doc_rows(doc):
 
 def officer_chips(doc):
     """The officer's chips; the reason is the engine word (or the cap / 'higher_kind' / 'unknown_label' /
-    'unreadable' / 'kind_unknown' / 'final_owed' / 'unclassified'), then the plain values."""
+    'unreadable' / 'kind_unknown' / 'kind_undeclared' / 'final_owed' / 'unclassified'), then the plain values."""
     c, rows = _doc_rows(doc)
     chips = [_chip(_OFFICER_KEY.get(field, field), st, why) for field, st, why, _capped in rows]
     return chips + [_chip(field, 'unknown', 'read', kind='plain', value=v) for field, v in _plain_rows(doc, c)]
@@ -326,7 +342,7 @@ def student_action(field, state, reason, capped, deferred=False):
         return 'we_check'                      # review r4: a suspect page on a read we put off
     if field == 'type' or capped:
         return 'reupload'                      # upload the right, whole document
-    if reason in ('unknown_label', 'pending', 'kind_unknown', 'unclassified'):
+    if reason in ('unknown_label', 'pending', 'kind_unknown', 'kind_undeclared', 'unclassified'):
         return 'we_check'                      # read, but a person must look (not a clearer copy)
     if field == 'behaviour':
         return 'we_check'                      # the school's rating: the student cannot change it

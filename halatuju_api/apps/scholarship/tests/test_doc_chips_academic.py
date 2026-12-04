@@ -242,7 +242,7 @@ class StudentActionTests(SimpleTestCase):
 
     def test_green_grey_and_plain_carry_none(self):
         chips = (S.chips_for(slip(subjects='pending', exam_year='2025'))
-                 + S.chips_for(higher(kind_status='', cgpa_status='pending', cgpa_entered=None)))
+                 + S.chips_for(higher(kind_status='', kind_held='', cgpa_status='pending', cgpa_entered=None)))
         for c in chips:
             if c['state'] in ('green', 'grey'):
                 with self.subTest(c['key'], state=c['state'], kind=c['kind']):

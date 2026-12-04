@@ -141,6 +141,33 @@ class TestRunFieldExtraction(TestCase):
         self.assertEqual(doc.vision_fields['student_verdict'], 'ok')
         self.assertIsNotNone(doc.vision_fields_run_at)
 
+    @patch('apps.scholarship.vision._fetch_image_bytes', return_value=b'')
+    @patch('apps.scholarship.vision.extract_document_fields')
+    def test_an_express_payment_screen_is_not_a_bill_and_skips_gemini(self, mock_ex, _img):
+        # S6 item 5 (owner 2026-12-02, decision A): no AI read, the existing 'wrong_doc' verdict.
+        from apps.scholarship.tests.test_doc_parse import _EXPRESS
+        doc = self._doc('electricity_bill')
+        vision.run_field_extraction_for_document(
+            doc, names=['Muthu Raman'], ocr={'text': _EXPRESS, 'error': None})
+        doc.refresh_from_db()
+        vf = doc.vision_fields
+        self.assertEqual((vf['fields'], vf['student_verdict'], vf['capture'], vf['parser_version']),
+                         ({}, 'wrong_doc', 'deterministic', 'electricity_parse tnb_express 1.2.0'))
+        mock_ex.assert_not_called()
+
+    @patch('apps.scholarship.vision._fetch_image_bytes', return_value=b'')
+    @patch('apps.scholarship.vision.extract_document_fields')
+    def test_a_full_format_a_bill_is_still_read_by_its_labels(self, mock_ex, _img):
+        from apps.scholarship.tests.test_doc_parse import _TNB
+        doc = self._doc('electricity_bill')
+        vision.run_field_extraction_for_document(
+            doc, names=['Muthu Raman'], ocr={'text': _TNB, 'error': None})
+        doc.refresh_from_db()
+        vf = doc.vision_fields
+        self.assertEqual((vf['student_verdict'], vf['capture'], vf['parser_version'], vf['fields']['amount']),
+                         ('ok', 'deterministic', 'electricity_parse tnb_a 1.2.0', 'RM308.22'))
+        mock_ex.assert_not_called()
+
     @patch('apps.scholarship.vision.extract_document_fields')
     def test_unreadable_skips_gemini(self, mock_ex):
         doc = self._doc()

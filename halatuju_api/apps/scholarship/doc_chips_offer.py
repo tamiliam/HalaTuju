@@ -1,0 +1,214 @@
+"""Chip S7: the offer letter's chips, ONE rule for both audiences.
+
+DISPLAY ONLY, like the other chip modules: nothing here decides a verdict, a band, an award or eligibility,
+no engine may import it (``tests/test_doc_chips_import_fence.py``), and it reads the SERIALIZER OUTPUT only
+(``pathway_check``, the engine words of ``pathway_engine.student_offer_check``, and ``authenticity``), so it
+runs no DB query and imports no engine.
+
+Chips, in order (the chip text is the field name only):
+
+- Type: the genuineness chip (``doc_chips._genuineness_chip``). Hidden on genuine / likely genuine; amber on
+  suspect; red on ``not_offer_letter`` (any ``not_*`` word). Shown first.
+- Name: match green; partial / uncertain / unreadable amber; mismatch red; pending grey.
+- IC No (officer ``ic_no``, student ``icNo``): match green; unreadable amber; mismatch red; pending (no IC on
+  the profile to compare) amber on a read letter (owner s7a, 2 Dec), grey on an unread one;
+  ``not_printed`` (an issuer that prints no IC by design) grey, NO reason, never green.
+  Name and IC No are red ONLY on ``mismatch`` (``NAME_IC_RED``, a fixed copy of
+  ``verdict_ladder._OFFER_CHIP_RED``; a test compares the two).
+- Pathway (student label "Course"): match / ``pathway_set_by_offer`` green; mismatch amber (never red);
+  anything else grey. A course switch folds into Pathway, amber, reason 'switched' (owner Q2, final).
+- Reporting date: green only when ``reporting_official`` is True, else the plain date (owner Q3, final).
+  The green chip carries the date as its value too (review r1 nit 4; the officer's fact chip keeps the
+  standard shape, so only the student chip serves it). Blank on a read letter = amber, reason ``not_shown``.
+  Under a red Type a Reporting date status chip goes grey like Pathway (owner Q1 (a)) and, on the student
+  side, still keeps the date read as its value (review r2 nit 1); a plain date stays.
+
+An unread letter (Name and IC both ``pending``, today's rule) shows Name, IC No, Pathway and Reporting date
+grey (reason ``pending``), so its pill is Unread; a Type chip, when the genuineness check has spoken, still
+shows. A check with NO name key and NO ic key (an empty ``{}``) is unread too, but shows no STATUS chips
+(only a Type chip that has spoken); the student screen still shows the plain values copied off the letter;
+its pill is Unread (review r1 nit 3, r2 nit 3).
+
+OWNER DECISION s7a (review r1 finding 1): owner chose (a), 2 Dec. On a READ letter (Name not ``pending``) IC
+``pending`` (no IC on the profile) is AMBER, reason ``pending``, student action we_check, so the pill reads
+Check. Name ``pending`` alone keeps its grey (with IC green the pill still reads Verified).
+
+A row is ``(key, status, reason, capped, kind, value)``: key is the OFFICER key; kind is ``fact`` or ``plain``
+(a value copied from the letter, value set). ``doc_chips`` and ``doc_chips_student`` turn rows into chips.
+"""
+from .doc_chips import _genuineness_chip, _get, _trim, _truthy, _word
+
+# The officer keys, in screen order.
+OFFER_KEYS = ('type', 'name', 'ic_no', 'pathway', 'reportingDate')
+
+# A fixed copy of ``verdict_ladder._OFFER_CHIP_RED`` (the words that count as a red offer identity chip on
+# the ladder). Not imported (no engine import here); ``tests/test_doc_chips_offer.py`` compares the two.
+NAME_IC_RED = frozenset({'mismatch'})
+
+# Name / IC No words that are not red. Anything unlisted is grey. (Red comes ONLY from NAME_IC_RED.)
+_NAME = {'match': 'verified', 'partial': 'partial', 'uncertain': 'partial', 'unreadable': 'partial',
+         'pending': 'unknown'}
+# Owner s7a (2 Dec): IC 'pending' on a READ letter (no IC on the profile) is amber. An unread letter (Name AND
+# IC 'pending') never reaches this table (``is_unread``), so it stays all grey.
+_IC = {'match': 'verified', 'unreadable': 'partial', 'pending': 'partial', 'not_printed': 'unknown'}
+
+
+# ── owner question Q1 ──────────────────────────────────────────────────────────────────────────
+# Owner Q1: owner answered (a), 1 Dec (FINAL): under a red Type (not an offer letter from a public institution),
+# Name and IC No keep their own colours and Pathway goes grey (the course of a letter that is not a public
+# offer is not compared). (b) would cap all three red: move 'pathway' to Q1_TYPE_RED_CAPS and add 'name',
+# 'ic_no' there. Review r1 nit 2: a Reporting date status chip greys too (an amber 'not_shown' beside the
+# Type chip's reupload asked the student for a date on a letter that is not a public offer); a plain date
+# stays a plain value.
+Q1_TYPE_RED_GREYS = frozenset({'pathway', 'reportingDate'})
+Q1_TYPE_RED_CAPS = frozenset()
+
+
+def _q1_type_red_policy(key, status, reason, type_red_reason):
+    """Owner Q1: what a red Type does to one chip. Returns (status, reason, capped)."""
+    if type_red_reason is None:
+        return status, reason, False
+    if key in Q1_TYPE_RED_CAPS:
+        return 'not', type_red_reason, True
+    if key in Q1_TYPE_RED_GREYS:
+        return 'unknown', type_red_reason, False
+    return status, reason, False
+
+
+# ── owner question Q2 ──────────────────────────────────────────────────────────────────────────
+# Owner Q2: owner answered (a), 1 Dec (FINAL): a course switch (``switched_from``: this offer replaced an earlier
+# offer for a different course) folds into the Pathway chip, amber, reason 'switched'; there is no separate
+# Switched chip (the Checks panel shows from -> to, web Phase B). A pathway mismatch keeps its own reason (it
+# is amber already). (b) = False would keep the Pathway colour and add a separate amber 'switched' chip.
+Q2_SWITCHED_AS_PATHWAY = True
+
+
+def _q2_switched_as_pathway(status, reason, switched):
+    """Owner Q2: the Pathway (status, reason) and the extra Switched row (or None)."""
+    if not switched:
+        return (status, reason), None
+    if not Q2_SWITCHED_AS_PATHWAY:
+        return (status, reason), ('switched', 'partial', 'switched', False, 'fact', None)
+    if status == 'partial':                        # a mismatch is amber already and keeps its reason
+        return (status, reason), None
+    return ('partial', 'switched'), None
+
+
+# ── owner question Q3 ──────────────────────────────────────────────────────────────────────────
+# Owner Q3: owner answered (a), 1 Dec (FINAL): on a read letter the Reporting date is green only when it is
+# a validated official registration summons (``reporting_official`` exactly True), otherwise the date is a
+# plain value (never green). (b) = False: always a plain value. Either way a blank date on a read letter is
+# amber, reason 'not_shown' (never 'not_printed').
+Q3_GREEN_WHEN_OFFICIAL = True
+
+
+def _q3_reporting_date_state(c):
+    """Owner Q3: the Reporting date row's (status, reason, kind, value) on a read letter."""
+    date = _trim(_get(c, 'reporting_date'))
+    if not date:
+        return 'partial', 'not_shown', 'fact', None
+    if Q3_GREEN_WHEN_OFFICIAL and _get(c, 'reporting_official') is True:
+        return 'verified', 'official', 'fact', date            # review r1 nit 4: the date rides along
+    return 'unknown', 'read', 'plain', date
+
+
+# ── the rows ───────────────────────────────────────────────────────────────────────────────────
+
+def _name_ic_state(word, table):
+    """Name / IC No (status, reason): red only on a NAME_IC_RED word; anything unlisted grey."""
+    w = _word(word)
+    if w in NAME_IC_RED:
+        return 'not', w
+    return table.get(w, 'unknown'), (w or '')
+
+
+def _pathway(c):
+    """Pathway (status, reason) before Q1 / Q2: match or set by a genuine offer green; mismatch amber."""
+    w = _word(_get(c, 'pathway'))
+    if w == 'match':
+        return 'verified', 'match'
+    if _get(c, 'pathway_set_by_offer') is True:
+        return 'verified', 'set_by_offer'
+    if w == 'mismatch':
+        return 'partial', 'mismatch'
+    return 'unknown', (w or 'unknown')
+
+
+def is_unread(c):
+    """Today's rule for a letter not read yet: Name and IC both 'pending'."""
+    return _word(_get(c, 'name')) == 'pending' and _word(_get(c, 'ic')) == 'pending'
+
+
+def is_empty(c):
+    """Review r1 nit 3: a check with no name key and no ic key (an empty ``{}``) has read nothing."""
+    return 'name' not in c and 'ic' not in c
+
+
+def _offer_row(key, status, reason, capped=False, kind='fact', value=None):
+    return (key, status, '' if reason is None else str(reason), capped, kind, value)
+
+
+def offer_rows(doc, c):
+    """Type (when shown), Name, IC No, Pathway (and, with Q2 (b), Switched), Reporting date."""
+    gf = _genuineness_chip(doc)
+    red = gf['reason'] if gf is not None and gf['status'] == 'not' else None
+    rows = [] if gf is None else [_offer_row('type', gf['status'], gf['reason'])]
+    if is_empty(c):
+        return rows                                 # nothing read: no chips (a Type that has spoken stays)
+    if is_unread(c):
+        return rows + [_offer_row(k, 'unknown', 'pending') for k in OFFER_KEYS[1:]]
+    name = _name_ic_state(_get(c, 'name'), _NAME)
+    ic = _name_ic_state(_get(c, 'ic'), _IC)
+    if ic[1] == 'not_printed':
+        ic = (ic[0], '')                            # grey, no reason line (OCR-13)
+    path, switched_row = _q2_switched_as_pathway(*_pathway(c), _truthy(_get(c, 'switched_from')))
+    for key, (status, reason) in (('name', name), ('ic_no', ic), ('pathway', path)):
+        rows.append(_offer_row(key, *_q1_type_red_policy(key, status, reason, red)))
+    if switched_row is not None:
+        rows.append(switched_row)
+    status, reason, kind, value = _q3_reporting_date_state(c)
+    capped = False
+    if kind == 'fact':                              # Q1: a status chip greys under a red Type; a plain date stays
+        status, reason, capped = _q1_type_red_policy('reportingDate', status, reason, red)
+    return rows + [_offer_row('reportingDate', status, reason, capped, kind=kind, value=value)]
+
+
+def rows_for(doc):
+    """The rows of an offer letter, or None when it is not one / its check is not an object."""
+    if _get(doc, 'doc_type') != 'offer_letter':
+        return None
+    c = _get(doc, 'pathway_check')
+    return offer_rows(doc, c) if isinstance(c, dict) else None
+
+
+# The student's copied values (plain, the value only): (chip key, pathway_check field(s)).
+STUDENT_VALUES = (('programme', ('programme',)), ('institution', ('institution',)), ('issuer', ('issuer',)),
+                  ('date', ('offer_date', 'intake')), ('address', ('address',)))
+
+
+def student_values(c):
+    """[(key, value)] of the values copied off the letter the student sees (trimmed, blank skipped). The
+    date is the offer date, else the intake."""
+    out = []
+    for key, fields in STUDENT_VALUES:
+        value = next((_trim(_get(c, f)) for f in fields if _trim(_get(c, f))), '')
+        if value:
+            out.append((key, value))
+    return out
+
+
+def offer_student_action(key, state, reason, capped):
+    """What the student does about an amber / red offer chip ('none' on green / grey / plain)."""
+    if state not in ('amber', 'red'):
+        return 'none'
+    if key == 'type':
+        return 'reupload' if state == 'red' else 'add_doc'   # red: not a public offer; amber: add proof
+    if capped:
+        return 'reupload'
+    if key == 'name':
+        if state == 'red':
+            return 'fix_entry'
+        return 'reupload' if reason == 'unreadable' else 'we_check'
+    if key == 'ic_no':                                      # amber: unreadable, or no IC on the profile (s7a)
+        return 'fix_entry' if state == 'red' else 'we_check'
+    return 'we_check'                                       # Pathway mismatch / switched, Reporting date
