@@ -89,7 +89,11 @@ def _families():
         # literals in doc_chips_academic: higher_kind (slip_rows), unknown_label (_cgpa_row), kind_unknown
         # (_kind_row), unreadable (_grades_row, _id_row), unclassified (_behaviour_row), final_owed
         # (_genuineness), different / spm (_KIND), good / concern / bad (_BEHAVIOUR), unknown (_behaviour_row)
-        ('higher_kind', 'unknown_label', 'kind_unknown', 'kind_undeclared', 'unreadable', 'unclassified', 'final_owed', 'unknown'))
+        ('higher_kind', 'unknown_label', 'kind_unknown', 'kind_undeclared', 'unreadable', 'unclassified', 'final_owed', 'unknown'),
+        # semester method (doc_chips_academic): not_on_page (_ID_WHY: a name / IC not on this page), check_latest
+        # (_semester_detail_rows: a CGPA that may not be the latest semester's), and the Institution row's
+        # run-time words not_shown / untied (``semester_check.institution_status``)
+        ('not_on_page', 'check_latest', 'not_shown', 'untied'))
     labels = doc_chips_academic._LABELS
     # the separate Switched row exists only when a course switch does NOT fold into Pathway (owner Q2), but
     # the key is a literal in ``doc_chips_offer``, so it stays listed as an officer key

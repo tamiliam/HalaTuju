@@ -24,6 +24,7 @@
         "bad",
         "check",
         "check_both",
+        "check_latest",
         "check_name",
         "check_near",
         "check_one",
@@ -56,6 +57,7 @@
         "not_ic",
         "not_income_support_doc",
         "not_offer_letter",
+        "not_on_page",
         "not_other",
         "not_parent_ic",
         "not_photo",
@@ -66,6 +68,7 @@
         "not_salary_slip",
         "not_school_leaving_cert",
         "not_semester_result",
+        "not_shown",
         "not_spm",
         "not_statement_of_intent",
         "not_str",
@@ -83,7 +86,8 @@
         "unconfirmed",
         "unknown",
         "unknown_label",
-        "unreadable"
+        "unreadable",
+        "untied"
       ],
       "student_keys": [
         "behaviour",

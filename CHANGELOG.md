@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: semester method joined with live (chip Doc 7) - the chip-words catalog learns the semester words (TD-846) (2026-12-04)
+
+Live (`e518d0b51`) moved the Checks panel reason words into `src/lib/reasonWords.ts` and added the chip-words catalog guards. The merge keeps both sides: `chipFieldName` in `docChipRow.tsx` knows `institution` and `reportingDate`, and the 8 semester reason words are in `ACADEMIC_REASON_WORDS`. The catalog now lists the four semester words the server can serve on an academic chip: `not_on_page`, `check_latest`, `not_shown` and `untied` (`eval/chip_words_catalog.py`, then `tests/fixtures/chip_words.json` regenerated with the tool: academic reasons 64 to 68, no other family changed). `not_printed` leaves the no-line list of `chip-words-drift.test.ts`, because a semester IC No or CGPA that is not printed now has a reason line. No chip, state, word or rule changes; no test is removed. Migration: none.
+
 ### feat: semester results method - a reader for the semester result slip, honest statuses and words, and a re-read job that takes a list of ids (TD-846, TD-842) (2026-12-02)
 
 Branch semester-method (8ce233ca0 to fd4cb8631 before this docs commit, 15 commits). It builds the method the owner approved on 1 Dec 2026 (choices 1a to 5a, `docs/semester-results-study.md` Part 3; plan `docs/plans/2026-12-01-semester-results-build.md`). Before it, the semester result was read from the text layer alone, so "the name is not printed" and "I could not read the name" looked the same: good slips went amber for the wrong reason and a wrong document could pass.
