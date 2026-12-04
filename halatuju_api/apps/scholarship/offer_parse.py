@@ -351,20 +351,17 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # Phase 2 (same day, same unreleased version): 'unimas', `diagnose_unimas` (`offer_parse_unimas`), a lock with no IC.
 # Phase 3 (same day, same unreleased version): 'uthm', `diagnose_uthm` (`offer_parse_uthm`), a lock with no IC.
 # Phase 4 (same day, same unreleased version): 'ukm', `diagnose_ukm` (`offer_parse_ukm`), the IC guard as usual.
-# Phase 5 (same day, same unreleased version): 'utem', `diagnose_utem` (`offer_parse_utem`), its unlabelled IC corroborate-only (source 'other').
-# Phase 6 (same day, same unreleased version): 'usm', `diagnose_usm` (`offer_parse_usm`), its unlabelled IC
-# corroborate-only (source 'other').
+# Phases 5, 6 and 8 (same day, same unreleased version): 'utem', 'usm', 'unisza' (`diagnose_<family>` in
+# `offer_parse_<family>`), each unlabelled IC corroborate-only (source 'other').
 # Phase 7 (same day, same unreleased version): 'umk', `diagnose_umk` (`offer_parse_umk`), the IC guard as usual.
-# Phase 8 (same day, same unreleased version): 'unisza', `diagnose_unisza` (`offer_parse_unisza`), its unlabelled IC
-# corroborate-only (source 'other').
 # 2.6.0 (OCR-14b-1): 'umpsa', `diagnose_umpsa` (`offer_parse_umpsa`), the IC guard as usual; the UniSZA withdrawal
 # note excused (owner, 27 Nov). 2.7.0 (OCR-14b-2/3; 2.6.0 was live): 'unimap', `diagnose_unimap`
 # (`offer_parse_unimap`), its unlabelled IC corroborate-only (source 'other').
 # 2.8.0 (OCR-19): 'pismp', `diagnose_pismp` (`offer_parse_pismp`), the IPG teacher-training offer, the IC guard as usual.
 # 2.9.0 (UMS C2): a one-column name-like line under a UMS name is the first address line, not a wrapped
 # tail; a UMS lock whose name only partly matches the profile name is refused (`offer_exact.name_cut_verdict`).
-# 2.10.0 (OCR-19 owed): PISMP subjects closed to the catalogue; half-phrase, DAN campus refuse.
-PARSER_VERSION = '2.10.1'  # TD-REBUILD-HIDDEN: a file pdfium rebuilds is read from pdfium's own copy (`pdf_rebuild_text`).
+# 2.10.0 (OCR-19 owed): PISMP subjects closed to the catalogue. 2.10.1 (TD-REBUILD-HIDDEN): pdfium's own copy.
+PARSER_VERSION = '2.10.3'  # 2.10.2 (TD-841 (1)): the closed IPG campus list; 2.10.3 (TD-827): a BOM before %PDF- cut.
 # A bare ringgit amount ("RM499.00") — the matriculation letter's "Yuran Pendaftaran" value, and a
 # tell that the positional block pairing has shifted if it turns up in a text slot.
 _MONEY_RE = re.compile(r'^RM\s*[\d,]+(?:\.\d{2})?$', re.IGNORECASE)
@@ -523,7 +520,8 @@ def family_of(text: str) -> str:
                            else 'unimap' if is_unimap(up) else 'pismp' if is_pismp(up) else '')
 
 
-def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_texts=None, blank_page2=False) -> dict:
+def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_texts=None, blank_page2=False,
+             ipg_campuses=()) -> dict:
     """The parser's whole walk, for `parse_govt_offer` and the eval (`offer_replay`): ``{family,
     titled, portal, fields (the read before the exit checks, or None), empty_required, guard, locked}``
     — ``locked`` is the lock (the field dict) or None.
@@ -533,7 +531,8 @@ def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_tex
     two disagree (another IC, another name) the letter does not lock (guard ``identity_disagree``).
     ``page1_layout`` is that page's LAYOUT text (`pdf_rules_pages.pdf_page1_layout`) — read by the UMS family
     only (`_diagnose_ums`), with ``page_texts`` (`pdf_pages.pdf_page_texts`: each page's drawn text, render-mode visible).
-    ``blank_page2`` (`offer_exact.blank_page2_excused`) reaches the UniMAP branch only (OCR-14b-3)."""
+    ``blank_page2`` (`offer_exact.blank_page2_excused`) reaches the UniMAP branch only (OCR-14b-3); ``ipg_campuses``
+    (`offer_exact.ipg_campus_names`, the closed IPG list; TD-841) the PISMP branch only: none given, no campus locks."""
     text = _SPACES.sub(' ', _ZERO_WIDTH.sub('', text or ''))   # no-break spaces as spaces; no zero-width
     page1_text = _SPACES.sub(' ', _ZERO_WIDTH.sub('', page1_text or ''))
     up = text.upper()
@@ -549,6 +548,7 @@ def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_tex
         layout = _SPACES.sub(' ', _ZERO_WIDTH.sub('', page1_layout or ''))
         branch = getattr(lanes, f'diagnose_{fam}')
         extra = (bool(blank_page2),) if fam == 'unimap' else ()      # OCR-14b-3: the one lane with the excuse
+        extra = (tuple(ipg_campuses or ()),) if fam == 'pismp' else extra   # TD-841: the closed campus list
         return _rules_exit(branch(out, text, page1_text, layout, page_texts, *extra), layout if layout.strip() else text)
     if not fam:
         return out

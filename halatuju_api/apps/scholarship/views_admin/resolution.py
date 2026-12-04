@@ -130,8 +130,9 @@ class AdminResolutionItemActionView(_AdminBase):
             item.status = 'open'
             item.resolved_by = ''
             item.resolved_at = None
-            if (item.params or {}).get('declined_reason'):   # H7: asking again clears a student's "I don't have this"
-                item.params = {k: v for k, v in item.params.items() if k not in ('declined_reason', 'declined_note')}
+            from ..optional_asks import DECLINE_KEYS, SUPERSEDED, is_declined
+            if is_declined(item):   # H7: asking again clears a student's "I don't have this" (superseded or not)
+                item.params = {k: v for k, v in item.params.items() if k not in DECLINE_KEYS + (SUPERSEDED,)}
             # H6: a person asked again, so the document slot takes one more upload past its cap
             # (document_replace.human_asks). Code-raised tickets never carry this stamp.
             from ..document_replace import ASKED_AGAIN_AT

@@ -24,7 +24,8 @@ from typing import Callable, Optional
 
 # ── text + label helpers — moved to the leaf `doc_parse_text` (review F3) ───────
 from .doc_parse_text import _NRIC_RE, _first_rm_figure, _lines, find_value, first_nric, has
-from .doc_parse_tnb import PHOTO_SWITCH, lane_on, parse_tnb_photo
+from .doc_parse_tnb import (EXPRESS_LANE, PDF_BAKI, PDF_CAJ, PHOTO_SWITCH, is_express_payment, lane_on,
+                            parse_tnb_photo, pdf_address, pdf_bill_date, pdf_skip_figures)
 from .name_guard import pick_name
 from .str_application_page import is_application_details
 from .str_status_read import ambiguous_tidak_lulus, one_line_per_break, status_value
@@ -226,15 +227,15 @@ def _parse_electricity(text: str) -> Optional[dict]:
 
 
 #: The electricity reader's version, stored as ``parser_version`` beside a rules read (OCR-first S6).
-ELECTRICITY_PARSER_VERSION = '1.1.0'
+ELECTRICITY_PARSER_VERSION = '1.2.0'
 
 
 def _electricity_with_lane(text: str) -> tuple:
-    """``(fields | None, lane)``: format A (``tnb_a``), B (``tnb_b``), or, when its switch is on,
-    the photo layout of the full bill (``tnb_a_photo``, `doc_parse_tnb`)."""
+    """``(fields | None, lane)``: format A (``tnb_a``) or, when its switch is on, the photo layout of the
+    full bill (``tnb_a_photo``, `doc_parse_tnb`). The Express Payment screen (old ``tnb_b``) never locks."""
     fields = _parse_electricity_ab(text)
     if fields is not None:
-        return fields, ('tnb_a' if _is_format_a(text) else 'tnb_b')
+        return fields, 'tnb_a'
     if lane_on(PHOTO_SWITCH):
         photo = parse_tnb_photo(text)
         if photo is not None:
@@ -247,41 +248,40 @@ def _is_format_a(text: str) -> bool:
 
 
 def _parse_electricity_ab(text: str) -> Optional[dict]:
-    # Format A — the full TNB "Bil Elektrik Anda" bill (name + itemised charges).
-    if _is_format_a(text):
-        lines = _lines(text)
-        name, address_lines = '', []
-        # The ALAMAT POS block: first line is the account holder, the rest the address, to TARIKH BIL.
-        idx = next((k for k, ln in enumerate(lines) if re.search(r'alamat\s+pos', ln, re.IGNORECASE)), -1)
-        if idx >= 0:
-            end = next((k for k in range(idx + 1, len(lines))
-                        if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
-            block = [ln for ln in lines[idx + 1:end] if ln]
-            if block:
-                name, address_lines = block[0], block[1:]
-        amount = _first_rm_figure(find_value(text, r'caj\s+semasa\s*\(?\s*rm\s*\)?'))
-        if not (name or amount):             # didn't lock onto the bill → Gemini
-            return None
-        return {'name': name, 'address': ', '.join(address_lines), 'amount': amount,
-                'unpaid_balance': _first_rm_figure(find_value(text, r'baki\s+terdahulu\s*\(?\s*rm\s*\)?')),
-                'billing_period': find_value(text, r'tempoh\s+bil')}
+    # Format A only — the full TNB "Bil Elektrik Anda" bill (name + itemised charges). The old format
+    # B (myTNB Express Payment screen) is NOT a bill (S6 item 5, owner decision A): `not_the_bill_read`.
+    if not _is_format_a(text):
+        return None
+    lines = _lines(text)
+    name, address_lines = '', []
+    # The ALAMAT POS block: first line is the account holder, the rest the address, to TARIKH BIL.
+    idx = next((k for k, ln in enumerate(lines) if re.search(r'alamat\s+pos', ln, re.IGNORECASE)), -1)
+    if idx >= 0:
+        end = next((k for k in range(idx + 1, len(lines))
+                    if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
+        block = [ln for ln in lines[idx + 1:end] if ln]
+        if block:                            # S6 item 1: the address stops at its postcode / state line
+            name, address_lines = block[0], pdf_address(block[1:])
+    amount = _first_rm_figure(find_value(text, PDF_CAJ))
+    if not (name or amount):                 # didn't lock onto the bill → Gemini
+        return None
+    # S6 item 2: a figure two lines below its label, only when the summary reconciles to the sen.
+    amount, unpaid = pdf_skip_figures(lines, amount, _first_rm_figure(find_value(text, PDF_BAKI)))
+    period = find_value(text, r'tempoh\s+bil')
+    return {'name': name, 'address': ', '.join(address_lines), 'amount': amount, 'unpaid_balance': unpaid,
+            'billing_period': period, 'bill_date': pdf_bill_date(lines, period)}   # S6 item 3: Tarikh Bil
 
-    # Format B — the myTNB "Express Payment / Verify Your Account" screenshot. Students often
-    # submit this instead of the full bill; it has only the account number, address, and a
-    # single "MY AMOUNT DUE" (the total owed — NOT itemised, so no holder name / arrears /
-    # billing period). Capturing the amount + address deterministically beats Gemini's blank
-    # read (which mis-cascaded into "electricity not provided" + a wall of "not found" notes).
-    if has(text, r'express\s+payment') and has(text, r'amount\s+due'):
-        amount = _first_rm_figure(find_value(text, r'amount\s+due'))
-        if not amount:
+
+def not_the_bill_read(doc_type: str, text: str) -> Optional[dict]:
+    """S6 item 5: a myTNB Express Payment screen in the bill slot reads empty, no Gemini (the AI misread
+    them), lane-stamped; the existing 'wrong_doc' verdict + bill chips ask for the full bill. Else None."""
+    try:
+        if doc_type != 'electricity_bill' or _is_format_a(text) or not is_express_payment(text):
             return None
-        lines = _lines(text)
-        acct = next((i for i, l in enumerate(lines) if re.fullmatch(r'\d{10,12}', l)), -1)
-        end = next((i for i, l in enumerate(lines) if re.search(r'amount\s+due', l, re.IGNORECASE)), len(lines))
-        address = ', '.join(l.rstrip(',') for l in lines[acct + 1:end] if l) if acct >= 0 else ''
-        return {'name': '', 'address': address, 'amount': amount,
-                'unpaid_balance': '', 'billing_period': ''}
-    return None
+    except Exception:
+        return None
+    return {'fields': {}, 'warnings': [], 'error': '', 'capture': 'deterministic',
+            'parser_version': f'electricity_parse {EXPRESS_LANE} {ELECTRICITY_PARSER_VERSION}'}
 
 
 # ── P3: KWSP EPF statement — moved to `doc_parse_epf` (TD-317) ─────────────────

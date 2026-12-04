@@ -16,7 +16,7 @@
 import { screen } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
-import { buildDocument } from '@/test/adminApplicationDetail'
+import { buildDocument, buildServedDocument, fakeServedChip } from '@/test/adminApplicationDetail'
 import { interpolateMessage } from '@/lib/branding'
 import type { IncomeProofCheck } from '@/lib/api'
 import enMessages from '@/messages/en.json'
@@ -56,7 +56,7 @@ const chipOf = (el: HTMLElement) => el.closest('[data-chip]')?.getAttribute('dat
 describe('TD-220 — the payslip IC chip is one key', () => {
   it('a number read that differs is IC No in red', async () => {
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: { documents: [
-      buildDocument('salary_slip', { id: 403, household_member: 'father',
+      buildServedDocument('salary_slip', [fakeServedChip('ic_no', 'red', 'mismatch')], { id: 403, household_member: 'father',
         income_proof_check: proof('030303-01-0002', 'mismatch') }),
     ] } })
     await loaded()
@@ -65,7 +65,7 @@ describe('TD-220 — the payslip IC chip is one key', () => {
 
   it('a slip that could not be read is IC No in amber', async () => {
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: { documents: [
-      buildDocument('salary_slip', { id: 404, household_member: 'father',
+      buildServedDocument('salary_slip', [fakeServedChip('ic_no', 'amber', 'unreadable')], { id: 404, household_member: 'father',
         vision_fields: { student_verdict: 'unreadable' },
         income_proof_check: proof('', 'no_ref') }),
     ] } })
@@ -77,7 +77,7 @@ describe('TD-220 — the payslip IC chip is one key', () => {
 describe('TD-158 — a wrong-type birth certificate shows no green row', () => {
   it('its Child / Mother / Father chips are red, beside a red Type chip', async () => {
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: { documents: [
-      buildDocument('birth_certificate', { id: 405,
+      buildServedDocument('birth_certificate', ['type', 'child', 'mother', 'father'].map((k) => fakeServedChip(k, 'red', k === 'type' ? 'not_birth_certificate' : 'mismatch')), { id: 405,
         authenticity: { status: 'not_birth_certificate', reason: 'x' },
         bc_check: { child_name: '', child_status: 'match', mother_name: '', mother_nric: '',
           mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: 'green' } }),

@@ -157,6 +157,14 @@ def income_proof_display(doc, chk):
     return {'display_name_status': name_st, 'display_nric_status': nric_st}
 
 
+def for_student(shown):
+    """TD-802: the STUDENT's copy of `income_proof_display`. 'close' is a reviewer-only hint, so the
+    student gets the plain word they see while `declaration_name.SHOW_CLOSE` is off ('mismatch'). The
+    officer serializer (`sgd_conversion.AdminApplicantDocumentSerializer`) keeps 'close'. Display only."""
+    from .income_engine.declaration_name import for_decisions
+    return {**shown, 'display_name_status': for_decisions(shown.get('display_name_status'))}
+
+
 def income_ic_display(doc, chk):
     """Ruling 3 on the parent IC card. ``display_wrong_card``: only when the chain holds and the
     card's own number is far from the chained number, or its own row (clean values) is RED against

@@ -329,8 +329,14 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         from ..income_engine import student_income_proof_check
         from ..link_display import income_proof_display
         chk = student_income_proof_check(obj)
+        if not chk:
+            return chk
         # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
-        return {**chk, **income_proof_display(obj, chk)} if chk else chk
+        shown = income_proof_display(obj, chk)
+        if self.chip_audience != 'officer':      # TD-802: 'close' is a reviewer-only hint
+            from ..link_display import for_student
+            shown = for_student(shown)
+        return {**chk, **shown}
 
     def get_str_check(self, obj):
         """{name, nric, status, year, member, name_status, nric_status, current_status,
@@ -462,6 +468,8 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
     carry their own `prompt`)."""
     vircle_expected = serializers.SerializerMethodField()
     decline_reasons = serializers.SerializerMethodField()
+    decline_list = serializers.SerializerMethodField()
+    weight = serializers.SerializerMethodField()
     numbers_changed = serializers.SerializerMethodField()
 
     class Meta:
@@ -469,9 +477,16 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
             'status', 'source', 'resolution_text', 'created_at', 'resolved_at',
-            'vircle_expected', 'decline_reasons', 'numbers_changed',
+            'vircle_expected', 'decline_reasons', 'decline_list', 'weight', 'numbers_changed',
         ]
         read_only_fields = fields
+
+    def get_weight(self, obj):
+        """Income S2: 'important' or 'useful' (the owner-approved tier table). The student's Action
+        Centre sorts, groups and counts by it; the reviewer's Outstanding panel tags Useful items.
+        Tone, order and fold only: nothing on the server reads it (ask_tiers.py)."""
+        from ..ask_tiers import weight_for
+        return weight_for(obj)
 
     def get_numbers_changed(self, obj):
         """A student-confirmed ``household_size_confirm`` whose numbers are no longer today's (the
@@ -483,9 +498,16 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
         return not household_size_confirmed_now(obj.application, item=obj)
 
     def get_decline_reasons(self, obj):
-        """H7: the reason keys an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required."""
+        """H7 + income S1b: the reason keys a Check 2 document ask accepts for "I don't have this"; []
+        when it cannot be declined (a post-award task, a non-document ask, one the student cannot see)."""
         from ..optional_asks import reasons_for
         return reasons_for(obj)
+
+    def get_decline_list(self, obj):
+        """Income S1b: which reason list those keys belong to (a document type, or 'general'); the
+        front end's label key. None when the ask cannot be declined."""
+        from ..optional_asks import is_declinable, list_for
+        return list_for(obj) if is_declinable(obj) else None
 
     def get_vircle_expected(self, obj):
         """Vircle setup task only: the account type Vircle's own birth-year rule expects —

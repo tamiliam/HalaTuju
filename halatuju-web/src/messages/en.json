@@ -1635,7 +1635,6 @@
           "note": "Helpful extras — add what you have."
         }
       },
-      "choose": "Choose file",
       "replace": "Replace",
       "uploading": "Uploading…",
       "remove": "Remove",
@@ -1658,7 +1657,9 @@
         "address_mismatch": "The address on this bill doesn't match your home address. Please check it's the right bill.",
         "wrong_doc": "This doesn't look like the right kind of document. Please check the file you uploaded.",
         "unreadable": "We couldn't read this document clearly — our team will check it manually.",
-        "review_manually": "Received — our team will review this document."
+        "review_manually": "Received — our team will review this document.",
+        "incomplete": "We read this document, but some details weren't clear. Please upload a clearer copy.",
+        "read": "Received — we have read this document."
       },
       "file_too_large": "Each file must be under {mb} MB. Please upload a smaller or clearer photo.",
       "doc_limit_reached": "You've reached the maximum number of documents. Please remove any you no longer need.",
@@ -1669,10 +1670,6 @@
         "unreadable": "We couldn't read this document automatically — that's fine, the team will check it manually."
       },
       "vision": {
-        "good": "Looks good — your NRIC and name match the photo.",
-        "name-soft": "Your NRIC matches but the name on your IC does not. Please update your <link>profile</link> to match your NRIC.",
-        "nric-bad": "Hmm — the NRIC we read on the photo doesn't match what you entered. Please re-check.",
-        "unreadable": "We couldn't read the photo automatically — that's fine, the team will check it manually.",
         "note": "Just a hint — the team always reviews your documents."
       },
       "genuineness": {
@@ -1684,39 +1681,31 @@
         "offerNotOffer": "This can't be accepted as an offer letter from a public institution (for example, a private college's offer, or a document that is not an offer letter). Please upload your offer letter from a public university, polytechnic, college or skills institute."
       },
       "icCheck": {
+        "type": "Type",
         "icNo": "IC No",
         "name": "Name",
         "address": "Address",
-        "fromIc": "from your IC",
         "notGenuine": "This doesn't look like a photo of a real MyKad. Please re-upload a clear photo of your actual MyKad. Nothing is blocked.",
-        "match": "Match",
-        "partial": "Partial match",
-        "mismatch": "Mismatch — re-check",
-        "unreadable": "Couldn't read",
-        "none": "Not read yet",
-        "fromTheirIc": "from their IC"
-      },
-      "incomeIcCheck": {
-        "linked": "Linked to your family",
-        "nameMismatch": "Name doesn't match — re-check",
-        "reviewing": "We'll review this",
-        "matchesProof": "Matches the {doc}",
-        "proofMismatch": "Doesn't match the {doc}",
-        "wrongCard": "Doesn't fit the birth certificate: wrong card, or the number was misread"
+        "action": {
+          "reupload": "Upload a clear photo of your IC",
+          "reuploadTheirs": "Upload a clear photo of their IC",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "fixProof": "Check this is the same person as on their income document",
+          "weCheck": "We will check this for you"
+        }
       },
       "incomeProofCheck": {
         "name": "Name",
         "icNo": "IC No",
         "amount": "Amount",
         "period": "Period",
-        "monthlyContribution": "Monthly contribution",
         "avgContribution": "Avg monthly contribution",
         "monthsAveraged": "Months averaged",
         "statementDate": "Statement date",
         "address": "Address on statement",
         "totalAccumulated": "Total saved (EPF)",
         "year": "Year",
-        "notRead": "Not read",
         "fromDoc": "from the document",
         "type": "Type",
         "date": "Date",
@@ -1745,6 +1734,26 @@
         "type": "Type",
         "action": { "fixEntry": "Check the name and IC number you entered", "reupload": "Upload a clear copy of the whole document", "reuploadBc": "Upload your birth certificate" }
       },
+      "offerCheck": {
+        "type": "Type",
+        "name": "Name",
+        "icNo": "IC No",
+        "course": "Course",
+        "reportingDate": "Reporting date",
+        "programme": "Programme",
+        "institution": "Institution",
+        "issuer": "Issued by",
+        "date": "Date",
+        "address": "Address",
+        "action": {
+          "reupload": "Upload a clear copy of your offer letter",
+          "addDoc": "Add a document that shows this is a real offer letter",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "weCheck": "We will check this for you",
+          "mismatchHelp": "If we read it wrongly, upload a clearer copy. If it is not your letter, upload your own."
+        }
+      },
       "strCheck": {
         "recipient": "Name",
         "icNo": "IC No",
@@ -1766,22 +1775,7 @@
       "semesterCheck": { "name": "Name", "icNo": "IC No", "cgpa": "CGPA" },
       "schoolLeavingCheck": { "type": "Type", "school": "School", "name": "Name", "icNo": "IC No", "behaviour": "Behaviour" },
       "pathwayCheck": {
-        "name": "Name",
-        "ic": "IC number",
-        "programme": "Programme",
-        "institution": "Institution",
-        "issuer": "Issued by",
-        "date": "Date",
-        "address": "Address",
-        "fromLetter": "from your letter",
-        "declaredNote": "Earlier you'd chosen:",
-        "status": {
-          "match": "Match",
-          "partial": "Partial match",
-          "mismatch": "Doesn't match",
-          "unreadable": "Couldn't read",
-          "pending": "Not checked yet"
-        }
+        "declaredNote": "Earlier you'd chosen:"
       },
       "unsupportedFormat": "We can only accept a photo or a PDF. Please upload a clear photo or PDF of your document."
     },
@@ -2118,6 +2112,9 @@
       "progressDone": "{done} of {total} done",
       "percentComplete": "{pct}% Complete",
       "toDo": "To do",
+      "groupImportant": "Important: these help your case a lot",
+      "groupUseful": "Useful: optional, only if you have one",
+      "usefulFold": "{count} optional items",
       "done": "Done",
       "fromAssistant": "From our review assistant",
       "fromReviewer": "From your reviewer",
@@ -2295,23 +2292,23 @@
         },
         "father_income_proof_missing": {
           "title": "Upload your father's income proof",
-          "desc": "Your father is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your father is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "mother_income_proof_missing": {
           "title": "Upload your mother's income proof",
-          "desc": "Your mother is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your mother is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "guardian_income_proof_missing": {
           "title": "Upload your guardian's income proof",
-          "desc": "Your guardian is working, but we don't have their income document yet. Please upload their latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your guardian is working, but we don't have their income document yet. Please upload their latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "brother_income_proof_missing": {
           "title": "Upload your elder brother's income proof",
-          "desc": "Your elder brother is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your elder brother is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "sister_income_proof_missing": {
           "title": "Upload your elder sister's income proof",
-          "desc": "Your elder sister is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your elder sister is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "father_status_unknown": {
           "title": "Tell us about your father",
@@ -2322,12 +2319,12 @@
           "desc": "We don't have your mother's details. Is she working (and where), or is she a homemaker, retired, unemployed, passed away, or not in contact? This helps us understand your full household income."
         },
         "income_doc_stale": {
-          "title": "Upload a recent salary slip",
-          "desc": "The salary slip on file is more than three months old. Please upload a current one (within the last three months) so we have an up-to-date picture of the household income."
+          "title": "Optional: a newer payslip, only if you have one",
+          "desc": "The one we have is over three months old. If you don't have a newer one, that is fine."
         },
         "recent_letter_needed": {
           "title": "Upload your offer letter or a recent confirmation letter",
-          "desc": "The confirmation letter we have is too old. Please upload your offer letter, or a recent confirmation-of-studies letter from your institution."
+          "desc": "The confirmation letter we have is too old. Please upload your offer letter, or a recent confirmation-of-studies letter from your institution. This helps your case a lot."
         },
         "sibling_tertiary_funding": {
           "title": "Tell us about your sibling in further study",
@@ -2351,23 +2348,23 @@
         },
         "declared_income_evidence_missing": {
           "title": "Upload proof of your family's income",
-          "desc": "You told us a family member earns an informal wage, but we don't have a payslip for them. To support what you shared, please upload any one of these: a letter from their employer stating the wage, recent bank statements showing the income, or a letter from your community leader (penghulu / ketua kampung). Any one is enough."
+          "desc": "You told us a family member earns an informal wage, but we don't have a payslip for them. To support what you shared, please upload any one of these: a letter from their employer stating the wage, recent bank statements showing the income, or a letter from your community leader (penghulu / ketua kampung). Any one is enough. This helps your case a lot."
         },
         "unemployment_detail_unknown": {
           "title": "Tell us about the family member who isn't working",
           "desc": "You told us a family member is unemployed. Please tell us briefly why (for example: retrenched, health reasons, or caring for family) and roughly since when. It helps us understand your household's income."
         },
         "unemployment_epf_missing": {
-          "title": "Upload their EPF statement (optional)",
-          "desc": "If the family member who isn't working has an EPF (KWSP) statement, uploading it helps confirm they're not currently earning. This is optional — skip it if they don't have one."
+          "title": "Optional: their EPF statement, only if you have one",
+          "desc": "If the family member who isn't working has an EPF (KWSP) statement, it helps confirm they are not earning now. If they don't have one, that is fine."
         },
         "school_leaving_cert_missing": {
-          "title": "Upload your school-leaving certificate",
-          "desc": "We don't have your SPM results slip on file, so please upload your school-leaving certificate (surat berhenti sekolah) or a testimonial from your school. It confirms your school and the year you left."
+          "title": "Optional: your school-leaving certificate, only if you have one",
+          "desc": "We don't have your SPM results slip on file. A school-leaving certificate (surat berhenti sekolah) or a testimonial from your school confirms your school and the year you left. If you don't have one, that is fine."
         },
         "semester_result_missing": {
           "title": "Upload your latest semester result",
-          "desc": "As you're already studying, please upload your most recent semester result slip showing your current CGPA. It helps us see how you're doing right now."
+          "desc": "As you're already studying, please upload your most recent semester result slip showing your current CGPA. It helps us see how you're doing right now. This helps your case a lot."
         },
         "stpm_grades_incomplete": {
           "title": "Add the rest of your STPM subjects",
@@ -2378,84 +2375,84 @@
           "desc": "We are not sure the STPM co-curriculum score we have for you is right. Please check it and enter your score (out of 10)."
         },
         "epf_statement_missing": {
-          "title": "Upload your parent's EPF statement (optional)",
-          "desc": "If your working parent has an EPF (KWSP) statement, upload it alongside their payslip. It would help confirm their income."
+          "title": "Optional: your parent's EPF statement, only if you have one",
+          "desc": "If your working parent has an EPF (KWSP) statement, it helps confirm their income. If they don't have one, that is fine."
         },
         "father_epf_missing": {
-          "title": "Upload your father's EPF statement (optional)",
-          "desc": "If your father has an EPF (KWSP) statement, upload it alongside his payslip. It would help confirm his income."
+          "title": "Optional: your father's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm his income. If he doesn't have one, that is fine."
         },
         "mother_epf_missing": {
-          "title": "Upload your mother's EPF statement (optional)",
-          "desc": "If your mother has an EPF (KWSP) statement, upload it alongside her payslip. It would help confirm her income."
+          "title": "Optional: your mother's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm her income. If she doesn't have one, that is fine."
         },
         "guardian_epf_missing": {
-          "title": "Upload your guardian's EPF statement (optional)",
-          "desc": "If your guardian has an EPF (KWSP) statement, upload it alongside their payslip. It would help confirm their income."
+          "title": "Optional: your guardian's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm their income. If they don't have one, that is fine."
         },
         "brother_epf_missing": {
-          "title": "Upload your elder brother's EPF statement (optional)",
-          "desc": "If your elder brother has an EPF (KWSP) statement, upload it alongside his payslip. It would help confirm his income."
+          "title": "Optional: your elder brother's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm his income. If he doesn't have one, that is fine."
         },
         "sister_epf_missing": {
-          "title": "Upload your elder sister's EPF statement (optional)",
-          "desc": "If your elder sister has an EPF (KWSP) statement, upload it alongside her payslip. It would help confirm her income."
+          "title": "Optional: your elder sister's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm her income. If she doesn't have one, that is fine."
         },
         "father_ic_for_str_missing": {
           "title": "Upload your father's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your father's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your father's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "mother_ic_for_str_missing": {
           "title": "Upload your mother's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your mother's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your mother's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "guardian_ic_for_str_missing": {
           "title": "Upload your guardian's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your guardian's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your guardian's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "brother_ic_for_str_missing": {
           "title": "Upload your elder brother's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder brother's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder brother's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "sister_ic_for_str_missing": {
           "title": "Upload your elder sister's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder sister's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder sister's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "father_ic_for_str_unreadable": {
           "title": "Re-upload your father's IC",
-          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "mother_ic_for_str_unreadable": {
           "title": "Re-upload your mother's IC",
-          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "guardian_ic_for_str_unreadable": {
           "title": "Re-upload your guardian's IC",
-          "desc": "The IC on file for them could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for them could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "brother_ic_for_str_unreadable": {
           "title": "Re-upload your elder brother's IC",
-          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "sister_ic_for_str_unreadable": {
           "title": "Re-upload your elder sister's IC",
-          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "str_needs_recipient_ic": {
           "title": "Upload the STR page with the recipient's IC number",
-          "desc": "We could not confirm whose STR this is from the name alone. Please upload an STR page that shows the recipient's IC number (the MySTR 'Semakan Status' page)."
+          "desc": "We could not confirm whose STR this is from the name alone. Please upload an STR page that shows the recipient's IC number (the MySTR 'Semakan Status' page). This helps your case a lot."
         },
         "utility_bill_missing": {
-          "title": "Upload a utility bill",
-          "desc": "Please upload a recent water or electricity bill for your home. It confirms your address and helps us understand your household. Either bill is fine."
+          "title": "Optional: a recent water or electricity bill, only if you have one",
+          "desc": "A recent water or electricity bill for your home helps us see where your family lives. If you don't have one, that is fine."
         },
         "water_bill_recheck": {
-          "title": "Upload a clear, recent water bill (optional)",
-          "desc": "We couldn't use your water bill — it may be missing, more than three months old, or hard to read. Please upload a clear water bill from the last three months, showing the full address and the amount."
+          "title": "Optional: a recent water bill, only if you have one",
+          "desc": "Only if you have one. A clear water bill from the last three months, showing the full address and the amount, helps us see where your family lives. If you don't have one, that is fine."
         },
         "electricity_bill_recheck": {
-          "title": "Upload a clear, recent electricity bill (optional)",
-          "desc": "We couldn't use your electricity bill — it may be missing, more than three months old, or hard to read. Please upload a clear electricity bill from the last three months, showing the full address and the amount."
+          "title": "Optional: a recent electricity bill, only if you have one",
+          "desc": "Only if you have one. A clear electricity bill from the last three months, showing the full address and the amount, helps us see where your family lives. If you don't have one, that is fine."
         },
         "deceased_parent_detail": {
           "title": "Tell us about your late parent",
@@ -2499,11 +2496,11 @@
         },
         "father_pension_proof_missing": {
           "title": "Upload your father's pension statement",
-          "desc": "You told us your father draws a pension or benefit. Please upload his latest pension or benefit statement — it counts as part of the household's income."
+          "desc": "You told us your father draws a pension or benefit. Please upload his latest pension or benefit statement — it counts as part of the household's income. This helps your case a lot."
         },
         "mother_pension_proof_missing": {
           "title": "Upload your mother's pension statement",
-          "desc": "You told us your mother draws a pension or benefit. Please upload her latest pension or benefit statement — it counts as part of the household's income."
+          "desc": "You told us your mother draws a pension or benefit. Please upload her latest pension or benefit statement — it counts as part of the household's income. This helps your case a lot."
         },
         "pathway_type_switch": {
           "title": "Confirm your pathway change",
@@ -2523,11 +2520,11 @@
         },
         "higher_results_requested": {
           "title": "Please upload your final {kind} results",
-          "desc": "Your final {kind} results are not on your application yet. Upload the official final result showing your name and CGPA clearly: for Matriculation or a Diploma, your final academic transcript (a semester result slip does not count)."
+          "desc": "Your final {kind} results are not on your application yet. Upload the official final result showing your name and CGPA clearly: for Matriculation or a Diploma, your final academic transcript (a semester result slip does not count). This helps your case a lot."
         },
         "higher_results_declare_requested": {
           "title": "Enter and upload your STPM, Matriculation, Asasi or Diploma results",
-          "desc": "A university degree needs your STPM, Matriculation, Asasi or Diploma results, but your application shows SPM results only. Enter those results on your results page, then upload the official final result showing your name and CGPA clearly. For Matriculation or a Diploma, that is your final academic transcript (a semester result slip does not count).",
+          "desc": "A university degree needs your STPM, Matriculation, Asasi or Diploma results, but your application shows SPM results only. Enter those results on your results page, then upload the official final result showing your name and CGPA clearly. For Matriculation or a Diploma, that is your final academic transcript (a semester result slip does not count). This helps your case a lot.",
           "onFile": {
             "title": "Enter your STPM, Matriculation, Asasi or Diploma results",
             "desc": "A university degree needs your STPM, Matriculation, Asasi or Diploma results, but your application shows SPM results only. We already have your results document, so you do not need to upload it again: just enter those results on your results page."
@@ -2571,6 +2568,7 @@
         "holderMismatch": "This account is not in your name. The bursary can only be paid into a bank account that belongs to you."
       },
       "updatePathwayOnProfile": "Update on your profile",
+      "updateHouseholdOnProfile": "Update on your profile",
       "addStpmSubjects": "Add my STPM subjects",
       "confirmStpmKoko": "Confirm my score",
       "enterHigherResults": "Enter my results",
@@ -5318,7 +5316,7 @@
       "caveats": {
         "studentAnswer": "Student's answer",
         "delete": "Delete",
-        "declined": "Student does not have this",
+        "declined": "Student declined",
         "declinedReasons": {
           "epf": {
             "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
@@ -5346,6 +5344,12 @@
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
             "other": "Other"
+          },
+          "general": {
+            "not_have": "I do not have this document",
+            "cannot_get_now": "I cannot get it now",
+            "choose_not_to_give": "I choose not to give it",
+            "other": "Other"
           }
         }
       },
@@ -5364,7 +5368,9 @@
         "empty": "Nothing outstanding — all student tasks are clear.",
         "hold": "Hold — needs a person",
         "numbersChanged": "The household numbers changed after the student confirmed these.",
-        "holdTip": "The student re-uploaded several times without a usable document. The loop was stopped and their best copy kept live — please review this one personally."
+        "holdTip": "The student re-uploaded several times without a usable document. The loop was stopped and their best copy kept live — please review this one personally.",
+        "useful": "Useful",
+        "usefulTip": "Optional for the student: they may upload it or tell us they do not have it. While it is open it still holds the case, like any other ask."
       },
       "docsDrawer": {
         "reason": {
@@ -5386,6 +5392,7 @@
           "incomeAmountMisread": "Amount looks misread.",
           "incomeDateOlder": "Older than 3 months.",
           "incomeDateUnknown": "Date not shown.",
+          "incomeDateFuture": "Pay period is more than a month after the upload date.",
           "incomeEvidenceUnread": "Document could not be read.",
           "strNotStr": "Not an STR document.",
           "strNameMismatch": "Name doesn't match any family IC.",
@@ -5407,6 +5414,7 @@
           "acadHigherKind": "A higher result was uploaded as the SPM slip.",
           "acadFinalOwed": "Not the final result. The final one is still owed.",
           "acadSuspect": "May not be genuine. Check it by eye.",
+          "typeSuspect": "The document looks unusual. Check it by eye.",
           "acadNotSlip": "Not an SPM results slip.",
           "acadNotHigher": "Not a higher results document.",
           "acadNotSemester": "Not a semester result.",
@@ -5414,6 +5422,7 @@
           "acadKindDifferent": "A different qualification from the one entered.",
           "acadKindSpm": "An SPM result, not a higher one.",
           "acadKindUnknown": "Qualification could not be told.",
+          "acadKindUndeclared": "Kind not declared by the student. Check it by eye.",
           "acadCgpaLabel": "Figure not clearly marked as the CGPA.",
           "acadBehaviourBad": "Poor behaviour rating.",
           "acadBehaviourConcern": "Behaviour rating needs a look.",
@@ -5424,7 +5433,21 @@
           "relCheckName": "Spelt differently. Same IC No.",
           "relCheckBoth": "Spelt differently. IC No is one digit off.",
           "relCheckOne": "Only the name or the IC No could be compared. Check it by eye.",
-          "relNotBc": "Not a birth certificate."
+          "relNotBc": "Not a birth certificate.",
+          "offerNotOffer": "Not an offer letter from a public institution.",
+          "offerSuspect": "Looks unusual for an offer letter. Check it by eye.",
+          "offerNameMismatch": "Name on the letter doesn't match the student.",
+          "offerNameNear": "Name is a near match. Check it by eye.",
+          "offerNameUnreadable": "Name could not be read.",
+          "offerIcMismatch": "IC No on the letter belongs to another person.",
+          "offerIcUnreadable": "IC No could not be read.",
+          "offerIcNoProfile": "The student's profile has no IC No to compare it with.",
+          "offerPathwayMismatch": "Course differs from the student's choice. The student confirms it at submission.",
+          "offerPathwaySwitched": "Replaces an earlier offer for a different course.",
+          "offerDateNotShown": "Reporting date not shown on the letter.",
+          "icNotIc": "Not an IC.",
+          "icProofMismatch": "Doesn't match their income document.",
+          "icWrongCard": "May be another family member's card, or the number was misread."
         },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",
@@ -5510,6 +5533,20 @@
             "notChecked": "Entered, not checked",
             "notRecognised": "Subjects not recognised",
             "gradePair": "{subject}: {typed} entered, {slip} on the document"
+          },
+          "offer": {
+            "programme": "Programme on the letter",
+            "institution": "Institution on the letter",
+            "declared": "Chosen by the student",
+            "switchedFrom": "Switched from",
+            "issuer": "Issued by",
+            "date": "Letter date",
+            "address": "Address on the letter",
+            "noIcPrinted": "This issuer prints no IC",
+            "theAppIc": "the IC number on the application"
+          },
+          "identity": {
+            "theProof": "their income document"
           }
         },
         "pill": {
@@ -10479,7 +10516,6 @@
       "replaceLimit": "You have used all 3 replaces for this document. If it is still wrong, your reviewer will ask you for what is needed.",
       "replaceLimitSupport": "You have sent this document as many times as we can take before you submit. Please write to us at {supportEmail} and we will help.",
       "section": {
-        "needs": "Needs you",
         "sent": "Sent, we are checking",
         "done": "Done"
       },
@@ -10497,7 +10533,7 @@
         "results_slip": "Why we ask: to check your exam results.",
         "higher_results": "Why we ask: to check your STPM, matriculation or other higher results.",
         "photo": "Why we ask: so we know who you are in person.",
-        "epf": "Why we ask: to see your parent's savings record.",
+        "epf": "Why we ask: to confirm your parent's income.",
         "str": "Why we ask: to confirm your family's STR status.",
         "statement_of_intent": "Why we ask: to hear in your own words why you want this.",
         "reference_letter": "Why we ask: so someone who knows you can speak for you.",
@@ -10564,6 +10600,12 @@
             "not_given_yet": "The school has not given it to me yet",
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
+            "other": "Other"
+          },
+          "general": {
+            "not_have": "I do not have this document",
+            "cannot_get_now": "I cannot get it now",
+            "choose_not_to_give": "I choose not to give it",
             "other": "Other"
           }
         }

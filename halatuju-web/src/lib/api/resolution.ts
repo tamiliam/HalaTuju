@@ -39,8 +39,14 @@ export interface ResolutionItem {
   // have registered ('principal' born ≤2008, 'child' after). null on every other item; a
   // payload predating the field degrades to 'principal' in the card (lib/vircleAccount.ts).
   vircle_expected?: 'principal' | 'child' | null
-  // H7: the reasons an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required.
+  // H7 + income S1b: the reasons a Check 2 document ask accepts for "I don't have this"; [] when it
+  // cannot be declined (a post-award task, a question). `decline_list` names their label list
+  // (a document type, or 'general'; null when not declinable). Read through lib/declineList.
   decline_reasons?: string[]
+  decline_list?: string | null
+  // Income S2: the owner-approved tier. 'useful' items sort after, fold, and stay out of the
+  // progress bar; a payload predating the field reads as 'important' (lib/actionCentre isUseful).
+  weight?: 'important' | 'useful'
   // A student-confirmed household_size_confirm whose live numbers have since changed (no tick).
   numbers_changed?: boolean
 }
@@ -51,8 +57,9 @@ export async function getResolutionItems(
   return apiRequest('/api/v1/scholarship/resolution-items/', options)   // trailing slash: no 301 on the hottest post-submit fetch
 }
 
-/** H7: "I don't have this" on an OPTIONAL document ask. `reason` is one of the item's `decline_reasons`;
- *  "other" needs a `note`. The ask closes and is never asked again. A required ask answers 400. */
+/** H7 + income S1b: "I don't have this" on a Check 2 document ask. `reason` is one of the item's
+ *  `decline_reasons`; "other" needs a `note`. The ask closes and is never asked again. An ask that
+ *  cannot be declined answers 400. */
 export async function declineResolutionItem(
   id: number, reason: string, note: string, options?: ApiOptions,
 ): Promise<ResolutionItem> {

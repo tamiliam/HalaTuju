@@ -79,7 +79,8 @@ THE READ. Default `stored`: the production read in `snapshots/<key>.json` (`visi
 `--read file:<suffix>` reads `snapshots/<key><suffix>` instead (S3's fresh reads), a JSON with
 `fields` (or `vision_fields.fields`) and optionally `capture`. A letter with no such file has
 no read: it is counted ("answered letters with no read file") and NOT scored, so a partial run
-(S3 reads 10 letters first) scores only the letters it read.
+(S3 reads 10 letters first) scores only the letters it read. A PISMP replay cache whose read ran against
+no IPG campus list (`campus_unmeasured`, TD-841) has its campus left unscored and counted apart.
 
 Usage:  python -I apps/scholarship/eval/offer_read_check.py [--split heldout|dev|all]
             [--eval-dir DIR] [--read stored|file:<suffix>] [--json]
@@ -289,7 +290,22 @@ def file_read(suffix):
             return None, 'no_read'
         fields = data.get('fields') or (data.get('vision_fields') or {}).get('fields') or {}
         return fields, str(data.get('capture') or 'file')
+    _read.suffix = suffix              # `letter_rows` reads a replay block's IPG list digest (TD-841)
     return _read
+
+
+#: The IPG campus list digest `offer_replay` writes when the list it read was EMPTY (TD-841).
+EMPTY_CAMPUS_DIGEST = '-'
+
+
+def campus_unmeasured(record, family='') -> bool:
+    """TD-841 review r2: True when ``record`` is a replay cache (`offer_replay --write`) of a PISMP letter (``family``,
+    or the replay's detected family) whose read ran against no IPG list: its ``ipg_campus_digest`` is absent (an
+    older cache) or EMPTY_CAMPUS_DIGEST. Its campus is then "not measured": counted apart, never scored."""
+    rp = record.get('replay') if isinstance(record, dict) else None
+    if not isinstance(rp, dict) or 'pismp' not in (family, rp.get('detected_family')):
+        return False
+    return rp.get('ipg_campus_digest') in (None, '', EMPTY_CAMPUS_DIGEST)
 
 
 def read_source(spec):
@@ -400,14 +416,17 @@ def _read_answer(eval_dir, key):
 def letter_rows(eval_dir, keys, read_fn, heldout=()):
     """Per key: the facts the report groups by, the answer (or None) and its format problems."""
     programmes = programme_by_key(eval_dir)
+    suffix = getattr(read_fn, 'suffix', None)
     rows = []
     for key in keys:
         stored_vf = stored_vision_fields(eval_dir, key)
         answer, problems = _read_answer(eval_dir, key)
         read, capture = read_fn(eval_dir, key)
+        family = offer_family(stored_vf, answer if isinstance(answer, dict) else None)
         rows.append({
-            'key': key, 'answer': answer, 'problems': problems,
-            'family': offer_family(stored_vf, answer if isinstance(answer, dict) else None),
+            'key': key, 'answer': answer, 'problems': problems, 'family': family,
+            'campus_unmeasured': bool(suffix) and campus_unmeasured(
+                read_json_file(os.path.join(eval_dir, 'snapshots', key + suffix)), family),
             'input_kind': input_kind(eval_dir, key),
             'capture': capture, 'stored_capture': str(stored_vf.get('capture') or 'none'),
             'programme': programmes.get(key, 'unknown'), 'read': read,
@@ -455,6 +474,8 @@ def summarise(all_rows, split):
         if r['answer'] is None or r['problems'] or r['read'] is None:
             continue
         outcomes = score_letter(r['answer'], r['read'], r['family'])
+        if r.get('campus_unmeasured'):
+            outcomes.pop('campus')     # TD-841: the replay read no IPG list, so this campus is not measured
         scored.append({**r, 'outcomes': outcomes, 'fully_exact': fully_exact(outcomes)})
     groups = {}
     for dim in ('family', 'input_kind', 'capture', 'programme', 'split', 'is_offer_letter'):
@@ -468,6 +489,7 @@ def summarise(all_rows, split):
         'split': split, 'letters': len(rows),
         'with_answers': sum(1 for r in rows if r['answer'] is not None),
         'answered_no_read': no_read,
+        'campus_not_measured': sum(1 for r in scored if r.get('campus_unmeasured')),
         'format_problems': {r['key']: r['problems'] for r in sorted(bad, key=lambda x: x['key'])},
         'total': _tally(scored), 'groups': groups,
         'unsure': {'answers': sum(1 for r in scored if r['answer'].get('unsure_fields')),
@@ -520,6 +542,9 @@ def print_report(s, read_spec, eval_dir):
           f"answer format problems: {len(s['format_problems'])}")
     if s.get('answered_no_read'):
         print(f"answered letters with no read file (not scored): {s['answered_no_read']}")
+    if s.get('campus_not_measured'):
+        print(f"PISMP letters whose campus is not measured (the replay read no IPG campus list, TD-841; "
+              f"campus not scored): {s['campus_not_measured']}")
     for key, probs in s['format_problems'].items():
         print(f'  FORMAT {key:<34} {",".join(probs)}')
     _print_known_format_ai(s['known_format_ai'])

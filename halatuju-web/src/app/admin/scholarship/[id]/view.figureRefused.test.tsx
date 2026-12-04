@@ -16,7 +16,7 @@
 import { screen } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
-import { buildDocument } from '@/test/adminApplicationDetail'
+import { buildDocument, buildServedDocument, fakeServedChip } from '@/test/adminApplicationDetail'
 import type { IncomeProofCheck } from '@/lib/api'
 import enMessages from '@/messages/en.json'
 import msMessages from '@/messages/ms.json'
@@ -40,7 +40,7 @@ const chipOf = (el: HTMLElement) => el.closest('[data-chip]')?.getAttribute('dat
 
 describe('TD-323 — the payslip Amount chip follows the engine', () => {
   it('a refused amount is the Amount chip in amber, and the value is gone', async () => {
-    one(buildDocument('salary_slip', { id: 501, household_member: 'father',
+    one(buildServedDocument('salary_slip', [fakeServedChip('amount', 'amber', 'figure_refused')], { id: 501, household_member: 'father',
       ...refused(true), income_proof_check: proof([{ key: 'amount', value: 'RM 32,600.00' }]) }))
     await loaded()
     expect(chipOf(screen.getByText(FACT('amount')))).toBe('amber')
@@ -49,7 +49,8 @@ describe('TD-323 — the payslip Amount chip follows the engine', () => {
 
   it('an accepted amount is a plain value — and so is an older payload with no refusal field', async () => {
     for (const [id, was] of [[502, false], [503, undefined]] as const) {
-      const { unmount } = one(buildDocument('salary_slip', { id, household_member: 'father',
+      const { unmount } = one(buildServedDocument('salary_slip',
+        [fakeServedChip('amount', 'grey', '', { kind: 'plain', value: 'RM 1,800.00' })], { id, household_member: 'father',
         ...refused(was), income_proof_check: proof([{ key: 'amount', value: 'RM 1,800.00' }]) }))
       await loaded()
       expect(chipOf(screen.getByText('RM 1,800.00'))).toBe('plain')
@@ -61,13 +62,13 @@ describe('TD-323 — the payslip Amount chip follows the engine', () => {
 
 describe('TD-323 — the EPF Contribution chip follows the engine', () => {
   it('a refused estimate is the Contribution chip in amber; an accepted one is a plain value', async () => {
-    const { unmount } = one(buildDocument('epf', { id: 504, household_member: 'father',
+    const { unmount } = one(buildServedDocument('epf', [fakeServedChip('contribution', 'amber', 'figure_refused')], { id: 504, household_member: 'father',
       ...refused(true), income_proof_check: proof([{ key: 'avgContribution', value: 'RM 9.00' }]) }))
     await loaded()
     expect(chipOf(screen.getByText(FACT('contribution')))).toBe('amber')
     expect(screen.queryByText('RM 9.00')).toBeNull()
     unmount()
-    one(buildDocument('epf', { id: 505, household_member: 'father',
+    one(buildServedDocument('epf', [fakeServedChip('contribution', 'grey', '', { kind: 'plain', value: 'RM 480.00' })], { id: 505, household_member: 'father',
       ...refused(false), income_proof_check: proof([{ key: 'avgContribution', value: 'RM 480.00' }]) }))
     await loaded()
     expect(chipOf(screen.getByText('RM 480.00'))).toBe('plain')

@@ -181,7 +181,7 @@ class Identity:
     def _build_packed(self) -> None:
         reader, meter = self.reader, self.reader._counted
         self.packed = {}
-        self.walk = Walk(self.data, meter)
+        self.walk = Walk(self.data, meter, getattr(reader, 'pdfium_rebuilds', False))   # TD-827 r2
         self.walk.run(reader._startxref)           # the whole chain, from the start both readers take, or refused
         streams = {stm for stm, _ in reader.xref_objStm.values()}
         starts = [at for at, _ in self.owners]

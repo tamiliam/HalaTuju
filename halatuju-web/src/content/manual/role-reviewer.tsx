@@ -191,9 +191,21 @@ export const roleReviewer: ManualChapter = {
         the STPM, Matriculation, Asasi or Diploma results of a degree-bound student who submitted before those
         could be uploaded and has none on file; her upload closes that request. When she has no offer letter on file and her confirmation
         letter is older than your organisation&rsquo;s window (6 months unless changed) and her course should
-        already have started, it asks her for a recent confirmation letter; this never fails a check, never
+        already have started, it asks her for a recent confirmation letter. The recent-letter request never fails a check, never
         changes the verdict and never holds the case back from a reviewer. If the household numbers change
-        after the student confirmed her household size, her answer stays in the box with a grey note and no tick.</>
+        after the student confirmed her household size, her answer stays in the box with a grey note and no tick.
+        A water or electricity bill is asked for only as an <strong>optional</strong> extra, worded &ldquo;only if you
+        have one&rdquo;; the student may decline it, so a bill left open or declined in <strong>Outstanding</strong> is
+        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is no longer asked for a parent who is unemployed.
+        Any other document request can be declined too: the student taps <strong>I don&rsquo;t have this</strong> and
+        picks a reason (with a note for &ldquo;Other&rdquo;). The request closes and is not asked again;
+        <strong> Outstanding</strong> and the fact card show <strong>Student declined</strong> with her reason and note.
+        A decline changes nothing else: a missing payslip is still missing on the verdict, so judge the reason yourself.
+        Every ask is <strong>Important</strong> (worded firmly, shown first) or <strong>Useful</strong> (an EPF
+        statement, a newer payslip, a school-leaving certificate or a bill: worded &ldquo;only if you have one&rdquo;,
+        shown after, left out of her progress bar). In <strong>Outstanding</strong> a Useful ask carries a small
+        <strong> Useful</strong> tag and can be declined like any other; the tier changes only wording and order, and an
+        open bill ask still holds the case.</>
       ),
       img: '/reviewer-guide/step6-outstanding.png',
       alt: 'The Outstanding box and the raise-a-query controls',
@@ -246,7 +258,7 @@ export const roleReviewer: ManualChapter = {
         <strong> Generate more</strong>) and ask your own. <strong>Every point needs an answer</strong> before you
         can submit: tap <strong>Resolved</strong>, jot <strong>one line</strong> on what you found (a short note
         such as &ldquo;See conclusion&rdquo; is fine), or <strong>Delete</strong> a point that does not apply —
-        then <strong>Submit interview findings</strong>. Approve and Decline stay greyed out until every point
+        then <strong>Submit interview findings</strong>. Recommend and Decline stay greyed out until every point
         is answered; press either one and a <strong>Still to do</strong> list shows exactly what is missing, and
         each item takes you to the place to fix it. If a point mentions income above the line,
         that&rsquo;s for your judgement — explore the family&rsquo;s real situation, don&rsquo;t quote a figure.</>
@@ -274,18 +286,18 @@ export const roleReviewer: ManualChapter = {
           about the AI. Tap one: <em>Proof is missing/unclear</em>, <em>Document looks false/altered</em>,
           <em> Document(s) show something different</em>, <em>Interview revealed something different</em>,
           or <em>Other</em>. <em>Other</em> is already chosen, so a Fail never stops you saving.</span>
-          <span className="mt-2 block">If you choose <strong>Approve</strong> while a fact is on
-        Fail, a warning asks if you really want to accept; it does not stop you. <strong>Approve needs the
+          <span className="mt-2 block">If you choose <strong>Recommend</strong> while a fact is on
+        Fail, a warning asks if you really want to accept; it does not stop you. <strong>Recommend needs the
         reporting date</strong>: when the reporting-date box shows and no date is saved, the <strong>Still to
-        do</strong> list says <em>Record the reporting date</em> and Approve stays greyed. Decline needs no date:
-        once you choose Decline the line leaves the list, and a press on Approve shows it again.
-        QC sees a Fail on a green fact, or a Fail you still approved, again under <strong>Facts in doubt</strong>
+        do</strong> list says <em>Record the reporting date</em> and Recommend stays greyed. Decline needs no date:
+        once you choose Decline the line leaves the list, and a press on Recommend shows it again.
+        QC sees a Fail on a green fact, or a Fail you still recommended, again under <strong>Facts in doubt</strong>
         and may give their own Pass or Fail on each (it is optional).
         QC cannot accept a recommendation while a fact is still red or shows <em>Rule not met</em>, unless QC
         records a reason for going ahead.</span>
           <span className="mt-2 block">In the <strong>Decision</strong>
         card you then set a <strong>recommended assistance amount</strong>, write a short
-        <strong> conclusion</strong>, select <strong>Approve</strong> or <strong>Decline</strong>, and click
+        <strong> conclusion</strong>, select <strong>Recommend</strong> or <strong>Decline</strong>, and click
         <strong> Save verdict &amp; generate final profile</strong>. You can Pass all four facts and still Decline
         (for example, income is verified but sits above the gift&rsquo;s income cut-off, or the Pathway card is red with
         &ldquo;Fully funded or overseas programme&rdquo;: the American Degree Program under MARA, or a preparation
@@ -296,7 +308,7 @@ export const roleReviewer: ManualChapter = {
           <span className="mt-2 block rounded-lg border border-caution-200 bg-caution-50 p-3"><strong>Save is a
           one-way step from your side.</strong> It records the decision and sends the case on for QC; only a
           super-admin can reopen it afterwards. Check the facts before you save.</span>
-          <span className="mt-2 block">An <strong>Approve</strong> goes on to QC only if the application is
+          <span className="mt-2 block">A <strong>Recommend</strong> goes on to QC only if the application is
         complete enough. Once the student has submitted and the case is with you for interview, that means three
         things the student can still fix in the Action Centre: the <strong>documents</strong>, the
         <strong> consent form</strong> and the <strong>guardian&rsquo;s documents</strong>. The interest quiz, the

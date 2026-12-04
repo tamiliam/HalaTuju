@@ -18,12 +18,15 @@ export function higherResultsFacts(
   genuine: DocumentFactLabel | null = null,   // STPM exact-read S3: the Genuine / Wrong-type chip of a scored page
 ): DocumentFactLabel[] {
   if (!c) return []
+  // TD-858: a WRONG-TYPE (red) genuineness verdict discredits every read (they came off the wrong document),
+  // so it caps Name / CGPA / Results red, as the served chips do (the server also caps Kind; the web 'type' fact stays uncapped and draws no tick). A merely SUSPECT (amber) one does not cap.
+  const st = (s: string | undefined | null): FactStatus => (genuine?.status === 'not' ? 'not' : factStatus(s))
   const facts: DocumentFactLabel[] = [
-    { key: 'name', status: factStatus(c.name) },
+    { key: 'name', status: st(c.name) },
     { key: 'type', status: c.kind_status === 'match' ? 'verified' : c.kind_status ? 'not' : 'unknown' },
-    { key: 'cgpa', status: factStatus(c.cgpa_status) },
+    { key: 'cgpa', status: st(c.cgpa_status) },
   ]
-  if (c.grades_status) facts.push({ key: 'results', status: factStatus(c.grades_status) })
+  if (c.grades_status) facts.push({ key: 'results', status: st(c.grades_status) })
   if (genuine) facts.push(genuine)
   return facts
 }

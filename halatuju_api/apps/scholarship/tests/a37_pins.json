@@ -359,6 +359,8 @@
     "resolved_at",
     "vircle_expected",
     "decline_reasons",
+    "decline_list",
+    "weight",
     "numbers_changed"
    ],
    "SemesterResultSerializer": [

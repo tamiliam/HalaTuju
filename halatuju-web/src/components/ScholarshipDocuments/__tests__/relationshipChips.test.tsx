@@ -14,7 +14,8 @@ import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import { readApi } from '@/test/apiSource'
-import { ChipLine, REL_REASON_WORDS, reasonWordsFor } from '../../../app/admin/scholarship/[id]/view/docChipRow'
+import { REL_REASON_WORDS, reasonWordsFor } from '@/lib/reasonWords'
+import { ChipLine } from '../../../app/admin/scholarship/[id]/view/docChipRow'
 
 const t = (key: string) => key
 const words = (m: unknown, key: string) =>
