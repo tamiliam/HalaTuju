@@ -13,6 +13,7 @@ export default function FamilySection({ f, ed, Edit }: SectionProps & { Edit?: C
   const { editingSection, startEditing } = ed
   return (
     <SectionCard
+      anchor="household"
       title={t('profile.familyBackground')}
       incomplete={f.familyIncomplete}
       icon={<>

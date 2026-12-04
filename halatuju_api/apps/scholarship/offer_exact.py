@@ -224,8 +224,22 @@ def name_cut_verdict(lane, candidate_name, profile_name, name_tail='') -> str:
     return 'name_partial' if _name_status(candidate_name or '', profile_name, True) == 'partial' else ''
 
 
+def ipg_campus_names() -> tuple:
+    """TD-841 (1): the closed IPG campus list for the PISMP lane (`offer_parse_pismp._campus_listed`), read at run
+    time from the catalogue (`apps.courses` Institution, institution_id IPG-*); never written in code. Fails
+    closed: a read that fails (logged) gives (), and an empty list locks no campus."""
+    try:
+        from apps.courses import public as courses_public
+        return tuple(courses_public.Institution.objects.filter(institution_id__startswith='IPG-')
+                     .values_list('institution_name', flat=True))
+    except Exception:  # fail closed: no list, no campus lock (the AI reads the letter)
+        logger.exception('rules lane ua:PISMP: the IPG campus list could not be read; no campus locks')
+        return ()
+
+
 def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profile_nric='',
-               page1_layout='', why=None, page_texts=None, blank_page2=False, profile_name='') -> dict | None:
+               page1_layout='', why=None, page_texts=None, blank_page2=False, profile_name='',
+               ipg_campuses=None) -> dict | None:
     """The Exact read from what production derived: ``from_text_layer`` — ``text`` is a digital PDF's own
     text layer — and that PDF's ``page1_layer`` (and its LAYOUT text, ``page1_layout``, which only the UMS
     family reads — OCR-first S1). ``prior`` is the stored ``vision_fields``. A university lock names its
@@ -235,16 +249,20 @@ def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profi
     drawn text per page (render-mode visible; `pdf_pages.pdf_page_texts`), read by the UMS family only (S1c
     owner words). ``blank_page2``: `blank_page2_excused` proved page 2 fully blank (OCR-14b-3, UniMAP only).
     ``profile_name``: the applicant's profile name; a UMS lock refuses when it is blank, when the line read
-    as the address shares a word with it, or when the name only partly matches it (`name_cut_verdict`; C2)."""
+    as the address shares a word with it, or when the name only partly matches it (`name_cut_verdict`; C2).
+    ``ipg_campuses``: the closed IPG campus list (TD-841); None reads it (`ipg_campus_names`) for a PISMP text
+    layer only, so no other letter touches the database."""
     from .offer_ic import guard_nric
     from .offer_parse import diagnose
     if from_text_layer and not (page1_layer or '').strip():
         _note_ums_refusal(why, text, 'no_page1_layer')
         return None                              # page 1 is a scan: no page-1 identity to read (H2)
     page1 = page1_layer if from_text_layer else ''
+    if ipg_campuses is None:
+        ipg_campuses = ipg_campus_names() if from_text_layer and _rules_family(text) == 'pismp' else ()
     d = diagnose(text, page1_text=page1 or None, page1_layout=page1_layout if from_text_layer else '',
                  page_texts=page_texts if from_text_layer else None,
-                 blank_page2=bool(blank_page2) and from_text_layer)
+                 blank_page2=bool(blank_page2) and from_text_layer, ipg_campuses=ipg_campuses)
     govt = d['locked']
     if govt is None:
         _note_ums_refusal(why, text, _guard_reason(d))

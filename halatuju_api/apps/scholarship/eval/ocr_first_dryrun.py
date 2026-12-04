@@ -36,6 +36,17 @@ course column reads "not run". ``--catalogue-db <sqlite file>`` points Django at
 catalogue; nothing is written to it. Pre-U letters (STPM, matriculation) have no catalogue course
 ("n/a").
 
+THE IPG CAMPUS LIST (TD-841): the PISMP lane locks its campus only as one name of the catalogue's IPG
+list (``offer_exact.ipg_campus_names``, live Institution rows IPG-*: they move the lock with no version
+bump). The report prints the list the run read as counts only (``offer_replay.campus_list_summary``):
+its size, a 12-hex digest of the sorted names, and how many names CANNOT LOCK (``offer_replay.cannot_lock``:
+off the lane's campus shape ``offer_parse_pismp._CAMPUS``, refused by ``_campus_ok``, a duplicate row, or
+the leading words of a longer listed name). BEFORE ua:PISMP goes on, a dry run against the live catalogue
+must show a non-empty list with 0 that cannot lock. The list is read ONCE, and only with
+``--catalogue-db``; without it Django runs on an in-memory sqlite database (``setup_django``), so a dry run
+touches no real database; every letter and the report use that same list. Without it the list is empty:
+every PISMP letter reads empty:campus, so the pismp lane reads "not measured", never a Gate 1 count.
+
 THE ROW COUNTS: a lane's ``docs`` is every held-out document in it that has a hand-checked answer
 and is a real offer; the agreement is over the core-field cells of the documents the rules ANSWERED
 (a locked read). A blank, or a document the rules leave to the AI, is acceptable; a wrong value is
@@ -63,7 +74,7 @@ from apps.scholarship import doc_parse
 from apps.scholarship.eval import offer_read_check as orc
 from apps.scholarship.eval import offer_replay as rp
 from apps.scholarship.ocr_first_gate import GUARDED_FIELDS, lane_gate
-from apps.scholarship.offer_exact import exact_read
+from apps.scholarship.offer_exact import exact_read, ipg_campus_names
 
 DEFAULT_SNAP_DIR = os.path.join(HERE, 'snapshots')
 REAL_OFFER = ('yes', 'conditional')
@@ -80,14 +91,23 @@ COURSE = ('unique', 'none', 'refused', 'n/a', 'not_run')
 
 # ── The course match (needs the catalogue) ───────────────────────────────────────────────────
 def setup_django(catalogue_db=None):
-    """Configure Django (the parsers import models), and point it at ``catalogue_db`` (a sqlite
-    file) when one is named. Returns ``match_offer_course``, or None when no catalogue is named
-    (the course column then reads "not run"). Nothing is ever written to the catalogue."""
+    """Configure Django (the parsers import models) and return ``match_offer_course``, or None when
+    no catalogue is named (the course column then reads "not run").
+
+    ``django.setup()`` runs ``apps/courses/apps.py`` ``ready()``, which READS CourseRequirement,
+    CourseTag and Institution from the default database. So BEFORE setup (before any connection is
+    made) the default database entry is REPLACED whole, never only its NAME, so a ``DATABASE_URL`` in
+    the shell (already parsed into the settings) cannot leave a server engine in place:
+      * with ``catalogue_db``: that sqlite file (read; nothing is ever written to it);
+      * without it: an in-memory sqlite database (``:memory:``), empty and gone when the run ends.
+        No server database is reached and no sqlite file is created; ``ready()`` finds no tables and
+        logs a warning, and the IPG list is never read (``main``), so the run touches no real database."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'halatuju.settings.development')
     import django
     from django.conf import settings
-    if catalogue_db:                    # BEFORE setup: the app registry reads the catalogue at start
-        settings.DATABASES['default']['NAME'] = os.path.abspath(catalogue_db)
+    # BEFORE setup: the app registry reads the default database at start
+    settings.DATABASES['default'] = {'ENGINE': 'django.db.backends.sqlite3',
+                                     'NAME': os.path.abspath(catalogue_db) if catalogue_db else ':memory:'}
     django.setup()
     if not catalogue_db:
         return None
@@ -153,8 +173,9 @@ def _ai_agreement(fields, stored, family):
     return out
 
 
-def offer_record(eval_dir, key, context, heldout, matcher):
-    """One letter's counts-only record (no value ever kept)."""
+def offer_record(eval_dir, key, context, heldout, matcher, campuses=()):
+    """One letter's counts-only record (no value ever kept). ``campuses``: the IPG list `main` read once (TD-841),
+    handed to every `exact_read` so no letter reads the database itself."""
     snap = os.path.join(eval_dir, 'snapshots')
     stored_vf = orc.stored_vision_fields(eval_dir, key)
     answer, problems = orc._read_answer(eval_dir, key)
@@ -166,7 +187,8 @@ def offer_record(eval_dir, key, context, heldout, matcher):
                     page1_layout=rp.page1_layout_of(eval_dir, key, route), page_texts=page_texts,
                     blank_page2=rp.blank_page2_of(eval_dir, key, page_texts),
                     profile_nric=(context.get(key) or {}).get('profile_nric') or '',
-                    profile_name=(context.get(key) or {}).get('profile_name') or '')   # UMS C2: as production
+                    profile_name=(context.get(key) or {}).get('profile_name') or '',   # UMS C2: as production
+                    ipg_campuses=tuple(campuses or ()))
     fields = ex['fields'] if ex else None
     rec = {'lane': offer_lane(family, answer), 'family': family, 'split': 'heldout' if key in heldout else 'dev',
            'has_truth': answer is not None, 'real_offer': bool(answer) and answer.get('is_offer_letter') in REAL_OFFER,
@@ -183,10 +205,10 @@ def offer_record(eval_dir, key, context, heldout, matcher):
     return rec
 
 
-def offer_records(eval_dir, split, split_file, matcher):
+def offer_records(eval_dir, split, split_file, matcher, campuses=()):
     context = orc.read_json_file(os.path.join(eval_dir, 'context.json')) or {}
     heldout = orc.load_heldout(split_file)
-    recs = [offer_record(eval_dir, key, context, heldout, matcher) for key in orc.offer_keys(eval_dir)]
+    recs = [offer_record(eval_dir, key, context, heldout, matcher, campuses) for key in orc.offer_keys(eval_dir)]
     return [r for r in recs if split == 'all' or r['split'] == split]
 
 
@@ -410,18 +432,26 @@ def _pct(n, d):
     return f'{100.0 * n / d:.1f}%' if d else '-'
 
 
-def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None):
-    lanes = aggregate_offers(offer_records(eval_dir, split, split_file, matcher))
+def dryrun_summary(eval_dir, snap_dir, split, split_file, matcher, truth_files=None, campuses=()):
+    """``campuses``: the IPG list `main` read once (empty without ``--catalogue-db``; never read here). The letters
+    and the report line use the SAME list; an empty one makes the pismp lane "not measured" (TD-841), never a Gate 1
+    count of the empty:campus refusals it caused."""
+    campuses = tuple(campuses or ())
+    campus = rp.campus_list_summary(campuses)
+    lanes = aggregate_offers(offer_records(eval_dir, split, split_file, matcher, campuses))
     offers = []
     for name, lane in sorted(lanes.items(), key=lambda kv: (-kv[1]['docs'], kv[0])):
         if not lane['docs']:                    # only controls / unanswered letters: no lane to judge
             continue
         status, why = gate_lane(lane, heldout=split == 'heldout')
+        if name == 'pismp' and campus['pismp_campus'] != 'measured':
+            status, why = rp.NOT_MEASURED, rp.CAMPUS_NOT_MEASURED
         offers.append({**lane, 'status': status, 'why': why,
                        'wrong': dict(lane['wrong']), 'course': {c: lane['course'][c] for c in COURSE},
                        'fields': {f: {o: lane['fields'][f][o] for o in orc.OUTCOMES} for f in orc.CORE},
                        'ai': {f: {b: lane['ai'][f][b] for b in AGREEMENT} for f in orc.CORE}})
-    return {'split': split, 'offers': offers, 'other': other_summary(snap_dir, truth_files) if snap_dir else []}
+    return {'split': split, 'ipg_campus_list': campus, 'offers': offers,
+            'other': other_summary(snap_dir, truth_files) if snap_dir else []}
 
 
 def _print_offer_lane(lane):
@@ -440,6 +470,7 @@ def _print_offer_lane(lane):
 
 def print_report(s):
     print(f"OCR-first dry run | split: {s['split']} | cached text only: no network, no model, no OCR")
+    print(rp.campus_list_line(s['ipg_campus_list']))
     print('\n== LANE TABLE (Gate 1: >=20 docs, >=98% core agreement, zero wrong name/IC/institution/'
           'course, course match never wrong)')
     print(f"  {'lane':<44}{'status':<30}{'docs':>5}{'locked':>8}{'coverage':>10}{'agree':>8}  why")
@@ -481,7 +512,9 @@ def main(argv=None):
     ap.add_argument('--eval-dir', default=orc.DEFAULT_EVAL_DIR, help='the offer corpus folder')
     ap.add_argument('--snap-dir', default=DEFAULT_SNAP_DIR, help="the other types' snapshots/ folder")
     ap.add_argument('--split-file', default=orc.SPLIT_PATH)
-    ap.add_argument('--catalogue-db', default=None, help='a sqlite file holding the catalogue')
+    ap.add_argument('--catalogue-db', default=None,
+                    help='a sqlite file holding the catalogue (without it Django runs on an in-memory sqlite '
+                         'database: no real database is touched)')
     ap.add_argument('--truth', action='append', default=[], metavar='TYPE=FILE',
                     help='a truth file for electricity_bill, birth_certificate or str (default: '
                          '<snap-dir>/_answer_keys/<tnb|bc|str>_truth.json); repeatable')
@@ -498,8 +531,9 @@ def main(argv=None):
         print(f'No offer letters in {args.eval_dir} - this measurement needs the local corpus.')
         return 2
     matcher = setup_django(args.catalogue_db)
+    campuses = ipg_campus_names() if args.catalogue_db else ()     # TD-841: once, and only from the named catalogue
     snap_dir = args.snap_dir if os.path.isdir(args.snap_dir) else ''
-    summary = dryrun_summary(args.eval_dir, snap_dir, args.split, args.split_file, matcher, truth_files)
+    summary = dryrun_summary(args.eval_dir, snap_dir, args.split, args.split_file, matcher, truth_files, campuses)
     if args.json:
         print(json.dumps(summary, indent=1, sort_keys=True))
     else:

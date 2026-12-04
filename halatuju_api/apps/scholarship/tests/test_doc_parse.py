@@ -371,6 +371,12 @@ Caj Semasa (RM)
 Tenaga Nasional Berhad 999999999901 (200866-W)
 """
 
+# The myTNB "Express Payment / Verify Your Account" screen (S6 item 5: not a bill).
+_EXPRESS = ("myTNB\nExpress Payment\nPay your electricity bill conveniently here\n"
+            "1. Verify Your Account\n220000000000\n2, JLN UJIAN, TMN TEST, 40400,\nSHAH ALAM, Selangor.\n"
+            "MY AMOUNT DUE\n212.05\nDue Date 14-May-2026\n"
+            "I AM PAYING (RM)\n0.00\nNote: You may pay up to RM 250.00")
+
 
 class TestElectricityParser(SimpleTestCase):
     def test_tnb_bill_full_read(self):
@@ -380,6 +386,7 @@ class TestElectricityParser(SimpleTestCase):
         self.assertEqual(r['amount'], 'RM308.22')          # Caj Semasa, NOT Jumlah Bil (576.65)
         self.assertEqual(r['unpaid_balance'], 'RM268.45')  # Baki Terdahulu (arrears)
         self.assertEqual(r['billing_period'], '04.04.2026 - 03.05.2026')
+        self.assertEqual(r['bill_date'], '05.05.2026')     # S6 item 3: Tarikh Bil
 
     def test_rm_label_value_on_next_line_not_the_unit(self):
         # "Caj Semasa (RM)" then "308.22" — must read the value line, not the "(RM)" unit.
@@ -417,20 +424,121 @@ class TestElectricityParser(SimpleTestCase):
                                                              'Caj Semasa (RM)\n- 308.22'))
         self.assertEqual(r['amount'], 'RM308.22')
 
-    def test_mytnb_express_payment_screenshot(self):
-        # Students often submit the myTNB "Express Payment / Verify Your Account" screen
-        # instead of the full bill — account + address + a single AMOUNT DUE, no name/arrears.
-        txt = ("myTNB\nExpress Payment\nPay your electricity bill conveniently here\n"
-               "1. Verify Your Account\n030303140250\n"
-               "2, JLN JASA TIGA 25/27C, TMN SRI MUDA, 40400,\nSHAH ALAM, Selangor.\n"
-               "MY AMOUNT DUE\n212.05\nDue Date 14-May-2026\n"
-               "I AM PAYING (RM)\n0.00\nNote: You may pay up to RM 250.00")
+    def test_mytnb_express_payment_screenshot_is_not_a_bill(self):
+        # Students often submit the myTNB "Express Payment / Verify Your Account" screen instead of
+        # the full bill. S6 item 5 (owner 2026-12-02, decision A): it is NOT a bill, so it never
+        # locks, and the door gives it an empty deterministic read (no Gemini), stamped by lane.
+        from apps.scholarship.doc_parse import not_the_bill_read
+        r = not_the_bill_read('electricity_bill', _EXPRESS)
+        self.assertIsNone(parse_by_labels('electricity_bill', _EXPRESS))
+        self.assertEqual(r, {'fields': {}, 'warnings': [], 'error': '', 'capture': 'deterministic',
+                             'parser_version': 'electricity_parse tnb_express 1.2.0'})
+        # The Verify Your Account heading alone, or no amount figure, is still the same screen.
+        self.assertIsNotNone(not_the_bill_read('electricity_bill', _EXPRESS.replace('Express Payment\n', '')))
+        self.assertIsNotNone(not_the_bill_read('electricity_bill', _EXPRESS.replace('212.05', '')))
+
+    def test_only_the_express_screen_in_the_electricity_slot_is_not_a_bill(self):
+        from apps.scholarship.doc_parse import not_the_bill_read
+        self.assertIsNone(not_the_bill_read('water_bill', _EXPRESS))
+        self.assertIsNone(not_the_bill_read('electricity_bill', _TNB))             # the full PDF bill
+        self.assertIsNotNone(parse_by_labels('electricity_bill', _TNB))
+        # A full bill that also prints the Express Payment words keeps its read (full-bill labels).
+        self.assertIsNone(not_the_bill_read('electricity_bill', _TNB + '\nExpress Payment\nAmount Due\n'))
+        self.assertIsNone(not_the_bill_read('electricity_bill',
+                                            'Tempoh Bil\nExpress Payment\nAmount Due\n12.05\n'))
+        self.assertIsNone(not_the_bill_read('electricity_bill', 'Express Payment\n12.05\n'))  # no Amount Due
+        self.assertIsNone(not_the_bill_read('electricity_bill', ''))
+
+
+# OCR roadmap S6 (OCR-18): the format A address stop, the skip-read money figures, the Tarikh Bil.
+_STATE = 'WP KUALA LUMPUR\n'
+_TAIL_NOTICE = ('WP KUALA LUMPUR\nSila jelaskan bil anda dalam tempoh 30 hari\n1234 5678 9012\n'
+                'Jumlah Bil (RM)\n576.65\n')
+_MONEY_PLAIN = 'Baki Terdahulu (RM)\n268.45\nCaj Semasa (RM)\n308.22\n'
+
+
+def _skip_money(rounding_label='Pelarasan Penggenapan', caj='308.22', rounding='-0.02'):
+    """The money block with the Caj Semasa figure printed two lines below its label."""
+    return f'Baki Terdahulu (RM)\n268.45\nCaj Semasa (RM)\n{rounding_label}\n{caj}\n{rounding}\n'
+
+
+class TestElectricityFormatAS6(SimpleTestCase):
+    # ── item 1: the address stops at the postcode / state line ──
+    def test_address_stops_at_the_state_line(self):
+        r = parse_by_labels('electricity_bill', _TNB.replace(_STATE, _TAIL_NOTICE))
+        self.assertEqual(r['address'], '12 JALAN UJIAN, TAMAN TEST, 50000 KUALA LUMPUR, WP KUALA LUMPUR')
+
+    def test_address_stops_at_the_postcode_line_when_no_state_follows(self):
+        r = parse_by_labels('electricity_bill', _TNB.replace(_STATE, 'Sila jelaskan bil anda\n1234 5678\n'))
+        self.assertEqual(r['address'], '12 JALAN UJIAN, TAMAN TEST, 50000 KUALA LUMPUR')
+
+    def test_address_without_a_postcode_line_reads_as_before(self):
+        r = parse_by_labels('electricity_bill', _TNB.replace('50000 KUALA LUMPUR\n', 'KUALA LUMPUR\n'))
+        self.assertEqual(r['address'], '12 JALAN UJIAN, TAMAN TEST, KUALA LUMPUR, WP KUALA LUMPUR')
+
+    # ── item 2: a figure two lines below its label, only when the sum reconciles to the sen ──
+    def test_skip_read_charge_when_the_summary_reconciles(self):
+        r = parse_by_labels('electricity_bill', _TNB.replace(_MONEY_PLAIN, _skip_money()))
+        self.assertEqual(r['amount'], 'RM308.22')        # 268.45 + 308.22 - 0.02 = 576.65
+        self.assertEqual(r['unpaid_balance'], 'RM268.45')
+
+    def test_skip_read_with_the_plain_penggenapan_label(self):
+        r = parse_by_labels('electricity_bill', _TNB.replace(_MONEY_PLAIN, _skip_money('Penggenapan')))
+        self.assertEqual(r['amount'], 'RM308.22')
+
+    def test_skip_read_blank_when_the_sum_is_off_by_a_sen(self):
+        r = parse_by_labels('electricity_bill', _TNB.replace(_MONEY_PLAIN, _skip_money(rounding='-0.01')))
+        self.assertEqual(r['amount'], '')                # never a figure the total does not prove
+        self.assertEqual(r['unpaid_balance'], 'RM268.45')
+
+    def test_skip_read_blank_without_a_jumlah_bil_figure(self):
+        txt = _TNB.replace(_MONEY_PLAIN, _skip_money()).replace('Jumlah Bil Anda (RM)\n576.65\n', '')
+        self.assertEqual(parse_by_labels('electricity_bill', txt)['amount'], '')
+
+    def test_skip_read_blank_when_the_figure_is_rounding_sized(self):
+        # The rounding printed first: the skip figure would be the rounding, not the charge.
+        txt = _TNB.replace(_MONEY_PLAIN, _skip_money(caj='-0.02', rounding='308.22'))
+        self.assertEqual(parse_by_labels('electricity_bill', txt)['amount'], '')
+
+    def test_labels_stacked_above_their_figures_leave_arrears_blank(self):
+        # "Baki Terdahulu", "Caj Semasa", <caj>, <baki>: both reads land on one line → no fill.
+        txt = _TNB.replace(_MONEY_PLAIN, 'Baki Terdahulu (RM)\nCaj Semasa (RM)\n308.22\n268.45\n')
         r = parse_by_labels('electricity_bill', txt)
-        self.assertEqual(r['amount'], 'RM212.05')         # MY AMOUNT DUE, not the "0.00" paying field
-        self.assertEqual(r['name'], '')                   # not shown on the Express Payment page
+        self.assertEqual(r['amount'], 'RM308.22')
         self.assertEqual(r['unpaid_balance'], '')
-        self.assertEqual(r['address'],
-                         '2, JLN JASA TIGA 25/27C, TMN SRI MUDA, 40400, SHAH ALAM, Selangor.')
+
+    def test_plain_reads_are_never_replaced(self):
+        r = parse_by_labels('electricity_bill', _TNB)
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('RM308.22', 'RM268.45'))
+
+    # ── item 3: Tarikh Bil, a dd.mm.yyyy date 0-31 days after the billing period ends ──
+    def test_bill_date_read(self):
+        self.assertEqual(parse_by_labels('electricity_bill', _TNB)['bill_date'], '05.05.2026')
+
+    def test_bill_date_blank_when_too_late(self):
+        txt = _TNB.replace('TARIKH BIL\n05.05.2026', 'TARIKH BIL\n12.06.2026')   # 40 days after
+        self.assertEqual(parse_by_labels('electricity_bill', txt)['bill_date'], '')
+
+    def test_bill_date_blank_when_before_the_period_ends(self):
+        txt = _TNB.replace('TARIKH BIL\n05.05.2026', 'TARIKH BIL\n01.05.2026')
+        self.assertEqual(parse_by_labels('electricity_bill', txt)['bill_date'], '')
+
+    def test_bill_date_blank_when_garbled(self):
+        for bad in ('05.O5.2026', '5.5.2026', '31.02.2026 x', '31.13.2026'):
+            txt = _TNB.replace('TARIKH BIL\n05.05.2026', 'TARIKH BIL\n' + bad)
+            self.assertEqual(parse_by_labels('electricity_bill', txt)['bill_date'], '', bad)
+
+    def test_bill_date_blank_without_a_period(self):
+        txt = _TNB.replace('TEMPOH BIL\n04.04.2026 - 03.05.2026\n(30 Hari)\n', '')
+        self.assertEqual(parse_by_labels('electricity_bill', txt)['bill_date'], '')
+
+    def test_income_engine_dates_the_bill_by_its_tarikh_bil(self):
+        """The live effect (S6 item 3): `_bill_as_of` prefers bill_date, so a format A bill now
+        speaks to the month it was issued, not the month its period starts."""
+        from apps.scholarship.income_engine.utilities import _bill_as_of
+        r = parse_by_labels('electricity_bill', _TNB)
+        self.assertEqual(_bill_as_of(r), (2026, 5))
+        self.assertEqual(_bill_as_of({**r, 'bill_date': ''}), (2026, 4))   # the old dating
 
 
 # A KWSP "Penyata Ahli": name after SULIT…, fixed labels, CARUMAN rows (latest = monthly).

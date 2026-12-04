@@ -16,11 +16,10 @@ import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import { verifyAcceptApplication } from '@/lib/admin-api'
 
 import type { T } from './shared'
+import { needsIcReverify } from './LazyReverifyIcCard'
 
-/** Shown only at AWAITING QC, to a QC holder, on a ruled intake whose IC is not locked. */
-export function needsIcReverify(app: AdminScholarshipDetail, canQc: boolean): boolean {
-  return app.status === 'interviewed' && canQc && app.birth_state?.meets_rule != null && !app.nric_verified
-}
+// The condition lives in the lazy wrapper (the cockpit tests it without loading this chunk).
+export { needsIcReverify }
 
 export function ReverifyIcCard({ app, t, token, busy, canQc, onDone }: {
   app: AdminScholarshipDetail

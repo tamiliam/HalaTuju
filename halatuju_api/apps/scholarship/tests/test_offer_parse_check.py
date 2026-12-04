@@ -7,12 +7,15 @@ import io
 import json
 import os
 import tempfile
+from unittest import mock
 
 from django.test import SimpleTestCase
 
+from apps.scholarship import offer_exact
 from apps.scholarship.eval import offer_parse_check as pc
+from apps.scholarship.eval import offer_replay as rp
 from apps.scholarship.tests.test_offer_exact import COLLEGE, NAME, NRIC, matric
-from apps.scholarship.tests.test_offer_replay import UNIVERSITY_TWIN, _Corpus, _answer
+from apps.scholarship.tests.test_offer_replay import PISMP_TWIN, UNIVERSITY_TWIN, _Corpus, _answer
 
 
 def _ans(**over):
@@ -78,3 +81,39 @@ class TestOfferParseCheck(SimpleTestCase):
     def test_classify_unanswered(self):
         self.assertEqual(pc.classify(None, 'stpm', {'x': 1})[0], 'UNANSWERED')
         self.assertEqual(pc.classify(None, 'stpm', None)[0], 'FALLBACK')
+
+
+class TestPismpCampusNotMeasured(SimpleTestCase):
+    """Review r3 (owner-approved round 4): the check reads no catalogue. A PISMP text-layer letter is read with an
+    EMPTY IPG list (`ipg_campuses=()`), so nothing asks for the list, nothing logs a traceback, and the report says
+    "campus not measured" (counts only)."""
+    KEY = 'offer_letter__p1__d21'
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.c = _Corpus(tmp.name)
+        self.c.letter(self.KEY, {}, ext='pdf', route='text_layer', text=PISMP_TWIN,
+                      answer=_answer(family='pismp', institution_as_printed='Institut Pendidikan Guru', stream=None,
+                                     institution_campus='Kampus Zorbex', programme='Ijazah Sarjana Muda Perguruan'))
+        self.split = os.path.join(tmp.name, 'split.json')
+        with open(self.split, 'w', encoding='utf-8') as f:
+            json.dump({'heldout': []}, f)
+
+    def test_no_list_read_no_traceback_and_campus_not_measured(self):
+        out = io.StringIO()
+        never = mock.MagicMock(side_effect=AssertionError('the check read the IPG list'))
+        with mock.patch.object(offer_exact, 'ipg_campus_names', never), \
+                self.assertNoLogs('apps.scholarship', level='ERROR'), contextlib.redirect_stdout(out):
+            rows = pc.check_corpus(self.c.dir, split_file=self.split)
+            rc = pc.main(['--eval-dir', self.c.dir, '--split-file', self.split])
+        never.assert_not_called()
+        self.assertEqual([(r['family'], r['outcome']) for r in rows], [('pismp', 'FALLBACK')])
+        s = pc.summarise(rows, 'dev')
+        self.assertEqual((s['ipg_campus_list']['count'], s['ipg_campus_list']['pismp_campus'], s['pismp_not_measured']),
+                         (0, rp.NOT_MEASURED, 1))
+        self.assertEqual(rc, 0)
+        text = out.getvalue()
+        self.assertIn(rp.CAMPUS_NOT_MEASURED, text)
+        self.assertIn('campus not measured', text)
+        self.assertNotIn('ZORBEX', text.upper())

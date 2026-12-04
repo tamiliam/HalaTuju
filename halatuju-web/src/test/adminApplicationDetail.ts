@@ -44,6 +44,7 @@ import type {
   AdminSponsorProfile,
   AdminVerdictFact,
 } from '@/lib/admin-api'
+import type { ChipPillWord, DocChipData } from '@/lib/docChips'
 
 // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
 // ── The stage table (mirrors factories.STAGES) ───────────────────────────────────────────────
@@ -131,6 +132,34 @@ export function buildVerdict(
     evidence: [{ code: `${fact}_ok`, params: {} }],
     unresolved: [],
   }))
+}
+
+const STATUS_OF_STATE = { green: 'verified', amber: 'partial', red: 'not', grey: 'unknown' } as const
+
+/** One chip as the server serves it (chip standard, `doc_chips*.py`): the officer screen draws these
+ *  and nothing else, so a test about a chip colour hands the document the chip it would be served.
+ *  The status follows the state as the server pairs them (STATES in doc_chips.py); pass the real
+ *  `reason` word the server would give (for example 'mismatch', 'figure_refused', 'unreadable'). */
+export function fakeServedChip(
+  key: string, state: 'green' | 'amber' | 'red' | 'grey', reason = '', extra: Partial<DocChipData> = {},
+): DocChipData {
+  return { key, status: STATUS_OF_STATE[state], state, student_action: 'none', reason, kind: 'fact', ...extra }
+}
+
+/** The pill the server serves for a chip list (`doc_chips.pill_for`): year and grey chips are
+ *  ignored; none left = unread; any red fact = problem; all green = verified; else check. */
+export function servedPill(chips: DocChipData[]): ChipPillWord {
+  const counted = chips.filter((c) => c.kind !== 'year' && c.state !== 'grey')
+  if (counted.length === 0) return 'unread'
+  if (counted.some((c) => c.state === 'red' && c.kind === 'fact')) return 'problem'
+  return counted.every((c) => c.state === 'green') ? 'verified' : 'check'
+}
+
+/** A document that carries its SERVED chips and the pill they give. */
+export function buildServedDocument(
+  docType: string, chips: DocChipData[], overrides: Partial<AdminApplicantDocument> = {},
+): AdminApplicantDocument {
+  return buildDocument(docType, { chips, chip_pill: servedPill(chips), ...overrides })
 }
 
 /** One uploaded document. Every field of the interface, so a card cannot be drawn from a
