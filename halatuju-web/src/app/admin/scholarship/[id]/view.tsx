@@ -62,7 +62,7 @@ import { OrgRejectPanel } from './view/OrgRejectPanel'
 import { AssignAndWitness } from './view/AssignAndWitness'
 import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreInterview'   // request #75
 import { ReviewerNotesCard } from './view/ReviewerNotesCard'
-import { PostAwardPanels } from './view/PostAwardPanels'
+import { LazyPostAwardPanels, postAwardShows } from './view/LazyPostAwardPanels'   // first-load budget, 4 Dec
 import { LazyWithdrawAwardCard } from './view/LazyWithdrawAwardCard'
 import { DecisionCard } from './view/DecisionCard'
 import { DecisionBar, decisionBarShows } from './view/DecisionBar'
@@ -462,7 +462,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
 
       </div>{/* end cockpit grid */}
 
-      <PostAwardPanels
+      {postAwardShows(app, served.current.closePreAward) && <LazyPostAwardPanels
         app={app} t={t} busy={busy} isSuper={isSuper} canWrite={canWrite} canTranche={canTranche} canClosePreAward={served.current.closePreAward} mayOpenFile={mayOpen('/admin/scholars', role)}
         bursary={bursary} bursaryMsg={bursaryMsg}
         doCountersignBursary={doCountersignBursary} doWitnessBursary={doWitnessBursary}
@@ -472,7 +472,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         doSetSubstate={doSetSubstate}
         closeReason={closeReason} setCloseReason={setCloseReason}
         closeMsg={closeMsg} doClose={doClose}
-      />
+      />}
       {(app.withdrawal_request?.status || app.withdrawal_request?.your_step) && <LazyWithdrawAwardCard app={app} t={t} token={token} onChanged={setApp} />}
 
       {/* Mobile M6b: a phone's way back to the decision. It jumps; it never saves (see DecisionBar). */}

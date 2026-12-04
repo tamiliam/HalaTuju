@@ -136,6 +136,66 @@ describe('the Checks panel for an academic document', () => {
     expect(row(c, 'fact.cgpa')!.querySelector('dd span')!.className).toBe('')
   })
 
+  test('review r4: the CGPA shows its term; a page-1 CGPA of a longer transcript takes the amber CGPA chip', async () => {
+    const latest = [chip('name', 'green'), chip('ic_no', 'green'), chip('cgpa', 'amber', 'check_latest'),
+      chip('cgpa', 'grey', '', { kind: 'plain', value: '3.71' })]
+    const c = await panel(semester(latest, { kind_status: 'match', cgpa_status: 'check_latest', cgpa_term: 'SAMPLE TERM 1' }))
+    expect(text(c, 'fact.cgpa')).toBe('3.71 (SAMPLE TERM 1)')
+    expect(row(c, 'fact.cgpa')!.querySelector('dd span')!.className).toContain(STATE_COLOURS.amber.text)
+    // A one-page read: the term beside the value, and no colour (today's plain value).
+    const plain = await panel(semester(SEMESTER, { kind_status: 'match', cgpa_status: 'read', cgpa_term: 'SAMPLE TERM 2' }))
+    expect(text(plain, 'fact.cgpa')).toBe('3.71 (SAMPLE TERM 2)')
+    expect(row(plain, 'fact.cgpa')!.querySelector('dd span')!.className).toBe('')
+    // No term served (an old read, or none printed): the value alone.
+    expect(text(await panel(semester(SEMESTER)), 'fact.cgpa')).toBe('3.71')
+  })
+
+  test('semester method: the institution read is an officer row coloured by its chip; an old read has none', async () => {
+    const read = { institution: 'SAMPLE UNIVERSITY', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }
+    const c = await panel(semester([...SEMESTER, chip('institution', 'amber', 'untied')], read))
+    expect(text(c, 'fact.institution')).toBe('SAMPLE UNIVERSITY')
+    expect(row(c, 'fact.institution')!.querySelector('dd span')!.className).toContain(STATE_COLOURS.amber.text)
+    expect(row(await panel(semester(SEMESTER)), 'fact.institution')).toBeNull()
+  })
+
+  test('semester method Rule 2: a wrong document drops the name and IC reads (served kind_status or red Type)', async () => {
+    const wrong = { kind_status: 'not_semester_result', cgpa: '' }
+    for (const chips of [[chip('type', 'red', 'not_semester_result'), chip('name', 'red', 'not_semester_result')], SEMESTER.slice(0, 2)]) {
+      const c = await panel(semester(chips, wrong))
+      expect(text(c, 'checks.academic.onDoc.name')).toBe('Not shown')
+      expect(text(c, 'checks.academic.onDoc.ic_no')).toBe('Not shown')
+      expect(text(c, 'checks.academic.onApp.name')).toBe('SAMPLE STUDENT')
+    }
+  })
+
+  test('semester method: a wrong document blanks the institution read too; a right kind still shows it', async () => {
+    const inst = { institution: 'ZZ TEST COLLEGE', institution_status: 'shown', cgpa: '' }
+    const redType = [chip('type', 'red', 'not_semester_result'), chip('institution', 'amber', 'untied')]
+    for (const [chips, extra] of [[redType, { kind_status: '' }],
+      [[chip('institution', 'amber', 'untied')], { kind_status: 'not_semester_result' }]] as const) {
+      const c = await panel(semester([...chips], { ...inst, ...extra }))
+      expect(c.textContent).not.toContain('ZZ TEST COLLEGE')
+      expect(text(c, 'fact.institution')).toBe('Not shown')
+    }
+    const right = await panel(semester([chip('institution', 'amber', 'untied')], { ...inst, kind_status: 'match' }))
+    expect(text(right, 'fact.institution')).toBe('ZZ TEST COLLEGE')
+  })
+
+  test('semester method (review r3): a wrong document blanks the CGPA read; the red Type row stays; a right kind shows it', async () => {
+    const read = { cgpa: '9.87', institution: '' }
+    const redType = [chip('type', 'red', 'not_semester_result'), chip('name', 'red', 'not_semester_result')]
+    for (const [chips, extra] of [[redType, { kind_status: '' }],
+      [SEMESTER.slice(0, 2), { kind_status: 'not_semester_result' }]] as const) {
+      const c = await panel(semester([...chips], { ...read, ...extra }))
+      expect(c.textContent).not.toContain('9.87')
+      expect(text(c, 'fact.cgpa')).toBe('Not shown')
+    }
+    const red = await panel(semester(redType, { ...read, kind_status: 'not_semester_result' }))
+    expect(red.querySelectorAll('[data-check="red"]').length).toBe(redType.length)   // Type and Name stay red
+    const right = await panel(semester(SEMESTER.slice(0, 2), { ...read, kind_status: 'match' }))
+    expect(text(right, 'fact.cgpa')).toBe('9.87')
+  })
+
   test('school-leaving: School, Name, IC No and Behaviour in the Behaviour chip colour', async () => {
     const c = await panel(leaving([...LEAVING.slice(0, 3), chip('behaviour', 'amber', 'concern')], { kelakuan: 'Sederhana' }))
     expect(text(c, 'checks.academic.onDoc.school')).toBe('SMK SAMPLE DOC SCHOOL')

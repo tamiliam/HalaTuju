@@ -19,6 +19,7 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-01 1b5862fcc, 1f913eabd (review r1; the r2 nits commit follows) fix: a two-month period such as Dis 2025 - Jan 2026 reads as Jan 2026, not Jan 2025 (TD-807, verdict engine 2026-12-01.1) - api, income_engine/utilities.py, eval/td807_month_range_count.py
 - 2026-12-02 7d0169180 5f5c5bab8 0bf256095 c43e418aa fix: TD-842 step 1 - job logs hold ids, counts and exception class names only, no personal data - api, seven management commands (backfill_admin_seen, backfill_invitations, grandfather_sponsor_terms, import_vircle_csv, send_application_nudges, send_application_reminders, stuck_report)
 - 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
+- 2026-12-02 93b187fc6 ebdf1ae54 92f7c4952 23040243a b611e4445 35ba3de15 360a000ea 505f91381 1a539b567 0eaf9262b 7468b3e5c fd4cb8631 feat: semester results method - a reader for the slip (page 1 first), honest statuses and words, a re-read job that takes ids; the real re-read not run (TD-846, TD-847, TD-848, TD-842) - api + web, vision/semester_read.py, semester_status.py, doc_chips_academic.py, reextract_documents.py
 
 
 ## Sprints since the last review

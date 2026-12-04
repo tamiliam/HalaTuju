@@ -164,11 +164,13 @@ def _income_support_doc(doc, dt):
 def _academic_doc(doc, dt):
     """A school-leaving certificate or semester result: hold a blank or wrong read."""
     # V4: the promoted academic docs field-extract; a blank/wrong image is held for re-upload
-    # rather than silently resolving its request. A real read ('ok') accepts.
+    # rather than silently resolving its request. A real read ('ok') accepts. Semester method Phase 1:
+    # a semester result read as 'unreadable' (a failed or empty read) is held too; the school-leaving
+    # certificate keeps its old rule.
     sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')
     if sv in ('', 'review_manually'):
         return 'pending'
-    if sv == 'wrong_doc':
+    if sv == 'wrong_doc' or (sv == 'unreadable' and dt == 'semester_result'):
         return 'unreadable'
 
 

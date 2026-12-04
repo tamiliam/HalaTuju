@@ -94,7 +94,7 @@ const PENDING_TRANSLATION: Record<string, string[]> = {}
 /** Reason words that never draw a line: only an amber or red officer chip shows one (in the Checks panel),
  *  so these are the words a green or grey chip (or a pill) carries. */
 const NO_LINE_WORDS = new Set([
-  '', 'ok', 'match', 'read', 'found', 'current', 'genuine', 'likely_genuine', 'none', 'not_printed',
+  '', 'ok', 'match', 'read', 'found', 'current', 'genuine', 'likely_genuine', 'none',
   'not_read', 'not_compared', 'family', 'differs', 'no_name', 'no_ref', 'official', 'set_by_offer',
 ])
 

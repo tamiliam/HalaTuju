@@ -42,7 +42,7 @@ export function chipText(c: DocChipData, t: T): string {
 /** The field name a plain chip needs because its value alone says nothing (the EPF statement date, the
  *  semester CGPA), else null. The drawer hides it (screen readers only); the Checks panel shows it. */
 export function chipFieldName(c: DocChipData, t: T): string | null {
-  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa' || c.key === 'reportingDate') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
+  return c.kind === 'plain' && (c.key === 'statementDate' || c.key === 'cgpa' || c.key === 'institution' || c.key === 'reportingDate') ? t(`admin.scholarship.docsDrawer.fact.${c.key}`) : null
 }
 
 export function ChipLine({ chips, t }: { chips: DocChipData[]; t: T }) {

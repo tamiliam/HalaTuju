@@ -282,9 +282,15 @@ const ACADEMIC_LABEL: Record<string, string> = {
 }
 export const ACADEMIC_TYPES = Object.keys(ACADEMIC_LABEL)
 
-/** The i18n key for a student action line on an academic chip. */
-function academicActionKey(c: DocChipData): string {
+/** The i18n key for a student action line on an academic chip. Semester method (study 3.5): the words follow the
+ *  REASON where the table gives one (`not_on_page` and `unreadable` share the action `reupload`). A read by the
+ *  semester reader (it serves `cgpa_status`) says "a clearer copy of the whole slip" for `unreadable`; an old
+ *  read keeps today's words. */
+function academicActionKey(c: DocChipData, semesterRead = false): string {
   const a = c.student_action
+  if (a === 'reupload' && c.reason === 'not_semester_result') return A + 'notSemester'
+  if (a === 'reupload' && c.reason === 'not_on_page') return A + 'notOnPage'
+  if (a === 'reupload' && c.reason === 'unreadable' && semesterRead) return A + 'reuploadWhole'
   return a === 'fix_entry' ? A + 'fixEntry' : a === 'add_doc' ? A + 'addDoc' : I + (a === 'we_check' ? 'weCheck' : 'reupload')
 }
 
@@ -305,16 +311,21 @@ function academicValues(doc: ApplicantDocument, t: (key: string) => string): Rec
       exam: s.exam || s.exam_year,
     }
   }
-  return {}   // the semester and leaving cards show only the served plain values (their checks are not sent)
+  // A semester slip that prints no CGPA by design (study 3.5): grey CGPA, "Not on this slip"; nothing is asked.
+  if (doc.semester_check?.cgpa_status === 'not_printed') return { cgpa: t('documentsTab.slip.cgpaNotOnSlip') }
+  return {}   // the leaving card shows only the served plain values (its check is not sent)
 }
 
 export function AcademicChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const P = ACADEMIC_LABEL[doc.doc_type] ?? ''
+  const semesterRead = doc.semester_check?.cgpa_status !== undefined
   // Web review r1: an api from before S5 serves the slip's badge words (`slipCheck.status.*`, deleted in
   // Phase C) as labels; drop those so chipRows draws the field name (`P + key`), as the new api does.
+  // A wrong semester document: the api serves the one ask on the red Type row and none on the capped Name /
+  // IC No rows (`doc_chips_academic.student_action`); this draws what it serves, label and action alike.
   const chips = (doc.chips ?? []).map((c) => (c.label?.includes('status.') ? { ...c, label: undefined } : c))
   const value = academicValues(doc, t)
-  const rows = [...chipRows(chips, t, value, academicActionKey, P),
+  const rows = [...chipRows(chips, t, value, (c) => academicActionKey(c, semesterRead), P),
     ...chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key])).map((c) => (
       <div key={c.key}>{row(t(P + c.key), String(c.value ?? value[c.key]))}</div>))]
   return (

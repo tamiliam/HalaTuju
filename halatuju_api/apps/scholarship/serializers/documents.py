@@ -17,6 +17,38 @@ CHIP_FALLBACKS = {'count': 0}
 _CHIP_FALLBACK_LOGGED: set = set()
 
 
+#: The semester result's institution read: the officer's row only (study 3.5), never served to the student.
+#: So is the CGPA's term in the check (review r4, A2: the officer's row; the student gets no new value).
+_OFFICER_ONLY_SEMESTER = ('institution', 'institution_status', 'cgpa_term')
+#: The stored read's officer-only fields: the institution read and its state, and the CGPA's term (review r6).
+_INSTITUTION_FIELDS = ('institution', 'semester_institution_state', 'semester_cgpa_term')
+#: The reader stamp (``vision_fields['semester_reader_inputs']``) is the officer's only: page counts, where the
+#: CGPA came from and the reader's calls. The student is served none of it (review r6).
+_STAMP_KEY = 'semester_reader_inputs'
+
+
+def _student_view(check):
+    """The semester check as the STUDENT is served it: without the institution read, its status or the
+    CGPA's term; the officer's 'check_latest' CGPA status is served as 'read' (no new ask of the student)."""
+    if not isinstance(check, dict):
+        return check
+    out = {k: v for k, v in check.items() if k not in _OFFICER_ONLY_SEMESTER}
+    if out.get('cgpa_status') == 'check_latest':
+        out['cgpa_status'] = 'read'
+    return out
+
+
+def _without_institution(vf):
+    """A copy of ``vision_fields`` without the institution read and its state, the CGPA's term, and the
+    whole reader stamp (review r6). The stored read is untouched."""
+    fields = vf.get('fields')
+    if isinstance(fields, dict) and set(_INSTITUTION_FIELDS) & fields.keys():
+        vf = {**vf, 'fields': {k: v for k, v in fields.items() if k not in _INSTITUTION_FIELDS}}
+    if _STAMP_KEY in vf:
+        vf = {k: v for k, v in vf.items() if k != _STAMP_KEY}
+    return vf
+
+
 def _chip_module(audience):
     """The officer's chips (``doc_chips``) or the student's (``doc_chips_student``)."""
     return doc_chips if audience == 'officer' else doc_chips_student
@@ -179,6 +211,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics
                 if kept is not served['warnings']:
                     served = {**served, 'warnings': kept}
+            if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
+                served = _without_institution(served)     # study 3.5, r6: officer-only reads stripped
             if self.chip_audience == 'officer' and isinstance(served.get('warnings'), list) and served['warnings']:
                 from ..vision.warning_words import plain_warnings    # TD-861: staff read words, not field keys
                 served = {**served, 'warnings': plain_warnings(served['warnings'])}
@@ -380,11 +414,12 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         return student_guardianship_check(obj)
 
     def get_semester_check(self, obj):
-        """{name, nric, cgpa, name_status, nric_status} for a semester-result slip — null otherwise."""
+        """{name, nric, cgpa, name_status, nric_status} for a semester-result slip — null otherwise. A
+        semester-reader read also carries institution, institution_status, kind_status, cgpa_status."""
         if obj.doc_type != 'semester_result':
             return None
         from ..academic_engine import semester_check
-        return semester_check(obj)
+        return _student_view(semester_check(obj)) if self.chip_audience == 'student' else semester_check(obj)
 
     def get_school_leaving_check(self, obj):
         """{school, name, name_status, nric, nric_status, kelakuan, activities} for a school-leaving

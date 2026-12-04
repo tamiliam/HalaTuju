@@ -460,7 +460,7 @@ class OnlyTheReaderAndTheDisplayNameTheTopicsTests(SimpleTestCase):
         'halatuju_api/apps/scholarship/vision/field_extraction.py',      # keeps the key on the stored read
         'halatuju_api/apps/scholarship/income_engine/declaration_name.py',
         'halatuju_api/apps/scholarship/management/commands/eval_warning_topics.py',
-        'halatuju_api/apps/scholarship/model_registry.py',     # pins the module's text by path; reads no topic
+        'halatuju_api/apps/scholarship/model_table.py',        # the register's table (split out of model_registry); pins the module by path
         'halatuju_api/apps/scholarship/serializers/documents.py',   # DROPS the key from every served copy
     })
     NAME = re.compile(r'warning_topics')

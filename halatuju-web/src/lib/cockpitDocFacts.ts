@@ -79,6 +79,17 @@ export const strFact = (table: 'status' | 'year', s: unknown): FactStatus => {
 }
 
 /**
+ * The semester result's CGPA chip. A semester-reader read serves `cgpa_status`, and the chip follows it:
+ * green only for 'read'; amber for 'check_latest' (the CGPA may not be the latest semester's, review r4/r5);
+ * grey for anything else, so a stored "0" from an older read is never green (review r5, Finding 3). A payload
+ * with no `cgpa_status` (an old read) keeps the old rule: green when a value is stored, grey when none.
+ */
+function semesterCgpaFact(c: { cgpa?: string | null; cgpa_status?: string }): FactStatus {
+  if (c.cgpa_status === undefined) return (c.cgpa || '').trim() ? 'verified' : 'unknown'
+  return c.cgpa_status === 'read' ? 'verified' : c.cgpa_status === 'check_latest' ? 'partial' : 'unknown'
+}
+
+/**
  * Utility-bill DATE chip (chip Sprint 2, owner 2026-11-28): ONE chip "Date", from the backend
  * `_utility_currency`. current (≤3 months) green; ageing (3–6 months) amber; stale (>6 months) red;
  * anything else (no date on the bill) AMBER, because "date not shown" means a person must look.
@@ -232,15 +243,24 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
   }
   if (dt === 'semester_result') {
     // Owner 2026-07-05: read a semester slip for exactly three things — Name + IC No (matched
-    // against the student: green on a match, red otherwise incl. not-found) and CGPA (green when a
-    // cumulative figure is read, GREY when it's a semester-only slip — never red, never flagged).
+    // against the student: green on a match, red otherwise incl. not-found) and CGPA (never red). A read
+    // that carries `cgpa_status` (semester method): green 'read', amber 'check_latest' (it may not be the latest
+    // semester's: off page 1 of a 2+ page file, or off the later pages of a file not shown in full), grey otherwise.
+    // An older read without it: green on a cumulative figure, grey on a semester-only slip. Rule: `semesterCgpaFact`.
     const c = doc.semester_check
     if (!c) return []   // not read yet → the row shows "Unread"
-    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified' : 'not')
+    // Semester method (study 3.3 / 3.4): a semester-reader read says WHY a name / IC is blank. Not legible and
+    // not on the page are amber; an IC the issuer never prints is grey; a wrong document is a red Type, capped.
+    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified'
+      : s === 'not_legible' || s === 'not_on_page' ? 'partial' : s === 'not_printed' ? 'unknown' : 'not')
+    const wrong = c.kind_status === 'not_semester_result'
+    const inst = c.institution_status
     return [
-      { key: 'name', status: idMatch(c.name_status) },
-      { key: 'ic_no', status: idMatch(c.nric_status) },
-      { key: 'cgpa', status: (c.cgpa || '').trim() ? 'verified' : 'unknown' },
+      ...(wrong ? [{ key: 'type', status: 'not' as FactStatus }] : []),
+      { key: 'name', status: wrong ? 'not' : idMatch(c.name_status) },
+      { key: 'ic_no', status: wrong ? 'not' : idMatch(c.nric_status) },
+      ...(!wrong && (inst === 'not_shown' || inst === 'untied') ? [{ key: 'institution', status: 'partial' as FactStatus }] : []),
+      { key: 'cgpa', status: semesterCgpaFact(c) },
     ]
   }
   if (dt === 'school_leaving_cert') {

@@ -352,4 +352,5 @@ class The66TemplateScoresAsBefore(SimpleTestCase):
                          [(lb, w, k) for lb, _p, w, k in UA_OFFER_SIGNATURES])
 
     def test_the_model_version(self):
-        self.assertEqual(MODEL_VERSION, '1.38.0')
+        # #1057 shipped as 1.38.0; the semester method took 1.39.0 after it (judge.py only, no offer rule change).
+        self.assertEqual(MODEL_VERSION, '1.39.0')

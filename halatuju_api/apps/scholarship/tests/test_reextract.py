@@ -10,7 +10,7 @@ from apps.courses.models import StudentProfile
 from apps.scholarship.models import (
     ApplicantDocument, ScholarshipApplication, ScholarshipCohort,
 )
-from apps.scholarship.tests.factories import create_document
+from apps.scholarship.tests.factories import create_document, make_application
 
 MARKER = 'reextract_2026_06'
 
@@ -111,3 +111,62 @@ class ReextractCommandTests(TestCase):
         call_command('reextract_documents', '--limit', '5')
         self.assertEqual(self._marked(), 0)
         self.assertEqual(self._marked_error(), 3)
+
+
+FAKE_NAME = 'ZZ TEST PERSON'
+FAKE_IC = '9' * 12
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
+class ReextractOutputIsPersonalDataFreeTests(TestCase):
+    """The job log (Cloud Run) must hold ids and presence flags only: never a name, an IC or a
+    fragment of one, in normal mode, in a dry run, or on an error line."""
+
+    def setUp(self):
+        from io import StringIO
+        self.StringIO = StringIO
+        app = make_application()
+        self.docs = []
+        for dt, fields in (
+                ('offer_letter', {'candidate_name': FAKE_NAME, 'candidate_nric': FAKE_IC}),
+                ('birth_certificate', {'bc_child_name': FAKE_NAME, 'bc_child_nric': FAKE_IC,
+                                       'bc_child_dob': '2001-01-01', 'bc_mother_name': FAKE_NAME}),
+                ('results_slip', {'slip_name': FAKE_NAME}),
+                ('school_leaving_cert', {'name': FAKE_NAME, 'kelakuan': 'BAIK'}),
+                ('salary_slip', {'name': FAKE_NAME})):
+            doc = create_document(application=app, doc_type=dt, storage_path=dt)
+            doc.vision_fields = {'fields': fields, 'capture': 'good'}
+            doc.save(update_fields=['vision_fields'])
+            self.docs.append(doc)
+
+    def _run(self, *args):
+        import re
+        out, err = self.StringIO(), self.StringIO()
+        call_command('reextract_documents', *args, stdout=out, stderr=err)
+        text = out.getvalue() + err.getvalue()
+        self.assertNotIn(FAKE_NAME, text)
+        self.assertIsNone(re.search(r'9{4,}', text))
+        self.assertNotIn('2001', text)
+        for d in self.docs:
+            self.assertIn(f'doc{d.id}', text)
+        return text
+
+    @patch('apps.scholarship.management.commands.reextract_documents.reextract_document')
+    def test_normal_mode_prints_presence_flags_only(self, mock_re):
+        mock_re.side_effect = ReextractCommandTests._stamped_read
+        text = self._run('--limit', '9')
+        self.assertIn('ic=yes name=yes', text)
+
+    def test_dry_run_prints_ids_only(self):
+        self._run('--dry-run', '--limit', '9')
+
+    @patch('apps.scholarship.management.commands.reextract_documents.reextract_document',
+           side_effect=RuntimeError(f'cannot read {FAKE_NAME} {FAKE_IC}'))
+    def test_error_line_prints_the_class_not_the_message(self, _mock):
+        text = self._run('--limit', '9')
+        self.assertIn('ERROR RuntimeError', text)
+
+    @patch('apps.scholarship.management.commands.reextract_documents.reextract_document',
+           return_value=True)
+    def test_stale_kept_line_is_clean(self, _mock):
+        self._run('--limit', '9')

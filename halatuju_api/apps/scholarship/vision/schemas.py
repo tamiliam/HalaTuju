@@ -105,6 +105,84 @@ def _with_warning_topics(schema: dict) -> dict:
     return {**schema, 'properties': {**schema['properties'], KEY: topics}}
 
 
+# ── The semester result (semester method Phase 1, study 3.2; read by `semester_read.py`) ─────────
+# For each key detail the reader also says HOW it got its answer, so "not printed" is never stored as
+# "could not read". Every such key starts `semester_`: it never clashes with another type's field, and
+# `judge.BOOKKEEPING_FIELDS` holds every one of them (a test checks), so none makes a blank read look filled.
+SEMESTER_STATES = ('read', 'not_legible', 'not_printed')
+SEMESTER_INSTITUTION_STATES = ('text', 'logo_only', 'not_legible', 'not_printed')
+SEMESTER_RIGHT_KINDS = ('semester_result', 'stage_or_year_result', 'transcript')
+#: Rule 2 (study 3.4): one of these AND no CGPA read is not a semester result (choice 5a: `wrong_doc`).
+SEMESTER_WRONG_KINDS = ('exam_slip', 'registration_slip', 'offer_letter', 'other_document', 'not_a_document')
+SEMESTER_CAPTURES = ('document', 'screen_capture', 'photo')
+SEMESTER_CUT_OFF = ('yes', 'no')
+#: Each value key and the key that says how it was read.
+SEMESTER_STATE_OF = {'name': 'semester_name_state', 'nric': 'semester_nric_state',
+                     'student_no': 'semester_student_no_state', 'institution': 'semester_institution_state',
+                     'cgpa': 'semester_cgpa_state'}
+
+
+def _enum(values) -> dict:
+    return {'type': 'string', 'enum': list(values)}
+
+
+_SEMESTER_CGPA = {'cgpa': _STR, 'semester_cgpa_state': _enum(SEMESTER_STATES), 'semester_cgpa_label': _STR,
+                  'semester_cgpa_term': _STR}
+SEMESTER_SCHEMA = _doc_schema({
+    'name': _STR, 'semester_name_state': _enum(SEMESTER_STATES),
+    'nric': _STR, 'semester_nric_state': _enum(SEMESTER_STATES),
+    'student_no': _STR, 'semester_student_no_state': _enum(SEMESTER_STATES),
+    'institution': _STR, 'semester_institution_state': _enum(SEMESTER_INSTITUTION_STATES),
+    'programme': _STR, 'semester': _STR, **_SEMESTER_CGPA,
+    'semester_doc_kind': _enum(SEMESTER_RIGHT_KINDS + SEMESTER_WRONG_KINDS),
+    'semester_capture': _enum(SEMESTER_CAPTURES), 'semester_cut_off': _enum(SEMESTER_CUT_OFF),
+}, required=('semester_name_state', 'semester_nric_state', 'semester_student_no_state',
+             'semester_institution_state', 'semester_cgpa_state', 'semester_doc_kind', 'semester_capture',
+             'semester_cut_off'))
+#: The later-pages call (pages 2 to 4) reads only what page 1 may leave blank; page 1 always wins.
+SEMESTER_LATER_SCHEMA = _doc_schema({'programme': _STR, 'semester': _STR, **_SEMESTER_CGPA},
+                                    required=('semester_cgpa_state',))
+
+_SEMESTER_CGPA_RULE = (
+    '"cgpa" = the CUMULATIVE grade point average of the LATEST semester or session shown, labelled for '
+    'example CGPA, PNGK, HPNM, PURATA NILAI GRED TERKUMPUL, "All Sem", a KUMULATIF row under a PNG column, '
+    'or a second Grade Point Average row. A block printed twice counts once. A single-semester average '
+    '(PNGS, GPA, PNM, GPA Semester) is NEVER the cgpa: when no cumulative figure is printed, leave "cgpa" '
+    'empty and add NO warning about it. "semester_cgpa_label" = the label the cgpa is printed under, '
+    'exactly; "semester_cgpa_term" = the semester or session that cgpa belongs to. ')
+_SEMESTER_STATE_RULE = (
+    'Say HOW you got each answer in its state field: "read" = printed and read; "not_legible" = printed '
+    'but not readable with certainty (blurred, cut, covered); "not_printed" = not printed anywhere on the '
+    'page(s) shown, logo included. Never guess: when you are not sure a value is right, leave it empty and '
+    'say "not_legible". ')
+_SEMESTER_WHAT = (
+    ' This is a post-SPM SEMESTER result: a university, polytechnic, matriculation or college result slip, '
+    'an STPM semester slip, a transcript, or a student-portal screen.')
+_SEMESTER_FIELDS = (
+    ' Return: "name" = the STUDENT\'s full name as printed (it may sit unlabelled at the top of an address block); "nric" = '
+    'the student\'s IC number, all 12 digits (labelled for example IC/PASSPORT NO, NRIC/Passport No, '
+    'No. K/Pengenalan, NO.KP, IC/ISID NO., Identification No.); "student_no" = the student or matric '
+    'number; "institution" = the university, college or exam board shown, from the text OR from the '
+    'wordmark in a logo, crest or watermark (an exam board such as Majlis Peperiksaan Malaysia counts); '
+    '"programme" = the course or programme; "semester" = the semester or session shown; '
+    + _SEMESTER_CGPA_RULE + _SEMESTER_STATE_RULE +
+    '"semester_institution_state": "text" = the name is printed as text; "logo_only" = it is only in a '
+    'logo, crest or watermark; else "not_legible" or "not_printed". "semester_doc_kind" = what this page '
+    'is: "semester_result" (the results of one semester or session), "stage_or_year_result" (the results '
+    'of a stage or year of study), "transcript" (the results of several semesters), "exam_slip" (an exam '
+    'timetable or entry slip), "registration_slip" (a course registration), "offer_letter", '
+    '"other_document", or "not_a_document". "semester_capture": "document" (a PDF or scan of the page), '
+    '"screen_capture" (a screenshot of a portal or app), or "photo" (a photograph of a page or screen). '
+    '"semester_cut_off": "yes" when the header or the student details are cut off at an edge, else "no".')
+#: The semester reader's call 1 (the image of page 1 alone).
+SEMESTER_HINT = _SEMESTER_WHAT + ' Only PAGE 1 is shown.' + _SEMESTER_FIELDS
+SEMESTER_LATER_HINT = (
+    ' Return only: "programme", "semester", ' + _SEMESTER_CGPA_RULE + _SEMESTER_STATE_RULE)
+#: The OCR-text read's hint (``gemini_read.extract_document_fields``, the no-image path): its text may come
+#: from any page of the file, so it never says only page 1 is shown (review r4, Finding 3).
+SEMESTER_TEXT_HINT = _SEMESTER_WHAT + ' The text may come from any page of the file, in order.' + _SEMESTER_FIELDS
+
+
 _FIELD_SCHEMAS = {
     # Income Check-1: read the earner's NRIC too, so a member-tagged slip can be
     # cross-checked against that member's IC (name + IC number), not the student.
@@ -191,9 +269,9 @@ _FIELD_SCHEMAS = {
     'school_leaving_cert': _doc_schema({'name': _STR, 'nric': _STR, 'school': _STR, 'kelakuan': _STR,
                                         'activities': _STR}),
     # V4 — a current-semester result slip for a continuing student: institution, programme, the
-    # semester label, and the CGPA (the officer's current-performance read).
-    'semester_result': _doc_schema({'name': _STR, 'nric': _STR, 'institution': _STR,
-                                    'programme': _STR, 'semester': _STR, 'cgpa': _STR}),
+    # semester label, and the CGPA (the officer's current-performance read). Semester method Phase 1:
+    # plus the student number and how each key detail was read (`SEMESTER_SCHEMA`).
+    'semester_result': SEMESTER_SCHEMA,
     'higher_results': _HIGHER_SCHEMA,     # third route S3b: STPM / Matric / Asasi / Diploma results
 }
 
@@ -397,16 +475,5 @@ _DOC_HINTS = {
                            'shown; "issuer" = who issued it (employer / bank / penghulu / JKKK); '
                            '"kind" = one of "employer_letter", "bank_statement", "community_letter", '
                            'else "other". Leave a field empty if it is not present or not legible.'),
-    'semester_result': (' This is a post-SPM SEMESTER result — an STPM MPM slip ("Keputusan '
-                        'Peperiksaan Semester"), a Matriculation/Politeknik/university semester '
-                        'result slip, or a student-portal results screenshot. Return: "name" = the '
-                        'STUDENT\'s full name ("Nama") as printed; "nric" = the student\'s IC number '
-                        '("No. Kad Pengenalan", keep all 12 digits); "institution" = the '
-                        'college/university/board; "programme" = the course/programme; "semester" = '
-                        'the semester shown; "cgpa" = the CUMULATIVE grade point ONLY — labelled '
-                        '"PNGK" / "HPNM" / "CGPA" / "Himpunan PNGK" / "Kumulatif" (the running '
-                        'average across semesters). If the slip shows ONLY a single semester\'s '
-                        'grades with NO cumulative figure (e.g. an STPM Semester 1 slip), LEAVE '
-                        '"cgpa" EMPTY and add NO warning about it — a semester-only slip has no CGPA. '
-                        'Do NOT use a single-semester GPA ("PNM" / "GPA Semester") as the cgpa.'),
+    'semester_result': SEMESTER_TEXT_HINT,   # semester method Phase 1 (study 3.2); the text path (review r4)
 }

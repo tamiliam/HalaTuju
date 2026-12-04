@@ -62,8 +62,14 @@ class BookkeepingNeverFillsARead(SimpleTestCase):
         for doc_type, fields in alone.items():
             with self.subTest(doc_type):
                 self.assertEqual(doc_student_verdict(doc_type, fields, names=['X']), 'wrong_doc')
+        # The ten semester_* keys joined the list with the semester method (1.39.0); test_semester_doors.py holds
+        # them to the schema.
         self.assertEqual(BOOKKEEPING_FIELDS, {'candidate_nric_source', '_slip_ocr_diag', 'results_kind_detected',
-                                              'results_kind_markers', 'results_kind_issuer'})
+                                              'results_kind_markers', 'results_kind_issuer',
+                                              'semester_name_state', 'semester_nric_state',
+                                              'semester_student_no_state', 'semester_institution_state',
+                                              'semester_cgpa_state', 'semester_cgpa_label', 'semester_cgpa_term',
+                                              'semester_doc_kind', 'semester_capture', 'semester_cut_off'})
 
     def test_one_real_field_still_fills_it(self):
         self.assertEqual(doc_student_verdict('offer_letter', {'candidate_nric_source': 'none',

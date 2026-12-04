@@ -86,6 +86,9 @@ export interface ApplicantDocument {
   // Check-1 Income: relationship proof checklists. null unless the matching doc type.
   bc_check?: BcCheck | null
   guardianship_check?: GuardianshipCheck | null
+  // Academic: the semester result's check (served to the student too; null unless semester_result). The
+  // student card reads only its cgpa_status, to know a semester-reader read.
+  semester_check?: SemesterCheck | null
 }
 
 // The three AMBER buckets are the corroboration rules in `income_engine.match_bands.chip_status`,
@@ -326,8 +329,18 @@ export interface SemesterCheck {
   name: string
   nric: string
   cgpa: string
-  name_status: 'match' | 'partial' | 'mismatch' | 'no_ref'
-  nric_status: 'match' | 'mismatch' | 'no_ref'
+  name_status: 'match' | 'partial' | 'mismatch' | 'no_ref' | 'not_legible' | 'not_on_page'
+  nric_status: 'match' | 'mismatch' | 'no_ref' | 'not_legible' | 'not_on_page' | 'not_printed'
+  /** Semester method (study 3.3): only a read by the semester reader serves these four. An old read has none. */
+  institution?: string
+  institution_status?: 'shown' | 'not_legible' | 'not_shown' | 'untied' | ''
+  kind_status?: 'match' | 'not_semester_result' | ''
+  /** 'check_latest' (officer only, review r4/r5): the CGPA may not be the latest semester's (amber): read off
+   *  page 1 of a file of more pages, or off pages 2 to 4 of a file longer than four. The student is served
+   *  'read' instead. */
+  cgpa_status?: 'read' | 'check_latest' | 'not_legible' | 'not_printed' | ''
+  /** Officer only (review r4): the term the CGPA was printed for, '' when none. Never served to the student. */
+  cgpa_term?: string
 }
 
 export interface SchoolLeavingCheck {

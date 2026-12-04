@@ -1772,7 +1772,7 @@
         "kind": "Kelayakan",
         "cgpa": "PNGK"
       },
-      "semesterCheck": { "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
+      "semesterCheck": { "type": "Jenis", "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
       "schoolLeavingCheck": { "type": "Jenis", "school": "Sekolah", "name": "Nama", "icNo": "No. KP", "behaviour": "Kelakuan" },
       "pathwayCheck": {
         "declaredNote": "Sebelum ini anda memilih:"
@@ -5416,6 +5416,12 @@
           "acadNotSlip": "Bukan slip keputusan SPM.",
           "acadNotHigher": "Bukan dokumen keputusan peringkat tinggi.",
           "acadNotSemester": "Bukan keputusan semester.",
+          "acadNotOnPage": "Tiada pada halaman ini.",
+          "acadIcNotPrinted": "Slip institusi ini tidak mencetak nombor KP.",
+          "acadCgpaNotPrinted": "Tidak dicetak pada slip ini.",
+          "acadCgpaCheckLatest": "Mungkin bukan semester terkini. Semak semester terkini.",
+          "acadInstNotShown": "Institusi tidak dipaparkan pada halaman ini.",
+          "acadInstUntied": "Tidak dapat dipastikan dari mana dokumen ini datang atau milik siapa.",
           "acadNotLeaving": "Bukan sijil berhenti sekolah.",
           "acadKindDifferent": "Kelayakan berbeza daripada yang dimasukkan.",
           "acadKindSpm": "Keputusan SPM, bukan peringkat tinggi.",
@@ -5591,7 +5597,8 @@
           "outstanding": "Tunggakan",
           "school": "Sekolah",
           "behaviour": "Kelakuan",
-          "type": "Jenis"
+          "type": "Jenis",
+          "institution": "Institusi"
         },
         "billValue": {
           "amount": "Amaun",
@@ -10419,7 +10426,8 @@
       "youTyped": "anda masukkan",
       "slipSays": "slip menyatakan",
       "uncertainNote": "Kami akan semak semula secara manual",
-      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima" }
+      "cgpaNotOnSlip": "Tiada pada slip ini",
+      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
     },
     "pathwayCheck": {
       "startYearOne": "Pemberian ini untuk pelajar yang kursusnya bermula pada {year}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan.",

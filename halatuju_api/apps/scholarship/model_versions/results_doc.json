@@ -47,5 +47,10 @@
     "also_ok": [
       {"digest": "fe984561469b3b0893384758a55eb288b99550512eeae737a4e6664fa753a308", "note": "OCR-16 fix (2026-11-30): genuineness/ai_model.py only. It adds the defect_code list, its schema, its prompt line and a reader, makes defect_code soft beside reason, and moves ask's model resolution into resolved_model (same result) with on_38 for the IC and supporting callers. This read's schema has no defect_code, so _soften and answer_problems treat its answer exactly as before; the 2.5 default path is unchanged byte for byte. No answer can move."}
     ]
+  },
+  "1.39.0": {
+    "digest": "4113b9f210842f90dd1f12514972f6cf9617027c1a0457b2c398d4a4b4bfa3c7",
+    "note": "Semester method Phase 1 (2026-12-01): vision/judge.py only. The ten semester_* keys the new semester reader stores (how each detail was read, the kind of page, the capture, the cut-off, the CGPA's label and term) join judge.BOOKKEEPING_FIELDS, so they never make a read count as filled; doc_student_verdict gains a semester_result branch (another kind of page AND no CGPA read is wrong_doc). A results slip, offer letter or any other read carries none of these keys, so no answer this model gives can move.",
+    "also_ok": []
   }
 }

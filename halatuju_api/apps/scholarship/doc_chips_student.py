@@ -418,7 +418,7 @@ def _type_note(doc, chips):
 
 def _academic_note(doc, chips):
     """Sprint 5: the genuineness note beside the academic Type chip, only for its special cases. With no
-    Type chip shown (the semester result never has one; a likely-genuine slip or higher result has none;
+    Type chip shown (the semester result has one only on a wrong document; a likely-genuine slip or higher result has none;
     the school-leaving certificate only on a wrong type, and not at all with
     ``doc_chips_academic.SCHOOL_LEAVING_TYPE_CHIP`` off) today's note is kept, as before Sprint 5."""
     note = _genuineness_note(doc)

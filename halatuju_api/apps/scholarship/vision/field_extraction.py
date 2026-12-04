@@ -191,7 +191,8 @@ def _offer_context(doc, page1_text):
 #: case 1048: the salary slip's display-only `warning_topics`, one code per warning).
 _EX_KEPT = ('parser_version', 'stpm_rows_from_entry', 'stpm_rows_sign_from_point', 'approval_read_error',
             'approval_read_until', 'offer_reader_version', 'offer_reader_inputs', '_slip_ocr_diag',
-            'exam_year_read', _WARNING_TOPICS_KEY)
+            'exam_year_read', _WARNING_TOPICS_KEY,
+            'semester_reader_version', 'semester_reader_inputs')   # semester method Phase 1: the stamp
 
 
 
@@ -340,6 +341,33 @@ def _read_labelled_doc(doc, ocr, image_fn):
     return _read_approval(doc, ex, r['text'], image_fn)   # #374: informal income docs — one image call
 
 
+def _read_semester_result(doc, ocr, image_fn):
+    """Semester method Phase 1: the semester reader (`semester_read.read_semester`, through
+    `extract_document_fields`) on the uploaded file. An all-empty answer is a failed read, as for any AI
+    read (`_empty_answer_failed`), unless the page was read as another kind of document: that keeps its
+    kind, so the verdict can say "wrong document". With no file to show, the text read stands as before
+    (the old shape: no `semester_*` keys, no `student_no`, no stamp). The student number is dropped there
+    too (review r4, Finding 3): the old shape never had it, and a text read holding only that number is no
+    read of the result (it must not count as a filled field)."""
+    image = image_fn()
+    if image is None:
+        ex = _read_labelled_doc(doc, ocr, image_fn)
+        if isinstance(ex.get('fields'), dict):
+            ex['fields'] = {k: v for k, v in ex['fields'].items()
+                            if not k.startswith('semester_') and k != 'student_no'}
+        return ex
+    return _semester_file_read(doc, image)
+
+
+def _semester_file_read(doc, image):
+    """The semester reader on the file, and whether its answer is kept or emptied (pinned by the
+    ``semester_reader`` model; the text read above is not that model's read)."""
+    from .semester_read import keeps_wrong_kind
+    ex = _v.extract_document_fields('', doc.doc_type, image=image, content_type=doc.content_type)
+    ex['capture'] = 'ai'
+    return ex if keeps_wrong_kind(ex) else _empty_answer_failed(ex)
+
+
 def _build_read_result(doc, ex, *, names, postcode, city, street, check_address):
     """The stored record of a read: its fields and the student-facing verdict, or the error."""
     if ex['error']:   # OUR AI outage is a deferred read ('review_manually'), never the student's 'unreadable'
@@ -401,6 +429,8 @@ def _run_field_extraction_impl(doc, *, names, postcode='', city='', street='', c
         ex = _read_higher_results(doc, ocr, _image)
     elif doc.doc_type == 'birth_certificate':
         ex = _read_birth_certificate(doc, ocr, _image, pre_words)
+    elif doc.doc_type == 'semester_result':
+        ex = _read_semester_result(doc, ocr, _image)
     else:
         ex = _read_labelled_doc(doc, ocr, _image)
 
