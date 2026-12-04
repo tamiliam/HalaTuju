@@ -10004,6 +10004,14 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 **Raised in OCR-14 phase 1 (see CHANGELOG).** 2 UTeM diploma letters show all 7 UTeM owner phrases, and 1 diploma letter shows all 8 UniMAP phrases. The UTeM ones refuse today only because their faculty field names "Sekolah Asasi Teknikal dan Pengajian Diploma" (the Asasi exit; UTeM gets no excuse for that reason). **Fix:** a UTeM or UniMAP reader must lock only a degree programme (refuse "Diploma" in the programme field and an unmatched course), with adversarial tests; neither lane may go on without it. **Phase 5 (26 Nov):** the UTeM half is done: `offer_parse_utem` locks only a "SARJANA MUDA ... DENGAN KEPUJIAN" programme under a "FAKULTI ..." faculty, year "Satu (1)", full time, and refuses the diploma letters' title (`no_title`), with tests (`test_offer_parse_utem`); the owner's diploma folder locks 0 (its 2 UTeM diplomas refuse `hidden_page` today and `no_title` with the blank page dropped, measured in scratch). UniMAP stays open. *(A - S)*
 
+### [TD-NEW-S5a] Access S5: the Mentor role has no switches; every mentor power comes from the assignment - low
+
+**Raised by sprint S5 (owner ruling Q1 = B, 3 Dec).** Reading the file, logging meetings, raising a concern and now adding a plain note (`views_admin.base.note_rights`) all come from the current mentor assignment; an organisation admin cannot switch any of them off without ending the mentoring. **Fix:** give the Mentor role its switch set, default on, when roles become stored memberships (S6b), and have `note_rights` read the switch as well as the assignment.
+
+### [TD-NEW-S5b] Access S5: a mentor's notes are never "Staff only", so a future student view of the log would show them - low
+
+**Raised by sprint S5 (owner ruling Q3, 3 Dec).** A mentor cannot mark a note "Staff only" (400 `staff_only_not_allowed`; the toggle is not drawn), so every mentor note is stored with `internal: false`. Nothing shows the log to a student today. **Fix, only if a student view of the activity log is ever built:** decide then whether mentor notes reach the student, before that view ships.
+
 ### [TD-740] PDF text layer: text placed off the page by a plain cm or Td is still read - medium - FIXED 2026-11-25
 
 **Raised 2026-11-25 by the OCR-20 review round 3 (pre-existing, not new with round 3). Owner: new item, after OCR-20 and before OCR-18 step 1. Fixed 2026-11-25 (branch td-740-offpage): refuse, by pdfium's own placement (`pdfium_place.py`); see decisions.md 25 Nov, TD-740.** Text placed far off the page by a plain `cm` or `Td` (e.g. 5000 5000) keeps the exact read: pypdf reads it, pdfium does not draw it, and page 1 still counts as drawn. Round-3 probe p2i is the same class (positions only). Fix idea: have the exact read refuse, or drop, text whose position lies outside the page box, judged against pdfium's own placement.

@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: sprint S5 - mentors add plain notes on a scholar they mentor now (2026-12-04)
+
+Branch access-s5-mentor-notes, not pushed. Migration: none. Services: both. Owner rulings 3 Dec (`docs/decisions.md`).
+- **Server:** `POST admin/scholarship/scholars/<pk>/activity/` admits a mentor login (`mentor_methods` now
+  `('get', 'post')`). `views_admin.base.note_rights` is the one rule: Manage scholar files keeps every manual kind and
+  "Staff only"; the scholar's CURRENT mentor gets a plain note only; anyone else is refused as before.
+  `_file_for(..., mentor_may_write=True)` lets that one write through the mentor scope (every other write stays 403).
+  `mentor_desk.add_own_note` writes under the mentoring row lock and re-checks the assignment (an End or a close
+  meanwhile gives 404). A mentor's other kinds are 400 `bad_kind`; a mentor's "Staff only" is 400
+  `staff_only_not_allowed`. The reply names writers by the caller's own read rule (a mentor gets names only).
+- **Served:** the file's `controls` gain `can_mark_staff_only` (Manage holders on an open file); `can_write_activity`
+  is now also true for the current mentor.
+- **Web:** `ScholarActivity` / `ActivityComposer` take `canMarkStaffOnly`; without it the "Staff only" toggle and its
+  hint are not drawn and the note is sent plain. Both call sites on the scholar file pass the served flag.
+- **Tests:** new `test_s5_nobody_changes.py` (who gains, every other write still refused, served equals the door);
+  `test_mentor_scholars.py` (`TestTheMentorAddsANote`: kinds, Staff only, End, other student, closed file, races,
+  Q5); the access world gains an unassigned mentor, a past mentor and a View holder who mentors; the manifest, the
+  mentor sweep, the mentor-methods list and the team tables matrix (`team_matrix_s1.S5_NOTE`) declare the one moved
+  cell. Web: `ScholarActivity.test.tsx` (no toggle, plain note), the scholar page test (toggle follows the flag).
+
 ### test: Clean 1 / TD-843 - the fake-IC guard reads the test folders by a glob (tests only, NOT YET RUN, 2026-12-02)
 
 - **What changed:** `test_fake_ics_guard.py` no longer keeps a list of 284 file names. It now guards every text file (`.py`, `.json`, `.html`, `.txt`, `.csv`) in `apps/scholarship/tests/` and `apps/courses/tests/`, with their fixture sub-folders: 947 files today (901 Python, 21 JSON, 25 HTML). A new test file or fixture is guarded from its first commit, with no list to update.
