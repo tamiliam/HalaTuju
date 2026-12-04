@@ -191,8 +191,20 @@ export const roleReviewer: ManualChapter = {
         the STPM, Matriculation, Asasi or Diploma results of a degree-bound student who submitted before those
         could be uploaded and has none on file; her upload closes that request. When she has no offer letter on file and her confirmation
         letter is older than your organisation&rsquo;s window (6 months unless changed) and her course should
-        already have started, it asks her for a recent confirmation letter; this never fails a check, never
-        changes the verdict and never holds the case back from a reviewer.</>
+        already have started, it asks her for a recent confirmation letter. The recent-letter request never fails a check, never
+        changes the verdict and never holds the case back from a reviewer.
+        A water or electricity bill is asked for only as an <strong>optional</strong> extra, worded &ldquo;only if you
+        have one&rdquo;; the student may decline it, so a bill left open or declined in <strong>Outstanding</strong> is
+        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is no longer asked for a parent who is unemployed.
+        Any other document request can be declined too: the student taps <strong>I don&rsquo;t have this</strong> and
+        picks a reason (with a note for &ldquo;Other&rdquo;). The request closes and is not asked again;
+        <strong> Outstanding</strong> and the fact card show <strong>Student declined</strong> with her reason and note.
+        A decline changes nothing else: a missing payslip is still missing on the verdict, so judge the reason yourself.
+        Every ask is <strong>Important</strong> (worded firmly, shown first) or <strong>Useful</strong> (an EPF
+        statement, a newer payslip, a school-leaving certificate or a bill: worded &ldquo;only if you have one&rdquo;,
+        shown after, left out of her progress bar). In <strong>Outstanding</strong> a Useful ask carries a small
+        <strong> Useful</strong> tag and can be declined like any other; the tier changes only wording and order, and an
+        open bill ask still holds the case.</>
       ),
       img: '/reviewer-guide/step6-outstanding.png',
       alt: 'The Outstanding box and the raise-a-query controls',

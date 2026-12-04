@@ -157,6 +157,22 @@ class TestADeletionReAsks(_Case):
         self.assertEqual((t.status, t.resolved_by, t.resolution_text),
                          ('resolved', 'officer@x.org', 'awaiting UPU'))
 
+    def test_a_ticket_the_student_declined_stays_declined(self):
+        # Income S1b: "I don't have this" is final. She declines the ask, later uploads a letter and
+        # deletes it again: the deletion re-asks an upload-closed ticket, never a declined one.
+        from apps.scholarship import optional_asks
+        sync_resolution_items(self.app)
+        t = self._ticket('offer_letter_missing')
+        self.assertIsNone(optional_asks.decline(t, 'not_have'))
+        doc = ApplicantDocument.objects.create(
+            application=self.app, doc_type='offer_letter',
+            storage_path=f'{self.app.id}/offer_letter/x', vision_run_at=timezone.now())
+        sync_resolution_items(self.app)
+        self._delete(doc)
+        t.refresh_from_db()
+        self.assertEqual((t.status, t.resolved_by, t.params['declined_reason']),
+                         ('resolved', 'student', 'not_have'))
+
     def test_a_reopened_ticket_keeps_its_text(self):
         doc = self._closed_by_an_upload()
         self.app.resolution_items.filter(code='offer_letter_missing').update(resolution_text='note')

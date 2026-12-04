@@ -3,10 +3,11 @@
 import { useState } from 'react'
 import { useT } from '@/lib/i18n'
 import { declineResolutionItem, type ResolutionItem } from '@/lib/api'
+import { declineList } from '@/lib/declineList'
 
 /**
- * H7 "I don't have this", for an OPTIONAL document ask (the server serves `decline_reasons`; empty
- * for a required ask, so no button is drawn). Two states, both driven by the card (`open`):
+ * H7 "I don't have this", for any Check 2 document ask (income S1b: the server serves
+ * `decline_reasons`; empty for an ask that cannot be declined, so no button is drawn). Two states, both driven by the card (`open`):
  *  - closed: one outline button under Upload;
  *  - open: "Why don't you have it?" and the reasons as tap buttons. A tap sends at once, except
  *    "Other", which opens a required text box and a Send button. Cancel goes back to Upload.
@@ -43,7 +44,8 @@ export function DeclineOptional({ item, token, open, onOpen, onCancel, onDone }:
   const cancel = () => { setPicked(''); setNote(''); setError(''); onCancel() }
   // The reasons ride the Documents slice with the card (second bundle trim); the officer's case page
   // reads its own copy, `admin.scholarship.caveats.declinedReasons` (OutstandingPanel.declined.test pins them equal).
-  const label = (key: string) => t(`documentsTab.actionCentre.decline.reasons.${item.doc_type}.${key}`)
+  const list = declineList(item)
+  const label = (key: string) => t(`documentsTab.actionCentre.decline.reasons.${list}.${key}`)
 
   if (!open) {
     return (

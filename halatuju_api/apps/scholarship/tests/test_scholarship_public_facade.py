@@ -48,6 +48,7 @@ class TestCoursesFacadeModels(SimpleTestCase):
     def test_the_models_reports_reads_are_the_real_models(self):
         self.assertIs(courses_public.StudentProfile, courses_models.StudentProfile)
         self.assertIs(courses_public.FieldTaxonomy, courses_models.FieldTaxonomy)
+        self.assertIs(courses_public.Institution, courses_models.Institution)   # TD-841 campus list
 
     def test_a_patch_on_a_module_still_reaches_the_caller(self):
         # courses calls `whatsapp.<fn>` on the module object, so patching the module attribute

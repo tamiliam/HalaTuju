@@ -34,13 +34,14 @@ specialism with no distinctive word is not read; the lane's own refusal words (`
 
 Review round 2 (27 Nov): the specialism is a closed, lane-local allow-list (`_SUBJECTS`, built from the catalogue's
 PISMP rows): every word known, exactly one subject; the none-words (`_NO_BIDANG`, `_says_none`) refuse a specialism
-and a campus name. There is no closed list of IPG campuses: a campus word that wraps onto the first address line
-still reads as a shorter campus (owed: the owner's campus list, before the lane goes on).
+and a campus name. The IPG campus list is closed since TD-841 (2 Dec, below).
 
 OCR-19 owed items (1 Dec): the subject list is closed to the catalogue's PISMP subjects; a word outside every subject
 phrase must be a filler (one subject by half a phrase refuses); a campus name with DAN refuses. Review round 1 of
 that build: KHAS is no filler; BAHASA, KEDUA, KEBANGSAAN and MENENGAH are fillers only in context (`_FILLER_AFTER`);
-AND, SERTA, DENGAN join two campuses too (`_CAMPUS_JOIN`). Refuses more only, against 2.9.0.
+AND, SERTA, DENGAN join two campuses too (`_CAMPUS_JOIN`). Refuses more only, against 2.9.0. TD-841 (1), 2 Dec:
+the campus locks only as ONE campus of the closed IPG list the caller passes in (`_campus_listed`; this module stays
+pure, no Django); else ``empty:campus`` and the AI reads the letter as before.
 """
 import re
 
@@ -247,6 +248,15 @@ def _campus_ok(campus: str) -> bool:
     return bool(name) and not _says_none(name) and not joined and bool(real)
 
 
+def _campus_listed(value: str, campuses) -> bool:
+    """TD-841 (1): the TEMPAT PENGAJIAN value is exactly ONE name of ``campuses`` (`offer_exact.ipg_campus_names`),
+    both one-spaced, upper-cased. Fails closed: no list, a name two rows share, or the leading words of a longer one
+    (a wrap: "KAMPUS A" of "KAMPUS A B"); a hyphen pair matches no row."""
+    key = _one_space(value).upper()
+    names = [_one_space(c).upper() for c in campuses or ()]
+    return bool(key) and names.count(key) == 1 and not any(n.startswith(key + ' ') for n in names)
+
+
 def _pismp_row(line: str):
     """(label, value, colon column) of a labelled row, upper-cased label one-spaced; None when not a row."""
     m = _ROW.match(line.strip())
@@ -300,8 +310,8 @@ def _pismp_table(lines, start: int, end: int) -> tuple:
     return values, ''
 
 
-def _pismp_read(lines) -> tuple:
-    """(fields, reason) from page 1's layout lines; fields None before the title holds."""
+def _pismp_read(lines, campuses=()) -> tuple:
+    """(fields, reason) from page 1's layout lines; fields None before the title holds (``campuses``: TD-841)."""
     found, at = _pismp_find(lines)
     if at == -1:
         return None, 'no_title'
@@ -324,13 +334,15 @@ def _pismp_read(lines) -> tuple:
     # Review round 1: a name of one word (link words such as A/L, BIN, @ not counted) is not read; a specialism with
     # no distinctive word (`pathway_match.distinctive_tokens`: "PENDIDIKAN" alone) is not read.
     own_words = [w for w in name.split() if not _LINK.fullmatch(w)]
+    campus_ok = bool(campus_m) and _campus_ok(campus_m.group(1)) \
+        and _campus_listed(table.get('TEMPAT PENGAJIAN', ''), campuses)
     fields = {
         'candidate_name': name if _NAME.match(name) and _name_words_ok(name) and len(own_words) >= 2 else '',
         'candidate_nric': _norm_nric(''.join(ic_m.groups())) if ic_m else '',
         'candidate_nric_source': 'label' if ic_m else 'none',
         'programme': PROGRAMME, 'programme_code': '',
         'bidang_pengkhususan': bidang if _bidang_ok(bidang) else '',
-        'institution': INSTITUTION, 'campus': campus_m.group(1) if campus_m and _campus_ok(campus_m.group(1)) else '',
+        'institution': INSTITUTION, 'campus': campus_m.group(1) if campus_ok else '',
         'stream': '',
         'intake': f'AMBILAN {title_m.group(1)}' if title_m and _SESSION.match(session) else '',
         'reporting_date': house_date(table[REPORT_LABEL]) if report_m else '',
@@ -357,9 +369,10 @@ def _pismp_dates(title: str, session: str, report_m) -> str:
     return '' if ok else 'dates_not_sane'
 
 
-def read_pismp(source: str):
+def read_pismp(source: str, campuses=()):
     """``(fields, reason)`` for a PISMP letter's page-1 layout: ``fields`` None before the title holds; ``reason``
-    '' when every required field is read and sane, else why it must not lock."""
+    '' when every required field is read and sane, else why it must not lock. ``campuses``: the closed IPG campus
+    list (`_campus_listed`); none given, the campus never locks."""
     source = source or ''
     if len(source) > MAX_CHARS or len(source.splitlines()) > MAX_LINES:
         return None, 'too_long'
@@ -370,7 +383,7 @@ def read_pismp(source: str):
     if '{' in source or '}' in source:
         return None, 'placeholder'               # an unfilled template field
     lines = _uum_lines(source)
-    fields, reason = _pismp_read(lines)
+    fields, reason = _pismp_read(lines, campuses)
     if fields is None or reason:
         return fields, reason
     ic_at = next(i for i, ln in enumerate(lines) if (_pismp_row(ln) or ('',))[0] == 'NO. KAD PENGENALAN')
@@ -502,13 +515,13 @@ def pismp_later_pages(pages) -> str:
 
 
 def diagnose_pismp(out: dict, text: str, page1_text: str, page1_layout: str, page_texts=None,
-                   blank_page2: bool = False) -> dict:
+                   blank_page2: bool = False, campuses=()) -> dict:
     """The PISMP branch of `offer_parse.diagnose` (via `offer_parse_lanes`), in `diagnose_unimap`'s order: a portal
     page refuses (no excuse); a scan refuses (``no_layout``); the drawn page texts (``hidden_page``); `read_pismp`;
     the owner phrases; the whole letter (`pismp_letter_refusal`); ``foreign_letters``; ``name_not_plain``; the read
     IC not printed exactly once in page 1's plain layer (``ic_not_plain``); any other IC-like number in page 1's
     plain layer or any page text (``ic_printed``); last, any later page with text. No blank-page excuse
-    (``blank_page2`` is accepted for the shared signature and never read)."""
+    (``blank_page2`` is accepted for the shared signature and never read; ``campuses``: TD-841, `read_pismp`)."""
     from .offer_parse import _PORTAL_TELL, _SPACES, _ZERO_WIDTH, PARSER_VERSION
     from .offer_owner_words import missing
     from .offer_parse_university import name_in_plain
@@ -523,7 +536,7 @@ def diagnose_pismp(out: dict, text: str, page1_text: str, page1_layout: str, pag
         out['guard'] = 'no_plain_layer'
         return out
     pages = [_SPACES.sub(' ', _ZERO_WIDTH.sub('', t or '')) for t in (page_texts or ())]
-    fields, reason = read_pismp(page1_layout)
+    fields, reason = read_pismp(page1_layout, campuses)
     out['fields'], out['titled'] = fields, fields is not None
     nric = (fields or {}).get('candidate_nric', '')
     early = page_texts_refusal(pages)

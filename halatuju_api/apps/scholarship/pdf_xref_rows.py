@@ -42,13 +42,15 @@ _STREAM_HEAD = re.compile(rb'(\d{1,10})[\x00\t\n\x0c\r ]+(\d{1,5})[\x00\t\n\x0c\
 
 
 class Walk:
-    def __init__(self, data: bytes, meter):
+    def __init__(self, data: bytes, meter, rebuilt: bool = False):
         self.data, self.meter = data, meter
         self.rows = {}               # number -> [row]
         self.count = 0
         self.heads = set()           # header offsets of the cross-reference streams read
         self.base = 0                # pdfium's header position, added to the offsets of the chain it follows
-        self.rebuilt = False         # pdfium finds no start: it rebuilds, the walk reads pypdf's chain
+        #: pdfium finds no start: it rebuilds, the walk reads pypdf's chain. TD-827 r2: set from the start where
+        #: pypdf reads a byte-order-mark file in its own frame (`bom_frame`) and pdfium the cut, which it rebuilds.
+        self.rebuilt = rebuilt
         self._bio = io.BytesIO(data)
 
     def _row(self, rank, num, kind, a, b):
@@ -67,7 +69,7 @@ class Walk:
         pdfium reads every offset from its header, pypdf from byte 0, so both must read the same startxref number
         and the walk adds the header position to pdfium's offsets (probe)."""
         self.meter.charge(_TAIL_LIMIT + _SECTION_WORK)
-        base, value = pdfium_start(self.data)
+        base, value = (0, None) if self.rebuilt else pdfium_start(self.data)
         if base is None:
             self.meter._refuse('the renderer finds no file header')
         if value is None:                              # pdfium rebuilds; pypdf follows its own chain
@@ -237,6 +239,67 @@ def pdfium_start(data: bytes):
     if base < 0:
         return None, None
     return base, _startxref_value(data[base:] if base else data)
+
+
+#: TD-827 (2026-12-01): the ONE prefix tolerated before the header: a UTF-8 byte-order mark directly before '%PDF-'.
+BOM = b'\xef\xbb\xbf'
+_HEADER_LINE = re.compile(rb'%PDF-[^\r\n]{0,64}')
+_P_LEAD = re.compile(rb'(?:[\x00\t\n\x0c\r \x80\xff]|%[^\r\n]*)*')        # pdfium's ToNextWord
+_P_OBJ_HEAD = re.compile(rb'[0-9+\-.]+[\x00\t\n\x0c\r \x80\xff]+[0-9+\-.]+[\x00\t\n\x0c\r \x80\xff]+obj')
+_LINEARIZED = re.compile(rb'/Linearized')
+
+
+def bom_frame(data):
+    """(the bytes pypdf reads, whether pdfium rebuilds its table): a leading byte-order mark taken out, so the
+    file's header is at byte 0; anything else comes back as it is (False). Probe (pypdf 6.21.4, pypdfium2 4.30):
+    with the mark, pdfium counts every offset from its header (byte 3) and pypdf from byte 0, so ONE of them
+    always rebuilds its table. A mark put in front of a finished file: pdfium reads the chain, pypdf rebuilds. A
+    mark the writer counted in its offsets (TD-827): pypdf reads the chain, pdfium rebuilds. pdfium is ALWAYS
+    handed the three bytes cut (`cut_bom`, review r2): it reads those exactly as a viewer reads the stored file.
+    pypdf (`pdf_layer_guards.GateReader`) reads the cut too where its startxref lands on a section start judged
+    by pdfium's byte classes (or the file is linearized, review r1); else pypdf's frame: the header line moved to
+    byte 0 with three spaces at its end, every later byte where the writer put it, if ITS startxref lands on a
+    section start; else the cut. With pypdf's frame pdfium rebuilds (True): the walk then reads pypdf's chain as
+    for any rebuild (`Walk.rebuilt`, round 3) and every pdfium check (paints, words, ink) judges what pdfium
+    itself finds. Two marks, white space, or any other byte is not touched."""
+    if not (isinstance(data, (bytes, bytearray)) and data[:8] == BOM + b'%PDF-'):
+        return data, False
+    data = bytes(data)
+    cut = data[3:]
+    if _starts_on_section(cut, pdfium=True) or _LINEARIZED.search(cut, 0, _HEADER_LIMIT):
+        return cut, False                         # review r1: a linearized file keeps pdfium's frame
+    end = _HEADER_LINE.match(data, 3).end()
+    moved = data[3:end] + b'   ' + data[end:]
+    return (moved, True) if _starts_on_section(moved) else (cut, False)
+
+
+def without_bom(data):
+    """The bytes pypdf reads (`bom_frame`)."""
+    return bom_frame(data)[0]
+
+
+def cut_bom(data):
+    """The bytes pdfium reads (`pdfium_run.ask`): one byte-order mark directly before '%PDF-' cut, nothing moved."""
+    return bytes(data[3:]) if pdf_head(data) and data[:3] == BOM else data
+
+
+def pdf_head(data) -> bool:
+    """The bytes open with '%PDF-', or with exactly one byte-order mark and then '%PDF-' (TD-827)."""
+    return isinstance(data, (bytes, bytearray)) and (data[:5] == b'%PDF-' or data[:8] == BOM + b'%PDF-')
+
+
+def _starts_on_section(data: bytes, pdfium: bool = False) -> bool:
+    """The startxref number (header at byte 0) lands on 'xref' or an object header, past white space and comments.
+    ``pdfium``: judge with pdfium's own byte classes (0x80 and 0xff are white space too), as pdf_object_identity
+    learnt in round 3 - TD-827 review r1: pdfium's frame must not be called 'no section' by the narrower rules."""
+    value = _startxref_value(data)
+    if value is None:
+        return False
+    if pdfium:
+        q = _P_LEAD.match(data, value).end()
+        return data.startswith(b'xref', q) or bool(_P_OBJ_HEAD.match(data, q))
+    q = _LEAD.match(data, value).end()
+    return data.startswith(b'xref', q) or bool(_STREAM_HEAD.match(data, q))
 
 
 def pdfium_startxref(data: bytes):

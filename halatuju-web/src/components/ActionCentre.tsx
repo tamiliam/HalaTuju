@@ -174,7 +174,9 @@ export default function ActionCentre({
     </div>
   )
 
-  const { needs, sent, done: doneItems } = splitSections(open, resolved)
+  // Income S2b (owner-approved mock, 2 Dec): the Important group, then the Useful asks folded under
+  // "N optional items" as muted cards, then Sent and Done. The tier changes tone, order and fold only.
+  const { needs, useful, sent, done: doneItems } = splitSections(open, resolved)
   const fromLabelOf = (item: ResolutionItem) => t(attributionFor(item) === 'reviewer'
     ? 'scholarship.actionCentre.fromReviewer' : 'scholarship.actionCentre.fromAssistant')
 
@@ -261,51 +263,73 @@ export default function ActionCentre({
         </div>
       </div>
 
-      {/* Open tasks first, then the completed ones as green Done cards. */}
-      {sectionOf(t('documentsTab.actionCentre.section.needs'), needs.length, (() => {
+      {/* Open tasks first: the Important group, then the Useful fold. */}
+      {(() => {
         // One cluster coach per earner: the FIRST open income task of each member is its
-        // anchor; later tasks for the same earner suppress the (duplicate) coach.
-        const sorted = needs
+        // anchor (Important before Useful); later tasks for the same earner suppress the duplicate.
         const clusterAnchor = new Map<string, number>()
-        sorted.forEach((it) => {
+        ;[...needs, ...useful].forEach((it) => {
           const m = clusterMemberOf(it, incomeRoute, incomeEarner)
           if (m && !clusterAnchor.has(m)) clusterAnchor.set(m, it.id)
         })
-        return (
-        <>
-          {sorted.map((item) => (
-            // The post-award bank-details task is a bespoke upload-then-confirm card.
-            item.code === 'bank_details_missing' ? (
-              <PostAwardTask kind="bank" key={item.id} item={item} token={token} onResolved={fetchItems} limits={limits} />
-            ) : item.code === 'vircle_setup_pending' ? (
-              // Post-award Vircle setup: confirm the account is active + the mobile registered.
-              <PostAwardTask
-                kind="vircle" key={item.id} item={item} token={token}
-                contactPhone={contactPhone} onResolved={fetchItems}
-              />
-            ) : (
-              <ActionCard
-                key={item.id}
-                item={item}
-                token={token}
-                onResolved={fetchItems}
-                onConfirm={(target) => onConfirm?.(target)}
-                formLocked={formLocked}
-                docs={docs}
-                limits={limits}
-                docsLocked={docLock.locked}
-                openDocTypes={docLock.openTypes}
-                incomeRoute={incomeRoute}
-                incomeEarner={incomeEarner}
-                showClusterCoach={
-                  clusterAnchor.get(clusterMemberOf(item, incomeRoute, incomeEarner)) === item.id
-                }
-              />
-            )
-          ))}
-        </>
+        const cardFor = (item: ResolutionItem, muted = false) => (
+          // The post-award bank-details task is a bespoke upload-then-confirm card.
+          item.code === 'bank_details_missing' ? (
+            <PostAwardTask kind="bank" key={item.id} item={item} token={token} onResolved={fetchItems} limits={limits} />
+          ) : item.code === 'vircle_setup_pending' ? (
+            // Post-award Vircle setup: confirm the account is active + the mobile registered.
+            <PostAwardTask
+              kind="vircle" key={item.id} item={item} token={token}
+              contactPhone={contactPhone} onResolved={fetchItems}
+            />
+          ) : (
+            <ActionCard
+              key={item.id}
+              item={item}
+              token={token}
+              onResolved={fetchItems}
+              onConfirm={(target) => onConfirm?.(target)}
+              formLocked={formLocked}
+              docs={docs}
+              limits={limits}
+              docsLocked={docLock.locked}
+              openDocTypes={docLock.openTypes}
+              incomeRoute={incomeRoute}
+              incomeEarner={incomeEarner}
+              showClusterCoach={
+                clusterAnchor.get(clusterMemberOf(item, incomeRoute, incomeEarner)) === item.id
+              }
+              muted={muted}
+            />
+          )
         )
-      })())}
+        return (
+          <>
+            {needs.length > 0 && (
+              <div className="mt-6" data-testid="ac-group-important">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ground-900">
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-caution-fill" />
+                  {t('scholarship.actionCentre.groupImportant')}
+                </h3>
+                <div className="space-y-4">{needs.map((item) => cardFor(item))}</div>
+              </div>
+            )}
+            {useful.length > 0 && (
+              <div className="mt-6" data-testid="ac-group-useful">
+                <h3 className="mb-3 text-sm font-medium text-ground-500">{t('scholarship.actionCentre.groupUseful')}</h3>
+                {/* Folded by default: optional asks never crowd the ones that matter. */}
+                <details className="group rounded-2xl border border-ground-200">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-ground-600 [&::-webkit-details-marker]:hidden">
+                    <span>{t('scholarship.actionCentre.usefulFold', { count: String(useful.length) })}</span>
+                    <span aria-hidden="true" className="transition-transform group-open:rotate-180">▾</span>
+                  </summary>
+                  <div className="space-y-4 px-3 pb-3">{useful.map((item) => cardFor(item, true))}</div>
+                </details>
+              </div>
+            )}
+          </>
+        )
+      })()}
       {/* Post-submit, when an income task is open, the student can change how they prove
           income (the form/wizard is locked, so this is their only route to switch). One
           entry for the whole income section, not per-ticket. */}

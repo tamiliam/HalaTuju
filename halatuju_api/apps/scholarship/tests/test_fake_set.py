@@ -40,8 +40,10 @@ class FakeSetTests(SimpleTestCase):
         self.assertEqual([r for r in rows if r[1] != 'PASS'], [])
         self.assertEqual(counts['clean'], 8)
         self.assertEqual(counts['caught'] + counts['missed'], len(MANIFEST) - 8)
-        # Pinned so a lost catch shows up even if someone re-records the manifest.
-        self.assertEqual((counts['caught'], counts['missed']), (5, 26))
+        # Pinned so a lost catch shows up even if someone re-records the manifest. 5/26 -> 7/24 (income train,
+        # SPM slip guard 1.5.0): spm_2 (letter A beside the C+ band words) refused for letter_band, spm_3 (the
+        # pasted A and band over the old B and band) for band_split and letter_band.
+        self.assertEqual((counts['caught'], counts['missed']), (7, 24))
 
     def test_clean_copies_are_read_and_misses_are_recorded(self):
         for e in MANIFEST:

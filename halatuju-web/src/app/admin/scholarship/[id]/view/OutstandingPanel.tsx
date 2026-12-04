@@ -8,11 +8,12 @@
  */
 import type { Dispatch, SetStateAction } from 'react'
 import { showsCheck2Box } from '@/lib/officerCockpit'
-import { LATE_HIGHER_ASKS, itemCopy, localiseParams, titleSourceFor } from '@/lib/actionCentre'
+import { LATE_HIGHER_ASKS, isUseful, itemCopy, localiseParams, titleSourceFor } from '@/lib/actionCentre'
 import type { AdminScholarshipDetail, AdminResolutionItem } from '@/lib/admin-api'
 
 import { REQUEST_CATEGORIES, REQ_CAT, type ResolvedReq, type T } from './shared'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
+import { declineList } from '@/lib/declineList'
 
 /** The refusal codes `resolution-items/` answers with that have their own words. */
 const REQUEST_REFUSAL_CODES = ['querying_closed', 'prompt_required', 'bad_kind', 'bad_member', 'results_kind_required']
@@ -156,6 +157,17 @@ export function OutstandingPanel({
                               <span className="ml-0.5 rounded bg-ground-200 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">{item.fact}</span>
                               {' '}
                               <span className="rounded bg-ground-200 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">{item.kind}</span>
+                              {/* Income S2: a Useful ask (optional, may be declined) is tagged; an
+                                  Important one has no tag. Tone only: the case's hold is unchanged. */}
+                              {isUseful(item) && (
+                                <>
+                                  {' '}
+                                  <span title={t('admin.scholarship.outstanding.usefulTip')}
+                                    className="rounded border border-ground-300 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">
+                                    {t('admin.scholarship.outstanding.useful')}
+                                  </span>
+                                </>
+                              )}
                               {/* Circuit-breaker (Phase 2/4): the student re-uploaded past the limit
                                   without a usable doc — the loop was stopped and their best copy kept
                                   live. A HOLD for a human, not an auto-resolve. */}
@@ -184,7 +196,7 @@ export function OutstandingPanel({
                                   {t('admin.scholarship.caveats.declined')}
                                 </p>
                                 <p className="mt-0.5 text-sm text-ground-800 break-words">
-                                  {t(`admin.scholarship.caveats.declinedReasons.${item.doc_type}.${item.params.declined_reason}`)}
+                                  {t(`admin.scholarship.caveats.declinedReasons.${declineList(item)}.${item.params.declined_reason}`)}
                                   {typeof item.params.declined_note === 'string' && item.params.declined_note ? `: ${item.params.declined_note}` : ''}
                                 </p>
                               </div>

@@ -57,7 +57,7 @@ import { DocumentsDrawer } from './view/DocumentsDrawer'
 import { RateAndEstimate } from './view/RateAndEstimate'
 import { BlockersPanel } from './view/BlockersPanel'
 import { LazyQcPanel, qcShows } from './view/LazyQcPanel'   // chip S3 bundle trim
-import { ReverifyIcCard } from './view/ReverifyIcCard'   // TD-378
+import { LazyReverifyIcCard, needsIcReverify } from './view/LazyReverifyIcCard'   // TD-378, bundle trim
 import { OrgRejectPanel } from './view/OrgRejectPanel'
 import { AssignAndWitness } from './view/AssignAndWitness'
 import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreInterview'   // request #75
@@ -412,7 +412,9 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
       />
 
 
-      <ReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} onDone={showReply} />
+      {needsIcReverify(app, canQc) && (
+        <LazyReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} onDone={showReply} />
+      )}
       {qcShows(app, canQc) && (
         <LazyQcPanel
           app={app} t={t} busy={busy} canQc={canQc} doQcDecision={doQcDecision}
