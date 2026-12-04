@@ -7,9 +7,10 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.scholarship import optional_asks
 from apps.scholarship.check2_confirms import household_size_confirmed_now
 from apps.scholarship.check2_queries import _sync_household_size_confirm
-from apps.scholarship.models import ScholarshipApplication
+from apps.scholarship.models import ResolutionItem, ScholarshipApplication
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, auth_token, make_admin, make_application, make_cohort, make_student,
 )
@@ -108,3 +109,27 @@ class TestOfficerResolveGuard(TestCase):
                 self.assertEqual(self._post(item, 'reopen').status_code, 200)
                 item.refresh_from_db()
                 self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
+    def test_a_student_declined_ask_takes_resolve_and_ask_again(self):
+        """The resolve guard next to the decline reopen (merge of live, 2026-12-04). A student's
+        "I don't have this" closes the ask as resolved by 'student', so it is an answer the officer
+        can accept: resolve re-stamps it to the officer and keeps the reason for the reviewer.
+        "Ask again" opens it and clears the decline."""
+        app = make_application('profile_complete', cohort=self.cohort, student=make_student(name='ZZ Decliner'))
+        item = ResolutionItem.objects.create(
+            application=app, source='system', code='offer_letter_missing', fact='pathway', kind='doc',
+            doc_type='offer_letter', params={})
+        self.assertIsNone(optional_asks.decline(item, 'cannot_get_now'))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+        self.assertTrue(optional_asks.is_declined(item))
+        self.assertEqual(self._post(item, 'resolve').status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', OFFICER))
+        self.assertEqual(item.params.get('declined_reason'), 'cannot_get_now')
+        self.assertEqual(self._post(item, 'reopen').status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+        self.assertFalse(optional_asks.is_declined(item))
+        self.assertFalse(set(optional_asks.DECLINE_KEYS) & set(item.params))
