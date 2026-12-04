@@ -329,8 +329,14 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         from ..income_engine import student_income_proof_check
         from ..link_display import income_proof_display
         chk = student_income_proof_check(obj)
+        if not chk:
+            return chk
         # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
-        return {**chk, **income_proof_display(obj, chk)} if chk else chk
+        shown = income_proof_display(obj, chk)
+        if self.chip_audience != 'officer':      # TD-802: 'close' is a reviewer-only hint
+            from ..link_display import for_student
+            shown = for_student(shown)
+        return {**chk, **shown}
 
     def get_str_check(self, obj):
         """{name, nric, status, year, member, name_status, nric_status, current_status,

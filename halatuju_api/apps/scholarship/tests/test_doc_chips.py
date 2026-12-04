@@ -25,7 +25,9 @@ from apps.scholarship.tests.factories import (
 FIXTURE = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'doc_chip_parity.json'
 CHIP_KEYS = {'key', 'status', 'state', 'student_action', 'reason', 'kind'}
 _ACADEMIC = ('results_slip', 'higher_results', 'semester_result', 'school_leaving_cert')
-_PINNED_REASON = _ACADEMIC + ('birth_certificate', 'guardianship_letter')   # S6: the relationship reasons too
+_PINNED_REASON = _ACADEMIC + ('birth_certificate', 'guardianship_letter',   # S6: the relationship reasons too
+                                'offer_letter',                               # S7: the offer reasons too
+                                'ic', 'parent_ic')                            # Doc 7: the identity reasons too
 
 
 def _cases():
@@ -107,7 +109,7 @@ _FIELDS = (
     'name', 'ic', 'nric', 'name_status', 'nric_status', 'display_name_status', 'display_nric_status',
     'current_status', 'readable', 'wrong_card', 'display_wrong_card', 'member', 'higher_kind', 'subjects',
     'results', 'kind_status', 'cgpa', 'cgpa_status', 'grades_status', 'pathway', 'pathway_set_by_offer',
-    'reporting_date', 'switched_from', 'points', 'unreadable', 'child_status', 'mother_status',
+    'reporting_date', 'reporting_official', 'switched_from', 'points', 'unreadable', 'child_status', 'mother_status',
     'display_mother_status', 'father_status', 'guardian_status', 'ward_status', 'kelakuan_status',
     'school_status', 'school', 'read_status', 'amount', 'address_status', 'reasonable_status', 'outstanding_status',
     'exam_year', 'exam_year_status', 'intake_year', 'intake_year_status',
@@ -176,7 +178,7 @@ class WhereTheWebThrowsTests(SimpleTestCase):
     def test_a_genuineness_word_that_is_not_a_string_is_amber(self):   # the web: [].startsWith throws
         doc = {'doc_type': 'ic', 'vision_name_verdict': 'match', 'vision_nric_verdict': 'match',
                'authenticity': {'status': ['not_ic']}}
-        self.assertEqual(self.keys(doc), [('name', 'green'), ('ic_no', 'green'), ('genuine', 'amber')])
+        self.assertEqual(self.keys(doc), [('type', 'amber'), ('name', 'green'), ('ic_no', 'green')])   # Doc 7: Type first
 
 
 class ServedPayloadTests(TestCase):

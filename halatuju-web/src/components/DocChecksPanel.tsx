@@ -12,8 +12,11 @@ import type { IncomeChecks } from '@/lib/incomePanel'
 import type { AcademicSource } from '@/lib/academicChecks'
 import { AcademicBlock, AcademicSection } from '@/components/AcademicChecksBlock'
 import { relationshipChecksFor } from '@/lib/relationshipChecks'
+import { offerChecksFor } from '@/lib/offerChecks'
+import { identityChecksFor } from '@/lib/identityChecks'
 import { DocChip, DocPill } from '@/components/DocChip'
-import { REASON_WORDS, chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
+import { chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
+import { reasonWordsFor } from '@/lib/reasonWords'
 
 export interface DocChecks {
   chips: DocChipData[]
@@ -32,10 +35,14 @@ export interface DocChecks {
   academic?: AcademicSource
   /** A birth certificate or guardianship letter (chip S6): the names read beside the application's, built here (`lib/relationshipChecks.ts`). */
   relationship?: AcademicSource
+  /** An offer letter (chip S7): the name, IC No, course and dates read, built here (`lib/offerChecks.ts`). */
+  offer?: AcademicSource
+  /** An IC or an earner's IC (chip Doc 7): the Name and IC No read beside what they were compared with, built here (`lib/identityChecks.ts`). */
+  identity?: AcademicSource
   /** The AI's free-text warnings for this document (any type), one per line (TD-817): read only here, never in the drawer row. */
   notes?: string[]
-  /** The reason words for this document type (`reasonWordsFor`); the shared ones when absent. */
-  words?: Record<string, string>
+  /** The document's type: the panel picks its reason words from it (`lib/reasonWords.ts`, this lazy chunk); the shared ones when absent. */
+  docType?: string
 }
 
 const P = 'admin.scholarship.docsDrawer.'
@@ -89,7 +96,7 @@ function IncomeBlock({ income, chips }: { income: IncomeChecks; chips: DocChipDa
   // A support document is compared with no IC (the engine has none for it), so no IC rows.
   const support = income.docType === 'income_support_doc'
   return (
-    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks data-doc-type={income.docType}>
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-doc-checks data-doc-type={income.docType}>
       <dl className="space-y-1.5">
         <Row label={t(`${P}checks.income.docName`)}>{income.docName || none}</Row>
         {!support && <Row label={t(`${P}checks.income.icName`)}>{income.icName || none}</Row>}
@@ -145,7 +152,7 @@ function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | unde
   if (failed) return <p role="alert" className="mt-4 text-sm text-critical-600">{t('admin.sourceConsole.loadFailed')}</p>
   if (done) return null
   return (
-    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-income-checks-loading aria-busy="true">
+    <div className="mt-4 space-y-3 border-t border-ground-100 pt-3" data-doc-checks-loading aria-busy="true">
       {[2, 2, 2, 2].map((n, i) => (
         <div key={i} className="space-y-1.5">
           {Array.from({ length: n }, (_, j) => (
@@ -157,14 +164,25 @@ function IncomeLoader({ load, chips }: { load: () => Promise<IncomeChecks | unde
   )
 }
 
+function OfferSection({ source, chips }: { source: AcademicSource; chips: DocChipData[] }) {
+  const offer = useMemo(() => offerChecksFor(source.doc, chips), [source, chips])
+  return offer ? <AcademicBlock academic={offer} chips={chips} /> : null
+}
+
 function RelationshipSection({ source, chips }: { source: AcademicSource; chips: DocChipData[] }) {
   const rel = useMemo(() => relationshipChecksFor(source.doc, chips), [source, chips])
   return rel ? <AcademicBlock academic={rel} chips={chips} /> : null
 }
 
+function IdentitySection({ source, chips }: { source: AcademicSource; chips: DocChipData[] }) {
+  const id = useMemo(() => identityChecksFor(source, chips), [source, chips])
+  return id ? <AcademicBlock academic={id} chips={chips} /> : null
+}
+
 export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
+  const words = useMemo(() => reasonWordsFor(checks.docType), [checks.docType])
   const read = formatReadTime(checks.readAt, { full: true, locale })
   const up = formatReadTime(checks.uploadedAt, { full: true, locale })
   return (
@@ -183,7 +201,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       ) : (
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
-            const word = (c.state === 'amber' || c.state === 'red') ? (checks.words ?? REASON_WORDS)[`${c.key}.${c.reason}`] : undefined
+            const word = (c.state === 'amber' || c.state === 'red') ? words[`${c.key}.${c.reason}`] : undefined
             return (
               <li key={`${c.key}-${i}`} className="rounded-lg border border-ground-100 px-2.5 py-2" data-check={c.state}>
                 <DocChip state={c.state} plain={c.kind === 'plain'}>
@@ -200,6 +218,8 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       {!checks.income && checks.loadIncome && <IncomeLoader load={checks.loadIncome} chips={checks.chips} />}
       {checks.academic && <AcademicSection source={checks.academic} chips={checks.chips} />}
       {checks.relationship && <RelationshipSection source={checks.relationship} chips={checks.chips} />}
+      {checks.offer && <OfferSection source={checks.offer} chips={checks.chips} />}
+      {checks.identity && <IdentitySection source={checks.identity} chips={checks.chips} />}
       {checks.notes && checks.notes.length > 0 && (
         <div className="mt-4 border-t border-ground-100 pt-3" data-ai-notes>
           <h4 className="text-[11px] font-semibold uppercase tracking-widest text-ground-400">{t(`${p}checks.aiNotes`)}</h4>

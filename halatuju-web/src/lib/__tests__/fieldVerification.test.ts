@@ -10,6 +10,14 @@ describe('fieldVerifications', () => {
     expect(fieldVerifications(app([]))).toEqual({})
   })
 
+  it('a not_str page with current_status current gives no str tick', () => {
+    const fv = fieldVerifications(app([
+      { doc_type: 'str', authenticity: { status: 'not_str', reason: 'x' },
+        str_check: { name: 'TEST STUDENT ONE', nric: '', name_status: 'match', nric_status: 'match', current_status: 'current' } },
+    ]))
+    expect(fv.str).toBeUndefined()
+  })
+
   it('ticks name + nric from a matched MyKad, sourced to mykad', () => {
     const fv = fieldVerifications(app([
       { doc_type: 'ic', vision_name_verdict: 'match', vision_nric_verdict: 'match' },
@@ -105,6 +113,28 @@ describe('fieldVerifications', () => {
     expect(fieldVerifications(app([
       { doc_type: 'higher_results', superseded_at: '2026-11-01', higher_check: { cgpa_status: 'match' } },
     ])).higherCgpa).toBeUndefined()
+  })
+
+  it('TD-858: a wrong-type higher-results page gives no CGPA tick; a genuine one still does', () => {
+    const higher_check = { name: 'match', kind_status: 'match', cgpa_status: 'match', grades_status: 'match' }
+    for (const status of ['not_higher_results', 'not_spm_slip']) {
+      expect(fieldVerifications(app([
+        { doc_type: 'higher_results', authenticity: { status }, higher_check },
+      ])).higherCgpa).toBeUndefined()
+    }
+    expect(fieldVerifications(app([
+      { doc_type: 'higher_results', authenticity: { status: 'genuine' }, higher_check },
+    ])).higherCgpa).toEqual({ source: 'higherResults' })
+  })
+
+  it('TD-858: a wrong-type school-leaving certificate gives no School tick; a genuine one still does', () => {
+    const school_leaving_check = { school_status: 'match', name_status: 'match', nric_status: 'match', kelakuan_status: 'good' }
+    expect(fieldVerifications(app([
+      { doc_type: 'school_leaving_cert', authenticity: { status: 'not_school_leaving_cert' }, school_leaving_check },
+    ])).school).toBeUndefined()
+    expect(fieldVerifications(app([
+      { doc_type: 'school_leaving_cert', authenticity: { status: 'genuine' }, school_leaving_check },
+    ])).school).toEqual({ source: 'schoolLeavingCert' })
   })
 
   it('does NOT tick grades on a grade mismatch with matching subjects', () => {

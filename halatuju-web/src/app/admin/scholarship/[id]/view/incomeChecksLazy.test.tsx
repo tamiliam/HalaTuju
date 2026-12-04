@@ -46,10 +46,10 @@ beforeEach(() => mockBuilder.mockClear())
 
 test('a salary slip: the panel holds its place, then the income checks appear', async () => {
   const { container } = render(<DocChecksPanel checks={open(slip).checks!} />)
-  expect(container.querySelector('[data-income-checks-loading]')?.getAttribute('aria-busy')).toBe('true')
+  expect(container.querySelector('[data-doc-checks-loading]')?.getAttribute('aria-busy')).toBe('true')
   expect(await screen.findByText('SAMPLE EARNER SLIP')).toBeTruthy()
-  expect(container.querySelector('[data-income-checks]')).not.toBeNull()
-  expect(container.querySelector('[data-income-checks-loading]')).toBeNull()
+  expect(container.querySelector('[data-doc-checks]')).not.toBeNull()
+  expect(container.querySelector('[data-doc-checks-loading]')).toBeNull()
   expect(mockBuilder).toHaveBeenCalledTimes(1)
 })
 
@@ -58,7 +58,7 @@ test('a non-income document never loads the income chunk', async () => {
   expect(checks.loadIncome).toBeUndefined()
   const { container } = render(<DocChecksPanel checks={checks} />)
   await waitFor(() => expect(container.querySelector('[data-checks-panel]')).not.toBeNull())
-  expect(container.querySelector('[data-income-checks-loading]')).toBeNull()
+  expect(container.querySelector('[data-doc-checks-loading]')).toBeNull()
   expect(mockBuilder).not.toHaveBeenCalled()
 })
 
@@ -66,6 +66,6 @@ test('a loader that rejects shows the load-failed line and no income block', asy
   const checks = { chips: [], pill: 'verified', loadIncome: () => Promise.reject(new Error('chunk gone')) } as unknown as Parameters<typeof DocChecksPanel>[0]['checks']
   const { container } = render(<DocChecksPanel checks={checks} />)
   expect((await screen.findByRole('alert')).textContent).toBe(t('admin.sourceConsole.loadFailed'))
-  expect(container.querySelector('[data-income-checks]')).toBeNull()
-  expect(container.querySelector('[data-income-checks-loading]')).toBeNull()
+  expect(container.querySelector('[data-doc-checks]')).toBeNull()
+  expect(container.querySelector('[data-doc-checks-loading]')).toBeNull()
 })

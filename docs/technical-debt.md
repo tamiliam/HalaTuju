@@ -10151,23 +10151,33 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (spending code fix, review round 3, should-fix 1 and 2, plus nits).** `spending_coverage` judges a newer file over the window from its first row's date to `max(last row date, file date) - 1 day`. Two cases make that window too wide: (1) an old-period re-export saved under a later file name (for example July rows named "2026-11-30 usage report") judges every row we hold after July as missing; (2) a typing error in the file name's year (2062 for 2026) does the same up to the wrong year. Either floods the alert email with false "missing" rows, and TD-800 repeats it every night. No data harm: the alert only reads, the import never deletes. **Fix:** cap the top of the window at `min(file date, last row date + 2 days, today) - 1 day`, with a test for each case. Round-3 nits to fold in: a wallet that sits in two organisations joins both scopes; an application with no organisation is judged by no scope; `test_spend_duitnow`'s no-N+1 test does not fail on an N+1; the unknown-type check runs before the already-stored check, so an old stored row with an unknown type is reported again (noise). *(A-S)*
 
-### [TD-802] A "close" name read would reach the student, not only reviewers - medium
+### [TD-802] A "close" name read would reach the student, not only reviewers - medium - **FIXED (2026-12-01, chip-fu-api)**
+
+**Fixed:** the student serializer maps a shown `close` to `mismatch` (`link_display.for_student`); the officer serializer keeps `close`; pytest with `SHOW_CLOSE` patched on proves both. `SHOW_CLOSE` stays off.
 
 **Raised 2026-11-29 (TD-778, OCR reading sprint 1, review item 3; existed before that branch).** The student document serializer (`ApplicantDocumentSerializer.get_income_proof_check`, `serializers/documents.py` about L307-318) carries `display_name_status`. Today `SHOW_CLOSE` is off, so "close" is never shown. When `SHOW_CLOSE` is turned on, a student would see "close" on their own declaration, although it is a reviewer hint only. **Fix:** before any `SHOW_CLOSE` flip (chip S3 follow-up or the OCR flip step), send "close" only to reviewer serializers; the student keeps the plain status. Add a test that the student payload never carries "close". *(A-S)*
 
 ### [TD-803] A retry button is 40px tall, under the 44px touch size - low
 
+- **CLOSED (owner 1 Dec: no 40px button; pinned by test)** no 40px document retry button was found; the two document retry controls (student Try again, drawer Re-run on a phone) are 44px and pinned by retryTouchSize.test.tsx.
+
 **Raised 2026-11-29 (chip work review, logged by the lead).** One document retry button renders 40px tall. The phone touch target rule is 44px. **Fix:** find the button (search the web app for the retry control on the document chips and drawer), give it a 44px minimum height, and add a test or mobile-check line that pins it. *(A-S)*
 
 ### [TD-804] The en file has no scholarship.docs.pathwayCheck.status.uncertain key - low
+
+- **FIXED (2026-12-01, chip-fu-web)** added the key in en, ms and ta, plus pathwayStatusLabels.test.ts.
 
 **Raised 2026-11-29 (chip S2 review nit; existed before that branch).** The pathway check can carry the status uncertain, but en.json has no label for it, so the raw key could show. **Fix:** add the en key with ms and ta drafts, and a test that every pathway status has a label in all three languages. *(A-S)*
 
 ### [TD-805] The reviewer Guide and FAQ still say Approve where the button says Recommend - low
 
+- **FIXED (2026-12-01, chip-fu-web)** Guide (role-reviewer.tsx) and FAQ (faq-reviewer.tsx) now say Recommend; recommendWording.test.ts pins it. The manual is English only.
+
 **Raised 2026-11-29 (lead, chip work).** The reviewer action is Recommend on screen. Some Guide and FAQ lines still say Approve. **Fix:** change the wording in the Guide and the admin FAQ (en, ms, ta) to Recommend. *(A-S)*
 
-### [TD-806] A pay period far in the future still reads green - medium
+### [TD-806] A pay period far in the future still reads green - medium - **FIXED (2026-12-01, chip-fu-api)**
+
+**Fixed:** the display ladder `doc_chips._slip_date_status` (and the web fallback `incomeChecks.slipDateStatus`) reads a pay period more than one month after the upload month amber, reason `future` (student we_check, officer line "Pay period is more than a month after the upload date."); `income_engine` untouched, so the engine still counts it current.
 
 **Raised 2026-11-29 (NRIC lane, chip work).** The income date check accepts a pay period dated well after today and shows it as fresh. A mistyped year can make an old slip look current. **Fix:** a period more than one month after the upload date reads amber with a plain reason; add a test. *(A-S)*
 
@@ -10177,11 +10187,14 @@ Sol's Malay and Tamil read. *(C - S)*
 
 ### [TD-808] The STR Checks panel can show a card the chips skipped - low
 
+- **FIXED (2026-12-01, chip-fu-web)** strPanel.ts copies the member guard from incomePanel.cardValues; test in strChecksPanel.test.tsx.
+
 **Raised 2026-11-29 (chip standard S4 review, r3).** On the STR route with no earner named, `strPanel.ts` (lines 26-27) can show an untagged IC card that the STR chips did not use (an `_off_chain` card in str_display). The panel then sets the STR beside a card the chip never checked. Display only; no verdict moves. **Fix:** copy the guard from `incomePanel.cardValues` (`card.income_ic_check.member === member`) into `strPanel.ts`; optionally hide deferred cards. Add a jest test. *(W-S)*
 
 ### [TD-809] A split household match shows the wrong IC in the STR Checks panel - low
 
 **Raised 2026-11-29 (chip standard S4 review, r3).** The STR name can match one parent while the IC No matches the other. The panel shows the name-matched parent's IC, so the IC No on screen differs from the STR while the IC No chip is green. The engine does not serve which member the number matched. Display only; no verdict moves. **Fix:** serve the number-matched member from the engine (OCR track, engine change), or show both cards in the panel. *(A-S)*
+- **FIXED (2026-12-01, chip-fu-api)** Web display only (`lib/strPanel.ts`, no engine change): when the IC No chip is green but the checked member's card does not carry the page's number, the Checks panel lists the other members' cards after it (the number-matched one alone when exactly one carries it); jest in strChecksPanel.test.tsx.
 
 ### [TD-810] officerCockpit.test.ts is 1769 lines - low
 
@@ -10189,19 +10202,24 @@ Sol's Malay and Tamil read. *(C - S)*
 
 ### [TD-811] The STR and income Checks panels share income-named lazy blocks - low
 
+- **FIXED (2026-12-01, chip-fu-web)** renamed to data-doc-checks and data-doc-checks-loading in DocChecksPanel.tsx and its tests.
+
 **Raised 2026-11-29 (chip standard S4 review, builder).** The STR panel reuses the `data-income-checks` lazy-block name and the income loading placeholder. The names mislead a reader and a test that targets one panel can match the other. **Fix:** rename the block and placeholder to a neutral name (for example `data-doc-checks`) and update the tests. *(W-S)*
 
 ### [TD-812] An amber Type chip has no officer reason line - low
 
+- **FIXED (2026-12-01, chip-fu-web)** type.suspect added to REASON_WORDS (typeSuspect words in en, ms, ta); typeSuspectReason.test.tsx.
+
 **Raised 2026-11-29 (chip standard S4 review, r3).** When the genuineness score is suspect, the Type chip is amber but the officer drawer shows no reason line under it. This is true for STR pages and salary slips alike. **Fix:** add a `type.suspect` reason word to REASON_WORDS in `docChipRow.tsx` with en/ms/ta words (ms and ta to Sol), and a jest test. *(W-S)*
 
-### [TD-814] A read undeclared higher result shows a Verified pill while its Academic card is held at Unsure - low
+### [TD-814] A read undeclared higher result shows a Verified pill while its Academic card is held at Unsure - low - **FIXED (2026-12-01, chip TD-814: owner 1 Dec pick a, the Kind chip is amber `kind_undeclared`, we_check, so the pill reads Check)**
 
 **Raised 2026-11-29 (chip standard S5 review, r3). Owner decision: pill rule.** For an undeclared higher-results upload (no kind declared, a kind detected, no CGPA entered, grades not compared), only the Name chip is green and the rest are grey. `pill_for` ignores grey chips, so the pill reads Verified. The engine caps the Academic card at Unsure (`cap_undeclared`). Display only; no verdict moves. **Fix:** the owner picks the pill rule: (a) a grey Kind on an undeclared upload counts as amber `kind_undeclared` (we_check), or (b) keep the pill rule and log it. Then add pytest and a fixture case. *(A-S)*
 
 ### [TD-815] The higher-results Kind chip is grey when the document is unreadable - low
 
 **Raised 2026-11-29 (chip standard S5 review, r3).** When `readable` is False and a kind is held, the Kind chip shows grey (nothing compared). The other chips on an unreadable document show amber `unreadable`. **Fix:** make Kind amber `unreadable` (student action reupload) when `readable` is False and a kind is held; add pytest and fixture cases for both audiences. *(A-S)*
+- **FIXED (2026-12-01, chip-fu-api)** `doc_chips_academic._kind_row` returns amber `unreadable` when `readable` is False, the kind word is blank and a kind is held (student reupload); two parity cases per audience and test_doc_chips_td815_kind_unreadable.py.
 
 ### [TD-816] An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
 
@@ -10328,6 +10346,25 @@ Guarantees added at review round 1: (M3) a guard test (`test_decline_any_doc_ask
 (3) web tests were written, not run, in the build worktree (`actionCentre.test.ts`, `OutstandingPanel.useful.test.tsx`).
 **Fix:** after the owner approves the phone screen, build the groups, muted style and fold in `ActionCentre.tsx` (and drop the interim join), with a test. *(A - S)*
 **Update 2026-12-02 (Income Sprint 2b):** point (1) done: the groups, muted cards and fold are built (`ActionCentre.fold.test.tsx`); the twin Useful ask is hidden when an officer asks for the same document. Point (2) stays open: the owner asked (08:25) for the full student-facing wording list first (en), and no wording changes in code until it is approved; then the 40 Important titles, the offer-letter body, the sweep fixes and an officer closing line (new key), with ms and ta. Point (3) now also covers `ActionCentre.fold.test.tsx` (written, not run in the build worktree).
+
+### [TD-839] STR Checks panel: the main IC card is not filtered on a half read, the extra cards are - low
+
+**Raised 2026-12-01 (chip-fu review, nit 3; lead: log it, not in this train).** In `halatuju-web/src/lib/strPanel.ts` the extra cards that the TD-809 rule lists skip a card whose check is `deferred` (a half read). The main card the panel shows is not filtered on `deferred`. The two paths treat a half read differently. Older than chip-fu; display only, no verdict moves. **Fix:** decide one rule for a half-read card (show "Not shown" on both paths, or show both) and pin it with a jest case for the main card. *(W-S)*
+
+### ~~[TD-854] Offer letter: name and IC shown on the student screen when the chip is red - low~~ — CLOSED 2026-12-02 by chip Fix 4 v2 (branch chip-fix4v2b)
+
+Offer letter: when the Name or IC No chip is red (mismatch), the student screen still shows the name and IC read from the letter. Old behaviour. Owner to decide: hide them as a small change of its own.
+
+**Closed by Fix 4 v2 (owner ruling 2 Dec 2026, 08:58: show the read values with one helper line, do not hide).** The student keeps seeing the name and IC read from the letter on a SERVED red Name / IC No chip, and ONE helper line sits straight after the IC No row ("If we read it wrongly, upload a clearer copy. If it is not your letter, upload your own.", `offerCheck.action.mismatchHelp`). No helper under a red Type chip (the cap hides the values there). Officer screen unchanged.
+
+### [TD-856] SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
+
+SupportingDocChip still web-computed, only in the IncomeProofCard fallback (cards.tsx); waits for the owner's ruling. Also drawn for any IC that DocChecks draws (doc_type ic: a second read IC or an unread one), as before Finish 5. Fix once the owner rules: serve the chip from the API and draw ServedSoftChips there too; then delete SupportingDocChip, supportingChipVariant, assistTone. *(Finish 5 round 2)*
+
+### [TD-858] A wrong-type higher-results page or school-leaving certificate kept a green CGPA / School fact, so the profile tick could show green - low ✅ CLOSED 2026-12-02
+
+**Status:** CLOSED 2026-12-02. A document the server calls the wrong type (genuineness `not_*`) of type higher_results or school_leaving_cert kept its facts at verified in `documentFacts`, so the officer profile tick (CGPA, School) could show green while the served chip was red. Display only: no eligibility, verdict, award or score reads these facts. Fix: a wrong-type verdict now caps every fact red in `higherResultsFacts.ts` (Name, CGPA, Results) and in the school-leaving branch of `cockpitDocFacts.ts` (School, Name, IC No, Behaviour, matching the server's LEAVING_CAPPED). The six skipped rows in `doc-chip-parity-ticks.test.ts` are gone: every row now pins the fact verified exactly when the served chip is green.
+
 ### [TD-861] AI notes showed field keys to staff ("candidate_nric is missing") - low
 
 **Raised 2026-12-02 (owner saw it on an offer letter read in July 2026).** The AI notes list printed each stored warning raw, so old notes with a field key showed as "candidate_nric is missing". **Live counts:** 55 old documents over 6 types hold such a key (water bill, salary slip, offer letter, EPF, electricity bill, STR); offer letters 10, none read after July 2026. **Fix (display side, staff only):** `vision/warning_words.py` turns each known key into words and any other snake_case token into spaced words; it never drops, adds or reorders a note. It runs in the shared `ApplicantDocumentSerializer.to_representation` after `shown_warnings`, only when `chip_audience == 'officer'`. A copy is served; the stored read is untouched. Tests: `test_warning_words.py`. **Left open on purpose:** the write-path guard was dropped on purpose (no new raw key since July; a write change would alter stored warning text that other rules may match on); if a new raw key shows up later, add the guard as its own item. The student copy is left to TD-848. One-word keys (programme, intake, campus) are not counted and need no change, as they already read as words.

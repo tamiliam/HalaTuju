@@ -1635,7 +1635,6 @@
           "note": "Helpful extras — add what you have."
         }
       },
-      "choose": "Choose file",
       "replace": "Replace",
       "uploading": "Uploading…",
       "remove": "Remove",
@@ -1658,7 +1657,9 @@
         "address_mismatch": "The address on this bill doesn't match your home address. Please check it's the right bill.",
         "wrong_doc": "This doesn't look like the right kind of document. Please check the file you uploaded.",
         "unreadable": "We couldn't read this document clearly — our team will check it manually.",
-        "review_manually": "Received — our team will review this document."
+        "review_manually": "Received — our team will review this document.",
+        "incomplete": "We read this document, but some details weren't clear. Please upload a clearer copy.",
+        "read": "Received — we have read this document."
       },
       "file_too_large": "Each file must be under {mb} MB. Please upload a smaller or clearer photo.",
       "doc_limit_reached": "You've reached the maximum number of documents. Please remove any you no longer need.",
@@ -1669,10 +1670,6 @@
         "unreadable": "We couldn't read this document automatically — that's fine, the team will check it manually."
       },
       "vision": {
-        "good": "Looks good — your NRIC and name match the photo.",
-        "name-soft": "Your NRIC matches but the name on your IC does not. Please update your <link>profile</link> to match your NRIC.",
-        "nric-bad": "Hmm — the NRIC we read on the photo doesn't match what you entered. Please re-check.",
-        "unreadable": "We couldn't read the photo automatically — that's fine, the team will check it manually.",
         "note": "Just a hint — the team always reviews your documents."
       },
       "genuineness": {
@@ -1684,39 +1681,31 @@
         "offerNotOffer": "This can't be accepted as an offer letter from a public institution (for example, a private college's offer, or a document that is not an offer letter). Please upload your offer letter from a public university, polytechnic, college or skills institute."
       },
       "icCheck": {
+        "type": "Type",
         "icNo": "IC No",
         "name": "Name",
         "address": "Address",
-        "fromIc": "from your IC",
         "notGenuine": "This doesn't look like a photo of a real MyKad. Please re-upload a clear photo of your actual MyKad. Nothing is blocked.",
-        "match": "Match",
-        "partial": "Partial match",
-        "mismatch": "Mismatch — re-check",
-        "unreadable": "Couldn't read",
-        "none": "Not read yet",
-        "fromTheirIc": "from their IC"
-      },
-      "incomeIcCheck": {
-        "linked": "Linked to your family",
-        "nameMismatch": "Name doesn't match — re-check",
-        "reviewing": "We'll review this",
-        "matchesProof": "Matches the {doc}",
-        "proofMismatch": "Doesn't match the {doc}",
-        "wrongCard": "Doesn't fit the birth certificate: wrong card, or the number was misread"
+        "action": {
+          "reupload": "Upload a clear photo of your IC",
+          "reuploadTheirs": "Upload a clear photo of their IC",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "fixProof": "Check this is the same person as on their income document",
+          "weCheck": "We will check this for you"
+        }
       },
       "incomeProofCheck": {
         "name": "Name",
         "icNo": "IC No",
         "amount": "Amount",
         "period": "Period",
-        "monthlyContribution": "Monthly contribution",
         "avgContribution": "Avg monthly contribution",
         "monthsAveraged": "Months averaged",
         "statementDate": "Statement date",
         "address": "Address on statement",
         "totalAccumulated": "Total saved (EPF)",
         "year": "Year",
-        "notRead": "Not read",
         "fromDoc": "from the document",
         "type": "Type",
         "date": "Date",
@@ -1745,6 +1734,26 @@
         "type": "Type",
         "action": { "fixEntry": "Check the name and IC number you entered", "reupload": "Upload a clear copy of the whole document", "reuploadBc": "Upload your birth certificate" }
       },
+      "offerCheck": {
+        "type": "Type",
+        "name": "Name",
+        "icNo": "IC No",
+        "course": "Course",
+        "reportingDate": "Reporting date",
+        "programme": "Programme",
+        "institution": "Institution",
+        "issuer": "Issued by",
+        "date": "Date",
+        "address": "Address",
+        "action": {
+          "reupload": "Upload a clear copy of your offer letter",
+          "addDoc": "Add a document that shows this is a real offer letter",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "weCheck": "We will check this for you",
+          "mismatchHelp": "If we read it wrongly, upload a clearer copy. If it is not your letter, upload your own."
+        }
+      },
       "strCheck": {
         "recipient": "Name",
         "icNo": "IC No",
@@ -1766,22 +1775,7 @@
       "semesterCheck": { "name": "Name", "icNo": "IC No", "cgpa": "CGPA" },
       "schoolLeavingCheck": { "type": "Type", "school": "School", "name": "Name", "icNo": "IC No", "behaviour": "Behaviour" },
       "pathwayCheck": {
-        "name": "Name",
-        "ic": "IC number",
-        "programme": "Programme",
-        "institution": "Institution",
-        "issuer": "Issued by",
-        "date": "Date",
-        "address": "Address",
-        "fromLetter": "from your letter",
-        "declaredNote": "Earlier you'd chosen:",
-        "status": {
-          "match": "Match",
-          "partial": "Partial match",
-          "mismatch": "Doesn't match",
-          "unreadable": "Couldn't read",
-          "pending": "Not checked yet"
-        }
+        "declaredNote": "Earlier you'd chosen:"
       },
       "unsupportedFormat": "We can only accept a photo or a PDF. Please upload a clear photo or PDF of your document."
     },
@@ -5396,6 +5390,7 @@
           "incomeAmountMisread": "Amount looks misread.",
           "incomeDateOlder": "Older than 3 months.",
           "incomeDateUnknown": "Date not shown.",
+          "incomeDateFuture": "Pay period is more than a month after the upload date.",
           "incomeEvidenceUnread": "Document could not be read.",
           "strNotStr": "Not an STR document.",
           "strNameMismatch": "Name doesn't match any family IC.",
@@ -5417,6 +5412,7 @@
           "acadHigherKind": "A higher result was uploaded as the SPM slip.",
           "acadFinalOwed": "Not the final result. The final one is still owed.",
           "acadSuspect": "May not be genuine. Check it by eye.",
+          "typeSuspect": "The document looks unusual. Check it by eye.",
           "acadNotSlip": "Not an SPM results slip.",
           "acadNotHigher": "Not a higher results document.",
           "acadNotSemester": "Not a semester result.",
@@ -5424,6 +5420,7 @@
           "acadKindDifferent": "A different qualification from the one entered.",
           "acadKindSpm": "An SPM result, not a higher one.",
           "acadKindUnknown": "Qualification could not be told.",
+          "acadKindUndeclared": "Kind not declared by the student. Check it by eye.",
           "acadCgpaLabel": "Figure not clearly marked as the CGPA.",
           "acadBehaviourBad": "Poor behaviour rating.",
           "acadBehaviourConcern": "Behaviour rating needs a look.",
@@ -5434,7 +5431,21 @@
           "relCheckName": "Spelt differently. Same IC No.",
           "relCheckBoth": "Spelt differently. IC No is one digit off.",
           "relCheckOne": "Only the name or the IC No could be compared. Check it by eye.",
-          "relNotBc": "Not a birth certificate."
+          "relNotBc": "Not a birth certificate.",
+          "offerNotOffer": "Not an offer letter from a public institution.",
+          "offerSuspect": "Looks unusual for an offer letter. Check it by eye.",
+          "offerNameMismatch": "Name on the letter doesn't match the student.",
+          "offerNameNear": "Name is a near match. Check it by eye.",
+          "offerNameUnreadable": "Name could not be read.",
+          "offerIcMismatch": "IC No on the letter belongs to another person.",
+          "offerIcUnreadable": "IC No could not be read.",
+          "offerIcNoProfile": "The student's profile has no IC No to compare it with.",
+          "offerPathwayMismatch": "Course differs from the student's choice. The student confirms it at submission.",
+          "offerPathwaySwitched": "Replaces an earlier offer for a different course.",
+          "offerDateNotShown": "Reporting date not shown on the letter.",
+          "icNotIc": "Not an IC.",
+          "icProofMismatch": "Doesn't match their income document.",
+          "icWrongCard": "May be another family member's card, or the number was misread."
         },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",
@@ -5520,6 +5531,20 @@
             "notChecked": "Entered, not checked",
             "notRecognised": "Subjects not recognised",
             "gradePair": "{subject}: {typed} entered, {slip} on the document"
+          },
+          "offer": {
+            "programme": "Programme on the letter",
+            "institution": "Institution on the letter",
+            "declared": "Chosen by the student",
+            "switchedFrom": "Switched from",
+            "issuer": "Issued by",
+            "date": "Letter date",
+            "address": "Address on the letter",
+            "noIcPrinted": "This issuer prints no IC",
+            "theAppIc": "the IC number on the application"
+          },
+          "identity": {
+            "theProof": "their income document"
           }
         },
         "pill": {

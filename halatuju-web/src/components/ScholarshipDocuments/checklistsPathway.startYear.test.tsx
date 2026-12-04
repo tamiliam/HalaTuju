@@ -19,7 +19,7 @@ const t = (key: string): string =>
   String(key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], en) ?? key)
 
 const CHECK: PathwayCheck = {
-  name: 'match', ic: 'match', candidate_name: 'Anbu A/L Raj', candidate_nric: '', programme: 'Ijazah Sarjana Muda',
+  name: 'match', ic: 'match', candidate_name: 'Nama Contoh', candidate_nric: '', programme: 'Ijazah Sarjana Muda',
   institution: 'Universiti Contoh', issuer: '', offer_date: '', intake: '2024', address: '',
 }
 

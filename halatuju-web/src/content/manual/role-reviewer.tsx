@@ -257,7 +257,7 @@ export const roleReviewer: ManualChapter = {
         <strong> Generate more</strong>) and ask your own. <strong>Every point needs an answer</strong> before you
         can submit: tap <strong>Resolved</strong>, jot <strong>one line</strong> on what you found (a short note
         such as &ldquo;See conclusion&rdquo; is fine), or <strong>Delete</strong> a point that does not apply —
-        then <strong>Submit interview findings</strong>. Approve and Decline stay greyed out until every point
+        then <strong>Submit interview findings</strong>. Recommend and Decline stay greyed out until every point
         is answered; press either one and a <strong>Still to do</strong> list shows exactly what is missing, and
         each item takes you to the place to fix it. If a point mentions income above the line,
         that&rsquo;s for your judgement — explore the family&rsquo;s real situation, don&rsquo;t quote a figure.</>
@@ -285,18 +285,18 @@ export const roleReviewer: ManualChapter = {
           about the AI. Tap one: <em>Proof is missing/unclear</em>, <em>Document looks false/altered</em>,
           <em> Document(s) show something different</em>, <em>Interview revealed something different</em>,
           or <em>Other</em>. <em>Other</em> is already chosen, so a Fail never stops you saving.</span>
-          <span className="mt-2 block">If you choose <strong>Approve</strong> while a fact is on
-        Fail, a warning asks if you really want to accept; it does not stop you. <strong>Approve needs the
+          <span className="mt-2 block">If you choose <strong>Recommend</strong> while a fact is on
+        Fail, a warning asks if you really want to accept; it does not stop you. <strong>Recommend needs the
         reporting date</strong>: when the reporting-date box shows and no date is saved, the <strong>Still to
-        do</strong> list says <em>Record the reporting date</em> and Approve stays greyed. Decline needs no date:
-        once you choose Decline the line leaves the list, and a press on Approve shows it again.
-        QC sees a Fail on a green fact, or a Fail you still approved, again under <strong>Facts in doubt</strong>
+        do</strong> list says <em>Record the reporting date</em> and Recommend stays greyed. Decline needs no date:
+        once you choose Decline the line leaves the list, and a press on Recommend shows it again.
+        QC sees a Fail on a green fact, or a Fail you still recommended, again under <strong>Facts in doubt</strong>
         and may give their own Pass or Fail on each (it is optional).
         QC cannot accept a recommendation while a fact is still red or shows <em>Rule not met</em>, unless QC
         records a reason for going ahead.</span>
           <span className="mt-2 block">In the <strong>Decision</strong>
         card you then set a <strong>recommended assistance amount</strong>, write a short
-        <strong> conclusion</strong>, select <strong>Approve</strong> or <strong>Decline</strong>, and click
+        <strong> conclusion</strong>, select <strong>Recommend</strong> or <strong>Decline</strong>, and click
         <strong> Save verdict &amp; generate final profile</strong>. You can Pass all four facts and still Decline
         (for example, income is verified but sits above the gift&rsquo;s income cut-off, or the Pathway card is red with
         &ldquo;Fully funded or overseas programme&rdquo;: the American Degree Program under MARA, or a preparation
@@ -307,7 +307,7 @@ export const roleReviewer: ManualChapter = {
           <span className="mt-2 block rounded-lg border border-caution-200 bg-caution-50 p-3"><strong>Save is a
           one-way step from your side.</strong> It records the decision and sends the case on for QC; only a
           super-admin can reopen it afterwards. Check the facts before you save.</span>
-          <span className="mt-2 block">An <strong>Approve</strong> goes on to QC only if the application is
+          <span className="mt-2 block">A <strong>Recommend</strong> goes on to QC only if the application is
         complete enough. Once the student has submitted and the case is with you for interview, that means three
         things the student can still fix in the Action Centre: the <strong>documents</strong>, the
         <strong> consent form</strong> and the <strong>guardian&rsquo;s documents</strong>. The interest quiz, the
