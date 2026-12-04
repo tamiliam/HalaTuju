@@ -9,17 +9,19 @@ export const PROFILE_ROWS = 'max-md:divide-y max-md:divide-ground-100 max-md:[&>
  * One /profile section's frame: the icon tile, the title, the "N incomplete" badge and the Edit
  * button. A3.9: the five copies of this header in the old page, moved here unchanged.
  */
-export default function SectionCard({ title, incomplete, icon, canEdit, onEdit, children }: {
+export default function SectionCard({ title, incomplete, icon, canEdit, onEdit, children, anchor }: {
   title: string
   incomplete: number
   icon: ReactNode
   canEdit: boolean
   onEdit: () => void
   children: ReactNode
+  /** The section's id, so a link like `/profile#household` lands on it (Income S2b). */
+  anchor?: string
 }) {
   const { t } = useT()
   return (
-    <div className={`${PHONE_SECTION_NO_GAP} md:mb-5 ${incomplete > 0 ? 'md:border-l-4 md:border-l-amber-400' : ''}`}>
+    <div id={anchor} className={`${PHONE_SECTION_NO_GAP} scroll-mt-20 md:mb-5 ${incomplete > 0 ? 'md:border-l-4 md:border-l-amber-400' : ''}`}>
       <div className="flex items-center justify-between gap-2 mb-1 md:mb-5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <div className="hidden w-10 h-10 rounded-lg bg-gradient-to-br from-brand-fill to-brand-fill-hover md:flex items-center justify-center shadow-sm shadow-primary-500/20">

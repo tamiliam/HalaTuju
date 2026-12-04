@@ -203,8 +203,17 @@ _KNOWN_GAPS = {
             'KNOWN GAP. The catalogue match that a rules lane lock must pass (offer_exact.rules_lane_verdict) '
             'reads the course catalogue, which changes without a deploy, and its code reaches offer_pathway, '
             'catalogue_levels, school_names and the courses models (shared with the AI path). A change there '
-            'can open or close a rules lane with no offer_parse bump; it can only send a letter to the AI, '
-            'never change what the parser read.'),
+            'can open or close a rules lane with no offer_parse bump; THIS match can only send a letter to the '
+            'AI, never change what the parser read. Other catalogue rows can: the IPG-* rows change what the '
+            'PISMP lane reads (TD-841; the Institution entry below).'),
+        'apps/courses/public.py:Institution via apps/scholarship/offer_exact.py': (
+            'KNOWN GAP (TD-841). offer_exact.ipg_campus_names reads the catalogue Institution rows IPG-* at '
+            'run time: the closed campus list the PISMP rules lane matches TEMPAT PENGAJIAN against. These '
+            'rows are live data that change without a deploy, so adding, removing or renaming an IPG-* row '
+            'moves the PISMP campus lock (a campus that locked may now read empty:campus, or the reverse) '
+            'with NO offer_parse bump - it changes what the parser read, not only whether a lane opens. The '
+            'list size and a short digest of the sorted names are printed by eval/offer_replay.py and '
+            'eval/ocr_first_dryrun.py, so a replay or dry run shows which list it ran against.'),
     },
 }
 
@@ -231,8 +240,10 @@ _NOT_A_MODEL_VERSION = {
         'scorer. To register it, add it to MODELS.',
     'apps/scholarship/doc_parse.py:ELECTRICITY_PARSER_VERSION':
         'The OCR-first TNB bill field read (OCR to fields), stamped on the stored read. A reader, '
-        'not a scorer, and switched off for the photo lane; the genuineness cascade is its own '
-        "registered model ('electricity_doc'). To register it, add it to MODELS.",
+        'not a scorer. Format A (the PDF text layer) is live and its Tarikh Bil drives the bill '
+        'currency (`income_engine.utilities._bill_as_of`); the photo lane is switched off. The '
+        "genuineness cascade is its own registered model ('electricity_doc'). Registration "
+        'unchanged: to register it, add it to MODELS.',
     'apps/scholarship/doc_parse_epf.py:EPF_PARSER_VERSION':
         'The OCR-first EPF statement field read (OCR to fields), stamped on the stored read. A '
         'reader, not a scorer; the income engine decides from its figures. To register it, add '

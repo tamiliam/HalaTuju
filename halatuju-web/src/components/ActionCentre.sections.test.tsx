@@ -47,9 +47,9 @@ const mount = async (open: ResolutionItem[], resolved: ResolutionItem[]) => {
 beforeEach(() => { jest.clearAllMocks() })
 
 describe('three sections', () => {
-  it('shows Needs you, Sent and Done', async () => {
+  it('shows the Important group, Sent and Done', async () => {
     await mount([NEEDS], [SENT, DONE])
-    expect(await screen.findByText('documentsTab.actionCentre.section.needs')).toBeTruthy()
+    expect(await screen.findByText('scholarship.actionCentre.groupImportant')).toBeTruthy()
     expect(screen.getByText('documentsTab.actionCentre.section.sent')).toBeTruthy()
     expect(screen.getByText('documentsTab.actionCentre.section.done')).toBeTruthy()
   })
@@ -67,7 +67,7 @@ describe('three sections', () => {
 
   it('a section with nothing in it is not drawn', async () => {
     await mount([NEEDS], [])
-    await screen.findByText('documentsTab.actionCentre.section.needs')
+    await screen.findByText('scholarship.actionCentre.groupImportant')
     expect(screen.queryByText('documentsTab.actionCentre.section.sent')).toBeNull()
     expect(screen.queryByText('documentsTab.actionCentre.section.done')).toBeNull()
   })
@@ -121,7 +121,7 @@ describe('load error', () => {
     expect(await screen.findByText('documentsTab.actionCentre.loadError.title')).toBeTruthy()
     mockApi.getResolutionItems.mockResolvedValue({ open: [NEEDS], resolved: [] })
     fireEvent.click(screen.getByRole('button', { name: 'documentsTab.actionCentre.loadError.retry' }))
-    expect(await screen.findByText('documentsTab.actionCentre.section.needs')).toBeTruthy()
+    expect(await screen.findByText('scholarship.actionCentre.groupImportant')).toBeTruthy()
     expect(screen.queryByText('documentsTab.actionCentre.loadError.title')).toBeNull()
   })
 })
@@ -144,7 +144,7 @@ describe('documents lock', () => {
     mockApi.getResolutionItems.mockResolvedValue({ open: [make({ id: 9, doc_type: docType })], resolved: [] })
     mockApi.listDocuments.mockResolvedValue({ documents: [], lock } as never)
     render(<ActionCentre token="tkn" studentName="Test Student" applicationId={6} />)
-    await screen.findByText('documentsTab.actionCentre.section.needs')
+    await screen.findByText('scholarship.actionCentre.groupImportant')
   }
   it('locked: Upload and Take a photo are hidden', async () => {
     await withLock({ locked: true, open_doc_types: [] }, 'ic')

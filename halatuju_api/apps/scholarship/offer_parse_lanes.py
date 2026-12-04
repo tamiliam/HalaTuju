@@ -556,8 +556,9 @@ def diagnose_unimap(out: dict, text: str, page1_text: str, page1_layout: str, pa
     return branch(out, text, page1_text, page1_layout, page_texts, blank_page2)
 
 
-def diagnose_pismp(out: dict, text: str, page1_text: str, page1_layout: str, page_texts=None) -> dict:
+def diagnose_pismp(out: dict, text: str, page1_text: str, page1_layout: str, page_texts=None,
+                   campuses=()) -> dict:
     """The PISMP branch of `diagnose` (OCR-19): `offer_parse_pismp.diagnose_pismp` (its own module, this file's
-    600-line cap)."""
+    600-line cap). ``campuses``: the closed IPG campus list the caller read (TD-841)."""
     from .offer_parse_pismp import diagnose_pismp as branch
-    return branch(out, text, page1_text, page1_layout, page_texts)
+    return branch(out, text, page1_text, page1_layout, page_texts, campuses=campuses)

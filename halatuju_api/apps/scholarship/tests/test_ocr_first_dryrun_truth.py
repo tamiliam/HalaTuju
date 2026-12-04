@@ -17,6 +17,8 @@ SECRET_NRIC = '030303-04-0506'
 SECRET_AMT = 'RM 1,234.50'
 
 FAKE_READ = {'name': SECRET_NAME, 'amount': '1234.5', 'bill_date': '03/02/2025', 'address': 'Jalan Palsu 1'}
+# TD-841: every dry-run summary carries the IPG campus list it read; these reports read none.
+NO_CAMPUS_LIST = dr.rp.campus_list_summary(())
 
 
 def _doc(split='heldout', readable=True, complete=True, fields=None, not_checked=()):
@@ -169,7 +171,7 @@ class TruthReaderTests(SimpleTestCase):
             self.assertEqual(row['truth']['heldout']['docs'], 0)
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                dr.print_report({'split': 'heldout', 'offers': [], 'other': [row]})
+                dr.print_report({'split': 'heldout', 'ipg_campus_list': NO_CAMPUS_LIST, 'offers': [], 'other': [row]})
             self.assertNotIn('k__a1__d1', buf.getvalue())
 
     def test_pass_case_twenty_heldout_clean(self):
@@ -192,7 +194,7 @@ class TruthReaderTests(SimpleTestCase):
             row = {r['doc_type']: r for r in dr.other_summary(self.snap)}['electricity_bill']
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            dr.print_report({'split': 'heldout', 'offers': [], 'other': [row]})
+            dr.print_report({'split': 'heldout', 'ipg_campus_list': NO_CAMPUS_LIST, 'offers': [], 'other': [row]})
         self.assertIn('rules unanswered 2 (100.0%', buf.getvalue())
 
     def test_printed_report_has_counts_only(self):
@@ -201,7 +203,8 @@ class TruthReaderTests(SimpleTestCase):
         self.text('k__a1__d1')
         self.text('electricity_bill__a9__d9')
         with mock.patch.object(dr.doc_parse, 'parse_by_labels', return_value=FAKE_READ):
-            s = {'split': 'heldout', 'offers': [], 'other': dr.other_summary(self.snap)}
+            s = {'split': 'heldout', 'ipg_campus_list': NO_CAMPUS_LIST, 'offers': [],
+                 'other': dr.other_summary(self.snap)}
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             dr.print_report(s)

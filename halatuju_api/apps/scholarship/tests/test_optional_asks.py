@@ -1,6 +1,7 @@
-"""H7: "I don't have this" on an OPTIONAL Check 2 document ask (`apps/scholarship/optional_asks.py`).
+"""H7: "I don't have this" on a Check 2 document ask (`apps/scholarship/optional_asks.py`).
 
-An optional ask takes a reason (+ note) and closes; a required ask refuses it; "Other" needs a note;
+An optional ask takes a reason from its own list (+ note) and closes; since income S1b every other
+document ask takes the general list (`test_decline_any_doc_ask.py` has the rest); "Other" needs a note;
 Check 2 never re-asks a declined item, however often it re-runs; the reviewer's payload carries the
 reason; a declined ask no longer exempts H6's replace cap. Synthetic data only.
 """
@@ -81,24 +82,29 @@ class TestDeclineOptionalAsk(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.params['declined_note'], 'The school closed down.')
 
-    def test_a_required_doc_item_still_refuses_a_reason(self):
+    def test_a_payslip_ask_reads_the_general_list(self):
+        # Income S1b: a document that is not one of the four optional ones reads the general list
         item = _item(self.app, 'father_income_proof_missing')
-        resp = self._post(item, reason='other', note='no payslip')
-        self.assertEqual((resp.status_code, resp.json()['error']), (400, 'reason_not_allowed'))
+        self.assertEqual(self._post(item, text='I have none').status_code, 400)       # text still refuses
+        resp = self._post(item, reason='abroad')                                       # an EPF reason
+        self.assertEqual((resp.status_code, resp.json()['error']), (400, 'invalid_reason'))
+        self.assertEqual(self._post(item, reason='choose_not_to_give').status_code, 200)
         item.refresh_from_db()
-        self.assertEqual(item.status, 'open')
-        self.assertEqual(self._post(item, text='I have none').status_code, 400)       # and text, as before
+        self.assertEqual((item.status, item.params['declined_list']), ('resolved', 'general'))
 
-    def test_a_deprecated_either_or_bill_ask_is_not_optional(self):
-        item = _item(self.app, 'utility_bill_missing')
-        self.assertEqual(self._post(item, reason='lost_bill').json()['error'], 'reason_not_allowed')
+    def test_the_either_or_bill_ask_reads_its_documents_own_list(self):
+        item = _item(self.app, 'utility_bill_missing')       # doc_type water_bill: the water list
+        self.assertEqual(self._post(item, reason='not_have').json()['error'], 'invalid_reason')
+        self.assertEqual(self._post(item, reason='lost_bill').status_code, 200)
 
-    def test_the_served_item_lists_its_reasons_only_when_optional(self):
+    def test_the_served_item_lists_its_reasons_and_their_list(self):
         opt = _item(self.app, 'mother_epf_missing')
         req = _item(self.app, 'mother_income_proof_missing')
-        self.assertEqual(ResolutionItemSerializer(opt).data['decline_reasons'],
-                         ['no_epf_job', 'abroad', 'cannot_get_now', 'not_with_us', 'other'])
-        self.assertEqual(ResolutionItemSerializer(req).data['decline_reasons'], [])
+        data_opt, data_req = ResolutionItemSerializer(opt).data, ResolutionItemSerializer(req).data
+        self.assertEqual(data_opt['decline_reasons'], ['no_epf_job', 'abroad', 'cannot_get_now', 'not_with_us', 'other'])
+        self.assertEqual(data_opt['decline_list'], 'epf')
+        self.assertEqual(data_req['decline_reasons'], ['not_have', 'cannot_get_now', 'choose_not_to_give', 'other'])
+        self.assertEqual(data_req['decline_list'], 'general')
 
     def test_someone_elses_item_is_not_found(self):
         other = make_application('profile_complete', student=make_student())

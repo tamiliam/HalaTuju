@@ -5,14 +5,15 @@ TARIKH PENDAFTARAN). Any letter that does not fit refuses. The lane ships OFF. S
 numbers and addresses)."""
 from unittest import mock
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import offer_exact, offer_parse
 from apps.scholarship import offer_parse_pismp as pismp
 from apps.scholarship.offer_owner_words import OWNER_WORDS, missing
 from apps.scholarship.offer_parse_unimap import _pin_digest
 from apps.scholarship.offer_parse_pismp import INK_LABELS, INK_OPTIONAL, LANE, NOT_PRINTED, REPORT_LABEL, is_pismp
-from apps.scholarship.offer_parse_pismp import pismp_ink_targets, pismp_later_pages, pismp_letter_refusal, read_pismp
+from apps.scholarship.offer_parse_pismp import pismp_ink_targets, pismp_later_pages, pismp_letter_refusal
+from apps.scholarship.offer_parse_pismp import read_pismp as _read_pismp
 
 BASE = ' ' * 10
 NAME = 'ZORBEX QUENTARO A/L ALFEN'
@@ -20,6 +21,14 @@ IC = '000000-00-0000'
 BIDANG = 'PENDIDIKAN MATEMATIK (SEKOLAH RENDAH)'
 SESSION = '2026/2032'
 CAMPUS_ROW = 'INSTITUT PENDIDIKAN GURU KAMPUS CONTOH'
+#: TD-841 (1): the closed IPG campus list as the catalogue holds it (Institution rows IPG-*, mixed case): the 27
+#: public campus names, plus the two made-up campuses these tests print (CONTOH, ABCDEF).
+CAMPUSES = tuple('Institut Pendidikan Guru Kampus ' + c for c in (
+    'Perlis', 'Darulaman', 'Sultan Abdul Halim', 'Pulau Pinang', 'Tuanku Bainun', 'Bahasa Melayu',
+    'Bahasa Antarabangsa', 'Ilmu Khas', 'Pendidikan Islam', 'Ipoh', 'Pendidikan Teknik', 'Raja Melewar',
+    'Perempuan Melayu Melaka', 'Tun Hussein Onn', 'Temenggong Ibrahim', 'Kota Bharu', 'Sultan Mizan',
+    "Dato' Razali Ismail", 'Tengku Ampuan Afzan', 'Gaya', 'Kent', 'Keningau', 'Tawau', 'Batu Lintang',
+    'Tun Abdul Razak', 'Rajang', 'Sarawak', 'Contoh', 'Abcdef'))
 ADDRESS = ('JALAN CONTOH 3,', '01000 KANGAR,', 'PERLIS')
 REPORT = '8 OGOS 2026'
 LETTERHEAD = ('KEMENTERIAN PENDIDIKAN MALAYSIA', 'INSTITUT PENDIDIKAN GURU MALAYSIA', 'ARAS 1, BLOK CONTOH',
@@ -118,11 +127,21 @@ def plain(lay):
     return '\n'.join(' '.join(ln.split()) for ln in lay.splitlines() if ln.strip())
 
 
-def run(lay=None, page2=None):
+def run(lay=None, page2=None, campuses=CAMPUSES):
     lay = lay if lay is not None else layout()
     p1 = plain(lay)
     pages = [p1] + ([page2] if page2 is not None else [])
-    return offer_parse.diagnose('\n'.join(pages), p1, lay, pages)
+    return offer_parse.diagnose('\n'.join(pages), p1, lay, pages, ipg_campuses=campuses)
+
+
+def read_pismp(source, campuses=CAMPUSES):
+    """`offer_parse_pismp.read_pismp` with the test campus list (TD-841), as `run` passes it."""
+    return _read_pismp(source, campuses)
+
+
+def with_campus(kw):
+    """The test list plus the campus a test prints (``kw['campus']``), so `_campus_ok`, not the list, refuses it."""
+    return CAMPUSES + ((kw['campus'],) if 'campus' in kw else ())
 
 
 def why(d):
@@ -512,11 +531,9 @@ PLACEHOLDER_CAMPUS = ('KAMPUS TIADA', 'KAMPUS TIDAK BERKENAAN', 'KAMPUS BELUM DI
                       'KAMPUS MALAYSIA', 'KAMPUS PENDIDIKAN', 'KAMPUS', 'KAMPUS CONTOH TBA', 'KAMPUS IPG CONTOH')
 #: The two S1 inputs: a campus name that wraps onto the first address line, the postcode on the second line, as the
 #: real letters print it (3 of 3: the first address line has no digit and no street word, so no shape tells them
-#: apart). They lock today; only the closed IPG campus list (owed by the owner) can refuse them.
+#: apart). They locked as a shorter campus until the closed IPG campus list (TD-841 (1), 2 Dec).
 WRAPPED_CAMPUS = (('INSTITUT PENDIDIKAN GURU KAMPUS TUANKU', ('BAINUN', '14000 BUKIT MERTAJAM,', 'PULAU PINANG')),
                   ("INSTITUT PENDIDIKAN GURU KAMPUS DATO' RAZALI", ('ISMAIL', '21030 KUALA NERUS,', 'TERENGGANU')))
-OWED_CAMPUS_LIST = ('owed before the lane goes on: the closed IPG campus list (owner); no shape tells a wrapped '
-                    'campus word from the real first address line')
 
 
 class PismpReviewRound2Test(SimpleTestCase):
@@ -524,7 +541,7 @@ class PismpReviewRound2Test(SimpleTestCase):
     and a campus name (synthetic letters only)."""
 
     def empty(self, field, **kw):
-        d = run(layout(tab=table(**kw)))
+        d = run(layout(tab=table(**kw)), campuses=with_campus(kw))
         self.assertIsNone(d['locked'])
         self.assertEqual(d['empty_required'], [field])
 
@@ -571,14 +588,14 @@ class PismpReviewRound2Test(SimpleTestCase):
                 self.assertIsNotNone(d['locked'], why(d))
                 self.assertEqual(d['locked']['campus'], campus)
 
-    def test_known_gap_a_wrapped_campus_still_reads_short(self):
-        """The known gap (the code standard bans xfail, so this asserts it): this FAILS once the closed campus list
-        lands, and must then flip to assert that both inputs refuse."""
+    def test_a_wrapped_campus_no_longer_reads_short(self):
+        """The old known gap, flipped (TD-841 (1)): a wrapped campus is the leading words of a listed campus, no
+        listed campus itself, so the campus does not lock (the AI reads the letter)."""
         for k, (campus, address) in enumerate(WRAPPED_CAMPUS):
-            with self.subTest(k=k, owed=OWED_CAMPUS_LIST):
-                lock = run(layout(tab=table(campus=campus, address=address)))['locked']
-                self.assertIsNotNone(lock)
-                self.assertEqual(lock['campus'], campus.split('GURU ', 1)[1])
+            with self.subTest(k=k):
+                d = run(layout(tab=table(campus=campus, address=address)))
+                self.assertIsNone(d['locked'])
+                self.assertEqual((why(d), d['fields']['campus']), ('empty:campus', ''))
 
 
 def pismp_catalogue_names():
@@ -608,7 +625,7 @@ class PismpOwedItemsTest(SimpleTestCase):
     second subject (review round 3), DAN in a campus name (review round 3)."""
 
     def empty(self, field, **kw):
-        d = run(layout(tab=table(**kw)))
+        d = run(layout(tab=table(**kw)), campuses=with_campus(kw))
         self.assertIsNone(d['locked'])
         self.assertEqual(d['empty_required'], [field])
 
@@ -695,7 +712,7 @@ class PismpOwedReviewRound1Test(SimpleTestCase):
     """Review round 1 of the owed build: 2.10.0 refuses more only, against 2.9.0 (synthetic values only)."""
 
     def empty(self, field, **kw):
-        d = run(layout(tab=table(**kw)))
+        d = run(layout(tab=table(**kw)), campuses=with_campus(kw))
         self.assertIsNone(d['locked'])
         self.assertEqual(d['empty_required'], [field])
 
@@ -780,13 +797,14 @@ class PismpInkAndLaneTest(SimpleTestCase):
         self.assertNotIn(LANE, offer_exact.ISSUER_PRINTS_NO_IC)
         lay = layout()
         p1 = plain(lay)
-        ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay, page_texts=[p1],
-                                    profile_nric=IC)
-        self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), (LANE, IC))
-        why_ = {}
-        self.assertIsNone(offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay,
-                                                 page_texts=[p1], profile_nric='000101-11-1111', why=why_))
-        self.assertEqual(why_.get('lane'), LANE)
+        with mock.patch.object(offer_exact, 'ipg_campus_names', return_value=CAMPUSES):
+            ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay, page_texts=[p1],
+                                        profile_nric=IC)
+            self.assertEqual((ex['rules_lane'], ex['fields']['candidate_nric']), (LANE, IC))
+            why_ = {}
+            self.assertIsNone(offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay,
+                                                     page_texts=[p1], profile_nric='000101-14-9999', why=why_))
+            self.assertEqual(why_.get('lane'), LANE)
 
     def _offer_read(self, why_=None):
         lay = layout()
@@ -794,7 +812,8 @@ class PismpInkAndLaneTest(SimpleTestCase):
         with mock.patch.object(offer_exact, 'pdf_layers', return_value=(p1, p1)), \
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_page1_layout', return_value=lay), \
                 mock.patch('apps.scholarship.pdf_rules_pages.pdf_rules_page_texts', return_value=[p1]), \
-                mock.patch.object(offer_exact, '_not_inked', return_value=[]):
+                mock.patch.object(offer_exact, '_not_inked', return_value=[]), \
+                mock.patch.object(offer_exact, 'ipg_campus_names', return_value=CAMPUSES):
             return offer_exact.exact_offer_read(p1, image=b'%PDF', content_type='application/pdf',
                                                 profile_nric=IC, why=why_)
 
@@ -808,3 +827,95 @@ class PismpInkAndLaneTest(SimpleTestCase):
     def test_the_lane_reads_when_on(self):
         ex = self._offer_read()
         self.assertEqual((ex['rules_lane'], ex['fields']['candidate_name']), (LANE, NAME))
+
+
+def campus_letter(campus):
+    return layout(tab=table(campus='INSTITUT PENDIDIKAN GURU ' + campus))
+
+
+class PismpCampusListTest(SimpleTestCase):
+    """TD-841 (1): the campus locks only as exactly ONE campus of the closed IPG list the caller passes in; else the
+    campus does not lock (``empty:campus``: the AI reads the letter; never a refusal of the document)."""
+
+    def no_campus(self, lay, campuses=CAMPUSES):
+        d = run(lay, campuses=campuses)
+        self.assertIsNone(d['locked'])
+        self.assertEqual(why(d), 'empty:campus')
+
+    def test_an_exact_match_locks(self):
+        for campus in ('KAMPUS PERLIS', 'KAMPUS SULTAN ABDUL HALIM', 'KAMPUS TUN ABDUL RAZAK', 'KAMPUS KENT'):
+            with self.subTest(campus=campus):
+                d = run(campus_letter(campus))
+                self.assertIsNotNone(d['locked'], why(d))
+                self.assertEqual(d['locked']['campus'], campus)
+        spaced = ('Institut  Pendidikan Guru   Kampus Contoh',)          # one-spaced and upper-cased, both sides
+        self.assertEqual(run(campuses=spaced)['locked']['campus'], 'KAMPUS CONTOH')
+
+    def test_a_wrapped_or_short_campus_does_not_lock(self):
+        for campus, address in WRAPPED_CAMPUS:
+            with self.subTest(words=len(campus.split())):
+                self.no_campus(layout(tab=table(campus=campus, address=address)))
+        for campus in ('KAMPUS TUN', 'KAMPUS SULTAN', 'KAMPUS BAHASA', 'KAMPUS PERLIS KEDAH'):
+            with self.subTest(campus=campus):
+                self.no_campus(campus_letter(campus))
+
+    def test_a_hyphen_pair_does_not_lock(self):
+        for campus in ('KAMPUS PERLIS-KEDAH', 'KAMPUS GAYA-KENINGAU', 'KAMPUS RAJANG-SARAWAK'):
+            with self.subTest(campus=campus):
+                self.assertTrue(pismp._campus_ok(campus))               # the shape alone would read it
+                self.no_campus(campus_letter(campus))
+
+    def test_a_name_two_rows_share_does_not_lock(self):
+        self.no_campus(layout(), CAMPUSES + ('INSTITUT PENDIDIKAN GURU KAMPUS CONTOH',))
+        self.no_campus(layout(), CAMPUSES + ('Institut Pendidikan Guru  Kampus  contoh',))
+        # the leading words of a longer listed campus: a wrap, never a campus of its own
+        self.no_campus(layout(), ('Institut Pendidikan Guru Kampus Contoh', 'Institut Pendidikan Guru Kampus Contoh Baru'))
+
+    def test_an_empty_list_never_locks(self):
+        for campuses in ((), None, [], ('',)):
+            with self.subTest(campuses=campuses):
+                self.no_campus(layout(), campuses)
+        self.assertEqual(read_pismp(layout(), ())[1], 'empty:campus')
+        self.assertFalse(pismp._campus_listed('', ('',)))
+        # a caller that passes no list (`parse_govt_offer`, an old caller) locks no campus
+        p1 = plain(layout())
+        self.assertIsNone(offer_parse.diagnose(p1, p1, layout(), [p1])['locked'])
+
+    def test_exact_read_reads_the_list_for_a_pismp_text_layer_only(self):
+        lay = layout()
+        p1 = plain(lay)
+        with mock.patch.object(offer_exact, 'ipg_campus_names', return_value=CAMPUSES) as names:
+            ex = offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay, page_texts=[p1],
+                                        profile_nric=IC)
+            self.assertEqual(ex['fields']['campus'], 'KAMPUS CONTOH')
+            self.assertEqual(names.call_count, 1)
+            offer_exact.exact_read(p1, from_text_layer=False, profile_nric=IC)        # not a text layer: no read
+            offer_exact.exact_read('SURAT TAWARAN LAIN', from_text_layer=True, page1_layer='x', page1_layout='x')
+            self.assertEqual(names.call_count, 1)
+        why_ = {}
+        with mock.patch.object(offer_exact, 'ipg_campus_names', return_value=()):     # an empty or unread table
+            self.assertIsNone(offer_exact.exact_read(p1, from_text_layer=True, page1_layer=p1, page1_layout=lay,
+                                                     page_texts=[p1], profile_nric=IC, why=why_))
+        self.assertEqual(why_, {'lane': LANE, 'reason': 'read_empty:campus'})
+
+    def test_a_failed_table_read_locks_no_campus(self):
+        with mock.patch('apps.courses.models.Institution.objects') as objects, \
+                self.assertLogs('apps.scholarship.offer_exact', level='ERROR'):
+            objects.filter.side_effect = RuntimeError('database down')
+            self.assertEqual(offer_exact.ipg_campus_names(), ())
+
+
+class IpgCampusNamesTest(TestCase):
+    """`offer_exact.ipg_campus_names` reads the catalogue's IPG-* Institution rows at run time (TD-841 (1))."""
+
+    def test_reads_the_ipg_rows_only(self):
+        from apps.courses.models import Institution
+        for k, name in enumerate(CAMPUSES[:3], start=1):
+            Institution.objects.create(institution_id=f'IPG-{k:03d}', institution_name=name, type='IPG',
+                                       state='Contoh')
+        Institution.objects.create(institution_id='UA-001', institution_name='Universiti Contoh', type='IPTA',
+                                   state='Contoh')
+        self.assertEqual(sorted(offer_exact.ipg_campus_names()), sorted(CAMPUSES[:3]))
+
+    def test_an_empty_table_gives_no_list(self):
+        self.assertEqual(offer_exact.ipg_campus_names(), ())
