@@ -1455,7 +1455,7 @@
       "help": {
         "ic": "உங்கள் MyKad-இன் முன்புறத்தின் படம். உங்கள் அடையாளத்தைச் சரிபார்க்கவும், உங்கள் பெயரும் அடையாள அட்டை எண்ணும் உங்கள் விண்ணப்பத்துடனும் துணை ஆவணங்களுடனும் பொருந்துகின்றனவா என்பதை உறுதிப்படுத்தவும் இதைப் பயன்படுத்துவோம்.",
         "results_slip": "உங்கள் அதிகாரப்பூர்வ தேர்வு முடிவுச் சீட்டின் படம் அல்லது PDF.",
-        "str": "“Lulus” எனக் காட்டும் MySTR செயலியின் திரைப்பிடிப்பு (Semakan Status அல்லது Dashboard), அல்லது உங்கள் STR அங்கீகாரக் கடிதத்தின் படம்/PDF — பெறுநரின் பெயர் மற்றும் அடையாள அட்டை எண்ணுடன்.",
+        "str": "“Lulus” எனக் காட்டும் MySTR செயலியின் திரைப்பிடிப்பு (Semakan Status), அல்லது உங்கள் STR அங்கீகாரக் கடிதத்தின் படம்/PDF — பெறுநரின் பெயர் மற்றும் அடையாள அட்டை எண்ணுடன்.",
         "salary_slip": "உங்கள் தந்தை/தாய்/பாதுகாவலரின் சமீபத்திய சம்பளச் சீட்டின் படம்/PDF.",
         "epf": "உங்கள் தந்தை/தாய்/பாதுகாவலரின் EPF (KWSP) அறிக்கையின் படம்/PDF.",
         "income_support_doc": "இவற்றில் ஏதேனும் ஒன்று போதும்: ஊதியத்தைக் குறிப்பிடும் முதலாளியின் கடிதம், வருமானத்தைக் காட்டும் சமீபத்திய வங்கி அறிக்கைகள், அல்லது உங்கள் சமூகத் தலைவரின் (பெங்குலு / கிராமத் தலைவர்) கடிதம்.",
@@ -1496,7 +1496,7 @@
           "income_ic_needed": "இந்தக் குடும்ப உறுப்பினருக்கான வருமான ஆவணத்தைப் பதிவேற்றியுள்ளீர்கள், ஆனால் அந்த நபரின் MyKad-ஐ இன்னும் இல்லை. IC தேவை — உங்கள் விண்ணப்பத்தை நிறைவுசெய்ய அதைச் சேர்க்கவும், அப்போது வருமான ஆவணம் அவர்களுக்கானது என உறுதிசெய்ய முடியும்.",
           "income_rel_doc_needed": "இந்தக் குடும்ப உறுப்பினரின் IC பதிவேற்றப்பட்டு, வருமான ஆவணத்துடன் பொருந்துகிறது. தேவையான கடைசிப் படி, அவர்களை உங்களுடன் இணைக்கும் ஆவணம் — தாய்க்கு பிறப்புச் சான்றிதழ், அல்லது பாதுகாவலருக்கு பாதுகாப்புக் கடிதம். உங்கள் விண்ணப்பத்தை நிறைவுசெய்ய அதைப் பதிவேற்றவும்.",
           "income_rel_doc_unreadable": "உங்கள் பிறப்புச் சான்றிதழை (அல்லது பாதுகாப்புக் கடிதத்தை) பதிவேற்றியுள்ளீர்கள், ஆனால் இந்தக் குடும்ப உறுப்பினரை உங்களுடன் இணைக்கும் பெயர்களை அதில் படிக்க முடியவில்லை — அது தெளிவாக இல்லாமலோ அல்லது தவறான ஆவணமாகவோ இருக்கலாம். சரியான ஆவணத்தின் தெளிவான படம் அல்லது PDF என்பதை உறுதிசெய்து, உங்கள் விண்ணப்பத்தை நிறைவுசெய்ய மீண்டும் பதிவேற்றவும்.",
-          "str_not_current": "இந்த STR அங்கீகரிக்கப்பட்டது என உறுதிப்படுத்த முடியவில்லை. உங்கள் குடும்பம் தகுதியுடையது எனக் காட்ட, ‘Lulus’ எனக் காட்டும் STR-ஐப் பதிவேற்றவும் — ‘Lulus’ நிலையைக் காட்டும் MySTR ‘Semakan Status’ அல்லது Dashboard திரைப்பிடிப்பு (உங்கள் பெற்றோரின் பெயர் மற்றும் IC உடன்), அல்லது உங்கள் அதிகாரப்பூர்வ STR அங்கீகாரக் கடிதம். ‘Lulus’ எனத் தெளிவாகக் காட்டும் ஒரு திரைப்பிடிப்பே போதும். இது உங்கள் STR (Sumbangan Tunai Rahmah) எனத் உறுதிசெய்யவும் — SARA கடிதம் வேறு உதவி; அது தனியாக ஏற்கப்படாது. தற்போதைய STR இல்லையா? பதிலாக சம்பளச் சீட்டு / EPF மூலம் குடும்ப வருமானத்தைக் காட்டலாம். உங்கள் STR இந்த ஆண்டுக்குரியது என்றால், நாங்கள் தவறாகப் படித்திருக்கலாம் — தெளிவான நகலை அல்லது Semakan Status பக்கத்தைப் பதிவேற்றவும்.",
+          "str_not_current": "இந்த STR அங்கீகரிக்கப்பட்டது என உறுதிப்படுத்த முடியவில்லை. உங்கள் குடும்பம் தகுதியுடையது எனக் காட்ட, ‘Lulus’ எனக் காட்டும் STR-ஐப் பதிவேற்றவும் — ‘Lulus’ நிலையைக் காட்டும் MySTR ‘Semakan Status’ திரைப்பிடிப்பு (உங்கள் பெற்றோரின் பெயர் மற்றும் IC உடன்), அல்லது உங்கள் அதிகாரப்பூர்வ STR அங்கீகாரக் கடிதம். ‘Lulus’ எனத் தெளிவாகக் காட்டும் ஒரு திரைப்பிடிப்பே போதும். இது உங்கள் STR (Sumbangan Tunai Rahmah) எனத் உறுதிசெய்யவும் — SARA கடிதம் வேறு உதவி; அது தனியாக ஏற்கப்படாது. தற்போதைய STR இல்லையா? பதிலாக சம்பளச் சீட்டு / EPF மூலம் குடும்ப வருமானத்தைக் காட்டலாம். உங்கள் STR இந்த ஆண்டுக்குரியது என்றால், நாங்கள் தவறாகப் படித்திருக்கலாம் — தெளிவான நகலை அல்லது Semakan Status பக்கத்தைப் பதிவேற்றவும்.",
           "generic": "இந்தப் பதிவேற்றத்தில் ஏதோ சரியாக இல்லை. மீண்டும் பார்த்து, பிறகு பதிவேற்ற முயற்சிக்கவும்."
         },
         "school_leaving_cert": "உங்கள் பள்ளி விடுப்புச் சான்றிதழ் (surat berhenti sekolah) அல்லது சான்றுரையின் படம்/PDF."
@@ -10489,11 +10489,16 @@
       "pngkOnly": "இத்திட்டத்திற்கு, உங்கள் PNGK-ஐப் பார்ப்போம்; SPM முடிவுகளை அல்ல."
     },
     "sample": {
-      "link": "See a sample",
-      "title": "Sample: {type}",
-      "alt": "A drawing of a sample {type}",
-      "caption": "This is a sample drawing, not a real {type}. Do not upload it.",
-      "checkHeading": "What we check",
+      "link": "மாதிரியைப் பார்க்க",
+      "title": "மாதிரி: {type}",
+      "alt": "மாதிரி {type} வரைபடம்",
+      "caption": "இது ஒரு மாதிரி வரைபடம், உண்மையான {type} அல்ல. இதைப் பதிவேற்ற வேண்டாம்.",
+      "checkHeading": "நாங்கள் சரிபார்ப்பவை",
+      "either": "இவற்றுள் ஒன்றை மட்டும் அனுப்பினால் போதும்.",
+      "part": {
+        "str_letter": "1. STR அங்கீகாரக் கடிதம் (Kementerian Kewangan)",
+        "str_portal": "2. அல்லது: MySTR Semakan Status திரை"
+      },
       "check": {
         "mykad": { "p1": "IC number matches the one you typed", "p2": "Name is clear and matches your application", "p3": "Whole card in the picture, all four corners", "p4": "Photo is sharp, no glare" },
         "results_slip": { "p1": "Name and IC number match your application", "p2": "Year 2025 and your Angka Giliran", "p3": "All subjects and grades are shown", "p4": "Lembaga Peperiksaan header with crest" },
@@ -10509,16 +10514,17 @@
         "birth_certificate": { "p1": "Child's full name, same as the MyKad", "p2": "Register number and issuer (JPN Malaysia)", "p3": "Father's name and IC number are shown", "p4": "Mother's name and IC number are shown" },
         "payslip": { "p1": "Worker name matches and the month is recent", "p2": "EPF, SOCSO, EIS and PCB lines are shown", "p3": "Earnings and deductions add up", "p4": "Nett pay (take-home) is shown" },
         "epf_statement": { "p1": "Member name, IC number and member number", "p2": "Statement year and date", "p3": "Latest contributions are shown", "p4": "Account balances are shown" },
-        "str": { "p1": "Name and MyKad match the student or parent", "p2": "Status says Lulus (approved)", "p3": "Payment phases for this year (Fasa Bayaran)", "p4": "Total STR amount (Jumlah Bayaran)" },
+        "str_letter": { "p1": "மேலே Kementerian Kewangan Malaysia என்ற தலைப்பு", "p2": "Nama Penerima, அடையாள அட்டை எண் ஆகியவை மாணவர் அல்லது பெற்றோருடையவையாக இருக்க வேண்டும்", "p3": "“telah diluluskan” (அங்கீகரிக்கப்பட்டது) என்ற சொற்கள்", "p4": "கடிதத்தின் தேதி இந்த ஆண்டு" },
+        "str_portal": { "p1": "பெயரும் MyKad எண்ணும் மாணவர் அல்லது பெற்றோருடையவை", "p2": "Status Permohonan Semasa: Lulus (அங்கீகரிக்கப்பட்டது)", "p3": "Maklumat Pembayaran பகுதி திறந்திருக்க வேண்டும் (திரைப்பிடிப்புக்கு முன் அதைத் தொடவும்)", "p4": "பணம் வரவான தேதிகள் (Tarikh Kredit) இந்த ஆண்டு" },
         "bank_statement": { "p1": "Account holder is the student, not a parent", "p2": "Account number is readable and matches", "p3": "Bank name or logo at the top", "p4": "Statement date is a recent month" },
         "income_support_doc": { "p1": "Official stamp and signature of the Ketua Kampung", "p2": "Parent's name and IC match the application", "p3": "Monthly income (RM) is written", "p4": "Signed and dated recently" },
         "water_bill": { "p1": "Name and address match the parent or guardian", "p2": "Account number is shown", "p3": "Bill date is recent (last 3 months)", "p4": "Amount due (Jumlah Perlu Dibayar)" },
         "electricity_bill": { "p1": "Name and address of the account holder", "p2": "Bill date and billing period are recent", "p3": "Amount and usage breakdown", "p4": "TNB logo and account number" }
       },
-      "zoomHint": "Tap the picture to make it bigger.",
-      "enlarge": "Make the sample bigger",
-      "shrink": "Make the sample smaller",
-      "close": "Close"
+      "zoomHint": "படத்தைப் பெரிதாக்க அதைத் தொடவும்.",
+      "enlarge": "மாதிரியைப் பெரிதாக்கு",
+      "shrink": "மாதிரியைச் சிறிதாக்கு",
+      "close": "மூடு"
     },
     "lockedNote": "உங்கள் நேர்காணல் கட்டம் தொடங்கிவிட்டதால் இந்த ஆவணத்தை இங்கே மாற்ற முடியாது. ஏதேனும் குறைந்தால் உங்கள் மதிப்பாய்வாளர் கேட்பார்.",
     "actionCentre": {

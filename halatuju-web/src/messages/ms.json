@@ -1455,7 +1455,7 @@
       "help": {
         "ic": "Gambar bahagian depan MyKad anda. Kami akan menggunakannya untuk mengesahkan identiti anda dan memastikan nama serta nombor KP anda sepadan dengan permohonan dan dokumen sokongan anda.",
         "results_slip": "Gambar atau PDF slip keputusan rasmi anda.",
-        "str": "Tangkapan skrin aplikasi MySTR (Semakan Status atau Dashboard) yang menunjukkan “Lulus”, atau gambar/PDF surat kelulusan STR anda — dengan nama dan nombor KP penerima.",
+        "str": "Tangkapan skrin aplikasi MySTR (Semakan Status) yang menunjukkan “Lulus”, atau gambar/PDF surat kelulusan STR anda — dengan nama dan nombor KP penerima.",
         "salary_slip": "Gambar/PDF slip gaji terkini bapa/ibu/penjaga anda.",
         "epf": "Gambar/PDF penyata KWSP bapa/ibu/penjaga anda.",
         "income_support_doc": "Mana-mana SATU daripada ini sudah memadai: surat daripada majikan menyatakan gaji, penyata bank terkini yang menunjukkan pendapatan, atau surat daripada ketua komuniti anda (penghulu / ketua kampung).",
@@ -1496,7 +1496,7 @@
           "income_ic_needed": "Anda telah memuat naik dokumen pendapatan untuk ahli keluarga ini, tetapi belum MyKad orang itu. IC diperlukan — sila tambahkannya untuk melengkapkan permohonan anda, supaya kami dapat mengesahkan dokumen pendapatan itu milik mereka.",
           "income_rel_doc_needed": "IC ahli keluarga ini telah dimuat naik dan sepadan dengan dokumen pendapatan. Langkah terakhir yang diperlukan ialah dokumen yang menghubungkan mereka dengan anda — sijil kelahiran untuk ibu, atau surat penjagaan untuk penjaga. Sila muat naik untuk melengkapkan permohonan anda.",
           "income_rel_doc_unreadable": "Anda telah memuat naik sijil kelahiran (atau surat penjagaan), tetapi kami tidak dapat membaca nama padanya yang menghubungkan ahli keluarga ini dengan anda — mungkin tidak jelas, atau dokumen yang salah. Sila pastikan ia gambar atau PDF yang jelas bagi dokumen sebenar dan muat naik semula untuk melengkapkan permohonan anda.",
-          "str_not_current": "Kami tidak dapat mengesahkan STR ini menunjukkan ia telah diluluskan. Untuk membuktikan keluarga anda layak, muat naik STR yang menunjukkan “Lulus” — tangkapan skrin MySTR “Semakan Status” atau Dashboard yang menunjukkan status “Lulus” (dengan nama ibu bapa anda dan IC), atau surat kelulusan STR rasmi anda. Tangkapan skrin yang jelas menunjukkan “Lulus” sudah memadai. Pastikan ia STR (Sumbangan Tunai Rahmah) anda — surat SARA ialah bantuan berbeza dan tidak diterima dengan sendirinya. Tiada STR semasa? Anda boleh tunjukkan pendapatan keluarga dengan slip gaji / KWSP sebagai ganti. Jika STR anda bagi tahun ini, mungkin kami tersalah baca — muat naik salinan yang lebih jelas atau halaman Semakan Status.",
+          "str_not_current": "Kami tidak dapat mengesahkan STR ini menunjukkan ia telah diluluskan. Untuk membuktikan keluarga anda layak, muat naik STR yang menunjukkan “Lulus” — tangkapan skrin MySTR “Semakan Status” yang menunjukkan status “Lulus” (dengan nama ibu bapa anda dan IC), atau surat kelulusan STR rasmi anda. Tangkapan skrin yang jelas menunjukkan “Lulus” sudah memadai. Pastikan ia STR (Sumbangan Tunai Rahmah) anda — surat SARA ialah bantuan berbeza dan tidak diterima dengan sendirinya. Tiada STR semasa? Anda boleh tunjukkan pendapatan keluarga dengan slip gaji / KWSP sebagai ganti. Jika STR anda bagi tahun ini, mungkin kami tersalah baca — muat naik salinan yang lebih jelas atau halaman Semakan Status.",
           "generic": "Ada sesuatu yang tidak kena dengan muat naik ini. Semak semula, kemudian cuba muat naik lagi."
         },
         "school_leaving_cert": "Foto/PDF sijil berhenti sekolah (surat berhenti sekolah) atau testimonial anda."
@@ -10489,11 +10489,16 @@
       "pngkOnly": "Untuk program ini, kami menyemak PNGK anda, bukan gred SPM."
     },
     "sample": {
-      "link": "See a sample",
-      "title": "Sample: {type}",
-      "alt": "A drawing of a sample {type}",
-      "caption": "This is a sample drawing, not a real {type}. Do not upload it.",
-      "checkHeading": "What we check",
+      "link": "Lihat contoh",
+      "title": "Contoh: {type}",
+      "alt": "Lukisan contoh {type}",
+      "caption": "Ini lukisan contoh, bukan {type} sebenar. Jangan muat naik.",
+      "checkHeading": "Apa yang kami semak",
+      "either": "Hantar salah satu sahaja. Satu sudah cukup.",
+      "part": {
+        "str_letter": "1. Surat kelulusan STR (daripada Kementerian Kewangan)",
+        "str_portal": "2. Atau: skrin Semakan Status MySTR"
+      },
       "check": {
         "mykad": { "p1": "IC number matches the one you typed", "p2": "Name is clear and matches your application", "p3": "Whole card in the picture, all four corners", "p4": "Photo is sharp, no glare" },
         "results_slip": { "p1": "Name and IC number match your application", "p2": "Year 2025 and your Angka Giliran", "p3": "All subjects and grades are shown", "p4": "Lembaga Peperiksaan header with crest" },
@@ -10509,16 +10514,17 @@
         "birth_certificate": { "p1": "Child's full name, same as the MyKad", "p2": "Register number and issuer (JPN Malaysia)", "p3": "Father's name and IC number are shown", "p4": "Mother's name and IC number are shown" },
         "payslip": { "p1": "Worker name matches and the month is recent", "p2": "EPF, SOCSO, EIS and PCB lines are shown", "p3": "Earnings and deductions add up", "p4": "Nett pay (take-home) is shown" },
         "epf_statement": { "p1": "Member name, IC number and member number", "p2": "Statement year and date", "p3": "Latest contributions are shown", "p4": "Account balances are shown" },
-        "str": { "p1": "Name and MyKad match the student or parent", "p2": "Status says Lulus (approved)", "p3": "Payment phases for this year (Fasa Bayaran)", "p4": "Total STR amount (Jumlah Bayaran)" },
+        "str_letter": { "p1": "Kementerian Kewangan Malaysia di bahagian atas", "p2": "Nama Penerima dan nombor KP sepadan dengan pelajar atau ibu/bapa", "p3": "Perkataan “telah diluluskan”", "p4": "Tarikh surat ialah tahun ini" },
+        "str_portal": { "p1": "Nama dan No. MyKad sepadan dengan pelajar atau ibu/bapa", "p2": "Status Permohonan Semasa menunjukkan Lulus", "p3": "Maklumat Pembayaran DIBUKA (tekan sebelum tangkap skrin)", "p4": "Tarikh bayaran (Tarikh Kredit) ialah tahun ini" },
         "bank_statement": { "p1": "Account holder is the student, not a parent", "p2": "Account number is readable and matches", "p3": "Bank name or logo at the top", "p4": "Statement date is a recent month" },
         "income_support_doc": { "p1": "Official stamp and signature of the Ketua Kampung", "p2": "Parent's name and IC match the application", "p3": "Monthly income (RM) is written", "p4": "Signed and dated recently" },
         "water_bill": { "p1": "Name and address match the parent or guardian", "p2": "Account number is shown", "p3": "Bill date is recent (last 3 months)", "p4": "Amount due (Jumlah Perlu Dibayar)" },
         "electricity_bill": { "p1": "Name and address of the account holder", "p2": "Bill date and billing period are recent", "p3": "Amount and usage breakdown", "p4": "TNB logo and account number" }
       },
-      "zoomHint": "Tap the picture to make it bigger.",
-      "enlarge": "Make the sample bigger",
-      "shrink": "Make the sample smaller",
-      "close": "Close"
+      "zoomHint": "Tekan gambar untuk membesarkannya.",
+      "enlarge": "Besarkan contoh",
+      "shrink": "Kecilkan contoh",
+      "close": "Tutup"
     },
     "lockedNote": "Peringkat temu duga anda telah bermula, jadi dokumen ini tidak lagi boleh diubah di sini. Jika ada yang kurang, penyemak anda akan memintanya daripada anda.",
     "actionCentre": {

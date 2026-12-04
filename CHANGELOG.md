@@ -142,6 +142,13 @@ Branch misc-check2-ask-lifecycle (8ce233ca0 to 990a19ede, 9 commits). It fixes h
 - **Review:** two fresh Sonnet reviewers, pass with notes; the notes are fixed on the branch; a second short review found one sort-order test fixture and one settings comment, both fixed; a third short review read that fix.
 - **Gate:** the touched test files and the files that import them, API and web, through the test queue. The result is in the hand-back to the lead.
 
+### fix: STR upload sample shows two samples, letter and MySTR screen with the payment section open (TD-852, web only, 2026-12-03)
+
+- **Problem:** the "See a sample" sheet for the STR document showed one picture, the MySTR portal with "Maklumat Pembayaran" closed, which our checker refuses (no payment date, so it never reads current). The STR hint also said a Dashboard screenshot is accepted (it is not), and the shared sample-sheet words and the STR check list were still English in Bahasa Melayu and Tamil.
+- **Fix:** the sheet stacks two samples: the STR approval letter first, then the MySTR Semakan Status screen with Maklumat Pembayaran open, under one line that either is enough; each has its own heading, zoom and 4-point check list. The "What we check" panel is gone from the pictures (the list is text in the sheet). `lib/docSamples.ts` gets `samplesFor`; `public/samples/str.svg` is replaced by `str_letter.svg` and `str_portal.svg` (new generator `str_samples.py`). The STR "accepted" hint, the `str_not_current` student text and the reviewer FAQ line no longer name the Dashboard. ms and ta now carry the shared sample-sheet words and the STR keys.
+- **Not changed:** every other document type (one picture, as before); the API (its wording still names the Dashboard, see TD-852); the other ms and ta check lists (still English).
+- **Phone check:** on a phone, open Documents, tap the STR sample: two pictures stacked, letter first, the portal picture shows the payment section open, the either-one line shows, zoom works on both.
+
 ### docs: OCR roadmap close-out notes (2026-12-03)
 
 `docs/plans/ocr-first-roadmap.md` gets a "Close-out (OCR lane, 3 Dec 2026)" section: what is on main, what waits for the 16:00 train on 4 Dec, what waits for the owner or the lead (phone checks, the EPF paid run, lane switches, the OCR-15 capture and census), and the debt handed to the lead. Docs only. No code, no migration.
