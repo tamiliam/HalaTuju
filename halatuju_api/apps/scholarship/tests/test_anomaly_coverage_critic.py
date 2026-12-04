@@ -82,7 +82,9 @@ class TestEveryFlagIsRouted(SimpleTestCase):
     def test_the_flag_set_is_discovered_whole(self):
         codes, opaque = produced_codes()
         self.assertEqual(opaque, [], 'an Anomaly built with a non-literal code: the critic cannot see it')
-        self.assertGreaterEqual(len(codes), 19, 'a flag set that shrank compares nothing')
+        # 18 since item D (2026-12-03) retired jkm_high_income (was 19).
+        self.assertGreaterEqual(len(codes), 18, 'a flag set that shrank compares nothing')
+        self.assertNotIn('jkm_high_income', codes, 'item D retired the JKM rule')
         detectors = {n for n, f in inspect.getmembers(anomaly_engine, inspect.isfunction)
                      if n.startswith('_detect_')}
         registered = {f.__name__ for f in anomaly_engine._DETECTORS}

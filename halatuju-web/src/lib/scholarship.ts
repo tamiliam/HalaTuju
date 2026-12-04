@@ -308,7 +308,6 @@ export interface ApplyFormState {
   householdIncome: string   // strings for controlled inputs
   householdSize: string
   receivesStr: boolean
-  receivesJkm: boolean
   parentName: string
   parentPhone: string
   callLanguage: CallLanguage
@@ -359,7 +358,6 @@ export function profileToApplyDefaults(profile?: StudentProfile | null): ApplyFo
     householdIncome: profile?.household_income != null ? String(profile.household_income) : '',
     householdSize: profile?.household_size != null ? String(profile.household_size) : '',
     receivesStr: !!profile?.receives_str,
-    receivesJkm: !!profile?.receives_jkm,
     parentName: guardian?.name ?? '',
     parentPhone: formatPhone(guardian?.phone ?? ''),
     // Default to "Any (no preference)" (mixed) rather than an empty prompt — most
@@ -442,7 +440,6 @@ export interface ApplicationPayload {
   household_income: number | null
   household_size: number | null
   receives_str: boolean
-  receives_jkm: boolean
   intends_tertiary_2026: boolean
   consent_to_contact: boolean
   // My Plans + My Support (Sprint 10; Plans redesign adds certainty + chosen pathway)
@@ -495,7 +492,6 @@ export function buildApplicationPayload(form: ApplyFormState): ApplicationPayloa
     household_income: toIntOrNull(form.householdIncome),
     household_size: toIntOrNull(form.householdSize),
     receives_str: form.receivesStr,
-    receives_jkm: form.receivesJkm,
     intends_tertiary_2026: form.intendsTertiary2026,
     consent_to_contact: form.consentToContact,
     // My Plans + My Support — rank is derived from the top-3 selection order.

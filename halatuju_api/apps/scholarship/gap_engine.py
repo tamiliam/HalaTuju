@@ -92,7 +92,7 @@ APPLICANT CONTEXT
 Pathway: {pathway}
 Interest-quiz signals (strongest interests + work style): {quiz_interests}
 Household income (RM/month): {household_income}; household size: {household_size}
-Receives STR: {receives_str}; receives JKM: {receives_jkm}
+Receives STR: {receives_str}
 First in family to attend tertiary: {first_in_family}; siblings studying: {siblings_studying}
 
 ACADEMIC RECORD
@@ -210,7 +210,6 @@ def _build_gap_prompt(application, target_language=DEFAULT_LANGUAGE, existing=No
         household_income=_val(getattr(profile, 'household_income', None) if profile else None),
         household_size=_val(getattr(profile, 'household_size', None) if profile else None),
         receives_str=_yesno(getattr(profile, 'receives_str', None) if profile else None),
-        receives_jkm=_yesno(getattr(profile, 'receives_jkm', None) if profile else None),
         first_in_family=_yesno(application.first_in_family),
         siblings_studying=_siblings_studying_display(application),
         academic=_academic_summary(application),

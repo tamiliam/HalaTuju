@@ -65,7 +65,7 @@ You're eligible if **all** of these are true:
 | Section | What it asks |
 |---|---|
 | **About Me** | Name, NRIC (one-time, pre-filled at sign-in), contact, school, preferred call language |
-| **My Family** | Household income, household size, who supports the family, STR/JKM if applicable |
+| **My Family** | Household income, household size, who supports the family, STR if applicable |
 | **My Results** | Your SPM / STPM grades (re-uses what you've already entered on HalaTuju) |
 | **My Plans** | What you intend to study, where, and how confident you are (it's fine to be still deciding) |
 | **Support** | Other scholarships you're pursuing, anything else you'd like us to know, consent to contact |

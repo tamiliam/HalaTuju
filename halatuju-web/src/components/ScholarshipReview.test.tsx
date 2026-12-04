@@ -154,6 +154,9 @@ describe('the results card reads the results we HOLD (TD-218)', () => {
     expect(screen.queryByText('STPM')).toBeNull()
     // positive: one of her ten SPM grades is drawn (Bahasa Tamil A, from the fixture)
     expect(screen.getAllByText(/ A\+?$/).length).toBeGreaterThan(0)
+    // the JKM question was withdrawn: no Receives JKM row, for any application
+    expect(screen.queryByText('scholarship.summary.field.receivesJkm')).toBeNull()
+    expect(screen.getByText('scholarship.summary.field.receivesStr')).toBeTruthy()
   })
 
   // Third results route S2b: never "MATRIC" in capitals, never an empty SPM row.

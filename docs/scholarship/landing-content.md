@@ -73,7 +73,7 @@ A calm, clearly-styled callout (not alarming) carrying your Important Notices:
 - Are a **Malaysian of Indian descent** *(for this pilot — this may widen in
   future)*.
 - Come from a **B40 household** — combined monthly income **below RM5,860**
-  (DOSM 2024 B40 ceiling). Receiving **STR** or **JKM** is a strong signal.
+  (DOSM 2024 B40 ceiling). Receiving **STR** is a strong signal.
 - Have **at least 5 A's in SPM**, **or** a **PNGK of 3.0 or above in STPM**.
 - Are **continuing your post-secondary studies at a public institution** —
   pre-university (Matrikulasi, Foundation/Asasi at an IPTA or polytechnic, STPM)

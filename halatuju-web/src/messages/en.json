@@ -986,7 +986,6 @@
       "incomeLabel": "Combined monthly household income (RM)",
       "householdSizeLabel": "Number of people in my household",
       "strLabel": "My family receives STR (Sumbangan Tunai Rahmah).",
-      "jkmLabel": "My family receives JKM assistance.",
       "plan": {
         "question": "Have you received an offer for your next step of study?",
         "sure": "Yes, I have an offer",
@@ -1196,7 +1195,6 @@
         "income": "Add up the monthly income of everyone you counted above — salaries, business, pensions, and government aid (not just your parents'). An estimate is fine.",
         "household": "Count everyone who normally lives in your home and shares income or expenses — your parents/guardians, you, your brothers and sisters, and grandparents or relatives living with you. Include a working sibling if they live at home and contribute; don't count family who live elsewhere. Next, you'll total this group's monthly income.",
         "str": "Sumbangan Tunai Rahmah — government cash aid for lower-income households.",
-        "jkm": "Help from Jabatan Kebajikan Masyarakat (the welfare department).",
         "parentName": "Your parent's or guardian's name.",
         "parentPhone": "A number for your parent or guardian.",
         "callLang": "Which language should we use if we call you?",
@@ -2616,7 +2614,6 @@
         "householdIncome": "Household income",
         "householdSize": "Household size",
         "receivesStr": "Receives STR",
-        "receivesJkm": "Receives JKM",
         "parentsWork": "Parents' work",
         "familyContext": "Family situation",
         "decided": "Decided",
@@ -4658,10 +4655,6 @@
         "address_state_mismatch": {
           "fact": "IC shows {ic_state}; the student says they live in {profile_state}.",
           "question": "Your IC shows you’re registered in {ic_state}, but you said you live in {profile_state}. Where are you living right now?"
-        },
-        "jkm_high_income": {
-          "fact": "Family receives JKM aid despite household income of RM {income}/month.",
-          "question": "JKM often supports families with disability or caregiving needs. Could you tell me what your family is receiving JKM for?"
         },
         "household_size_one": {
           "fact": "Household size is 1 — unusual for a student applying for financial assistance.",

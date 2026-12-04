@@ -97,7 +97,7 @@ const complete: ApplyFormState = {
   // `other`, a fixed choice: a source code these intakes do not serve is cleared (per-gift sources).
   name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
   homeState: 'Selangor', phone: '012-345 6789',
-  householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
+  householdIncome: '2500', householdSize: '5', receivesStr: true,
   parentName: '', parentPhone: '', callLanguage: '',
   pathwayCertainty: 'sure', chosenPathway: 'poly',
   chosenProgramme: { courseId: 'C1', courseName: 'Diploma in Engineering', fieldKey: 'engineering' },
@@ -158,6 +158,14 @@ describe('signed in — the page obeys the served verdict', () => {
     await formShown()
     expect(gate).toHaveBeenCalledWith('sabah', { token: 'tkn' })
     expect(screen.queryByTestId('apply-already-applied')).toBeNull()
+  })
+
+  it('My Family asks the STR question and no longer asks the JKM one', async () => {
+    seedApplyDraft(complete, 'family', 'bp')
+    mountAs('ready')
+    await screen.findByTestId('apply-gift-line')
+    expect(await screen.findAllByText('scholarship.apply.strLabel')).not.toHaveLength(0)
+    expect(screen.queryByText('scholarship.apply.jkmLabel')).toBeNull()
   })
 
   it('application_in_progress → sent to her application; the form never draws', async () => {

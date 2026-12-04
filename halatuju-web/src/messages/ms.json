@@ -986,7 +986,6 @@
       "incomeLabel": "Jumlah pendapatan isi rumah bulanan (RM)",
       "householdSizeLabel": "Bilangan ahli isi rumah saya",
       "strLabel": "Keluarga saya menerima STR (Sumbangan Tunai Rahmah).",
-      "jkmLabel": "Keluarga saya menerima bantuan JKM.",
       "plan": {
         "question": "Have you received an offer for your next step of study?",
         "sure": "Yes, I have an offer",
@@ -1196,7 +1195,6 @@
         "income": "Jumlahkan pendapatan bulanan semua orang yang anda kira di atas — gaji, perniagaan, pencen dan bantuan kerajaan (bukan hanya ibu bapa anda). Anggaran boleh diterima.",
         "household": "Kira semua orang yang biasa tinggal di rumah anda dan berkongsi pendapatan atau perbelanjaan — ibu bapa/penjaga, anda, adik-beradik, serta datuk nenek atau saudara yang tinggal bersama. Masukkan adik-beradik yang bekerja jika mereka tinggal di rumah dan menyumbang; jangan kira ahli keluarga yang tinggal di tempat lain. Seterusnya, anda akan jumlahkan pendapatan bulanan kumpulan ini.",
         "str": "Sumbangan Tunai Rahmah — bantuan tunai kerajaan untuk isi rumah berpendapatan rendah.",
-        "jkm": "Bantuan daripada Jabatan Kebajikan Masyarakat.",
         "parentName": "Nama ibu bapa atau penjaga anda.",
         "parentPhone": "Nombor untuk ibu bapa atau penjaga anda.",
         "callLang": "Bahasa apa yang patut kami gunakan jika kami menelefon anda?",
@@ -2616,7 +2614,6 @@
         "householdIncome": "Pendapatan isi rumah",
         "householdSize": "Saiz isi rumah",
         "receivesStr": "Menerima STR",
-        "receivesJkm": "Menerima JKM",
         "parentsWork": "Pekerjaan ibu bapa",
         "familyContext": "Keadaan keluarga",
         "decided": "Sudah pasti",
@@ -4658,10 +4655,6 @@
         "address_state_mismatch": {
           "fact": "IC menunjukkan {ic_state}; pelajar menyatakan tinggal di {profile_state}.",
           "question": "IC anda menunjukkan anda berdaftar di {ic_state}, tetapi anda berkata tinggal di {profile_state}. Di mana anda tinggal sekarang?"
-        },
-        "jkm_high_income": {
-          "fact": "Keluarga menerima bantuan JKM walaupun pendapatan isi rumah RM {income}/bulan.",
-          "question": "JKM sering menyokong keluarga dengan keperluan OKU atau penjagaan. Bolehkah anda kongsi apa yang keluarga anda terima JKM untuk?"
         },
         "household_size_one": {
           "fact": "Saiz isi rumah ialah 1 — luar biasa untuk pelajar yang memohon bantuan kewangan.",
