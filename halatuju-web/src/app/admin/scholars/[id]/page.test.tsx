@@ -360,4 +360,15 @@ describe('access S1: the activity box follows the served flag', () => {
       expect(!!screen.queryByPlaceholderText('admin.scholars.activity.placeholder')).toBe(composer)
       expect(!!screen.queryByTestId('activity-read-only')).toBe(!composer)
     })
+  // S5 (owner 3 Dec, Q3): the Staff only toggle follows the served `can_mark_staff_only` (off for a mentor).
+  it.each([[true, true], [false, false], [undefined, false]] as const)(
+    'can_mark_staff_only=%s: Staff only toggle %s', async (flag, toggle) => {
+      mockApi.getScholarFile.mockResolvedValue({ ...FILE,
+        controls: { ...CONTROLS, can_write_activity: true, can_mark_staff_only: flag } })
+      render(<ScholarFilePage />)
+      fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.activity' }))
+      await screen.findByTestId('activity-empty')
+      fireEvent.focus(screen.getByPlaceholderText('admin.scholars.activity.placeholder'))
+      expect(!!screen.queryByRole('switch', { name: 'admin.scholars.activity.staffOnly' })).toBe(toggle)
+    })
 })

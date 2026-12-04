@@ -6,7 +6,8 @@ Brief `docs/plans/2026-11-09-s1-scholars-access.md`; decisions.md "S1". Pinned t
   * every tab of their student's file answers 200, with every control off and nothing to assign or issue;
   * ONE 404 for an ended assignment, another mentor's student, another organisation's file, their own
     application and an unknown id;
-  * every write is refused — for a mentor login (`get_admin`) and for staff who mentor (`_file_for`);
+  * every write is refused — for a mentor login (`get_admin`) and for staff who mentor (`_file_for`) — BUT
+    ONE (S5, owner 3 Dec): a plain activity note on their current student (`base.note_rights`);
   * no "Staff only" activity row reaches them, and the counts leave those rows out;
   * a mentor who also holds `scholars` reads the whole organisation (`scholars_scope` 'all' wins).
 The sweep of every other admin route is `test_mentor_denied_everywhere.py`.
@@ -20,7 +21,10 @@ from django.utils import timezone
 
 from apps.courses.models_claim import ProfileLoginAlias
 from apps.scholarship import activity, mentoring
-from apps.scholarship.models import Mentor, MentorAssignment, ModuleProgress, StudentActivity
+from apps.courses.models import PartnerAdmin
+from apps.scholarship.models import (
+    Mentor, MentorAssignment, ModuleProgress, ScholarshipApplication, StudentActivity,
+)
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_student
 from apps.scholarship.tests.test_development import _module
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
@@ -108,9 +112,13 @@ class TestTheMentorReadsTheirStudents(_Base):
         tab = client.get(f'{API}{self.app.id}/mentoring/').json()
         self.assertEqual((tab['can_act'], tab['assignable']), (False, []))
 
-    def test_every_write_is_refused(self):
+    def test_every_write_is_refused_but_a_plain_note(self):
+        """S5 (owner 3 Dec), a DECLARED flip: the activity note (the first of `writes`) now opens to their
+        current student; every other write stays 403."""
         client = self.client_for()
-        for url, body in writes(self.app.id):
+        (note_url, note), *others = writes(self.app.id)
+        self.assertEqual(client.post(note_url, note, format='json').status_code, 201)
+        for url, body in others:
             with self.subTest(url=url):
                 self.assertEqual(client.post(url, body, format='json').status_code, 403)
 
@@ -173,7 +181,8 @@ class TestStaffOnlyRowsStayWithStaff(_Base):
 
 
 class TestStaffWhoMentor(_Base):
-    def test_a_reviewer_who_mentors_reads_their_student_and_writes_nothing(self):
+    def test_a_reviewer_who_mentors_reads_their_student_and_writes_a_note_and_nothing_else(self):
+        """S5, a DECLARED flip (was "... and writes nothing"): the note opens; every other write is 403."""
         person = self.staff_mentor()
         self.assertEqual(scholars_scope(person), 'mentor')
         client = authed_client(person)
@@ -181,7 +190,9 @@ class TestStaffWhoMentor(_Base):
         for url in tabs(self.app.id):
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code, 200)
-        for url, body in writes(self.app.id):
+        (note_url, note), *others = writes(self.app.id)
+        self.assertEqual(client.post(note_url, note, format='json').status_code, 201)
+        for url, body in others:
             with self.subTest(url=url):
                 self.assertEqual(client.post(url, body, format='json').status_code, 403)
         for url, body in writes(self.theirs.id):
@@ -194,6 +205,129 @@ class TestStaffWhoMentor(_Base):
         ids = {r['id'] for r in authed_client(person).get(API).json()['results']}
         self.assertTrue({self.app.id, self.theirs.id} <= ids)
         self.assertEqual(authed_client(person).get(f'{API}{self.theirs.id}/').status_code, 200)
+
+
+class TestTheMentorAddsANote(_Base):
+    """S5 (owner 3 Dec: Q1 = B, Q2, Q3, Q4, Q5): the mentor of this scholar NOW adds a plain note, never
+    "Staff only", never another kind; it stops when the mentoring ends. One rule, `base.note_rights`."""
+
+    def note(self, client=None, pk=None, **body):
+        return (client or self.client_for()).post(f'{API}{pk or self.app.id}/activity/',
+                                                  {'kind': 'note', 'body': 'Met at the library.', **body},
+                                                  format='json')
+
+    def notes(self):
+        return StudentActivity.objects.filter(application=self.app).exclude(kind='system').count()
+
+    def viewer_without_mentoring(self):
+        # `test_activity_people`'s reader outside the Mentoring tab: a QC given View scholars.
+        viewer = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'scholars'],
+                            pre_s4=True)   # View only: no Manage
+        self.assertFalse(mentoring.may_read_mentoring(viewer))
+        return viewer
+
+    def find(self, client, row_id):
+        rows = client.get(f'{API}{self.app.id}/activity/').json()['results']
+        return next(r for r in rows if r['id'] == row_id)
+
+    def test_a_plain_note_is_theirs_and_served_by_the_name_rule(self):
+        r = self.note()
+        self.assertEqual(r.status_code, 201, r.content)
+        reply = r.json()
+        # the reply fix: their own note comes back with their name, no address
+        self.assertEqual((reply['actor']['name'], reply['actor']['kind'], reply['actor_email'], reply['internal']),
+                         (self.login.name, 'mentor', '', False))
+        row = StudentActivity.objects.get(pk=reply['id'])
+        self.assertEqual((row.kind, row.internal, row.actor_email), ('note', False, self.login.email))
+        mine = self.find(self.client_for(), row.pk)
+        self.assertEqual((mine['actor']['name'], mine['actor_email']), (self.login.name, ''))
+        self.assertTrue(mentoring.may_read_mentoring(self.lead))
+        lead = self.find(authed_client(self.lead), row.pk)
+        self.assertEqual((lead['actor']['name'], lead['actor']['kind']), (self.login.name, 'mentor'))
+        # Q4: a reader without the Mentoring tab sees "A mentor" (a nameless mentor), never the address
+        other = self.find(authed_client(self.viewer_without_mentoring()), row.pk)
+        self.assertEqual((other['actor']['name'], other['actor']['kind'], other['actor_email']), ('', 'mentor', ''))
+
+    def test_a_team_member_who_mentors_is_named_to_all(self):
+        person = self.staff_mentor()
+        r = self.note(authed_client(person))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['actor']['name'], person.name)
+        other = self.find(authed_client(self.viewer_without_mentoring()), r.json()['id'])
+        self.assertEqual((other['actor']['name'], other['actor']['kind']), (person.name, 'staff'))
+
+    def test_only_a_plain_note(self):
+        before = self.notes()
+        for kind in ('call', 'meeting', 'email', 'system', 'bogus'):
+            with self.subTest(kind=kind):
+                r = self.note(kind=kind)
+                self.assertEqual((r.status_code, r.json().get('code')), (400, 'bad_kind'))
+        r = self.note(internal=True)        # Q3: refused, never silently dropped
+        self.assertEqual((r.status_code, r.json().get('code')), (400, 'staff_only_not_allowed'))
+        for body, code in (('   ', 'empty_body'), ('x' * 5001, 'too_long')):
+            with self.subTest(code=code):
+                self.assertEqual(self.note(body=body).json().get('code'), code)
+        self.assertEqual(self.notes(), before)
+
+    def test_the_file_serves_the_door(self):
+        def flags(who):
+            c = authed_client(who).get(f'{API}{self.app.id}/').json()['controls']
+            return c['can_write_activity'], c['can_mark_staff_only']
+        self.assertEqual(flags(self.login), (True, False))
+        self.assertEqual(flags(self.lead), (True, True))
+        self.assertEqual(flags(self.viewer_without_mentoring()), (False, False))
+        self.assertEqual(self.note(authed_client(self.lead), internal=True).status_code, 201)
+
+    def test_after_the_mentoring_ends_a_note_is_refused(self):
+        mentoring.end(self.lead, self.app)
+        before = self.notes()
+        self.assertEqual(self.note().status_code, 404)
+        self.assertEqual(self.notes(), before)
+
+    def test_another_mentors_student_or_a_closed_file_is_404(self):
+        self.assertEqual(self.note(pk=self.theirs.id).status_code, 404)
+        self.assertEqual(self.note(pk=NO_ROW).status_code, 404)
+        ScholarshipApplication.objects.filter(pk=self.app.pk).update(status='closed')
+        self.assertEqual(self.note().status_code, 404)
+        self.assertEqual(StudentActivity.objects.filter(application__in=[self.app, self.theirs],
+                                                        body='Met at the library.').count(), 0)
+
+    def test_an_end_racing_the_note_wins_and_nothing_is_written(self):
+        real = mentoring._locked_open
+
+        def ended_meanwhile(app):
+            MentorAssignment.objects.filter(application=app, ended_at__isnull=True).update(ended_at=timezone.now())
+            return real(app)
+
+        def closed_meanwhile(app):
+            row, current = real(app)
+            row.status = 'closed'
+            return row, current
+        before = self.notes()
+        for race in (closed_meanwhile, ended_meanwhile):
+            with self.subTest(race=race.__name__), patch.object(mentoring, '_locked_open', race):
+                self.assertEqual(self.note().status_code, 404)
+        self.assertEqual(self.notes(), before)
+
+    def test_a_view_scholars_holder_who_mentors_notes_that_scholar_only(self):
+        """Q5: View scholars without Manage scholar files, mentoring this scholar: a plain note here only."""
+        person = self.staff_mentor('admin', permissions=['scholars'], pre_s4=True)   # View only: no Manage
+        self.assertEqual(scholars_scope(person), 'all')
+        client = authed_client(person)
+        self.assertEqual(self.note(client).status_code, 201)
+        self.assertEqual(self.note(client, internal=True).json().get('code'), 'staff_only_not_allowed')
+        self.assertEqual(self.note(client, kind='call').json().get('code'), 'bad_kind')
+        self.assertEqual(self.note(client, pk=self.theirs.id).status_code, 403)
+        controls = client.get(f'{API}{self.theirs.id}/').json()['controls']
+        self.assertEqual((controls['can_write_activity'], controls['can_mark_staff_only']), (False, False))
+        controls = client.get(f'{API}{self.app.id}/').json()['controls']
+        self.assertEqual((controls['can_write_activity'], controls['can_mark_staff_only']), (True, False))
+
+    def test_manage_scholar_files_who_also_mentors_keeps_every_kind(self):
+        person = self.staff_mentor('admin', permissions=['scholars'])
+        PartnerAdmin.objects.filter(pk=person.pk).update(permissions=['scholars', 'scholars.approve'])
+        client = authed_client(person)
+        self.assertEqual(self.note(client, kind='call', internal=True).status_code, 201)
 
 
 class TestTheGrowthTaskFile(_Base):
