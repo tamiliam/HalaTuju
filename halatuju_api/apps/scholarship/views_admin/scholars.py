@@ -14,7 +14,8 @@ Across organisations the answer is 404, never 403.
 WRITES on a scholar file (accepting or querying a result, letters, activity notes — `_may_write_file`)
 are for "Manage scholar files" holders (`scholars.approve`, S4 owner Q3) across their own organisation,
 no longer only the assignee, and no longer `qc`; View scholars alone reads; a closed file is read-only
-(409 `file_closed`). Placing a hold stays on the cockpit door (`AdminMaintenanceSubstateView`: View
+(409 `file_closed`). S5 (owner 3 Dec): the activity note alone also opens to the scholar's mentor NOW, a
+plain note only (`base.note_rights`). Placing a hold stays on the cockpit door (`AdminMaintenanceSubstateView`: View
 scholars + Payments: Prepare, owner Q-B, `base.may_hold`), as do the sub-state and Close
 (`_can_review_app`, shared with Applications — past the award it asks this same write test,
 POST-AWARD-CUT 2026-11-17; `_may_write_file` now lives on `_AdminBase`). Nothing here is ever served to a student.
@@ -29,7 +30,7 @@ from apps.courses import public as courses_public
 from .. import activity, activity_people, mentor_desk, mentoring, scholars
 from ..maintenance_scope import has_file, is_in_maintenance
 from ..models import SemesterResult, StudentActivity
-from .base import _AdminBase, may_hold, scholars_scope
+from .base import LOOK_UP, _AdminBase, may_hold, note_rights, scholars_scope
 
 
 def _staff_names(emails):
@@ -77,23 +78,33 @@ class _ScholarsBase(_AdminBase):
         every tab of their own current student's file."""
         return scholars_scope(admin) == 'mentor'
 
-    def _file_for(self, request, pk):
+    def _file_for(self, request, pk, *, mentor_may_write=False):
         """`(app, admin, error)`: the application IFF it has a file AND this admin may read it.
-        Cross-org, unknown and no-file are all 404 — the same answer, so none confirms a record."""
+        Cross-org, unknown and no-file are all 404 — the same answer, so none confirms a record.
+        ``mentor_may_write`` (S5): ONLY the activity POST passes it — a caller in the mentor scope then
+        passes on to `note_rights` instead of the 403; the 404 for a non-student is untouched. The
+        assignment found is kept for `_note_rights`, so the file asks the mentoring once."""
+        self._mentor_assignment = LOOK_UP
         admin, scope, err = self._scholars_admin(request)
         if err:
             return None, None, err
         if scope == 'mentor':
             # S1-h: another mentor's student, an ended assignment, another organisation's file, their
-            # own application and an unknown id are ONE 404; then every write on their student is 403.
-            if mentor_desk.assignment_for(admin, pk) is None:
+            # own application and an unknown id are ONE 404; then every write on their student is 403
+            # (S5: but the activity note, which `note_rights` judges).
+            self._mentor_assignment = mentor_desk.assignment_for(admin, pk)
+            if self._mentor_assignment is None:
                 return None, None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-            if request.method not in SAFE_METHODS:
+            if request.method not in SAFE_METHODS and not mentor_may_write:
                 return None, None, self._deny_role()
         app = self._get_application(pk)
         if app is None or not has_file(app) or not self._org_allows(admin, app):
             return None, None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
         return app, admin, None
+
+    def _note_rights(self, admin, app):
+        """`base.note_rights` for this request, reusing the assignment `_file_for` found (a mentor)."""
+        return note_rights(admin, app, assignment=getattr(self, '_mentor_assignment', LOOK_UP))
 
 
 class AdminScholarListView(_ScholarsBase):
@@ -169,11 +180,12 @@ class AdminScholarFileView(_ScholarsBase):
         if not (as_mentor or mentoring.may_read_mentoring(admin)):  # S7b: the Mentoring tab's readers' only
             body = {k: v for k, v in body.items() if k not in ('mentor', 'asked_for_help')}
         writes = not as_mentor
+        notes = self._note_rights(admin, app)       # S5: the activity POST's own rule, a mentor's too
         return Response({**body, 'mentor_view': as_mentor, 'controls': scholars.controls(
             app, can_write=writes and self._can_review_app(admin, app),
             can_hold=writes and may_hold(admin, app),            # S4: the offer equals the door
             can_review_results=writes and self._may_write_file(admin, app),
-            can_write_activity=writes and self._may_write_file(admin, app))})
+            can_write_activity=bool(notes.kinds), can_mark_staff_only=notes.may_mark_staff_only)})
 
 
 class AdminScholarResultsView(_ScholarsBase):
@@ -265,14 +277,18 @@ class AdminScholarActivityView(_ScholarsBase):
     (sprint P1: filtered ON THE SERVER, so "Show older" pages the filter): `{count, page, page_size,
     counts: {all, notes, system}, results}`; `?counts=0` leaves `counts` out (the side panel). Each
     row carries `actor` (`activity_people`); `actor_email` only for an unknown writer.
-    POST `{kind: note|call|meeting|email, body, internal}` — a manual entry by this officer
-    (`activity.add_entry`). 400 `{code}` on bad_kind / empty_body / too_long; 409 `file_closed` on
-    a closed file — closed is READ-ONLY (owner ruling 2026-10-29), for staff as for the student.
+    POST `{kind: note|call|meeting|email, body, internal}` — a manual entry by this caller, as
+    `base.note_rights` allows (S5, owner 3 Dec). 403 when it allows nothing; 409 `file_closed` on a
+    closed file — closed is READ-ONLY (owner ruling 2026-10-29), for staff as for the student; 400
+    `{code}` on bad_kind (a kind outside the caller's) / staff_only_not_allowed (`internal: true`
+    without the "Staff only" right: refused, never silently dropped) / empty_body / too_long.
 
     A mentor (S1-h) reads the log WITHOUT the "Staff only" rows (`internal`) — they are not staff — and
     the counts leave them out too; the P1 actor rule (`activity_people`) serves them no known email.
-    A mentor never writes here (a mentor login is refused by `get_admin`, staff who mentor by `_file_for`)."""
-    mentor_methods = ('get',)
+    S5: the mentor of this scholar NOW (a mentor login, or staff mentoring them — a View scholars holder
+    too, Q5) adds a plain note, never "Staff only" (`mentor_desk.add_own_note`, re-checked under the
+    lock: an End that commits first refuses it with 404). The ONLY scholar view with a mentor write."""
+    mentor_methods = ('get', 'post')
 
     def get(self, request, pk):
         app, admin, err = self._file_for(request, pk)
@@ -307,21 +323,35 @@ class AdminScholarActivityView(_ScholarsBase):
         return Response(body)
 
     def post(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_may_write=True)
         if err:
             return err
-        if not self._may_write_file(admin, app):     # S1-d: a write on the file
+        rights = self._note_rights(admin, app)        # S5: THE ONE RULE (S1-d / S4: Manage scholar files)
+        if not rights.kinds:
             return self._deny_role()
         if not is_in_maintenance(app):
             return Response({'error': 'file_closed', 'code': 'file_closed'},
                             status=status.HTTP_409_CONFLICT)
         data = request.data if isinstance(request.data, dict) else {}
+        kind, body, internal = data.get('kind'), data.get('body'), data.get('internal') is True
+        body = body if isinstance(body, str) else ''
+        if kind not in rights.kinds:        # Manage: every manual kind, as `add_entry` asks; a mentor: `note`
+            return Response({'error': 'bad_kind', 'code': 'bad_kind'}, status=status.HTTP_400_BAD_REQUEST)
+        if internal and not rights.may_mark_staff_only:
+            return Response({'error': 'staff_only_not_allowed', 'code': 'staff_only_not_allowed'},
+                            status=status.HTTP_400_BAD_REQUEST)
         try:
-            body = data.get('body')
-            row = activity.add_entry(app, data.get('kind'), body if isinstance(body, str) else '',
-                                     actor_email=admin.email or '',
-                                     internal=data.get('internal') is True)
+            if rights.assignment is not None:     # the mentor path: re-checked under the lock (S5)
+                row = mentor_desk.add_own_note(admin, app, rights.assignment, body)
+            else:
+                row = activity.add_entry(app, kind, body, actor_email=admin.email or '', internal=internal)
+        except mentoring.MentoringError:
+            return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
         except activity.ActivityError as e:
             return Response({'error': e.code, 'code': e.code}, status=status.HTTP_400_BAD_REQUEST)
-        actors = activity_people.Actors([row], app, may_see_mentors=mentoring.may_read_mentoring(admin))
-        return Response(scholars.activity_dict(row, actors), status=status.HTTP_201_CREATED)
+        # S5 reply fix: the GET's own two answers, so a mentor's note comes back with their name.
+        as_mentor = self._as_mentor(admin)
+        actors = activity_people.Actors([row], app,
+                                        may_see_mentors=as_mentor or mentoring.may_read_mentoring(admin))
+        return Response(scholars.activity_dict(row, actors, names_only=as_mentor),
+                        status=status.HTTP_201_CREATED)
