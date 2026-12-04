@@ -303,8 +303,11 @@ class TestTheMentorAddsANote(_Base):
             row, current = real(app)
             row.status = 'closed'
             return row, current
+        def deactivated_meanwhile(app):
+            Mentor.objects.filter(pk=self.kavitha.pk).update(deactivated_at=timezone.now())
+            return real(app)
         before = self.notes()
-        for race in (closed_meanwhile, ended_meanwhile):
+        for race in (closed_meanwhile, ended_meanwhile, deactivated_meanwhile):
             with self.subTest(race=race.__name__), patch.object(mentoring, '_locked_open', race):
                 self.assertEqual(self.note().status_code, 404)
         self.assertEqual(self.notes(), before)

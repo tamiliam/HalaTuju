@@ -119,7 +119,8 @@ def note_rights(admin, app, *, assignment=LOOK_UP):
     (`may_write_file`, asked first: no mentor query): every manual kind and "Staff only". Else the
     MENTOR OF THIS SCHOLAR NOW (`mentor_desk.assignment_for`; any login, a View scholars holder too, Q5),
     own organisation: a plain `note`, never "Staff only"; it stops when the mentoring ends. Else nothing.
-    No role label is read (`test_role_is_display_only.py`)."""
+    No role label is read here directly; the mentor test reuses `mentors_now`, which still reads the legacy
+    label (the existing KIND read, retired at S6/S6b)."""
     from ..models.activity import MANUAL_KINDS
     if may_write_file(admin, app):
         return NoteRights(MANUAL_KINDS, True)

@@ -124,9 +124,11 @@ Reviewer role) is in the mentor scope: reads their mentee, writes nothing.
    gets the Manage answer (a superset); there is never a second path. A View scholars holder who mentors this
    scholar gets the mentor answer on that scholar only (Q5).
 2. **`AdminScholarActivityView`:** `mentor_methods = ('get', 'post')` (the ONLY scholar view to gain a mentor
-   method). The POST asks `note_rights`: no kinds -> 403 (`_deny_role`, as today); a kind outside the caller's
-   kinds -> 400 `bad_kind`; `internal: true` without `may_mark_staff_only` -> 400 `staff_only_not_allowed`
-   (refused, never silently dropped); then 409 `file_closed`, then `add_entry`.
+   method). The POST asks `note_rights`: no kinds -> 403 (`_deny_role`, as today); then 409 `file_closed`;
+   then a kind outside the caller's kinds -> 400 `bad_kind`; `internal: true` without `may_mark_staff_only` -> 400
+   `staff_only_not_allowed` (a literal true is refused, never silently dropped); then `add_entry`. (As built: the
+   409 comes before the 400s so Manage holders' answers stay unchanged; it only reaches callers who can already
+   read the file.)
 3. **`_file_for`** gains one keyword, `mentor_may_write=False`; only the activity POST passes True. With it, a
    caller in the mentor scope passes the unsafe-method refusal (`scholars.py:91-92`); the 404 for an unassigned
    or past mentor (`:89-90`) is untouched. Every other scholar POST keeps today's 403.

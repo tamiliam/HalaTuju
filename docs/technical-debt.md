@@ -10006,7 +10006,7 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 ### [TD-NEW-S5a] Access S5: the Mentor role has no switches; every mentor power comes from the assignment - low
 
-**Raised by sprint S5 (owner ruling Q1 = B, 3 Dec).** Reading the file, logging meetings, raising a concern and now adding a plain note (`views_admin.base.note_rights`) all come from the current mentor assignment; an organisation admin cannot switch any of them off without ending the mentoring. **Fix:** give the Mentor role its switch set, default on, when roles become stored memberships (S6b), and have `note_rights` read the switch as well as the assignment.
+**Raised by sprint S5 (owner ruling Q1 = B, 3 Dec).** Reading the file, logging meetings, raising a concern and now adding a plain note (`views_admin.base.note_rights`) all come from the current mentor assignment; an organisation admin cannot switch any of them off without ending the mentoring. **Fix:** give the Mentor role its switch set, default on, when roles become stored memberships (S6b), and have `note_rights` read the switch as well as the assignment. Note: the mentor test reaches `mentor_desk.mentor_of` -> `PartnerAdmin.mentors_now`, which still reads the legacy role label (MENTOR_ROLE / STAFF_MENTOR_ROLES); that read retires with S6/S6b.
 
 ### [TD-NEW-S5b] Access S5: a mentor's notes are never "Staff only", so a future student view of the log would show them - low
 

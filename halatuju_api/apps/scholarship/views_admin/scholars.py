@@ -280,8 +280,8 @@ class AdminScholarActivityView(_ScholarsBase):
     POST `{kind: note|call|meeting|email, body, internal}` — a manual entry by this caller, as
     `base.note_rights` allows (S5, owner 3 Dec). 403 when it allows nothing; 409 `file_closed` on a
     closed file — closed is READ-ONLY (owner ruling 2026-10-29), for staff as for the student; 400
-    `{code}` on bad_kind (a kind outside the caller's) / staff_only_not_allowed (`internal: true`
-    without the "Staff only" right: refused, never silently dropped) / empty_body / too_long.
+    `{code}` on bad_kind (a kind outside the caller's) / staff_only_not_allowed (a literal
+    `internal: true` without the "Staff only" right is refused; any other value is not treated as Staff only) / empty_body / too_long.
 
     A mentor (S1-h) reads the log WITHOUT the "Staff only" rows (`internal`) — they are not staff — and
     the counts leave them out too; the P1 actor rule (`activity_people`) serves them no known email.

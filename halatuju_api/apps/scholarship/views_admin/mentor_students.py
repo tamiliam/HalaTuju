@@ -8,8 +8,8 @@
 - `AdminMentorStudentModuleFileView` — `GET admin/mentor/students/<pk>/modules/<mid>/file/` → a short signed
   link to the student's uploaded development-module task (S10).
 
-⚠ WHO: a MENTOR, and nobody else. These three views are the ONLY additions to `mentor_methods` in 7c
-(`test_mentor_denied_everywhere.py` pins the full list); staff, sources and students are refused (403).
+⚠ WHO: a MENTOR, and nobody else. These three views are the ONLY additions to `mentor_methods` in 7c, and S5's scholar activity POST
+(`AdminScholarActivityView.post`, scholars.py) is one more (`test_mentor_denied_everywhere.py` pins the full list); staff, sources and students are refused (403).
 S7d: a STAFF member with an active mentor record (`mentor_desk.mentor_of`) is a mentor here too — staff
 pass `get_admin` on every method, so `mentor_methods` is untouched; staff WITHOUT one are still 403.
 A student who is not the caller's CURRENT student — another mentor's, an ended assignment, another

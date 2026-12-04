@@ -252,7 +252,7 @@ export const ADMIN_CAN_SURFACES: Surface[] = [
     routes: { ...SCOPES, '/api/v1/admin/scholarship/scholars/1/activity/': activityPage(20) },
     render: () => (
       <Console path="/admin/scholars/1" params={{ id: '1' }}>
-        <div className="max-w-3xl"><ScholarActivity id={1} token="sandbox-not-a-real-token" /></div>
+        <div className="max-w-3xl"><ScholarActivity id={1} token="sandbox-not-a-real-token" canMarkStaffOnly /></div>
       </Console>
     ),
   },

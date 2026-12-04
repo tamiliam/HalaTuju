@@ -20,6 +20,7 @@ Services: both. Migration: none. No data step, no new strings.
   everyone else; the mentor's own reply after a Save uses the same names-only rule as their reads.
 - **Q5, team members who mentor.** A View scholars holder without Manage scholar files who mentors a scholar may
   add a plain note on that scholar only; on any other scholar their answer is today's 403.
+- **Answer order.** 403, then 409 `file_closed`, then 400 `bad_kind` / `staff_only_not_allowed` (the brief first said 400 before 409; the code keeps Manage holders' answers unchanged, and the 409 only reaches callers who can already read the file).
 - **Unchanged for everyone else** (`test_s5_nobody_changes.py`): the note's answer and the served
   `can_write_activity` move only for the current mentors; every other scholar write still refuses every mentor.
 
