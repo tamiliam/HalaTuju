@@ -47,6 +47,8 @@ export interface ResolutionItem {
   // Income S2: the owner-approved tier. 'useful' items sort after, fold, and stay out of the
   // progress bar; a payload predating the field reads as 'important' (lib/actionCentre isUseful).
   weight?: 'important' | 'useful'
+  // A student-confirmed household_size_confirm whose live numbers have since changed (no tick).
+  numbers_changed?: boolean
 }
 
 export async function getResolutionItems(
@@ -88,12 +90,15 @@ export async function resolveResolutionItem(
   // card refuses to send without it; the server stores the claim but does not require it,
   // so an old cached bundle keeps working.
   installedConfirmed?: boolean,
+  // One-tap confirms only: the details the card SHOWED. The server refuses (409 params_changed)
+  // when the ask's details have moved since the page loaded.
+  shown?: Record<string, unknown>,
 ): Promise<ResolutionItem & { resolved?: boolean; nudge?: string }> {
   return apiRequest(`/api/v1/scholarship/resolution-items/${id}/resolve/`, {
     method: 'POST',
     body: JSON.stringify({
       text, question, vircle_id: vircleId, account_type: accountType,
-      installed_confirmed: installedConfirmed,
+      installed_confirmed: installedConfirmed, shown,
     }),
     ...options,
   })

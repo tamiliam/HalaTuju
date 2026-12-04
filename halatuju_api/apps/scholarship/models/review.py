@@ -53,7 +53,9 @@ class ResolutionItem(models.Model):
     # The verdict item's params, frozen for display (so the queue reads the same
     # even if the underlying data later changes). Exceptions on purpose: an OPEN
     # household_size_confirm follows the live roster count and stated size (request
-    # 913), and the higher-results declare ask refreshes its doc_on_file flag
+    # 913), an OPEN pathway ask (pathway_confirm / pathway_undeclared /
+    # pathway_type_switch) follows the live verdict's params (check2_confirms._follow_live),
+    # and the higher-results declare ask refreshes its doc_on_file flag
     # (higher_owed.refresh_params). A STUDENT-confirmed household_size_confirm
     # can also re-open (while the machine may ask) when the over-count is still
     # there with different numbers; the earlier answer is then kept in params

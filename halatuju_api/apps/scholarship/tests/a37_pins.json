@@ -360,7 +360,8 @@
     "vircle_expected",
     "decline_reasons",
     "decline_list",
-    "weight"
+    "weight",
+    "numbers_changed"
    ],
    "SemesterResultSerializer": [
     "id",

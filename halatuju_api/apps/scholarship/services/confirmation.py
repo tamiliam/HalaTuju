@@ -114,6 +114,14 @@ def _is_confirmation(offer):
     return False
 
 
+def confirmable_offer(application):
+    """The offer letter ``confirm_pathway`` writes from (the latest live one), or None."""
+    from ..models import ApplicantDocument
+    return (ApplicantDocument.objects.filter(
+                application=application, doc_type='offer_letter', superseded_at__isnull=True)
+            .order_by(*SNAPSHOT_ORDER).first())
+
+
 def confirm_pathway(application):
     """Record the student's latest offer letter as their FINAL chosen pathway.
 
@@ -123,11 +131,8 @@ def confirm_pathway(application):
     reads 'verified'. Idempotent-ish (re-confirming just refreshes the snapshot).
     Returns False when there's no offer letter to confirm."""
     from .. import offer_pathway as op
-    from ..models import ApplicantDocument
     from ..pathway_engine import student_offer_check
-    offer = (ApplicantDocument.objects.filter(
-                application=application, doc_type='offer_letter', superseded_at__isnull=True)
-             .order_by(*SNAPSHOT_ORDER).first())
+    offer = confirmable_offer(application)
     if offer is None or _is_confirmation(offer):     # S6 review M9: never the pick from a confirmation
         return False
     chk = student_offer_check(offer)

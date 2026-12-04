@@ -43,6 +43,9 @@ import { SetAsideCard, DoneCard, OfficerHoldCard } from './StatusCards'
 // the pathway confirmation and the household-size confirmation. Every other confirm jumps the
 // student to the form tab that fixes the underlying fact (or, once locked, a typed reply).
 const ONE_TAP_CONFIRM = new Set(['pathway_confirm', 'household_size_confirm', 'pathway_type_switch'])
+// The params those cards are built from: sent back as `shown`, so the server can refuse a stale page.
+const SHOWN_KEYS = ['described', 'size', 'programme', 'institution', 'declared_programme',
+  'declared_institution', 'declared_pathway', 'offer_pathway', 'bidang', 'course_id', 'course_name', 'aliran']
 
 // ── Per-ticket card ───────────────────────────────────────────────────────
 
@@ -241,11 +244,16 @@ export function ActionCard({
     if (!token) return
     setBusy(true)
     setError(null)
+    const params = (item.params || {}) as Record<string, unknown>
+    const shown = Object.fromEntries(SHOWN_KEYS.filter((k) => k in params).map((k) => [k, params[k]]))
     try {
-      await resolveResolutionItem(item.id, 'confirmed', { token })
+      await resolveResolutionItem(item.id, 'confirmed', { token }, undefined, undefined, undefined, undefined, shown)
       onResolved()
-    } catch {
-      setError(t('scholarship.actionCentre.sendError'))
+    } catch (e) {
+      // The details moved since this page loaded: reload the cards so it shows the new ones.
+      const changed = (e as { code?: string })?.code === 'params_changed'
+      if (changed) onResolved()
+      setError(t(changed ? 'scholarship.actionCentre.paramsChanged' : 'scholarship.actionCentre.sendError'))
     } finally {
       setBusy(false)
     }

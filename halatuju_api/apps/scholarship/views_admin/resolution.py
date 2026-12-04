@@ -98,7 +98,8 @@ class AdminResolutionItemView(_AdminBase):
 
 class AdminResolutionItemActionView(_AdminBase):
     """POST .../resolution-items/<item_id>/<action>/ — officer waives or resolves
-    a ticket by hand. action ∈ {waive, resolve}. Reviewer/super only."""
+    a ticket by hand, or asks again. action ∈ {waive, resolve, reopen}; resolve is refused
+    (``not_resolvable``) on a waived or machine-closed ticket. Reviewer/super only."""
     def post(self, request, item_id, action):
         admin = self.get_admin(request)
         if not admin:
@@ -115,6 +116,13 @@ class AdminResolutionItemActionView(_AdminBase):
         from ..services import querying_locked
         if querying_locked(item.application):
             return Response({'error': 'querying_closed'}, status=status.HTTP_400_BAD_REQUEST)
+        # Resolve = accept: an open ask, or the student's answer (the cockpit's "Accept"); an
+        # officer re-resolve stays an idempotent re-stamp. A waived ask, or one the machine closed
+        # (resolved_by 'system' / ''), has no answer to accept — refused, nothing changed, so a
+        # resolve can never turn it into an accepted ask (e.g. the household-size tick).
+        if action == 'resolve' and (item.status == 'waived' or (
+                item.status == 'resolved' and item.resolved_by in ('', 'system'))):
+            return Response({'error': 'not_resolvable'}, status=status.HTTP_400_BAD_REQUEST)
         if action == 'reopen':
             # "Ask again" — the officer wasn't satisfied with the student's answer; send
             # the query back to the student's to-do. The typed answer stays in

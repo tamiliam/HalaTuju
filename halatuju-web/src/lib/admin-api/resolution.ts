@@ -44,6 +44,8 @@ export interface AdminResolutionItem {
   // Income S2: the owner-approved tier. The Outstanding panel tags a 'useful' item; it moves no
   // verdict, stage, score or hold. A payload predating the field reads as 'important'.
   weight?: 'important' | 'useful'
+  // A student-confirmed household_size_confirm whose live numbers have since changed (no tick).
+  numbers_changed?: boolean
 }
 
 /** Coordinator raises a new resolution item (free-text or doc request) for the

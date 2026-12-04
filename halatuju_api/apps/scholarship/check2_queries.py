@@ -391,7 +391,7 @@ def sync_check2_queries(application):
 
     # The one-tap pathway confirmation (offer differs from the declared course) — a
     # 'confirm', NOT a clarify, so it sits outside the MAX_CLARIFY cap and the gap loop.
-    if _sync_pathway_confirm(application, existing, now):
+    if _sync_pathway_confirm(application, existing, now, may_ask=may_ask):
         raised_student_visible = True
 
     # The one-tap household-size confirmation (the roster describes more people than the stated

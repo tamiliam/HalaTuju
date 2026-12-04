@@ -21,6 +21,8 @@ _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries ar
 - 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
 - 2026-12-02 93b187fc6 ebdf1ae54 92f7c4952 23040243a b611e4445 35ba3de15 360a000ea 505f91381 1a539b567 0eaf9262b 7468b3e5c fd4cb8631 feat: semester results method - a reader for the slip (page 1 first), honest statuses and words, a re-read job that takes ids; the real re-read not run (TD-846, TD-847, TD-848, TD-842) - api + web, vision/semester_read.py, semester_status.py, doc_chips_academic.py, reextract_documents.py
 
+- 2026-12-02 429b69e05 84d41c6bd 4a27fbcf3 e30fdc6bf 6e88492db cfcf53199 05c1d6a45 b350112b7 990a19ede fix: Check 2 ask life cycle - a one-tap answer carries what the screen showed, a stale tap is refused, a sync never rewrites a close (TD-849) - api + web, check2_confirms.py, views/resolution.py, views_admin/resolution.py, services/confirmation.py, ActionCard.tsx, OutstandingPanel.tsx
+
 
 ## Sprints since the last review
 

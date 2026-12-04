@@ -192,7 +192,8 @@ export const roleReviewer: ManualChapter = {
         could be uploaded and has none on file; her upload closes that request. When she has no offer letter on file and her confirmation
         letter is older than your organisation&rsquo;s window (6 months unless changed) and her course should
         already have started, it asks her for a recent confirmation letter. The recent-letter request never fails a check, never
-        changes the verdict and never holds the case back from a reviewer.
+        changes the verdict and never holds the case back from a reviewer. If the household numbers change
+        after the student confirmed her household size, her answer stays in the box with a grey note and no tick.
         A water or electricity bill is asked for only as an <strong>optional</strong> extra, worded &ldquo;only if you
         have one&rdquo;; the student may decline it, so a bill left open or declined in <strong>Outstanding</strong> is
         never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is no longer asked for a parent who is unemployed.

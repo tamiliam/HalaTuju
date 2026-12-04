@@ -112,7 +112,8 @@ def employed_epf_members(application):
     # #117 side-finding: this loop was ('father', 'mother') only, so the per-member codes
     # guardian_epf_missing / brother_epf_missing / sister_epf_missing (already in _MEMBER_EPF_CODE)
     # were UNREACHABLE — a working sibling/guardian with a payslip but no EPF was never asked. Widen
-    # to the whole roster, exactly as household_status_gaps (line ~2013) already does.
+    # to every role on the roster, one member per role (the first entry left once a studying sibling
+    # is set aside, via check2_member_occupation), as gaps.household_status_gaps reads it.
     members = ['father', 'mother']
     seen = set()
     for m in (getattr(application, 'other_family_members', None) or []):
