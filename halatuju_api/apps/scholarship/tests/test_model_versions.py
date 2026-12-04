@@ -111,6 +111,7 @@ _SEMESTER_TEXT_PATH = (
     'holds the choice between the two paths and the text-path filter (the semester_* keys and the '
     'student number dropped), so a change to either moves this digest; SEMESTER_TEXT_HINT is pinned too.')
 _SEMESTER_TEXT_DEPS = [
+    'apps/scholarship/doc_parse.py:not_the_bill_read',
     'apps/scholarship/doc_parse.py:parse_by_labels', 'apps/scholarship/doc_parse.py:rules_parser_version',
     'apps/scholarship/epf_contribution_fallback.py:deterministic_or_epf_fallback',
     'apps/scholarship/income_declaration.py:read_approval', 'apps/scholarship/read_errors.py:OCR_SERVICE_FAILED',

@@ -7,6 +7,8 @@
   "1.1.0": {
     "digest": "a77072d2d9a4d366ea279c9e14de35aa5c8e52bc4360ad6d9aa387527c38e4fa",
     "note": "Review r4 (2026-12-03): the stamp says where the CGPA came from (cgpa_from: page_1 / later_pages / blank), so a transcript's page-1 CGPA in a file of more pages can be shown amber (check the latest semester). A comma CGPA is stored with a dot (3,45 is 3.45); a zero (0, 0.00) is no CGPA (not_legible). The text-only read (no image) has its own hint that never says only page 1 is shown, and drops the student number as well as the semester_* keys; _read_semester_result is pinned. Re-pinned 2026-12-03 before go-live (review r5): the amber check-the-latest rule covers every right kind of more than one page with a page-1 CGPA, and a CGPA from pages 2 to 4 of a file longer than four pages (cgpa_may_not_be_latest); what is asked and stored is unchanged. Re-pinned 2026-12-03 before go-live (review r6): the later-pages rule compares the file's page count with the pages the reader was really shown (the stamp's pages; four when a stamp has none), so a page that failed to render counts as not read; what is asked and stored is unchanged.",
-    "also_ok": []
+    "also_ok": [
+      {"digest": "94fb97090f1e995b18b17fc500a6fe422e44e8197fcfbf12e56b1a2166550d7d", "note": "2026-12-04: merge of live (S6 item 5). The shared OCR-text read _read_labelled_doc, which _read_semester_result falls back to when there is no file, now asks doc_parse.not_the_bill_read first. That check returns None for every document type but electricity_bill, so a semester_result never takes the new branch. No semester answer can change."}
+    ]
   }
 }
