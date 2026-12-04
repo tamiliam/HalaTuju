@@ -60,7 +60,7 @@ class TestTheFacadeIsTheSameObjects(SimpleTestCase):
 
     def test_every_listed_name_is_the_home_module_object(self):
         for name in public.__all__:
-            if name in ('register_stpm_document_witness', 'StudentProfile', 'FieldTaxonomy', 'contrast',
+            if name in ('register_stpm_document_witness', 'StudentProfile', 'FieldTaxonomy', 'Institution', 'contrast',
                         'PartnerAdmin', 'org_config', 'staff_permissions', *_MODULE_DOORS):
                 continue            # not exam_questions names; pinned in test_scholarship_public_facade
             if name in _CATALOGUE_HOMES:

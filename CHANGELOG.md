@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - **Import door:** `offer_exact.ipg_campus_names` read `Institution` straight from `apps.courses.models`. It now reads it through `apps.courses.public` (a re-export of the same model). Same query, same rows, same answers. The model register records the new digest under 2.10.3 `also_ok`, and the TD-841 known-gap entry now names the new import line.
 - **Dry-run truth tests:** three tests built a report summary by hand without the `ipg_campus_list` key the campus work added. They now pass an empty campus-list summary. Tests only.
 - **Why missed:** the campus rounds ran targeted tests only; both test files are older than the campus branch.
+- **Facade test (4 Dec, full suite on the join 5de929316):** the new `Institution` name in `apps.courses.public` failed `test_courses_public_facade` (it is not an exam_questions name). It is now skipped there like `StudentProfile` and `FieldTaxonomy`, and pinned to the real model in `test_scholarship_public_facade`. Tests only.
 
 ### fix: income-train merge seam (merge of the 16:00 release into the income train, 2026-12-02)
 
