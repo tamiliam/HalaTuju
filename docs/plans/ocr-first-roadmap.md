@@ -139,7 +139,7 @@ The table above keeps its 23 Nov states. This section is the final state. "On ma
 
 **Waits for the owner or the lead**
 - Owner phone checks after it is live: S6 item 3 (Tarikh Bil), S6 item 5 (Express Payment is not a bill), TD-827 BOM, and the income items (payslip decline note, Important/Useful order, Check 1 re-ask in English, SPM slip guard).
-- The EPF paid capture run: only after it is live AND the owner says yes at run time. A dry run first, then `--run --limit 160 --max-cost-usd 0.24`.
+- The EPF paid capture run: only after it is live AND the owner says yes at run time. A dry run first, then `--run --limit 160 --max-cost-usd 0.24`. **DONE 5 Dec 2026** (lead, on the owner's direct yes; job release-decisions, image 094854e65): the dry run found 235 live statements, 75 already stored and 160 to read. The run tried 160: 156 stored, 2 failed to read and 2 had no text. It used 83 Vision units (the rest were digital PDFs read from their text layer), which cost at most US$0.1245. The 4 misses are bad files, not a fault, so there is no follow-up.
 - OCR-18 lane switches (UMS first, then TNB and EPF, then any OCR-13, OCR-14 or OCR-19 lane that passes Gate 1): the lead sets them, with the owner's yes and a phone check. The TNB 20-document gate passed on 3 Dec (owner chose A for the truth keys).
 - OCR-15: the `capture_parent_ic_text` run and the live census of rules 1.2.0 (gate: 0 wrong among accepted). Both need the owner's yes; the census is a lead live read.
 - Income Sprint 2 and Sprint 3 are PARKED. They belong to the Income roadmap, which starts after this roadmap closes.
