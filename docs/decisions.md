@@ -1,5 +1,13 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-05 — One AI door for many providers; OpenRouter tested first on text jobs (owner)
+
+- **Decision (owner, option A, 5 Dec 2026).** Build ONE provider-neutral AI door that can call Gemini directly or any model through OpenRouter. Test OpenRouter models first on the text jobs that carry no personal data (STPM headlines, course-to-career mapping, apply-page copy). A document-reading job moves only when a model beats Gemini on a paid test with our own documents.
+- **Why.** Flexibility and no lock-in to one vendor; open-model prices are falling; each job may suit a different model.
+- **Guard rails.** Gemini stays the default and the fallback. Every OpenRouter call forces zero data retention. No identity, income or offer document goes to a non-Google host without the owner's yes for that job. Every paid test has a cap and the owner's yes.
+- **Plan.** `docs/plans/2026-12-05-ai-door-roadmap.md`, approved by the owner on 5 Dec 2026 (AD1-AD4; AD5 only on the owner's ask).
+- **Test models (owner chose option 1).** AD3 text test: Gemini 3.8 Flash (baseline), Gemini 4 Hydrogen, Claude Haiku 5.5, DeepSeek V4.1 Flash, GLM 5.3 Flash. Kimi K3.1 Pro and Ergo dropped as poor value. Ling 3.0 Flash VL, Mistral OCR and Qwen 3.8 Flash wait for the AD5 document test.
+
 ## 2026-12-03 - Semester results method: amber "check the latest semester" and the CGPA rules (review r4 to r6)
 
 - **Amber for the officer, in two cases.** (a) Every right kind of document (semester result, stage or year result, transcript), when the file has more than one page and the CGPA came from page 1. (b) A CGPA from the later pages, when the file has more pages than the reader was really shown. A one-page slip keeps today's result. No extra AI call.
