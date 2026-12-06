@@ -339,3 +339,148 @@ class TestPredictionEndpointAndOverview(TestCase):
             page = self.get(who, OVERVIEW).json()
             self.assertIn('ai_prediction', page['sections'])
             self.assertEqual(page['ai_prediction'], self.get(who).json())
+
+
+# ── E13 / E10 / E7 (2026-12-06): the month line, the two reviewer-table scores, the newest engine first ──
+def at(y, m, d, h=4, mi=0):
+    return datetime.datetime(y, m, d, h, mi, tzinfo=UTC)
+
+
+class TestMonthlyFinalAndVersionOrder(SimpleTestCase):
+    """The pure helpers in `ai_score` (no database)."""
+
+    def test_months_group_in_malaysia_time_oldest_first_and_a_sparse_month_is_not_listed(self):
+        from apps.scholarship import ai_score
+        rows = ai_score.monthly([
+            (snap(), officer(identity='fail'), 'v', at(2026, 3, 31, 17, 0)),   # 1 Apr 01:00 in KL
+            (snap(), officer(), 'v', at(2026, 3, 31, 15, 59)),                 # still 31 Mar in KL
+            (snap(), officer(), 'v', at(2026, 1, 15)),                         # February: nothing
+            (snap(), officer(), 'v', None), (snap(), officer(), 'v')])         # no stamp: no month
+        self.assertEqual(rows, [
+            {'month': '2026-01', 'applications': 1, 'points': 8, 'best': 8, 'lost': 0, 'score_pct': 100},
+            {'month': '2026-03', 'applications': 1, 'points': 8, 'best': 8, 'lost': 0, 'score_pct': 100},
+            {'month': '2026-04', 'applications': 1, 'points': -4, 'best': 8, 'lost': -10, 'score_pct': -50}])
+        self.assertEqual(ai_score.monthly([]), [])
+
+    def test_only_the_latest_twelve_months_are_served(self):
+        from apps.scholarship import ai_score
+        stamps = [at(2025 + (i // 12), i % 12 + 1, 10) for i in range(14)]   # Jan 2025 to Feb 2026
+        rows = ai_score.monthly([(snap(), officer(), 'v', s) for s in reversed(stamps)])
+        self.assertEqual(len(rows), 12)
+        self.assertEqual((rows[0]['month'], rows[-1]['month']), ('2025-03', '2026-02'))
+
+    def test_score_final_takes_a_disagreed_fact_to_pass_and_leaves_the_rest(self):
+        from apps.scholarship import ai_score
+        records = [(snap(), officer(identity='fail'), 'v', at(2026, 5, 1), 'r', 1),
+                   (snap(), officer(identity='fail', academic='fail'), 'v', at(2026, 5, 1), 'r', 2),
+                   (snap(), officer(income='fail'), 'v', at(2026, 5, 1), 'r', 3)]
+        final = ai_score.score_final(records, {1: ('identity',), 2: ('income',)})   # 3: no QC accept
+        # 1 -> all pass (+8); 2 keeps both fails (income was a pass already): -16
+        self.assertEqual((final['facts'], final['points'], final['best'], final['score_pct']), (8, -8, 16, -50))
+        self.assertIsNone(ai_score.score_final(records, {})['score_pct'])
+        self.assertEqual(ai_score.final_verdict(None, ('identity',)), {})
+
+    def test_by_version_is_newest_first_in_natural_order(self):
+        from apps.scholarship.prediction_metrics import latest_first
+        given = ['2026-11-28.9', '', '2026-11-28.10', 'pre-versioning', '2026-12-01.1', '2026-09-19.1']
+        rows = latest_first([{'version': v} for v in given])
+        self.assertEqual([r['version'] for r in rows],
+                         ['2026-12-01.1', '2026-11-28.10', '2026-11-28.9', '2026-09-19.1', 'pre-versioning', ''])
+
+    def test_qc_flips_keeps_the_latest_accept_on_the_current_verdict_only(self):
+        from apps.scholarship.prediction_metrics import _qc_flips
+        records = [(snap(), officer(), 'v', at(2026, 5, 10), 'r', pk) for pk in range(1, 7)]
+        rows = [
+            (1, {'decision': 'accept', 'qc_disagreed': ['identity']}, at(2026, 5, 11)),
+            (2, {'decision': 'accept', 'qc_disagreed': []}, at(2026, 5, 11)),            # a plain accept counts
+            (3, {'decision': 'accept'}, at(2026, 5, 11)),
+            (3, {'decision': 'reject'}, at(2026, 5, 12)),                               # latest is a reject: out
+            (4, {'decision': 'accept', 'qc_disagreed': ['income']}, at(2026, 5, 10)),   # same instant as the verdict: kept
+            (5, None, at(2026, 5, 11)),                                                 # no meta: no decision
+            (6, {'decision': 'accept', 'qc_disagreed': {'identity': 'pass'}}, at(2026, 5, 11)),   # not a list
+            (9, {'decision': 'accept', 'qc_disagreed': ['identity']}, at(2026, 5, 11))]           # not in the set
+        self.assertEqual(_qc_flips(rows, records), {1: ('identity',), 2: (), 4: ('income',), 6: ()})
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestReviewerAndQcScores(TestCase):
+    """E10: both columns score the AI (owner Q1). Reviewer score = against the reviewer's own call; QC
+    score = against the final call after a QC accept, rebuilt from the row's `qc_disagreed`."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = make_org()
+        cls.cohort = make_cohort(programme=make_programme(cls.org))
+        cls.lead = make_admin('org_admin', owning_org=cls.org)
+        cls.super = make_admin('super', super_admin=True)
+        cls.qc = make_admin('qc', owning_org=cls.org)
+        cls.rev_a = make_admin('reviewer', owning_org=cls.org, name='Reviewer Alpha')
+        cls.rev_b = make_admin('reviewer', owning_org=cls.org, name='Reviewer Beta')
+        cls.finance = make_admin('finance', owning_org=cls.org)
+        cls.partner = make_admin('partner', owning_org=cls.org)
+
+        def decided(by, version, when=at(2026, 5, 10), statuses=None, **kw):
+            return make_application('awaiting_qc', outcome='recommend', cohort=cls.cohort,
+                                    ai_verdict_snapshot=snap(statuses), officer_verdict=officer(**kw),
+                                    verdict_decided_by=by.email, verdict_decided_at=when,
+                                    ai_verdict_engine_version=version)
+
+        def qc(app, when, decision='accept', disagreed=None):
+            meta = {'decision': decision, **({'qc_disagreed': disagreed} if disagreed is not None else {})}
+            StaffActivity.objects.create(actor=cls.qc, verb='qc_decision', subject_type='application',
+                                         subject_id=app.id, meta=meta, created_at=when)
+
+        p1 = decided(cls.rev_a, '2026-11-28.9', identity='fail')
+        p2 = decided(cls.rev_a, '2026-11-28.10')
+        p3 = decided(cls.rev_a, 'pre-versioning', income='fail')
+        p4 = decided(cls.rev_a, '2026-11-28.9', academic='fail')
+        decided(cls.rev_b, '2026-12-01.1', when=at(2026, 5, 31, 16, 30), statuses={'identity': 'gap'})
+        qc(p1, at(2026, 5, 11), disagreed=['identity', 'not_a_fact'])   # QC: identity should pass
+        qc(p2, at(2026, 5, 11), disagreed=[])
+        qc(p3, at(2026, 5, 11))
+        qc(p3, at(2026, 5, 12), decision='reopen')     # the latest decision is a send-back: no final call
+        qc(p4, at(2026, 5, 9), disagreed=[])   # older than the verdict: it judged an earlier one (counted, it would keep academic failed: QC 12 of 24 -> 50)
+
+    def body(self, who):
+        r = authed_client(who).get(METRICS)
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def test_reviewer_and_qc_scores_score_the_ai(self):
+        rows = {r['id']: r for r in self.body(self.lead)['by_reviewer']}
+        a, b = rows[self.rev_a.pk], rows[self.rev_b.pk]
+        # A: p1 -4, p2 +8, p3 -4, p4 -4 = -4 of 32 -> -12.5 -> -13 (below zero, half away from zero)
+        self.assertEqual(a['reviewer_score_pct'], -13)
+        # QC: p1 with identity taken to pass (+8) and p2 (+8); p3 sent back, p4's look judged an old verdict.
+        # Were p4's old accept counted, its academic fail would stand (-4): 12 of 24 -> 50, so this pins the time filter.
+        self.assertEqual(a['qc_score_pct'], 100)
+        # B: identity Can't verify but passed (-1), three Certain passes (+6): 5 of 8 -> 63; no QC look
+        self.assertEqual((b['reviewer_score_pct'], b['qc_score_pct']), (63, None))
+        for row in (a, b):   # the old counts stay until the web stops reading them
+            self.assertTrue({'green_failed', 'unsure_passed', 'qc_accepted', 'qc_sent_back'} <= set(row))
+
+    def test_by_month_is_served_in_malaysia_months(self):
+        months = self.body(self.lead)['score']['by_month']
+        self.assertEqual([(m['month'], m['applications'], m['score_pct']) for m in months],
+                         [('2026-05', 4, -13), ('2026-06', 1, 63)])   # 31 May 16:30 UTC is 1 Jun in KL
+        self.assertEqual(months, self.body(self.qc)['score']['by_month'])
+
+    def test_by_version_reaches_a_super_newest_first(self):
+        versions = [v['version'] for v in self.body(self.super)['ai_team']['by_version']]
+        self.assertEqual(versions, ['2026-12-01.1', '2026-11-28.10', '2026-11-28.9', 'pre-versioning'])
+
+    def test_every_gate_is_unchanged(self):
+        from apps.scholarship.models import ScholarshipApplication
+        from apps.scholarship.prediction_metrics import metrics
+        viewer = make_admin('admin', owning_org=self.org)
+        self.assertEqual(set(self.body(self.super)), {'applications', 'score', 'by_reviewer', 'ai_team'})
+        self.assertEqual(set(self.body(self.lead)), {'applications', 'score', 'by_reviewer'})
+        for who in (self.qc, viewer):
+            body = self.body(who)
+            self.assertEqual(set(body), {'applications', 'score'})
+            self.assertTrue(body['score']['by_month'])
+        for who in (self.rev_a, self.finance, self.partner):
+            self.assertEqual(authed_client(who).get(METRICS).status_code, 403)
+            body = metrics(ScholarshipApplication.objects.all(), who)
+            self.assertEqual(set(body), {'applications', 'score'})
+            self.assertEqual((body['applications'], body['score']['by_month']), (0, []))

@@ -93,9 +93,6 @@ function ScoreCell({ t, b }: { t: Translate; b: ScoreBlock }) {
   return (
     <div>
       <div className="text-base font-bold text-brand-fill" data-testid="ai-score-pct">{scorePct(b.score_pct)}</div>
-      <div className="text-xs text-ground-500">
-        {t(`${K}.pointsOfBest`, { points: signed(b.points), best: signed(b.best) })}
-      </div>
       <div className="text-xs text-critical-800">{t(`${K}.lost`, { points: signed(b.lost) })}</div>
     </div>
   )
@@ -110,12 +107,12 @@ export function FactTable({ t, facts }: { t: Translate; facts: Record<string, Fa
         <thead className={HEAD}>
           <tr>
             <th className={THC}>{t(`${K}.col.fact`)}</th>
+            <th className={THC}>{t(`${K}.col.score`)}</th>
             <th className={THC}>{t(`${K}.outcome.right_sure`)}</th>
             <th className={THC}>{t(`${K}.outcome.right_leaning`)}</th>
             <th className={THC}>{t(`${K}.outcome.unsure`)}</th>
             <th className={THC}>{t(`${K}.outcome.wrong_leaning`)}</th>
             <th className={THC}>{t(`${K}.outcome.wrong_sure`)}</th>
-            <th className={THC}>{t(`${K}.col.score`)}</th>
             <th className={THC}>{t(`${K}.col.lostMost`)}</th>
           </tr>
         </thead>
@@ -124,14 +121,11 @@ export function FactTable({ t, facts }: { t: Translate; facts: Record<string, Fa
             const b = facts[f]
             return (
               <tr key={f} className={ROW} data-testid={`ai-fact-${f}`}>
-                <td className={NAME}>
-                  {factName(t, f)}
-                  <div className="text-xs font-normal text-ground-500">{t(`${K}.nFacts`, { n: String(b.facts) })}</div>
-                </td>
+                <td className={NAME}>{factName(t, f)}</td>
+                <td className={TD}><ScoreCell t={t} b={b} /></td>
                 {OUTCOMES.map((o) => (
                   <td key={o} className={`${TD} ${OUTCOME_COLOUR[o]}`}>{b[o]}</td>
                 ))}
-                <td className={TD}><ScoreCell t={t} b={b} /></td>
                 <td className={TD} data-testid={`ai-reasons-${f}`}><ReasonChips t={t} reasons={b.top_reasons} /></td>
               </tr>
             )
@@ -150,20 +144,18 @@ function reviewerName(t: Translate, r: ReviewerRow): string {
   return r.name
 }
 
-/** COUNTS only, per recorder. "Green but failed" and "Unsure but passed" are the served
- *  `green_failed` and `unsure_passed`; the QC columns are the served QC decisions. */
+/** E10: per recorder, how many applications and the two served scores (the AI against the reviewer's
+ *  calls, and against the final call after QC). QC score null = QC has not looked: a dash and words. */
 export function ReviewerTable({ t, rows }: { t: Translate; rows: readonly ReviewerRow[] }) {
   return (
-    <TableFrame minWidth={900} label={t(`${K}.byReviewer`)}>
+    <TableFrame minWidth={640} label={t(`${K}.byReviewer`)}>
       <table className="w-full">
         <thead className={HEAD}>
           <tr>
             <th className={THC}>{t(`${K}.col.reviewer`)}</th>
             <th className={THC}>{t(`${K}.col.applications`)}</th>
-            <th className={THC}>{t(`${K}.col.greenFailed`)}</th>
-            <th className={THC}>{t(`${K}.col.unsurePassed`)}</th>
-            <th className={THC}>{t(`${K}.col.qcAccepted`)}</th>
-            <th className={THC}>{t(`${K}.col.qcSentBack`)}</th>
+            <th className={THC}>{t(`${K}.col.reviewerScore`)}</th>
+            <th className={THC}>{t(`${K}.col.qcScore`)}</th>
           </tr>
         </thead>
         <tbody>
@@ -171,10 +163,15 @@ export function ReviewerTable({ t, rows }: { t: Translate; rows: readonly Review
             <tr key={`${r.id ?? 'x'}-${i}`} className={ROW} data-testid="ai-reviewer-row">
               <td className={NAME}>{reviewerName(t, r)}</td>
               <td className={TD}>{r.applications}</td>
-              <td className={TD}>{r.green_failed}</td>
-              <td className={TD}>{r.unsure_passed}</td>
-              <td className={TD}>{r.qc_accepted}</td>
-              <td className={TD}>{r.qc_sent_back}</td>
+              <td className={`${TD} font-bold text-brand-fill`} data-testid="ai-reviewer-score">
+                {scorePct(r.reviewer_score_pct ?? null)}
+              </td>
+              <td className={`${TD} font-bold text-brand-fill`} data-testid="ai-qc-score">
+                {r.qc_score_pct == null ? (
+                  // The wrapper is positioned so the absolute sr-only text stays inside the scroll box (else it widens the page on a phone).
+                  <span className="relative inline-block"><span aria-hidden="true">{'–'}</span><span className="sr-only">{t(`${K}.noQc`)}</span></span>
+                ) : scorePct(r.qc_score_pct)}
+              </td>
             </tr>
           ))}
         </tbody>

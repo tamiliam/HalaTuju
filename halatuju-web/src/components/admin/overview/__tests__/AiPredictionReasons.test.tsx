@@ -5,7 +5,7 @@
  * (`fail:<code>`, `fail:not_given`, `pass:<band>`); the browser turns it into the real English
  * words, never a raw key. A fact with no lost points shows a dash.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import en from '@/messages/en.json'
 import { AiPredictionBlock } from '../AiPredictionSection'
@@ -48,6 +48,14 @@ describe('the chips on the card', () => {
     expect(screen.getByTestId('ai-reasons-academic').textContent)
       .toBe('Interview revealed something different −50AI said Rule not met, reviewer passed −28')
     expect(screen.getByTestId('ai-reasons-income').textContent).toBe('–')
+  })
+
+  it('draws the chips only while By fact is open', () => {
+    render(<AiPredictionBlock ai={metrics()} t={t} />)
+    fireEvent.click(screen.getByRole('button', { name: 'By fact' }))
+    expect(screen.queryByTestId('ai-reasons-academic')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'By fact' }))
+    expect(screen.getByTestId('ai-reasons-academic')).toBeTruthy()
   })
 
   it('never prints a raw key', () => {
