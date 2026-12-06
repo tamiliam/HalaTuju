@@ -347,22 +347,28 @@ def _member_name(member):
     return name.strip() if isinstance(name, str) else ''      # never the text "True" or "5"
 
 
+def _nameless_members(members):
+    # The same count on both sides, NOT through the cleaner (review round 3): the profile door stores
+    # the list as sent, so a row with no occupation yet is a member too (stored: an old one; sent: an
+    # added one). A row of an unknown role or past the cap is never a member at the application door.
+    if not isinstance(members, list):
+        return 0
+    return sum(1 for m in members[:MAX_OTHER_MEMBERS] if isinstance(m, dict)
+               and isinstance(m.get('role'), str) and m['role'] in ROLE_CODES and not _member_name(m))
+
+
 def new_member_name_error(raw, stored_members=None):
     """'' when the member list passes the name rule, else the message. A name, when given, must be
     text and a person's name (``is_valid_person_name``). Entries saved before names were asked may
     stay nameless; an ADDED entry needs one — the payload may not hold more nameless entries than
-    the stored list did."""
+    the stored list did (``_nameless_members``, occupation or not)."""
     if not isinstance(raw, list):
         return ''
     for member in raw:
         if isinstance(member, dict) and ((member.get('name') is not None and not isinstance(
                 member['name'], str)) or not is_valid_person_name(_member_name(member))):
             return MEMBER_NAME_BAD
-    # Counted after cleaning, on both sides: an entry the cleaner drops (unknown role, past the
-    # cap) is never saved as a member, so it neither needs a name nor hides a nameless one.
-    nameless = sum(1 for m in clean_other_members(raw) if 'name' not in m)
-    stored_nameless = sum(1 for m in clean_other_members(stored_members or []) if 'name' not in m)
-    return MEMBER_NAME_MISSING if nameless > stored_nameless else ''
+    return MEMBER_NAME_MISSING if _nameless_members(raw) > _nameless_members(stored_members) else ''
 
 
 def is_new_family_client(data):
