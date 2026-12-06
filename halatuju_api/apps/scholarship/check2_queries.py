@@ -20,6 +20,9 @@ becomes a verified "resolved query answer" the profile generator may assert (§3
 gaps become student clarify queries. Subjective / sensitive / motivational gaps
 (``motivation_missing``) are the reviewer's, not the student's.
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from django.db import IntegrityError
 from django.utils import timezone
 
@@ -271,6 +274,22 @@ def clarify_overflow_count(application):
     return max(len(pending) - slots, 0)
 
 
+_QUIET = ContextVar('check2_quiet_sync', default=False)
+
+
+@contextmanager
+def quiet_sync():
+    """Family list P2 (owner D5, "a quiet sync with no student notices"): inside this block
+    ``sync_check2_queries`` raises, re-opens and resolves asks exactly as usual, but never calls
+    ``bump_query_notify_on_new_item``, so an ask raised here does not re-announce itself by email.
+    For the first sync after the family list goes live. Safe across threads."""
+    token = _QUIET.set(True)
+    try:
+        yield
+    finally:
+        _QUIET.reset(token)
+
+
 def sync_check2_queries(application):
     """Reconcile the Check-2 AI clarify queries with the live STEP-1 completeness gaps.
     Idempotent + race-safe, mirroring ``resolution.sync_resolution_items``:
@@ -399,7 +418,7 @@ def sync_check2_queries(application):
     if _sync_household_size_confirm(application, existing, now, may_ask=may_ask) | stpm_asks.sync(application, existing, now, may_ask):
         raised_student_visible = True
 
-    if raised_student_visible:
+    if raised_student_visible and not _QUIET.get():   # family list P2: not inside quiet_sync()
         # A new student-visible query/doc-request appeared after the one-time notify →
         # re-announce it via the batched hourly sweep (local import avoids a circular import).
         from .services import bump_query_notify_on_new_item

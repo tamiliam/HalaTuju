@@ -1113,8 +1113,13 @@ class TestTheRulingInWords(WhoseStrBase):
     def test_the_roster_is_the_parents_the_guardian_the_earner_and_the_working_members(self):
         """The comparison set a positive mismatch must be judged against (owner's F1 ruling):
         a father / mother the application records and who is not recorded as deceased or out of
-        contact, a guardian in the roster, the STR route's earner, and every ticked working member.
-        Siblings join ONLY as the earner or a working member."""
+        contact, a guardian in the roster, the STR route's earner, and every working member.
+        Siblings join ONLY as the earner or a working member.
+
+        Owner ruling of 7 Dec 2026 (family list P2, "one list of who works only"): on a WORKED-OUT
+        case (undecided, salary route, a structured roster in Your story) the working members are
+        the people Your story says work. A ticked brother whom Your story does not list is not on
+        the roster; a sister Your story lists as working is, ticked or not."""
         from apps.scholarship.income_str_ownership import str_roster
         app = self.build('salary', 'none', False, 'none')
         self.assertEqual(str_roster(app), ['father', 'mother'])
@@ -1122,11 +1127,27 @@ class TestTheRulingInWords(WhoseStrBase):
         app.other_family_members = [{'role': 'guardian', 'occupation': 'retired'},
                                     {'role': 'sister', 'occupation': 'factory'}]
         app.income_working_members = ['father', 'brother']
-        self.assertEqual(str_roster(app), ['father', 'guardian', 'brother'])
+        self.assertEqual(str_roster(app), ['father', 'guardian', 'sister'])
         app.father_occupation = 'no_contact'
         app.income_working_members = []
         app.income_route, app.income_earner = 'str', 'sister'
         self.assertEqual(str_roster(app), ['guardian', 'sister'])
+
+    def test_a_decided_or_old_case_reads_the_stored_ticks(self):
+        """The other half of the same ruling: a DECIDED case, and an old case with no structured
+        roster, keep the stored ticks as the working members (nothing is worked out for them)."""
+        from apps.scholarship.income_str_ownership import str_roster
+        app = self.build('salary', 'none', False, 'none')
+        app.mother_occupation = 'deceased'
+        app.other_family_members = [{'role': 'guardian', 'occupation': 'retired'},
+                                    {'role': 'sister', 'occupation': 'factory'}]
+        app.income_working_members = ['father', 'brother']
+        app.status = 'awarded'
+        self.assertEqual(str_roster(app), ['father', 'guardian', 'brother'])
+        old = self.build('salary', 'none', False, 'none')
+        old.father_name = old.father_occupation = old.mother_name = old.mother_occupation = ''
+        old.income_working_members = ['brother']
+        self.assertEqual(str_roster(old), ['brother'])
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════
