@@ -240,6 +240,11 @@ person per role JOINED:
 - **D2 (S6b) — accounts that never signed in.**
   - ACTIVE, never signed in, open invitation (a pending invitee): `role -> 'member'`, `permissions -> []`; the
     Invitation keeps the intended role; they join at sign-in. No access changes (they have never used it).
+  - **Scope, from the counts:** D2 deletes exactly the **1** inactive, never-signed-in row with no open invitation.
+    The **3** with a live open invitation are NOT deleted: they become bare invitees (the bullet above) and join
+    at sign-in; the org still wants them. The owner is shown this choice before D2 runs. Open choice for the owner:
+    the **1** ARCHIVED never-signed-in row (archived by Cancel under S1b) is also, under Q2, a record that should
+    not exist; recommended: delete it too in D2, for consistency.
   - REVOKED (or active with NO open invitation), never signed in, not archived (includes a revoked invite with a
     mistyped email): **delete** them (owner ruling Q2, 6 Dec): the account row, its unused login and its
     invitation go. Nothing is archived: a person who never signed in was never a member, so there is no record to
@@ -421,15 +426,15 @@ Count 8 (Q8, who sits at Admins by key alone and in which roles) is the D1 dry r
 prints per-role totals from the derived rule before writing. Table names checked on `43ab1877a`:
 `partner_admins`, `invitations`, `scholarship_applications`, `mentors`.
 
-| # | Result (lead fills) |
+| # | Result (lead, live, read-only, 6 Dec) |
 |---|---|
-| 1 | |
-| 2 | |
-| 3 | |
-| 4 | |
-| 5 | |
-| 6 | |
-| 7 | |
+| 1 | admin active signed-in 2; finance active signed-in 1; org_admin active signed-in 2; reviewer active signed-in 39; reviewer active NOT signed-in 3; reviewer inactive NOT signed-in 1; reviewer inactive ARCHIVED NOT signed-in 1. No qc, no member rows |
+| 2 | 0 (Q3 changes nobody) |
+| 3 | inactive, no open invite: 1 (the stuck seat); active, open invite: 3 (pending invitees) |
+| 4 | 0 (D2 safety passes) |
+| 5 | reviewer 37 (D1 materialises these); no other role |
+| 6 | 0 |
+| 7 | 3 |
 
 ## Debt
 
