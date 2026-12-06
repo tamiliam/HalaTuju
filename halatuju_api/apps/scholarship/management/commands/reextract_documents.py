@@ -82,16 +82,17 @@ def _decided(doc) -> bool:
     return _acad_decided(doc) or _decided_status(getattr(getattr(doc, 'application', None), 'status', None))
 
 
-def _decided_now(doc) -> bool:
+def decided_now(doc) -> bool:
     """Whether the document's case is decided in the database NOW: a recorded decision context or a decided
     status (a case can be decided while a job runs, so the write-time check reads fresh, not the row picked
-    earlier)."""
+    earlier). Shared with `reparse_epf_kept_text` (TD-EPF-1 Path B)."""
     row = (ScholarshipApplication.objects.filter(pk=doc.application_id)
            .values_list('ai_verdict_context', 'status').first())
     if row is None:
         return False
     ctx, status = row
     return (isinstance(ctx, dict) and bool(ctx)) or _decided_status(status)
+
 
 
 def left_out(doc, include_decided=False) -> str:
@@ -308,7 +309,7 @@ class Command(BaseCommand):
 
         done = errors = 0
         for doc in batch:
-            if not include_decided and _decided_now(doc):    # decided since it was picked: leave it be
+            if not include_decided and decided_now(doc):    # decided since it was picked: leave it be
                 self.stdout.write(f'reextract: doc{doc.id} left out: decided_record')
                 continue
             ok, before, after = _read_one(doc, fresh_auth)

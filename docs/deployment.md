@@ -220,6 +220,21 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
    none of item 11's read flags: the new/moved documents are left unread and the LIVE service's hourly
    self-heal reads them with the service's own flags. It needs `SUPABASE_URL` /
    `SUPABASE_SERVICE_ROLE_KEY` (on the job). Read the execution's log for the preview before `--apply`.
+13. **`reparse_epf_kept_text` (TD-EPF-1 Path B, 2026-12-06) re-parses EPF statements from their kept OCR
+   text with the rules reader (1.4.0).** No Storage fetch, no Vision, no Gemini: a statement that would need
+   one is counted `needs_paid` and left alone. It refuses to start without `CLOUD_RUN_JOB` (set by Cloud Run
+   on every job execution), so it never runs from a laptop. Decided cases are skipped, at select and at
+   write time. Output is by class only (no values). The genuineness flag makes the EPF score step run as on
+   the service (text-only scorer, no call); without it the stored score is kept (TD-407). DRY RUN (the
+   default; writes nothing):
+   `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
+   --project <project> --no-log-http --update-env-vars=DOC_GENUINENESS_CHECK_ENABLED=1
+   --args=manage.py,reparse_epf_kept_text` (add `,--ids,<id>,<id>` to limit it; the ids then need gcloud's
+   `^@^` delimiter: `--args="^@^manage.py@reparse_epf_kept_text@--ids@<id>,<id>"`).
+   APPLY — **owner yes at run time only**, after reading the dry run's log:
+   `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
+   --project <project> --no-log-http --update-env-vars=DOC_GENUINENESS_CHECK_ENABLED=1
+   --args=manage.py,reparse_epf_kept_text,--apply`. A second `--apply` writes nothing (unchanged rows).
 
 **Where documents go:** a new retrospective in `docs/retrospectives/`, release notes in
 `docs/releases/`, sprint and incident history in `docs/sprint-history.md`, a domain rule in
