@@ -89,10 +89,14 @@ export function ActivityRow({ a }: { a: Entry }) {
 /**
  * "Add a note…" — one line until it is focused, then three rows, the Staff only `Toggle` (never a
  * checkbox), Cancel and Save (P1-g). Save, Cancel, or Esc on an empty box closes it. Only notes (P1-a).
+ * S5 (owner 3 Dec, Q3): the Staff only toggle is drawn only when the server offers it; a mentor's note is
+ * always plain (`internal: false`), and the server refuses a mentor's Staff only note anyway.
  */
-export function ActivityComposer({ onSave }: {
+export function ActivityComposer({ onSave, canMarkStaffOnly = false }: {
   /** Resolves true when the entry was saved (the box then empties and closes). */
   onSave: (entry: { body: string; internal: boolean }) => Promise<boolean>
+  /** The server's `controls.can_mark_staff_only`; off draws no toggle and sends a plain note. */
+  canMarkStaffOnly?: boolean
 }) {
   const { t } = useT()
   const box = useRef<HTMLTextAreaElement>(null)
@@ -118,7 +122,7 @@ export function ActivityComposer({ onSave }: {
     if (!body.trim() || busy) return
     setBusy(true)
     try {
-      if (await onSave({ body, internal })) close(true)
+      if (await onSave({ body, internal: canMarkStaffOnly && internal })) close(true)
     } finally { setBusy(false) }
   }
 
@@ -132,7 +136,7 @@ export function ActivityComposer({ onSave }: {
         className="block w-full resize-none rounded-lg border border-ground-300 px-3 py-2 text-sm focus:ring-2 focus:ring-info-500" />
       {open && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="min-w-0 max-w-full">
+          {canMarkStaffOnly && <span className="min-w-0 max-w-full">
             <span className="flex items-center gap-2 text-sm text-ground-700">
               <Toggle on={internal} onChange={setInternal} label={t('admin.scholars.activity.staffOnly')} />
               {t('admin.scholars.activity.staffOnly')}
@@ -140,8 +144,8 @@ export function ActivityComposer({ onSave }: {
             <span className="mt-1 block text-xs text-ground-500" data-testid="activity-staff-only-hint">
               {t('admin.scholars.activity.staffOnlyHint')}
             </span>
-          </span>
-          <span className="flex items-center gap-2">
+          </span>}
+          <span className="ml-auto flex items-center gap-2">
             <button type="button" onClick={() => close()} disabled={busy}
               className="rounded-lg px-3 py-2 text-sm font-medium text-ground-700 hover:bg-ground-50 disabled:opacity-50 max-md:min-h-11">
               {t('admin.scholars.activity.cancel')}

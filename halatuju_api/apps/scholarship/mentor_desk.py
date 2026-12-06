@@ -27,6 +27,8 @@ The HTTP shapes are `views_admin/mentor_students.py`; the meeting validation and
   first leaves nothing open of theirs, and the log is refused (`not_found`, the same 404). A saved
   meeting is never edited. A CONCERN ("Tell the team I am worried about this student") rides on the
   meeting and logs `mentor_concern_raised`; staff clear it (`mentoring.handle_concern`).
+- NOTES (S5, owner 3 Dec): the mentor adds a plain note from the scholar FILE's activity log, not this desk
+  (`add_own_note`, under the same lock and re-check; `views_admin.base.note_rights` decides who).
 - NO EMAIL to anyone, ever, from this door (the system never emails a mentor; the student is not told).
 """
 from django.db import transaction
@@ -210,3 +212,19 @@ def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes=
                                      'mentor': mentoring.mentor_name(current.mentor),
                                      'session_id': session.pk})
     return session
+
+
+def add_own_note(login, application, assignment, body):
+    """S5 (owner 3 Dec, Q1 = B, Q2, Q3): the caller's PLAIN note on their current student's activity log —
+    kind `note`, never "Staff only" — under 7b's row lock, RE-CHECKED as `log_own_session` does: a staff
+    End, a change of mentor, a Deactivate or a closure that committed first leaves no open row of theirs,
+    and nothing is written (`not_found`, the same 404: a mentor never reaches a closed file, so never
+    409). `assignment` is the one `views_admin.base.note_rights` found. Raises `MentoringError`, or
+    `activity.ActivityError` (empty_body / too_long). Returns the row."""
+    from . import activity
+    with transaction.atomic():
+        row, current = mentoring._locked_open(application)
+        if (current is None or current.pk != assignment.pk or current.mentor_id != login.mentor_id
+                or current.mentor.deactivated_at is not None or not maintenance_scope.is_in_maintenance(row)):
+            raise MentoringError('not_found')
+        return activity.add_entry(row, 'note', body, actor_email=login.email or '', internal=False)

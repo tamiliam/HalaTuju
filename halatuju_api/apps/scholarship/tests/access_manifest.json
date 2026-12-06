@@ -3558,14 +3558,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a"
+    "admin_a",
+    "mentor_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a (S5, owner 3 Dec: the mentor of this scholar now adds a plain note); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/contract/",

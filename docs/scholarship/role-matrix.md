@@ -310,10 +310,14 @@ narrows **inside** the organisation fence and can never widen it.
   documents, money and family data on it. **Scope:** `mentor_desk.current_assignments` (open assignment,
   own organisation, in maintenance, never their own application); anything else per-scholar is one 404.
   **End condition:** access ends the moment the mentoring ends (the student leaves the list; every door
-  404s). **Read-only:** every write answers 403 on their own student, 404 elsewhere; the file serves
-  `mentor_view: true` and the web shows no control. "Staff only" activity rows and their counts never
-  reach them. A person holding `scholars` who also mentors reads the whole organisation (`'all'` wins).
-  Meetings are still logged on My students, unchanged.
+  404s). **Read-only but one write:** every write answers 403 on their own student, 404 elsewhere, except
+  a plain activity note (S5, owner 3 Dec): the CURRENT mentor may add `kind: 'note'` on that student
+  (`base.note_rights`; other kinds 400, "Staff only" 400; after the mentoring ends 404). The file serves
+  `mentor_view: true`, `can_write_activity: true` and `can_mark_staff_only: false`; the web draws only the
+  note box, without the "Staff only" toggle. "Staff only" activity rows and their counts never reach them.
+  A View scholars holder without Manage who mentors a student may note that student only (Q5). A person
+  holding `scholars` who also mentors reads the whole organisation (`'all'` wins). Meetings are still
+  logged on My students, unchanged. Mentor switches: TD-NEW-S5a.
 - **Menu row:** `perms: ['scholars']`, roles super / org_admin / admin / source_partner / mentor, plus a
   staff member who mentors (`staffMentors`), inside a gift (`needsProgramme`; a mentor login skips the gift
   wait). A `source_partner` keeps the row and sees `components/source/*`.

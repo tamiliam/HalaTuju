@@ -89,6 +89,13 @@ MONEY_CALLERS = ('see_all_prepare_a', 'review_prepare_a')
 #: them to the credit routes and drives one credit through the chain (`test_a_credit_runs_by_switch`).
 CREDIT_CALLERS = ('sponsors_editor_a',)
 
+#: S5 (owner 3 Dec, Q1 = B, Q5): the mentor callers, by assignment and not by label. Not manifest columns but
+#: `mentor_a` (the assigned one): `test_s5_nobody_changes` holds them to the activity POST and every other scholar
+#: write. `mentor_unassigned_a` mentors nobody; `mentor_past_a`'s assignment to student A has ENDED;
+#: `staff_mentor_view_a` is a team member with View scholars (not Manage) holding a mentor record — student A
+#: has ONE open assignment (mentor_a's), so the test moves it to them inside a rolled-back block.
+MENTOR_CALLERS = ('mentor_a', 'mentor_unassigned_a', 'mentor_past_a', 'staff_mentor_view_a')
+
 #: Callers that authenticate with a shared secret instead of a JWT. They carry no JWT, so on every
 #: other route they ARE the anonymous caller (only the three internal views read these headers —
 #: `cron.py` X-Cron-Secret, `cron.py` X-Vircle-Secret, `intake.py` X-Twilio-Signature).
@@ -301,7 +308,7 @@ def build_world():
     from apps.scholarship import pool
     from apps.scholarship.models import (
         AwardWithdrawalRequest, BankAccount, Consent, Disbursement, Donation, GraduationMessage,
-        Invitation, Invoice, InvoiceReceipt, Letter, MentorAssignment, OrgBillingCorrection,
+        Invitation, Invoice, InvoiceReceipt, Letter, Mentor, MentorAssignment, OrgBillingCorrection,
         OrgRequest, PaymentRun, PaymentRunItem, ProgrammeReferralSource, Referee, ResolutionItem,
         SemesterResult, Sponsor, SponsorProgrammeMembership, Sponsorship,
     )
@@ -368,6 +375,11 @@ def build_world():
     PartnerAdmin.objects.filter(pk=w.scholars_manager_a.pk).update(permissions=[*viewer, 'scholars.approve'])
     for who in (w.admin_invited_a, w.scholars_viewer_a, w.scholars_manager_a):
         who.refresh_from_db()
+    # S5 (Q5): View scholars (the viewer's list, no Manage) and a mentor record of organisation A.
+    w.staff_mentor_view_a = make_admin('admin', owning_org=w.org_a, pre_s4=True)
+    PartnerAdmin.objects.filter(pk=w.staff_mentor_view_a.pk).update(
+        permissions=viewer, mentor=Mentor.objects.create(organisation=w.org_a))
+    w.staff_mentor_view_a.refresh_from_db()
     # Review round 2 (H1): two keys that WRITE but give no READ of a case, outside JWT_ROLES like the
     # granted member. `test_access_matrix` sweeps them in the case-stage replay, where they are allowed nowhere.
     # S4: `scholars_only_a` is View scholars alone (made as before 0101, so it writes nothing at all now), and
@@ -390,6 +402,8 @@ def build_world():
     w.source_a = make_admin('source_partner', owning_org=w.org_a, source=w.source_obj_a)
     w.mentor_a = make_admin('mentor', owning_org=w.org_a)
     w.mentor_obj_a = w.mentor_a.mentor
+    w.mentor_unassigned_a = make_admin('mentor', owning_org=w.org_a)
+    w.mentor_past_a = make_admin('mentor', owning_org=w.org_a)
 
     w.student_a = make_shortlistable_student()
     w.student_b = make_shortlistable_student()
@@ -399,6 +413,9 @@ def build_world():
     # guarantor-PIN routes have a rightful caller: they act on the caller's own current case.
     w.app_b = make_application('awarded', cohort=w.cohort_a, student=w.student_b,
                                reviewer=w.reviewer_a2)
+    # S5: an ENDED assignment of `mentor_past_a` to student A, then mentor_a's open one.
+    past = MentorAssignment.objects.create(application=w.app_a, mentor=w.mentor_past_a.mentor)
+    MentorAssignment.objects.filter(pk=past.pk).update(ended_at=timezone.now())
     MentorAssignment.objects.create(application=w.app_a, mentor=w.mentor_obj_a)
 
     # ── money around student A ──
@@ -524,6 +541,6 @@ def build_world():
     for role in SECRET_ROLES:
         w.clients[role] = APIClient(raise_request_exception=False)
     for role in ('admin_granted_a', *WRITERS_WITHOUT_A_READ, *PAYMENT_CALLERS, *CREDIT_CALLERS, *SCHOLAR_CALLERS,
-                 *MONEY_CALLERS):
+                 *MONEY_CALLERS, *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
         w.clients[role] = authed_client(getattr(w, role), APIClient(raise_request_exception=False))
     return w

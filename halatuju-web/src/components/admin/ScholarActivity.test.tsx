@@ -154,7 +154,7 @@ it('the Activity tab filters on the server; the side panel has no filter', async
 })
 
 it('the composer is one line until focused, and Esc on an empty box closes it', async () => {
-  render(<ScholarActivity id={7} token="tok" />)
+  render(<ScholarActivity id={7} token="tok" canMarkStaffOnly />)
   await screen.findByText('Talked through a study plan.')
   const box = screen.getByRole('textbox', { name: 'admin.scholars.activity.addLabel' }) as HTMLTextAreaElement
   expect(box.rows).toBe(1)
@@ -176,7 +176,7 @@ it('the composer is one line until focused, and Esc on an empty box closes it', 
 })
 
 it('Save posts a note with the staff-only flag, then re-reads and closes the box', async () => {
-  render(<ScholarActivity id={7} token="tok" />)
+  render(<ScholarActivity id={7} token="tok" canMarkStaffOnly />)
   await screen.findByText('Talked through a study plan.')
   const box = screen.getByPlaceholderText('admin.scholars.activity.placeholder') as HTMLTextAreaElement
   fireEvent.focus(box)
@@ -190,6 +190,20 @@ it('Save posts a note with the staff-only flag, then re-reads and closes the box
   expect(mockToast).toHaveBeenCalledWith('admin.scholars.activity.saved', 'success')
   await waitFor(() => expect(box.rows).toBe(1))
   expect(box.value).toBe('')
+})
+
+it('S5: a mentor (no Staff only offer) sees no toggle and no hint, and the note goes plain', async () => {
+  render(<ScholarActivity id={7} token="tok" />)
+  await screen.findByText('Talked through a study plan.')
+  const box = screen.getByPlaceholderText('admin.scholars.activity.placeholder') as HTMLTextAreaElement
+  fireEvent.focus(box)
+  expect(box.rows).toBe(3)
+  expect(screen.queryByRole('switch')).toBeNull()
+  expect(screen.queryByTestId('activity-staff-only-hint')).toBeNull()
+  fireEvent.change(box, { target: { value: 'Called about the semester.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'admin.scholars.activity.save' }))
+  await waitFor(() => expect(mockApi.addScholarActivity).toHaveBeenCalledWith(
+    7, { kind: 'note', body: 'Called about the semester.', internal: false }, { token: 'tok' }))
 })
 
 it('a closed file has no composer', async () => {

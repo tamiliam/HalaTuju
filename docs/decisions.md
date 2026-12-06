@@ -41,6 +41,30 @@ Owner decision, yes on 2 Dec 2026, confirmed 3 Dec 2026 11:00 MYT after seeing t
 - **Left on purpose.** The `receives_jkm` field and column stay (no migration); the Django admin and read-only serializers still show it; the profile writer still gets it gated "do not claim". Nothing turns it into a flag.
 - **Ship.** API and web in the same train, never web first. See the 2026-12-03 CHANGELOG entry.
 
+## 2026-12-03 — Mentors add plain notes on a scholar they mentor now (sprint S5)
+
+Owner rulings, 3 Dec (programme ACCESS-BY-SWITCHES S5, brief `docs/plans/2026-11-25-s5-mentor-notes-brief.md`).
+Services: both. Migration: none. No data step, no new strings.
+- **Q1 = B, the power comes with the assignment.** A mentor may add a note on a scholar while they hold that
+  scholar's OPEN mentor assignment (own organisation, file in maintenance). No switch, no stored key. The rule's one
+  home is `views_admin.base.note_rights` (Manage scholar files on the file's organisation: every manual kind and
+  "Staff only"; else the current mentor: a plain note; else nothing). The write re-checks the assignment under the
+  mentoring row lock (`mentor_desk.add_own_note`), so a note racing an End or a close is refused. When the
+  mentoring ends the power ends: the next note is 404. The Mentor role gets its own switches later (TD-NEW-S5a).
+- **Q2, plain notes only.** A mentor's note is `kind: 'note'`; call, meeting, email and system are 400 `bad_kind`.
+  Meetings stay on My students, unchanged.
+- **Q3, no "Staff only" for mentors.** A mentor can neither mark a note "Staff only" (400 `staff_only_not_allowed`)
+  nor see such rows (unchanged since S1-h). The file serves `controls.can_mark_staff_only`; the web draws the toggle
+  only when it is true and otherwise sends `internal: false`. A mentor's notes are therefore never hidden from a
+  future student view of the log (TD-NEW-S5b).
+- **Q4, the name rule is unchanged.** A note's writer is named to readers of the Mentoring tab and is "A mentor" to
+  everyone else; the mentor's own reply after a Save uses the same names-only rule as their reads.
+- **Q5, team members who mentor.** A View scholars holder without Manage scholar files who mentors a scholar may
+  add a plain note on that scholar only; on any other scholar their answer is today's 403.
+- **Answer order.** 403, then 409 `file_closed`, then 400 `bad_kind` / `staff_only_not_allowed` (the brief first said 400 before 409; the code keeps Manage holders' answers unchanged, and the 409 only reaches callers who can already read the file).
+- **Unchanged for everyone else** (`test_s5_nobody_changes.py`): the note's answer and the served
+  `can_write_activity` move only for the current mentors; every other scholar write still refuses every mentor.
+
 ## 2026-11-28 — TD-799: a spending row's direction comes from its DuitNow type alone
 
 Vircle's export swapped the TX Type words around 16 Nov 2026: a payment to a shop arrives as "Received" (Entry Type DEBIT) and money in from a person as "Spend" (CREDIT). Older files carry the old, correct words, and Entry Type has drifted too. The DuitNow type is the one column that has meant the same thing in every export.
