@@ -409,7 +409,7 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     if gifts:
         from apps.courses import staff_gift
         staff_gift.set_gifts(admin, gifts)
-    if joined and not super_admin:
+    if joined and not super_admin and not _UNJOINED:
         _seed(admin)
     return admin
 

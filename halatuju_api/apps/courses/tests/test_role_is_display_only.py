@@ -32,6 +32,9 @@ S3 / M4b (2026-11-23): wallet credits and the Vircle ID correction read switches
 four money GATE-LEFT entries and their pins (record, cancel, the credit steps, the Vircle ID); 10 stay, all
 TARGET. One new SEPARATION lead read: the maker's seat (`credit_steps.may_record`) keeps the organisation admin
 out, so the approver stays free to countersign (owner Q-A).
+
+S6b-2b (2026-12-06): Admins / Reviewers read stored membership (owner Q5, Q8), so `in_reviewers`, `mentors_now`
+and `_refuse_unlisted` read no label and their entries are DELETED; the membership row's own role column is DISPLAY.
 """
 import ast
 import os
@@ -125,8 +128,6 @@ ALLOWLIST = {
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/models_staff.py::PartnerAdmin.is_super': ('OVERRIDE', 'owner override',
         'the definition of a super (label or flag)'),
-    'courses/models_staff.py::PartnerAdmin.mentors_now': ('DISPLAY', 'account kind',
-        'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/models_staff.py::PartnerAdmin.source_binding_problem': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/models_staff.py::TeamRoleMembership.Meta': ('DISPLAY', 'S6a membership',
@@ -139,6 +140,19 @@ ALLOWLIST = {
         "a bare invitee's Resend keeps the invitation's intended role (a write, not a gate)"),
     'courses/staff_membership.py::sync': ('DISPLAY', 'S6a membership',
         "closes the membership rows by their OWN role column (a write), not PartnerAdmin.role"),
+    # S6b-2b (readers use stored membership): the membership row's OWN role column, not PartnerAdmin.role.
+    'courses/staff_membership.py::_open_q': ('DISPLAY', 'S6b membership',
+        "the open-row test by the membership row's OWN role column (Admins / Reviewers), not PartnerAdmin.role"),
+    'courses/staff_membership.py::join': ('DISPLAY', 'S6b membership',
+        "the writer opens a row by its OWN role column (Add / first sign-in), not PartnerAdmin.role"),
+    'courses/staff_membership.py::leave': ('DISPLAY', 'S6b membership',
+        "the writer closes a row by its OWN role column (Remove), not PartnerAdmin.role"),
+    'courses/staff_membership.py::_derived_reviewer': ('DISPLAY', 'S6a membership',
+        'the pre-S6b Reviewers rule, read ONLY by the D1 seed and the test oracle; no reader asks it (Q5)'),
+    'courses/staff_tables.py::_holds': ('DISPLAY', 'S6b membership',
+        "Admins / Reviewers read the person's open membership rows (a join, owner Q8), not PartnerAdmin.role"),
+    'scholarship/assignee_filter.py::current_reviewers': ('DISPLAY', 'account kind',
+        'the Reviewers membership decides; the label only keeps a super (an account kind) off the list'),
     'courses/admin.py::PartnerAdminAdmin.save_model': ('DISPLAY', 'S6a membership',
         "a role change writes the new role's preset as a list (a write, not a gate)"),
     'courses/referral_links.py::mark_refusal': ('DISPLAY', 'account kind',
@@ -179,8 +193,6 @@ ALLOWLIST = {
     'courses/staff_tables.py::invite_permissions': ('DISPLAY', 'M2b presets',
         'label -> the starting list an invite writes (the admin preset gains ADMIN_PRESET_V2; an organisation '
         'admin the full set, M3c D3); a write, not a gate'),
-    'courses/staff_tables.py::in_reviewers': ('DISPLAY', 'T5a tables',
-        'table membership'),
     'courses/views_admin.py::PartnerAdminMixin.get_partner_students': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/staff_fence.py::_deletable_now': ('GATE-LEFT', 'target rule',
@@ -253,8 +265,6 @@ ALLOWLIST = {
         'which rows the Permissions editor can edit (team labels)'),
     'scholarship/staff_permissions_admin.py::may_edit': ('DISPLAY', 'T5a tables',
         'editable flag: team labels, or an organisation admin\'s card for a super (M3c D1); one rule with the PATCH'),
-    'scholarship/staff_permissions_admin.py::_refuse_unlisted': ('DISPLAY', 'T5a tables',
-        'keeps a reviewer-tab label listed'),
     'scholarship/staff_permissions_admin.py::change_permissions': ('DISPLAY', 'T5a tables',
         'guards the row it rewrites'),
     'scholarship/staff_person.py::on_reviewer_route': ('DISPLAY', 'T5a tables',
@@ -463,10 +473,12 @@ LEAD_READS = {
         'an organisation admin\'s invitation writes the organisation admin\'s full set (a write, not a gate)'),
     'courses/staff_tables.py::joins_at_sign_in': (1, 'DISPLAY', 'S6b invite order',
         'an organisation admin invitation is written bare and joined at sign-in (a write, not a gate)'),
-    'courses/staff_membership.py::derived_roles': (1, 'DISPLAY', 'S6a membership',
-        'the dual write records the lead tier as the org_admin role row (a write, not a gate)'),
-    'courses/staff_tables.py::in_reviewers': (1, 'DISPLAY', 'T5a tables',
-        'the Reviewers table lists an organisation admin who joined it (lead_reviews)'),
+    'courses/staff_membership.py::<module>': (1, 'DISPLAY', 'S6b membership',
+        'OF_LABEL: a label switch to the lead tier joins the org_admin row (a write, not a gate)'),
+    'courses/staff_membership.py::seat_roles': (1, 'DISPLAY', 'S6a membership',
+        'the D1 seed / test oracle records the lead tier as the org_admin row (never a reader)'),
+    'courses/staff_membership.py::_derived_reviewer': (1, 'DISPLAY', 'S6a membership',
+        'the pre-S6b rule (an organisation admin who joined Reviewers): the D1 seed / test oracle only'),
     'courses/staff_tables.py::in_admins': (1, 'TARGET', 'M3a A4',
         'the organisation admin always sits in Admins, by role'),
     'courses/staff_tables.py::groups_to_leave': (1, 'TARGET', 'M3a A4',

@@ -15,6 +15,7 @@ import datetime
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership, staff_tables
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin
@@ -190,7 +191,6 @@ class TestFenceAndRefusals(TestCase):
         self.assertIsNone(_fresh(qc).permissions)
         self.assertFalse(StaffPermissionChange.objects.filter(target=qc).exists())
         # And the QC hat never seats them at Admins (it is not an admin key).
-        from apps.courses import staff_tables
         self.assertEqual(staff_tables.tables(_fresh(target)), ('reviewers',))
 
     def test_a_revoked_person_is_restored_first(self):
@@ -256,6 +256,7 @@ class TestSavingAndHistory(TestCase):
         target = make_admin('admin', owning_org=self.org)
         _patch(self.org_admin, target, ['see_all'])
         email = target.email
+        staff_membership.erase_history(target)   # S6b: a joined Admin; the member FK is PROTECT
         target.delete()
         h = StaffPermissionChange.objects.get()
         self.assertEqual((h.target_id, h.target_email), (None, email))
@@ -274,9 +275,9 @@ class TestCasesAreNeverStranded(TestCase):
         # leaves). `['qc']` is stored as `see_all` + `qc`, so the case stays openable: allowed (was 409).
         target = make_admin('reviewer', owning_org=self.org)
         make_application('assigned', reviewer=target, cohort=self.cohort)
-        # A set with neither key is refused (People's own rule answers first for a Reviewer label).
+        # Neither key: the STRANDING rule refuses (S6b, owner Q5: was 400 would_leave_people; they stay a Reviewer).
         r = _patch(self.org_admin, target, ['spending'])
-        self.assertEqual((r.status_code, r.json()['code']), (400, 'would_leave_people'))
+        self.assertEqual((r.status_code, r.json()['code']), (409, 'has_open_cases'))
         self.assertIsNone(_fresh(target).permissions)
         for dry in (True, False):
             r = _patch(self.org_admin, target, ['qc'], dry_run=dry)
@@ -298,30 +299,27 @@ class TestCasesAreNeverStranded(TestCase):
         self.assertEqual(_patch(self.org_admin, target, ['see_all', 'spending', 'review']).status_code,
                          200)
 
-    def test_an_admin_dropping_review_but_keeping_see_all_is_refused(self):
-        # LABELS review round 2: `see_all` still OPENS the case, but out of Reviewers they could no longer
-        # WORK it (TD-613's `holder_can_review`), so the case would need a new holder.
+    def test_an_admin_dropping_review_but_keeping_see_all_stays_in_reviewers_and_is_allowed(self):
+        """S6b (owner Q5, Q8): dropping `review` keeps them in Reviewers (was 409 has_open_cases): not stranded."""
         target = make_admin('admin', owning_org=self.org, permissions=['see_all', 'review'])
-        before = _fresh(target).permissions
         app = make_application('assigned', reviewer=target, cohort=self.cohort)
         r = _patch(self.org_admin, target, ['see_all'])
-        self.assertEqual((r.status_code, r.json()['code'], r.json()['open_cases']),
-                         (409, 'has_open_cases', 1))
-        self.assertIn('Review assigned students', r.json()['error'])
-        self.assertEqual(_fresh(target).permissions, before)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(('review' in _fresh(target).permissions, staff_tables.in_reviewers(_fresh(target))), (0, 1))
         self.assertTrue(holder_can_review(_fresh(target)))
         self.assertFalse(needs_new_holder(app))
 
-    def test_an_org_admin_dropping_review_but_keeping_see_all_is_refused(self):
+    def test_an_org_admin_dropping_review_but_keeping_see_all_stays_in_reviewers_and_is_allowed(self):
+        """S6b (owner Q5, Q8): as for an Admin; the Reviewers seat is a membership (was 409 has_open_cases)."""
         lead = make_admin('org_admin', owning_org=self.org, uid='strand-lead',
                           permissions=['see_all', 'review'])
         app = make_application('assigned', reviewer=lead, cohort=self.cohort)
         self.assertTrue(holder_can_review(_fresh(lead)))
         boss = make_admin('super', uid='strand-boss')
         r = _patch(boss, lead, ['see_all'])
-        self.assertEqual((r.status_code, r.json()['code'], r.json()['open_cases']),
-                         (409, 'has_open_cases', 1), r.content[:300])
-        self.assertIn('review', _fresh(lead).permissions)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(('review' in _fresh(lead).permissions, staff_tables.in_reviewers(_fresh(lead))), (False, True))
+        self.assertTrue(holder_can_review(_fresh(lead)))
         self.assertFalse(needs_new_holder(app))
 
     def test_removing_see_all_from_an_admin_holding_a_case_is_refused_unless_review_stays(self):
@@ -547,14 +545,16 @@ class TestReviewFixes(TestCase):
         cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=SEEN)
 
     # 1 (HIGH) — nobody vanishes from People.
-    def test_a_reviewer_or_qc_must_keep_review_or_qc(self):
+    def test_a_reviewer_or_qc_with_every_reviewer_switch_off_stays_a_reviewer(self):
+        """S6b (owner Q5): every switch off, they stay a Reviewer until removed (was 400 would_leave_people)."""
         rev = make_admin('reviewer', owning_org=self.org)
         qc = make_admin('qc', owning_org=self.org)
         for target, keys in ((rev, ['spending']), (rev, []), (qc, ['see_all', 'spending'])):
             for dry in (True, False):
                 r = _patch(self.org_admin, target, keys, dry_run=dry)
-                self.assertEqual((r.status_code, r.json()['code']), (400, 'would_leave_people'), keys)
-        self.assertIsNone(_fresh(rev).permissions)
+                self.assertEqual(r.status_code, 200, (keys, r.content[:300]))
+            self.assertTrue(staff_tables.in_reviewers(_fresh(target)), keys)
+        self.assertEqual(_fresh(rev).permissions, [])
         self.assertEqual(_patch(self.org_admin, rev, ['see_all', 'qc']).status_code, 200)
         self.assertEqual(_patch(self.org_admin, qc, ['review']).status_code, 200)
         # Admin / Finance are listed by ROLE on the Admins tab, so an empty set stays reachable.

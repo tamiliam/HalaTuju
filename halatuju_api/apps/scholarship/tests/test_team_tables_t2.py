@@ -30,6 +30,7 @@ from apps.scholarship import invitations, staff_tables_admin as sta
 from apps.scholarship.models import Invitation, StaffPermissionChange
 from apps.scholarship.tests.factories import (
     ORG_ADMIN_MIGRATED, TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
+    make_working_admin,
 )
 
 TEAM = '/api/v1/admin/team/{}/'
@@ -59,10 +60,15 @@ class _Base(TestCase):
     def fresh(self, a):
         return PartnerAdmin.objects.get(pk=a.pk)
 
+    def lead_signs_in(self):
+        """S6b (owner Q1): only a member (signed in) joins a role, the org admin included."""
+        PartnerAdmin.objects.filter(pk=self.lead.pk).update(first_seen_at=timezone.now())
+        self.lead = self.fresh(self.lead)
+
 
 class AddToAdmins(_Base):
     def test_a_reviewer_gets_see_all_and_scholars_on_top_of_the_materialised_preset_and_keeps_their_role(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_working_admin('reviewer', owning_org=self.org)    # S6b Q1: only a member is added
         r = self.act(self.lead, 'admins', rev, 'add')
         self.assertEqual(r.status_code, 200, r.content[:300])
         rev = self.fresh(rev)
@@ -78,7 +84,7 @@ class AddToAdmins(_Base):
                          (['review'], ['review', 'see_all', 'scholars', *v2.ADMIN_PRESET_V2]))
 
     def test_a_dry_run_writes_nothing_and_names_the_widened_files(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_working_admin('reviewer', owning_org=self.org)    # S6b Q1: only a member is added
         r = self.act(self.lead, 'admins', rev, 'add', dry_run=True)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['added'], ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
@@ -86,13 +92,13 @@ class AddToAdmins(_Base):
         self.assertIsNone(self.fresh(rev).permissions)
 
     def test_a_qc_holder_is_refused_and_never_offered(self):
-        qc = make_admin('qc', owning_org=self.org)
+        qc = make_working_admin('qc', owning_org=self.org)           # S6b Q1: a member, so the QC rule answers
         r = self.act(self.lead, 'admins', qc, 'add')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'qc_sees_all'))
         self.assertNotIn(qc.pk, self.candidates(self.lead, 'admins'))
 
     def test_already_there_is_refused_and_never_offered(self):
-        adm = make_admin('admin', owning_org=self.org)
+        adm = make_working_admin('admin', owning_org=self.org)       # S6b Q1: a member, so already_in answers
         self.assertEqual(self.act(self.lead, 'admins', adm, 'add').json()['code'], 'already_in')
         self.assertNotIn(adm.pk, self.candidates(self.lead, 'admins'))
         self.assertNotIn(self.lead.pk, self.candidates(self.lead, 'admins'))
@@ -112,14 +118,16 @@ class AddToAdmins(_Base):
         self.assertEqual(sp.resolve(m), ('see_all', 'scholars'))
 
     def test_a_mentor_who_has_not_signed_in_is_not_offered_or_added(self):
+        """S6b (owner Q1): anyone never signed in is refused with ``not_arrived`` before any other rule
+        (was ``not_eligible``, the mentor-login rule): they are not a member yet."""
         m = make_admin('mentor', owning_org=self.org)
         self.assertNotIn(m.pk, self.candidates(self.lead, 'reviewers'))
-        self.assertEqual(self.act(self.lead, 'reviewers', m, 'add').json()['code'], 'not_eligible')
+        self.assertEqual(self.act(self.lead, 'reviewers', m, 'add').json()['code'], 'not_arrived')
 
 
 class AddToReviewers(_Base):
     def test_an_admin_gets_review_and_loses_nothing(self):
-        adm = make_admin('admin', owning_org=self.org)
+        adm = make_working_admin('admin', owning_org=self.org)       # S6b Q1: only a member is added
         r = self.act(self.lead, 'reviewers', adm, 'add')
         self.assertEqual(r.status_code, 200, r.content[:300])
         adm = self.fresh(adm)
@@ -130,8 +138,8 @@ class AddToReviewers(_Base):
         self.assertEqual(st.tables(adm), ('admins', 'reviewers'))
 
     def test_a_finance_person_gets_review_and_keeps_approving(self):
-        fin = make_admin('finance', owning_org=self.org)
-        self.act(self.lead, 'reviewers', fin, 'add')
+        fin = make_working_admin('finance', owning_org=self.org)     # S6b Q1: only a member is added
+        self.assertEqual(self.act(self.lead, 'reviewers', fin, 'add').status_code, 200)
         fin = self.fresh(fin)
         self.assertEqual(fin.permissions, ['review', 'payments_approve'])
         self.assertTrue(fin.has_perm('payments_approve'))
@@ -145,16 +153,17 @@ class AddToReviewers(_Base):
         self.assertEqual((m.role, m.permissions), ('reviewer', ['review']))
         self.assertEqual(st.tables(m), ('reviewers', 'mentors'))
 
-    def test_the_add_sheet_flags_a_never_signed_in_invitee_and_still_offers_them(self):
-        # Owner 2026-12-02: a pending invitee stays addable on the Add sheet, but the row says
-        # signed_in False (the one `staff_lifecycle.has_signed_in` rule) so the sheet can label it.
+    def test_the_add_sheet_offers_members_only_never_a_never_signed_in_invitee(self):
+        """S6b (owner Q1, reverses 2 Dec "a pending invitee stays addable"): an invitee is not a member, so
+        the Add sheet never offers them and the Add refuses them (``not_arrived``); a member is offered."""
         pending = make_admin('admin', owning_org=self.org)
-        working = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now())
+        working = make_working_admin('admin', owning_org=self.org)
         r = authed_client(self.lead).get(CANDIDATES.format('reviewers'))
         self.assertEqual(r.status_code, 200, r.content[:300])
         rows = {c['id']: c for c in r.json()['candidates']}
-        self.assertIs(rows[pending.pk]['signed_in'], False)
+        self.assertNotIn(pending.pk, rows)
         self.assertIs(rows[working.pk]['signed_in'], True)
+        self.assertEqual(self.act(self.lead, 'reviewers', pending, 'add').json()['code'], 'not_arrived')
 
 
 class Fences(_Base):
@@ -307,6 +316,7 @@ class Remove(_Base):
 class OrgAdminJoinsReviewers(_Base):
     def test_self_add_works_and_keeps_the_stored_keys_with_review_first(self):
         # M3a A6: the row is the shape 0098 left it in; Add adds 'review' and keeps every stored key.
+        self.lead_signs_in()                       # S6b Q1: the org admin joins Reviewers once a member
         self.assertEqual(self.fresh(self.lead).permissions, list(ORG_ADMIN_MIGRATED))
         self.assertIn(self.lead.pk, self.candidates(self.lead, 'reviewers'))
         r = self.act(self.lead, 'reviewers', self.lead, 'add')
@@ -367,12 +377,14 @@ class OrgAdminJoinsReviewers(_Base):
 
     def test_a_super_may_add_and_remove_them(self):
         caller = make_admin('super', super_admin=True)
+        self.lead_signs_in()                       # S6b Q1: only a member joins a role
         self.assertEqual(self.act(caller, 'reviewers', self.lead, 'add').status_code, 200)
         self.assertEqual(self.act(caller, 'reviewers', self.lead, 'remove').status_code, 200)
         self.assertEqual(self.fresh(self.lead).permissions, list(ORG_ADMIN_MIGRATED))   # M3a A6: not NULL
 
     def test_self_remove_takes_only_review_and_is_refused_with_open_cases(self):
-        self.act(self.lead, 'reviewers', self.lead, 'add')
+        self.lead_signs_in()                       # S6b Q1: only a member joins a role
+        self.assertEqual(self.act(self.lead, 'reviewers', self.lead, 'add').status_code, 200)
         app = make_application('assigned', reviewer=self.lead, cohort=self.cohort)
         self.assertEqual(self.act(self.lead, 'reviewers', self.lead, 'remove').json()['code'], 'has_open_cases')
         app.delete()

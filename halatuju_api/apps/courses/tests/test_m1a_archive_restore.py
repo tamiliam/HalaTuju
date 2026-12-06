@@ -40,7 +40,11 @@ def _unused(uid):
 
 def no_group(target):
     """Sprint M2c (owner R2): Delete only from "No group". The end state of the Removes, set directly: a
-    staff row becomes a `member` with no keys, and its Mentor (if any) is stamped deactivated."""
+    staff row becomes a `member` with no keys, and its Mentor (if any) is stamped deactivated. S6b: a
+    Remove LEAVES the role, so its Admin / Reviewer membership rows are closed too (the tables read them)."""
+    from apps.courses import staff_membership
+    for role in (staff_membership.ADMIN, staff_membership.REVIEWER):
+        staff_membership.leave(target, role)
     if target.mentor_id:
         Mentor.objects.filter(pk=target.mentor_id).update(deactivated_at=timezone.now())
     if not target.is_mentor:

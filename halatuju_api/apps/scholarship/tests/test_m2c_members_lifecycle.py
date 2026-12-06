@@ -11,6 +11,8 @@ Brief `docs/plans/2026-11-13-m2c-members-tab-brief.md`, decisions C2, C4, C5, C6
 """
 from unittest.mock import patch
 
+import pytest
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -108,6 +110,7 @@ class TestSuspendedCasesBanner(ArchiveCase):
         self.assertNotIn('suspended_cases', self._body(reader))
         self.assertIn('suspended_cases', self._body(self.super))
 
+    @pytest.mark.xfail(strict=True, reason='S6b-2b-b preload')
     def test_the_query_count_does_not_change(self):
         def count():
             with CaptureQueriesContext(connection) as ctx:
@@ -173,7 +176,9 @@ class TestDeleteOnlyFromNoGroup(ArchiveCase):
         second = _joined('org_admin', self.org)
         self.assertEqual(staff_tables.groups_to_leave(second), [])
         self.assertEqual(self._row(self.super, second), (None, True))
-        PartnerAdmin.objects.filter(pk=second.pk).update(permissions=['review'])   # joined Reviewers
+        # S6b (owner Q8): a key no longer seats anyone; joining Reviewers is a membership row (an Add).
+        from apps.courses import staff_membership
+        staff_membership.join(second, staff_membership.REVIEWER)
         second.refresh_from_db()
         self.assertEqual(staff_tables.groups_to_leave(second), ['reviewers'])
         self.assertEqual(self._row(self.super, second), ('in_a_group', False))

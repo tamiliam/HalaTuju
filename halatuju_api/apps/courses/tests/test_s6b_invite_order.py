@@ -15,7 +15,7 @@ from apps.courses.models import PartnerAdmin
 from apps.courses.models_staff import TeamRoleMembership
 from apps.courses.tests.test_m1a_archive_restore import SUPABASE, _Base
 from apps.scholarship.models import Invitation
-from apps.scholarship.tests.factories import authed_client
+from apps.scholarship.tests.factories import authed_client, unjoined
 
 JOIN = 'apps.courses.staff_membership.join_invited'
 
@@ -133,10 +133,13 @@ class ReinviteAndRestoreJoinNothingTest(_Base):
         self.assertFalse(_rows(row).filter(left_at__isnull=True).exists())
 
     def test_a_bring_back_writes_a_bare_account(self):
+        """Q1 / invite order: a never-signed-in invitee holds no membership (the D1 seed gates on sign-in), so
+        the fixture is made `unjoined()`; a bring-back writes a bare account and joins nothing."""
         from apps.courses import staff_reinvite
-        off = PartnerAdmin.objects.create(
-            email='back@example.com', name='Test Invitee', role='reviewer', owning_organisation=self.org,
-            is_active=False, permissions=['review'])
+        with unjoined():
+            off = PartnerAdmin.objects.create(
+                email='back@example.com', name='Test Invitee', role='reviewer', owning_organisation=self.org,
+                is_active=False, permissions=['review'])
         with patch('apps.courses.staff_reinvite._login_for', return_value=('uid-b', False, None)):
             row, _, err = staff_reinvite.bring_back(off, name='Test Invitee', role='admin', org=None,
                                                     owning_org=self.org, temp_password='pw')
