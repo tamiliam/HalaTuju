@@ -38,7 +38,7 @@ from .outcomes import SavedCourse, AdmissionOutcome, CourseDataStatus
 # Re-exports that sat at the foot of the old module, kept in the same order.
 from ..models_claim import ProfileClaimEvent, ProfileLoginAlias
 from ..models_stpm import StpmCourse, StpmRequirement
-from ..models_staff import PartnerAdmin, ReviewerGift
+from ..models_staff import PartnerAdmin, ReviewerGift, TeamRoleMembership
 from ..models_course_tag import CourseTag
 
 # What the old module exposed, so a star-import and a reader both see the same list.
@@ -65,6 +65,7 @@ __all__ = [
     'ProfileLoginAlias',
     'Q',
     'ReviewerGift',
+    'TeamRoleMembership',
     'SavedCourse',
     'stpm_cgpa_of',
     'StpmCourse',
