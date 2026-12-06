@@ -10092,9 +10092,11 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Status:** CLOSED 2026-12-06. `review_sla.clock_start` (the later of `assigned_at` and `decision_reopened_at`) is the one home of the returned-case clock; `NUDGEABLE` (never decided, or reopened and the reviewer's turn) now feeds `send_review_nudges`, `in_band`, the Overview `attention` and `mine` bands, and `reopen_decision` clears the three reminder stamps so the returned round is reminded afresh. A verdict saved but never reopened (case 513) is deliberately given no clock. Tests: `test_reopen_clock.py`.
 
-### [TD-784] A reopened decline at terminal `rejected` is not on My open - low
+### [TD-784] A reopened decline at terminal `rejected` is not on My open - low ✅ CLOSED 2026-12-06
 
 **Raised 2026-11-27 (#81 + #86).** `REVIEWERS_TURN` excludes terminal statuses, so a decline that QC reopened while the case sits at `rejected` does not appear on the interviewer's list. Logged, not built; check how a reopen leaves `rejected` before widening. A super-admin reopen also shows the "Returned by QC" mark. **Fix:** decide whether a reopened `rejected` case returns to `interviewing`, or admit it in the rule. *(A - S)*
+
+**Status:** CLOSED 2026-12-06. A reopen leaves the case AT `rejected` (the student keeps her status) with `decision_reopened_at` set and an open `DecisionReopen` row (`reopened_from='rejected'`); `review_writes_closed` already lets the reviewer re-record the verdict, and `close_reopen_with_change` closes the row. `review_sla.REOPENED_DECLINE` (status `rejected`, stamp set, an open row reopened from `rejected`) is now admitted into `REVIEWERS_TURN`, so the case is on My open and, through `NUDGEABLE`, on the reopen clock with reminders. The open-row test keeps out a declined case whose QC send-back row is still open (resubmitted, then accepted at QC). Every other terminal status stays out. The "Returned by QC" mark is NOT changed: a reopen row records only the reopener's email, not their role, so a super-admin reopen of an awaiting-QC case cannot be told from a QC send-back without a migration; logged for later. Tests: `test_reopened_decline_my_open.py`.
 
 ### [TD-786] The OCR-16 stored-OCR-text guard has three known gaps - low
 

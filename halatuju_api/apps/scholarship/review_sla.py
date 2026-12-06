@@ -21,10 +21,12 @@ per-org cache and this module must not force it to give that up.
 """
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from apps.courses import org_config
+
+from .models import DecisionReopen
 
 #: Statuses where a verdict is no longer expected (terminal / already-decided).
 #:
@@ -46,6 +48,21 @@ AWAITING_VERDICT = (
 #: The QC stage: a reviewer has submitted and the case waits for a checker. Never the reviewer's turn.
 QC_STAGE = {'interviewed'}
 
+#: ⚠ **A REOPENED DECLINE (TD-784).** `reopen_decision` leaves a `rejected` case AT `rejected` with
+#: `decision_reopened_at` set (the student already has the decline email and must not see her status
+#: move), and `review_writes_closed` keeps the verdict door open for it. It is the reviewer's to
+#: re-decide, so it is admitted to `REVIEWERS_TURN`; the re-decision clears the stamp
+#: (`close_reopen_with_change`) and the case leaves again. ONLY `rejected`: every other terminal
+#: status stays out. A `rejected` case with no reopen stamp is a closed decline and stays out.
+#:
+#: ⚠ THE OPEN ROW MUST BE A REOPEN *OF THE DECLINE* (`reopened_from='rejected'`), not just the stamp.
+#: A QC send-back whose resubmitted decline QC then accepted leaves the case `rejected` with the
+#: send-back's stamp and row still open (the TD-486 note in `reopen.py`); that case is re-decided and
+#: closed, and must not sit on My open for ever. Its row says `interviewed`, so it stays out.
+REOPENED_DECLINE = Q(status='rejected', decision_reopened_at__isnull=False) & Q(Exists(
+    DecisionReopen.objects.filter(application=OuterRef('pk'), closed_at__isnull=True,
+                                  reopened_from='rejected')))
+
 #: ⚠ **THE REVIEWER'S TURN — the "My open" population (requests #81 + #86, 27 Nov 2026).** Assigned,
 #: not terminal, not at QC, and EITHER no verdict saved, OR reopened by QC and not yet re-decided
 #: (`decision_reopened_at` is cleared by the re-decision, `reopen.close_reopen_with_change`), OR a
@@ -62,7 +79,7 @@ QC_STAGE = {'interviewed'}
 REVIEWERS_TURN = (
     Q(assigned_to__isnull=False)
     & Q(assigned_at__isnull=False)
-    & ~Q(status__in=TERMINAL | QC_STAGE)
+    & (~Q(status__in=TERMINAL | QC_STAGE) | REOPENED_DECLINE)
 )
 
 
@@ -72,8 +89,8 @@ REVIEWERS_TURN = (
 #:
 #: ⚠ **CASE 513 IS LEFT OUT ON PURPOSE.** A verdict saved that never reached QC (not reopened) is on
 #: "My open" but has NO clock: its only start would be the old `assigned_at`, which would mail
-#: "overdue" at once for work that is not late. Excluded, not given a made-up clock. Terminal
-#: `rejected` reopens (TD-784) are out too: `REVIEWERS_TURN` drops every terminal status.
+#: "overdue" at once for work that is not late. Excluded, not given a made-up clock. A reopened
+#: `rejected` decline (TD-784) is in, via `REVIEWERS_TURN`: it gets reminders on its reopen clock.
 NUDGEABLE = AWAITING_VERDICT | (REVIEWERS_TURN & Q(decision_reopened_at__isnull=False))
 
 
@@ -104,9 +121,8 @@ def returned_by_qc(queryset):
     moves on (`reopen.py` TD-486 note; a submit-decline does not close it), so the reopen alone
     would mark a resubmitted (`interviewed`) or `rejected` case "Returned by QC" for ever. The list
     and My open read this one column, so they share one rule."""
-    from django.db.models import BooleanField, Case, Exists, OuterRef, Value, When
+    from django.db.models import BooleanField, Case, Value, When
 
-    from .models import DecisionReopen
     open_send_back = Exists(DecisionReopen.objects.filter(
         application=OuterRef('pk'), closed_at__isnull=True, reopened_from='interviewed'))
     return queryset.annotate(returned_by_qc=Case(
