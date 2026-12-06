@@ -90,6 +90,21 @@ def sync(admin, *, by=None, invitation=None):
     return joined, left
 
 
+def join_invited(admin, invitation):
+    """S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): the JOIN at the first sign-in. A BARE
+    account (`staff_tables.invite_account`) whose accepted staff ``invitation`` intends a team role takes
+    that role and its preset keys as an explicit list (`staff_tables.invite_permissions`, what an Add
+    writes), then `sync` opens the membership row (``joined_by`` = the inviter). Not best-effort: the
+    caller (`invitations.arrive`) runs it in the first-seen transaction, so a failure leaves nothing
+    half-joined. A non-bare account (a mentor or source login, or a row invited before S6b) only syncs.
+    Returns `sync`'s ``(joined, left)``."""
+    role = getattr(invitation, 'role', '') or ''
+    if admin.role == staff_tables.BARE_ROLE and staff_tables.joins_at_sign_in(role):
+        admin.role, admin.permissions = role, staff_tables.invite_permissions(role)
+        admin.save(update_fields=['role', 'permissions'])
+    return sync(admin, by=getattr(invitation, 'invited_by', None), invitation=invitation)
+
+
 def close_all(admin, by):
     """An archive: every open row of ``admin`` closed (``left_by`` = ``by``). Returns how many."""
     if admin is None or admin.pk is None:

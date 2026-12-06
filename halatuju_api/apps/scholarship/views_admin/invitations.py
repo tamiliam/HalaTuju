@@ -310,7 +310,8 @@ class AdminInvitationCancelView(_ReviewersBase):
         # role AND the account's role NOW (a never-signed-in invitee a super has since promoted to
         # org_admin is not theirs to switch off; review fix 2026-10-05).
         if inv is None or (not admin.is_super and inv.audience == 'staff' and (
-                inv.role not in invitable or (account is not None and account.role not in invitable))):
+                inv.role not in invitable or (account is not None
+                                               and account.role not in (*invitable, 'member')))):   # S6b: bare
             return Response({'error': 'not_found', 'code': 'not_found'},
                             status=status.HTTP_404_NOT_FOUND)
         if account is not None and account.is_super:

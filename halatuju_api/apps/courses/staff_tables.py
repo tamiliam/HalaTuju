@@ -52,6 +52,7 @@ REVIEWER_KEYS = ('review', 'qc')
 #: The preset labels that ARE a table by themselves (whatever a custom set later says). M2b: no admin
 #: label is any more (`in_admins`).
 REVIEWER_ROLES = ('reviewer', 'qc')
+BARE_ROLE = 'member'   # S6b: an invitee's account (`invite_account`); `models_staff.MEMBER_ROLE`
 
 
 def _team_member(admin):
@@ -265,6 +266,23 @@ def may_do_admin_work(admin):
 #: M2b: an invited (or restored) Admin ALSO starts with `ADMIN_PRESET_V2` — the pages the `admin` label
 #: opened by itself before M2b (`invite_permissions`).
 INVITE_START = {'admin': ('see_all', 'scholars')}
+
+
+def joins_at_sign_in(role):
+    """S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): True for a TEAM role (`admin`,
+    `finance`, `qc`, `reviewer`) or the lead tier, the roles an invitation only INTENDS. Their account is
+    written BARE (`invite_account`) and the role is joined at the first sign-in
+    (`staff_membership.join_invited`). A mentor or source invite is the account KIND: unchanged."""
+    return role == sp.LEAD_ROLE or role in sp.TEAM_ROLES
+
+
+def invite_account(role):
+    """S6b: ``(role, permissions)`` an invited (or re-invited, or restored) account row is written with.
+    An invitee is NOT a member, so a team role's account is BARE: ``('member', [])``, no role and no
+    key; the intended role lives only on the `Invitation`. Any other kind keeps its own role."""
+    if joins_at_sign_in(role):
+        return BARE_ROLE, []
+    return role, invite_permissions(role)
 
 
 def invite_permissions(role):

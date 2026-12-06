@@ -235,9 +235,9 @@ def restore(existing, *, name, role, org, owning_org, temp_password=None, email=
         if never_seen:   # S1b owner ruling (20 Nov): never signed in, so the re-invite reads as new
             row.created_at, fields = timezone.now(), [*fields, 'created_at']
         row.archived_at, row.archived_by_email = None, ''
-        row.name, row.email, row.role, row.org, row.owning_organisation = name, email, role, org, owning_org
+        row.name, row.email, row.org, row.owning_organisation = name, email, org, owning_org
         row.is_active, row.paused_at, row.first_seen_at = True, None, None
-        row.permissions = staff_tables.invite_permissions(role)   # owner answer 2: fresh defaults
+        row.role, row.permissions = staff_tables.invite_account(role)   # S6b: bare; joins at sign-in
         row.supabase_user_id = uid
         row.save(update_fields=['archived_at', 'archived_by_email', 'name', 'email', 'role', 'org',
                                 'owning_organisation', 'is_active', 'paused_at', 'first_seen_at',

@@ -320,19 +320,19 @@ def record_send(inv, ok, error='', *, actor=None):
     return inv
 
 
-def accept_for_admin(admin, now=None):
+def accept_for_admin(admin, now=None, *, strict=False):
     """Close this person's open staff — or SOURCE — invitation, because they have just arrived.
 
     ⚠ A SOURCE USER'S TOO (source sign-in S2, roadmap conflict C4). Its invitation provisions a
     `PartnerAdmin` up front exactly as a staff one does, so its first sign-in is its acceptance; left
     out, a source who had arrived would sit in Waiting for ever. (`ACCOUNT_AUDIENCES`.)
 
-    ⚠ Called from `_touch_seen`'s FIRST-ARRIVAL rowcount, which is `1` exactly once in a row's life.
+    ⚠ Called from `arrive`, on the FIRST-ARRIVAL rowcount, which is `1` exactly once in a row's life.
     That is what makes acceptance un-repeatable: there is no second moment at which this fires, so
     an invitation cannot be re-accepted after it was superseded or revoked.
 
-    Best-effort — somebody signing in must never be blocked by our bookkeeping about how they came
-    to be here.
+    Best-effort unless ``strict`` (S6b: `arrive` passes it, so a failure rolls the whole first sign-in
+    back). Returns how many it closed.
 
     Each invitation it closes is an `invitation_accepted` row on the arriving person's own activity
     list (common profile S3) — written here, the one place an invitation is accepted.
@@ -346,25 +346,46 @@ def accept_for_admin(admin, now=None):
             pk__in=[pk for pk, _ in closing],
             accepted_at__isnull=True, revoked_at__isnull=True).update(accepted_at=now)
     except Exception:  # noqa: BLE001 — closing sibling invitations is best-effort; the accept itself stands
+        if strict:
+            raise
         return 0
     for pk, org_id in (closing if done else ()):
         staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
                               organisation=org_id)
-    _join_at_sign_in(admin, closing[0][0] if done and closing else None)
     return done
 
 
-def _join_at_sign_in(admin, invitation_id):
-    """S6a: the first sign-in opens the person's role rows (`staff_membership.sync`, ``joined_by`` NULL).
-    BEST-EFFORT for now, in its own savepoint, so a failure here rolls back only itself and never blocks
-    the sign-in; S6b moves the join into one real transaction with the first-seen stamp."""
-    from django.db import DatabaseError, transaction
-    from apps.courses.public import staff_membership
+def arrive(admin, now=None):
+    """S6b: THE FIRST SIGN-IN, in ONE transaction (owner, 6 Dec: Invite > Sign-in > Membership > Role).
+
+    The conditional first-seen UPDATE (rowcount 1 exactly once in a row's life), the acceptance of the
+    open invitation(s) and the JOIN of the staff invitation's intended role
+    (`staff_membership.join_invited`: the membership row, the role label and its preset keys as a list)
+    commit together or not at all. Returns True on the first arrival, False on any later one. RAISES on
+    a failure, with nothing written and ``admin.first_seen_at`` back to None: `AdminRoleView` refuses
+    the sign-in with a retryable error, so nobody is ever left signed in but half-joined.
+    A cancelled or run-out invitation is not open, so it joins nothing: the person signs in a bare
+    member with no role (an org admin may Add them)."""
+    from django.db import transaction
+    from apps.courses.public import PartnerAdmin, staff_membership
+    now = now or timezone.now()
     try:
         with transaction.atomic():
-            staff_membership.sync(admin, invitation=invitation_id)
-    except DatabaseError:
-        logger.warning('Could not open the role rows for admin %s at sign-in', getattr(admin, 'pk', None))
+            if not PartnerAdmin.objects.filter(pk=admin.pk, first_seen_at__isnull=True).update(
+                    first_seen_at=now):
+                return False
+            admin.first_seen_at = now
+            staff_inv = Invitation.objects.filter(
+                audience='staff', partner_admin=admin, accepted_at__isnull=True, revoked_at__isnull=True,
+            ).select_related('invited_by').order_by('-created_at').first()
+            if staff_inv is not None and status_of(staff_inv, now) not in (INVITED, NO_REPLY):
+                staff_inv = None   # an EXPIRED credential: their join lapsed with it (no_reply never expires)
+            accept_for_admin(admin, now, strict=True)
+            staff_membership.join_invited(admin, staff_inv)
+    except Exception:
+        admin.first_seen_at = None
+        raise
+    return True
 
 
 def revoke(inv, now=None):

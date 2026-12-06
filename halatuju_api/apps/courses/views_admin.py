@@ -300,19 +300,16 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             # `withdrawn`: about THIS caller's own account only (`staff_reinvite.is_withdrawn`).
             return Response({'is_admin': False, 'withdrawn': staff_reinvite.is_withdrawn(
                 auth_sub(request), getattr(request, 'supabase_user', None))})
-        # ⚠ THE RETURN VALUE IS THE ACCEPTANCE. `_touch_seen` reports True on the FIRST arrival
-        # only — a conditional UPDATE whose rowcount is 1 exactly once in the row's life — so an
-        # invitation is closed at the one moment it can be, and cannot be re-accepted later.
-        if _touch_seen(admin):
-            staff_activity_hook.record(admin, 'first_sign_in')   # S3; best-effort, never raises
-            try:
-                from apps.scholarship import public as scholarship_public
-                scholarship_public.invitations.accept_for_admin(admin)
-            except Exception as exc:   # noqa: BLE001 — bookkeeping never blocks a sign-in
-                logger.warning('Could not close the invitation for admin %s: %s', admin.pk, type(exc).__name__)
-        # reviewer_profile_complete: gates the reviewer's first-login landing (they stay on
-        # /admin/profile until their compulsory fields are filled). True for every non-reviewer.
+        # S6b: the FIRST arrival stamps first_seen_at, accepts the invitation and JOINS its role in ONE
+        # transaction (`invitations.arrive`); a failure refuses, retryable, with nothing written.
         from apps.scholarship import public as scholarship_public
+        try:
+            if admin.first_seen_at is None and scholarship_public.invitations.arrive(admin):
+                staff_activity_hook.record(admin, 'first_sign_in')   # S3; best-effort, never raises
+        except Exception as exc:   # noqa: BLE001 — refused whole, never half-joined
+            logger.warning('First sign-in refused for admin %s: %s', admin.pk, type(exc).__name__)
+            return Response({'error': 'Please try again.', 'code': 'sign_in_retry'}, status=503)
+        _touch_seen(admin)   # last_seen_at only now: the first-seen stamp is `arrive`'s
         reviewer_profile_complete = scholarship_public.reviewer_profile_complete
         from . import org_config
         return Response({

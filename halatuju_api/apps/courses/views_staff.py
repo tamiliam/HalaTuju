@@ -412,11 +412,12 @@ class AdminResendView(PartnerAdminMixin, APIView):
         # above. Two clocks would let this screen say "still valid" about a password the login gate
         # already refuses. `credential_issued` reflects what THIS send did: a target with no UID is
         # sent no password, so it stays false and the screen says "no reply" rather than "expired".
-        inv = _record_invitation(target, target.role, target.owning_organisation, invited_by=admin,
-                                 credential_issued=bool(temp_password))
-
+        # S6b: a bare invitee's role is the INVITATION's (''), never its account's `member`.
+        bare = target.role == staff_tables.BARE_ROLE
+        inv = _record_invitation(target, '' if bare else target.role, target.owning_organisation,
+                                 invited_by=admin, credential_issued=bool(temp_password))
         emailed = send_partner_welcome_email(
-            target.email, target.name, target.role, temp_password=temp_password,
+            target.email, target.name, (inv.role if bare and inv else target.role), temp_password=temp_password,
             ref=(f'invitation {inv.pk}' if inv else None),
         )
         _record_invitation_send(inv, emailed, 'send failed', actor=admin)

@@ -247,10 +247,10 @@ def provision(reuse, *, email, name, role, org, owning_org, temp_password=None, 
         if err:
             return None, False, err
     from . import staff_gift, staff_tables
+    account_role, keys = staff_tables.invite_account(role)   # S6b: a team invitee is a BARE account
     created = PartnerAdmin.objects.create(
-        email=email, name=name, org=org, role=role, owning_organisation=owning_org,
-        supabase_user_id=uid, source=source, mentor=mentor,
-        permissions=staff_tables.invite_permissions(role))   # T2: an invited Admin starts at `see_all`
+        email=email, name=name, org=org, role=account_role, owning_organisation=owning_org,
+        supabase_user_id=uid, source=source, mentor=mentor, permissions=keys)
     staff_gift.set_gifts(created, gifts)       # multi-gift: exactly the gifts the invite chose
     return created, already, None
 
@@ -304,14 +304,13 @@ def bring_back(existing, *, name, role, org, owning_org, temp_password=None, ema
             from .views_admin import staff_mentor_leaves
             staff_mentor_leaves(row, by='')
             row.mentor = None
-        row.name, row.role, row.org, row.owning_organisation = name, role, org, owning_org
+        # ⚠ S6b: a BARE account again (`staff_tables.invite_account`): an old role or custom set of
+        # permissions never comes back; the intended role is the invitation's, joined at sign-in.
+        from . import staff_tables
+        row.name, row.org, row.owning_organisation = name, org, owning_org
+        row.role, row.permissions = staff_tables.invite_account(role)
         row.email = email
         row.is_active, row.paused_at = True, None
-        # ⚠ BACK TO THE PRESET (request #39): the inviter chose a role, and an old custom set of
-        # permissions must never come back with it (roadmap Sprint 4 door list ruling).
-        # Team tables T2: an Admin starts at `see_all` (`staff_tables.invite_permissions`), as a new row.
-        from . import staff_tables
-        row.permissions = staff_tables.invite_permissions(role)
         # ⚠ Written even when None: a login that was removed at Supabase and could not be
         # re-created (the address now belongs to another account) must not leave a dead UID on the
         # row, or `get_admin`'s email backfill — which links only a row with NO UID — never fires.

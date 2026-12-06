@@ -140,12 +140,15 @@ class DoorsTest(_Base):
         r = authed_client(t).get('/api/v1/admin/role/')
         self.assertEqual(r.status_code, 200, r.content[:200])
         row = _rows(t).get()
-        self.assertEqual((row.role, row.joined_by_id, row.invitation_id), (sm.REVIEWER, None, inv.pk))
+        # S6b: the join names the inviter (`staff_membership.join_invited`)
+        self.assertEqual((row.role, row.joined_by_id, row.invitation_id), (sm.REVIEWER, self.lead.pk, inv.pk))
 
-    def test_a_failed_join_never_blocks_the_sign_in(self):
+    def test_a_failed_join_refuses_the_sign_in_and_writes_nothing(self):
+        """S6b reverses S6a's best-effort join: a failure is a retryable 503, first_seen_at stays NULL."""
         t = make_admin('reviewer', owning_org=self.org)
         from django.db import DatabaseError
         with patch('apps.courses.staff_membership.sync', side_effect=DatabaseError('down')):
             r = authed_client(t).get('/api/v1/admin/role/')
-        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(r.status_code, 503, r.content[:200])
         self.assertEqual(sm.open_roles(t), set())
+        self.assertIsNone(PartnerAdmin.objects.get(pk=t.pk).first_seen_at)
