@@ -37,7 +37,7 @@ from .schemas import (SEMESTER_CAPTURES, SEMESTER_CUT_OFF, SEMESTER_HINT, SEMEST
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
 #: What this reader asks and stores. Stamped on every read (``semester_reader_version``).
-SEMESTER_READER_VERSION = '1.1.0'
+SEMESTER_READER_VERSION = '1.2.0'
 
 #: Pages shown at most (page 1 in call 1; pages 2 to 4 in call 2).
 MAX_PAGES = 4
@@ -343,6 +343,49 @@ def keeps_wrong_kind(ex: dict) -> bool:
 
 def wrong_document(fields: dict) -> bool:
     """Rule 2 (study 3.4, choice 5a): read as another kind of document AND no CGPA read (a stored
-    value without a CGPA's shape is no CGPA, `cgpa_is_read`)."""
-    return (isinstance(fields, dict) and fields.get('semester_doc_kind') in SEMESTER_WRONG_KINDS
-            and not cgpa_is_read(fields.get('cgpa')))
+    value without a CGPA's shape is no CGPA, `cgpa_is_read`). Or (TD-NEW-SEM320, 1.2.0) a final result
+    from an exam body (`exam_board_result`), whatever kind the AI gave it and whatever CGPA it holds."""
+    return isinstance(fields, dict) and (
+        (fields.get('semester_doc_kind') in SEMESTER_WRONG_KINDS and not cgpa_is_read(fields.get('cgpa')))
+        or bool(exam_board_result(fields)))
+
+
+# ── TD-NEW-SEM320 (owner, 2026-12-06): only a university semester or year result counts ──
+# A final result from another body is the wrong document in the semester slot: an STPM final (Majlis
+# Peperiksaan Malaysia), an SPM slip (Lembaga Peperiksaan) or a Matriculation result. The AI often reads
+# one as a "stage_or_year_result" (it holds a PNGK / CGPA), so the kind alone cannot catch it. Read from
+# the stored fields only (no AI call, no kept text), so a stored read is judged again for free.
+#: The fields that name what the page is. Never the student's name, IC or number.
+_KIND_TEXT_KEYS = ('institution', 'programme', 'semester', 'semester_cgpa_label', 'semester_cgpa_term')
+#: The kinds `results_kind.kinds_seen` names that are a final result from another body (owner rule).
+EXAM_BOARD_KINDS = ('stpm', 'spm', 'matric')
+#: Exam bodies whose own name holds none of `results_kind`'s kind markers: the board alone says the kind.
+_EXAM_BOARDS = {'stpm': r'MALAYSIAN\s+EXAMINATIONS\s+COUNCIL', 'spm': r'LEMBAGA\s+PEPERIKSAAN'}
+#: An STPM TERM (penggal) slip is not a final: the term words `stpm_parse._CHECKER` refuses as no final
+#: slip. It keeps today's answer (the hint names "an STPM semester slip" a semester result).
+_TERM_WORDS = r'PENGGAL|SEMESTER|TERM'
+#: A university or polytechnic named as the institution is never another body's final: its slip may
+#: mention SPM or STPM (an entry qualification) and stays as it is.
+_TERTIARY = r'UNIVERSITI|UNIVERSITY|POLITEKNIK|POLYTECHNIC'
+
+
+def _word_in(pattern: str, text: str) -> bool:
+    return re.search(rf'(?<![A-Z])(?:{pattern})(?![A-Z])', text) is not None
+
+
+def exam_board_result(fields) -> str:
+    """The exam body's kind ('stpm', 'spm' or 'matric') when the stored read is a final result from
+    another body (see the block above), else ''. '' when the institution read names a university or a
+    polytechnic, when the read points to two of these kinds, and for an STPM term slip."""
+    from ..results_kind import kinds_seen
+    if not isinstance(fields, dict):
+        return ''
+    text = ' | '.join(str(fields.get(k) or '') for k in _KIND_TEXT_KEYS).upper()
+    if _word_in(_TERTIARY, str(fields.get('institution') or '').upper()):
+        return ''
+    seen = {k for k in kinds_seen(text) if k in EXAM_BOARD_KINDS}
+    seen |= {k for k, board in _EXAM_BOARDS.items() if _word_in(board, text)}
+    if len(seen) != 1:
+        return ''
+    kind = seen.pop()
+    return '' if kind == 'stpm' and _word_in(_TERM_WORDS, text) else kind

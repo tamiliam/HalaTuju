@@ -10,5 +10,10 @@
     "also_ok": [
       {"digest": "94fb97090f1e995b18b17fc500a6fe422e44e8197fcfbf12e56b1a2166550d7d", "note": "2026-12-04: merge of live (S6 item 5). The shared OCR-text read _read_labelled_doc, which _read_semester_result falls back to when there is no file, now asks doc_parse.not_the_bill_read first. That check returns None for every document type but electricity_bill, so a semester_result never takes the new branch. No semester answer can change."}
     ]
+  },
+  "1.2.0": {
+    "digest": "de10d553b156326bbb165cfe70453e775a22017960659f8e9075e5366d1d639a",
+    "note": "TD-NEW-SEM320 (2026-12-06, owner): only a university semester or year result counts. What is asked of the AI and what is stored are unchanged. wrong_document (the stored verdict and kind_status) now also treats an STPM final, an SPM slip or a Matriculation result as the wrong document (exam_board_result: the results_kind markers plus the board names, read off the stored institution, programme, semester and CGPA label and term), whatever kind and CGPA were read. An STPM slip naming a penggal, semester or term is unchanged; an institution naming a university or polytechnic is never caught; two bodies at once change nothing.",
+    "also_ok": []
   }
 }

@@ -14,8 +14,9 @@ A new read gets, beside the engine's own words:
   and Rule 1 for 'not_printed': 'untied' when the name or the IC is 'not_on_page' (cannot tell where it
   is from or whose it is), else 'not_shown' (an officer note only). '' when the reader gave no state.
 - ``kind_status``: Rule 2, 'not_semester_result' when ``semester_read.wrong_document`` (another kind of
-  document AND no CGPA read); 'match' for a semester result, a stage or year result or a transcript; ''
-  otherwise (another kind WITH a CGPA read: a real result the reader may have mislabelled).
+  document AND no CGPA read; or, TD-NEW-SEM320, an STPM final, SPM or Matriculation result read off
+  the stored fields, ``semester_read.exam_board_result``); 'match' for a semester result, a stage or year
+  result or a transcript; '' otherwise (another kind WITH a CGPA read: a real result the reader may have mislabelled).
 - ``cgpa_status``: 'read', 'not_legible' or 'not_printed' (the reader's state); '' when none was given.
   'check_latest' (amber, officer only) when the CGPA may not be the latest semester's
   (``semester_read.cgpa_may_not_be_latest``): read off page 1 of a file of more than one page, for every

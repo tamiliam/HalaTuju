@@ -123,6 +123,8 @@ MODELS = {
                  (f'{_APP}/vision/schemas.py', '_NAME_FIELD'),
                  (f'{_APP}/name_order.py', 'patronymic_reversed'),
                  (f'{_APP}/pdf_pages.py', 'usable_text_layer')]                   # the text in the prompt
+        # TD-NEW-SEM320 (1.2.0): the exam-body final rule reads the kind markers (pins follow their imports)
+        + [(f'{_APP}/results_kind.py', name) for name in ('kinds_seen', 'KINDS', '_MARKERS', '_MPM', '_MUET', '_has')]
         + [(f'{_APP}/vision/names.py', name) for name in (   # what the verdict's name check reaches
             'name_match', '_split_glued_markers', 'canonical_name_tokens')]
         + [(f'{_APP}/vision/schemas.py', name) for name in (
