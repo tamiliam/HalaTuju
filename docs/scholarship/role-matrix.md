@@ -317,7 +317,7 @@ narrows **inside** the organisation fence and can never widen it.
   note box, without the "Staff only" toggle. "Staff only" activity rows and their counts never reach them.
   A View scholars holder without Manage who mentors a student may note that student only (Q5). A person
   holding `scholars` who also mentors reads the whole organisation (`'all'` wins). Meetings are still
-  logged on My students, unchanged. Mentor switches: TD-NEW-S5a.
+  logged on My students, unchanged. Mentor switches: TD-919.
 - **Menu row:** `perms: ['scholars']`, roles super / org_admin / admin / source_partner / mentor, plus a
   staff member who mentors (`staffMentors`), inside a gift (`needsProgramme`; a mentor login skips the gift
   wait). A `source_partner` keeps the row and sees `components/source/*`.

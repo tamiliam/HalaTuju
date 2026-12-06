@@ -50,13 +50,13 @@ Services: both. Migration: none. No data step, no new strings.
   home is `views_admin.base.note_rights` (Manage scholar files on the file's organisation: every manual kind and
   "Staff only"; else the current mentor: a plain note; else nothing). The write re-checks the assignment under the
   mentoring row lock (`mentor_desk.add_own_note`), so a note racing an End or a close is refused. When the
-  mentoring ends the power ends: the next note is 404. The Mentor role gets its own switches later (TD-NEW-S5a).
+  mentoring ends the power ends: the next note is 404. The Mentor role gets its own switches later (TD-919).
 - **Q2, plain notes only.** A mentor's note is `kind: 'note'`; call, meeting, email and system are 400 `bad_kind`.
   Meetings stay on My students, unchanged.
 - **Q3, no "Staff only" for mentors.** A mentor can neither mark a note "Staff only" (400 `staff_only_not_allowed`)
   nor see such rows (unchanged since S1-h). The file serves `controls.can_mark_staff_only`; the web draws the toggle
   only when it is true and otherwise sends `internal: false`. A mentor's notes are therefore never hidden from a
-  future student view of the log (TD-NEW-S5b).
+  future student view of the log (TD-920).
 - **Q4, the name rule is unchanged.** A note's writer is named to readers of the Mentoring tab and is "A mentor" to
   everyone else; the mentor's own reply after a Save uses the same names-only rule as their reads.
 - **Q5, team members who mentor.** A View scholars holder without Manage scholar files who mentors a scholar may

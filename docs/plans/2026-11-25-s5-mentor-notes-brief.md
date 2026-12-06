@@ -8,7 +8,7 @@ ruling Q4. Template: `docs/plans/2026-11-24-s4-scholars-split-brief.md`.
 `access-s5-mentor-notes-old-256d`). Verified facts below were checked on `5503ff14e`: re-check each on the new base.
 
 **Owner rulings 3 Dec (direct, all as recommended):** Q1 = **B** (the note power comes with the current mentor
-assignment; no switch, no data step; log `TD-NEW-S5a`). Q2 plain notes only. Q3 a mentor can neither mark nor see
+assignment; no switch, no data step; log `TD-919`). Q2 plain notes only. Q3 a mentor can neither mark nor see
 "Staff only" notes. Q4 keep today's name rule (Mentoring tab sees the name; others see "A mentor"). Q5 a team
 member with View scholars but not Manage scholar files who mentors that scholar may add notes on that scholar only.
 
@@ -211,10 +211,10 @@ than one odd switch. Logged as debt (below) so it is not lost.
 - **Touches:** none closed. `mentors_now` and `is_mentor` still read the stored label (`models_staff.py:270-300`,
   e.g. `role not in STAFF_MENTOR_ROLES` keeps a `finance` row from mentoring): already the KIND reads pinned in
   `test_role_is_display_only`; S6 / S6b retire them. S5 adds none.
-- **New, `TD-NEW-S5a` (low):** the Mentor role has no switches; every mentor power (read the file, log meetings,
+- **New, `TD-919` (low):** the Mentor role has no switches; every mentor power (read the file, log meetings,
   raise a concern, add notes) comes from the assignment. Give the Mentor role its switch set, default on, when
   roles become stored memberships (S6b). Only if Q1 = B.
-- **New, `TD-NEW-S5b` (low, only if a student view of the log is ever built):** a mentor's notes are not "Staff
+- **New, `TD-920` (low, only if a student view of the log is ever built):** a mentor's notes are not "Staff
   only", so such a view would show them to the student; decide then.
 
 ## Size, freeze-safety, data
