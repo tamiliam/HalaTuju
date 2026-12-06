@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from apps.courses import org_config
 
-from .models import DecisionReopen
+from .models import DecisionReopen, StaffActivity, StaffActivitySubject, StaffActivityVerb
 
 #: Statuses where a verdict is no longer expected (terminal / already-decided).
 #:
@@ -94,6 +94,12 @@ REVIEWERS_TURN = (
 NUDGEABLE = AWAITING_VERDICT | (REVIEWERS_TURN & Q(decision_reopened_at__isnull=False))
 
 
+def has_clock():
+    """`NUDGEABLE` as a boolean column, for the Overview's one-read loops (one rule, one home)."""
+    from django.db.models import BooleanField, Case, Value, When
+    return Case(When(NUDGEABLE, then=Value(True)), default=Value(False), output_field=BooleanField())
+
+
 def clock_start(assigned_at, reopened_at=None):
     """When the reviewer's CURRENT round began: the later of `assigned_at` and `decision_reopened_at`.
 
@@ -113,18 +119,29 @@ def _clock_start_expr():
 
 def returned_by_qc(queryset):
     """``queryset`` with ``returned_by_qc``: the case is the REVIEWER'S TURN (`REVIEWERS_TURN`) AND
-    an OPEN reopen took it back from AWAITING QC (`reopened_from='interviewed'`, the QC's send-back).
-    Served for the "Returned by QC" mark on My open and the admin list (#86); one column, no query
-    per row.
+    QC's send-back is still open (`reopened_from='interviewed'`, not closed, and NOT made by a
+    super-admin). Served for the "Returned by QC" mark on My open and the admin list (#86); one
+    column, no query per row.
 
     ⚠ THE TURN TEST IS PART OF THE FLAG (review round 1). A reopen can stay open while the case
     moves on (`reopen.py` TD-486 note; a submit-decline does not close it), so the reopen alone
-    would mark a resubmitted (`interviewed`) or `rejected` case "Returned by QC" for ever. The list
-    and My open read this one column, so they share one rule."""
+    would mark a resubmitted (`interviewed`) or `rejected` case "Returned by QC" for ever.
+
+    ⚠ QC, NOT A SUPER-ADMIN (TD-784, owner approved). Both reopen an awaiting-QC case, and the row
+    stores only the reopener's email. The super path (`AdminReopenDecisionView`) writes a
+    `decision_reopened` staff-activity row on the case; QC's path passes `activity=False` and
+    writes `qc_decision` instead. So the send-back is QC's when NO `decision_reopened` row on the
+    case is at or after the reopen row's own `created_at` (written after it, same transaction).
+    DB-side `Exists`: no extra query. A reopen from before activity rows has none, so it reads as
+    QC's, as before."""
     from django.db.models import BooleanField, Case, Value, When
 
+    super_made = StaffActivity.objects.filter(
+        verb=StaffActivityVerb.DECISION_REOPENED, subject_type=StaffActivitySubject.APPLICATION,
+        subject_id=OuterRef('application_id'), created_at__gte=OuterRef('created_at'))
     open_send_back = Exists(DecisionReopen.objects.filter(
-        application=OuterRef('pk'), closed_at__isnull=True, reopened_from='interviewed'))
+        application=OuterRef('pk'), closed_at__isnull=True, reopened_from='interviewed'
+    ).exclude(Exists(super_made)))
     return queryset.annotate(returned_by_qc=Case(
         When(REVIEWERS_TURN, then=open_send_back), default=Value(False), output_field=BooleanField()))
 
@@ -191,8 +208,9 @@ def in_band(queryset, band, *, now, clocks):
 
     ⚠ THE SAME POPULATION AND THE SAME `review_band` AS `programme_overview.attention` / `mine`,
     so an Overview card's count equals the list it opens. The clock is one organisation's
-    `(sla, soon)` pair, so each band is a plain range on the round's clock start (`clock_start`: `assigned_at`, or `decision_reopened_at` for a returned case) (TD-505: no id list, no
-    Python pass): overdue is `assigned_at + sla <= now`, due-soon is `assigned_at + sla - soon <= now`
+    `(sla, soon)` pair, so each band is a plain range on the round's clock start (`clock_start`:
+    `assigned_at`, or `decision_reopened_at` for a returned case; TD-505: no id list, no Python
+    pass): overdue is `clock_start + sla <= now`, due-soon is `clock_start + sla - soon <= now`
     but not overdue. The boundaries are `review_band`'s own, `now == due` being overdue.
 
     `band='open'` is the WHOLE awaiting-verdict population (the `my_open` card's count: every band

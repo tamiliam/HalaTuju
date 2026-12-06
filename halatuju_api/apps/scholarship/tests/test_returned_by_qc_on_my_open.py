@@ -39,7 +39,8 @@ class ReturnedByQcOnMyOpen(TestCase):
 
         def sent_back(reviewer):
             app = make_application('awaiting_qc', outcome='decline', cohort=cls.cohort, reviewer=reviewer)
-            reopen.reopen_decision(app, by_admin=cls.super, reason='QC sends it back')
+            # QC's own path: `activity=False` (the view writes its `qc_decision` row instead).
+            reopen.reopen_decision(app, by_admin=cls.super, reason='QC sends it back', activity=False)
             # An old assignment: on the `assigned_at` clock this case would read "overdue".
             ScholarshipApplication.objects.filter(pk=app.pk).update(assigned_at=long_ago)
             app.refresh_from_db()
@@ -113,3 +114,11 @@ class ReturnedByQcOnMyOpen(TestCase):
         ScholarshipApplication.objects.filter(pk=self.returned.pk).update(status='rejected')
         self.assertIs(self._list('', self.super)[self.returned.pk]['returned_by_qc'], False)
         self.assertNotIn(self.returned.pk, self._mine())
+
+    def test_a_super_admin_reopen_of_an_interviewed_case_is_not_returned_by_qc(self):
+        """The super path writes a `decision_reopened` activity row; QC's does not (TD-784)."""
+        app = make_application('awaiting_qc', outcome='decline', cohort=self.cohort, reviewer=self.rev)
+        reopen.reopen_decision(app, by_admin=self.super, reason='Income mis-read.')   # super's way
+        for rows in (self._mine(), self._list('?assigned=me&band=open')):
+            self.assertIn(app.pk, rows)                       # still the reviewer's to finish
+            self.assertIs(rows[app.pk]['returned_by_qc'], False)

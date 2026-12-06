@@ -119,3 +119,54 @@ class ReopenedCaseClockTests(TestCase):
         with mock.patch('apps.scholarship.review_sla.review_due',
                         side_effect=RuntimeError('x')), self.assertRaises(RuntimeError):
             call_command('send_review_nudges')
+
+    # --- review round 1 -------------------------------------------------------------------
+    def test_attention_counts_a_reopened_case_in_the_right_band(self):
+        from apps.scholarship.programme_overview import attention
+        self._returned(reopened_days_ago=1)       # on a fresh clock: open, not a band
+        self._returned(reopened_days_ago=9)       # due soon
+        self._returned(reopened_days_ago=11)      # overdue
+        got = attention(ScholarshipApplication.objects.filter(cohort=self.cohort),
+                        now=timezone.now(), clocks=CLOCKS)
+        self.assertEqual((got['with_reviewer'], got['due_soon'], got['overdue']), (3, 1, 1))
+
+    def test_band_boundary_for_a_reopened_case(self):
+        now = timezone.now()
+        at = ScholarshipApplication.objects.filter(pk=self._returned(reopened_days_ago=0).pk)
+        due_start = now - timedelta(days=CLOCKS[0])
+        for offset, expect in ((timedelta(0), 'overdue'), (timedelta(seconds=1), 'due_soon')):
+            at.update(decision_reopened_at=due_start + offset)
+            app = at.get()
+            self.assertEqual(review_sla.review_band(app.assigned_at, now=now, clocks=CLOCKS,
+                                                    reopened_at=app.decision_reopened_at), expect)
+            self.assertEqual(self._band_at(app, now), [expect])
+
+    def _band_at(self, app, now):
+        qs = ScholarshipApplication.objects.filter(pk=app.pk)
+        return [b for b in ('overdue', 'due_soon')
+                if review_sla.in_band(qs, b, now=now, clocks=CLOCKS).exists()]
+
+    def test_a_holder_who_cannot_review_gets_no_reminder_but_the_org_is_told_once(self):
+        from apps.courses.models import PartnerAdmin
+        org_admin = make_admin('org_admin', owning_org=self.cohort.owning_organisation,
+                               email='orgadmin@example.test')
+        app = self._returned(reopened_days_ago=14)          # past due + grace
+        PartnerAdmin.objects.filter(pk=self.reviewer.pk).update(
+            archived_at=timezone.now(), is_active=False)
+        call_command('send_review_nudges')
+        recipients = [r for m in mail.outbox for r in m.to]
+        self.assertNotIn('rev@example.test', recipients)
+        self.assertIn(org_admin.email, recipients)           # the escalation still fires
+        app.refresh_from_db()
+        self.assertIsNotNone(app.review_nudged_overdue_at)   # stamped: not retried every day
+        self.assertIsNotNone(app.review_escalated_at)
+        mail.outbox.clear()
+        call_command('send_review_nudges')
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_a_suspended_holder_gets_no_reminder(self):
+        from apps.courses.models import PartnerAdmin
+        self._returned(reopened_days_ago=11)
+        PartnerAdmin.objects.filter(pk=self.reviewer.pk).update(is_active=False)
+        call_command('send_review_nudges')
+        self.assertNotIn('rev@example.test', [r for m in mail.outbox for r in m.to])

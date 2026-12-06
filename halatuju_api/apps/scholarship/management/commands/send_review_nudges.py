@@ -1,9 +1,9 @@
 """Verdict-completion SLA nudges (TD-131).
 
 Run frequently (e.g. daily) via the internal cron endpoint job 'review-nudges'. For every
-assigned application with no recorded verdict yet, OR one QC reopened and sent back (TD-783: its
+assigned application with no recorded verdict yet, OR one reopened and sent back (TD-783: its
 clock starts at ``decision_reopened_at``; ``reopen`` clears the stamps below), the verdict is due at
-``assigned_at + review_sla_days`` — per the application's OWNING ORGANISATION via
+``review_sla.clock_start + review_sla_days`` (``assigned_at``, or the later reopen) — per the application's OWNING ORGANISATION via
 ``org_config`` (Org Config Sprint C; blank org config = the platform's REVIEW_* settings). We:
 
   • nudge the assigned reviewer review_nudge_soon_days before the due date (approaching),
@@ -18,7 +18,12 @@ clock starts at ``decision_reopened_at``; ``reopen`` clears the stamps below), t
 Idempotent: each of the three fires at most once, gated on per-application stamps
 (review_nudged_soon_at / review_nudged_overdue_at / review_escalated_at), which assign_reviewer
 resets on every (re)assignment. A recorded verdict (verdict_decided_at) drops the application
-from the population entirely. Inert unless REVIEW_NUDGES_ENABLED. Best-effort emails.
+from the population, unless it was reopened and is the reviewer's turn again (``NUDGEABLE``).
+
+A holder who can no longer review (archived, suspended, out of Reviewers: ``holder_can_review``,
+TD-613) gets NO reminder and is not in the escalation list, but the stamps are still set, so the
+case is not re-tried daily; the escalation to the org's admin(s) still goes out, as the signal
+that the case needs a new holder. Inert unless REVIEW_NUDGES_ENABLED. Best-effort emails.
 """
 from datetime import timedelta
 
@@ -30,6 +35,7 @@ from apps.courses.models import PartnerAdmin
 from apps.scholarship import emails, review_sla, usage
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.pool import pool_ref
+from apps.scholarship.services.assignment import holder_can_review
 
 # Statuses where a verdict is no longer expected (terminal / already-decided).
 # ⚠ THE LIST ITSELF NOW LIVES IN `review_sla`, and this is a re-export, not a copy. The
@@ -101,7 +107,9 @@ class Command(BaseCommand):
                 # the same one the Programme Overview shows (`programme_overview._local_date`).
                 due_by = timezone.localtime(due).date().strftime('%d %b %Y')
                 reviewer = app.assigned_to
-                reviewer_email = getattr(reviewer, 'email', '') if reviewer else ''
+                # TD-613: a holder who cannot work the case is never mailed (stamps still set below).
+                reviewer_email = (getattr(reviewer, 'email', '')
+                                  if reviewer and holder_can_review(reviewer) else '')
                 reviewer_name = getattr(reviewer, 'name', '') if reviewer else ''
                 updates = []
 
