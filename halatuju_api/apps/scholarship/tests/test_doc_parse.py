@@ -679,6 +679,18 @@ class TestEpfParser(SimpleTestCase):
         block = 'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002\nNo. Majikan : 000000000'
         self.assertEqual(self._employer(block)[:2], ('', False))
 
+    def test_two_nine_digit_lines_under_one_label_are_blank(self):
+        # Review r1: the window took the first nine-digit line, so the zeros above a real employer
+        # number read as "no employer" (and the other order hid the zeros). Both orders: blank.
+        for block in ('No. Kad Pengenalan\nNo. Majikan\nNo. Ahli KWSP\n: 030303140253\n: 000000000\n: 001307002',
+                      'No. Kad Pengenalan\nNo. Majikan\nNo. Ahli KWSP\n: 030303140253\n: 001307002\n: 000000000'):
+            self.assertEqual(self._employer(block)[:2], ('', False), block)
+
+    def test_a_slash_suffix_after_the_number_is_blank(self):
+        for block in ('No. Kad Pengenalan : 030303140253\nNo. Majikan : 000000000/01',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002-A'):
+            self.assertEqual(self._employer(block)[:2], ('', False), block)
+
     def test_a_number_far_below_the_label_is_not_taken(self):
         block = 'No. Kad Pengenalan : 030303140253\nNo. Majikan\n' + 'x\n' * 8 + '001307002'
         self.assertEqual(self._employer(block)[0], '')

@@ -362,13 +362,13 @@ def _tiada_in_section(text: str) -> bool:
 #: TD-EPF-1 (1.4.0): the "No. Majikan" label, and a KWSP employer number: exactly nine digits
 #: standing alone (no digit either side), so a 12-digit IC run or a dashed IC never matches.
 _EMPLOYER_LABEL_RE = re.compile(r'no\.?\s*majikan', re.IGNORECASE)
-_EMPLOYER_INLINE_RE = re.compile(r'^[\s:=-]*(\d{9})(?!\d)')
+_EMPLOYER_INLINE_RE = re.compile(r'^[\s:=-]*(\d{9})(?=\s|$)')   # '000000000/01' is not a number
 _EMPLOYER_LINE_RE = re.compile(r'^[\s:=-]*(\d{9})$')
 #: How many non-empty lines after a label standing alone are searched for the number.
 _EMPLOYER_WINDOW = 8
 
 
-def _epf_employer(text: str, nric: str) -> str:
+def _epf_employer(text: str) -> str:
     """The "No. Majikan" employer number (nine digits, '000000000' = no employer), or '' when it
     is not certain.
 
@@ -377,13 +377,16 @@ def _epf_employer(text: str, nric: str) -> str:
     read (`find_value` + the first run of 6+ digits) stored the IC as the employer. Read here,
     fail closed:
 
-      * the label's own line → only a nine-digit number right after the label;
-      * the label alone on its line (no digit after it) → within the next eight non-empty lines,
-        a line that is ONLY a nine-digit number (an optional ':' before it);
-      * never the member's IC (a 12-digit run cannot match; a value equal to its digits is refused).
-    Exactly one distinct number → it; none, or two that differ → '' (the AI read decides)."""
+      * the label's own line → only a nine-digit number right after the label, followed by a
+        space or the line's end;
+      * the label alone on its line (no digit after it) → EVERY line within the next eight
+        non-empty lines that is ONLY a nine-digit number (an optional ':' before it);
+      * never the member's IC: the nine-digit rule is the guard (a 12-digit run, dashed or not,
+        cannot match).
+    Exactly one distinct number → it; none, or two that differ (under one label or across labels)
+    → '' (the AI read decides). Review r1: the window took the FIRST nine-digit line, so two under
+    one label gave the first — a '000000000' above a real employer number read as "no employer"."""
     lines = [ln for ln in _lines(text) if ln]
-    ic = re.sub(r'\D', '', nric or '')
     found = set()
     for i, ln in enumerate(lines):
         m = _EMPLOYER_LABEL_RE.search(ln)
@@ -399,8 +402,6 @@ def _epf_employer(text: str, nric: str) -> str:
             hit = _EMPLOYER_LINE_RE.match(nxt)
             if hit:
                 found.add(hit.group(1))
-                break
-    found.discard(ic)
     return next(iter(found)) if len(found) == 1 else ''
 
 
@@ -419,7 +420,7 @@ def _parse_epf(text: str) -> Optional[dict]:
     nric = first_nric(find_value(text, r'no\.?\s*kad\s+pengenalan')) or first_nric(text)
     # TD-EPF-1 (1.4.0): the nine-digit No. Majikan, never the IC that `find_value` + the first
     # 6+ digit run took when the labels print as a block above their values; '' if not certain.
-    employer = _epf_employer(text, nric)
+    employer = _epf_employer(text)
     found_balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
     # TD-EPF (1.3.0): the stored balance is `_epf_balance` — the figure printed right after the
     # label, '' when it is not certain (part 1: never the bare 'RM'; part 2: not the note's
