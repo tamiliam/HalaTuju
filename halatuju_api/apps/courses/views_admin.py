@@ -29,7 +29,7 @@ from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated, auth_sub
 from halatuju.pagination import FlexiblePageNumberPagination
 
 from . import (csv_safe, password_change_flag, referral_links, staff_activity_hook,
-               staff_permissions, staff_reinvite, staff_tables, supabase_admin)
+               staff_membership, staff_permissions, staff_reinvite, staff_tables, supabase_admin)
 from .recovery_session import is_fresh_recovery_for
 from .search import apply_people_search, people_search_term
 from .staff_fence import (   # moved there (M1a, moves only); re-exported for every old import
@@ -107,7 +107,7 @@ class PartnerAdminMixin:
             return None
 
         # Fast path: lookup by UID
-        admin = PartnerAdmin.objects.filter(supabase_user_id=user_id, is_active=True).select_related('org', 'owning_organisation').first()
+        admin = staff_membership.annotate(PartnerAdmin.objects.filter(supabase_user_id=user_id, is_active=True)).select_related('org', 'owning_organisation').first()   # S6b: roles, same query
         if admin:
             return admin
 
@@ -117,7 +117,7 @@ class PartnerAdminMixin:
         su = getattr(request, 'supabase_user', None) or {}
         email = su.get('email')
         if email:
-            admin = PartnerAdmin.objects.filter(email=email, supabase_user_id__isnull=True, is_active=True).select_related('org', 'owning_organisation').first()
+            admin = staff_membership.annotate(PartnerAdmin.objects.filter(email=email, supabase_user_id__isnull=True, is_active=True)).select_related('org', 'owning_organisation').first()
             if admin and supabase_admin.link_refusal(user_id, email) is None:
                 if not supabase_admin.link_login(admin, user_id, email):   # TD-441: compare-and-set
                     return None
@@ -341,8 +341,8 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             # S7d: a staff member who also mentors NOW (an active mentor record) gets My students in
             # their menu; their landing does not change. A mentor login reads its role instead.
             'mentoring': admin.mentors_now,
-            # Team tables T1: the tables this person sits in (`staff_tables.tables`, derived, never
-            # stored) — the menu, the page guards, the landing and the Guide read them.
+            # Team tables T1: the tables this person sits in (`staff_tables.tables`; S6b: the stored
+            # membership) — the menu, the page guards, the landing and the Guide read them.
             'tables': list(staff_tables.tables(admin)),
             # Team tables T5c P4a: the v2 keys the page doors ask (`staff_tables.page_keys`, never
             # null), so the menu shows an entry exactly when its door (`DOOR_KEYS`) opens.

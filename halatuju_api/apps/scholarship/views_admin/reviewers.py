@@ -254,21 +254,18 @@ class _ReviewersBase(_AdminBase):
         """
         from apps.courses import public as courses_public, staff_permissions
         # org-fence: narrowed by owning_organisation for a non-super (org_id set by `_side`).
-        # ⚠ #39 Sprint 3: the TEAM MEMBERS who hold `review` or `qc` (was the roles reviewer, qc —
-        # exactly the presets holding either). The organisation admin's lead tier holds `qc` but
-        # stays OFF this tab by its tier (owner, 2026-10-19: "yes"), which `team_holding` guarantees —
-        # until Team -> Reviewers -> Add gives them `review` (Team tables T2, owner ruling 5).
-        # ⚠ NO SUPERS (owner, 2026-11-07: "I am listed as a reviewer. I am not really."). This read
-        # `Q(role='super') | ...` from the first reviewers surface onwards, so a super saw themselves
-        # on Team -> Reviewers; the table's own rule (`staff_tables.in_reviewers`) never counted them.
-        qs = (PartnerAdmin.objects
-              .filter(staff_permissions.team_holding(('review', 'qc'), with_lead=True))
-              .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
-              .select_related('reviewer_profile', 'mentor')
-              .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
-        # ⚠ A PENDING INVITEE (never signed in) IS LISTED on the table and page, labelled by `signed_in`
-        # (lead ruling B, 2026-12-02, keeping the owner's 23 Nov ruling); never pickable. The ACTIONABLE
-        # read (Pause, gifts) is working staff only, as the page's `pausable` says.
+        # ⚠ S6b (owner 6 Dec, Q5): the MEMBERS of the Reviewers role — an open `reviewer` membership row
+        # (`staff_membership.in_role`), never a switch: a Reviewer with every switch off stays listed until
+        # Remove. An organisation admin is here only once Team -> Reviewers -> Add joined them (T2 ruling 5).
+        # An INVITEE (never signed in) holds no row, so is on no table (Invite > Sign-in > Membership > Role;
+        # reverses lead ruling B, 2 Dec). ⚠ NO SUPERS (owner, 2026-11-07).
+        qs = courses_public.staff_membership.annotate(
+            PartnerAdmin.objects
+            .filter(courses_public.staff_membership.in_role('reviewer'))
+            .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
+            .select_related('reviewer_profile', 'mentor')
+            .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
+        # The ACTIONABLE read (Pause, gifts) is working staff only, as the page's `pausable` says.
         if not include_revoked:
             qs = staff_permissions.signed_in(qs.filter(is_active=True))
         if org_id is not None:

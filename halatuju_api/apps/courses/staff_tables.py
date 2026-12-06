@@ -5,12 +5,14 @@ Roadmap `docs/plans/2026-11-01-team-tables-roadmap.md` (APPROVED 2026-11-01). Th
 wear all three hats, or just one, or two. Once they wear a particular hat, they should sit in that table.
 And each table has its own set of permissions."*
 
-⚠ DERIVED, NEVER STORED (the 0123 / no-backfill lesson). A person's tables are read from what the row
-already says — the lead tier, the preset label (`role`), the RESOLVED keys (`staff_permissions.resolve`)
-and the mentor link (`PartnerAdmin.mentors_now`). There is no column to keep in step, so a new invitee,
-a changed key and a stopped mentor are all answered the moment they happen.
+⚠ S6b (ACCESS-BY-SWITCHES, owner 6 Dec: Invite > Sign-in > Membership > Role): THE ADMINS AND REVIEWERS
+TABLES ARE STORED MEMBERSHIP. `in_admins` / `in_reviewers` read the open `TeamRoleMembership` rows
+(`staff_membership.roles_of`), never a label and never a switch: holding an Admin key no longer seats
+anyone (owner Q8), and a Reviewer with every switch off stays a Reviewer until removed (owner Q5). An
+invitee (never signed in) holds no row, so sits in no table. Only a super and the lead tier (still the
+label until S6c) sit at Admins without a row. Mentors stays the mentor record (`mentors_now`).
 
-THE DERIVATION (decisions.md 2026-11-03, "Team tables T1"):
+THE PRE-S6b DERIVATION, kept for history (the D1 seed's oracle is `staff_membership.derived_roles`):
   Admins    — the lead tier (`org_admin`) or a super; or a TEAM member holding an ADMIN KEY
               (`ADMIN_KEYS`) or, since M2b, a stored v2 page key (`staff_permissions_v2.stored_v2`;
               the labels `admin` / `finance` no longer seat anyone by themselves — migration 0097
@@ -49,9 +51,6 @@ ADMIN_KEYS = ('see_all', 'scholars', 'spending', 'payments_prepare', 'payments_c
 # S1 (2026-11-09): + `scholars`
 #: The keys that put a TEAM member at the Reviewers table.
 REVIEWER_KEYS = ('review', 'qc')
-#: The preset labels that ARE a table by themselves (whatever a custom set later says). M2b: no admin
-#: label is any more (`in_admins`).
-REVIEWER_ROLES = ('reviewer', 'qc')
 BARE_ROLE = 'member'   # S6b: an invitee's account (`invite_account`); `models_staff.MEMBER_ROLE`
 
 
@@ -74,26 +73,27 @@ def admin_keys(admin):
     return tuple(k for k in ADMIN_KEYS if k in held)
 
 
+def _holds(admin, role):
+    from . import staff_membership       # a leaf pair: it imports this module at load time
+    return role in staff_membership.roles_of(admin)
+
+
 def in_admins(admin):
-    """M3a (A4): the organisation admin sits at Admins BY ROLE, as the rule (no longer an exception
-    "until M3"): they hold the O15 three, which are Admins powers, whatever else their stored list says."""
+    """S6b: a super; the organisation admin BY ROLE (M3a A4: their seat is the lead tier, still read off
+    the label until S6c); else an open `admin` membership row — a JOIN, never a key (owner Q8)."""
     if admin is None or not getattr(admin, 'is_active', True):
         return False
     if admin.is_super or sp.is_lead_tier(admin):
         return True
-    if not _team_member(admin):
-        return False
-    # M2b D6: an old admin key OR a stored v2 page key; the label seats nobody by itself any more.
-    from . import staff_permissions_v2 as v2      # the leaf pair (see `opens`)
-    return bool(admin_keys(admin)) or bool(v2.stored_v2(admin))
+    return _holds(admin, 'admin')
 
 
 def in_reviewers(admin):
-    if admin is not None and getattr(admin, 'is_active', True) and sp.lead_reviews(admin):
-        return True                       # T2: the org admin added to Reviewers (owner ruling 5)
-    if not _team_member(admin):
+    """S6b: an open `reviewer` membership row (an organisation admin added to Reviewers holds one too, T2
+    ruling 5). Never a label, never a switch: with every switch off they stay (owner Q5). Never a super."""
+    if admin is None or not getattr(admin, 'is_active', True) or admin.is_super:
         return False
-    return admin.role in REVIEWER_ROLES or bool(set(REVIEWER_KEYS) & set(sp.resolve(admin)))
+    return _holds(admin, 'reviewer')
 
 
 def in_mentors(admin):

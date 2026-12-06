@@ -224,22 +224,9 @@ def scholars_gaps(keys):
     return list(dict.fromkeys(pages))
 
 
-#: The roles People lists on the REVIEWERS tab only (`adminStaff.byCategory`), and the keys that put
-#: somebody on that tab (`_ReviewersBase._reviewers`: team members holding `review` or `qc`).
-REVIEWERS_TAB_ROLES = ('reviewer', 'qc')
-REVIEWERS_TAB_KEYS = ('review', 'qc')
-
-
-def _refuse_unlisted(target, after):
-    """#39 S4 review fix 1: a Reviewer or QC whose set holds neither `review` nor `qc` would be on
-    NEITHER People tab — the Admins tab lists by role, the Reviewers tab by those keys — so nobody
-    could reach their card, Revoke or Delete again. Refused, so People always lists everyone."""
-    if target.role in REVIEWERS_TAB_ROLES and not set(REVIEWERS_TAB_KEYS) & set(after):
-        raise PermissionChangeRefused(
-            'would_leave_people', 400,
-            'A Reviewer or QC must keep "Review assigned students" or "Quality check", or they would '
-            'disappear from People. For someone who only needs Spending or to view, invite them as '
-            'an Admin instead.')
+# S6b (owner Q5): `REVIEWERS_TAB_ROLES` / `REVIEWERS_TAB_KEYS` and the `would_leave_people` refusal are
+# GONE. The Reviewers list reads the stored membership, so a Reviewer with every switch off stays listed
+# (and reachable) until someone presses Remove.
 
 
 def may_edit(target, by):
@@ -391,7 +378,6 @@ def plan_change(target, asked, *, by=None):
     if gives:
         raise PermissionChangeRefused(
             'not_held', 403, 'You can only give a permission you hold yourself.', keys=gives)
-    _refuse_unlisted(target, after)
     _refuse_stranding(target, before, after)
     if lead:     # M3c (D1): always a list; `manage_team` comes with the key (S2), never stored
         stored = [k for k in after if k not in sp.LEAD_BY_ROLE]
@@ -515,7 +501,6 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
         PartnerAdmin.objects.filter(pk=target.pk, role=target.role, is_active=True).update(
             permissions=plan['stored'])
         target.permissions = plan['stored']
-        from apps.courses.public import staff_membership
-        staff_membership.sync(target, by=by)       # S6a: the stored membership follows the keys
+        # S6b (owner Q8): the editor changes SWITCHES only, never membership — no join, no leave.
         record(target, plan['before'], plan['after'], by=by, kind='edit')
     return target, plan

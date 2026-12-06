@@ -8,8 +8,8 @@ Two groups, nobody else:
 (a) ``reviewers`` — the CURRENT reviewers who may work that gift. Membership first, then role (owner's
     rule): a member of the gift's organisation (no gift: the caller's own organisation; a super with no
     gift: every organisation), who covers the gift (no `ReviewerGift` rows = every gift of their
-    organisation), and then the Team -> Reviewers role rule (`team_holding(('review', 'qc'),
-    with_lead=True)`, never a super, never archived), active, and signed in at least once
+    organisation), and then the Reviewers ROLE (S6b: an open `reviewer` membership row,
+    `staff_membership.in_role`; never a super, never archived), active, and signed in at least once
     (`staff_permissions.signed_in`). A paused reviewer stays: pausing stops new cases, not old ones.
 
 (b) ``past_assignees`` — everyone else still on record as the HOLDER of a case the caller's Applications
@@ -39,9 +39,8 @@ def current_reviewers(admin, programme, *, every_org):
         staff = staff.filter(~Q(gift_rows__isnull=False) | Exists(covers_this))
     elif not every_org:                                         # membership: the caller's organisation
         staff = staff.filter(owning_organisation_id=admin.owning_organisation_id)
-    # then role: `team_holding` answers team members (and, `with_lead`, the organisation admins on the
-    # Reviewers table) ONLY — never a super, so no role test is needed here (it reads no role itself).
-    staff = staff.filter(staff_permissions.team_holding(('review', 'qc'), with_lead=True))
+    # then role: S6b, the Reviewers MEMBERSHIP (an organisation admin only once added to Reviewers).
+    staff = staff.filter(courses_public.staff_membership.in_role('reviewer')).exclude(role='super')
     staff = staff.filter(is_active=True, archived_at__isnull=True)   # an archived member is not current
     return staff_permissions.signed_in(staff).order_by('name')
 

@@ -302,7 +302,9 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         for k, v in fields.items():
             setattr(target, k, v)
         from apps.courses.public import staff_membership
-        staff_membership.sync(target, by=by)       # S6a: the stored membership follows the switch
+        # S6b: leave the old label's role, join the new one's (finance -> admin and qc -> reviewer stay
+        # inside one role, so nothing moves); never a sync from the derived tables (circular now).
+        staff_membership.switch_label(target, plan['from'], new_role, by=by)
         if target.is_staff_mentor and new_role not in PartnerAdmin.STAFF_MENTOR_ROLES:
             from . import staff_mentor
             staff_mentor.leave(target, by=getattr(by, 'email', '') or '')

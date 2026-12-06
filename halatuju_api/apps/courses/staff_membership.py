@@ -1,22 +1,26 @@
-"""THE STORED ROLE MEMBERSHIP, written beside the derived tables (ACCESS-BY-SWITCHES S6a, 6 Dec 2026).
+"""THE STORED ROLE MEMBERSHIP (ACCESS-BY-SWITCHES S6a, read since S6b, 6 Dec 2026).
 
-Brief `docs/plans/2026-12-06-s6-membership-brief.md` ("Where membership lives", S6a). One
-`TeamRoleMembership` row per person per team role JOINED (`admin`, `reviewer`, `org_admin`), kept as
-history: `left_at` NULL while they are in it.
+Brief `docs/plans/2026-12-06-s6-membership-brief.md` ("Where membership lives", "Join and Leave", "Labels
+and tables from membership"). One `TeamRoleMembership` row per person per team role JOINED (`admin`,
+`reviewer`, `org_admin`), kept as history: `left_at` NULL while they are in it.
 
-⚠ S6a IS A DUAL WRITE. Nothing READS these rows yet: the tables are still DERIVED
-(`staff_tables.in_admins` / `in_reviewers`, the lead tier). Every writer that can move a derived table
-calls `sync` INSIDE its own transaction, after its write, so the stored rows say what the derived rule
-says (the S6a drift test holds stored == derived). S6b turns the readers to this table.
+S6b: THE READERS ASK THIS TABLE. `staff_tables.in_admins` / `in_reviewers` (so the tables, the chips, the
+Add sheet, plan add / remove, `groups_to_leave`) read the OPEN rows (`roles_of`); a switch never places
+anyone in a role (owner Q8) and every switch off never takes anyone out of one (owner Q5). The lead tier
+(`is_lead_tier`) still reads the label until S6c.
 
-  derived_roles  what the DERIVED rule gives today: nothing for None, a super, an archived row or a row
-                 that has never signed in (`first_seen_at` NULL: an invitee is not a member, owner 6 Dec);
-                 else, read as a Restore would give them back (`staff_tables.seated`), `org_admin` for the
-                 lead tier or `admin` for the Admins table, plus `reviewer` for the Reviewers table.
-  sync           opens the missing rows and closes the extra ones (`left_at`, `left_by`).
-  close_all      an archive: every open row closed.
+  roles_of       the roles ``admin`` holds an open row for: from `annotate` (no query), `prefetch` (one
+                 query for a list) or, failing both, one query.
+  annotate       a queryset with the three open-row flags, read in the SAME query (the frozen budgets).
+  in_role        a `Q` for "holds an open ``role`` row", to narrow a `PartnerAdmin` queryset.
+  join / leave   THE WRITERS: Add / Remove, a first sign-in (`join_invited`), a role switch
+                 (`switch_label`). Each opens or closes exactly one row, inside the caller's transaction.
+  close_all      an archive: every open row closed. Restore joins nothing (they join again at sign-in).
   erase_history  an ERASE (a person with no records is deleted): their rows go first, on purpose — the
                  member FK is PROTECT so that nothing else can.
+  derived_roles / sync   the S6a DERIVED rule, kept ONLY for the D1 seed (and a pre-S6b invitee's first
+                 sign-in, the same seed late) and as a test oracle. No other writer
+                 calls `sync` any more: with the readers on this table it would be circular.
 
 Revoke (suspend) never closes a row: `seated` reads a suspended person as a Restore gives them back.
 The Mentor role is not here: its membership is the mentor record (`PartnerAdmin.mentors_now`).
@@ -32,6 +36,15 @@ from . import staff_tables
 ADMIN = 'admin'
 REVIEWER = 'reviewer'
 ORG_ADMIN = 'org_admin'
+ROLES = (ADMIN, REVIEWER, ORG_ADMIN)
+#: The membership role a TABLE is (Team -> Admins / Reviewers -> Add / Remove).
+OF_TABLE = {staff_tables.ADMINS: ADMIN, staff_tables.REVIEWERS: REVIEWER}
+#: The membership role an account LABEL meant, for the two writers that still switch a label
+#: (`staff_lifecycle.change_role`, the Django admin's save): they leave the old role and join the new one.
+#: `finance` / `qc` are legacy labels of Admin / Reviewer (owner 18 Nov; retired in S6c).
+OF_LABEL = {'admin': ADMIN, 'finance': ADMIN, 'reviewer': REVIEWER, 'qc': REVIEWER, sp.LEAD_ROLE: ORG_ADMIN}
+_FLAG = {ADMIN: '_m_admin', REVIEWER: '_m_reviewer', ORG_ADMIN: '_m_org_admin'}
+_CACHE = '_open_roles'
 
 
 def _model():
@@ -51,27 +64,143 @@ def derived_roles(admin):
     if (admin is None or admin.is_super or getattr(admin, 'archived_at', None) is not None
             or admin.first_seen_at is None):
         return set()
-    seat = staff_tables.seated(admin)
+    return seat_roles(staff_tables.seated(admin))
+
+
+def seat_roles(seat):
+    """`derived_roles` without its member gate: the roles the pre-S6b rule gives this row as it reads
+    (the test factory's D1 shape for a fixture person; never a reader)."""
     roles = set()
     if sp.is_lead_tier(seat):
         roles.add(ORG_ADMIN)
-    elif staff_tables.in_admins(seat):
+    elif _derived_admin(seat):
         roles.add(ADMIN)
-    if staff_tables.in_reviewers(seat):
+    if _derived_reviewer(seat):
         roles.add(REVIEWER)
     return roles
 
 
+def _derived_admin(admin):
+    """The PRE-S6b Admins rule (a team member holding an admin key or a stored v2 page key): the D1 seed
+    and the test oracle only. No reader asks it (owner Q8: a key no longer seats anyone)."""
+    from . import staff_permissions_v2 as v2
+    return (staff_tables.team_member(admin)
+            and (bool(staff_tables.admin_keys(admin)) or bool(v2.stored_v2(admin))))
+
+
+def _derived_reviewer(admin):
+    """The PRE-S6b Reviewers rule (the org admin added to Reviewers, a reviewer / QC label, or a team
+    member holding `review` / `qc`): the D1 seed and the test oracle only (owner Q5)."""
+    if getattr(admin, 'is_active', True) and sp.lead_reviews(admin):
+        return True
+    if not staff_tables.team_member(admin):
+        return False
+    return (admin.role in ('reviewer', 'qc')   # the seed's reading of the pre-S6b label, nowhere else
+            or bool(set(staff_tables.REVIEWER_KEYS) & set(sp.resolve(admin))))
+
+
 def open_roles(admin):
-    """The roles ``admin`` holds an OPEN row for, as a set (one query)."""
+    """The roles ``admin`` holds an OPEN row for, as a set — ALWAYS one query (the writers' fresh read)."""
     if admin is None or admin.pk is None:
         return set()
     return set(_model().objects.filter(partner_admin_id=admin.pk, left_at__isnull=True)
                .values_list('role', flat=True))
 
 
+def _open_q(role):
+    from django.db.models import Exists, OuterRef
+    return Exists(_model().objects.filter(partner_admin_id=OuterRef('pk'), role=role, left_at__isnull=True))
+
+
+def annotate(qs):
+    """``qs`` (`PartnerAdmin`) with each row's open-membership flags, read in the SAME query, so a page
+    reading `roles_of` for every row adds no query (the frozen budgets)."""
+    return qs.annotate(**{_FLAG[r]: _open_q(r) for r in ROLES})
+
+
+def in_role(role):
+    """A `Q` for the people holding an OPEN ``role`` row (a list's filter: the Reviewers list)."""
+    from django.db.models import Q
+    return Q(_open_q(role))
+
+
+def prefetch(admins):
+    """One query for a list: every row's open roles, kept on the instance (`roles_of` reads it)."""
+    rows = [a for a in admins if a is not None and a.pk is not None]
+    by_id = {a.pk: set() for a in rows}
+    if by_id:
+        for pid, role in (_model().objects.filter(partner_admin_id__in=list(by_id), left_at__isnull=True)
+                          .values_list('partner_admin_id', 'role')):
+            by_id[pid].add(role)
+    for a in rows:
+        setattr(a, _CACHE, frozenset(by_id[a.pk]))
+    return admins
+
+
+def roles_of(admin):
+    """The roles ``admin`` is IN (an open row), as a frozenset: `prefetch`'s or `annotate`'s reading when
+    the instance carries one, else one query (never cached: a writer elsewhere may have moved them)."""
+    if admin is None or admin.pk is None:
+        return frozenset()
+    held = admin.__dict__.get(_CACHE)
+    if held is not None:
+        return held
+    if all(f in admin.__dict__ for f in _FLAG.values()):
+        return frozenset(r for r in ROLES if admin.__dict__[_FLAG[r]])
+    return frozenset(open_roles(admin))
+
+
+def _remember(admin, role, now_in):
+    """Keep an instance's prefetched / annotated reading true after a join or leave on it."""
+    held = admin.__dict__.get(_CACHE)
+    if held is not None:
+        setattr(admin, _CACHE, frozenset(held | {role}) if now_in else frozenset(held - {role}))
+    if _FLAG[role] in admin.__dict__:
+        setattr(admin, _FLAG[role], now_in)
+
+
+def join(admin, role, *, by=None, invitation=None):
+    """``admin`` JOINS ``role`` (an open row; ``by`` and the ``invitation`` — instance or id — that brought
+    them, when one did). Idempotent: an open row already there is kept. True when a row was opened.
+    Inside the writer's own transaction, after its write."""
+    if role not in ROLES:
+        raise ValueError(f'unknown membership role {role!r}')
+    model = _model()
+    if model.objects.filter(partner_admin_id=admin.pk, role=role, left_at__isnull=True).exists():
+        _remember(admin, role, True)
+        return False
+    model.objects.create(partner_admin_id=admin.pk, role=role, joined_by_id=_actor_id(by),
+                         invitation_id=getattr(invitation, 'pk', invitation))
+    _remember(admin, role, True)
+    return True
+
+
+def leave(admin, role, *, by=None):
+    """``admin`` LEAVES ``role``: its open row closed (``left_at`` now, ``left_by`` = ``by``), kept as
+    history. True when a row was closed."""
+    if role not in ROLES:
+        raise ValueError(f'unknown membership role {role!r}')
+    n = _model().objects.filter(partner_admin_id=admin.pk, role=role, left_at__isnull=True).update(
+        left_at=timezone.now(), left_by_id=_actor_id(by))
+    _remember(admin, role, False)
+    return bool(n)
+
+
+def switch_label(admin, old_label, new_label, *, by=None):
+    """A LABEL switch (`change_role`, the Django admin's save): leave the old label's role and join the
+    new one's (`OF_LABEL`). A switch inside one role (Reviewer <-> QC) moves nothing; a label that is no
+    team role (a mentor login, "No group") joins or leaves nothing on its side. Returns ``(joined, left)``."""
+    old, new = OF_LABEL.get(old_label), OF_LABEL.get(new_label)
+    if old == new:
+        return [], []
+    left = [old] if old is not None and leave(admin, old, by=by) else []
+    joined = [new] if new is not None and join(admin, new, by=by) else []
+    return joined, left
+
+
 def sync(admin, *, by=None, invitation=None):
-    """Make ``admin``'s open rows say what `derived_roles` says: a missing role is JOINED (``by``, and the
+    """⚠ S6b: THE D1 SEED ONLY (and test oracles) — no writer calls it: the readers now ask these rows,
+    so a sync from the derived rule would be circular. Make ``admin``'s open rows say what `derived_roles` says: a missing role is JOINED (``by``, and the
     ``invitation`` — an instance or an id — that brought them, when one did), an extra one is LEFT
     (``left_at`` now, ``left_by`` = ``by``). Returns ``(joined, left)``, each a sorted list. Call it inside
     the writer's own transaction, after the write, with ``admin`` carrying what was written."""
@@ -94,23 +223,33 @@ def join_invited(admin, invitation):
     """S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): the JOIN at the first sign-in. A BARE
     account (`staff_tables.invite_account`) whose accepted staff ``invitation`` intends a team role takes
     that role and its preset keys as an explicit list (`staff_tables.invite_permissions`, what an Add
-    writes), then `sync` opens the membership row (``joined_by`` = the inviter). Not best-effort: the
-    caller (`invitations.arrive`) runs it in the first-seen transaction, so a failure leaves nothing
-    half-joined. A non-bare account (a mentor or source login, or a row invited before S6b) only syncs.
-    Returns `sync`'s ``(joined, left)``."""
+    writes), then `join` opens that ONE membership row (``joined_by`` = the inviter). Not best-effort:
+    the caller (`invitations.arrive`) runs it in the first-seen transaction, so a failure leaves nothing
+    half-joined. A NON-bare account is a mentor or source login (no team role: `sync` joins nothing) or
+    a row INVITED BEFORE S6b, labelled and never signed in, so never seeded by D1: its first sign-in is
+    seeded by D1's own rule (`sync`), so it joins what it was invited to. Returns ``(joined, left)``."""
     role = getattr(invitation, 'role', '') or ''
-    if admin.role == staff_tables.BARE_ROLE and staff_tables.joins_at_sign_in(role):
-        admin.role, admin.permissions = role, staff_tables.invite_permissions(role)
-        admin.save(update_fields=['role', 'permissions'])
-    return sync(admin, by=getattr(invitation, 'invited_by', None), invitation=invitation)
+    if not (admin.role == staff_tables.BARE_ROLE and staff_tables.joins_at_sign_in(role)):
+        return sync(admin, by=getattr(invitation, 'invited_by', None), invitation=invitation)
+    admin.role, admin.permissions = role, staff_tables.invite_permissions(role)
+    admin.save(update_fields=['role', 'permissions'])
+    joined = OF_LABEL[role]
+    opened = join(admin, joined, by=getattr(invitation, 'invited_by', None), invitation=invitation)
+    return ([joined] if opened else []), []
 
 
 def close_all(admin, by):
     """An archive: every open row of ``admin`` closed (``left_by`` = ``by``). Returns how many."""
     if admin is None or admin.pk is None:
         return 0
-    return _model().objects.filter(partner_admin_id=admin.pk, left_at__isnull=True).update(
+    n = _model().objects.filter(partner_admin_id=admin.pk, left_at__isnull=True).update(
         left_at=timezone.now(), left_by_id=_actor_id(by))
+    if _CACHE in admin.__dict__:
+        setattr(admin, _CACHE, frozenset())
+    for flag in _FLAG.values():
+        if flag in admin.__dict__:
+            setattr(admin, flag, False)
+    return n
 
 
 def erase_history(admin):

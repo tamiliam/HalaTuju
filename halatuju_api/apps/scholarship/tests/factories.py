@@ -43,6 +43,7 @@ from ``recommended`` on, the published ``SponsorProfile`` + the active share con
 award amount ARE what makes the stage what it is (``pool.eligible_pool_queryset``), so those
 are built.
 """
+import contextlib
 import datetime
 import itertools
 import uuid
@@ -328,7 +329,7 @@ def m4a_display(keys):
 
 
 def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False, uid=None, pre_m2b=False,
-               pre_m3=False, pre_m4a=False, pre_s4=False, **kw):
+               pre_m3=False, pre_m4a=False, pre_s4=False, joined=True, **kw):
     """A ``PartnerAdmin``. ``role`` is any of ``PartnerAdmin.ROLE_CHOICES``; ``super_admin=True``
     sets the platform-super flag (which most permission code reads instead of the role).
 
@@ -359,6 +360,11 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     (`0101.plan_row`), as every live stored list holds it after the data step. ``pre_s4=True`` stops after 0100
     (``pre_m4a`` implies it): the row as it stood before 0101, which is ALSO the shape of a team member newly
     invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off).
+
+    ⚠ S6b: the TABLES READ STORED MEMBERSHIP. A labelled team row is made JOINED — the open
+    `TeamRoleMembership` rows the D1 seed gives that label and keys (`staff_membership.seat_roles`), as a
+    person who has joined holds them. ``joined=False`` makes the row with NO membership (an invitee written
+    before S6b, or a key-holder never added: owner Q8). A bare invitee (role ``member``) has none either way.
     """
     if role not in dict(PartnerAdmin.ROLE_CHOICES):
         raise _StageError(
@@ -383,9 +389,10 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     # rows through the product's one writer — the old column is never read any more.
     gifts = list(kw.pop('gifts', ())) + ([kw.pop('programme')] if kw.get('programme') else [])
     kw.pop('programme', None)
-    admin = PartnerAdmin.objects.create(
-        supabase_user_id=uid or unique_suffix(f'{role}-uid-'),
-        role='super' if super_admin else role, org=org, **kw)
+    with unjoined():                     # S6b: seeded below, after the data steps (or not: ``joined``)
+        admin = PartnerAdmin.objects.create(
+            supabase_user_id=uid or unique_suffix(f'{role}-uid-'),
+            role='super' if super_admin else role, org=org, **kw)
     if not pre_m2b and not super_admin:
         plan = _M0097.plan_row(admin.pk, admin.role, admin.is_active, admin.permissions, row_id=None)
         if plan is not None:
@@ -402,7 +409,40 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     if gifts:
         from apps.courses import staff_gift
         staff_gift.set_gifts(admin, gifts)
+    if joined and not super_admin:
+        _seed(admin)
     return admin
+
+
+_UNJOINED = []
+
+
+@contextlib.contextmanager
+def unjoined():
+    """S6b: a fixture row CREATED inside this block gets no membership row (an invitee written before
+    S6b, or a key-holder nobody added: owner Q8). See `seed_joined`."""
+    _UNJOINED.append(True)
+    try:
+        yield
+    finally:
+        _UNJOINED.pop()
+
+
+def _seed(admin):
+    from apps.courses import staff_membership, staff_tables
+    if admin.is_super or admin.archived_at is not None:
+        return
+    for r in sorted(staff_membership.seat_roles(staff_tables.seated(admin))):
+        staff_membership.join(admin, r)
+
+
+def seed_joined(sender, instance, created, raw=False, **kw):
+    """S6b (`conftest`, a post_save hook for the suite only): a labelled team row a test CREATES is made
+    JOINED, the production shape after the D1 seed — the roles its label and keys gave
+    (`staff_membership.seat_roles`). A bare invitee (`member`) gets none; nor does a row made inside
+    `unjoined()`."""
+    if created and not raw and not _UNJOINED:
+        _seed(instance)
 
 
 def make_working_admin(role='reviewer', **kw):

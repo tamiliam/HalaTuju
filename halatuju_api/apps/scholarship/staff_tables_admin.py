@@ -151,6 +151,7 @@ def table_presets(target):
 
 
 def _in(target, table):
+    """S6b: is ``target`` IN ``table`` — the stored membership (`staff_tables.in_admins` / `in_reviewers`)."""
     from apps.courses import staff_tables
     return staff_tables.in_admins(target) if table == ADMINS else staff_tables.in_reviewers(target)
 
@@ -177,6 +178,11 @@ def _refuse_basic(target, remove=False):
     if not target.is_active and not remove:
         raise Refused('not_active', 400,
                       f"{target.name}'s access is revoked. Restore them before changing their tables.")
+    if not remove and target.first_seen_at is None:
+        # S6b (owner Q1; reverses 2 Dec): only a MEMBER (signed in) joins a role, so the Add sheet offers
+        # members only. An invitee joins the role they were invited to at their first sign-in.
+        raise Refused(NOT_ARRIVED, 400, f'{target.name} has not signed in yet. They join the role they '
+                                        'were invited to when they first sign in.')
 
 
 def _stored_set(role, after):
@@ -530,10 +536,25 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
                 audience='staff', partner_admin=target)).update(role=p['role'])
         for k, v in fields.items():
             setattr(target, k, v)
-        courses_public.staff_membership.sync(target, by=by)     # S6a: the stored membership, beside it
+        _move_membership(target, table, action, p, by)
         if p['before'] != p['after']:
             spa.record(target, p['before'], p['after'], by=by, kind='edit')
     return target, p
+
+
+def _move_membership(target, table, action, plan, by):
+    """S6b: the explicit JOIN / LEAVE a table change writes (no sync from a derived rule, which would be
+    circular now the tables read membership). An Add joins ``table``'s role; a Remove leaves it — and
+    landing on a mentor login or "No group" leaves every team role (none is left by then)."""
+    sm = courses_public.staff_membership
+    role = sm.OF_TABLE[table]
+    if action == 'add':
+        sm.join(target, role, by=by)
+    elif plan['becomes_mentor'] or plan['becomes_member']:
+        for r in (sm.ADMIN, sm.REVIEWER):
+            sm.leave(target, r, by=by)
+    else:
+        sm.leave(target, role, by=by)
 
 
 # ── the Add sheet ───────────────────────────────────────────────────────────────────────────────────
