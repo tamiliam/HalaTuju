@@ -228,8 +228,7 @@ class ScholarshipApplication(models.Model):
         help_text="STR route only — whose income/STR is shown (single earner). Drives the relationship "
                   "proof: father=student-IC patronymic, mother=birth_certificate, guardian=guardianship_letter. "
                   "The SALARY route uses income_working_members (multi-select) instead.")
-    # Salary (non-STR) route: the household members who currently work. Replaces the
-    # single-earner questions for that route.
+    # Salary (non-STR) route: who works now (replaces the single-earner questions there).
     # Each ticked member gets their own IC + salary slip + EPF (tagged via
     # ApplicantDocument.household_member). Relationship proof: father/brother/sister via the
     # student-IC patronymic (siblings carry the same father's name), mother via birth cert,
@@ -238,6 +237,7 @@ class ScholarshipApplication(models.Model):
         default=list, blank=True,
         help_text="Salary route: household members who work (subset of "
                   "father/mother/guardian/brother/sister). Drives per-member income docs.")
+    earners_frozen_at = models.DateTimeField(null=True, blank=True)  # family_earners: the decision's freeze
     # DECLARED informal income (Phase 2A, P5b/P6): a working member with no payslip/EPF may
     # declare an average MONTHLY salary. {member: amount_rm_per_month:int}. Whether that figure
     # is ACCEPTED is computed, never stored: a valid-STR household → accepted; a non-STR family

@@ -7,6 +7,12 @@ are not read on such a case. When the case moves into a decided status, the work
 written ONCE into ``income_working_members`` (``freeze_earners_on_save``), so a decided case never
 moves again. The STR route is untouched, and a case decided before this change keeps its ticks.
 
+The freeze also STAMPS the row (``earners_frozen_at``, owner ruling "Family ruling A"). A stamped
+row keeps the paper rule for ever (``stamped``, ``paper_roles``): only papers of people on its frozen
+list count, an archived paper never counts again, and an empty frozen list never falls back to
+tagged papers. So the household income and the need band do not move at the decision. A decided
+row WITHOUT the stamp (decided before the stamp existed) reads exactly as before.
+
 Two lists come out of the roster:
 
 * the EVIDENCE list (``evidence_roles``): people who work. Only these are asked for a payslip and
@@ -68,6 +74,30 @@ def derives(app, route=None):
     if not isinstance(status, str) or not status or status in DECIDED_STATUSES:
         return False
     return _salary_with_roster(app, route)
+
+
+def stamped(app):
+    """True on a row the decision stamped (``earners_frozen_at`` set by the freeze). Off inside
+    ``derivation_off``, like everything else here."""
+    return not _DERIVATION_OFF.get() and getattr(app, 'earners_frozen_at', None) is not None
+
+
+def no_paper_fallback(app):
+    """True when an empty earner list stays empty (no fall-back to tagged papers): a worked-out
+    case, or a stamped one. An old decided row (no stamp) keeps the fall-back."""
+    return derives(app) or stamped(app)
+
+
+def paper_roles(app):
+    """The roles whose tagged papers may count, or None when the old rule applies (every tagged
+    paper counts). A worked-out case: the display list (workers and pensioners). A stamped case:
+    its frozen ``income_working_members`` list, read as stored, never worked out again."""
+    if derives(app):
+        return set(display_roles(app))
+    if stamped(app):
+        stored = getattr(app, 'income_working_members', None)
+        return {m for m in stored if m in EARNER_ROLES} if isinstance(stored, (list, tuple)) else set()
+    return None
 
 
 def _earner_kind(code):
@@ -193,10 +223,12 @@ def switch_members(app, members):
 def freeze_earners_on_save(app, save_kwargs):
     """Called by ``ScholarshipApplication.save()`` just before it writes. When the save moves an
     undecided salary-route case with a roster into a decided status, write the worked-out evidence
-    list into ``income_working_members`` (kept as it is when it is the same set). Mutates
-    ``save_kwargs``: when the caller passed ``update_fields`` the column is added to it, or the
-    write would be lost. A new row, a save that does not write the status, or a row that was
-    already decided is left alone. Costs one query, and only on a save into a decided status."""
+    list into ``income_working_members`` (kept as it is when it is the same set) and stamp
+    ``earners_frozen_at`` (now). Mutates ``save_kwargs``: when the caller passed ``update_fields``
+    both columns are added to it, or the write would be lost. A new row, a save that does not
+    write the status, or a row that was already decided is left alone, so the stamp and the list
+    never move again. Costs one query, and only on a save into a decided status."""
+    from django.utils import timezone
     from .family import DECIDED_STATUSES
     if app._state.adding or app.pk is None or (app.status or '') not in DECIDED_STATUSES:
         return
@@ -211,5 +243,7 @@ def freeze_earners_on_save(app, save_kwargs):
     derived = evidence_roles(app)
     if not same_set(app.income_working_members, derived):
         app.income_working_members = derived
-    if fields is not None and 'income_working_members' not in fields:
-        save_kwargs['update_fields'] = list(fields) + ['income_working_members']
+    app.earners_frozen_at = timezone.now()
+    if fields is not None:
+        added = [f for f in ('income_working_members', 'earners_frozen_at') if f not in fields]
+        save_kwargs['update_fields'] = list(fields) + added

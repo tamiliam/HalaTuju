@@ -48,6 +48,12 @@ Kept / repurposed:
   name on an ADDED entry; entries saved before names were asked may stay nameless. The `household_member` labels of
   `ApplicantDocument` drop "Elder" ("Brother", "Sister").
 
+**Family list P2, "Family ruling A" (2026-12, scholarship `0222`, schema only).** New on `ScholarshipApplication` only:
+- `earners_frozen_at` DateTimeField(null) — set once by the freeze (`family_earners.freeze_earners_on_save`) when a
+  worked-out case enters a decided status, beside `income_working_members`. A stamped row counts only the papers of
+  people on its frozen list, never counts an archived paper again, and never falls back to tagged papers when the list
+  is empty. Empty on every older row (no backfill); those read as before. Not served in any payload.
+
 **PROFESSION_CHOICES** (code → label): `gov` Government / public sector · `private` Private company employee ·
 `self_employed` Own business / self-employed · `odd_jobs` Odd jobs / daily wage / gig · `farmer` Farmer / fisherman /
 smallholder · `homemaker` Homemaker · `retired` Retired / pensioner · `unemployed` Unemployed · `deceased` Passed away ·

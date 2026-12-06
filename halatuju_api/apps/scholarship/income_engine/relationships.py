@@ -325,9 +325,9 @@ def effective_working_members(application, any_route: bool = False) -> list:
     explicit = working_members(application)
     if explicit:
         return explicit
-    from ..family_earners import derives
-    if derives(application):        # family list P2: the worked-out list, even when empty; no
-        return []                   # fall-back to tagged papers (an archived paper stays out)
+    from ..family_earners import no_paper_fallback
+    if no_paper_fallback(application):   # family list P2: a worked-out or stamped list, even when
+        return []                        # empty; no fall-back to tagged papers (archived stay out)
     if not any_route and (getattr(application, 'income_route', '') or '').strip() != 'salary':
         return []
     # (1) Members the uploaded income docs are tagged to — what the student actually did.

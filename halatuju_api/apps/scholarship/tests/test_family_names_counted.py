@@ -14,7 +14,10 @@ import json
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import family
-from apps.scholarship.tests.factories import TEST_JWT_SECRET, make_application, make_student
+from apps.scholarship.models import ScholarshipApplication
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, make_application, make_cohort, make_shortlistable_student,
+    make_student)
 from apps.scholarship.tests.test_family_old_web import _FamilyDoors
 
 NO_OCCUPATION = [{'role': 'brother', 'occupation': ''}]          # what the old profile page can save
@@ -76,3 +79,36 @@ class TestNamelessCountEveryDoor(_FamilyDoors, TestCase):
                 self.assertEqual(code, 200, body)
                 # Stored with its occupation, the blank name key not kept.
                 self.assertEqual(row.other_family_members, [{'role': 'brother', 'occupation': 'factory'}])
+
+    def test_a_client_sent_roster_version_is_ignored(self):
+        # Only the server sets the version (when the finished count is sent); a version the
+        # browser sends is dropped on the application door and on the profile door.
+        for door in ('application', 'profile_put'):
+            for stored, sent in ((None, 2), (2, 1)):
+                with self.subTest(door=door, stored=stored, sent=sent):
+                    split = {'siblings_finished_tertiary': 0, 'siblings_finished_away': 0} if stored else {}
+                    row = self._row(door, family_roster_version=stored, **split)
+                    code, row, body = self._save(door, row, {'family_roster_version': sent,
+                                                             'siblings_in_school': 1})
+                    self.assertEqual(code, 200, body)
+                    self.assertEqual(row.siblings_in_school, 1)
+                    self.assertEqual(row.family_roster_version, stored)
+
+
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestApplyPrefillCarriesTheSplit(TestCase):
+    def test_the_new_application_gets_version_2_and_the_split(self):
+        cohort = make_cohort(is_open=True, is_active=True)
+        prof = make_shortlistable_student(
+            father_name='Sample Name A', father_occupation='factory',
+            mother_name='Sample Name B', mother_occupation='homemaker',
+            siblings_in_school=1, siblings_in_tertiary=0, siblings_finished_tertiary=2,
+            siblings_finished_away=1, family_roster_version=2)
+        r = authed_client(prof).post('/api/v1/scholarship/applications/', {
+            'household_income': 2500, 'receives_str': True, 'consent_to_contact': True,
+            'programme_code': cohort.programme.code}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        app = ScholarshipApplication.objects.get(profile=prof)
+        self.assertEqual((app.family_roster_version, app.siblings_finished_tertiary,
+                          app.siblings_finished_away), (2, 2, 1))
+        self.assertEqual((app.father_name, app.siblings_in_school), ('Sample Name A', 1))
