@@ -38,10 +38,19 @@ salary figure changed, the verdict and genuineness words (fixed lists), and the 
 switches the read depends on. Never a digit of a stored value, a name or any text; an error prints its
 class name only.
 
+THE APPLY WRITES ONLY THE PLAN THE OWNER SAW (review r2). The dry run ends with ``plan digest: <hex>``
+(`plan_digest`: a sha256 over its sorted would-write lines without the outcome word, the two switch states
+and `EPF_PARSER_VERSION`; the lines hold classes only, so the digest holds no personal data). ``--apply``
+needs ``--expect-plan <that digest>``: it first works out every row WITHOUT writing and the digest the same
+way; a different digest prints ``plan changed: nothing written`` and exits non-zero with nothing written.
+At write time, under the row locks, a row whose read no longer gives its planned line is skipped
+(``changed_since_read``).
+
     python manage.py reparse_epf_kept_text                  # dry run, every EPF doc with kept text
     python manage.py reparse_epf_kept_text --ids 11,12      # dry run, those docs only
-    python manage.py reparse_epf_kept_text --apply          # write (owner yes at run time only)
+    python manage.py reparse_epf_kept_text --apply --expect-plan <digest>   # write (owner yes at run time)
 """
+import hashlib
 import os
 import re
 from collections import Counter
@@ -126,6 +135,15 @@ def _on(flag) -> str:
     return 'on' if flag else 'off'
 
 
+def plan_digest(lines, relaxed, genuineness, version) -> str:
+    """The plan's fingerprint: a sha256 over the would-write row lines (the outcome word removed), sorted,
+    joined with the two switch states and the parser version. The lines hold classes and document ids only,
+    so the digest holds no personal data."""
+    parts = sorted(lines) + [f'{RELAXED_SWITCH}={relaxed}', f'{GENUINENESS_SWITCH}={genuineness}',
+                             f'EPF_PARSER_VERSION={version}']
+    return hashlib.sha256('\n'.join(parts).encode('utf-8')).hexdigest()
+
+
 class Command(BaseCommand):
     help = ('TD-EPF-1 Path B: re-parse EPF statements from their kept OCR text with the current rules reader. '
             'Dry run unless --apply. Cloud Run job only. No network or paid call.')
@@ -135,6 +153,15 @@ class Command(BaseCommand):
                             help='Comma-separated document ids: only these (still subject to every skip rule).')
         parser.add_argument('--apply', action='store_true',
                             help='Write the changed rows. Without it nothing is written (owner yes at run time).')
+        parser.add_argument('--expect-plan', default=None,
+                            help='With --apply (required): the "plan digest" the dry run printed. A different '
+                                 'plan writes nothing.')
+
+    def _ids(self, raw):
+        try:
+            return parse_ids(raw)
+        except CommandError:
+            raise CommandError('reparse_epf: --ids takes comma-separated integers.') from None
 
     def handle(self, *args, **opts):
         if not os.environ.get('CLOUD_RUN_JOB'):
@@ -142,54 +169,76 @@ class Command(BaseCommand):
                                'Cloud Run job (release-decisions args override, docs/deployment.md), never '
                                'locally.')
         apply = bool(opts.get('apply'))
-        ids = parse_ids(opts['ids']) if opts.get('ids') is not None else None
+        expect = str(opts.get('expect_plan') or '').strip().lower()
+        if apply and not expect:
+            raise CommandError('reparse_epf: refused, --apply needs --expect-plan <digest> (the "plan digest" '
+                               'line of the dry run the owner read). Nothing written.')
+        if expect and not apply:
+            raise CommandError('reparse_epf: --expect-plan goes with --apply only.')
+        ids = self._ids(opts['ids']) if opts.get('ids') is not None else None
+        # The two switches the read depends on, read once: they enter the digest and the totals.
+        self.switches = (_on(_relaxed_on()), _on(getattr(settings, GENUINENESS_SWITCH, False)))
 
         qs = ApplicantDocument.objects.filter(doc_type='epf').select_related('application').order_by('id')
         if ids is not None:
             qs = qs.filter(pk__in=ids)
-        with_text = ocr_keep.ids_with_kept_text(qs.values_list('id', flat=True))
+        docs = list(qs)             # a few hundred rows; listed first so no cursor stays open across the writes
+        with_text = ocr_keep.ids_with_kept_text([d.pk for d in docs])
 
         self.counts, self.needs_paid = Counter(), Counter()
         self.employer, self.flips, self.verdicts, self.auths = Counter(), Counter(), Counter(), Counter()
-        for doc in list(qs):        # a few hundred rows; listed first so no cursor stays open across the writes
+        if ids is not None:         # listed ids that are not an EPF document (a count only, never the ids)
+            self.counts['not_found'] = len(set(ids) - {d.pk for d in docs})
+
+        # 1. THE PLAN: every row worked out, nothing written (the dry run and the apply alike).
+        plans = []
+        for doc in docs:
             if doc.pk not in with_text:
                 self.counts['no_kept_text'] += 1
                 continue
-            why = left_out(doc)
-            if why:
-                self.counts['skipped_decided' if why == 'decided_record' else f'skipped_{why}'] += 1
-                continue
-            self._one(doc, apply)
+            try:
+                why = left_out(doc)
+                if why:
+                    self.counts['skipped_decided' if why == 'decided_record' else f'skipped_{why}'] += 1
+                    continue
+                plans.append(self._plan(doc))
+            except Exception as e:  # noqa: BLE001 — one broken doc never stops the pass; class name only
+                plans.append({'kind': 'error', 'doc': doc, 'error': type(e).__name__})
+        digest = plan_digest([p['line'] for p in plans if p['kind'] == 'write'], *self.switches,
+                             EPF_PARSER_VERSION)
 
+        # 2. The apply writes only the plan the owner saw.
+        if apply and digest != expect:
+            self.stdout.write('reparse_epf: plan changed: nothing written (run the dry run again, read it, and '
+                              'ask the owner again)')
+            raise CommandError('reparse_epf: plan changed: nothing written')
+
+        for p in plans:
+            self._one(p, apply)
         self._totals(apply)
+        self.stdout.write(f'reparse_epf: plan digest: {digest}')
 
-    def _paid(self, doc, why):
-        self.needs_paid[why] += 1
-        self.stdout.write(f'reparse_epf: doc{doc.pk} needs_paid ({why})')
+    @staticmethod
+    def _plan(doc) -> dict:
+        """Work out one row WITHOUT writing: its kind (``paid``, ``unstamped``, ``unchanged``, ``write``), its
+        class-only line (no outcome word), and for a write the read to store and its transitions."""
+        def paid(why):
+            return {'kind': 'paid', 'doc': doc, 'why': why}
 
-    def _error(self, doc, e):
-        self.counts['error'] += 1
-        self.stdout.write(f'reparse_epf: doc{doc.pk} error {type(e).__name__}')
-
-    def _one(self, doc, apply):
         prior = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
         if prior.get('capture') == 'mixed':        # Gemini filled the contribution figures: not ours to redo
-            return self._paid(doc, 'mixed_capture')
+            return paid('mixed_capture')
         text = ocr_keep.kept_texts([doc.pk]).get(doc.pk) or ''
         if len(text) > ocr_keep.MAX_CHARS:          # cut when kept: not the text the reader saw
-            return self._paid(doc, 'text_cut')
+            return paid('text_cut')
         try:
             result = read_fields_offline(doc, text=text, **supporting_read_context(doc))
         except PaidCallRefused as e:
-            return self._paid(doc, str(e) if str(e) in ('gemini', 'storage') else 'other')
-        except Exception as e:  # noqa: BLE001 — one broken doc never stops the pass; class name only
-            return self._error(doc, e)
+            return paid(str(e) if str(e) in ('gemini', 'storage') else 'other')
         if result.get('error') or result.get('capture') != 'deterministic':
-            return self._paid(doc, 'not_deterministic')
+            return paid('not_deterministic')
         if not str(result.get('parser_version') or '').endswith(f' {EPF_PARSER_VERSION}'):
-            self.counts['unstamped'] += 1
-            self.stdout.write(f'reparse_epf: doc{doc.pk} unstamped')
-            return None
+            return {'kind': 'unstamped', 'doc': doc}
         prior_auth = stored_authenticity(prior)
         if prior_auth and is_sample_flagged(doc):  # H9: a stored sample flag is never cleared by a text read
             result['authenticity'] = dict(prior_auth)
@@ -209,21 +258,49 @@ class Command(BaseCommand):
         line = (f'reparse_epf: doc{doc.pk} employer {change["employer"]} | no_employer {change["no_employer"]} '
                 f'| salary_changed {"yes" if salary_changed else "no"} | verdict {change["verdict"]} '
                 f'| auth {change["auth"]} | was {was}')
-        if new == old:
+        return {'kind': 'unchanged' if new == old else 'write', 'doc': doc, 'line': line, 'prior': prior,
+                'result': result, 'change': change}
+
+    def _error(self, doc, name):
+        self.counts['error'] += 1
+        self.stdout.write(f'reparse_epf: doc{doc.pk} error {name}')
+
+    def _one(self, plan, apply):
+        """Print, count and (with --apply) write one planned row. Any exception goes to the class-only error
+        path: counted as ``error``, its class name printed, and the run goes on."""
+        try:
+            self._one_inner(plan, apply)
+        except Exception as e:  # noqa: BLE001 — one broken doc never stops the pass; class name only
+            self._error(plan['doc'], type(e).__name__)
+
+    def _one_inner(self, plan, apply):
+        doc, kind = plan['doc'], plan['kind']
+        if kind == 'error':
+            return self._error(doc, plan['error'])
+        if kind == 'paid':
+            self.needs_paid[plan['why']] += 1
+            self.stdout.write(f'reparse_epf: doc{doc.pk} needs_paid ({plan["why"]})')
+            return None
+        if kind == 'unstamped':
+            self.counts['unstamped'] += 1
+            self.stdout.write(f'reparse_epf: doc{doc.pk} unstamped')
+            return None
+        line = plan['line']
+        if kind == 'unchanged':
             self.counts['unchanged'] += 1
             self.stdout.write(line + ' | unchanged')
             return None
         if not apply:
-            self._count_change(change)
+            self._count_change(plan['change'])
             self.counts['would_write'] += 1
             self.stdout.write(line + ' | would_write')
             return None
         try:
-            outcome = self._write(doc, prior, result)
+            outcome = self._write(doc, plan['prior'], line)
         except Exception as e:  # noqa: BLE001 — one failed write never stops the pass; class name only
-            return self._error(doc, e)
+            return self._error(doc, type(e).__name__)
         if outcome == 'written':
-            self._count_change(change)
+            self._count_change(plan['change'])
         self.counts['skipped_decided' if outcome == 'decided_at_write' else outcome] += 1
         self.stdout.write(line + f' | {outcome}')
         return None
@@ -236,12 +313,17 @@ class Command(BaseCommand):
         self.verdicts[change['verdict']] += 1
         self.auths[change['auth']] += 1
 
-    @staticmethod
-    def _write(doc, prior, result) -> str:
+    def _write(self, doc, prior, line) -> str:
         """Write one row under row locks (the application, then the document): refused when its case was
-        decided since it was picked, when it was superseded since, or when its stored read changed since this
-        run read it (another read landed: leave it be)."""
+        decided since it was picked, when it was superseded since, or when it changed since it was planned
+        (its stored read differs, or its read under the lock no longer gives the planned line: leave it be).
+        The read written is the one made under the lock (its line is the planned line)."""
         with transaction.atomic():
+            # This lock orders this write against other LOCKING writers of the application. The decision
+            # path (views_admin/verdict.py, around lines 147-150) records a decision WITHOUT locking the
+            # application row, so a window of milliseconds remains between `decided_now` below and the
+            # store: a decision landing inside it is not seen here. Accepted (TD-EPF-1 Path B review r2);
+            # verdict.py is deliberately not changed by this command.
             ScholarshipApplication.objects.select_for_update().filter(pk=doc.application_id).first()
             row = ApplicantDocument.objects.select_for_update().get(pk=doc.pk)
             if decided_now(row):
@@ -251,14 +333,16 @@ class Command(BaseCommand):
             current = row.vision_fields if isinstance(row.vision_fields, dict) else {}
             if current != prior:
                 return 'changed_since_read'
-            store_field_read(row, _merged(current, result))
+            now = self._plan(row)
+            if now['kind'] != 'write' or now['line'] != line:
+                return 'changed_since_read'
+            store_field_read(row, _merged(current, now['result']))
         return 'written'
 
     def _totals(self, apply):
         w = self.stdout.write
         w(f'reparse_epf: {"APPLY" if apply else "DRY RUN (nothing written; --apply to write)"}')
-        w(f'reparse_epf: switches {RELAXED_SWITCH}={_on(_relaxed_on())} '
-          f'{GENUINENESS_SWITCH}={_on(getattr(settings, GENUINENESS_SWITCH, False))}')
+        w(f'reparse_epf: switches {RELAXED_SWITCH}={self.switches[0]} {GENUINENESS_SWITCH}={self.switches[1]}')
         for k in sorted(set(self.counts) - {'skipped_decided'}):
             w(f'reparse_epf: {k}={self.counts[k]}')
         for label, c in (('employer', self.employer), ('verdict', self.verdicts), ('auth', self.auths)):

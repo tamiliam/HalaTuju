@@ -236,12 +236,20 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
    --update-env-vars=OCR_FIRST_EPF_RELAXED_ENABLED=<service value>,DOC_GENUINENESS_CHECK_ENABLED=<service value>
    --args=manage.py,reparse_epf_kept_text` (add `,--ids,<id>,<id>` to limit it; the ids then need gcloud's
    `^@^` delimiter: `--args="^@^manage.py@reparse_epf_kept_text@--ids@<id>,<id>"`). Check the printed
-   switch states match the service before reading the rest.
-   APPLY — **owner yes at run time only**, after reading the dry run's log, with the same two values:
+   switch states match the service before reading the rest. The dry run's last line is
+   `reparse_epf: plan digest: <hex>`: the fingerprint of exactly what it would write (its would-write
+   lines, the two switch states and the parser version; classes only, no personal data). Copy it.
+   APPLY — **owner yes at run time only**, after reading the dry run's log, with the same two values, the
+   same `--ids` (if any) and `--expect-plan <digest from the dry run>`:
    `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
    --project <project> --no-log-http
    --update-env-vars=OCR_FIRST_EPF_RELAXED_ENABLED=<service value>,DOC_GENUINENESS_CHECK_ENABLED=<service value>
-   --args=manage.py,reparse_epf_kept_text,--apply`. A second `--apply` writes nothing (unchanged rows).
+   --args=manage.py,reparse_epf_kept_text,--apply,--expect-plan,<digest from the dry run>`. Without
+   `--expect-plan` the apply refuses. The apply first works out every row again without writing; if the
+   plan is not the one the owner saw (a row changed between the two runs, or a switch differs) it prints
+   `plan changed: nothing written`, exits non-zero and writes nothing: run the dry run again, read it, and
+   ask the owner again. A row that changes while the apply writes is skipped (`changed_since_read`). A
+   second apply needs the digest of a fresh dry run and writes nothing (unchanged rows).
 
 **Where documents go:** a new retrospective in `docs/retrospectives/`, release notes in
 `docs/releases/`, sprint and incident history in `docs/sprint-history.md`, a domain rule in

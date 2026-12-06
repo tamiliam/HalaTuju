@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.scholarship.doc_parse import parse_by_labels
 from apps.scholarship.income_engine.occupation import epf_confirms_unemployment
 from apps.scholarship.income_engine.salary_figures import _doc_fields, _epf_monthly_salary, epf_no_employer
+from apps.scholarship.management.commands.reparse_epf_kept_text import employer_class, plan_digest
 from apps.scholarship.models import ApplicantDocument, ApplicantDocumentOcrText, ScholarshipApplication
 from apps.scholarship.tests import fixtures_epf as fx
 from apps.scholarship.tests.factories import create_document, make_application, make_cohort
@@ -61,6 +62,29 @@ def _line(out, doc):
     return next(ln for ln in out.splitlines() if f'doc{doc.pk} ' in ln)
 
 
+#: The dry run's last line. The digest is hex (it may hold a run of digits): the six-digit check skips it.
+DIGEST_RE = re.compile(r'^reparse_epf: plan digest: ([0-9a-f]{64})$', re.M)
+
+
+def _total_lines(out, label):
+    """The totals lines ``reparse_epf: <label> <old>-><new>: <n>``, in printed order."""
+    return [ln for ln in out.splitlines() if re.match(rf'^reparse_epf: {label} \w+->\w+: \d+$', ln)]
+
+
+def _without_digest(out):
+    return DIGEST_RE.sub('', out)
+
+
+def _row_lines(out):
+    """{doc line prefix: the line without its outcome word} for every per-row class line."""
+    got = {}
+    for ln in out.splitlines():
+        m = re.match(r'^(reparse_epf: doc\d+ employer .*) \| (\w+)$', ln)
+        if m:
+            got[m.group(1).split(' employer ')[0]] = (m.group(1), m.group(2))
+    return got
+
+
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
 class ReparseEpfTests(TestCase):
     def setUp(self):
@@ -91,6 +115,14 @@ class ReparseEpfTests(TestCase):
                 os.environ.pop('CLOUD_RUN_JOB')
             call_command('reparse_epf_kept_text', *args, stdout=out)
         return out.getvalue()
+
+    def _digest(self, *args):
+        """The dry run's plan digest (the same ``args``, without --apply)."""
+        return DIGEST_RE.search(self._run(*args)).group(1)
+
+    def _apply(self, *args):
+        """The owner's road: a dry run, then --apply with its digest (same ``args``)."""
+        return self._run('--apply', '--expect-plan', self._digest(*args), *args)
 
     @staticmethod
     def _vf(doc):
@@ -142,7 +174,7 @@ class ReparseEpfTests(TestCase):
     def test_apply_fixes_the_ic_row_and_the_zeros_row_and_leaves_the_unchanged_row(self):
         ic_row, zero_row, same_row = self._three()
         same_before = self._vf(same_row)
-        out = self._run('--apply')
+        out = self._apply()
         ic_vf, zero_vf = self._vf(ic_row), self._vf(zero_row)
         self.assertEqual(ic_vf['fields']['employer'], '000123456')                 # nine_digit
         self.assertEqual(zero_vf['fields']['employer'], '000000000')
@@ -164,43 +196,212 @@ class ReparseEpfTests(TestCase):
         self.assertIn('no_employer flips False->True: 1, True->False: 0', out)
         self.assertIn('written=2', out)
         self.assertNotIn('stored verdicts changed: 0', out)                          # r1: measured now
-        # the verdict and genuineness transitions: per row and in the totals, fixed words only
+        # the verdict and genuineness transitions: per row and in the totals, exact words and counts (the
+        # application's names are not the statement's, so the stored 'ok' becomes 'name_mismatch')
         for row, vf in ((ic_row, ic_vf), (zero_row, zero_vf)):
-            line = _line(out, row)
-            self.assertIn(f'| verdict ok->{vf["student_verdict"]} |', line)
-            self.assertRegex(line, r'\| auth genuine->(genuine|suspect|not_epf|none|other) \|')
-        self.assertRegex(out, r'reparse_epf: verdict ok->\w+: \d')
-        self.assertRegex(out, r'reparse_epf: auth genuine->\w+: \d')
-        self.assertRegex(out, r'student verdicts changed: \d+ \(written; decided cases skipped\)')
+            self.assertEqual(vf['student_verdict'], 'name_mismatch')
+            self.assertEqual(vf['authenticity']['status'], 'genuine')
+            self.assertIn('| verdict ok->name_mismatch | auth genuine->genuine | was deterministic | written',
+                          _line(out, row))
+        self.assertEqual(_total_lines(out, 'verdict'), ['reparse_epf: verdict ok->name_mismatch: 2'])
+        self.assertEqual(_total_lines(out, 'auth'), ['reparse_epf: auth genuine->genuine: 2'])
+        self.assertIn('reparse_epf: student verdicts changed: 2 (written; decided cases skipped)', out)
         self.assertIn('switches OCR_FIRST_EPF_RELAXED_ENABLED=off DOC_GENUINENESS_CHECK_ENABLED=on', out)
+
+    def test_verdict_and_genuineness_transitions_exact_words_and_totals(self):
+        """r2: one row whose verdict really changes (ok -> name_mismatch) and one whose genuineness really
+        changes (a stored suspect -> genuine, scored afresh), each with the other word kept."""
+        verdict_row = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
+        auth_row = self._doc(ZERO_TEXT, dict(_old_read(ZERO_TEXT, employer=FAKE_IC), student_verdict='name_mismatch',
+                                             authenticity={'status': 'suspect', 'model_version': 'kept'}),
+                             member='mother')
+        for out, word in ((self._run(), 'would_write'), (self._apply(), 'written')):
+            with self.subTest(word):
+                self.assertIn(f'reparse_epf: doc{verdict_row.pk} employer ic_like->nine_digit | no_employer '
+                              'False->False | salary_changed no | verdict ok->name_mismatch | auth genuine->genuine '
+                              f'| was deterministic | {word}', out)
+                self.assertIn(f'reparse_epf: doc{auth_row.pk} employer ic_like->zeros | no_employer False->True '
+                              '| salary_changed yes | verdict name_mismatch->name_mismatch | auth suspect->genuine '
+                              f'| was deterministic | {word}', out)
+                self.assertEqual(_total_lines(out, 'verdict'), [
+                    'reparse_epf: verdict name_mismatch->name_mismatch: 1',
+                    'reparse_epf: verdict ok->name_mismatch: 1'])
+                self.assertEqual(_total_lines(out, 'auth'), [
+                    'reparse_epf: auth genuine->genuine: 1',
+                    'reparse_epf: auth suspect->genuine: 1'])
+                self.assertIn('reparse_epf: student verdicts changed: 1 (', out)
+        self.assertEqual(self._vf(verdict_row)['student_verdict'], 'name_mismatch')
+        self.assertEqual(self._vf(auth_row)['student_verdict'], 'name_mismatch')
+        self.assertEqual(self._vf(auth_row)['authenticity']['status'], 'genuine')
+
+    def test_any_failure_in_a_row_goes_to_the_class_only_error_path(self):
+        """r2: an exception anywhere in a row (its plan, or its printing and counting) is counted as error, its
+        class name printed only, and the run goes on."""
+        calls = []
+
+        def plan_fails(fields):                     # the first row's plan fails, carrying values in its message
+            calls.append(1)
+            if len(calls) == 1:
+                raise ValueError(f'MEENA {FAKE_IC}')
+            return employer_class(fields)
+
+        def count_fails(_self, _change):            # every would-write row fails while it is counted
+            raise KeyError(f'MEENA {FAKE_IC}')
+
+        for name, swap, errors, cls in (
+                ('plan', patch(f'{CMD}.employer_class', side_effect=plan_fails), 1, 'ValueError'),
+                ('print', patch(f'{CMD}.Command._count_change', count_fails), 2, 'KeyError')):
+            with self.subTest(name):
+                ApplicantDocument.objects.filter(doc_type='epf').delete()
+                self._three()
+                with swap:
+                    out = self._run()
+                self.assertIn(f'reparse_epf: error={errors}', out)
+                self.assertEqual(len(re.findall(rf'^reparse_epf: doc\d+ error {cls}$', out, re.M)), errors)
+                self.assertIn('unchanged=1', out)                                     # the run went on
+                self.assertNotIn('MEENA', out)
+                self.assertIsNone(re.search(r'\d{6,}', _without_digest(out)))
+                self.assertEqual(len(DIGEST_RE.findall(out)), 1)
 
     def test_a_second_apply_writes_nothing(self):
         self._three()
-        self._run('--apply')
-        out = self._run('--apply')
+        self._apply()
+        out = self._apply()
         self.assertIn('unchanged=3', out)
         self.assertNotIn('written=', out)
 
     def test_doc_without_kept_text_is_not_selected(self):
         doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC), keep=False)
         before = self._vf(doc)
-        out = self._run('--apply')
+        out = self._apply()
         self.assertEqual(self._vf(doc), before)
         self.assertIn('no_kept_text=1', out)
         self.assertNotIn(f'doc{doc.pk} ', out)
 
     def test_ids_limit_the_run(self):
         ic_row, zero_row, _same = self._three()
-        self._run('--apply', '--ids', str(ic_row.pk))
+        self._apply('--ids', str(ic_row.pk))
         self.assertIn(MARKER, self._vf(ic_row))
         self.assertNotIn(MARKER, self._vf(zero_row))
+
+    def test_ids_that_match_no_epf_doc_are_counted_not_found(self):
+        ic_row, _zero, _same = self._three()
+        slip = create_document(application=self.app, doc_type='salary_slip', storage_path='s')
+        out = self._run('--ids', f'{ic_row.pk},{slip.pk},999999')
+        self.assertIn('reparse_epf: not_found=2', out)
+        self.assertIn('would_write=1', out)
+        self.assertNotIn('not_found=', self._run())                                   # no --ids, no count
+        self.assertIn('reparse_epf: not_found=0', self._run('--ids', str(ic_row.pk)))
+
+    def test_bad_ids_error_names_this_command(self):
+        with self.assertRaises(CommandError) as cm:
+            self._run('--ids', '1,x')
+        self.assertTrue(str(cm.exception).startswith('reparse_epf:'), str(cm.exception))
+
+    # ── the plan digest: the apply writes only the plan the owner saw (review r2) ────────────────────────
+    def _snapshot(self):
+        return {d.pk: (d.vision_fields, d.vision_fields_run_at)
+                for d in ApplicantDocument.objects.filter(doc_type='epf')}
+
+    def test_the_dry_run_digest_is_stable(self):
+        self._three()
+        first, second = self._run(), self._run()
+        self.assertEqual(len(DIGEST_RE.findall(first)), 1)
+        self.assertTrue(first.rstrip().splitlines()[-1].startswith('reparse_epf: plan digest: '))  # the last line
+        self.assertEqual(DIGEST_RE.search(first).group(1), DIGEST_RE.search(second).group(1))
+
+    def test_apply_without_expect_plan_is_refused(self):
+        self._three()
+        before = self._snapshot()
+        with self.assertRaises(CommandError) as cm:
+            self._run('--apply')
+        self.assertIn('--expect-plan', str(cm.exception))
+        self.assertTrue(str(cm.exception).startswith('reparse_epf:'))
+        with self.assertRaises(CommandError):                                         # nor with an empty one
+            self._run('--apply', '--expect-plan', ' ')
+        with self.assertRaises(CommandError):                                         # nor the digest alone
+            self._run('--expect-plan', self._digest())
+        self.assertEqual(self._snapshot(), before)
+
+    def test_a_row_changed_between_the_dry_run_and_the_apply_refuses_and_writes_nothing(self):
+        changes = {
+            # the stored read changed (another read landed): its line (employer blank->...) differs
+            'stored_read': lambda rows: ApplicantDocument.objects.filter(pk=rows[1].pk).update(
+                vision_fields=_old_read(ZERO_TEXT, employer='')),
+            # a new EPF row with kept text: the plan gains a would-write line
+            'new_row': lambda rows: self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC),
+                                              member=''),
+        }
+        for name, change in changes.items():
+            with self.subTest(name):
+                ApplicantDocument.objects.filter(doc_type='epf').delete()
+                rows = self._three()
+                digest = self._digest()
+                change(rows)
+                before = self._snapshot()
+                out = StringIO()
+                with CaptureQueriesContext(connection) as ctx, \
+                        patch.dict('os.environ', {'CLOUD_RUN_JOB': 'release-decisions'}), \
+                        self.assertRaises(CommandError) as cm:
+                    call_command('reparse_epf_kept_text', '--apply', '--expect-plan', digest, stdout=out)
+                self.assertEqual(str(cm.exception), 'reparse_epf: plan changed: nothing written')
+                self.assertIn('reparse_epf: plan changed: nothing written', out.getvalue())
+                self.assertNotIn('written', out.getvalue().replace('nothing written', ''))
+                writes = [q['sql'] for q in ctx.captured_queries
+                          if q['sql'].lstrip().upper().startswith(('UPDATE', 'INSERT', 'DELETE'))]
+                self.assertEqual(writes, [], 'the refused apply sent a write query')
+                self.assertEqual(self._snapshot(), before)
+
+    def test_a_matching_digest_writes(self):
+        ic_row, zero_row, _same = self._three()
+        digest = self._digest()
+        out = self._run('--apply', '--expect-plan', digest.upper())                   # case is not significant
+        self.assertIn('written=2', out)
+        self.assertIn(f'reparse_epf: plan digest: {digest}', out)
+        self.assertIn(MARKER, self._vf(ic_row))
+        self.assertIn(MARKER, self._vf(zero_row))
+
+    def test_the_dry_run_and_the_apply_print_the_same_row_lines(self):
+        rows = self._three()
+        dry = _row_lines(self._run())
+        out = self._run('--apply', '--expect-plan', self._digest())
+        applied = _row_lines(out)
+        self.assertEqual(set(dry), {f'reparse_epf: doc{d.pk}' for d in rows})
+        self.assertEqual(set(dry), set(applied))
+        for key, (line, word) in dry.items():
+            with self.subTest(key):
+                self.assertEqual(applied[key][0], line)                               # the same classes
+                self.assertEqual((word, applied[key][1]), ('unchanged', 'unchanged') if word == 'unchanged'
+                                 else ('would_write', 'written'))
+
+    def test_a_switch_value_changes_the_digest(self):
+        self._three()
+        digests = {}
+        for relaxed in (False, True):
+            for genuine in (False, True):
+                with override_settings(OCR_FIRST_EPF_RELAXED_ENABLED=relaxed,
+                                       DOC_GENUINENESS_CHECK_ENABLED=genuine):
+                    digests[relaxed, genuine] = self._digest()
+        self.assertEqual(len(set(digests.values())), 4, 'a switch value did not change the digest')
+        # the same lines under another switch value: the digest alone differs (the digest function)
+        lines = ['reparse_epf: doc1 employer ic_like->zeros | x', 'reparse_epf: doc2 employer blank->zeros | y']
+        base = plan_digest(lines, 'off', 'on', '1.4.0')
+        self.assertEqual(base, plan_digest(list(reversed(lines)), 'off', 'on', '1.4.0'))  # order does not matter
+        self.assertNotEqual(base, plan_digest(lines, 'on', 'on', '1.4.0'))
+        self.assertNotEqual(base, plan_digest(lines, 'off', 'off', '1.4.0'))
+        self.assertNotEqual(base, plan_digest(lines, 'off', 'on', '1.4.1'))
+        # an apply under another switch value than its dry run writes nothing
+        before = self._snapshot()
+        with override_settings(OCR_FIRST_EPF_RELAXED_ENABLED=False), self.assertRaises(CommandError):
+            self._run('--apply', '--expect-plan', digests[True, True])
+        self.assertEqual(self._snapshot(), before)
 
     # ── what a write carries and what it drops ────────────────────────────────────────────────────────────
     def test_retry_state_is_dropped_markers_and_sample_stamp_kept(self):
         vf = dict(_old_read(fx.FLAT_FIVE, employer=FAKE_IC), service_retry_until=1, approval_reread_at=2,
                   stale_left_over='x', sample_check_version='1.1.0', reextract_offers_2026_07b=True)
         doc = self._doc(fx.FLAT_FIVE, vf)
-        self._run('--apply')
+        self._apply()
         got = self._vf(doc)
         for gone in ('service_retry_until', 'approval_reread_at', 'stale_left_over'):
             self.assertNotIn(gone, got)
@@ -212,7 +413,7 @@ class ReparseEpfTests(TestCase):
     def test_a_sample_flag_is_kept_never_cleared_to_genuine(self):
         doc = self._doc(fx.FLAT_FIVE, dict(_old_read(fx.FLAT_FIVE, employer=FAKE_IC), authenticity=SAMPLE_AUTH))
         plain = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC), member='mother')
-        out = self._run('--apply')
+        out = self._apply()
         got = self._vf(doc)
         self.assertEqual(got['fields']['employer'], '000123456')                      # the read was written
         self.assertEqual(got['authenticity'], SAMPLE_AUTH)
@@ -224,7 +425,7 @@ class ReparseEpfTests(TestCase):
         doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
         before = self._vf(doc)
         with patch(f'{CMD}.EPF_PARSER_VERSION', '9.9.9'):
-            out = self._run('--apply')
+            out = self._apply()
         self.assertEqual(self._vf(doc), before)
         self.assertIn(f'doc{doc.pk} unstamped', out)
         self.assertIn('unstamped=1', out)
@@ -235,7 +436,7 @@ class ReparseEpfTests(TestCase):
         doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC), app=decided)
         before = self._vf(doc)
         with patch(f'{CMD}.read_fields_offline') as read:
-            out = self._run('--apply')
+            out = self._apply()
         read.assert_not_called()
         self.assertEqual(self._vf(doc), before)
         self.assertIn('skipped_decided=1', out)
@@ -252,8 +453,9 @@ class ReparseEpfTests(TestCase):
                 app = make_application(cohort=self.cohort)
                 doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC), app=app)
                 before = self._vf(doc)
+                digest = self._digest('--ids', str(doc.pk))
                 with self._while_reading(decide):
-                    out = self._run('--apply', '--ids', str(doc.pk))
+                    out = self._run('--apply', '--expect-plan', digest, '--ids', str(doc.pk))
                 self.assertEqual(self._vf(doc), before)
                 self.assertIn('decided_at_write', _line(out, doc))
                 self.assertIn('skipped_decided=1', out)
@@ -263,8 +465,9 @@ class ReparseEpfTests(TestCase):
         doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
         before = self._vf(doc)
         supersede = lambda d: ApplicantDocument.objects.filter(pk=d.pk).update(superseded_at=timezone.now())  # noqa: E731
+        digest = self._digest()
         with self._while_reading(supersede):
-            out = self._run('--apply')
+            out = self._run('--apply', '--expect-plan', digest)
         self.assertEqual(self._vf(doc), before)
         self.assertIn('superseded_at_write=1', out)
 
@@ -272,11 +475,34 @@ class ReparseEpfTests(TestCase):
         doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
         landed = dict(_old_read(fx.FLAT_FIVE, employer=FAKE_IC), capture='ai')
         land = lambda d: ApplicantDocument.objects.filter(pk=d.pk).update(vision_fields=landed)  # noqa: E731
+        digest = self._digest()
         with self._while_reading(land):
-            out = self._run('--apply')
+            out = self._run('--apply', '--expect-plan', digest)
         self.assertEqual(self._vf(doc), landed)
         self.assertIn('changed_since_read', _line(out, doc))
         self.assertIn('changed_since_read=1', out)
+
+    def test_a_row_whose_read_under_the_lock_differs_from_its_planned_line_is_left_be(self):
+        """r2: the stored read is the same, but the read under the lock no longer gives the planned line (here
+        the kept text changed between the apply's plan and its write): skipped as changed_since_read."""
+        doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
+        before = self._vf(doc)
+        digest = self._digest()
+        real, calls = fe.read_fields_offline, []
+
+        def read(d, **kw):
+            calls.append(d.pk)
+            if len(calls) == 2:                     # the read under the lock (call 1 was the apply's plan)
+                kw['text'] = ZERO_TEXT
+            return real(d, **kw)
+
+        with patch(f'{CMD}.read_fields_offline', side_effect=read):
+            out = self._run('--apply', '--expect-plan', digest)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self._vf(doc), before)
+        self.assertIn('changed_since_read', _line(out, doc))
+        self.assertIn('changed_since_read=1', out)
+        self.assertNotIn('written=', out)
 
     def test_no_include_decided_flag(self):
         with self.assertRaises(CommandError):
@@ -287,7 +513,7 @@ class ReparseEpfTests(TestCase):
         self.assertEqual(parse_by_labels('epf', fx.TRUNCATED)['contribution_status'], 'unknown')
         doc = self._doc(fx.TRUNCATED, _old_read(fx.TRUNCATED, employer=FAKE_IC))
         before = self._vf(doc)
-        out = self._run('--apply')
+        out = self._apply()
         self.assertEqual(self._vf(doc), before)
         self.assertIn(f'doc{doc.pk} needs_paid (gemini)', out)
         self.assertIn('needs_paid=1 gemini=1', out)
@@ -295,14 +521,14 @@ class ReparseEpfTests(TestCase):
 
     def test_a_text_the_parser_does_not_recognise_needs_paid(self):
         doc = self._doc('BORANG EC\nSOMETHING ELSE\n', _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
-        out = self._run('--apply')
+        out = self._apply()
         self.assertIn(f'doc{doc.pk} needs_paid (gemini)', out)
 
     def test_a_mixed_capture_row_needs_paid_on_its_own_line(self):
         doc = self._doc(fx.FLAT_FIVE, dict(_old_read(fx.FLAT_FIVE, employer=FAKE_IC), capture='mixed'))
         before = self._vf(doc)
         with patch(f'{CMD}.read_fields_offline') as read:
-            out = self._run('--apply')
+            out = self._apply()
         read.assert_not_called()
         self.assertEqual(self._vf(doc), before)
         self.assertIn(f'doc{doc.pk} needs_paid (mixed_capture)', out)
@@ -312,7 +538,7 @@ class ReparseEpfTests(TestCase):
         doc = self._doc(fx.FLAT_FIVE, _old_read(fx.FLAT_FIVE, employer=FAKE_IC))
         before = self._vf(doc)
         with patch('apps.scholarship.ocr_keep.MAX_CHARS', 10):
-            out = self._run('--apply')
+            out = self._apply()
         self.assertEqual(self._vf(doc), before)
         self.assertIn(f'doc{doc.pk} needs_paid (text_cut)', out)
 
@@ -322,7 +548,7 @@ class ReparseEpfTests(TestCase):
         ai = {'fields': {'employer': '000123456'}, 'warnings': [], 'student_verdict': 'ok', 'capture': 'ai',
               'error': ''}
         with patch(f'{CMD}.read_fields_offline', return_value=ai):
-            out = self._run('--apply')
+            out = self._apply()
         self.assertEqual(self._vf(doc), before)
         self.assertIn(f'doc{doc.pk} needs_paid (not_deterministic)', out)
 
@@ -335,8 +561,10 @@ class ReparseEpfTests(TestCase):
     def test_output_has_no_six_digit_run(self):
         self._three()
         self._doc(fx.TRUNCATED, _old_read(fx.TRUNCATED, employer='030303-14-0202'), member='')
-        for args in ((), ('--apply',)):
-            out = self._run(*args)
+        for run in (self._run, self._apply):
+            out = run()
+            self.assertEqual(len(DIGEST_RE.findall(out)), 1)                          # the digest: hex, once
+            out = _without_digest(out)
             self.assertIsNone(re.search(r'\d{6,}', out), 'a 6+ digit run reached the output')
             for word in ('MEENA', 'TESTRAJ', 'KUMARAN', 'JALAN'):
                 self.assertNotIn(word, out)
@@ -353,13 +581,13 @@ class ReparseEpfTests(TestCase):
             return real(row, result)
 
         with patch(f'{CMD}.store_field_read', side_effect=store):
-            out = self._run('--apply')
+            out = self._apply()
         first = ApplicantDocument.objects.get(pk=calls[0])
         self.assertNotIn(MARKER, first.vision_fields)                                # the failed row is untouched
         self.assertIn(f'doc{first.pk} error ValueError', out)
         self.assertIn('error=1', out)
         self.assertIn('written=1', out)                                               # the run went on
-        self.assertIsNone(re.search(r'\d{6,}', out))
+        self.assertIsNone(re.search(r'\d{6,}', _without_digest(out)))
         self.assertNotIn('MEENA', out)
         self.assertNotIn('bad row', out)
         self.assertEqual({ic_row.pk, zero_row.pk}, set(calls))
@@ -370,7 +598,7 @@ class ReparseEpfTests(TestCase):
         doc = ApplicantDocument.objects.get(pk=zero_row.pk)
         self.assertFalse(epf_confirms_unemployment(self.app, 'mother'))
         self.assertNotEqual(_epf_monthly_salary(_doc_fields(doc)), 0.0)
-        self._run('--apply')
+        self._apply()
         doc.refresh_from_db()
         self.assertTrue(epf_confirms_unemployment(self.app, 'mother'))
         self.assertEqual(_epf_monthly_salary(_doc_fields(doc)), 0.0)
