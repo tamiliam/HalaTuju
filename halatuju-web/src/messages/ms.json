@@ -4258,7 +4258,6 @@
         "contractual": "kontrak",
         "rules_error": "ralat syarat"
       },
-      "bornState": "Lahir: {state}",
       "reviewActions": "Semakan & tindakan",
       "assignTitle": "Tugaskan penyemak",
       "assignError": "Tidak dapat menukar tugasan.",

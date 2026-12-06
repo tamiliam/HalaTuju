@@ -2,7 +2,7 @@
 
 /**
  * THE BANNERS OF THE CASE HEADER: the decision-mail strip (TD-358) and the two cool-off strips (#13/#14),
- * moved whole from `CockpitHeader` (that file is untouched until the new header is mounted).
+ * moved whole from the old case header. The page mounts them above `CaseHeader`.
  *
  * TD-358: the student has not been emailed her decision (no address, or the send keeps failing). An
  * officer must tell her another way; nothing else on the case says so. Admin-only.

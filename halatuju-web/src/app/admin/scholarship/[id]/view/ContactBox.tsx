@@ -5,6 +5,8 @@
  * two icon slots beside it. The slots take the live `GuardianCorrect` (edit) and `GuardianCallRecord`
  * (record a call) controls, mounted by the page; this box holds no write logic of its own. Both slots
  * are empty for a viewer who may not write, and the email and phone show to everyone who can open the case.
+ * The shared-phone flag (request #26, served `guardian_needs_call`) sits under the phone, as it did on
+ * the Family card. A slot's dialog opens on its own full line under the number.
  */
 import type { ReactNode } from 'react'
 
@@ -24,7 +26,8 @@ export function ContactBox({ app, t, personLabel, editControl, callControl }: {
 }) {
   const phone = app.guardians?.[0]?.phone
   return (
-    <section data-testid="contact-box" className="relative rounded-2xl border border-ground-200 bg-ground-0 p-4 shadow-sm md:p-5">
+    // A section on a phone, a card from md (rule 15), like the summary cards below it.
+    <section data-testid="contact-box" className="relative border-b border-ground-100 py-4 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-ground-500">{t('admin.scholarship.header.contact')}</h2>
       <dl className="mt-3 space-y-2 text-sm">
         <div className="flex items-start gap-2">
@@ -33,13 +36,12 @@ export function ContactBox({ app, t, personLabel, editControl, callControl }: {
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <dt className="text-ground-500">{t('admin.scholarship.guardianPhone', { role: personLabel })}</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-2">
+          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <span data-testid="contact-phone" className="font-mono text-ground-700">{phone ? formatPhone(phone) : '—'}</span>
-            {(editControl || callControl) && (
-              <span className="inline-flex items-center gap-2">{editControl}{callControl}</span>
-            )}
+            {editControl}{callControl}
           </dd>
         </div>
+        {app.guardian_needs_call && <p className="text-xs text-caution-700">{t('admin.scholarship.call.needs')}</p>}
       </dl>
     </section>
   )

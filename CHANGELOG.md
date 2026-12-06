@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Case page - the new header and Contact box are live; the old header is gone (2026-12-06)
+
+The case page now shows the banners, then the new case header, then a Contact box with the student's email and the parent (or guardian) phone. Everyone who can open the case sees both. Super admins and organisation admins (students.edit) also get two icons beside the phone: a pencil to correct the parent contact and a phone to record a call; the dialogs and server checks are unchanged. The email and the parent phone left the About and Family cards (the student phone, address and parent name stay). The place of birth now shows as a pin icon and the state name, so the old "Born: {state}" words were removed in all three languages. The old header's bucket and qualification chips are not carried over. The Support Required box is unchanged.
+
 ### feat: Case page - new header parts and words, built but not yet mounted (2026-12-06)
 
 The new case header (nav row, name line, facts line with icons that name themselves on tap, Contact box, banners) is built and tested as separate parts, with its English, Malay and Tamil words. Nothing is mounted yet: the case page still shows the old header, so nothing changes on screen. The next phase mounts the parts and removes the old header.

@@ -4258,7 +4258,6 @@
         "contractual": "contractual",
         "rules_error": "rules error"
       },
-      "bornState": "Born: {state}",
       "reviewActions": "Review & actions",
       "assignTitle": "Assign a reviewer",
       "assignError": "Could not change the assignment.",

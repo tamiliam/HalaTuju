@@ -3,8 +3,8 @@
 /**
  * THE CASE HEADER (mockup v4): the nav row (Back, Previous / Next), the name line (name, identity tick,
  * status, rejection chip, Record button) and the facts line (`HeaderFacts`). The banners are
- * `HeaderBanners`; the Contact box is `ContactBox`. Not mounted until the page swaps it for
- * `CockpitHeader` (phase P3).
+ * `HeaderBanners`; the Contact box is `ContactBox`. The page mounts all three in that order:
+ * banners, header, Contact box.
  *
  * Previous / Next walk the page of the Applications list this case was opened from — the ONE list-nav
  * record every list uses (TD-477); ← / → step too, never while typing or in a dialog.

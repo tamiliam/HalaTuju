@@ -335,16 +335,7 @@ describe('no route outside /admin reaches the admin slice', () => {
  * only says "no route mounts it today". The test below fails the day one IS mounted, so the line
  * cannot go stale.
  */
-const UNROUTED: Record<string, string> = {
-  'app/admin/scholarship/[id]/view/CaseHeader.tsx':
-    'Case header rebuild, phase P2: built and tested but not mounted yet; the next phase mounts it in the case page and deletes this entry.',
-  'app/admin/scholarship/[id]/view/ContactBox.tsx':
-    'Case header rebuild, phase P2: built and tested but not mounted yet; the next phase mounts it in the case page and deletes this entry.',
-  'app/admin/scholarship/[id]/view/HeaderBanners.tsx':
-    'Case header rebuild, phase P2: built and tested but not mounted yet; the next phase mounts it in the case page and deletes this entry.',
-  'app/admin/scholarship/[id]/view/HeaderFacts.tsx':
-    'Case header rebuild, phase P2: built and tested but not mounted yet; the next phase mounts it in the case page and deletes this entry.',
-}
+const UNROUTED: Record<string, string> = {}
 
 /**
  * ═══ TD-416 (2026-10-29): THE SCHOLARSHIP AND SPONSOR SLICES ══════════════════════════════════
