@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: Staff Guide and FAQ describe the new case header and Contact box (2026-12-06)
+
+The place-of-birth answers now say the map-pin icon on the facts line (hover or tap for its name) instead of "Born: Perak" beside the NRIC. The reviewer guide adds one sentence on the icons (Submitted, Applied, Assigned reviewer) and points to the Contact box for the verified email and parent phone. The shared-phone FAQ, the org-admin "Calling the parent" step and the "parent phone is wrong" FAQ now name the phone and pencil icons in the Contact box instead of the old Record call and Edit buttons. English only; no code changed.
+
 ### feat: Case page - the new header and Contact box are live; the old header is gone (2026-12-06)
 
 The case page now shows the banners, then the new case header, then a Contact box with the student's email and the parent (or guardian) phone. Everyone who can open the case sees both. Super admins and organisation admins (students.edit) also get two icons beside the phone: a pencil to correct the parent contact and a phone to record a call; the dialogs and server checks are unchanged. The email and the parent phone left the About and Family cards (the student phone, address and parent name stay). The place of birth now shows as a pin icon and the state name, so the old "Born: {state}" words were removed in all three languages. The old header's bucket and qualification chips are not carried over. The Support Required box is unchanged. On a desktop it now sits beside the Contact box, in a row under the header (stacked on a phone); its words are the same.
