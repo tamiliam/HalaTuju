@@ -13,8 +13,8 @@ the lead and the owner's yes. Never push main or side/laptop.
 | Part | Branch | State |
 |---|---|---|
 | S5 | main | DONE, live 6 Dec (384586c6c), phone check OK |
-| S6a | access-s6a (from 384586c6c) | stage 1 4158d0421, stage 2 02a602c40; stage 3 (explicit lists, NULL still = label default) in progress; stages 4-6 (D1 command, drift + nobody-changes tests, docs) next |
-| S6b | access-s6b (stacked on access-s6a) | next |
+| S6a | access-s6a (from 384586c6c) | stages 1-3 done (4158d0421, 02a602c40, 39fa7cfce); stages 4-6 (D1 command, drift + nobody-changes tests, docs) building |
+| S6b | access-s6b (stacked on access-s6a 39fa7cfce) | server half building (invite order, sign-in join, readers, Cancel deletes, Waiting API, D2 command); web half next |
 | S6c | access-s6c (stacked on access-s6b) | pending |
 | S6d | access-s6d (stacked on access-s6b) | pending |
 
