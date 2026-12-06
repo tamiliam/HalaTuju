@@ -10749,3 +10749,19 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-S6-BILLDATE] The TNB format A rules read now gives bill_date: bills date about a month newer - medium
 
 **Raised 2026-12-02 (OCR-18 S6 item 3, branch ocr18-s6, not pushed).** `doc_parse._parse_electricity_ab` (format A, the PDF text layer) now reads Tarikh Bil as `bill_date` (`doc_parse_tnb.pdf_bill_date`: `dd.mm.yyyy`, a real date 0-31 days after the Tempoh Bil end, blank otherwise). `income_engine.utilities._bill_as_of` prefers `bill_date` over `billing_period`, so a new or re-read format A bill dates by its issue month instead of its period-start month: about one month newer. Some bills move stale to ageing or ageing to current, and the cockpit Date chip (`doc_chips._bill_date_status`, from `utility_check.current_status`) can change colour. This is the owner rule (2026-07-09) and matches the Gemini read; the income engine is not changed. Stored reads move only when re-read (no backfill). **Before it goes live:** an Opus adversarial review of the date window and the currency move, then an owner phone check: one format A bill whose period starts one month and is issued the next shows the issue month, and its Date chip matches the bill. Items 1 and 2 of the same commit (address stop, figures two lines below a label) change field reads only, with 0 wrong on the scorer. *(OCR-18 S6)*
+
+### [TD-NEW-S6-flip] S6a-flip: NULL still reads as the preset; make it mean no switches - medium
+
+**Raised 2026-12-06 (ACCESS-BY-SWITCHES S6a).** S6a stores every team member's keys as an explicit list and D1 (`seed_role_memberships`) writes the old NULL team rows out, but `staff_permissions.resolve` and `team_holding` still read a NULL as the role's preset. **Fix:** after S6a is live, D1 has run and a read-only check finds 0 team rows with NULL keys, flip the reading so NULL means no switches, behind a check constraint that refuses a NULL on a team row. Order: `docs/plans/s6a-deploy-order.md`. *(S6a)*
+
+### [TD-NEW-S6-orgadmin-null] An organisation admin's NULL keys are still the fail-safe full set - medium
+
+**Raised 2026-12-06 (ACCESS-BY-SWITCHES S6a).** A NULL on an `org_admin` row still resolves to `ORG_ADMIN_KEYS` plus `manage_team`, and `holds_org_admin_powers` is True for it (live count 0). D1 writes any such row out as `ORG_ADMIN_FULL`, and the S6a-flip leaves this fail-safe alone. **Fix:** once the check finds 0 lead-tier NULLs, decide with the owner whether a NULL org admin reads as nothing (R6: no implicit powers) and pin it. *(S6a)*
+
+### [TD-NEW-S6-role-column] The `role` column still carries the label; retire it into an account kind - low
+
+**Raised 2026-12-06 (ACCESS-BY-SWITCHES S6a).** With membership stored (`team_role_memberships`), the `PartnerAdmin.role` label is display only, yet it still holds team labels (`admin`, `reviewer`, the legacy `finance` and `qc`) beside the account kinds (`super`, `org_admin`, `member`, `mentor`, `partner`, `source_partner`). **Fix:** after S6b turns every reader to the stored membership (and Q7 folds Finance and QC into Admins and Reviewers), reduce the column to an account kind and draw the shown label from the open memberships. *(S6a)*
+
+### [TD-NEW-S6-member-since] `first_seen_at` now also means "member since" - low
+
+**Raised 2026-12-06 (ACCESS-BY-SWITCHES S6a).** Under Invite > Sign-in > Membership > Role, `first_seen_at` decides membership (no stamp, no member, no role) and D1 dates a seeded membership with it. One column now does two jobs: the first sign-in time and the start of membership. Q3 (older accounts used before sign-ins were recorded) shows the gap. **Fix:** in S6b, either give membership its own stamp or document `first_seen_at` as "member since" everywhere it is read, and settle the Q3 rows. *(S6a)*
