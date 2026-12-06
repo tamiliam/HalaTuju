@@ -16,7 +16,6 @@ Part of the `views_admin` package. Every name below is re-exported from
 `views_admin/__init__.py`, so `urls.py` and every importer are unchanged.
 """
 import re
-from collections import namedtuple
 
 from rest_framework import status
 from rest_framework.response import Response
@@ -28,6 +27,7 @@ from .. import qc_separation
 from ..models import ScholarshipApplication
 from ..services import review_writes_closed
 from ..staff_lifecycle import OPEN, PAST_AWARD, PRE_AWARD_END, case_stage
+from .note_rights import LOOK_UP, NoteRights, note_rights  # S5 rule, re-exported for importers
 
 
 def b40_scope(admin):
@@ -105,33 +105,6 @@ def may_write_file(admin, app):
     through `_may_write_file`, `may_write_case` for every case past the award. View scholars alone reads."""
     from .. import surface_gates
     return admin is not None and surface_gates.may_manage_scholar_files(admin) and org_allows(admin, app)
-
-
-#: `note_rights`' default: look the caller's mentoring up. `_ScholarsBase._file_for` passes the row it found.
-LOOK_UP = object()
-#: `note_rights`' answer; `assignment` is set only when the right comes from the mentoring.
-NoteRights = namedtuple('NoteRights', 'kinds may_mark_staff_only assignment', defaults=(None,))
-
-
-def note_rights(admin, app, *, assignment=LOOK_UP):
-    """May this caller add to this scholar's activity log, and of what shape? THE ONE RULE (S5, owner
-    3 Dec: Q1 = B, Q2, Q3, Q5); the activity POST asks it and the file serves it. "Manage scholar files"
-    (`may_write_file`, asked first: no mentor query): every manual kind and "Staff only". Else the
-    MENTOR OF THIS SCHOLAR NOW (`mentor_desk.assignment_for`; any login, a View scholars holder too, Q5),
-    own organisation: a plain `note`, never "Staff only"; it stops when the mentoring ends. Else nothing.
-    No role label is read here directly; the mentor test reuses `mentors_now`, which still reads the legacy
-    label (the existing KIND read, retired at S6/S6b)."""
-    from ..models.activity import MANUAL_KINDS
-    if may_write_file(admin, app):
-        return NoteRights(MANUAL_KINDS, True)
-    if admin is None or app is None or not org_allows(admin, app):
-        return NoteRights((), False)
-    if assignment is LOOK_UP:
-        from ..mentor_desk import assignment_for   # in the function: mentor_desk imports the scholar rules
-        assignment = assignment_for(admin, app.pk)
-    if assignment is not None and assignment.application_id == app.pk:
-        return NoteRights(('note',), False, assignment)
-    return NoteRights((), False)
 
 
 def reads_application(admin, app):
