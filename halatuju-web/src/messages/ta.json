@@ -4798,6 +4798,17 @@
       "helpUniversity": "பல்கலைக்கழக விண்ணப்பம்",
       "helpScholarship": "உதவித்தொகை விண்ணப்பம்",
       "scholarshipAppliedHold": "விண்ணப்பித்த/பெறும் கல்வியுதவி",
+      "header": {
+        "identityVerified": "அடையாளம் சரிபார்க்கப்பட்டது",
+        "nricVerified": "NRIC சரிபார்க்கப்பட்டது",
+        "nric": "NRIC",
+        "born": "பிறந்த இடம்",
+        "partner": "கூட்டாளர்",
+        "assignedTo": "ஒதுக்கப்பட்ட மதிப்பாய்வாளர்",
+        "contact": "தொடர்பு",
+        "editParentPhone": "பெற்றோர் தொலைபேசியைத் திருத்து",
+        "backShort": "பின்செல்"
+      },
       "plans": "திட்டங்கள்",
       "fears": "கவலைகள்",
       "dailyLife": "அன்றாட வாழ்க்கை",

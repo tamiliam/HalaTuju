@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Case page - new header parts and words, built but not yet mounted (2026-12-06)
+
+The new case header (nav row, name line, facts line with icons that name themselves on tap, Contact box, banners) is built and tested as separate parts, with its English, Malay and Tamil words. Nothing is mounted yet: the case page still shows the old header, so nothing changes on screen. The next phase mounts the parts and removes the old header.
+
 ### feat: Case page - Support Required shows scholarships applied for or held (2026-12-06)
 
 The Support Required box on the case page keeps its title and its two lines, and gains one new line, "Scholarship applied for/hold". It shows the scholarships the student ticked in the application, then what they typed in the note beside them (the note alone if nothing was ticked, a dash if both are empty). Display only: no server change. The new label has Malay and Tamil words too.

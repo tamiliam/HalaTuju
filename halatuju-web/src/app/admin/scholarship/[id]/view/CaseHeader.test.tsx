@@ -1,0 +1,101 @@
+/**
+ * @jest-environment jsdom
+ *
+ * The new case header: nav row, name line, facts line. Values are invented. In tests t echoes the key.
+ */
+import { render, screen } from '@testing-library/react'
+
+import type { AdminScholarshipDetail } from '@/lib/admin-api'
+import { writeListNav } from '@/lib/listNav'
+import { CaseHeader } from './CaseHeader'
+import type { T, Vtip } from './shared'
+
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+
+const t = ((k: string) => k) as unknown as T
+const none: Vtip = () => undefined
+const mk = (extra: Record<string, unknown> = {}) => ({
+  id: 7, name: 'Sample Name A', status: 'interviewing', nric: '000101015555',
+  assigned_to_name: 'Sample Reviewer A', submitted_at: '2026-11-01T00:00:00Z', birth_state: null, ...extra,
+}) as unknown as AdminScholarshipDetail
+
+beforeEach(() => { sessionStorage.clear(); document.body.innerHTML = '' })
+
+describe('CaseHeader', () => {
+  it('shows the name, the status chip and the facts line', () => {
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sample Name A')
+    expect(screen.getByText('admin.scholarship.statuses.interviewing')).toBeTruthy()
+    expect(screen.getByLabelText('admin.scholarship.header.nric')).toBeTruthy()
+  })
+
+  it('a long name stays whole and wraps', () => {
+    const long = 'Sample Very Long Given Name And Another Long Family Name That Must Wrap Not Cut'
+    render(<CaseHeader app={mk({ name: long })} t={t} vtip={none} canWrite />)
+    const h = screen.getByRole('heading', { level: 1 })
+    expect(h.textContent).toBe(long)
+    expect(h.className).toContain('break-words')
+  })
+
+  it('the identity tick shows when verified', () => {
+    render(<CaseHeader app={mk()} t={t} vtip={(f) => (f === 'name' ? 'Identity sample' : undefined)} canWrite />)
+    expect(screen.getByRole('img', { name: 'Identity sample' })).toBeTruthy()
+  })
+
+  it('the rejection chip shows beside the status for a served chip, not otherwise', () => {
+    const { rerender } = render(<CaseHeader app={mk({ rejection_chip: 'state' })} t={t} vtip={none} canWrite />)
+    expect(screen.getByTestId('rejection-chip').textContent).toBe('admin.scholarship.rejectionChip.state')
+    rerender(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    expect(screen.queryByTestId('rejection-chip')).toBeNull()
+  })
+
+  it('Record shows only for a writer on an open stage, and has an icon', () => {
+    const { rerender } = render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    const b = screen.getByRole('button', { name: /admin.scholarship.recordVerdict.title/ })
+    expect(b.querySelector('svg')).toBeTruthy()
+    expect(b.className).toContain('max-md:w-full')
+    rerender(<CaseHeader app={mk()} t={t} vtip={none} canWrite={false} />)
+    expect(screen.queryByRole('button', { name: /recordVerdict/ })).toBeNull()
+    rerender(<CaseHeader app={mk({ status: 'interviewed' })} t={t} vtip={none} canWrite />)
+    expect(screen.queryByRole('button', { name: /recordVerdict/ })).toBeNull()
+  })
+
+  it('Record scrolls to the verdict panel', () => {
+    const panel = document.createElement('div')
+    panel.id = 'record-verdict-panel'
+    const scroll = jest.fn()
+    panel.scrollIntoView = scroll
+    document.body.appendChild(panel)
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    screen.getByRole('button', { name: /recordVerdict/ }).click()
+    expect(scroll).toHaveBeenCalled()
+  })
+
+  it('Back is a bare link to the whole list, with a short word on a phone', () => {
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    const back = screen.getAllByRole('link').find((a) => a.getAttribute('href') === '/admin/scholarship')!
+    expect(back.textContent).toContain('admin.scholarship.back')
+    expect(back.textContent).toContain('admin.scholarship.header.backShort')
+  })
+
+  it('steps through the list it came from, with its position, and greys an end', () => {
+    writeListNav('scholarship', { ids: [5, 7], backHref: '/admin/scholarship', labelKey: 'x' })
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    const nav = screen.getByTestId('cockpit-prev-next')
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/admin/scholarship/5'])
+    expect(screen.getByLabelText('admin.scholarship.next').tagName).toBe('SPAN')
+    expect(screen.getByLabelText('admin.scholarship.prev').className).toContain('max-md:min-h-11')
+    expect(screen.getByTestId('cockpit-position')).toBeTruthy()
+  })
+
+  it('shows no steps for a case that is not in the record', () => {
+    writeListNav('scholarship', { ids: [1, 2], backHref: '/admin/scholarship', labelKey: 'x' })
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    expect(screen.queryByTestId('cockpit-prev-next')).toBeNull()
+  })
+
+  it('a reopened decision shows Reopened', () => {
+    render(<CaseHeader app={mk({ status: 'rejected', decision_reopened_at: '2026-12-01T00:00:00Z' })} t={t} vtip={none} canWrite />)
+    expect(screen.getByText('admin.scholarship.statuses.reopened')).toBeTruthy()
+  })
+})

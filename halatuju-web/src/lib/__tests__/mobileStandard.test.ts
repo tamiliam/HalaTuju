@@ -1362,6 +1362,8 @@ const PILL_SITES: Record<string, number> = {
   'src/app/admin/scholarship/[id]/view/RateAndEstimate.tsx': 4, 'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx': 4,
   'src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx': 1, 'src/app/admin/scholarship/[id]/view/PostAwardPanels.tsx': 6,
   'src/app/admin/scholarship/[id]/view/WithdrawAwardCard.tsx': 1, 'src/components/source/shared.tsx': 1,
+  // Case header rebuild (P2, not yet mounted): the status and rejection chips; the partner chip.
+  'src/app/admin/scholarship/[id]/view/CaseHeader.tsx': 2, 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx': 1,
 }
 describe('rule 17 — pills on a phone use the shared pill style', () => {
   const lib = readWeb('src/lib/phonePill.ts', 'the one home of rule 17')

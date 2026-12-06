@@ -4798,6 +4798,17 @@
       "helpUniversity": "University application",
       "helpScholarship": "Scholarship application",
       "scholarshipAppliedHold": "Scholarship applied for/hold",
+      "header": {
+        "identityVerified": "Identity verified",
+        "nricVerified": "NRIC verified",
+        "nric": "NRIC",
+        "born": "Born",
+        "partner": "Partner",
+        "assignedTo": "Assigned reviewer",
+        "contact": "Contact",
+        "editParentPhone": "Edit parent phone",
+        "backShort": "Back"
+      },
       "plans": "Plans",
       "fears": "Worries",
       "dailyLife": "Daily life",
