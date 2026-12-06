@@ -107,15 +107,30 @@ def open_roles(admin):
                .values_list('role', flat=True))
 
 
-def _open_q(role):
+def _open_q(role, ref='pk'):
     from django.db.models import Exists, OuterRef
-    return Exists(_model().objects.filter(partner_admin_id=OuterRef('pk'), role=role, left_at__isnull=True))
+    return Exists(_model().objects.filter(partner_admin_id=OuterRef(ref), role=role, left_at__isnull=True))
 
 
 def annotate(qs):
     """``qs`` (`PartnerAdmin`) with each row's open-membership flags, read in the SAME query, so a page
     reading `roles_of` for every row adds no query (the frozen budgets)."""
     return qs.annotate(**{_FLAG[r]: _open_q(r) for r in ROLES})
+
+
+def annotate_holder(qs, rel='assigned_to'):
+    """``qs`` (any model with an FK ``rel`` to `PartnerAdmin`, e.g. an application's holder) with the
+    holder's three open-membership flags in the SAME query (`adopt_holder` hands them to the holder)."""
+    return qs.annotate(**{f'_h_{r}': _open_q(r, f'{rel}_id') for r in ROLES})
+
+
+def adopt_holder(obj, rel='assigned_to'):
+    """Give ``obj``'s joined holder the flags `annotate_holder` read, so `roles_of` costs no query."""
+    holder = getattr(obj, rel, None)
+    if holder is not None and all(f'_h_{r}' in obj.__dict__ for r in ROLES):
+        for r in ROLES:
+            setattr(holder, _FLAG[r], obj.__dict__[f'_h_{r}'])
+    return obj
 
 
 def in_role(role):

@@ -566,8 +566,9 @@ def candidates(caller, table, organisation_id):
           .exclude(role='super').select_related('mentor').order_by('name', 'id'))
     if organisation_id is not None:
         qs = qs.filter(owning_organisation_id=organisation_id)
+    from apps.courses import staff_membership
     out = []
-    for a in qs:
+    for a in staff_membership.prefetch(list(qs)):   # S6b: ONE query for every row's open roles
         if not may_act(caller, a, table):
             continue
         try:

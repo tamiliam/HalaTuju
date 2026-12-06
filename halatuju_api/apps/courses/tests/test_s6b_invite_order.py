@@ -146,3 +146,31 @@ class ReinviteAndRestoreJoinNothingTest(_Base):
         self.assertIsNone(err)
         self.assertEqual((row.role, row.permissions), ('member', []))
         self.assertFalse(_rows(row).exists())
+
+    def test_a_bring_back_closes_a_stray_open_row(self):
+        """S6b guard: an open row left on a switched-off account is closed; they return a member, no role."""
+        from apps.courses import staff_reinvite
+        with unjoined():
+            off = PartnerAdmin.objects.create(
+                email='stray@example.com', name='Test Invitee', role='reviewer', owning_organisation=self.org,
+                is_active=False, permissions=['review'])
+        TeamRoleMembership.objects.create(partner_admin_id=off.pk, role='reviewer')
+        with patch('apps.courses.staff_reinvite._login_for', return_value=('uid-s', False, None)):
+            row, _, err = staff_reinvite.bring_back(off, name='Test Invitee', role='reviewer', org=None,
+                                                    owning_org=self.org, temp_password='pw')
+        self.assertIsNone(err)
+        self.assertFalse(_rows(row).filter(left_at__isnull=True).exists())
+        self.assertEqual(_rows(row).count(), 1)   # kept as history, closed
+
+    def test_a_restore_closes_a_stray_open_row(self):
+        from apps.courses import staff_archive
+        with unjoined():
+            gone = PartnerAdmin.objects.create(
+                email='stray2@example.com', name='Test Invitee', role='reviewer', owning_organisation=self.org,
+                first_seen_at=timezone.now(), archived_at=timezone.now(), is_active=False)
+        TeamRoleMembership.objects.create(partner_admin_id=gone.pk, role='admin')
+        with patch('apps.courses.staff_reinvite._new_login', return_value=('uid-t', False, None)):
+            row, _, err = staff_archive.restore(gone, name='Test Invitee', role='reviewer', org=None,
+                                                owning_org=self.org, temp_password='pw')
+        self.assertIsNone(err)
+        self.assertFalse(_rows(row).filter(left_at__isnull=True).exists())

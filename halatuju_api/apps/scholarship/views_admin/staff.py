@@ -106,8 +106,8 @@ class AdminStaffPermissionsView(_AdminBase):
         if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
             return None, None, self._deny_role()
         # T3: the profile and the mentor link ride on this query (the person page's `person` block).
-        target = (PartnerAdmin.objects.select_related('reviewer_profile', 'mentor')
-                  .filter(pk=admin_id).first())
+        target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
+                  .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
         fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
         if target is None or not fence(admin, target):
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},

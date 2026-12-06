@@ -726,6 +726,8 @@ class TestTheStaffListsQueryBudget(TestCase):
             if not i % 2:                    # a finance person GIVEN review: a custom set
                 PartnerAdmin.objects.filter(pk=staff.pk).update(
                     permissions=['payments_approve', 'review'])
+                from apps.courses import staff_membership   # S6b: a key seats no one; they are ADDED
+                staff_membership.join(staff, 'reviewer')
         client = authed_client(make_working_admin('org_admin', owning_org=org))   # listed too: signed in
         url = f'/{route}'
         self.assertEqual(client.get(url).status_code, 200)            # warm-up, as above

@@ -260,14 +260,21 @@ def signed_in(staff=None):
     from scholarship."""
     from django.db.models import Q
     cond = Q(first_seen_at__isnull=False)
-    return cond if staff is None else staff.filter(cond)
+    if staff is None:
+        return cond
+    # S6b: the listed people carry their open roles (`staff_membership.annotate`, the same query), so the
+    # per-row `in_reviewers` of a pick list costs nothing; every staff list narrows through here.
+    from . import staff_membership
+    return staff_membership.annotate(staff.filter(cond))
 
 
 def org_staff(organisation):
     """The organisation's ACTIVE staff, never a super, in id order — the ONE read `holders` filters.
     A caller asking for several keys of one organisation reads this once and passes it as `staff`."""
+    from . import staff_membership
     from .models_staff import PartnerAdmin
-    return list(PartnerAdmin.objects.filter(owning_organisation=organisation, is_active=True)
+    return list(staff_membership.annotate(PartnerAdmin.objects)   # S6b: open roles, same query
+                .filter(owning_organisation=organisation, is_active=True)
                 .exclude(role='super').order_by('id'))
 
 

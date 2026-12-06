@@ -110,7 +110,6 @@ class TestSuspendedCasesBanner(ArchiveCase):
         self.assertNotIn('suspended_cases', self._body(reader))
         self.assertIn('suspended_cases', self._body(self.super))
 
-    @pytest.mark.xfail(strict=True, reason='S6b-2b-b preload')
     def test_the_query_count_does_not_change(self):
         def count():
             with CaptureQueriesContext(connection) as ctx:

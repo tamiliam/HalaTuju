@@ -295,5 +295,5 @@ class TestThePersonBlock(TestCase):
         # Merged with main (2026-11-09): Invitations I4, already live, reads a mentor's gifts
         # (`mentor_gift.gifts_by_mentor`) and the organisation's gift choices (`mentor_gift.choices`) on the
         # mentor detail — two queries main added (its mentor detail 11 -> 13, unpinned there); 12 + 2 = 14.
-        self.assertEqual(measured, {'admin': 5, 'admin_two_tables': 5, 'reviewer': 7,
-                                    'reviewer_two_tables': 7, 'mentor': 14, 'mentor_two_tables': 14})
+        self.assertEqual(measured, {'admin': 5, 'admin_two_tables': 5, 'reviewer': 6,
+                                    'reviewer_two_tables': 6, 'mentor': 14, 'mentor_two_tables': 14})

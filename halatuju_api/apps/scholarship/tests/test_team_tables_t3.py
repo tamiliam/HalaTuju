@@ -211,7 +211,6 @@ class TheTable(_Base):
                          (figures['meetings_90'], figures['concerns_open']))
         self.assertEqual(row['meetings_90'], 1)
 
-    @pytest.mark.xfail(strict=True, reason='S6b-2b-b preload')
     def test_a_fixed_number_of_queries_whatever_the_mentors(self):
         def count():
             with CaptureQueriesContext(connection) as q:

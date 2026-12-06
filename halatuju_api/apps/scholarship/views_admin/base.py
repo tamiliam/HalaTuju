@@ -260,9 +260,10 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         # (sources Sprint C: the cockpit's `source` key; an applicant WITH a source is measured).
         # org-fence: the shared lookup; every caller re-gates via _org_allows /
         # _scoped_application / _require_app_write / _require_qc before use.
-        return ScholarshipApplication.objects.select_related(
+        app = courses_public.staff_membership.annotate_holder(ScholarshipApplication.objects).select_related(
             'profile', 'cohort', 'programme', 'source', 'assigned_to',
             'owning_organisation').filter(pk=pk).first()
+        return courses_public.staff_membership.adopt_holder(app) if app is not None else None   # S6b
 
     def _b40_scope(self, admin):
         """The B40 read scope — `b40_scope` (module level, so a non-view rule such as

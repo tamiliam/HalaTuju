@@ -319,6 +319,7 @@ def bring_back(existing, *, name, role, org, owning_org, temp_password=None, ema
                                 'is_active', 'paused_at', 'permissions',
                                 'supabase_user_id', *fields])
         # TD-501 (A1.3) + multi-gift: exactly the gifts THIS invite chose, never an old row's.
-        from . import staff_gift
+        from . import staff_gift, staff_membership
         staff_gift.set_gifts(row, gifts)
+        staff_membership.close_all(row, None)   # S6b guard: a stray open row never rides a bring-back; joins nothing
     return row, already, None
