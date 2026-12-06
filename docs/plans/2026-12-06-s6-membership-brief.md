@@ -231,9 +231,9 @@ person per role JOINED:
   - For every non-archived row with `first_seen_at` set (active or suspended), insert one open membership per role
     the DERIVED rule gives today: `in_admins` -> `admin` (not for the lead tier), `in_reviewers` -> `reviewer`,
     lead tier -> `org_admin`. `joined_at` = `first_seen_at`, `joined_by` NULL.
-  - **Switches are copied as held**: every key the person resolves to today is stored explicitly, including
-    TD-921's new "Manage applications" key (another lane; treated as existing here — whatever it copies to
-    `students.approve` holders is kept). Rows with `permissions` NULL (preset by label) are materialised to the
+  - **Switches are copied as held**: every key the person resolves to today is stored explicitly. TD-921's
+    "Manage applications" key does not exist yet when D1 runs (owner order, 6 Dec: TD-921 comes after S6c), so
+    D1 neither expects nor writes it. Rows with `permissions` NULL (preset by label) are materialised to the
     explicit list `resolve()` gives today. Nobody gains or loses a key.
   - Rows with `first_seen_at` NULL but evidence of sign-in (count 2): handled by Q3.
   - Pinned by a nobody-changes test: for every row, `effective_v2` and `tables()` before == after.
@@ -313,18 +313,21 @@ data step copying it to every `students.approve` holder, and named upload-limit 
 | Guide / FAQ | S6c, S6d | the finance chapter folds into Admin; Mentor switches |
 | `lifecycle.py`, `verdict.py`, `resolution.py`, `document_replace.py` | no | |
 
-**Sequencing.** TD-921 lands FIRST. S6a's seed (D1) copies switches as held, so TD-921's key must already be stored
-before D1 runs (or D1 would materialise lists without it and TD-921's own data step would then have to reach the new
-explicit lists too: that works, but the counts are harder to read). S6a touches `staff_permissions.py` only in the
-NULL-preset reading (a few lines); S6c and S6d, which touch both key files and the strings most, run after TD-921 is
-live. S6b touches neither key file beyond reading the defaults. If TD-921 slips, S6a may still land with the D1
-script re-reading keys at run time (it reads the live row, never a frozen list).
+**Sequencing (owner, 6 Dec 10:35, through the lead).** The order is **S6a -> S6b -> S6c -> TD-921**. S6d stays
+after S5 and S6b are live and does not touch TD-921. Why: S6c rewrites the role defaults; TD-921 adds a new switch,
+so building it after S6c sets its defaults once, on the new model.
+
+- S6a does not wait for TD-921: it waits only for the owner's rulings and the yes for each data step.
+- D1 copies switches as held, without TD-921's key (it does not exist yet).
+- **S6c adds NO "Manage applications" switch.** Close, reopen and extra uploads stay under their current switches;
+  TD-921 adds its key later, on the membership model, and its own data step reads the explicit lists S6a stored.
+- TD-921's builder starts from main after S6c is live, so the two lanes never edit the key files at the same time.
 
 ## Build in four parts, each landable alone
 
 | Part | What | Data step | Hours | Lands after |
 |---|---|---|---|---|
-| **S6a** | `team_role_memberships` table; D1 seed; join / leave write the row beside today's label (dual write); NULL-preset materialised; a drift test (membership == derived tables for every row). Readers unchanged: nobody sees a change | D1 | ~7 | TD-921 |
+| **S6a** | `team_role_memberships` table; D1 seed; join / leave write the row beside today's label (dual write); NULL-preset materialised; a drift test (membership == derived tables for every row). Readers unchanged: nobody sees a change | D1 | ~7 | owner rulings |
 | **S6b** | Invite order (bare account, join at first sign-in, transaction); Add sheet members only; tables, chips, lists, plan add / remove, `groups_to_leave`, `mentors_now` from membership; `REVIEWER_ROLES`, `REVIEWERS_TAB_ROLES`, `would_leave_people` gone; re-invite / restore; Waiting to reply; D2 | D2 | ~14 | S6a live |
 | **S6c** | Finance, QC label and view-only admin retired (S6 proper); `is_lead_tier` on membership (TD-632); manual, FAQ, strings | D3 | ~8 | S6b live |
 | **S6d** | Mentor switches (TD-NEW-S5a) | D4 | ~6 | S5 live and S6b live |
@@ -443,7 +446,7 @@ The thank-you `scan_result` (Q4, 19 Nov). Money gates (S2 / S3 done). TD-921 its
   `invitee_pending` caller proves every door refuses.
 - **Query budgets.** Membership reads are one prefetched query per list; the frozen budgets (Reviewers list, staff
   list census) must hold without raising.
-- **Two lanes in the key files.** TD-921 first; S6c / S6d after it (see Clashes).
+- **Two lanes in the key files.** S6a, S6b, S6c first; TD-921 after S6c is live (see Clashes).
 - **The org admin's tier moving to membership (S6c).** Every `is_lead_tier` caller is unchanged; only the
   definition moves; the LEAD_READS scan counts stay; an Opus adversarial review.
 
@@ -454,9 +457,11 @@ The thank-you `scan_result` (Q4, 19 Nov). Money gates (S2 / S3 done). TD-921 its
    test, then D1 (dry run, owner yes, run, counts).
 3. S6b: invite order and first-sign-in join; membership readers (server); Add sheet, tables, Waiting (web); label
    lists and `would_leave_people` gone; D2.
-4. S6c: finance / QC label / view-only admin; `is_lead_tier`; manual, FAQ, strings (Sol); D3.
-5. S6d (after S5 live): Mentor switches; D4.
-6. Each part: decisions entry (after the rulings), CHANGELOG, role matrix, debt; gates; fresh review plus an Opus
+4. S6c: finance / QC label / view-only admin; `is_lead_tier`; manual, FAQ, strings (Sol); D3. No "Manage
+   applications" switch.
+5. TD-921 (Misc lane, after S6c is live): the "Manage applications" key on the new model.
+6. S6d (after S5 and S6b live; independent of TD-921): Mentor switches; D4.
+7. Each part: decisions entry (after the rulings), CHANGELOG, role matrix, debt; gates; fresh review plus an Opus
    adversarial review (auth).
 
 ## Gates
