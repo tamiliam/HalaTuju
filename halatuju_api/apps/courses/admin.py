@@ -136,8 +136,8 @@ class PartnerAdminAdmin(admin.ModelAdmin):
                 super().save_model(request, obj, form, change)
             _membership_follows(old, obj, role_changed=change and 'role' in form.changed_data)
             if stamp is not None:
-                from apps.scholarship import public as scholarship_public
-                scholarship_public.invitations.arrive(obj, now=stamp)
+                from . import staff_activity_hook
+                staff_activity_hook.arrive(obj, now=stamp)   # `invitations.arrive`, registered (app boundary)
 
 
 def _member(row):

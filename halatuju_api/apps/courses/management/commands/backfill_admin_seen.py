@@ -44,7 +44,7 @@ class Command(BaseCommand):
         import requests as http
         from django.utils.dateparse import parse_datetime
 
-        from apps.scholarship.public import invitations   # the first sign-in's one door (S6b)
+        from apps.courses.staff_activity_hook import arrive   # the first sign-in's one door (S6b)
 
         headers = {'apikey': key, 'Authorization': f'Bearer {key}'}
         rows = PartnerAdmin.objects.filter(
@@ -77,10 +77,10 @@ class Command(BaseCommand):
                 # D1's rule), all in one transaction. A failure writes nothing and is counted unreadable.
                 try:
                     with transaction.atomic():
-                        if invitations.arrive(a, now=stamp):
+                        if arrive(a, now=stamp):
                             PartnerAdmin.objects.filter(pk=a.pk).update(last_seen_at=stamp)
                             a.last_seen_at = stamp
-                except Exception as e:                  # noqa: BLE001
+                except Exception as e:                  # counted unreadable; `arrive` wrote nothing
                     self.stdout.write(f'  ! partner admin #{a.id}: {type(e).__name__}')
                     failed += 1
                     continue
