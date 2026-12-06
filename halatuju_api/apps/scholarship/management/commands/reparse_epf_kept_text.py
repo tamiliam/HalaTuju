@@ -171,6 +171,17 @@ class Command(BaseCommand):
             raise CommandError('reparse_epf: --ids takes comma-separated integers.') from None
 
     def handle(self, *args, **opts):
+        # An exception outside _ROW_ERRORS stops the run. Its message could be built from a stored value,
+        # so only its class name reaches the job log (no traceback, no message). Re-raising is not a
+        # swallow, so no noqa is needed.
+        try:
+            return self._handle(*args, **opts)
+        except CommandError:
+            raise
+        except Exception as e:
+            raise CommandError(f'reparse_epf: stopped: {type(e).__name__}') from None
+
+    def _handle(self, *args, **opts):
         if not os.environ.get('CLOUD_RUN_JOB'):
             raise CommandError('reparse_epf: refused, CLOUD_RUN_JOB is not set. This command runs only as a '
                                'Cloud Run job (release-decisions args override, docs/deployment.md), never '

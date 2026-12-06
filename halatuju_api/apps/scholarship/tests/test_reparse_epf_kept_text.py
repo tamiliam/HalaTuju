@@ -263,6 +263,31 @@ class ReparseEpfTests(TestCase):
                 self.assertIsNone(re.search(r'\d{6,}', _without_digest(out)))
                 self.assertEqual(len(DIGEST_RE.findall(out)), 1)
 
+    def test_an_unexpected_error_stops_the_run_with_its_class_name_only(self):
+        """Gate-fix review: an exception outside _ROW_ERRORS stops the run, and only its class name reaches the
+        job log (no message, no traceback text), even when the message carries stored values."""
+        self._three()
+        with patch(f'{CMD}.employer_class', side_effect=RuntimeError(f'MEENA {FAKE_IC}')):
+            with self.assertRaises(CommandError) as caught:
+                self._run()
+        self.assertEqual(str(caught.exception), 'reparse_epf: stopped: RuntimeError')
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+
+    def test_the_gemini_seam_is_put_back_after_an_offline_read(self):
+        """Gate-fix review: the offline guard swaps the package seam only while the read runs, and puts the
+        original back whether the read returns or raises."""
+        from apps.scholarship import vision
+        original = vision.extract_document_fields
+        guard = fe._OfflineGuard()
+        with guard.gemini_refused():
+            self.assertIsNot(vision.extract_document_fields, original)
+        self.assertIs(vision.extract_document_fields, original)
+        with self.assertRaises(ValueError):
+            with guard.gemini_refused():
+                raise ValueError('read failed')
+        self.assertIs(vision.extract_document_fields, original)
+
     def test_a_second_apply_writes_nothing(self):
         self._three()
         self._apply()
