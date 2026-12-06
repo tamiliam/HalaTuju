@@ -79,8 +79,9 @@ STILL_NULL = Q(permissions__isnull=True) | Q(permissions=Value(None, JSONField()
 
 def _fill_rows():
     """Every row, archived included on purpose (see (a)); `fill_for` picks the team and lead rows. Read
-    unlocked (a sign-in is never held up): the write re-checks `STILL_NULL`, and on Postgres an UPDATE
-    re-reads its WHERE on the newest row after any concurrent writer commits."""
+    unlocked: the write re-checks `STILL_NULL`, and on Postgres an UPDATE re-reads its WHERE on the newest
+    row after any concurrent writer commits. The rows D1 fills stay locked until its one transaction commits,
+    so a sign-in touching one of them waits that long (about 40 rows: a moment)."""
     return list(PartnerAdmin.objects.order_by('id'))
 
 

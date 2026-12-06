@@ -115,6 +115,14 @@ only for a row the UPDATE actually changed (`RETURNING`). `DeployOrderSqlTest` p
 
 `staff_permissions` stays unchanged by D1.
 
+**Before D1 (read-only, S6a re-review):** the Changes list now hides any audit row that changes no key. Confirm
+no such row is already live, so nobody's list shrinks: `BEGIN READ ONLY; SELECT count(*) FROM
+staff_permission_changes WHERE kind <> 'role_change' AND before @> after AND after @> before; COMMIT;`, expect 0.
+If it is not 0, tell the owner those blank lines will disappear and add it to the phone check.
+
+**If D1 errors:** a sign-in racing D1 for the same person can hit the one-open-row index and roll the whole
+run back. Nothing is half-written (one transaction) and D1 is idempotent: run it again.
+
 ## (c) The lead checks, read-only, that 0 team NULLs are left
 
 This runs before D1 (for the counts) and again after it. Read-only probe only: `BEGIN READ ONLY`,

@@ -112,16 +112,24 @@ class PartnerAdminAdmin(admin.ModelAdmin):
             if change and 'role' in form.changed_data:
                 from types import SimpleNamespace
                 from . import staff_activity_hook
-                from . import staff_permissions as sp
-                from . import staff_tables
                 old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk)
-                obj.permissions = (staff_tables.invite_permissions(obj.role) if obj.role == sp.LEAD_ROLE
-                                   else list(sp.preset_for(obj.role)) if obj.role in sp.TEAM_ROLES else None)
+                obj.permissions = _stored_preset(obj.role)
                 super().save_model(request, obj, form, change)
                 user = request.user
                 by = SimpleNamespace(email=getattr(user, 'email', '') or getattr(user, 'username', ''),
                                      is_super=False, role='django_admin')
                 staff_activity_hook.record_role_reset(old, obj, by=by)
             else:
+                if not change and obj.permissions is None:
+                    obj.permissions = _stored_preset(obj.role)   # S6a re-review: a create stores a list too
                 super().save_model(request, obj, form, change)
             staff_membership.sync(obj)   # S6a: the stored membership follows the row (no staff actor)
+
+
+def _stored_preset(role):
+    """The explicit list a row of ``role`` stores (S6a: never NULL for a team or lead role)."""
+    from . import staff_permissions as sp
+    from . import staff_tables
+    if role == sp.LEAD_ROLE:
+        return staff_tables.invite_permissions(role)
+    return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None

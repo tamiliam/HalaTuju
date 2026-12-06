@@ -65,6 +65,14 @@ class EverySaveSyncsTest(TestCase):
         made = _site_save(template, False)
         self.assertEqual(sm.open_roles(made), {sm.REVIEWER})
 
+    def test_a_create_stores_the_preset_never_null(self):
+        """S6a re-review: `permissions` is read-only on this screen, so a create stores the role's preset."""
+        from apps.courses import staff_permissions as sp
+        template = PartnerAdmin(name='ZZ Other Person', email='zz.other@example.test', role='reviewer',
+                                owning_organisation=self.org, is_active=True)
+        made = _site_save(template, False)
+        self.assertEqual(made.permissions, list(sp.preset_for('reviewer')))
+
     def test_a_promotion_stores_the_full_set_never_null(self):
         from apps.courses import staff_permissions_v2 as v2
         row = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
