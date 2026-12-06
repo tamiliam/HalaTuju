@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-01.1'   # TD-807: a two-month named period reads as its later end.
+VERDICT_ENGINE_VERSION = '2026-12-06.1'   # Family list P1: a sibling who finished and moved out is not at home.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.

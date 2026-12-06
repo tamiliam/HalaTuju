@@ -7,6 +7,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 from __future__ import annotations
 
 from ..document_snapshot import tagged_members
+from ..family import siblings_at_home
 from .amounts import earner_monthly_income
 from .gaps import household_status_gaps
 from .identity_checks import _cluster_docs
@@ -23,8 +24,9 @@ _NOT_IN_HOUSEHOLD = frozenset({'deceased', 'no_contact'})
 def _described_household_count(application):
     """A FLOOR on household size from what the applicant explicitly described: the student (+1),
     each parent with an in-household occupation, each ``other_family_members`` entry (excluding
-    deceased / not-in-contact), plus the two sibling steppers. Not everyone is itemised, so this
-    is a floor, never an exact size."""
+    deceased / not-in-contact), plus the siblings at home (``family.siblings_at_home``: version 1
+    reads the two steppers as before; version 2 leaves out the finished siblings who moved out).
+    Not everyone is itemised, so this is a floor, never an exact size."""
     n = 1  # the student themselves
     for member in ('father', 'mother'):
         occ = _member_occupation(application, member)
@@ -34,8 +36,7 @@ def _described_household_count(application):
         if isinstance(m, dict) and m.get('role') \
                 and (m.get('occupation', '') or '').strip() not in _NOT_IN_HOUSEHOLD:
             n += 1
-    n += (getattr(application, 'siblings_in_school', None) or 0)
-    n += (getattr(application, 'siblings_in_tertiary', None) or 0)
+    n += siblings_at_home(application)
     return n
 
 

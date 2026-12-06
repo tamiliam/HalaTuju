@@ -22,6 +22,26 @@ def _scholarship_public():
     return scholarship_public
 
 
+def _family_list_errors(profile, validated):
+    """Family list P1, the application door's rules read against the stored profile: the moved-out
+    count may not pass the finished count (a missing one means 0); a family member ADDED now needs a
+    valid name (entries saved before names were asked still pass). Returns the 400 errors, or {}
+    after marking a save that carries "finished" as version 2 (any other save leaves the version)."""
+    family = _scholarship_public()
+    errors = {}
+    split = family.sibling_split_error(validated, profile)
+    if split:
+        errors['siblings_finished_away'] = [split]
+    if 'other_family_members' in validated:
+        named = family.new_member_name_error(validated['other_family_members'],
+                                             profile.other_family_members)
+        if named:
+            errors['other_family_members'] = [named]
+    if not errors:
+        family.apply_split_marker(validated)
+    return errors
+
+
 class ProfileView(APIView):
     """
     GET/PUT /api/v1/profile/
@@ -216,6 +236,9 @@ class ProfileView(APIView):
             'other_family_members': profile.other_family_members,
             'siblings_in_school': profile.siblings_in_school,
             'siblings_in_tertiary': profile.siblings_in_tertiary,
+            'siblings_finished_tertiary': profile.siblings_finished_tertiary,   # family list P1
+            'siblings_finished_away': profile.siblings_finished_away,
+            'family_roster_version': profile.family_roster_version,
             # Pathway / "Your Plans" (profile-level home; two-way synced with an open application)
             'pathway_certainty': profile.pathway_certainty,
             'chosen_pathway': profile.chosen_pathway,
@@ -259,6 +282,9 @@ class ProfileView(APIView):
         serializer = ProfileUpdateSerializer(profile, data=request.data, partial=True)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        family_errors = _family_list_errors(profile, serializer.validated_data)
+        if family_errors:
+            return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
 
         # #67 scope 3 (D3): once the IC lock is on, the name may change only to the card's own.
         # Refused whole (nothing saved), like a locked NRIC — the screen shows the padlock note.
@@ -315,6 +341,11 @@ class ProfileView(APIView):
                 fields = []
                 if family_changed:
                     copy_family_roster(profile, open_app); fields += list(PROFILE_FAMILY_FIELDS)
+                    # Family list P1: first-in-family is DERIVED from the roster, as on the
+                    # application door; a /profile edit must not leave it stale.
+                    if scholarship_public.has_structured_roster(open_app):
+                        open_app.first_in_family = scholarship_public.derive_first_in_family(open_app)
+                        fields.append('first_in_family')
                 if pathway_changed:
                     copy_pathway(profile, open_app); fields += list(PROFILE_PATHWAY_FIELDS)
                 open_app.save(update_fields=fields)
@@ -362,6 +393,9 @@ class ProfileSyncView(APIView):
         serializer = ProfileUpdateSerializer(profile, data=data, partial=True)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        family_errors = _family_list_errors(profile, serializer.validated_data)   # family list P1
+        if family_errors:
+            return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
 
         overrides = foreign_never_bumi(profile, serializer.validated_data)    # Sprint B
         if 'name' in serializer.validated_data:      # scope 3b (E6): the card's words, tidied

@@ -10,7 +10,7 @@ for an application whose live requirement names `higher_results`. Nothing it jud
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
-from .. import requirements
+from .. import family, requirements
 from ..document_snapshot import SNAPSHOT_ORDER, present_doc_types
 from ..models import FundingNeed
 from .blockers import income_doc_blockers
@@ -188,6 +188,10 @@ def _family_done(application):
     if m_occ not in name_exempt and not (application.mother_name or '').strip():
         return False
     if application.siblings_in_school is None or application.siblings_in_tertiary is None:
+        return False
+    # Family list P1: a version 2 row also answers "finished" (moved out defaults to 0).
+    if (family.roster_version(application) >= family.ROSTER_VERSION_SPLIT
+            and application.siblings_finished_tertiary is None):
         return False
     return True
 

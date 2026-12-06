@@ -185,7 +185,8 @@ class ApplicationDetailView(APIView):
                 {'error': 'Details can only be added once your application is shortlisted.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        serializer = ApplicationDetailsUpdateSerializer(data=request.data)
+        serializer = ApplicationDetailsUpdateSerializer(
+            data=request.data, context={'application': application})   # family list P1 checks
         serializer.is_valid(raise_exception=True)
         save_application_details(application, serializer.validated_data)
         # If a confirmed profile was edited back to incomplete, un-confirm it so

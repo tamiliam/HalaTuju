@@ -35,6 +35,19 @@ Kept / repurposed:
   business; Mother: Homemaker; Brother: Odd jobs"), so profile_engine keeps working until it's updated to read structured.
 - `siblings_studying_count` — retired from the UI; column kept for back-compat (stop writing it).
 
+**Family list P1 (2026-12, scholarship `0221`, courses `0103`, schema only).** New on BOTH
+`ScholarshipApplication` and `StudentProfile` (copied both ways with the roster, `PROFILE_FAMILY_FIELDS`):
+- `siblings_finished_tertiary` PositiveSmallIntegerField(null) — siblings who finished college or university.
+- `siblings_finished_away` PositiveSmallIntegerField(null) — how many of those no longer live at home (0 to finished).
+- `family_roster_version` PositiveSmallIntegerField(null) — empty or 1: the old meaning (`siblings_in_tertiary` is
+  "now or before", all at home); 2: set by a save that carries the finished count (`siblings_in_tertiary` is "now").
+  Never sent by the client. Old rows are not rewritten.
+- `first_in_family` is now derived as `family.tertiary_ever(...) == 0` (now + finished, moved out or not); the
+  household count uses `family.siblings_at_home(...)` (version 2 leaves out the finished siblings who moved out).
+- `other_family_members` entries may carry `name` (kept by the cleaner, at most 200 characters). Both doors require a
+  name on an ADDED entry; entries saved before names were asked may stay nameless. The `household_member` labels of
+  `ApplicantDocument` drop "Elder" ("Brother", "Sister").
+
 **PROFESSION_CHOICES** (code → label): `gov` Government / public sector · `private` Private company employee ·
 `self_employed` Own business / self-employed · `odd_jobs` Odd jobs / daily wage / gig · `farmer` Farmer / fisherman /
 smallholder · `homemaker` Homemaker · `retired` Retired / pensioner · `unemployed` Unemployed · `deceased` Passed away ·

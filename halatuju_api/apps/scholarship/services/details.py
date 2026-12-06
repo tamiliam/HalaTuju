@@ -17,6 +17,9 @@ _DEEPER_FIELDS = (
     # Income Check-1 wizard answers (Documents → Household income).
     'income_route', 'income_earner', 'income_working_members', 'income_declared',
     'income_nonearning', 'siblings_in_school', 'siblings_in_tertiary',
+    # Family list P1: the sibling split. `family_roster_version` is NOT here: only
+    # family.apply_split_marker sets it, from the "finished" count.
+    'siblings_finished_tertiary', 'siblings_finished_away',
     # Structured family roster (redesign 2026-06) — the new inputs. first_in_family
     # + parents_occupation above are DERIVED from these on save (see below).
     'father_name', 'father_occupation', 'father_occupation_other',
@@ -40,6 +43,7 @@ def save_application_details(application, data):
     # Normalise the optional member pool to a safe shape before persisting.
     if 'other_family_members' in deeper:
         deeper['other_family_members'] = family.clean_other_members(deeper['other_family_members'])
+    family.apply_split_marker(deeper)   # a save carrying "finished" is version 2
     if deeper:
         for k, v in deeper.items():
             setattr(application, k, v)

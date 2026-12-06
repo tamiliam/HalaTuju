@@ -45,6 +45,11 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     clear_held_results = serializers.BooleanField(required=False, write_only=True)
     results_completed_at = serializers.DateTimeField(required=False, allow_null=True, write_only=True)
     angka_giliran = serializers.CharField(required=False, allow_blank=True)
+    # Family list P1: the sibling split, capped like the application door's counts.
+    siblings_finished_tertiary = serializers.IntegerField(required=False, allow_null=True,
+                                                          min_value=0, max_value=20)
+    siblings_finished_away = serializers.IntegerField(required=False, allow_null=True,
+                                                      min_value=0, max_value=20)
 
     def validate_student_signals(self, value):   # #81: an empty quiz never wipes a saved one
         return quiz_signals.keep_saved(getattr(self.instance, 'student_signals', None), value)
@@ -128,6 +133,8 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         self._never_demote_held_results(attrs, _merged, _backed)
         self._stpm_cgpa_from_grades(attrs, _merged)
         self._stpm_koko_confirmed(attrs)
+        # Family list P1: the sibling split and the member names are checked by the view
+        # (`views/profile.py` `_family_list_errors`), which already holds the scholarship door.
         return attrs
 
     def _stpm_koko_confirmed(self, attrs):
@@ -302,6 +309,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             'father_name', 'father_occupation', 'father_occupation_other',
             'mother_name', 'mother_occupation', 'mother_occupation_other',
             'other_family_members', 'siblings_in_school', 'siblings_in_tertiary',
+            'siblings_finished_tertiary', 'siblings_finished_away',   # P1; the version is set, not sent
             # Pathway / "Your Plans" (profile-level home; two-way synced with an open app).
             'pathway_certainty', 'chosen_pathway', 'pre_u_track', 'pre_u_institution',
             'chosen_programme', 'pathways_considered', 'uncertainty_reasons', 'uncertainty_note',

@@ -19,6 +19,12 @@ SCHOLARSHIP_HOMES = {
     'PROFILE_PATHWAY_FIELDS': 'apps.scholarship.family',
     'copy_family_roster': 'apps.scholarship.family',
     'copy_pathway': 'apps.scholarship.family',
+    # Family list P1: the profile door's split and name checks, and its first-in-family re-derive.
+    'apply_split_marker': 'apps.scholarship.family',
+    'derive_first_in_family': 'apps.scholarship.family',
+    'has_structured_roster': 'apps.scholarship.family',
+    'new_member_name_error': 'apps.scholarship.family',
+    'sibling_split_error': 'apps.scholarship.family',
     'StoredTreeRefused': 'apps.scholarship.criteria',
 }
 SCHOLARSHIP_MODULES = (

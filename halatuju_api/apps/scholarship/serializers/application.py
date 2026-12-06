@@ -180,6 +180,11 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
         required=False, allow_null=True, min_value=0, max_value=20)
     siblings_in_tertiary = serializers.IntegerField(
         required=False, allow_null=True, min_value=0, max_value=20)
+    # Family list P1: the sibling split. Sending "finished" makes the row version 2 (on save).
+    siblings_finished_tertiary = serializers.IntegerField(
+        required=False, allow_null=True, min_value=0, max_value=20)
+    siblings_finished_away = serializers.IntegerField(
+        required=False, allow_null=True, min_value=0, max_value=20)
     # ── Structured family roster (redesign 2026-06). first_in_family +
     #    parents_occupation above are DERIVED from these on save, so the form no
     #    longer sends them. occupation_other only matters when occupation == 'other'.
@@ -212,6 +217,25 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
 
     def validate_mother_name(self, value):
         return self._validate_person_name(value)
+
+    def validate(self, attrs):
+        """Family list P1, read against the stored application (``context['application']``): the
+        moved-out count may not pass the finished count, and a family member ADDED now needs a name
+        (``family.new_member_name_error``; entries saved before names were asked still pass)."""
+        from .. import family
+        stored = self.context.get('application')
+        errors = {}
+        split = family.sibling_split_error(attrs, stored)
+        if split:
+            errors['siblings_finished_away'] = [split]
+        if 'other_family_members' in attrs:
+            named = family.new_member_name_error(
+                attrs['other_family_members'], getattr(stored, 'other_family_members', None))
+            if named:
+                errors['other_family_members'] = [named]
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
     def validate_income_declared(self, value):
         bad = sorted(set(value) - self._VALID_MEMBERS)

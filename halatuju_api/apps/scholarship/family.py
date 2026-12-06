@@ -5,7 +5,7 @@ profession) plus an optional pool of brother/sister/guardian (coded profession).
 This module holds the profession taxonomy + the *pure* derivations that keep the
 two legacy columns in sync as OUTPUTS (not inputs):
 
-  - ``first_in_family``    → derived: True iff no sibling is in/through tertiary.
+  - ``first_in_family``    → derived: True iff no sibling is in/through tertiary (``tertiary_ever``).
   - ``parents_occupation`` → derived: a human summary built from the roster.
   - ``earner_tick_conflicts`` → #84: where an income-step "working" tick disagrees with it.
 
@@ -121,6 +121,7 @@ PROFILE_FAMILY_FIELDS = (
     'father_name', 'father_occupation', 'father_occupation_other',
     'mother_name', 'mother_occupation', 'mother_occupation_other',
     'other_family_members', 'siblings_in_school', 'siblings_in_tertiary',
+    'siblings_finished_tertiary', 'siblings_finished_away', 'family_roster_version',
 )
 
 #: Application statuses where the scholarship decision is settled → the application's
@@ -252,11 +253,116 @@ def occupation_label(code, other=''):
     return PROFESSION_LABELS.get(code or '', '')
 
 
+# ── The sibling split (family list P1, 2026-12) ─────────────────────────────────────────────────
+# Version 1 (``family_roster_version`` empty or 1, every row saved before P1): ``siblings_in_tertiary``
+# means "in college or university, now or before", and every counted sibling lives at home.
+# Version 2 (a save that carries ``siblings_finished_tertiary``): ``siblings_in_tertiary`` means
+# "in college NOW"; ``siblings_finished_tertiary`` holds those who finished, and
+# ``siblings_finished_away`` how many of those no longer live at home. Old rows are never
+# rewritten or re-asked. Read the counts only through the three helpers below.
+
+#: The roster version a save writes when it carries the "finished" count.
+ROSTER_VERSION_SPLIT = 2
+
+SPLIT_AWAY_ERROR = 'The number who moved out cannot be more than the number who finished.'
+MEMBER_NAME_MISSING = 'Enter the name (as in IC) of each family member you add.'
+MEMBER_NAME_BAD = 'Enter the name as printed on the IC — letters only, not the IC number.'
+
+
+def roster_version(obj):
+    """1 (the old meaning) unless the row was saved with the split."""
+    return getattr(obj, 'family_roster_version', None) or 1
+
+
+def _sibling_count(obj, field):
+    return getattr(obj, field, None) or 0
+
+
+def finished_tertiary(obj):
+    """Siblings who finished college or university. Always 0 on version 1 (the old count
+    folded them into ``siblings_in_tertiary``)."""
+    if roster_version(obj) < ROSTER_VERSION_SPLIT:
+        return 0
+    return _sibling_count(obj, 'siblings_finished_tertiary')
+
+
+def tertiary_ever(obj):
+    """Siblings in or through tertiary education — the first-in-family count. Version 1: the
+    "now or before" count. Version 2: now + finished. A sibling who moved out still counts."""
+    return _sibling_count(obj, 'siblings_in_tertiary') + finished_tertiary(obj)
+
+
+def siblings_at_home(obj):
+    """Siblings counted in the household. Version 1: school + tertiary, as before P1. Version 2:
+    school + now + finished - moved out, never below 0 (owner: a sibling who finished and moved
+    out is not part of the household)."""
+    school = _sibling_count(obj, 'siblings_in_school')
+    now = _sibling_count(obj, 'siblings_in_tertiary')
+    if roster_version(obj) < ROSTER_VERSION_SPLIT:
+        return school + now
+    away = _sibling_count(obj, 'siblings_finished_away')
+    return max(0, school + now + finished_tertiary(obj) - away)
+
+
+def apply_split_marker(data):
+    """On a save that carries a "finished" count: mark the row version 2 and default the moved-out
+    count to 0 when the payload leaves it out. A save without "finished" leaves the version as it
+    is (a version 1 save stays version 1). Mutates and returns ``data``."""
+    if data.get('siblings_finished_tertiary') is not None:
+        data['family_roster_version'] = ROSTER_VERSION_SPLIT
+        if data.get('siblings_finished_away') is None:
+            data['siblings_finished_away'] = 0
+    return data
+
+
+def sibling_split_error(data, stored=None):
+    """'' when the moved-out count fits, else ``SPLIT_AWAY_ERROR``. Reads the payload merged with
+    the stored row; a payload that carries "finished" without "moved out" means 0 moved out."""
+    if 'siblings_finished_tertiary' in data:
+        finished = data['siblings_finished_tertiary']
+    else:
+        finished = getattr(stored, 'siblings_finished_tertiary', None)
+    if data.get('siblings_finished_away') is not None:
+        away = data['siblings_finished_away']
+    elif 'siblings_finished_tertiary' in data:
+        away = 0
+    else:
+        away = getattr(stored, 'siblings_finished_away', None)
+    if away is None:
+        return ''
+    return SPLIT_AWAY_ERROR if (away < 0 or away > (finished or 0)) else ''
+
+
+def _member_name(member):
+    return str(member.get('name') or '').strip()
+
+
+def new_member_name_error(raw, stored_members=None):
+    """'' when the member list passes the name rule, else the message. A name, when given, must be a
+    person's name (``is_valid_person_name``). Entries saved before names were asked may stay
+    nameless; an ADDED entry needs one — the payload may not hold more nameless entries than the
+    stored list did."""
+    if not isinstance(raw, list):
+        return ''
+    nameless = 0
+    for member in raw:
+        if not isinstance(member, dict):
+            continue
+        name = _member_name(member)
+        if not name:
+            nameless += 1
+        elif not is_valid_person_name(name):
+            return MEMBER_NAME_BAD
+    stored_nameless = sum(1 for m in (stored_members or [])
+                          if isinstance(m, dict) and not _member_name(m))
+    return MEMBER_NAME_MISSING if nameless > stored_nameless else ''
+
+
 def derive_first_in_family(application):
     """First-in-family is a CONSEQUENCE, not a self-declared toggle: True iff no
-    sibling is in or through tertiary education (the count the student enters as
-    "in college or university — now or before")."""
-    return (getattr(application, 'siblings_in_tertiary', None) or 0) == 0
+    sibling is in or through tertiary education (``tertiary_ever``: on version 1 the
+    "now or before" count; on version 2 "now" plus "finished", moved out or not)."""
+    return tertiary_ever(application) == 0
 
 
 def has_structured_roster(application):
@@ -371,7 +477,8 @@ def parents_occupation_summary(application):
 
 def clean_other_members(raw):
     """Validate/normalise the member pool to a list of {role, occupation,
-    occupation_other} dicts with known codes. Drops malformed entries; caps length.
+    occupation_other?, name?} dicts with known codes. Drops malformed entries; caps length.
+    The name (family list P1) is kept trimmed, at most 200 characters, when given.
     Pure — used by the serializer."""
     out = []
     if not isinstance(raw, list):
@@ -387,6 +494,9 @@ def clean_other_members(raw):
         other = (member.get('occupation_other', '') or '').strip()[:120]
         if occ == 'other' and other:
             entry['occupation_other'] = other
+        name = _member_name(member)[:200]
+        if name:
+            entry['name'] = name
         out.append(entry)
     return out
 

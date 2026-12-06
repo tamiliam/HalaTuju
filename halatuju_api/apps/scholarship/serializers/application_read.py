@@ -92,6 +92,8 @@ class ApplicationReadSerializer(StudentMaintenanceFields, serializers.ModelSeria
             # Income Check-1 wizard answers.
             'income_route', 'income_earner', 'income_working_members', 'income_declared',
             'income_nonearning', 'siblings_in_school', 'siblings_in_tertiary',
+            # Family list P1: the sibling split and its version (read-only for the version).
+            'siblings_finished_tertiary', 'siblings_finished_away', 'family_roster_version',
             # Address pre-fill (profile-derived, read-only here; written via
             # ApplicationDetailsUpdateSerializer + save_application_details).
             'address', 'postal_code', 'city', 'preferred_state',

@@ -689,6 +689,9 @@ class ScholarshipApplication(models.Model):
     siblings_in_tertiary = models.PositiveSmallIntegerField(
         null=True, blank=True,
         help_text="Family burden: dependents (siblings) in pre-U / college / university.")
+    siblings_finished_tertiary = models.PositiveSmallIntegerField(null=True, blank=True)  # family.py
+    siblings_finished_away = models.PositiveSmallIntegerField(null=True, blank=True)
+    family_roster_version = models.PositiveSmallIntegerField(null=True, blank=True)
     family_context = models.TextField(
         blank=True, default='',
         help_text="Anything about your family's situation we should know?",
