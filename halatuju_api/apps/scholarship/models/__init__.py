@@ -135,3 +135,6 @@ from .reviewer_notes import ReviewerNote
 from .withdrawals import AwardWithdrawalRequest
 # Request #73 (2026-11-16) — model 90, NEW: a staff member's unseen notices (the "New note" mark and the bell).
 from .staff_notifications import StaffNotification
+# TD-754 (2026-12-06) — model 91, NEW: a student's "yes, they work" on a disagreeing income tick.
+# Points at ScholarshipApplication by string (OneToOne).
+from .earner_ticks import EarnerTickConfirmation

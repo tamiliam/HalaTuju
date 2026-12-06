@@ -24,6 +24,7 @@ and ``documents`` (the same rows the cockpit is sent), so it costs no query.
 anyone the page gate lets open the cockpit already sees the household income, the roster and the
 documents these values come from. Nothing here reaches a sponsor or finance serializer.
 """
+from .earner_ticks import mark_confirmed
 from .family import earner_tick_warnings
 from .vision import name_match
 
@@ -68,5 +69,6 @@ class ServesTheFamilyAnswers:
             data.get('guardians'), data.get('documents'))
         # Request #84: the saved "working" ticks the family details disagree with, so the card
         # warns instead of a plain "Earns" (one rule: ``family.earner_tick_conflicts``). Pure.
-        data['earner_tick_warnings'] = earner_tick_warnings(instance)
+        # TD-754: each warning says whether the student confirmed it (against the same disagreement).
+        data['earner_tick_warnings'] = mark_confirmed(earner_tick_warnings(instance), instance)
         return data

@@ -118,6 +118,11 @@ class IncomeRouteSwitchSerializer(serializers.Serializer):
     income_working_members = serializers.ListField(
         child=serializers.ChoiceField(choices=['father', 'mother', 'guardian', 'brother', 'sister']),
         required=False, allow_empty=True, default=list)
+    # TD-754: the members the student answered "yes, they work" for after the #84 question (the
+    # server keeps only a ticked member the family details disagree with; `earner_ticks`).
+    earner_tick_confirmed = serializers.ListField(
+        child=serializers.ChoiceField(choices=['father', 'mother', 'guardian', 'brother', 'sister']),
+        required=False, allow_empty=True, max_length=5)
 
     def validate(self, data):
         route = data['income_route']
@@ -167,6 +172,11 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
     income_working_members = serializers.ListField(
         child=serializers.ChoiceField(choices=['father', 'mother', 'guardian', 'brother', 'sister']),
         required=False, allow_empty=True)
+    # TD-754: the members the student answered "yes, they work" for after the #84 question (the
+    # server keeps only a ticked member the family details disagree with; `earner_ticks`).
+    earner_tick_confirmed = serializers.ListField(
+        child=serializers.ChoiceField(choices=['father', 'mother', 'guardian', 'brother', 'sister']),
+        required=False, allow_empty=True, max_length=5)
     # Phase 2A: a working member's DECLARED average monthly income (RM), {member: amount}.
     # Only for a member with no payslip/EPF. Accepted if a valid STR is on file, else needs
     # an income_support_doc (see income_engine.earner_monthly_income).

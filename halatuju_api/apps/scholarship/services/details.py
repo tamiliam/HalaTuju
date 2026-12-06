@@ -66,6 +66,10 @@ def save_application_details(application, data):
                 and any(k in deeper for k in family.PROFILE_FAMILY_FIELDS)):
             family.copy_family_roster(application, application.profile)
             application.profile.save(update_fields=list(family.PROFILE_FAMILY_FIELDS))
+    # TD-754: the student's "yes, they work" on a disagreeing tick (only the income doors change it).
+    if data.get('earner_tick_confirmed') or {'income_route', 'income_working_members'} & set(deeper):
+        from ..earner_ticks import sync_confirmations
+        sync_confirmations(application, data.get('earner_tick_confirmed') or ())
     fn_data = data.get('funding_need')
     if fn_data is not None:
         FundingNeed.objects.update_or_create(application=application, defaults=fn_data)
