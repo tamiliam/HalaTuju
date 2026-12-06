@@ -21,7 +21,7 @@ export const counts = (over: Partial<PredictionCounts> = {}): PredictionCounts =
 
 export const reviewer = (over: Partial<ReviewerRow> = {}): ReviewerRow => ({
   ...counts(), id: 7, name: 'Test Reviewer One', label_key: null, applications: 12,
-  qc_accepted: 9, qc_sent_back: 2, ...over,
+  qc_accepted: 9, qc_sent_back: 2, reviewer_score_pct: 82, qc_score_pct: 74, ...over,
 })
 
 /** The payload an organisation admin is served: score only, no `by_reviewer` / `ai_team`. */
@@ -49,8 +49,8 @@ export const metrics = (over: Partial<VerdictMetrics> = {}): VerdictMetrics => (
 export const leadMetrics = (): VerdictMetrics => metrics({
   by_reviewer: [
     reviewer(),
-    reviewer({ id: null, name: 'x', label_key: 'unmatched_reviewer', applications: 3 }),
-    reviewer({ id: null, name: 'y', label_key: 'unnamed_reviewer', applications: 2 }),
+    reviewer({ id: null, name: 'x', label_key: 'unmatched_reviewer', applications: 3, qc_score_pct: null }),
+    reviewer({ id: null, name: 'y', label_key: 'unnamed_reviewer', applications: 2, reviewer_score_pct: -5, qc_score_pct: null }),
   ],
 })
 

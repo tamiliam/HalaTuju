@@ -71,10 +71,16 @@ export const roleQc: ManualChapter = {
         Accept, Confirm decline, Reopen or Reject. A fact you did not touch records nothing. On
         <strong> Accept</strong> or <strong>Confirm decline</strong>, both a Pass and a Fail are recorded. On <strong>Reopen</strong> or <strong>Reject</strong>, only a Pass is
         recorded; a Fail is not kept. The box never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s
-        result, the award or what the student sees, and it never blocks or delays your decision. Your Accept and
-        Reopen decisions are counted as <strong>QC accepted</strong> and <strong>QC sent back</strong> in the
-        <strong> By reviewer</strong> table of the AI prediction card, which organisation admins see; those two
-        counts come from the decision itself, not from this box.</>
+        result, the award or what the student sees, and it never blocks or delays your decision. When you
+        <strong> Accept</strong>, the final recorded call after your check is what the <strong>QC score</strong> in
+        the <strong>By reviewer</strong> table of the AI prediction block (organisation admins and super admins see that table)
+        compares the AI with; a case you send back or reject is not counted, nor is an accept you made before the
+        QC activity log began. If a super admin reopens a decided
+        case and no new verdict is recorded, your earlier accept still counts. The QC score scores the AI, not
+        the reviewer and not you. You see the AI prediction block yourself, at the foot of the Programmes page
+        (with its <strong>AI score</strong> card at the end of the row at the top) and on a programme&rsquo;s
+        Overview. <strong>AI prediction</strong> is a switch in Customise, and each layout has its own: a gift
+        with its own layout keeps its own switch. Where the switch is off, the block is hidden for you too.</>
       ),
     },
     {

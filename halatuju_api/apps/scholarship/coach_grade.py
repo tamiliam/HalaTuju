@@ -1,7 +1,8 @@
 """LL5 phase A - the monthly score and the coach grade. Pure, beside `ai_score.py`: no ORM, no AI call,
-no settings read. Server only: no page calls it. Since LL5 phase C2 the replay's coach reader
+no settings read. Server only: no page calls the grade. Since LL5 phase C2 the replay's coach reader
 (`eval/replay/coach_rows.py`) imports it lazily and calls `coach_report` with ``INTERVIEW_FAILS``; the
-replay's human lens reads its constant ``CELL_MIN_FACTS``.
+replay's human lens reads its constant ``CELL_MIN_FACTS``. Since E7 (2026-12-06) the AI prediction
+page's "By model version" order (`prediction_metrics.latest_first`) reuses ``_natural``.
 
 The PLAYER is the model (engine) version, scored in marks. The COACH is the learning loop, graded on
 NEW cases only: each version is compared with the gradeable version before it, each on its OWN decided

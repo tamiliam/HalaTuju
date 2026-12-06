@@ -1,6 +1,6 @@
 """The organisation's Overview layout — the validator, the model's own fence, and the endpoint.
 
-Three claims: (1) the stored list is EXACTLY an ordered permutation of the five widgets with
+Three claims: (1) the stored list is EXACTLY an ordered permutation of the six widgets with
 boolean flags — the validator refuses everything else, and the model's `save()` runs it, so a
 shell caller passes the same fence; (2) only `org_admin` and super may read or write, on the
 organisation derived from their own account (a super names `?org=`), cross-tenant is 404 never
@@ -18,8 +18,18 @@ LAYOUT_URL = '/api/v1/admin/scholarship/organisation/overview-layout/'
 WIDGETS = list(overview_layout.CUSTOMISABLE)
 
 
+#: e11 (2026-12): a list saved before `ai_prediction` joined — the other five, in default order.
+OLDER = [k for k in WIDGETS if k != 'ai_prediction']
+AI_ON = {'key': 'ai_prediction', 'on': True}
+
+
 def rows(order=None, off=()):
     return [{'key': k, 'on': k not in off} for k in (order or WIDGETS)]
+
+
+def without(key):
+    """Every widget but `key` — a list missing a widget other than `ai_prediction` stays refused."""
+    return [r for r in rows() if r['key'] != key]
 
 
 class ValidatorTests(TestCase):
@@ -27,8 +37,8 @@ class ValidatorTests(TestCase):
         self.assertEqual(overview_layout.default(), rows())
 
     def test_accepts_a_permutation_with_flags(self):
-        overview_layout.validate_sections(rows(['money', 'funnel', 'money_series', 'attention',
-                                                'applications_series'], off=('funnel',)))
+        overview_layout.validate_sections(rows(['money', 'funnel', 'ai_prediction', 'money_series',
+                                                'attention', 'applications_series'], off=('funnel',)))
 
     def test_refuses_each_malformation_by_name(self):
         cases = {
@@ -64,9 +74,118 @@ class ValidatorTests(TestCase):
         self.assertEqual(overview_layout.for_org(org), rows())
 
 
+class AiPredictionJoinsTests(TestCase):
+    """e11 (2026-12): `ai_prediction` is the sixth switch — ON and last by default — and a list
+    stored before it joined is upgraded in memory, never reset and never rewritten on a read."""
+
+    def test_six_keys_and_the_default_has_ai_prediction_on_and_last(self):
+        self.assertEqual(len(WIDGETS), 6)
+        self.assertEqual(overview_layout.default()[-1], AI_ON)
+        overview_layout.validate_sections(rows())
+        overview_layout.validate_sections(rows(['ai_prediction', *OLDER], off=('ai_prediction',)))
+
+    def test_the_validator_itself_stays_exact(self):
+        """Only `upgraded()` forgives the missing sixth key; the validator and the model do not."""
+        with self.assertRaises(overview_layout.OverviewLayoutError) as ctx:
+            overview_layout.validate_sections(rows(OLDER))
+        self.assertEqual((ctx.exception.code, ctx.exception.key), ('missing_section', 'ai_prediction'))
+        org = PartnerOrganisation.objects.get(code='brightpath')
+        with self.assertRaises(overview_layout.OverviewLayoutError):
+            OrganisationOverviewLayout(organisation=org, sections=rows(OLDER)).save()
+
+    def test_upgraded_adds_the_switch_only_when_it_is_the_one_key_missing(self):
+        older = rows(['money_series', 'funnel', 'money', 'attention', 'applications_series'],
+                     off=('money', 'attention'))
+        self.assertEqual(overview_layout.upgraded(older), older + [AI_ON])
+        untouched = {
+            'already six': rows(),
+            'six, ai off in the middle': rows(['funnel', 'ai_prediction', *OLDER[1:]],
+                                              off=('ai_prediction',)),
+            'another key missing too': rows(OLDER[:-1]),
+            'another key missing, ai present': without('funnel'),
+            'an unknown key': rows(OLDER) + [{'key': 'mine', 'on': True}],
+            'an unknown key in place of one': rows(OLDER[:-1]) + [{'key': 'nonsense', 'on': True}],
+            'a duplicate': rows(OLDER[:-1]) + [{'key': 'money', 'on': False}],
+            'a duplicate on top of five': rows(OLDER) + [{'key': 'money', 'on': False}],
+            'not a list': {'not': 'a list'},
+            'not dicts': [1, 2, 3, 4, 5],
+            'empty': [],
+        }
+        for name, value in untouched.items():
+            with self.subTest(name=name):
+                self.assertIs(overview_layout.upgraded(value), value)
+
+    def test_a_bad_flag_in_an_older_list_is_still_refused(self):
+        value = [{'key': k, 'on': 1} for k in OLDER]
+        with self.assertRaises(overview_layout.OverviewLayoutError) as ctx:
+            overview_layout.normalised(overview_layout.upgraded(value))
+        self.assertEqual(ctx.exception.code, 'bad_flag')
+
+    def test_a_stored_older_layout_is_kept_and_gains_the_switch_without_a_write(self):
+        org = PartnerOrganisation.objects.get(code='brightpath')
+        older = rows(['attention', 'money', 'funnel', 'money_series', 'applications_series'],
+                     off=('funnel',))
+        # `bulk_create` skips `save()`: the row exactly as a pre-e11 save left it.
+        OrganisationOverviewLayout.objects.bulk_create(
+            [OrganisationOverviewLayout(organisation=org, sections=older)])
+        self.assertEqual(overview_layout.for_org_with_source(org), (older + [AI_ON], 'organisation'))
+        self.assertEqual(OrganisationOverviewLayout.objects.get(organisation=org).sections, older)
+
+
 class EndpointTests(_Base):
     def _put(self, uid, sections, query=''):
         return self._client(uid).put(LAYOUT_URL + query, {'sections': sections}, format='json')
+
+    def test_put_accepts_an_older_pages_five_keys_and_stores_six(self):
+        older = rows(['money_series', 'money', 'funnel', 'attention', 'applications_series'],
+                     off=('money',))
+        r = self._put('ov-oa', older)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['sections'], older + [AI_ON])
+        self.assertEqual(OrganisationOverviewLayout.objects.get(organisation=self.org).sections,
+                         older + [AI_ON])
+        self.assertEqual(self._body('ov-oa')['sections'],
+                         ['money_series', 'funnel', 'attention', 'applications_series', 'ai_prediction'])
+
+    def test_put_accepts_ai_prediction_off_in_the_middle(self):
+        order = ['funnel', 'money', 'ai_prediction', 'attention', 'applications_series', 'money_series']
+        wanted = rows(order, off=('ai_prediction',))
+        r = self._put('ov-oa', wanted)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(OrganisationOverviewLayout.objects.get(organisation=self.org).sections, wanted)
+        for uid in ('ov-oa', 'ov-qc'):
+            with self.subTest(uid=uid):
+                self.assertNotIn('ai_prediction', self._body(uid))
+        # Switched back on in the same middle place, it is served there.
+        self.assertEqual(self._put('ov-oa', rows(order)).status_code, 200)
+        self.assertEqual(self._body('ov-oa')['sections'], order)
+
+    def test_get_serves_a_stored_older_layout_with_the_sixth_switch(self):
+        older = rows(OLDER, off=('attention',))
+        OrganisationOverviewLayout.objects.bulk_create(
+            [OrganisationOverviewLayout(organisation=self.org, sections=older)])
+        body = self._client('ov-oa').get(LAYOUT_URL).json()
+        self.assertEqual((body['source'], body['sections']), ('organisation', older + [AI_ON]))
+        # A no-change save of the upgraded list writes the sixth key and no audit line.
+        with self.assertNoLogs('apps.scholarship.views_admin', level='INFO'):
+            self.assertEqual(self._put('ov-oa', older + [AI_ON]).status_code, 200)
+        self.assertEqual(OrganisationOverviewLayout.objects.get(organisation=self.org).sections,
+                         older + [AI_ON])
+
+    def test_put_still_refuses_every_other_fault(self):
+        cases = {
+            ('missing_section', 'funnel'): without('funnel'),
+            ('missing_section', 'money_series'): rows(OLDER[:-1]),
+            ('bad_section', 'mine'): rows(OLDER) + [{'key': 'mine', 'on': True}],
+            ('duplicate_section', 'money'): rows(OLDER[:-1]) + [{'key': 'money', 'on': False}],
+            ('bad_flag', 'funnel'): [{'key': k, 'on': 'true'} for k in OLDER],
+        }
+        for (code, key), value in cases.items():
+            with self.subTest(code=code, key=key):
+                r = self._put('ov-oa', value)
+                self.assertEqual(r.status_code, 400)
+                self.assertEqual((r.json()['code'], r.json()['key']), (code, key))
+        self.assertFalse(OrganisationOverviewLayout.objects.exists())
 
     def test_anonymous_is_401(self):
         self.assertEqual(self._client().get(LAYOUT_URL).status_code, 401)
@@ -85,8 +204,8 @@ class EndpointTests(_Base):
         self.assertIsNone(body['updated_at'])
 
     def test_put_stores_the_full_ordered_list_and_echoes_it(self):
-        wanted = rows(['money_series', 'money', 'funnel', 'attention', 'applications_series'],
-                      off=('attention',))
+        wanted = rows(['money_series', 'money', 'funnel', 'attention', 'applications_series',
+                       'ai_prediction'], off=('attention',))
         with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
             r = self._put('ov-oa', wanted)
         self.assertEqual(r.status_code, 200, r.content)
@@ -108,7 +227,7 @@ class EndpointTests(_Base):
             self.assertEqual(self._put('ov-oa', rows()).status_code, 200)
 
     def test_put_refuses_a_bad_list_all_or_nothing(self):
-        r = self._put('ov-oa', rows()[:-1])
+        r = self._put('ov-oa', without('money_series'))
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json(), {'error': 'missing_section', 'code': 'missing_section',
                                     'key': 'money_series'})
@@ -160,8 +279,8 @@ class GiftEndpointTests(_Base):
 
     def test_put_writes_the_gift_row_only(self):
         self._org_row(rows(off=('money',)))
-        wanted = rows(['money', 'funnel', 'attention', 'applications_series', 'money_series'],
-                      off=('funnel',))
+        wanted = rows(['money', 'funnel', 'attention', 'applications_series', 'money_series',
+                       'ai_prediction'], off=('funnel',))
         with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
             r = self._put('ov-oa', wanted)
         self.assertEqual(r.status_code, 200, r.content)
@@ -187,10 +306,22 @@ class GiftEndpointTests(_Base):
             self._put('ov-oa', rows())
 
     def test_put_refuses_a_bad_list_for_a_gift_too(self):
-        r = self._put('ov-oa', rows()[:-1])
+        r = self._put('ov-oa', without('money_series'))
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()['code'], 'missing_section')
         self.assertFalse(ProgrammeOverviewLayout.objects.exists())
+
+    def test_a_gift_put_from_an_older_page_gains_the_sixth_switch(self):
+        """e11: the gift path takes the same shim as the organisation's, and stays as strict."""
+        older = rows(['money', 'funnel', 'attention', 'applications_series', 'money_series'],
+                     off=('funnel',))
+        r = self._put('ov-oa', older)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['sections'], older + [AI_ON])
+        self.assertEqual(ProgrammeOverviewLayout.objects.get(programme=self.gift).sections,
+                         older + [AI_ON])
+        r = self._put('ov-oa', rows(OLDER) + [{'key': 'money', 'on': True}])
+        self.assertEqual(r.json()['code'], 'duplicate_section')
 
     def test_the_model_refuses_a_bad_gift_list_from_the_shell(self):
         row = ProgrammeOverviewLayout(programme=self.gift, sections=[{'key': 'mine', 'on': True}])

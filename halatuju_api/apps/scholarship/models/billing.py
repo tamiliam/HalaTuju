@@ -498,8 +498,8 @@ class OrgBillingDetails(models.Model):
 class OrganisationOverviewLayout(models.Model):
     """Which Overview widgets an organisation shows, and in what order (phase 2, 2026-09-18).
 
-    One row per organisation; `sections` is the ORDERED list `[{key, on}]` over exactly the five
-    customisable widgets (`overview_layout.CUSTOMISABLE`). No row means the default: every widget
+    One row per organisation; `sections` is the ORDERED list `[{key, on}]` over exactly the six
+    customisable widgets (the five older panels and `ai_prediction`) (`overview_layout.CUSTOMISABLE`). No row means the default: every widget
     on, default order. Set by the org admin from the Overview's Customise mode; read by
     `programme_overview.build` for every role in the organisation — as a NARROWING of what the
     role may see, never a widening (see `overview_layout.apply`).

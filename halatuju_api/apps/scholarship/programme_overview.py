@@ -63,7 +63,7 @@ _ZERO = Decimal('0.00')
 _CENTS = Decimal('0.01')
 
 #: Every widget, in the page's default order (the layout may narrow and reorder them).
-FULL = ('funnel', 'money', 'attention', 'applications_series', 'money_series')
+FULL = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction')
 #: The two PAGES: a person's own queue (`mine`) and the QC queue (`qc`), never a widget.
 PAGES = ('qc', 'mine')
 
@@ -105,7 +105,7 @@ def sections_for(admin):
     if admin is None:
         return ()
     pages = PAGES if staff_tables.team_member(admin) else ()
-    return tuple(s for s in (*FULL, 'ai_prediction', *pages) if _opens(admin, s))
+    return tuple(s for s in (*FULL, *pages) if _opens(admin, s))
 
 
 # ── the fence ─────────────────────────────────────────────────────────────────────────────────
