@@ -153,9 +153,11 @@ def _shares_doubtful(rows: list) -> bool:
 
 # ── OCR-first S6 (2026-11-19): the RELAXED cell read, behind its lane switch ──────────────────
 #: The reader's version, stored as ``parser_version`` beside a rules read.
-EPF_PARSER_VERSION = '1.3.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
+EPF_PARSER_VERSION = '1.4.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
 #                                1.3.0 (TD-EPF): statement_date drops a leading ':'; the balance is
 #                                the figure right after "JUMLAH SIMPANAN", '' if not certain
+#                                1.4.0 (TD-EPF-1): employer is the nine-digit No. Majikan, never
+#                                the member's IC; '' if not certain
 #: The settings switch (env ``OCR_FIRST_EPF_RELAXED_ENABLED=1``); off until Gate 1 passes.
 RELAXED_SWITCH = 'OCR_FIRST_EPF_RELAXED_ENABLED'
 _SECTION_START_RE = re.compile(r'caruman\s*semasa', re.IGNORECASE)
@@ -357,6 +359,52 @@ def _tiada_in_section(text: str) -> bool:
             and not re.search(r'\d{2}/\d{2}/\d{4}|\d\.\d{2}\b', body))
 
 
+#: TD-EPF-1 (1.4.0): the "No. Majikan" label, and a KWSP employer number: exactly nine digits
+#: standing alone (no digit either side), so a 12-digit IC run or a dashed IC never matches.
+_EMPLOYER_LABEL_RE = re.compile(r'no\.?\s*majikan', re.IGNORECASE)
+_EMPLOYER_INLINE_RE = re.compile(r'^[\s:=-]*(\d{9})(?=\s|$)')   # '000000000/01' is not a number
+_EMPLOYER_LINE_RE = re.compile(r'^[\s:=-]*(\d{9})$')
+#: How many non-empty lines after a label standing alone are searched for the number.
+_EMPLOYER_WINDOW = 8
+
+
+def _epf_employer(text: str) -> str:
+    """The "No. Majikan" employer number (nine digits, '000000000' = no employer), or '' when it
+    is not certain.
+
+    TD-EPF-1 (1.4.0): PDF text layers and image OCR print the labels as a block and the values
+    after them, so the line after "No. Majikan" is often the member's IC (12 digits), and the old
+    read (`find_value` + the first run of 6+ digits) stored the IC as the employer. Read here,
+    fail closed:
+
+      * the label's own line → only a nine-digit number right after the label, followed by a
+        space or the line's end;
+      * the label alone on its line (no digit after it) → EVERY line within the next eight
+        non-empty lines that is ONLY a nine-digit number (an optional ':' before it);
+      * never the member's IC: the nine-digit rule is the guard (a 12-digit run, dashed or not,
+        cannot match).
+    Exactly one distinct number → it; none, or two that differ (under one label or across labels)
+    → '' (the AI read decides). Review r1: the window took the FIRST nine-digit line, so two under
+    one label gave the first — a '000000000' above a real employer number read as "no employer"."""
+    lines = [ln for ln in _lines(text) if ln]
+    found = set()
+    for i, ln in enumerate(lines):
+        m = _EMPLOYER_LABEL_RE.search(ln)
+        if not m:
+            continue
+        rest = ln[m.end():]
+        if re.search(r'\d', rest):
+            inline = _EMPLOYER_INLINE_RE.match(rest)
+            if inline:
+                found.add(inline.group(1))
+            continue
+        for nxt in lines[i + 1:i + 1 + _EMPLOYER_WINDOW]:
+            hit = _EMPLOYER_LINE_RE.match(nxt)
+            if hit:
+                found.add(hit.group(1))
+    return next(iter(found)) if len(found) == 1 else ''
+
+
 def _parse_epf(text: str) -> Optional[dict]:
     if not has(text, r'penyata\s+ahli') or not has(text, r'ahli\s+kwsp', r'jumlah\s+simpanan', r'\bKWSP\b'):
         return None                          # not a KWSP Penyata Ahli (e.g. a Borang EC) → Gemini
@@ -370,10 +418,9 @@ def _parse_epf(text: str) -> Optional[dict]:
         return None
     name = clean_person_name(name)
     nric = first_nric(find_value(text, r'no\.?\s*kad\s+pengenalan')) or first_nric(text)
-    # The KWSP employer number is a digit code — extract the digit-run so a label/value
-    # adjacency broken by image OCR yields '' rather than junk ("RINGKASAN", ":").
-    em = re.search(r'\d{6,}', find_value(text, r'no\.?\s*majikan'))
-    employer = em.group(0) if em else ''
+    # TD-EPF-1 (1.4.0): the nine-digit No. Majikan, never the IC that `find_value` + the first
+    # 6+ digit run took when the labels print as a block above their values; '' if not certain.
+    employer = _epf_employer(text)
     found_balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
     # TD-EPF (1.3.0): the stored balance is `_epf_balance` — the figure printed right after the
     # label, '' when it is not certain (part 1: never the bare 'RM'; part 2: not the note's
