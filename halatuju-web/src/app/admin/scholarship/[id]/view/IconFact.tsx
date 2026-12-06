@@ -38,10 +38,10 @@ export function IconFact({ icon, label, children, testId }: {
 
   return (
     <span ref={root} className="relative inline-flex items-center gap-1" data-testid={testId}>
-      <button type="button" aria-expanded={open} aria-label={label} title={label}
+      <button type="button" aria-expanded={open} aria-label={label}
         onClick={() => setOpen((v) => !v)} onBlur={() => setOpen(false)}
         className="inline-flex items-center justify-center rounded text-ground-400 hover:text-ground-600 max-md:min-h-11 max-md:min-w-11">
-        <HeaderIcon name={icon} className="h-[17px] w-[17px]" />
+        <span title={label} className="inline-flex"><HeaderIcon name={icon} className="h-[17px] w-[17px]" /></span>
       </button>
       <span className="min-w-0 break-words">{children}</span>
       {open && (

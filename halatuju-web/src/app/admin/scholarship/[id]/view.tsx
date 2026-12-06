@@ -50,6 +50,7 @@ import { GroupLabel } from './view/shared'
 import { HeaderBanners } from './view/HeaderBanners'
 import { CaseHeader } from './view/CaseHeader'
 import { ContactBox } from './view/ContactBox'
+import { SupportCard } from './view/SupportCard'
 import { GuardianCorrect } from './view/GuardianCorrect'
 import { GuardianCallRecord } from './view/GuardianCallRecord'
 import { ApplicantCards, householdFigures, guardianPersonLabel } from './view/ApplicantCards'
@@ -305,11 +306,14 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
       <CaseHeader app={app} t={t} vtip={vtip} canWrite={canWrite} />
       {/* Request #26: super / org_admin (students.edit) may correct the parent contact and record a
           call; everyone who can open the case sees the email and the phone. The server re-gates. */}
-      <ContactBox
-        app={app} t={t} personLabel={guardianPersonLabel(app, t)}
-        editControl={canAssign && <GuardianCorrect appId={app.id} name={guardian?.name || ''} phone={guardian?.phone || ''} t={t} onDone={refreshApp} />}
-        callControl={canAssign && <GuardianCallRecord appId={app.id} phone={guardian?.phone || ''} t={t} onDone={refreshApp} />}
-      />
+      <div className="grid items-start md:grid-cols-2 md:gap-4">
+        <ContactBox
+          app={app} t={t} personLabel={guardianPersonLabel(app, t)}
+          editControl={canAssign && <GuardianCorrect appId={app.id} name={guardian?.name || ''} phone={guardian?.phone || ''} t={t} onDone={refreshApp} />}
+          callControl={canAssign && <GuardianCallRecord appId={app.id} phone={guardian?.phone || ''} t={t} onDone={refreshApp} />}
+        />
+        <SupportCard app={app} t={t} />
+      </div>
 
       <ApplicantCards app={app} t={t} vtip={vtip} {...household} />
 

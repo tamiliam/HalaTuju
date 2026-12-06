@@ -13,7 +13,8 @@ describe('IconFact', () => {
   it('shows the value, and names the icon for a mouse (title) and a screen reader (aria-label)', () => {
     setup()
     const btn = screen.getByRole('button', { name: 'Born' })
-    expect(btn.getAttribute('title')).toBe('Born')
+    expect(btn.hasAttribute('title')).toBe(false)
+    expect(btn.querySelector('span')!.getAttribute('title')).toBe('Born')
     expect(btn.getAttribute('aria-expanded')).toBe('false')
     expect(screen.getByTestId('fact').textContent).toBe('Sample State')
     expect(screen.queryByRole('tooltip')).toBeNull()

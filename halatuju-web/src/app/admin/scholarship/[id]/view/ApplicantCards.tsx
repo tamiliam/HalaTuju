@@ -22,7 +22,6 @@ import type { AdminScholarshipDetail } from '@/lib/admin-api'
 
 import { Card, DiffMarker, Field, Grades, joinOr, resultsChangeKey, yn, NON_PARENT_RELATIONSHIPS, type T, type Vtip } from './shared'
 import { FamilyAnswers } from './FamilyAnswers'
-import { scholarshipAppliedHold } from './scholarshipAppliedHold'
 
 const V = 'admin.scholarship.verified'
 const rm = (n: number) => `RM ${Number(n).toLocaleString('en-US')}`
@@ -155,9 +154,6 @@ export function ApplicantCards({
         // same nothing: a raw `sains_sosial`, or the word `undefined`, would be worse than a
         // missing suffix, and re-deriving the Malay word here is TD-280 all over again.
         const preUTrackLabel = app.pre_u_track_label ?? null
-        // Help answers: render the apply-form's own words (Yes / No / Not sure) rather
-        // than the raw 'yes'/'no'/'unsure' codes.
-        const helpLabel = (v?: string | null) => (v ? t(`scholarship.apply.help.${v}`) : null)
         // Link a course back to its HalaTuju public page (opens in a new tab so
         // the admin doesn't lose the application). STPM degrees live under /stpm.
         // Every genuine programme has a page: a catalogue course_id → /course (or /stpm for an
@@ -413,20 +409,7 @@ export function ApplicantCards({
                   </div>
               </Card>
 
-              {/* Support required — help only. Consent-to-contact is omitted: it's a
-                  hard requirement to submit, so it's always "Yes" and adds no signal. */}
-              <Card title={t('admin.scholarship.sec.support')}>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                  <Field label={t('admin.scholarship.helpUniversity')} value={helpLabel(app.help_university)} />
-                  <Field label={t('admin.scholarship.helpScholarship')} value={helpLabel(app.help_scholarship)} />
-                  <div className="col-span-2">
-                    <Field
-                      label={t('admin.scholarship.scholarshipAppliedHold')}
-                      value={scholarshipAppliedHold(app.other_scholarships, app.other_scholarships_text, t)}
-                    />
-                  </div>
-                </dl>
-              </Card>
+              {/* Support required now sits beside the Contact box (SupportCard). */}
               </div>
             </div>
 

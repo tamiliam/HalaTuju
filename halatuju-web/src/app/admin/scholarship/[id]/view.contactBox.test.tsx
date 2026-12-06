@@ -43,6 +43,16 @@ describe('the Contact box under the case header', () => {
     expect(box().queryAllByRole('button')).toHaveLength(0)
   })
 
+  it('the Support card shows once, after the Contact box and before the About card', async () => {
+    renderCockpit({ role: 'super', stage: 'awarded' })
+    await cockpitLoaded()
+    const support = screen.getAllByText('admin.scholarship.sec.support')
+    expect(support).toHaveLength(1)
+    const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(screen.getByTestId('contact-box'), support[0])).toBe(true)
+    expect(follows(support[0], screen.getByText('admin.scholarship.sec.contact'))).toBe(true)
+  })
+
   it('the email and the parent phone are no longer repeated on the About and Family cards', async () => {
     renderCockpit({ role: 'super', stage: 'awarded' })
     await cockpitLoaded()

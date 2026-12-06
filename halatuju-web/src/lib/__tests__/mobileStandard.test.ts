@@ -349,7 +349,8 @@ const RULE15_SWEPT_PARTS = [
   // Case header P3: the header, its facts line and banners, the Contact box and its two icon buttons.
   'src/app/admin/scholarship/[id]/view/CaseHeader.tsx', 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx',
   'src/app/admin/scholarship/[id]/view/HeaderBanners.tsx', 'src/app/admin/scholarship/[id]/view/IconFact.tsx',
-  'src/app/admin/scholarship/[id]/view/ContactBox.tsx', 'src/app/admin/scholarship/[id]/view/GuardianCorrect.tsx',
+  'src/app/admin/scholarship/[id]/view/ContactBox.tsx', 'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
+  'src/app/admin/scholarship/[id]/view/GuardianCorrect.tsx',
   'src/app/admin/scholarship/[id]/view/GuardianCallRecord.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionCard.tsx',
   'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx',

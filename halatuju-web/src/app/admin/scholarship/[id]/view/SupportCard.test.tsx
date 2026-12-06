@@ -8,7 +8,7 @@
 import { render, screen } from '@testing-library/react'
 
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
-import { ApplicantCards } from './ApplicantCards'
+import { SupportCard } from './SupportCard'
 import { scholarshipAppliedHold } from './scholarshipAppliedHold'
 import type { T } from './shared'
 
@@ -31,14 +31,7 @@ function renderCard(extra: Partial<AdminScholarshipDetail> = {}) {
     help_university: 'yes', help_scholarship: 'no',
     ...extra,
   } as unknown as AdminScholarshipDetail
-  return render(
-    <ApplicantCards
-      app={app} t={t} vtip={() => undefined}
-      incomeValue={null} incomeTip={undefined} incomeNote={undefined}
-      sizeValue={null} sizeTip={undefined} sizeNote={undefined} sizeNoteTone="muted"
-      perCapita={null}
-    />,
-  )
+  return render(<SupportCard app={app} t={t} />)
 }
 
 /** The value cell beside the new label. */
