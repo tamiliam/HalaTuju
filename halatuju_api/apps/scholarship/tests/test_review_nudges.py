@@ -34,7 +34,7 @@ class ReviewNudgeTests(TestCase):
     def _app(self, *, assigned_days_ago, status='interviewing', **kw):
         now = timezone.now()
         return ScholarshipApplication.objects.create(
-            cohort=self.cohort, profile=self.profile, status=status,
+            cohort=self.cohort, profile=kw.pop('profile', self.profile), status=status,
             notify_email='priya@example.com', assigned_to=self.reviewer,
             assigned_at=now - timedelta(days=assigned_days_ago), **kw)
 
@@ -131,3 +131,18 @@ class ReviewNudgeTests(TestCase):
         self.assertIsNone(app.review_nudged_overdue_at)
         self.assertIsNone(app.review_nudged_soon_at)
         self.assertIsNone(app.review_escalated_at)
+
+    def test_holder_can_review_is_asked_once_per_holder_and_only_when_an_email_is_due(self):
+        from unittest import mock
+        def another_app(days):
+            profile = StudentProfile.objects.create(
+                supabase_user_id=f'stud{days}-{ScholarshipApplication.objects.count()}',
+                nric=f'03030{ScholarshipApplication.objects.count()}-14-1234', name='Anbu')
+            return self._app(assigned_days_ago=days, profile=profile)
+        for _ in range(3):
+            another_app(20)
+        another_app(1)                           # nothing due: must not ask at all
+        with mock.patch('apps.scholarship.management.commands.send_review_nudges.holder_can_review',
+                        return_value=True) as ask:
+            call_command('send_review_nudges')
+        self.assertEqual(ask.call_count, 1)      # one holder, four cases, one lookup

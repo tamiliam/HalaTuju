@@ -122,3 +122,16 @@ class ReturnedByQcOnMyOpen(TestCase):
         for rows in (self._mine(), self._list('?assigned=me&band=open')):
             self.assertIn(app.pk, rows)                       # still the reviewer's to finish
             self.assertIs(rows[app.pk]['returned_by_qc'], False)
+
+    def test_a_backfilled_reopen_row_does_not_strip_the_mark_from_an_old_qc_send_back(self):
+        """The S4 back-fill wrote a `decision_reopened` row for EVERY old reopen, QC's included, at
+        the reopen's own instant; only a LIVE row (`backfilled=False`) proves a super-admin made it."""
+        from apps.scholarship.models import DecisionReopen, StaffActivity
+        app = make_application('awaiting_qc', outcome='decline', cohort=self.cohort, reviewer=self.rev)
+        reopen.reopen_decision(app, by_admin=self.super, reason='QC sends it back', activity=False)
+        row = DecisionReopen.objects.get(application=app, closed_at__isnull=True)
+        StaffActivity.objects.create(
+            actor=self.super, verb='decision_reopened', subject_type='application', subject_id=app.pk,
+            created_at=row.created_at, backfilled=True)
+        for rows in (self._mine(), self._list('?assigned=me&band=open')):
+            self.assertIs(rows[app.pk]['returned_by_qc'], True)

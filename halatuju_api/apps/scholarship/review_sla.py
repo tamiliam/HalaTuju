@@ -132,12 +132,18 @@ def returned_by_qc(queryset):
     `decision_reopened` staff-activity row on the case; QC's path passes `activity=False` and
     writes `qc_decision` instead. So the send-back is QC's when NO `decision_reopened` row on the
     case is at or after the reopen row's own `created_at` (written after it, same transaction).
-    DB-side `Exists`: no extra query. A reopen from before activity rows has none, so it reads as
-    QC's, as before."""
+    DB-side `Exists`: no extra query. ⚠ ONLY LIVE ROWS COUNT (`backfilled=False`): the activity
+    backfill wrote a `decision_reopened` row for EVERY old reopen, QC send-backs included, at the
+    reopen's own instant, so counting those would strip the mark from genuine old QC send-backs.
+    A pre-activity reopen therefore has no live row and reads as QC's, as before."""
     from django.db.models import BooleanField, Case, Value, When
 
+    # Postgres plans a correlated EXISTS as a semi-join (one scan per query, not one per row), so
+    # the missing (subject_type, subject_id) index on staff_activity is a TD, not a blocker.
+    # Accepted: the activity `record()` is best-effort (D9); if it fails, a super reopen reads
+    # as QC's and shows the mark.
     super_made = StaffActivity.objects.filter(
-        verb=StaffActivityVerb.DECISION_REOPENED, subject_type=StaffActivitySubject.APPLICATION,
+        backfilled=False, verb=StaffActivityVerb.DECISION_REOPENED, subject_type=StaffActivitySubject.APPLICATION,
         subject_id=OuterRef('application_id'), created_at__gte=OuterRef('created_at'))
     open_send_back = Exists(DecisionReopen.objects.filter(
         application=OuterRef('pk'), closed_at__isnull=True, reopened_from='interviewed'
