@@ -44,7 +44,7 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
             reviewer's only door — and naming this applicant's gift would narrow it on the way
             back: the F2 defect by another road. A bare link returns the person's OWN choice. */}
         <Link href="/admin/scholarship"
-          className="text-xs text-ground-400 hover:text-ground-600 max-md:inline-flex max-md:min-h-11 max-md:items-center max-md:text-sm max-md:text-ground-600">
+          className="text-xs text-ground-400 hover:text-ground-600 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:text-sm max-md:text-ground-600">
           ‹ <span className="max-md:hidden">{t('admin.scholarship.back')}</span><span className="md:hidden">{t('admin.scholarship.header.backShort')}</span>
         </Link>
         {nav && (prevId != null || nextId != null) && (

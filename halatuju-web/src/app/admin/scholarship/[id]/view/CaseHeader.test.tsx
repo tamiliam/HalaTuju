@@ -78,6 +78,14 @@ describe('CaseHeader', () => {
     expect(back.textContent).toContain('admin.scholarship.header.backShort')
   })
 
+  it('the phone Back link is a full 44 px tap target in both directions', () => {
+    // Regression: the short English word "Back" made the link 38 px wide (mobile-check, small tap target).
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    const back = screen.getAllByRole('link').find((a) => a.getAttribute('href') === '/admin/scholarship')!
+    expect(back.className).toContain('max-md:min-h-11')
+    expect(back.className).toContain('max-md:min-w-11')
+  })
+
   it('steps through the list it came from, with its position, and greys an end', () => {
     writeListNav('scholarship', { ids: [5, 7], backHref: '/admin/scholarship', labelKey: 'x' })
     render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
