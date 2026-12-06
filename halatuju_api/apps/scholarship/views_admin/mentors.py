@@ -29,8 +29,8 @@ import logging
 from rest_framework import status
 from rest_framework.response import Response
 
-from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
+from apps.courses.public import staff_membership
 
 from .base import _AdminBase, scholars_scope
 from .source_users import _error, _iso

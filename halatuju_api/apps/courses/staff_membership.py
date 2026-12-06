@@ -83,9 +83,7 @@ def seat_roles(seat):
 def _derived_admin(admin):
     """The PRE-S6b Admins rule (a team member holding an admin key or a stored v2 page key): the D1 seed
     and the test oracle only. No reader asks it (owner Q8: a key no longer seats anyone)."""
-    from . import staff_permissions_v2 as v2
-    return (staff_tables.team_member(admin)
-            and (bool(staff_tables.admin_keys(admin)) or bool(v2.stored_v2(admin))))
+    return staff_tables.seed_admin(admin)   # v2 is read only through staff_tables (V2_IMPORTERS)
 
 
 def _derived_reviewer(admin):

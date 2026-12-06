@@ -78,6 +78,13 @@ def _holds(admin, role):
     return role in staff_membership.roles_of(admin)
 
 
+def seed_admin(admin):
+    """The PRE-S6b Admins rule (a team member holding an admin key or a stored v2 page key), kept ONLY for
+    `staff_membership`'s D1 seed and test oracle (`_derived_admin`). No reader asks it (owner Q8)."""
+    from . import staff_permissions_v2 as v2
+    return _team_member(admin) and (bool(admin_keys(admin)) or bool(v2.stored_v2(admin)))
+
+
 def in_admins(admin):
     """S6b: a super; the organisation admin BY ROLE (M3a A4: their seat is the lead tier, still read off
     the label until S6c); else an open `admin` membership row — a JOIN, never a key (owner Q8)."""
