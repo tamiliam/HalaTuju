@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: AI prediction page rework part 4 (web) - reviewer and QC score columns, one line graph (2026-12-06)
+
+The two tiles above the AI prediction box are replaced by one line graph, AI score by month, with a fixed 0 to 100 axis. A month with no decided application is a visible gap and the line does not bridge it; one month is a dot; no months says so in words. Each month is a real button (hover, focus or touch shows a box with the score, points lost and applications; Escape or leaving hides it). A score below 0 sits on the 0 line while the box shows the true figure. The caption reads Points lost so far, with the fact it came from, or No points lost. In By reviewer the columns are now Reviewer, Applications, Reviewer score and QC score; a reviewer QC has not looked at shows a dash with hidden words for screen readers, and the old count columns and the counts-only note are gone. Display only: every figure is served and nothing is calculated in the browser. The new words are English copies in Malay and Tamil for now.
+
 ### feat: AI prediction box - folding headers, closed scoring legend, applications pill (2026-12-06)
 
 The AI prediction box on the Overview is shorter to read. By fact, By model version, By reviewer and For the AI team are now fold buttons with a chevron (By fact opens first), and the five-outcome legend sits in a closed fold called How scoring works. The line Counted over N decided applications became a pill reading N applications. The long points paragraph under the AI score, the N facts line under each fact and the +X of +Y line in the score cell are gone. In By fact the Score column now comes second, with the percentage and lost -N under it. Display only: no role check and no data changed. The words for the new labels are English copies in Malay and Tamil for now.

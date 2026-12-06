@@ -16,7 +16,8 @@
 
 import { useState, type JSX, type ReactNode } from 'react'
 import type { AiOutcome, VerdictMetrics } from '@/lib/admin-api'
-import { DoubtList, FactTable, ReviewerTable, VersionTable, factName, scorePct, signed } from './AiPredictionTables'
+import { DoubtList, FactTable, ReviewerTable, VersionTable, factName, signed } from './AiPredictionTables'
+import { AiScoreTrend } from './AiScoreTrend'
 import type { SectionProps, Translate } from './sectionTypes'
 
 /** ⚠ The i18n guard resolves `${K}.` templates by this LITERAL name. */
@@ -30,18 +31,11 @@ const LEGEND: ReadonlyArray<readonly [AiOutcome, string]> = [
   ['wrong_leaning', 'text-caution-800'], ['wrong_sure', 'text-critical-800'],
 ]
 
-function Tile({ tone, label, value, sub, testId }: {
-  tone: 'brand' | 'loss'; label: string; value: string; sub?: string; testId: string
-}) {
-  const box = tone === 'brand' ? 'border-brand-fill/30 bg-brand-fill/5' : 'border-critical-200 bg-critical-50'
-  const text = tone === 'brand' ? 'text-brand-fill' : 'text-critical-800'
-  return (
-    <div className={`rounded-xl border p-4 ${box}`} data-testid={testId}>
-      <div className={`text-sm font-semibold ${text}`}>{label}</div>
-      <div className={`mt-1 text-3xl font-bold tabular-nums max-md:text-2xl ${text}`}>{value}</div>
-      {sub && <div className="mt-1.5 text-xs text-ground-600">{sub}</div>}
-    </div>
-  )
+/** "Points lost so far: −431 · most from Income (−186)", or the plain "No points lost". */
+function trendCaption(t: Translate, score: VerdictMetrics['score']): string {
+  if (!score.most_lost) return t(`${K}.nothingLost`)
+  const most = t(`${K}.mostFrom`, { fact: factName(t, score.most_lost.fact), points: signed(score.most_lost.points) })
+  return `${t(`${K}.pointsLostSoFar`, { points: signed(score.lost) })} · ${most}`
 }
 
 /** A folding part: a real button (native Enter and Space) with a chevron and `aria-expanded`. The
@@ -128,13 +122,7 @@ export function AiPredictionBlock({ ai, t, note }: { ai: VerdictMetrics; t: Tran
         <p className="text-sm text-ground-500" data-testid="ai-empty">{t(`${K}.empty`)}</p>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Tile tone="brand" testId="ai-tile-score" label={t(`${K}.scoreTile`)} value={scorePct(score.score_pct)} />
-            <Tile tone="loss" testId="ai-tile-lost" label={t(`${K}.lostTile`)} value={signed(score.lost)}
-              sub={score.most_lost
-                ? t(`${K}.mostFrom`, { fact: factName(t, score.most_lost.fact), points: signed(score.most_lost.points) })
-                : t(`${K}.nothingLost`)} />
-          </div>
+          <AiScoreTrend t={t} months={score.by_month ?? []} caption={trendCaption(t, score)} />
 
           <Fold title={t(`${K}.byFact`)} testId="ai-by-fact">
             <p className={HINT}>{t(`${K}.byFactHint`)}</p>
@@ -145,7 +133,6 @@ export function AiPredictionBlock({ ai, t, note }: { ai: VerdictMetrics; t: Tran
           {ai.by_reviewer && (
             <Fold title={t(`${K}.byReviewer`)} testId="ai-by-reviewer">
               <ReviewerTable t={t} rows={ai.by_reviewer} />
-              <p className={HINT}>{t(`${K}.reviewerFootnote`)}</p>
             </Fold>
           )}
 

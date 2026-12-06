@@ -39,20 +39,15 @@ const overview = (over: Partial<ProgrammeOverview>): ProgrammeOverview => ({
 })
 
 describe('the card\'s figures (an organisation admin)', () => {
-  it('prints the header, the two tiles and the legend from the served numbers', () => {
+  it('prints the header, the graph caption and the legend from the served numbers (E13: the two tiles are gone)', () => {
     render(<AiPredictionBlock ai={metrics()} t={t} />)
     const card = screen.getByTestId('overview-ai-prediction')
     expect(within(card).getByText('187 applications')).toBeTruthy()
-    const score = screen.getByTestId('ai-tile-score')
-    expect(score.textContent).toContain('AI score')
-    expect(score.textContent).toContain('47%')
-    // The long points paragraph is gone (the legend is opened below).
-    expect(score.textContent).not.toContain('of a best')
+    expect(screen.queryByTestId('ai-tile-score')).toBeNull()
+    expect(screen.queryByTestId('ai-tile-lost')).toBeNull()
+    expect(screen.getByTestId('ai-trend-caption').textContent)
+      .toBe('Points lost so far: \u2212390 \u00b7 Most from Pathway (\u2212156)')
     fireEvent.click(screen.getByRole('button', { name: 'How scoring works' }))
-    const lost = screen.getByTestId('ai-tile-lost')
-    expect(lost.textContent).toContain('Points lost')
-    expect(lost.textContent).toContain('−390')
-    expect(lost.textContent).toContain('Most from Pathway (−156)')
     const legend = screen.getByTestId('ai-legend').textContent as string
     for (const w of ['Right, sure (+2)', 'Right, leaning (+1)', 'Unsure (0)', 'Wrong, leaning (−3 or −1)', 'Wrong, sure (−10)']) {
       expect(legend).toContain(w)
@@ -96,35 +91,54 @@ describe('the card\'s figures (an organisation admin)', () => {
 })
 
 describe('a negative score', () => {
-  it('prints a score below 0% with a minus sign, in the tile and in a row', () => {
+  it('prints a score below 0% with a minus sign in a row', () => {
     const ai = metrics()
     ai.score = { ...ai.score, ...block({ facts: 100, points: -40, best: 200, lost: -90, score_pct: -20 }) }
     ai.score.by_fact = { ...ai.score.by_fact, pathway: { ...ai.score.by_fact.pathway, points: -12, score_pct: -6 } }
     render(<AiPredictionBlock ai={ai} t={t} />)
-    expect(screen.getByTestId('ai-tile-score').textContent).toContain('−20%')
     expect(screen.getByTestId('ai-fact-pathway').textContent).toContain('−6%')
   })
 
   it('prints a dash, not 0%, for a served null score', () => {
     const ai = metrics()
-    ai.score = { ...ai.score, score_pct: null }
+    ai.score = { ...ai.score, by_month: [{ month: '2026-09', applications: 2, points: 0, best: 0, lost: 0, score_pct: null }] }
     render(<AiPredictionBlock ai={ai} t={t} />)
-    expect(screen.getByTestId('ai-tile-score').textContent).toContain('–')
+    expect(screen.getByRole('button', { name: /Sep 2026/ }).getAttribute('aria-label')).toContain('score –,')
   })
 })
 
 describe('blocks appear by presence, never by role', () => {
-  it('draws the reviewer table with counts and the footnote when by_reviewer arrived', () => {
+  it('draws the reviewer table with the two scores (no counts, no footnote) when by_reviewer arrived', () => {
     render(<AiPredictionBlock ai={leadMetrics()} t={t} />)
     const section = screen.getByTestId('ai-by-reviewer')
     const heads = within(section).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(heads).toEqual(['Reviewer', 'Applications', 'Green but failed', 'Unsure but passed', 'QC accepted', 'QC sent back'])
+    expect(heads).toEqual(['Reviewer', 'Applications', 'Reviewer score', 'QC score'])
     const rows = screen.getAllByTestId('ai-reviewer-row')
     expect(rows).toHaveLength(3)
     expect(rows[0].textContent).toContain('Test Reviewer One')
     expect(rows[0].textContent).toContain('12')
-    expect(section.textContent).toContain('Green but failed: the AI was sure, but the reviewer failed the fact.')
-    expect(section.textContent).toContain('Unsure but passed: the AI was in doubt, but the reviewer passed the fact.')
+    expect(within(rows[0]).getByTestId('ai-reviewer-score').textContent).toBe('82%')
+    expect(within(rows[0]).getByTestId('ai-qc-score').textContent).toBe('74%')
+    expect(section.textContent).not.toContain('Counts only')
+    for (const old of ['Green but failed', 'Unsure but passed', 'QC accepted', 'QC sent back', 'Facts marked', 'Points']) {
+      expect(heads).not.toContain(old)
+    }
+  })
+
+  it('shows a dash and the screen-reader words when QC has not looked, and a minus on a negative score', () => {
+    render(<AiPredictionBlock ai={leadMetrics()} t={t} />)
+    const rows = screen.getAllByTestId('ai-reviewer-row')
+    const qc = within(rows[1]).getByTestId('ai-qc-score')
+    expect(qc.textContent).toContain('–')
+    expect(within(qc).getByText('No QC second look yet').className).toContain('sr-only')
+    expect(within(rows[2]).getByTestId('ai-reviewer-score').textContent).toBe('−5%')
+  })
+
+  it('shows a dash for a null reviewer score and treats a missing score (an old server) the same', () => {
+    const ai = leadMetrics()
+    ai.by_reviewer = [{ ...ai.by_reviewer![0], reviewer_score_pct: null }, { ...ai.by_reviewer![0], reviewer_score_pct: undefined }]
+    render(<AiPredictionBlock ai={ai} t={t} />)
+    for (const r of screen.getAllByTestId('ai-reviewer-score')) expect(r.textContent).toBe('–')
   })
 
   it('shows the neutral label for a label_key row, not the served name', () => {
