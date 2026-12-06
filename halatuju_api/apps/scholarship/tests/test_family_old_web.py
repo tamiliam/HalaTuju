@@ -2,8 +2,9 @@
 above finished.
 
 * The member-name rule binds only a save from the NEW web (``family.is_new_family_client``: the
-  payload carries the "finished" key, or a member entry carries a ``name`` key). An old web's save
-  passes exactly as before P1, on every door: application details, profile PUT and profile sync.
+  payload carries the "finished" key; since review round 2 a member ``name`` key no longer counts,
+  as the old profile page echoes the served names back). An old web's save passes exactly as before
+  P1, on every door: application details, profile PUT and profile sync.
 * ``siblings_at_home`` subtracts at most the finished count, and a save that empties "finished"
   clears the moved-out count with it.
 * ``household_size_confirm`` after a student confirm or an officer close: a version 1 row is never
@@ -12,6 +13,8 @@ above finished.
   member list are dropped on every door and through both two-way copies; its other edits still save.
 All values are made up.
 """
+import json
+
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
@@ -40,27 +43,54 @@ class TestNewClientRule(SimpleTestCase):
             with self.subTest(data=data):
                 self.assertFalse(family.is_new_family_client(data))
 
-    def test_the_finished_key_or_a_name_key_marks_a_new_client(self):
+    def test_only_the_finished_key_marks_a_new_client(self):
+        # Review round 2: a member name key proves nothing (the old profile page echoes names back).
+        named = OLD + [{**SISTER, 'name': ''}, {**SISTER, 'name': 'Sample Name B'}]
         for data in ({'siblings_finished_tertiary': None}, {'siblings_finished_tertiary': 0},
-                     {'other_family_members': OLD + [{**SISTER, 'name': ''}]}):
-            with self.subTest(data=data):
+                     {'siblings_finished_tertiary': None, 'other_family_members': named}):
+            with self.subTest(data=repr(data)):
                 self.assertTrue(family.is_new_family_client(data))
+        for data in ({'other_family_members': named}, {'siblings_in_tertiary': 3,
+                                                       'other_family_members': named}):
+            with self.subTest(data=repr(data)):
+                self.assertFalse(family.is_new_family_client(data))
 
     def test_an_old_web_nameless_add_passes(self):
         self.assertEqual(family.family_save_errors({'other_family_members': OLD + [SISTER]},
                                                    _split_row(other_family_members=OLD)), {})
 
-    def test_a_new_web_nameless_add_is_refused(self):
+    def test_a_nameless_add_is_refused_only_beside_the_finished_key(self):
         stored = _split_row(other_family_members=OLD)
-        for data in ({'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': ''}]},
+        for data in ({'siblings_finished_tertiary': None,
+                      'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': ''}]},
                      {'siblings_finished_tertiary': 0, 'other_family_members': OLD + [SISTER]}):
-            with self.subTest(data=data):
+            with self.subTest(data=repr(data)):
                 self.assertEqual(family.family_save_errors(data, stored),
                                  {'other_family_members': [family.MEMBER_NAME_MISSING]})
+        # Name keys without the finished key: an old page, so no name rule (and on this version 2
+        # row its members are dropped).
+        echo = {'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': ''}]}
+        self.assertEqual(family.family_save_errors(echo, stored), {})
+        self.assertNotIn('other_family_members', echo)
 
     def test_a_new_web_named_add_passes_beside_old_nameless_members(self):
-        data = {'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': 'Sample Name B'}]}
+        data = {'siblings_finished_tertiary': 0,
+                'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': 'Sample Name B'}]}
         self.assertEqual(family.family_save_errors(data, _split_row(other_family_members=OLD)), {})
+
+    def test_a_name_that_is_not_text_is_refused_for_a_new_client(self):
+        for name in (True, 5, ['Sample Name A'], {'x': 1}):
+            data = {'siblings_finished_tertiary': None, 'other_family_members': [{**SISTER, 'name': name}]}
+            with self.subTest(name=repr(name)):
+                self.assertEqual(family.new_member_name_error(data['other_family_members']),
+                                 family.MEMBER_NAME_BAD)
+                self.assertEqual(family.family_save_errors(data, None),
+                                 {'other_family_members': [family.MEMBER_NAME_BAD]})
+
+    def test_a_name_that_is_not_text_is_never_stored_as_text(self):
+        members = [{**SISTER, 'name': True}, {**SISTER, 'name': 5}]
+        self.assertEqual(family.clean_other_members(members), [SISTER, SISTER])
+        self.assertEqual(family.tidy_member_names(members), [SISTER, SISTER])
 
     def test_the_split_check_runs_for_an_old_web_too(self):
         # A version 1 row: on a version 2 row an old web's split keys are dropped instead (below).
@@ -171,17 +201,31 @@ class TestEveryDoor(_FamilyDoors, TestCase):
                 self.assertEqual(code, 200, body)
                 self.assertEqual(len(row.other_family_members), 2)
 
-    def test_a_new_web_nameless_add_is_refused(self):
+    def test_a_new_web_nameless_add_is_refused_beside_the_finished_key(self):
         for door in self.DOORS:
-            for payload in ({'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': ''}]},
+            for payload in ({'siblings_finished_tertiary': None,
+                             'other_family_members': [{**OLD[0], 'name': ''}, {**SISTER, 'name': ''}]},
                             {'siblings_finished_tertiary': 0, 'other_family_members': OLD + [SISTER]}):
                 with self.subTest(door=door, payload=payload):
                     code, row, body = self._save(door, self._row(door, other_family_members=OLD), payload)
                     self.assertEqual(code, 400, body)
                     self.assertEqual(row.other_family_members, OLD)          # nothing saved
 
+    def test_a_name_that_is_not_text_is_refused_for_a_new_client(self):
+        for door in self.DOORS:
+            for name in (True, 5):
+                payload = {'siblings_finished_tertiary': None,
+                           'other_family_members': [{**SISTER, 'name': name}]}
+                with self.subTest(door=door, name=repr(name)):
+                    code, row, body = self._save(door, self._row(door, other_family_members=OLD), payload)
+                    self.assertEqual(code, 400, body)
+                    # The same shape as the bad-name error.
+                    self.assertEqual(json.loads(body)['other_family_members'], [family.MEMBER_NAME_BAD])
+                    self.assertEqual(row.other_family_members, OLD)          # nothing saved
+
     def test_a_new_web_named_add_is_accepted_beside_old_nameless_members(self):
-        payload = {'other_family_members': [{**OLD[0], 'name': ''},
+        payload = {'siblings_finished_tertiary': None,
+                   'other_family_members': [{**OLD[0], 'name': ''},
                                             {**SISTER, 'name': '  Sample Name B  '}]}
         for door in self.DOORS:
             with self.subTest(door=door):
@@ -262,13 +306,27 @@ class TestStaleOldPageRule(SimpleTestCase):
 
     def test_the_copy_skips_the_split_and_members_only_for_an_old_page_onto_version_2(self):
         old, new = {'siblings_in_school': 1}, {'siblings_finished_tertiary': 2}
-        fields = family.roster_fields_to_copy(old, _split_row())
+        v1, v2 = _split_row(family_roster_version=None), _split_row()
+        fields = family.roster_fields_to_copy(old, v2, v2)
         self.assertFalse(set(fields) & set(family.SPLIT_KEYS))
         self.assertIn('siblings_in_school', fields)
         self.assertIn('father_occupation', fields)
-        self.assertEqual(family.roster_fields_to_copy(old, _split_row(family_roster_version=None)),
+        self.assertEqual(family.roster_fields_to_copy(old, v1, v1), family.PROFILE_FAMILY_FIELDS)
+        self.assertEqual(family.roster_fields_to_copy(new, v2, v2), family.PROFILE_FAMILY_FIELDS)
+
+    def test_a_lower_version_never_overwrites_a_higher_one(self):
+        # Review round 2: a new-web save that leaves "finished" empty keeps its row on version 1;
+        # copied onto a version 2 row it took the marker to None and wiped the split.
+        new = {'siblings_finished_tertiary': None, 'siblings_in_school': 1}
+        v1, v2 = _split_row(family_roster_version=None), _split_row()
+        fields = family.roster_fields_to_copy(new, v1, v2)
+        self.assertFalse(set(fields) & set(family.SPLIT_COUNT_KEYS))
+        for kept in ('siblings_in_school', 'other_family_members', 'father_occupation'):
+            self.assertIn(kept, fields)
+        # Higher onto lower copies everything, the marker with it.
+        self.assertEqual(family.roster_fields_to_copy(new, v2, v1), family.PROFILE_FAMILY_FIELDS)
+        self.assertEqual(family.roster_fields_to_copy({'siblings_in_school': 1}, v2, v1),
                          family.PROFILE_FAMILY_FIELDS)
-        self.assertEqual(family.roster_fields_to_copy(new, _split_row()), family.PROFILE_FAMILY_FIELDS)
 
 
 #: A field outside the family list, per door, that the same old-page save must still store.
@@ -348,6 +406,83 @@ class TestStaleOldPageDoors(_FamilyDoors, TestCase):
                 self.assertEqual(code, 200, content)
                 self.assertEqual((row.siblings_in_tertiary, row.siblings_finished_tertiary), (3, 2))
                 self.assertEqual(row.other_family_members, NAMED_MEMBERS[:1])
+
+
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestOldPageEchoesNamedMembers(_FamilyDoors, TestCase):
+    """Review round 2: the live OLD profile page loads ``other_family_members`` as served and sends
+    it back on every section save, names included. On a version 2 row that is still an old page:
+    no count rise, no 400, nothing copied across, and the rest of the save goes through."""
+
+    def _pair(self, door):
+        # A version 2 profile and a version 2 open application: (the row the door saves, the other).
+        prof = make_student(**STALE_SPLIT_ROW)
+        app = make_application('shortlisted', cohort=self.cohort, student=prof, **STALE_SPLIT_ROW)
+        return (app, prof) if door == 'application' else (prof, app)
+
+    def _assert_unchanged(self, row):
+        self.assertEqual(_split_of(row), (1, 2, 0, 2))
+        self.assertEqual(row.other_family_members, NAMED_MEMBERS)
+        self.assertEqual(family.siblings_at_home(row), 3)                    # not 5
+
+    def test_the_named_echo_and_a_nameless_add_change_neither_side(self):
+        for door in self.DOORS:
+            field, value = OTHER_FIELD[door]
+            for label, members in (('as served', NAMED_MEMBERS),
+                                   ('one added without a name', NAMED_MEMBERS + [SISTER])):
+                with self.subTest(door=door, members=label):
+                    row, other = self._pair(door)
+                    code, row, content = self._save(door, row, {
+                        'siblings_in_tertiary': 3, 'other_family_members': members, field: value})
+                    self.assertEqual(code, 200, content)                     # not 400
+                    self._assert_unchanged(row)
+                    self.assertEqual(getattr(row, field), value)             # saved
+                    other.refresh_from_db()
+                    self._assert_unchanged(other)                            # nothing copied across
+
+
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestLowerVersionNeverOverwritesHigher(_FamilyDoors, TestCase):
+    """Review round 2: a new-web save that leaves "finished" empty keeps its row on version 1; the
+    two-way copy must not then take the version 2 row on the other side back to version 1."""
+
+    V1_SAVE = {'siblings_finished_tertiary': None, 'siblings_in_school': 2, 'siblings_in_tertiary': 4}
+    V2_SAVE = {'siblings_finished_tertiary': 2, 'siblings_finished_away': 1, 'siblings_in_tertiary': 0}
+
+    def test_a_version_1_application_leaves_a_version_2_profile_split(self):
+        prof = make_student(**STALE_SPLIT_ROW)
+        app = make_application('shortlisted', cohort=self.cohort, student=prof, siblings_in_tertiary=1,
+                               other_family_members=NAMED_MEMBERS)
+        code, app, content = self._save('application', app, dict(self.V1_SAVE))
+        self.assertEqual(code, 200, content)
+        self.assertEqual((app.family_roster_version, app.siblings_in_tertiary), (None, 4))
+        prof.refresh_from_db()
+        self.assertEqual(_split_of(prof), (1, 2, 0, 2))
+        self.assertEqual(prof.siblings_in_school, 2)                                 # copied
+
+    def test_a_version_1_profile_leaves_a_version_2_application_split(self):
+        prof = make_student(siblings_in_tertiary=1, other_family_members=NAMED_MEMBERS)
+        app = make_application('shortlisted', cohort=self.cohort, student=prof, **STALE_SPLIT_ROW)
+        code, prof, content = self._save('profile_put', prof, dict(self.V1_SAVE))
+        self.assertEqual(code, 200, content)
+        self.assertEqual((prof.family_roster_version, prof.siblings_in_tertiary), (None, 4))
+        app.refresh_from_db()
+        self.assertEqual(_split_of(app), (1, 2, 0, 2))
+        self.assertEqual(app.siblings_in_school, 2)                                  # copied
+        self.assertFalse(app.first_in_family)                                        # 1 now + 2 finished
+
+    def test_a_version_2_save_still_carries_its_split_onto_a_version_1_row(self):
+        for door in ('application', 'profile_put'):
+            with self.subTest(door=door):
+                prof = make_student(siblings_in_tertiary=1, other_family_members=NAMED_MEMBERS)
+                app = make_application('shortlisted', cohort=self.cohort, student=prof,
+                                       siblings_in_tertiary=1, other_family_members=NAMED_MEMBERS)
+                row, other = (app, prof) if door == 'application' else (prof, app)
+                code, row, content = self._save(door, row, dict(self.V2_SAVE))
+                self.assertEqual(code, 200, content)
+                other.refresh_from_db()
+                self.assertEqual(_split_of(row), (0, 2, 1, 2))
+                self.assertEqual(_split_of(other), (0, 2, 1, 2))
 
 
 class TestSizeConfirmAfterAnAnswer(TestCase):

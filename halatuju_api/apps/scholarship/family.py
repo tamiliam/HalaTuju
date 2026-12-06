@@ -343,19 +343,20 @@ def sibling_split_error(data, stored=None):
 
 
 def _member_name(member):
-    return str(member.get('name') or '').strip()
+    name = member.get('name')
+    return name.strip() if isinstance(name, str) else ''      # never the text "True" or "5"
 
 
 def new_member_name_error(raw, stored_members=None):
-    """'' when the member list passes the name rule, else the message. A name, when given, must be a
-    person's name (``is_valid_person_name``). Entries saved before names were asked may stay
-    nameless; an ADDED entry needs one — the payload may not hold more nameless entries than the
-    stored list did."""
+    """'' when the member list passes the name rule, else the message. A name, when given, must be
+    text and a person's name (``is_valid_person_name``). Entries saved before names were asked may
+    stay nameless; an ADDED entry needs one — the payload may not hold more nameless entries than
+    the stored list did."""
     if not isinstance(raw, list):
         return ''
     for member in raw:
-        if isinstance(member, dict) and _member_name(member) \
-                and not is_valid_person_name(_member_name(member)):
+        if isinstance(member, dict) and ((member.get('name') is not None and not isinstance(
+                member['name'], str)) or not is_valid_person_name(_member_name(member))):
             return MEMBER_NAME_BAD
     # Counted after cleaning, on both sides: an entry the cleaner drops (unknown role, past the
     # cap) is never saved as a member, so it neither needs a name nor hides a nameless one.
@@ -365,35 +366,35 @@ def new_member_name_error(raw, stored_members=None):
 
 
 def is_new_family_client(data):
-    """THE test, on every door, of a save from the web that knows the split (P1): the payload carries
-    the ``siblings_finished_tertiary`` key (null too) OR a member entry carries a ``name`` key (empty
-    too). The web live before P1 sends neither. CONTRACT: the new web sends the
-    ``siblings_finished_tertiary`` key on EVERY save that carries any family field (the stored
-    value, null until answered) and a ``name`` key on every member (empty when blank)."""
-    if 'siblings_finished_tertiary' in data:
-        return True
-    members = data.get('other_family_members')
-    return isinstance(members, list) and any(isinstance(m, dict) and 'name' in m for m in members)
+    """THE test, on every door, of a save from the web that knows the split (P1): ONLY the
+    ``siblings_finished_tertiary`` key (null too), which the web live before P1 never sends.
+    CONTRACT: the new web sends it on EVERY save that carries any family field (the stored value,
+    null until answered). A member ``name`` key proves nothing: the old profile page sends the
+    member list back as it was served, names and all (review round 2)."""
+    return 'siblings_finished_tertiary' in data
 
 
-#: What a stale OLD web page may not change on a version 2 row (lead ruling, review round 1).
-SPLIT_KEYS = ('siblings_in_tertiary', 'siblings_finished_tertiary', 'siblings_finished_away',
-              'family_roster_version', 'other_family_members')
+#: The split counts and the marker (version 1 reads them otherwise), and with the members, what a
+#: stale OLD web page may not change on a version 2 row (lead ruling, review round 1).
+SPLIT_COUNT_KEYS = ('siblings_in_tertiary', 'siblings_finished_tertiary', 'siblings_finished_away',
+                    'family_roster_version')
+SPLIT_KEYS = SPLIT_COUNT_KEYS + ('other_family_members',)
 
 
 def _old_echo_on_split_row(data, row):
-    # The live old web resends siblings_in_tertiary and a nameless member list on EVERY save: on a
-    # version 2 row those are stale echoes ("now or before"; names stripped), never edits.
+    # The live old web resends siblings_in_tertiary and the member list (as served, or edited
+    # without names) on EVERY save: on a version 2 row those are stale echoes, never edits.
     return row is not None and roster_version(row) >= ROSTER_VERSION_SPLIT \
         and not is_new_family_client(data)
 
 
-def roster_fields_to_copy(data, dst):
-    """The roster fields a two-way copy may write onto ``dst`` after the save ``data``: all, except
-    that an old-web save never overwrites a version 2 row's split counts or members."""
-    if _old_echo_on_split_row(data, dst):
-        return tuple(f for f in PROFILE_FAMILY_FIELDS if f not in SPLIT_KEYS)
-    return PROFILE_FAMILY_FIELDS
+def roster_fields_to_copy(data, src, dst):
+    """The roster fields a two-way copy from ``src`` may write onto ``dst`` after the save ``data``:
+    all, except that an old-web save never overwrites a version 2 row's split counts or members,
+    and a lower roster version never overwrites a higher one's split counts or marker."""
+    skip = (SPLIT_KEYS if _old_echo_on_split_row(data, dst)
+            else SPLIT_COUNT_KEYS if roster_version(src) < roster_version(dst) else ())
+    return tuple(f for f in PROFILE_FAMILY_FIELDS if f not in skip)
 
 
 def family_save_errors(data, stored=None):
@@ -419,8 +420,8 @@ def family_save_errors(data, stored=None):
 
 def tidy_member_names(members):
     """Profile door (it stores the member list as sent): trim each entry's ``name`` and cap it at
-    200 characters, as ``clean_other_members`` does; a blank name key is dropped. Nothing else in
-    the list changes. Returns the tidied list (a non-list is returned as it is)."""
+    200 characters, as ``clean_other_members`` does; a blank or non-text name is dropped. Nothing
+    else changes. Returns the tidied list (a non-list is returned as it is)."""
     if not isinstance(members, list):
         return members
     out = []

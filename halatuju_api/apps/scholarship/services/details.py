@@ -68,8 +68,9 @@ def save_application_details(application, data):
         if (application.profile
                 and application.status not in family.DECIDED_STATUSES
                 and any(k in deeper for k in family.PROFILE_FAMILY_FIELDS)):
-            # A stale old page never overwrites a version 2 profile's split or members.
-            copy_fields = family.roster_fields_to_copy(data, application.profile)
+            # A stale old page never overwrites a version 2 profile's split or members, and a
+            # version 1 application never overwrites a version 2 profile's split.
+            copy_fields = family.roster_fields_to_copy(data, application, application.profile)
             family.copy_family_roster(application, application.profile, copy_fields)
             application.profile.save(update_fields=list(copy_fields))
     fn_data = data.get('funding_need')

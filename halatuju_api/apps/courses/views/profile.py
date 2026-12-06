@@ -336,8 +336,9 @@ class ProfileView(APIView):
             if open_app is not None:
                 fields = []
                 if family_changed:
-                    # A stale old page on a version 2 application leaves its split and members.
-                    copy_fields = scholarship_public.roster_fields_to_copy(vd, open_app)
+                    # A stale old page on a version 2 application leaves its split and members;
+                    # a version 1 profile never overwrites a version 2 application's split.
+                    copy_fields = scholarship_public.roster_fields_to_copy(vd, profile, open_app)
                     copy_family_roster(profile, open_app, copy_fields); fields += list(copy_fields)
                     # Family list P1: first-in-family is DERIVED from the roster, as on the
                     # application door; a /profile edit must not leave it stale.

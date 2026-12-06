@@ -281,17 +281,18 @@ class TestDoors(_Db):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual((r.data['family_roster_version'], r.data['siblings_finished_away']), (2, 0))
 
-    def test_application_door_names(self):
+    def test_application_door_names_on_a_new_web_save(self):
         app = self._app(other_family_members=[{'role': 'brother', 'occupation': 'factory'}])
         old = [{'role': 'brother', 'occupation': 'factory'}]
         self.assertEqual(self._patch(app, {'other_family_members': old}).status_code, 200)
-        # A new-web save (every entry carries a name key) that adds a nameless member is refused.
-        r = self._patch(app, {'other_family_members': [{**old[0], 'name': ''},
+        # A new-web save (it carries the "finished" key) that adds a nameless member is refused.
+        r = self._patch(app, {'siblings_finished_tertiary': None,
+                              'other_family_members': [{**old[0], 'name': ''},
                                                        {'role': 'sister', 'occupation': 'retail', 'name': ''}]})
         self.assertEqual(r.status_code, 400, r.content)
         self.assertIn('other_family_members', r.json())
         named = old + [{'role': 'sister', 'occupation': 'retail', 'name': 'Sample Name B'}]
-        r = self._patch(app, {'other_family_members': named})
+        r = self._patch(app, {'siblings_finished_tertiary': None, 'other_family_members': named})
         self.assertEqual(r.status_code, 200, r.content)
         app.refresh_from_db()
         self.assertEqual(app.other_family_members[1]['name'], 'Sample Name B')
@@ -299,12 +300,13 @@ class TestDoors(_Db):
     def _put(self, prof, body):
         return self._client(prof.supabase_user_id).put('/api/v1/profile/', body, format='json')
 
-    def test_profile_door_checks_split_and_names(self):
+    def test_profile_door_checks_split_and_names_on_a_new_web_save(self):
         prof = make_student()
         r = self._put(prof, {'siblings_finished_tertiary': 1, 'siblings_finished_away': 2})
         self.assertEqual(r.status_code, 400, r.content)
-        r = self._put(prof, {'other_family_members': [{'role': 'brother', 'occupation': 'factory',
-                                                       'name': ''}]})     # a new-web save
+        r = self._put(prof, {'siblings_finished_tertiary': None,         # a new-web save
+                             'other_family_members': [{'role': 'brother', 'occupation': 'factory',
+                                                       'name': ''}]})
         self.assertEqual(r.status_code, 400, r.content)
         r = self._put(prof, {'siblings_finished_tertiary': 1})
         self.assertEqual(r.status_code, 200, r.content)
@@ -313,6 +315,35 @@ class TestDoors(_Db):
         got = self._client(prof.supabase_user_id).get('/api/v1/profile/').data
         self.assertEqual(got['family_roster_version'], 2)
         self.assertEqual(got['siblings_finished_tertiary'], 1)
+
+    def _filled(self, **kw):
+        return self._app(profile_completed_at=None, father_name='Sample Name A', father_occupation='driver',
+                         mother_name='Sample Name B', mother_occupation='homemaker',
+                         siblings_in_school=0, siblings_in_tertiary=0, **kw)
+
+    def test_a_new_web_save_with_finished_empty_keeps_version_1(self):
+        # Lead ruling (review round 2): "finished" left empty on a version 1 row keeps it version 1,
+        # the rest of the save goes through, and "Your story" asks nothing new.
+        app = self._filled()
+        self.assertTrue(_family_done(app))
+        r = self._patch(app, {'siblings_finished_tertiary': None, 'siblings_in_school': 1,
+                              'family_context': 'Sample story text'})
+        self.assertEqual(r.status_code, 200, r.content)
+        app.refresh_from_db()
+        self.assertIsNone(app.family_roster_version)
+        self.assertEqual((app.siblings_in_school, app.family_context), (1, 'Sample story text'))
+        self.assertTrue(_family_done(app))
+        prof = app.profile
+        prof.refresh_from_db()
+        r = self._put(prof, {'siblings_finished_tertiary': None, 'siblings_in_school': 2,
+                             'city': 'Sample Town'})
+        self.assertEqual(r.status_code, 200, r.content)
+        prof.refresh_from_db()
+        app.refresh_from_db()
+        self.assertEqual((prof.family_roster_version, prof.siblings_in_school, prof.city),
+                         (None, 2, 'Sample Town'))
+        self.assertEqual((app.family_roster_version, app.siblings_in_school), (None, 2))
+        self.assertTrue(_family_done(app))
 
     def test_profile_door_rederives_first_in_family_on_the_open_application(self):
         # The /profile save copies the profile's roster onto the open application, so the
