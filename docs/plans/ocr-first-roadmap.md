@@ -126,7 +126,7 @@ The table above keeps its 23 Nov states. This section is the final state. "On ma
 - OCR-12 (one object per number in the PDF gate), OCR-20 (annotations), TD-702, TD-710, TD-740: on main.
 - OCR-13: the UiTM, UUM, UM and UPSI readers, lanes OFF. None reaches Gate 1.
 - OCR-14 and OCR-14b: the readers for the remaining public universities (with UMPSA and UniMAP), lanes OFF.
-- OCR-15: phase 1 (the parent IC text is kept; `capture_parent_ic_text` is on main and NOT run) and phase 2 parts A and B.
+- OCR-15: phase 1 (the parent IC text is kept; `capture_parent_ic_text` is on main) and phase 2 parts A and B. The parent IC capture RAN on 29 Nov (corrected 6 Dec; this line said "NOT run"): release-decisions-8g86p (600 tried, 592 stored, 8 read failed, up to US$0.90) and release-decisions-g9ww2 (30 tried, about 21 stored, 9 read failed, up to US$0.045). About 620 of 629 parent ICs then had text; 9 cannot be read by Vision.
 - OCR-16: on main. Owner decision: DORMANT. No more work in this roadmap.
 - OCR-17: the 2.5 fallback tails retired.
 - OCR-19: the PISMP reader, lane OFF.
@@ -141,7 +141,7 @@ The table above keeps its 23 Nov states. This section is the final state. "On ma
 - Owner phone checks after it is live: S6 item 3 (Tarikh Bil), S6 item 5 (Express Payment is not a bill), TD-827 BOM, and the income items (payslip decline note, Important/Useful order, Check 1 re-ask in English, SPM slip guard).
 - The EPF paid capture run: only after it is live AND the owner says yes at run time. A dry run first, then `--run --limit 160 --max-cost-usd 0.24`. **DONE 5 Dec 2026** (lead, on the owner's direct yes; job release-decisions, image 094854e65): the dry run found 235 live statements, 75 already stored and 160 to read. The run tried 160: 156 stored, 2 failed to read and 2 had no text. It used 83 Vision units (the rest were digital PDFs read from their text layer), which cost at most US$0.1245. The 4 misses are bad files, not a fault, so there is no follow-up.
 - OCR-18 lane switches (UMS first, then TNB and EPF, then any OCR-13, OCR-14 or OCR-19 lane that passes Gate 1): the lead sets them, with the owner's yes and a phone check. The TNB 20-document gate passed on 3 Dec (owner chose A for the truth keys).
-- OCR-15: the `capture_parent_ic_text` run and the live census of rules 1.2.0 (gate: 0 wrong among accepted). Both need the owner's yes; the census is a lead live read.
+- OCR-15: the `capture_parent_ic_text` run and the live census of rules 1.2.0 (gate: 0 wrong among accepted). Corrected 6 Dec: both were DONE on 29 Nov. The capture is described above. The census on the chosen head (1.2.1 with the veto) found 268 of 622 accepted and 94 of 94 checkable right, after the owner's look at doc 7110. Nothing is owed. A free dry run (`capture_parent_ic_text` with no flags) shows any parent IC still without text; a second paid run only re-tries files Vision could not read.
 - Income Sprint 2 and Sprint 3 are PARKED. They belong to the Income roadmap, which starts after this roadmap closes.
 
 **Debt handed to the lead (TD rows)**
