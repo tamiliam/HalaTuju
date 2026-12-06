@@ -16,6 +16,7 @@ from django.db import models
 from django.utils import timezone
 
 from ..family import PROFESSION_CHOICES
+from ..family_earners import freeze_earners_on_save
 from .programmes import ScholarshipCohort
 
 class ScholarshipApplication(models.Model):
@@ -854,8 +855,7 @@ class ScholarshipApplication(models.Model):
         # org-fenced cheaply (Sprint 3a). Set-once — only when unset and a cohort
         # is present. Prefer the already-loaded cohort relation to avoid a query
         # on hot paths; else a single lightweight indexed lookup by cohort_id.
-        # Stays None for a bare-cohort test fixture (cohort with no org) — a safe
-        # degenerate bucket the fence still partitions correctly (=None → IS NULL).
+        # Stays None for a bare-cohort fixture (no org): a safe bucket the fence partitions (IS NULL).
         # Same derivation for the programme layer (2026-07-26): the gift this
         # application belongs to. Both copies are read from the cohort in ONE query
         # when the relation isn't already cached, so this adds no query on hot paths.
@@ -880,6 +880,7 @@ class ScholarshipApplication(models.Model):
                         self.owning_organisation_id = derived[0]
                     if needs_programme:
                         self.programme_id = derived[1]
+        freeze_earners_on_save(self, kwargs)   # family list P2: the earner list is frozen at the decision
         super().save(*args, **kwargs)
 
     def stamp_first(self, field):

@@ -294,7 +294,11 @@ def moved_to_higher_ids(notes):
 def declared_values(application):
     """`{field: value}` of `DECLARED_FIELDS`, plus the moved-to-higher fact (`MOVED_TO_HIGHER`)
     derived from `NOTES_FIELD`, for the hash only. A renamed field raises."""
+    from .family_earners import hashed_earners
     values = {name: getattr(application, name) for name in DECLARED_FIELDS}
+    # Family list P2: an undecided salary case hashes its worked-out earner list (the stored value
+    # when it is the same set, so a fingerprint taken before the change does not move).
+    values['income_working_members'] = hashed_earners(application, values['income_working_members'])
     values[MOVED_TO_HIGHER] = moved_to_higher_ids(getattr(application, NOTES_FIELD))
     return values
 

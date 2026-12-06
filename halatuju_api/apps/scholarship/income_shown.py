@@ -256,9 +256,9 @@ def student_income_members(application):
     costs three queries only when such a member exists — whereas a key the screen wanted and did
     not get degrades an earner silently to the presence reading this whole module replaced.
     """
-    from .income_engine import _MEMBER_ORDER
+    from .income_engine import _MEMBER_ORDER, working_members
     declared = getattr(application, 'income_declared', None)
-    chosen = set(getattr(application, 'income_working_members', None) or ())
+    chosen = set(working_members(application))     # family list P2: worked out on undecided cases
     if isinstance(declared, dict):
         chosen |= {m for m, amount in declared.items() if amount}
     return [m for m in _MEMBER_ORDER if m in chosen]

@@ -552,10 +552,10 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
         application.income_route = 'str'
         application.income_earner = earner or ''
         application.income_working_members = []
-    elif route == 'salary':
-        application.income_route = 'salary'
-        application.income_working_members = members
-        application.income_earner = ''
+    elif route == 'salary':   # family list P2: a worked-out case ignores the ticks (switch_members)
+        from ..family_earners import switch_members
+        application.income_route, application.income_earner = 'salary', ''
+        application.income_working_members = switch_members(application, members)
     else:
         raise ValueError(f'switch_income_route: bad route {route!r}')
     application.save(update_fields=['income_route', 'income_earner', 'income_working_members'])

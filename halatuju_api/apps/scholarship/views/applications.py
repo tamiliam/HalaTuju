@@ -215,7 +215,7 @@ class IncomeRouteSwitchView(APIView):
             return Response(
                 {'error': 'Your income details can only be changed while your application is active.',
                  'code': 'not_editable'}, status=status.HTTP_403_FORBIDDEN)
-        serializer = IncomeRouteSwitchSerializer(data=request.data)
+        serializer = IncomeRouteSwitchSerializer(data=request.data, context={'application': application})
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
         switch_income_route(application, route=d['income_route'],

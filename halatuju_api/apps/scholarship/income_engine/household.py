@@ -85,6 +85,10 @@ def _income_earning_members(application):
         doc_members = tagged_members(application, ('salary_slip', 'epf'))
     except (AttributeError, TypeError):
         doc_members = []
+    from ..family_earners import derives, display_roles
+    if derives(application):        # family list P2: a paper of someone off the list is archived
+        shown = set(display_roles(application))
+        doc_members = [m for m in doc_members if m in shown]
     for m in sorted(set(doc_members)):
         if m not in members:
             members.append(m)
