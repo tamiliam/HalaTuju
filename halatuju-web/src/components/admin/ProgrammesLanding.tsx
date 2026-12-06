@@ -59,6 +59,7 @@ export default function ProgrammesLanding() {
   // draws NOTHING, neither block nor card. This page gets no organisation layout, so the Customise
   // switch does not reach it (the Guide says so).
   useEffect(() => {
+    setAi(null)   // never keep the previous token's figures when this read is refused
     if (!token) return
     let live = true
     getVerdictMetrics({ token })
@@ -72,7 +73,7 @@ export default function ProgrammesLanding() {
   return (
     <div data-testid="overview">
       <h1 className="text-2xl font-semibold text-ground-900">{t('admin.orgPage.nav')}</h1>
-      <PendingCards token={token} last={ai?.score ? <AiScoreTile ai={ai} t={t} box={STRIP_BOX} /> : undefined} />
+      <PendingCards token={token} last={ai?.score ? <AiScoreTile ai={ai} t={t} box={STRIP_BOX} strip /> : undefined} />
       {hasGiftDoor(role?.page_keys) ? <GiftProgrammes token={token} /> : <MyProgrammesCards token={token} />}
       <OrganisationAiPrediction ai={ai} />
     </div>

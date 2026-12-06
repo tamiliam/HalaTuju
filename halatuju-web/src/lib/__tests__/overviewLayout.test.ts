@@ -98,7 +98,7 @@ describe('moveItem', () => {
 
 describe('reorderByDrop', () => {
   it('drops a row BEFORE a target that is above it', () => {
-    // money_series (last) onto money (index 1) → it lands at index 1.
+    // money_series (fifth of six) onto money (index 1) → it lands at index 1.
     expect(keysOf(reorderByDrop(rows(), 'money_series', 'money')))
       .toEqual(['funnel', 'money_series', 'money', 'attention', 'applications_series', 'ai_prediction'])
   })

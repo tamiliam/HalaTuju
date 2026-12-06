@@ -26,8 +26,9 @@ jest.mock('@/lib/i18n', () => ({
 // LL1: the AI prediction block at the foot of the page. Refused unless a test serves it.
 jest.mock('@/lib/admin-api/verdict', () => ({ getVerdictMetrics: jest.fn() }))
 let mockLocale = 'en'
+let mockToken = 'tok'
 let mockRole: Record<string, unknown> = { role: 'reviewer' }
-jest.mock('@/lib/admin-auth-context', () => ({ useAdminAuth: () => ({ token: 'tok', role: jest.requireActual('@/test/staffPresets').withServedPageKeys(mockRole) }) }))   // TD-623: the keys the server serves
+jest.mock('@/lib/admin-auth-context', () => ({ useAdminAuth: () => ({ token: mockToken, role: jest.requireActual('@/test/staffPresets').withServedPageKeys(mockRole) }) }))   // TD-623: the keys the server serves
 const mockSelect = jest.fn()
 jest.mock('@/lib/programmeScope', () => ({ useProgrammeScope: () => ({ select: mockSelect, chosen: '' }) }))
 jest.mock('@/lib/admin-api/myProgrammes')
@@ -51,6 +52,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockVerdict.mockRejectedValue(new Error('forbidden'))
   mockLocale = 'en'
+  mockToken = 'tok'
   mockRole = { role: 'reviewer' }
 })
 
@@ -263,6 +265,19 @@ describe('the AI score card in the strip', () => {
     await waitFor(() => expect(mockVerdict).toHaveBeenCalledTimes(1))
     await new Promise((r) => setTimeout(r, 0))
     expect(screen.queryByTestId('ai-score-tile')).toBeNull()
+    expect(screen.queryByTestId('overview-ai-prediction')).toBeNull()
+  })
+
+  it('is GONE when the token changes and the second read is refused (no stale figures)', async () => {
+    mockRole = { role: 'org_admin' }
+    mockVerdict.mockResolvedValueOnce(metrics())
+    const { rerender } = render(<ProgrammesLanding />)
+    await screen.findByTestId('ai-score-tile')
+    mockVerdict.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }))
+    mockToken = 'tok2'
+    rerender(<ProgrammesLanding />)
+    await waitFor(() => expect(mockVerdict).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByTestId('ai-score-tile')).toBeNull())
     expect(screen.queryByTestId('overview-ai-prediction')).toBeNull()
   })
 })

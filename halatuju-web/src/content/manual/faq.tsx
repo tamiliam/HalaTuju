@@ -80,11 +80,12 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>What do <strong>Reviewer score</strong> and <strong>QC score</strong> in <strong>By reviewer</strong> mean?</>,
-      a: <>Only organisation admins see <strong>By reviewer</strong>. <strong>Reviewer score</strong> is how often
+      a: <>Only organisation admins and super admins see <strong>By reviewer</strong>. <strong>Reviewer score</strong> is how often
         the AI agreed with the reviewer&rsquo;s own call. <strong>QC score</strong> is how often the AI agreed
         with the final recorded call after QC. Both score the <strong>AI</strong>, not the person. Only cases QC
-        accepted count for the QC score: a case QC sent back does not, and nor do QC checks made before this
-        record began. The QC score shows a dash (&ndash;) until QC has accepted one of that reviewer&rsquo;s
+        accepted count for the QC score: a case QC sent back or rejected does not, and nor do QC checks made before
+        this record began. If a super admin reopens a decided case and no new verdict is recorded, the earlier
+        QC accept still counts. The QC score shows a dash (&ndash;) until QC has accepted one of that reviewer&rsquo;s
         cases.</>,
     },
     {
@@ -101,9 +102,11 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>Yes. <strong>AI prediction</strong> is one of the switches in <strong>Customise</strong> on a
         programme&rsquo;s Overview, and the AI score card follows the same switch. Anyone who holds the settings
         permission that opens Customise can switch it on or off, even if they cannot see AI data themselves:
-        they see only the switch, never the AI data, the same as the other five switches. It is one switch for
-        everyone: switched off, the block and the card are hidden for every person, including QC,
-        organisation admins and the super admin, until it is switched on again. The switch works on programme
+        they see only the switch, never the AI data, the same as the other five switches. Each layout has its own
+        switch: the organisation layout has one, and a gift with its own layout keeps its own. Where it is off,
+        the block and the card are hidden for everyone who opens that page, including QC, organisation admins
+        and super admins. A super admin&rsquo;s platform-wide Overview with no gift chosen applies no layout,
+        so the block always shows there. The switch works on programme
         Overviews only: the <strong>Programmes</strong> page does not follow it, so the block and the card always
         show there for the people allowed to see them.</>,
     },
@@ -156,7 +159,7 @@ export const FAQ: Record<Audience, QA[]> = {
         touch records nothing. On Accept or Confirm decline a Pass and a Fail are recorded; on Reopen or Reject only a Pass is. It
         never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s result, the award or what the student
         sees. The <strong>QC score</strong> in the <strong>By reviewer</strong> table counts only cases you
-        Accept, compared with the final recorded call after your check; a case you send back is not counted.</>,
+        Accept, compared with the final recorded call after your check; a case you send back or reject is not counted.</>,
     },
     {
       q: <>Why is Accept blocked on this case?</>,
