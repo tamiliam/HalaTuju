@@ -177,15 +177,17 @@ export interface ScholarshipApplication {
    * does not recognise. Absent means "no served answer", never "nothing is shown".
    */
   income_shown?: IncomeShownMap | null
-  /** Request #84: per member, what a "working" tick would disagree with in the family details —
-   *  served by `family.earner_tick_conflicts`; absent member = no disagreement. Optional: an older
-   *  api revision does not send it (then nothing is asked). */
-  earner_tick_conflicts?: EarnerTickConflicts | null
+  /** Family list: the people in "Your story" who work or get a pension, one entry per person (a
+   *  role can repeat). null = not worked out (the STR route, or an older api). Optional: an older
+   *  api revision does not send it. Request #84's tick check is gone; its keys are not read. */
+  household_earners?: HouseholdEarner[] | null
+  /** Family list: people who are no longer earners in "Your story". Their papers are kept, not used. */
+  archived_earners?: ArchivedEarner[] | null
 }
 
 export type WorkingMemberRole = 'father' | 'mother' | 'guardian' | 'brother' | 'sister'
-export type EarnerTickConflict = { kind: 'not_working'; occupation: string } | { kind: 'not_listed' }
-export type EarnerTickConflicts = Partial<Record<WorkingMemberRole, EarnerTickConflict>>
+export type HouseholdEarner = { role: WorkingMemberRole; name: string; kind: 'work' | 'pension' }
+export type ArchivedEarner = { role: WorkingMemberRole; name: string; document_ids: number[] }
 
 export async function submitScholarshipApplication(
   payload: Record<string, unknown>,

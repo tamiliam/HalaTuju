@@ -1,0 +1,111 @@
+/**
+ * @jest-environment jsdom
+ *
+ * Family list P4 (replaces request #84's IncomeRouteSwitch.earnerTicks.test.tsx): after submission the
+ * Action Centre's income-route switch no longer asks who works. The salary route sends the list from
+ * "Your story" (the served `income_working_members`, or the working people of the served
+ * `household_earners` when that is empty), carried page -> Action Centre -> switch. No tick chips, no
+ * question; the STR route is unchanged.
+ */
+import { act, fireEvent, render, screen } from '@testing-library/react'
+
+import ActionCentre from './ActionCentre'
+import * as api from '@/lib/api'
+import type { ResolutionItem } from '@/lib/api'
+import type { HouseholdEarner, WorkingMemberRole } from '@/lib/api/application'
+import { readWeb } from '@/test/sourceGuard'
+
+jest.mock('@/lib/api', () => ({
+  __esModule: true,
+  ...jest.requireActual('@/lib/api'),
+  getResolutionItems: jest.fn(),
+  resolveResolutionItem: jest.fn(),
+  listDocuments: jest.fn(),
+  switchIncomeRoute: jest.fn(),
+}))
+jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
+jest.mock('./DocumentHelpCoach', () => ({ __esModule: true, default: () => null, CoachCard: () => null }))
+jest.mock('./IncomeClusterCoach', () => ({ __esModule: true, default: () => null }))
+
+const mockApi = api as jest.Mocked<typeof api>
+const S = 'scholarship.incomeRouteSwitch'
+
+const INCOME_TASK: ResolutionItem = {
+  id: 41, fact: 'income', code: 'income_doc_missing', params: {},
+  prompt: '', kind: 'doc', doc_type: 'salary_slip', status: 'open',
+  source: 'check2' as ResolutionItem['source'], resolution_text: '',
+  created_at: '2026-11-25T09:00:00.000Z', resolved_at: null,
+}
+
+const EARNERS: HouseholdEarner[] = [
+  { role: 'father', name: 'Sample Name A', kind: 'work' },
+  { role: 'mother', name: 'Sample Name B', kind: 'pension' },
+  { role: 'brother', name: 'Sample Name C', kind: 'work' },
+  { role: 'brother', name: 'Sample Name D', kind: 'work' },
+]
+
+/** A submitted student with an open income task; the switch is opened. */
+async function openSwitch(salaryMembers: WorkingMemberRole[] | null, householdEarners: HouseholdEarner[] | null) {
+  mockApi.getResolutionItems.mockResolvedValue({ open: [INCOME_TASK], resolved: [] })
+  mockApi.listDocuments.mockResolvedValue({ documents: [] })
+  mockApi.switchIncomeRoute.mockResolvedValue({ income_route: 'salary', requirements: { route: 'salary', members: [], compulsory: [], optional: [] } })
+  render(<ActionCentre token="test-token" applicationId={7} formLocked
+    salaryMembers={salaryMembers} householdEarners={householdEarners} />)
+  fireEvent.click(await screen.findByText(`${S}.cta`))
+}
+const confirmButton = () => screen.getByText(`${S}.confirm`) as HTMLButtonElement
+
+beforeEach(() => { jest.clearAllMocks() })
+
+describe('family list P4: the switch sends who works from "Your story"', () => {
+  it('the salary route shows no tick chips and no question', async () => {
+    await openSwitch(['father'], EARNERS)
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    expect(screen.queryByText(`${S}.membersQ`)).toBeNull()
+    expect(screen.queryByText(`${S}.member.father`)).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('the served list is what the salary route sends', async () => {
+    await openSwitch(['father', 'brother'], EARNERS)
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    expect(confirmButton().disabled).toBe(false)
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
+      7, { income_route: 'salary', income_working_members: ['father', 'brother'] }, { token: 'test-token' })
+  })
+
+  it('an empty served list falls back to the working earners, each role once (a pension is not work)', async () => {
+    await openSwitch([], EARNERS)
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
+      7, { income_route: 'salary', income_working_members: ['father', 'brother'] }, { token: 'test-token' })
+  })
+
+  it('nobody who works: the salary route cannot be confirmed and nothing is sent', async () => {
+    await openSwitch(null, null)
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    expect(confirmButton().disabled).toBe(true)
+    fireEvent.click(confirmButton())
+    expect(mockApi.switchIncomeRoute).not.toHaveBeenCalled()
+  })
+
+  it('the STR route is unchanged: whose name, then it sends that earner', async () => {
+    await openSwitch(['father'], EARNERS)
+    fireEvent.click(screen.getByText(`${S}.route.str`))
+    expect(screen.getByText(`${S}.earnerQ`)).toBeTruthy()
+    expect(confirmButton().disabled).toBe(true)
+    fireEvent.click(screen.getByText(`${S}.member.mother`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
+      7, { income_route: 'str', income_earner: 'mother' }, { token: 'test-token' })
+  })
+})
+
+it('the application page hands the served lists to the (locked) Action Centre, and no tick conflicts', () => {
+  const page = readWeb('src/app/scholarship/application/page.tsx', 'the page that mounts the post-submit Action Centre')
+  expect(page).toContain('salaryMembers={app.income_working_members}')
+  expect(page).toContain('householdEarners={app.household_earners}')
+  expect(page).not.toContain('earner_tick_conflicts')
+})

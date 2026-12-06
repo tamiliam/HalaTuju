@@ -66,15 +66,18 @@ describe('TD-460(b) — the income wizard shows a failed save', () => {
     expect(screen.getByText(`${W}.tryAgain`)).toBeTruthy()
   })
 
-  it('L1: a failed toggle + Try again keeps Mother ticked and sends the ticked list', async () => {
+  // Family list P4: the salary route's member ticks are gone (the earner list comes from "Your
+  // story"), so L1 now pins the same promise on the salary route's remaining answer, the route:
+  // Try again re-sends the exact failed value and the answer stays shown.
+  it('L1: a failed route answer on the salary route + Try again re-sends that exact value', async () => {
     wizard(salaryApp)
     offline()
-    await click('member.mother')
-    expect(lastPatch()).toEqual({ income_working_members: ['father', 'mother'] })
+    await click('yes')
+    expect(lastPatch()).toEqual({ income_route: 'str' })
     expect(screen.getByText(NOT_SAVED)).toBeTruthy()
     await click('tryAgain')
-    expect(lastPatch()).toEqual({ income_working_members: ['father', 'mother'] })   // re-sent, not toggled
-    expect(screen.getByText(`✓ ${W}.member.mother`, { exact: false })).toBeTruthy()
+    expect(lastPatch()).toEqual({ income_route: 'str' })   // re-sent as it was
+    expect(screen.getByText(`${W}.q2Str`)).toBeTruthy()
     expect(screen.queryByText(NOT_SAVED)).toBeNull()
   })
 

@@ -1259,6 +1259,14 @@
       "story": {
         "langNote": "Tell us about yourself in your own words — in Bahasa Melayu, English, or Tamil, whichever you're most comfortable with. There are no wrong answers.",
         "soiNote": "Have more to say? You can upload a Statement of Intent in the Documents step.",
+        "dropNote": {
+          "one": "Because of this change, we will no longer use the documents of your {role} {name}. We keep them. If you change this back, we will use them again.",
+          "many": "Because of this change, we will no longer use the documents of {names}. We keep them. If you change this back, we will use them again.",
+          "noName": "Because of this change, we will no longer use the documents of your {role}. We keep them. If you change this back, we will use them again.",
+          "pair": "your {role} {name}",
+          "pairNoName": "your {role}",
+          "and": "and"
+        },
         "cardA": {
           "title": "About your family",
           "parentsHeading": "Your parents or guardians",
@@ -1509,27 +1517,21 @@
       },
       "income": {
         "title": "Proof of household income",
+        "earnersTitle": "Who in your household earns an income or pension?",
+        "earnersTip": "This list comes from {story}: everyone there who works or gets a pension. If a person is no longer in this list, we keep their documents, but we do not use them.",
+        "editStoryAsk": "Missing someone, or something wrong?",
+        "editStoryLink": "Edit {story}",
         "wizard": {
           "intro": "Tell us about your family's situation. The more you can share, the faster we can approve your application — and the less chance of a delay.",
           "q1": "Do you have an STR (Sumbangan Tunai Rahmah) document?",
           "q2": "Whose income are you showing us?",
           "q2Str": "Whose STR document are you providing?",
-          "q2Multi": "Select all household members who are currently working (you may choose more than one):",
           "member": {
             "father": "Father",
             "mother": "Mother",
             "guardian": "Legal guardian",
             "brother": "Elder brother",
             "sister": "Elder sister"
-          },
-          "earnerCheck": {
-            "askNotWorking": "You are ticking {who} as working, but your family details say: {status}.",
-            "askNotListed": "You are ticking {who} as working, but your family details do not list this person.",
-            "askCheck": "Please check. If your family details are out of date, update them too. We ask for an IC and proof of income for everyone ticked here.",
-            "confirm": "Yes, they work",
-            "cancel": "No, leave unticked",
-            "noteNotWorking": "{who} is ticked as working, but your family details say: {status}. Please check which answer is right and correct the other.",
-            "noteNotListed": "{who} is ticked as working, but your family details do not list this person. Please check which answer is right and correct the other."
           },
           "icHelp": {
             "father": "A photo of your father's MyKad. We use it to verify the income documents that are usually issued in their name.",
@@ -2091,7 +2093,6 @@
         "salary": "We don't receive STR"
       },
       "earnerQ": "Whose name is the STR registered in?",
-      "membersQ": "Who in your household earns an income? Tick everyone.",
       "member": {
         "father": "Father",
         "mother": "Mother",

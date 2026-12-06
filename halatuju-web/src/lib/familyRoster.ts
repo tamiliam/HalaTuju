@@ -144,3 +144,29 @@ export function siblingSplitPayload(
   if (finished == null) return { siblings_finished_tertiary: null, siblings_finished_away: null }
   return { siblings_finished_tertiary: finished, siblings_finished_away: Math.min(Math.max(away ?? 0, 0), finished) }
 }
+
+/** Family list P4: the "Your story" label key for a role (father and mother have their own keys). */
+export function storyRoleKey(role: string): string {
+  const CA = 'scholarship.nextSteps.story.cardA'
+  return role === 'father' || role === 'mother' ? `${CA}.${role}` : `${CA}.role.${role}`
+}
+
+type Archived = { role: string; name: string; document_ids?: number[] | null }
+
+/** Family list P4: the people a Story save took off the earner list. They are in `archived_earners`
+ *  after the save but were not before it, and they have papers on file. Salary route only. A role can
+ *  repeat, so people are matched by role and name, and counted (two unnamed brothers stay two). */
+export function droppedBySave<A extends Archived>(
+  before: { archived_earners?: A[] | null },
+  after: { archived_earners?: A[] | null; income_route?: string | null },
+): A[] {
+  if (after.income_route !== 'salary') return []
+  const key = (p: Archived) => `${p.role}|${(p.name || '').trim()}`
+  const seen = new Map<string, number>()
+  for (const p of before.archived_earners || []) seen.set(key(p), (seen.get(key(p)) || 0) + 1)
+  return (after.archived_earners || []).filter((p) => {
+    const left = seen.get(key(p)) || 0
+    if (left > 0) { seen.set(key(p), left - 1); return false }
+    return (p.document_ids || []).length > 0
+  })
+}

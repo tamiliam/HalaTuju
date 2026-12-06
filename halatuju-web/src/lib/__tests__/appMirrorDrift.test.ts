@@ -209,13 +209,16 @@ describe('the income route switch — IncomeRouteSwitch.tsx vs wizardComplete (l
 describe('the income wizard component — IncomeWizard.tsx', () => {
   const wiz = web('src/components/ScholarshipDocuments/IncomeWizard.tsx')
 
-  it('the prefilled working members are persisted, as effective_working_members reconstructs them', () => {
+  // Family list P4 (plan item 8): the wizard no longer WRITES the roster-seeded working members; the
+  // api works them out from "Your story" (and effective_working_members still rebuilds an empty list).
+  it('the prefilled working members are not written; effective_working_members reconstructs them', () => {
     const rel = readApi('apps/scholarship/income_engine/relationships.py')
     const fn = rel.slice(rel.indexOf('def effective_working_members('), rel.indexOf('def member_relationship_status('))
     expect(fn).toContain('tagged_members')       // (1) the members the tagged documents name
     expect(fn).toContain('earning_members')      // (2) else the declared earners on the roster
     expect(wiz).toContain('income_working_members')
-    expect(wiz).toMatch(/patch\.income_working_members\s*=/)
+    expect(wiz).not.toMatch(/patch\.income_working_members\s*=/)
+    expect(wiz).not.toMatch(/save\(\{\s*income_working_members/)
   })
 
   it("the card's slot match: (type, member) pair, or a legacy untagged copy for the STR-earner docs", () => {

@@ -41,7 +41,7 @@ import { clusterAnchorKey } from '@/lib/documentHelp'
 import { servedRefuses } from '@/lib/incomeShown'
 import { CollapsibleSection } from './cards'
 import { useFailedSaves, SaveFailedAlert, ANSWER_FIELDS } from './failedSaves'
-import { useEarnerTickCheck } from './EarnerTickCheck'
+import HouseholdEarners from './HouseholdEarners'
 import { Pills, Question, type RenderCard } from './incomeWizardParts'
 import IncomeStrRoute from './IncomeStrRoute'
 import IncomeSalaryRoute from './IncomeSalaryRoute'
@@ -64,6 +64,7 @@ export default function IncomeWizard({
   onChange,
   docs,
   lang,
+  onEditStory,
 }: {
   app: ScholarshipApplication
   token: string | null
@@ -72,6 +73,8 @@ export default function IncomeWizard({
   onChange?: () => void
   docs: ApplicantDocument[]
   lang: string
+  /** Family list P4: opens the "Your story" tab (the earner list's Edit link). */
+  onEditStory?: () => void
 }) {
   // Q1 prefills from the Apply-stage STR declaration (receives_str): had STR → 'str' (Yes),
   // else 'salary' (No). The student can change it.
@@ -97,10 +100,8 @@ export default function IncomeWizard({
   })
   // #1: the prefill above only runs on first mount (useState), so a roster filled or refetched
   // AFTER the income step initialised wouldn't flow through. Keep the salary-route "who works"
-  // default in sync with the family roster UNTIL the student explicitly customises it (then we
-  // respect their choice). Source of truth: the persisted income_working_members is non-empty
-  // once they save, and `touchedMembers` covers the moment before that save round-trips.
-  const [touchedMembers, setTouchedMembers] = useState(false)
+  // default in sync with the family roster while nothing is served (family list P4: the student no
+  // longer ticks, so the served list, when there is one, is used as it is; see `members` below).
 
   const saves = useFailedSaves()   // TD-460(b): a failed save is SHOWN by field, never swallowed
   const save = async (patch: Record<string, unknown>) => {
@@ -114,23 +115,16 @@ export default function IncomeWizard({
     } catch { saves.settle(ticket, false) }
   }
 
-  // Persist the prefilled route once (so the verdict reflects the declaration), AND — on the
-  // salary route — persist the roster-seeded "who works" so it isn't left silently empty when
-  // the student accepts the prefill and just uploads. The uploads get tagged to the earner, but
-  // income_working_members was previously only saved on an explicit toggle, so an accepted prefill
-  // left tagged docs disagreeing with an empty list → income read as Optional/undeclared. (Backend
-  // mirror: income_engine.effective_working_members reconstructs the same fallback.) drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
+  // Persist the prefilled route once (so the verdict reflects the declaration). Family list P4: the
+  // roster-seeded "who works" is NO LONGER written here; the api works the list out from "Your
+  // story" and serves it as `income_working_members` (backend fallback for an empty list:
+  // income_engine.effective_working_members). drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
   useEffect(() => {
     if (!token) return
     const patch: Record<string, unknown> = {}
     if (!app.income_route) patch.income_route = prefillRoute
     // STR route: persist the defaulted earner so the backend agrees with the pre-selected pill.
     if ((app.income_route || prefillRoute) === 'str' && !app.income_earner) patch.income_earner = defaultEarner
-    const routeIsSalary = (app.income_route || prefillRoute) === 'salary'
-    if (routeIsSalary && !(app.income_working_members && app.income_working_members.length)
-        && rosterEarners.length) {
-      patch.income_working_members = rosterEarners
-    }
     if (Object.keys(patch).length) {
       updateScholarshipDetails(app.id, patch, { token })
         .then(() => onChange?.())
@@ -140,9 +134,8 @@ export default function IncomeWizard({
   }, [])
 
   // #1: re-seed the roster-derived "who works" / earner default when the roster changes, as long
-  // as the student hasn't explicitly chosen (touched, or already saved a non-empty selection).
+  // as nothing is served (a served non-empty list is used as it is).
   useEffect(() => {
-    if (touchedMembers) return
     if (app.income_working_members && app.income_working_members.length) return
     const next = earningMembers(app) as WorkingMember[]
     setAns((a) => {
@@ -153,14 +146,18 @@ export default function IncomeWizard({
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seeds only when the roster fields change (JSON key, not object identity); app itself changes every refresh
   }, [app.father_occupation, app.mother_occupation,
-      JSON.stringify(app.other_family_members), app.income_working_members, touchedMembers])
+      JSON.stringify(app.other_family_members), app.income_working_members])
 
   const iq = (k: string) => t(`scholarship.docs.income.wizard.${k}`)
 
+  // Family list P4: who works is the SERVED list (worked out from "Your story"), so a Story edit
+  // shows here after the refresh; the roster-seeded local list only fills in while none is served.
+  const members: WorkingMember[] = app.income_working_members && app.income_working_members.length
+    ? app.income_working_members as WorkingMember[] : ans.income_working_members
   const answers = {
     income_route: ans.income_route as IncomeRoute,
     income_earner: ans.income_earner as IncomeEarner,
-    income_working_members: ans.income_working_members,
+    income_working_members: members,
     income_declared: ans.income_declared,
   }
 
@@ -284,14 +281,6 @@ export default function IncomeWizard({
   // that INVITES more evidence rather than demanding it — so the tab never reads as a wall.
   const incomeSatisfied = strComplete || salaryComplete
 
-  // Salary route — toggle a working household member in/out of the multi-select.
-  const MEMBER_OPTIONS: WorkingMember[] = ['father', 'mother', 'guardian', 'brother', 'sister']
-  const members = ans.income_working_members
-  // #84: a tick the family details disagree with is asked about before it is saved (EarnerTickCheck).
-  // #1: only a tick that actually changes (a direct save or "Yes") stops the roster sync; "No" does not.
-  const tickCheck = useEarnerTickCheck({ conflicts: app.earner_tick_conflicts, members, t, route: ans.income_route,
-    saveMembers: (next) => { setTouchedMembers(true); save({ income_working_members: next }) } })
-
   // STR-route checklist display order: income evidence first, then the earner IC,
   // then the relationship doc.
   const DISPLAY_ORDER = ['str', 'salary_slip', 'epf', 'water_bill', 'electricity_bill',
@@ -353,7 +342,8 @@ export default function IncomeWizard({
           onPick={(v) => save({ income_route: v })} />
       </Question>
 
-      {/* Q2 — STR route: a single earner. Salary route: tick everyone who works. */}
+      {/* Q2 — STR route: a single earner. Salary route: the earner list from "Your story" (family
+          list P4; request #84's tick boxes and their check are gone). */}
       {ans.income_route === 'str' ? (
         <Question label={iq('q2Str')}>
           <Pills selected={ans.income_earner}
@@ -361,22 +351,7 @@ export default function IncomeWizard({
             onPick={(v) => save({ income_earner: v })} />
         </Question>
       ) : (
-        <Question label={iq('q2Multi')}>
-          <div className="flex flex-wrap gap-2 mt-1.5">
-            {MEMBER_OPTIONS.map((m) => {
-              const on = members.includes(m)
-              return (
-                <button key={m} type="button" onClick={(e) => tickCheck.toggle(m, e.currentTarget)}
-                  className={`min-h-11 text-sm px-4 py-2 rounded-full border transition-colors ${
-                    on ? 'bg-brand-fill text-brand-fill-ink border-primary-600'
-                       : 'text-ground-600 border-ground-300 hover:border-primary-400'}`}>
-                  {on ? '✓ ' : ''}{iq(`member.${m}`)}
-                </button>
-              )
-            })}
-          </div>
-          {tickCheck.node}
-        </Question>
+        <HouseholdEarners earners={app.household_earners} fallbackRoles={members} t={t} onEditStory={onEditStory} />
       )}
 
       <SaveFailedAlert saves={saves} fields={ANSWER_FIELDS} onRetry={save} iq={iq} />

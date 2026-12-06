@@ -1259,6 +1259,14 @@
       "story": {
         "langNote": "Ceritakan tentang diri anda dengan kata-kata sendiri — dalam Bahasa Melayu, Bahasa Inggeris, atau Tamil, mana-mana yang anda lebih selesa. Tiada jawapan yang salah.",
         "soiNote": "Ada lebih banyak yang ingin disampaikan? Anda boleh memuat naik Penyataan Niat dalam langkah Dokumen.",
+        "dropNote": {
+          "one": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {role} anda, {name}. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "many": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {names}. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "noName": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {role} anda. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "pair": "{role} anda {name}",
+          "pairNoName": "{role} anda",
+          "and": "dan"
+        },
         "cardA": {
           "title": "Tentang keluarga anda",
           "parentsHeading": "Ibu bapa atau penjaga anda",
@@ -1509,27 +1517,21 @@
       },
       "income": {
         "title": "Bukti pendapatan isi rumah",
+        "earnersTitle": "Siapakah dalam isi rumah anda yang mempunyai pendapatan atau pencen?",
+        "earnersTip": "Senarai ini diambil daripada {story}: semua yang bekerja atau menerima pencen. Jika seseorang tiada lagi dalam senarai ini, kami masih menyimpan dokumennya, tetapi kami tidak menggunakannya.",
+        "editStoryAsk": "Ada yang tertinggal atau salah?",
+        "editStoryLink": "Sunting {story}",
         "wizard": {
           "intro": "Beritahu kami tentang situasi keluarga anda. Lebih banyak yang anda kongsi, lebih cepat kami boleh meluluskan permohonan anda — dan kurang kemungkinan tertangguh.",
           "q1": "Adakah anda mempunyai dokumen STR (Sumbangan Tunai Rahmah)?",
           "q2": "Pendapatan siapa yang anda tunjukkan kepada kami?",
           "q2Str": "Dokumen STR siapa yang anda berikan?",
-          "q2Multi": "Pilih semua ahli isi rumah yang sedang bekerja (anda boleh pilih lebih daripada satu):",
           "member": {
             "father": "Bapa",
             "mother": "Ibu",
             "guardian": "Penjaga sah",
             "brother": "Abang",
             "sister": "Kakak"
-          },
-          "earnerCheck": {
-            "askNotWorking": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}.",
-            "askNotListed": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini.",
-            "askCheck": "Sila semak. Jika butiran keluarga anda sudah lapuk, kemas kini juga. Kami meminta IC dan bukti pendapatan bagi setiap orang yang ditanda di sini.",
-            "confirm": "Ya, mereka bekerja",
-            "cancel": "Tidak, jangan tanda",
-            "noteNotWorking": "{who} ditanda sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}. Sila semak jawapan mana yang betul dan betulkan yang satu lagi.",
-            "noteNotListed": "{who} ditanda sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini. Sila semak jawapan mana yang betul dan betulkan yang satu lagi."
           },
           "icHelp": {
             "father": "Gambar MyKad bapa anda. Kami menggunakannya untuk mengesahkan dokumen pendapatan yang biasanya dikeluarkan atas namanya.",
@@ -2091,7 +2093,6 @@
         "salary": "Kami tidak menerima STR"
       },
       "earnerQ": "STR didaftarkan atas nama siapa?",
-      "membersQ": "Siapa dalam isi rumah anda yang memperoleh pendapatan? Tandakan semua.",
       "member": {
         "father": "Bapa",
         "mother": "Ibu",
