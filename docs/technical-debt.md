@@ -13097,3 +13097,19 @@ One line each. These touch neither money nor identity. The entries above carry t
 - TD-653: a slot Removed before migration 0213 starts its count from the copies left.
 - TD-595: the award-email job sends over the network while holding the locks.
 - TD-596: the Reviewers list still reads each row's work with correlated subqueries (performance).
+
+### [TD-EPF-1] The live EPF rules read puts the parent's IC in `employer`; the "000000000" no-employer proof is lost - high
+
+**Raised 2026-12-06 (EPF Gate 1, OCR-18 step 2, local truth keys, counts only).** `doc_parse_epf._parse_epf` reads `employer` as the first `\d{6,}` run of `find_value(text, 'no. majikan')`. On 11 of 28 held-out statements (7 PDF, 4 photo) that run is the member's 12-digit IC number, not the No. Majikan. On 4 of them the statement prints "000000000" (no employer on the statement date), so `income_engine.salary_figures.epf_no_employer` (implied salary 0, and the unemployment corroboration in `income_engine.occupation`) never sees the proof. This reader is ALREADY live (rules first, no switch); the relaxed switch does not touch it. It is an eligibility / money path, so it is a sprint, not a small change. **Fix:** read the No. Majikan value from its own label only (never a 12-digit IC shape); add tests from synthetic twins of both layouts; bump `EPF_PARSER_VERSION`; adversarial review before the push; owner phone check. The owner decides urgency (asked by the lead, 6 Dec).
+
+### [TD-EPF-2] The EPF rules read gives a wrong statement_date on 3 of 28 statements - medium
+
+**Raised 2026-12-06 (EPF Gate 1).** On 2 held-out statements the printed Tarikh Penyata is not found, so `statement_date` falls back to the year alone (`epf_shown_date(...) or year`). On 1 statement it holds a 24-character string that is not a date. The statement date feeds the document's age. **Fix:** read the date only in a date shape after its label; blank (not the year) when not certain, if the age rules accept a blank; tests from synthetic twins.
+
+### [TD-EPF-3] On a photo, the EPF rules read copies an OCR letter drop into the member name - medium
+
+**Raised 2026-12-06 (EPF Gate 1).** On 1 held-out photo statement the Vision OCR text drops 1 letter of 1 name word; `_parse_epf` copies the line after "SULIT DAN PERSENDIRIAN" as it is, so the stored name is wrong (a guarded field in Gate 1). The name match should then fail closed, but the read is still a wrong lock. **Fix:** consider sending photo statements whose name is not confirmed elsewhere to the AI read, or accept as an OCR limit (owner call).
+
+### [TD-EPF-4] The dry run's `_tidy_amount` keeps a glued "RM12345.60" as text - low
+
+**Raised 2026-12-06 (EPF Gate 1, harness only, not live).** `eval/ocr_first_dryrun._tidy_amount` strips `\bRM\b`, which does not match "RM" glued to a digit, so a parser amount like "RM12345.60" never compares equal to a plain number. In the EPF gate run this made every balance look wrong until a scratch runner used its own tidy. **Fix:** strip `RM` without word boundaries; add 'epf' to `TRUTH_NAMES` and the EPF amount fields to `_tidier`, so the next EPF gate runs through the tool itself; tests in `tests/test_ocr_first_dryrun.py`.
