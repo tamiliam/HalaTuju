@@ -4798,11 +4798,8 @@
       "helpScholarship": "Permohonan biasiswa",
       "scholarshipAppliedHold": "Biasiswa dipohon/dipegang",
       "header": {
-        "identityVerified": "Identiti disahkan",
-        "nricVerified": "NRIC disahkan",
         "nric": "NRIC",
         "born": "Tempat lahir",
-        "partner": "Rakan",
         "assignedTo": "Penilai ditugaskan",
         "contact": "Hubungan",
         "editParentPhone": "Edit telefon ibu bapa",

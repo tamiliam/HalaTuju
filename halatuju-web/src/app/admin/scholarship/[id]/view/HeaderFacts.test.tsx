@@ -49,14 +49,16 @@ describe('HeaderFacts', () => {
 
   it('the partner chip shows for a source, with the name as text on a phone', () => {
     render(<HeaderFacts app={mk({ source: { id: 1, code: 'sample_org', name: 'Sample Org Name' }, referral_source: 'sample_org' })} t={t} vtip={none} />)
-    const chip = screen.getByTitle('admin.scholarship.header.partner')
+    // The hover title is the partner's full name (the old header's title).
+    const chip = screen.getByTestId('partner-chip')
+    expect(chip.getAttribute('title')).toBe('Sample Org Name')
     expect(chip.className).toContain('max-md:rounded-md')
     expect(chip.textContent).toContain('Sample Org Name')
   })
 
   it('no partner chip without a source', () => {
     render(<HeaderFacts app={mk()} t={t} vtip={none} />)
-    expect(screen.queryByTitle('admin.scholarship.header.partner')).toBeNull()
+    expect(screen.queryByTestId('partner-chip')).toBeNull()
   })
 
   it('leaves out a date that is not there, and shows a dash for no reviewer', () => {

@@ -54,7 +54,7 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
                 <HeaderIcon name="chevronLeft" className="h-4 w-4 md:hidden" /><span className="max-md:hidden">‹ {prev}</span>
               </Link>
             ) : (
-              <span aria-label={prev} className={`${STEP} text-ground-300`}>
+              <span role="link" aria-disabled="true" aria-label={prev} className={`${STEP} text-ground-300`}>
                 <HeaderIcon name="chevronLeft" className="h-4 w-4 md:hidden" /><span className="max-md:hidden">‹ {prev}</span>
               </span>
             )}
@@ -66,7 +66,7 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
                 <span className="max-md:hidden">{next} ›</span><HeaderIcon name="chevronRight" className="h-4 w-4 md:hidden" />
               </Link>
             ) : (
-              <span aria-label={next} className={`${STEP} text-ground-300`}>
+              <span role="link" aria-disabled="true" aria-label={next} className={`${STEP} text-ground-300`}>
                 <span className="max-md:hidden">{next} ›</span><HeaderIcon name="chevronRight" className="h-4 w-4 md:hidden" />
               </span>
             )}

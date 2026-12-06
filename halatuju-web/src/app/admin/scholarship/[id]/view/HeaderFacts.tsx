@@ -41,7 +41,8 @@ export function HeaderFacts({ app, t, vtip }: { app: AdminScholarshipDetail; t: 
         <IconFact icon="pin" label={t('admin.scholarship.header.born')} testId="birth-state">{born}</IconFact>
       )}
       {refTag && (
-        <span title={t('admin.scholarship.header.partner')}
+        // The hover title is the partner's FULL name, as the old header showed it (pinned by view.referral).
+        <span title={refName} data-testid="partner-chip"
           className={`rounded-full border border-ground-200 px-2 py-0.5 font-medium text-ground-600 ${PHONE_PILL_SM}`}>
           {refTag}
           {/* The full name is TEXT on a phone (TD-480): a `title` is hover-only, and a phone has no hover. */}
