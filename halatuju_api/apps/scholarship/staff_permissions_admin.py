@@ -368,8 +368,8 @@ def plan_change(target, asked, *, by=None):
     Returns ``{'before', 'after', 'added', 'removed', 'stored', 'custom', 'v2_held', 'v2_gaps',
     'consequences'}`` — the
     keys as lists, today's in catalogue order then the v2 page keys (`held_set`); ``stored`` is what
-    the column will hold (None = the preset: M2b D7, only when the old part IS the role's preset and
-    no v2 key is asked). M2d D7: ``v2_gaps`` are the pages ``after`` holds short of Scholars, and
+    the column will hold (S6a: always a list, the preset too; `is_custom` compares it with the role's
+    preset). M2d D7: ``v2_gaps`` are the pages ``after`` holds short of Scholars, and
     ``consequences`` ends with `SCHOLARS_NEEDED` whenever there is one."""
     from apps.courses import staff_permissions as sp
     _refuse_target(target, by)
@@ -393,11 +393,10 @@ def plan_change(target, asked, *, by=None):
             'not_held', 403, 'You can only give a permission you hold yourself.', keys=gives)
     _refuse_unlisted(target, after)
     _refuse_stranding(target, before, after)
-    old = tuple(k for k in after if k in sp.CATALOGUE)
     if lead:     # M3c (D1): always a list; `manage_team` comes with the key (S2), never stored
         stored = [k for k in after if k not in sp.LEAD_BY_ROLE]
-    else:
-        stored = None if old == sp.preset_for(target.role) and old == after else list(after)
+    else:        # S6a: an explicit list, the preset too (never NULL)
+        stored = list(after)
     shadow = copy.copy(target)
     shadow.permissions = stored
     gaps = scholars_gaps(after)

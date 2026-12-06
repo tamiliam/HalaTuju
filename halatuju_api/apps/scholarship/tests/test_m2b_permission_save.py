@@ -76,12 +76,12 @@ class Save(TestCase):
                 self.assertEqual(r.status_code, 200, r.content[:300])
                 self.assertIn(key, self.fresh(rev).permissions)
 
-    def test_null_only_for_the_old_preset_with_no_v2_key(self):
+    def test_the_old_preset_with_no_v2_key_is_stored_as_a_list(self):
         a = make_admin('admin', owning_org=self.org, pre_m2b=True)          # a NULL row
         _patch(self.lead, a, [*ADMIN, 'team.view'], v2=True)
         self.assertEqual(self.fresh(a).permissions, [*ADMIN, 'team.view'])
         _patch(self.lead, a, ADMIN, v2=True)
-        self.assertIsNone(self.fresh(a).permissions)
+        self.assertEqual(self.fresh(a).permissions, ADMIN)                # S6a: a list, never NULL
 
     def test_the_admin_preset_on_both_parts_is_not_custom_and_an_unchanged_save_writes_nothing(self):
         a = make_admin('admin', owning_org=self.org, pre_s4=True)           # the post-0097 shape; S4: the preset (Q-E)
@@ -170,7 +170,7 @@ class TableMoves(TestCase):
                          permissions=['review', 'see_all', 'spending', *v2.ADMIN_PRESET_V2])
         target, plan = sta.change(rev.pk, sta.ADMINS, 'remove', by=self.lead)
         target.refresh_from_db()
-        self.assertEqual((target.role, target.permissions), ('reviewer', None))
+        self.assertEqual((target.role, target.permissions), ('reviewer', ['review']))
         self.assertEqual(st.tables(target), ('reviewers',))
         self.assertFalse(plan['opens_admin_pages'])
 
@@ -178,7 +178,7 @@ class TableMoves(TestCase):
         rev = make_admin('reviewer', owning_org=self.org, permissions=['review', 'team.view'])
         target, _ = sta.change(rev.pk, sta.ADMINS, 'remove', by=self.lead)
         target.refresh_from_db()
-        self.assertEqual((target.permissions, st.tables(target)), (None, ('reviewers',)))
+        self.assertEqual((target.permissions, st.tables(target)), (['review'], ('reviewers',)))
 
     def test_add_to_reviewers_keeps_the_v2_part(self):
         a = make_admin('admin', owning_org=self.org, pre_s4=True)   # S4: the admin preset (Q-E), not 0101's grant
@@ -191,7 +191,7 @@ class TableMoves(TestCase):
         a = make_admin('admin', owning_org=self.org, permissions=['review', 'see_all'])
         target, _ = sta.change(a.pk, sta.ADMINS, 'remove', by=self.lead)
         target.refresh_from_db()
-        self.assertEqual((target.role, target.permissions), ('reviewer', None))
+        self.assertEqual((target.role, target.permissions), ('reviewer', ['review']))
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

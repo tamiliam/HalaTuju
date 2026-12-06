@@ -25,8 +25,8 @@ otherwise keep them seated — their `role`:
                      Q2b: one Admin, the same as an invited Admin — they OPEN the admin work pages). The org
                      admin's stored ['review'] goes back to NULL. Refused while they hold open cases.
 
-⚠ A KEY SET EQUAL TO THE (new) ROLE'S PRESET IS STORED AS NULL, as the editor stores it, so "custom" stays
-derivable. A preset row is MATERIALISED before a key is added, so nobody loses anything by an Add.
+⚠ S6a: A TEAM ROLE'S KEYS ARE ALWAYS STORED AS A LIST, the preset too (`is_custom` compares the list), never
+NULL. A preset row is MATERIALISED before a key is added, so nobody loses anything by an Add.
 
 ⚠ REFUSED: the person's LAST table ("revoke instead"); an Add for a revoked or inactive row (since M2c, owner
 R3, a suspended person may be REMOVED, under the same work checks, planned on the groups a Restore gives
@@ -180,8 +180,7 @@ def _refuse_basic(target, remove=False):
 
 
 def _stored_set(role, after):
-    from apps.courses import staff_permissions as sp
-    return None if tuple(after) == sp.preset_for(role) else list(after)
+    return list(after)     # S6a: an explicit list, the preset too (`_v2_part` has the last word)
 
 
 def _plan_add(target, table):
@@ -193,11 +192,11 @@ def _plan_add(target, table):
         if table == ADMINS:
             keys = list(ADD_KEYS[ADMINS])
             return {'role': 'admin', 'before': [], 'after': keys, 'stored': keys}
-        return {'role': 'reviewer', 'before': [], 'after': ['review'], 'stored': None}
+        return {'role': 'reviewer', 'before': [], 'after': ['review'], 'stored': ['review']}
     if target.is_member:
         # M1a (brief §2 item 7): "No group" joins Admins with the `admin` preset, Reviewers with `reviewer`'s.
         role = 'admin' if table == ADMINS else 'reviewer'
-        return {'role': role, 'before': [], 'after': list(sp.preset_for(role)), 'stored': None}
+        return {'role': role, 'before': [], 'after': list(sp.preset_for(role)), 'stored': list(sp.preset_for(role))}
     if _in(target, table):
         raise Refused('already_in', 400, f'{target.name} is already in this table.')
     before = list(sp.resolve(target))
@@ -285,8 +284,8 @@ def _v2_part(target, table, action, out):
     """M2b D8: the stored v2 page keys a table change leaves, appended to the plan's `before` / `after`
     (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin`,
     adds `ADMIN_PRESET_V2`; leaving Admins (a Remove from it, or becoming a mentor login / "No group")
-    strips every v2 key; anything else keeps them. The lead tier stores none. NULL only when the old
-    part is the new role's preset and no v2 key is left (`asked_set`'s rule). True when the admin work
+    strips every v2 key; anything else keeps them. The lead tier stores none. S6a: a team role always
+    stores the list; NULL only for a mentor login or "No group" (no key at all). True when the admin work
     pages become stored (the confirm's `opens_admin_pages`)."""
     from apps.courses import staff_permissions as sp
     from . import staff_permissions_admin as spa
@@ -302,7 +301,7 @@ def _v2_part(target, table, action, out):
         after_v2 = before_v2
     old_after = tuple(out['after'])
     out['before'], out['after'] = [*out['before'], *before_v2], [*old_after, *after_v2]
-    out['stored'] = None if old_after == sp.preset_for(out['role']) and not after_v2 else list(out['after'])
+    out['stored'] = None if out['role'] not in sp.TEAM_ROLES and not out['after'] else list(out['after'])
     work = set(v2.ADMIN_WORK_V2)
     return work <= set(after_v2) and not work <= set(before_v2)
 

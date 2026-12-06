@@ -36,7 +36,7 @@ class DemotingAMigratedOrgAdmin(TestCase):
                 self.assertEqual(lead.permissions, ['review', *ORG_ADMIN_MIGRATED])  # migrated by 0098, 0099
                 held = [*sp.resolve(lead), *v2.org_admin_v2(lead), sp.ORG_ADMIN_KEY]   # S2 / M4a: the powers, by 0100
                 after = admin_site_role_change(lead, role)
-                self.assertEqual((after.role, after.permissions), (role, None))
+                self.assertEqual((after.role, after.permissions), (role, list(sp.preset_for(role))))   # S6a: a list
                 self.assertEqual(sp.resolve(after), sp.preset_for(role))
                 self.assertEqual(v2.stored_v2(after), ())
                 fresh = make_admin(role, owning_org=self.org, pre_m2b=True)          # a NULL row of the role

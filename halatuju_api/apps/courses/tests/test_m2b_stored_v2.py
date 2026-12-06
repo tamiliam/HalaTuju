@@ -46,7 +46,7 @@ class AdminPreset(TestCase):
 
     def test_an_invited_admin_starts_with_it(self):
         self.assertEqual(st.invite_permissions('admin'), ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
-        self.assertIsNone(st.invite_permissions('reviewer'))
+        self.assertEqual(st.invite_permissions('reviewer'), ['review'])   # S6a: the preset as a list
 
 
 class Refusals(TestCase):

@@ -86,7 +86,7 @@ class TestRohiniThroughTheScreen(pe._Base):
                                            format='json').status_code, 200)
         self._auth('pe-rv')                                  # same browser tab, old menu
         self.assertEqual(self.client.get(SPENDING).status_code, 403)
-        self.assertIsNone(_fresh(self.reviewer).permissions)  # back on the preset = NULL
+        self.assertEqual(_fresh(self.reviewer).permissions, ['review'])  # back on the preset, as a list (S6a)
 
 
 @override_settings(**API)
@@ -221,7 +221,7 @@ class TestSavingAndHistory(TestCase):
         self.assertIn(f'AUDIT staff_permissions_changed by={self.org_admin.email} target={target.pk}'
                       f' role=reviewer before=review after=review,spending', line)
 
-    def test_the_preset_is_stored_as_null_and_an_unchanged_save_writes_nothing(self):
+    def test_the_preset_is_stored_as_a_list_and_an_unchanged_save_writes_nothing(self):
         # M2b: NULL is only for the old preset with NO v2 key, so this is an admin row before 0097.
         target = make_admin('admin', owning_org=self.org, pre_m2b=True)
         r = _patch(self.org_admin, target, ['payments_prepare', 'see_all', 'scholars', 'spending'])
@@ -231,7 +231,7 @@ class TestSavingAndHistory(TestCase):
         self.assertEqual(_fresh(target).permissions, ['see_all', 'scholars', 'payments_prepare'])
         r = _patch(self.org_admin, target, ['see_all', 'scholars', 'spending', 'payments_prepare'])
         self.assertEqual((r.json()['custom'], r.json()['added']), (False, ['spending']))
-        self.assertIsNone(_fresh(target).permissions)
+        self.assertEqual(_fresh(target).permissions, ['see_all', 'scholars', 'spending', 'payments_prepare'])  # S6a
         self.assertEqual(StaffPermissionChange.objects.count(), 2)
 
     def test_an_empty_set_is_allowed_and_holds_nothing(self):

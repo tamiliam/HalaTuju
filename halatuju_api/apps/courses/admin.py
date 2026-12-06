@@ -96,10 +96,11 @@ class PartnerAdminAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         """M3a review (2026-11-14): `role` stays editable here, so a save that CHANGES it also sets
-        `permissions` to NULL and writes one `staff_permission_changes` row (kind 'role_change', as
+        `permissions` to the new role's preset and writes one `staff_permission_changes` row (kind 'role_change', as
         `staff_lifecycle.change_role`). Since M3a an organisation admin STORES its keys; without the reset
-        they would carry over to the new role. NULL is exactly the pre-M3a reading: a demoted organisation
-        admin gets the new role's preset, and a promoted row reads as the full organisation-admin set."""
+        they would carry over to the new role. A demoted organisation admin gets the new role's preset as an
+        explicit list (S6a: a team role never stores NULL); a promoted row stores NULL, which reads as the
+        full organisation-admin set (`resolve`'s fail-safe)."""
         if not (change and 'role' in form.changed_data):
             return super().save_model(request, obj, form, change)
         from types import SimpleNamespace
@@ -107,7 +108,8 @@ class PartnerAdminAdmin(admin.ModelAdmin):
         from . import staff_activity_hook
         with transaction.atomic():
             old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk)
-            obj.permissions = None
+            from . import staff_permissions as sp
+            obj.permissions = list(sp.preset_for(obj.role)) if obj.role in sp.TEAM_ROLES else None
             super().save_model(request, obj, form, change)
             user = request.user
             by = SimpleNamespace(email=getattr(user, 'email', '') or getattr(user, 'username', ''),

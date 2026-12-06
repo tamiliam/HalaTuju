@@ -133,6 +133,8 @@ ALLOWLIST = {
         "the membership row's OWN role column (which team role it records), not PartnerAdmin.role"),
     'courses/staff_membership.py::sync': ('DISPLAY', 'S6a membership',
         "closes the membership rows by their OWN role column (a write), not PartnerAdmin.role"),
+    'courses/admin.py::PartnerAdminAdmin.save_model': ('DISPLAY', 'S6a membership',
+        "a role change writes the new role's preset as a list (a write, not a gate)"),
     'courses/referral_links.py::mark_refusal': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/staff_permissions.py::org_staff': ('DISPLAY', 'T5a catalogue',
