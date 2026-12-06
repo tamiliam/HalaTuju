@@ -251,6 +251,13 @@ class TitleWithYearTests(SimpleTestCase):
                 self.assertEqual(exam_board_result(stored(**{**STPM_FINAL, 'institution': '',
                                                              'programme': programme})), '')
 
+    def test_a_university_with_the_title_and_a_year_as_programme_is_not_an_exam_board(self):
+        for institution in ('UNIVERSITI MALAYA', 'UNIVERSITI TEST'):
+            with self.subTest(institution=institution):
+                self.assertEqual(exam_board_result(stored(**{
+                    **STPM_FINAL, 'institution': institution,
+                    'programme': 'SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2024'})), '')
+
 
 class StoredVerdictIsPinnedTests(SimpleTestCase):
     def test_stored_verdict_is_a_pin_of_the_semester_reader_model(self):   # review r2, nit 3
@@ -303,6 +310,12 @@ class ServedVerdictTests(TestCase):
             other = create_document(application=self.app, doc_type='school_leaving_cert', storage_path='slc-ok',
                                     content_type='image/jpeg', vision_fields=new_vf(stored(**STPM_FINAL), 'ok'))
             self.assertEqual(ApplicantDocumentSerializer(other).data['vision_fields']['student_verdict'], 'ok')
+
+    def test_a_read_with_no_fields_key_is_served_as_stored(self):
+        doc = sem_doc(self.app, {'student_verdict': 'ok'}, 'sem-no-fields')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            data = ApplicantDocumentSerializer(doc).data
+        self.assertEqual(data['vision_fields']['student_verdict'], 'ok')
 
     def test_the_student_documents_endpoint(self):
         sem_doc(self.app, new_vf(stored(**STPM_FINAL), 'ok'), 'sem-board-api')

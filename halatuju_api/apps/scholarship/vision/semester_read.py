@@ -412,7 +412,8 @@ def exam_board_result(fields) -> str:
     Known limits (review r2, left as written): an STPM term slip is told only by a term word in its
     semester or programme, so a Majlis Peperiksaan slip read with no semester and no CGPA label counts
     as a final (red); and the tertiary words are matched anywhere in the institution, an address
-    included, so "MAJLIS PEPERIKSAAN MALAYSIA, JALAN UNIVERSITI" is never caught (stays green)."""
+    included, so "MAJLIS PEPERIKSAAN MALAYSIA, JALAN UNIVERSITI" is never caught (stays green). A Form Six school's penggal slip with a blank
+    semester, no CGPA label and the programme "SIJIL TINGGI PERSEKOLAHAN MALAYSIA <year>" goes red."""
     from ..results_kind import _CGPA, _MARKERS, _MPM, _MUET
     if not isinstance(fields, dict):
         return ''
