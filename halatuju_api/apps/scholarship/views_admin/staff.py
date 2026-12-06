@@ -208,6 +208,15 @@ def _since_joining_again(target):
     return Q(created_at__gte=target.created_at) | Q(~restored)
 
 
+def _changed_anything(row):
+    """False for a row that changed no key and is not a role reset: D1's `edit_null` rows (S6a, a NULL written
+    out as the same list, `before` == `after`) would read as a blank line and push a real change out of
+    `HISTORY_LIMIT`, so they are skipped BEFORE the limit (S6a review F1). Every row stays in the table."""
+    if row.kind == 'role_change':
+        return True
+    return set(row.before or []) != set(row.after or [])
+
+
 def _permission_history(target, viewer):
     """The target's `StaffPermissionChange` rows, newest first, worded-ready for the screen.
 
@@ -223,11 +232,15 @@ def _permission_history(target, viewer):
     show the new organisation the old one's changes and its admins' addresses (review, 2026-10-22).
 
     ⚠ A RE-INVITE AFTER CANCEL READS AS NEW (owner, 23 Nov, S1b): the list starts at the restore
-    (`_since_joining_again`). A read filter only: every row stays in the table."""
+    (`_since_joining_again`). A read filter only: every row stays in the table.
+
+    ⚠ A ROW THAT CHANGED NO KEY IS NOT SHOWN, and the limit counts only rows shown (`_changed_anything`,
+    S6a review F1). The read stays one statement; a person's history is short."""
     from apps.courses.models import PartnerAdmin
     from ..models import StaffPermissionChange
     qs = StaffPermissionChange.objects.filter(target=target, organisation_id=target.owning_organisation_id)
-    rows = list(qs.filter(_since_joining_again(target)).order_by('-created_at', '-id')[:HISTORY_LIMIT])
+    rows = [r for r in qs.filter(_since_joining_again(target)).order_by('-created_at', '-id')
+            if _changed_anything(r)][:HISTORY_LIMIT]
     emails = {r.changed_by_email for r in rows if r.changed_by_email and r.changed_by_role != 'super'}
     names = {}
     if emails and target.owning_organisation_id is not None:

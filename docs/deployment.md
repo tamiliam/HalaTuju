@@ -220,6 +220,40 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
    none of item 11's read flags: the new/moved documents are left unread and the LIVE service's hourly
    self-heal reads them with the service's own flags. It needs `SUPABASE_URL` /
    `SUPABASE_SERVICE_ROLE_KEY` (on the job). Read the execution's log for the preview before `--apply`.
+13. **`reparse_epf_kept_text` (TD-EPF-1 Path B, 2026-12-06) re-parses EPF statements from their kept OCR
+   text with the rules reader (1.4.0).** No Storage fetch, no Vision, no Gemini: a statement that would need
+   one is counted `needs_paid` and left alone. It refuses to start without `CLOUD_RUN_JOB` (set by Cloud Run
+   on every job execution), so it never runs from a laptop. Decided cases are skipped, at select and at
+   write time. Output is by class only (no values); the totals print the on/off state of both switches
+   below. **The job must read EXACTLY as the halatuju-api service reads**, so it sets the two switches the
+   read depends on to the SERVICE's values: `OCR_FIRST_EPF_RELAXED_ENABLED` (the EPF token read) and
+   `DOC_GENUINENESS_CHECK_ENABLED` (the genuineness step; off = the stored score is kept, TD-407). **The
+   lead copies both values from the live service (`gcloud run services describe halatuju-api`, env
+   section) at run time; do not guess them** and do not copy the placeholders below. DRY RUN (the
+   default; writes nothing):
+   `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
+   --project <project> --no-log-http
+   --update-env-vars=OCR_FIRST_EPF_RELAXED_ENABLED=<service value>,DOC_GENUINENESS_CHECK_ENABLED=<service value>
+   --args=manage.py,reparse_epf_kept_text` (add `,--ids,<id>,<id>` to limit it; the ids then need gcloud's
+   `^@^` delimiter: `--args="^@^manage.py@reparse_epf_kept_text@--ids@<id>,<id>"`). Check the printed
+   switch states match the service before reading the rest. The dry run's last line is
+   `reparse_epf: plan digest: <hex>`: the fingerprint of exactly what it would write (its would-write
+   lines, the two switch states and the parser version; classes only, no personal data). Copy it.
+   APPLY — **owner yes at run time only**, after reading the dry run's log, with the same two values, the
+   same `--ids` (if any) and `--expect-plan <digest from the dry run>`:
+   `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
+   --project <project> --no-log-http
+   --update-env-vars=OCR_FIRST_EPF_RELAXED_ENABLED=<service value>,DOC_GENUINENESS_CHECK_ENABLED=<service value>
+   --args=manage.py,reparse_epf_kept_text,--apply,--expect-plan,<digest from the dry run>`. Without
+   `--expect-plan` the apply refuses. The apply first works out every row again without writing; if the
+   plan is not the one the owner saw (a row changed between the two runs, or a switch differs) it prints
+   `plan changed: nothing written`, exits non-zero and writes nothing: run the dry run again, read it, and
+   ask the owner again. A row that changes while the apply writes is skipped (`changed_since_read`). A
+   second apply needs the digest of a fresh dry run and writes nothing (unchanged rows).
+   Run the apply soon after the dry run: a case decided in between makes the whole apply refuse. Known
+   limit (review r3, open TD): the digest covers each row's printed class line (classes, verdict and
+   genuineness words), not its full content. A kept-text or figure change between the runs that leaves the
+   line the same is not caught, so a short gap between the two runs keeps that risk small.
 
 **Where documents go:** a new retrospective in `docs/retrospectives/`, release notes in
 `docs/releases/`, sprint and incident history in `docs/sprint-history.md`, a domain rule in

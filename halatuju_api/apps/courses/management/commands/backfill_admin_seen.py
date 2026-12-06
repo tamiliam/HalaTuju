@@ -23,6 +23,7 @@ reads as "not recorded" — the honest answer. Do not let a later change turn th
 """
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from apps.courses.models import PartnerAdmin
 
@@ -42,6 +43,8 @@ class Command(BaseCommand):
 
         import requests as http
         from django.utils.dateparse import parse_datetime
+
+        from apps.scholarship.public import invitations   # the first sign-in's one door (S6b)
 
         headers = {'apikey': key, 'Authorization': f'Bearer {key}'}
         rows = PartnerAdmin.objects.filter(
@@ -65,13 +68,24 @@ class Command(BaseCommand):
                 # Provisioned but never signed in — genuinely nothing to record.
                 skipped_no_signin += 1
                 continue
+            if o['apply']:
+                # S6b, owner Q3 (any sign of use counts as signed in): the stamp IS a first sign-in, so
+                # it goes through `invitations.arrive` at the stamp, as `AdminRoleView` does: first-seen
+                # (conditional on still being NULL, so a real visit recorded while this ran always wins
+                # over the approximation), the open invitation accepted and its intended role joined
+                # (`staff_membership.join_invited`; a pre-S6b labelled row joins what its label gives,
+                # D1's rule), all in one transaction. A failure writes nothing and is counted unreadable.
+                try:
+                    with transaction.atomic():
+                        if invitations.arrive(a, now=stamp):
+                            PartnerAdmin.objects.filter(pk=a.pk).update(last_seen_at=stamp)
+                            a.last_seen_at = stamp
+                except Exception as e:                  # noqa: BLE001
+                    self.stdout.write(f'  ! partner admin #{a.id}: {type(e).__name__}')
+                    failed += 1
+                    continue
             seeded += 1
             self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()}')
-            if o['apply']:
-                # Conditional on still being NULL, so a real visit recorded while this ran always
-                # wins over the approximation.
-                PartnerAdmin.objects.filter(pk=a.pk, first_seen_at__isnull=True).update(
-                    first_seen_at=stamp, last_seen_at=stamp)
 
         never = PartnerAdmin.objects.filter(supabase_user_id__isnull=True).count()
         self.stdout.write('')

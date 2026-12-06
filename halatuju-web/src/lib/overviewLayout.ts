@@ -7,7 +7,7 @@
  * rendered tests next door then prove the SCREEN reaches this arithmetic and the save carries it.
  *
  * ⚠⚠ **THE LIST IS THE WHOLE LIST, ALWAYS.** The server validates `sections` as a PERMUTATION of
- * the five customisable widgets — no unknown key, no duplicate, nothing missing — so every helper
+ * the six customisable widgets — no unknown key, no duplicate, nothing missing — so every helper
  * below returns a full list and the editor PUTs a full list. A diff would have to be re-expanded
  * somewhere, and the place it would be re-expanded wrongly is the place the order lives.
  *
@@ -27,14 +27,15 @@ export interface LayoutRow {
 }
 
 /**
- * The five widgets an organisation may switch off, in the order a fresh organisation gets them.
+ * The six widgets an organisation may switch off, in the order a fresh organisation gets them.
+ * `ai_prediction` (e11) is last; an older server's five-key list is drawn and saved as it came.
  *
  * ⚠ THIS LIST IS THE i18n GUARD'S ENUMERATION TOO (`admin-programme-overview-i18n.test.ts` imports
  * it to build `${NS}.sections.${key}`). Add a widget to the server's catalogue and the missing
  * label surfaces there, not in front of an admin as a raw dotted string.
  */
 export const SECTION_KEYS = [
-  'funnel', 'money', 'attention', 'applications_series', 'money_series',
+  'funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction',
 ] as const
 
 /** Set one row's flag, leaving the order alone. Returns a NEW list — never mutates. */

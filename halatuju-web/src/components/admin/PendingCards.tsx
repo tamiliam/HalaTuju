@@ -4,9 +4,10 @@
 //
 // ⚠ ONLY THE KEYS THE SERVER SENT ARE DRAWN: a card the caller may not see is ABSENT, never a zero.
 // ⚠ A SERVED ZERO STAYS, MUTED (no sublines under any number, owner 2026-11-05); when EVERY card is zero one calm line says so above them.
-// Visibility only: each card is a link to a page that checks the caller again.
+// Visibility only: each card is a link to a page that checks the caller again. The one exception to both is the
+// page's own `last` card (e12, "AI score" with its "{n} applications" line), which is not a pending count.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useT } from '@/lib/i18n'
 import { getMyPending, type PendingCard, type PendingKey } from '@/lib/admin-api/myPending'
@@ -35,7 +36,8 @@ const META: Record<PendingKey, { href: string; label: string; small?: boolean; t
   asked_help: { href: '/admin/my-students', label: 'admin.overview.askedHelp' },
 }
 
-export default function PendingCards({ token }: { token: string | null }) {
+/** `last` (e12): the AI score card, drawn by the page from data IT already fetched, never from my-pending. */
+export default function PendingCards({ token, last }: { token: string | null; last?: ReactNode }) {
   const { t } = useT()
   const [cards, setCards] = useState<PendingCard[] | null>(null)
 
@@ -49,20 +51,23 @@ export default function PendingCards({ token }: { token: string | null }) {
   }, [token])
 
   const shown = (cards ?? []).filter((c) => META[c.key])
-  if (shown.length === 0) return null
-  const allClear = shown.every((c) => c.count === 0)
+  if (shown.length === 0 && !last) return null
+  const allClear = shown.length > 0 && shown.every((c) => c.count === 0)
   const main = shown.filter((c) => !META[c.key].small)
   const small = shown.filter((c) => META[c.key].small)
   // Nobody with only quiet cards (a finance login's runs and invitations) is left with a shrunken page.
-  const rows: [PendingCard[], boolean][] = main.length ? [[main, false], [small, true]] : [[small, false]]
+  const rows = ((main.length ? [[main, false], [small, true]] : [[small, false]]) as [PendingCard[], boolean][])
+    .filter(([r], n) => r.length > 0 || n === 0)
+  const end = rows.length - 1
 
   return (
     <div data-testid="pending-cards" className="mt-4">
       {allClear && <p data-testid="pending-all-clear" className="text-sm text-ground-600">{t('admin.overview.allClear')}</p>}
-      {rows.filter(([r]) => r.length > 0).map(([row, quiet], n) => (
+      {rows.map(([row, quiet], n) => (
         <ul key={n} className={`mt-3 grid divide-y divide-ground-100 rounded-xl border border-ground-200 bg-ground-0
           sm:divide-y-0 sm:gap-3 sm:border-0 sm:bg-transparent ${quiet ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
           {row.map((c) => <PendingTile key={c.key} card={c} />)}
+          {n === end && last && <li>{last}</li>}
         </ul>
       ))}
     </div>

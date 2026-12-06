@@ -107,7 +107,7 @@ describe('the arrows', () => {
     draw()
     fireEvent.click(up('attention'))
     expect(order())
-      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series'])
+      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction'])
   })
 
   /* ⚠⚠ **THE MOVED ROW KEEPS THE KEYBOARD.** Pressing Up three times must move one panel three
@@ -153,7 +153,7 @@ describe('the save bar', () => {
     expect(saveButton().getAttribute('title')).toBeNull()
   })
 
-  /* ⚠⚠ THE FULL ORDERED LIST. Five rows go out, in order, with only the flipped one changed. */
+  /* ⚠⚠ THE FULL ORDERED LIST. Six rows go out, in order, with only the flipped one changed. */
   it('posts every row in order and tells the page to reload', async () => {
     draw()
     fireEvent.click(screen.getByRole('switch', { name: NAME('money') }))
@@ -165,9 +165,37 @@ describe('the save bar', () => {
       { key: 'attention', on: true },
       { key: 'applications_series', on: true },
       { key: 'money_series', on: true },
+      { key: 'ai_prediction', on: true },
     ])
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  /* e11: the AI prediction row is the sixth and last, and switching it off saves six rows with it off. */
+  it('draws six rows, ai_prediction last, and saves it switched off', async () => {
+    draw()
+    const cards = document.querySelectorAll('[data-testid^="customise-card-"]')
+    expect(cards.length).toBe(6)
+    expect(cards[5].getAttribute('data-testid')).toBe('customise-card-ai_prediction')
+    fireEvent.click(screen.getByRole('switch', { name: 'admin.programmeOverview.sections.ai_prediction' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(mockApi.saveOverviewLayout).toHaveBeenCalled())
+    const sent = mockApi.saveOverviewLayout.mock.calls[0][0]
+    expect(sent.length).toBe(6)
+    expect(sent[5]).toEqual({ key: 'ai_prediction', on: false })
+  })
+
+  /* e11: an older server sends five rows. The screen draws those five and saves exactly them: it never
+   * adds a sixth row the server did not send (that server would refuse it). */
+  it('draws and saves a five-row layout from an older server as it came', async () => {
+    draw(LAYOUT().slice(0, 5))
+    expect(document.querySelectorAll('[data-testid^="customise-card-"]').length).toBe(5)
+    expect(screen.queryByTestId('customise-card-ai_prediction')).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: NAME('money') }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(mockApi.saveOverviewLayout).toHaveBeenCalled())
+    expect(mockApi.saveOverviewLayout.mock.calls[0][0].map((r: LayoutRow) => r.key))
+      .toEqual(['funnel', 'money', 'attention', 'applications_series', 'money_series'])
   })
 
   it('discards without saving anything', () => {

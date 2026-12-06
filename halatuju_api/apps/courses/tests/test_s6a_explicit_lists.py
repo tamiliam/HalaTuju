@@ -56,6 +56,20 @@ class IsCustomTest(_Base):
         self.assertTrue(sp.is_custom(make_admin('qc', owning_org=self.org, permissions=['qc'])))
         self.assertTrue(sp.is_custom(make_admin('reviewer', owning_org=self.org, permissions=['review', 'qc'])))
 
+    def test_a_stored_list_equal_to_its_preset_loses_the_custom_badge(self):
+        """S6a review N5, a KNOWN DISPLAY CHANGE (CHANGELOG, `s6a-deploy-order.md`, owner's phone check): a row
+        whose stored list is exactly its role's preset (e.g. finance `['payments_approve']`) read as "Custom"
+        before S6a, because any non-NULL list did. It does not now. Its keys do not change; only the badge
+        goes. (`pre_m2b`: the stored list exactly as given, with no data-step key added by the factory.)"""
+        for role in ('reviewer', 'qc', 'finance'):
+            with self.subTest(role=role):
+                row = make_admin(role, owning_org=self.org, permissions=list(sp.preset_for(role)), pre_m2b=True)
+                self.assertEqual(row.permissions, list(sp.preset_for(role)))
+                self.assertFalse(sp.is_custom(row))
+                self.assertEqual(sp.resolve(row), sp.preset_for(role))
+                self.assertEqual(sp.preset_diff(row), sp.preset_diff(make_admin(role, owning_org=self.org,
+                                                                                pre_m2b=True)))
+
 
 class WritersStoreAListTest(_Base):
     def test_an_invitation_writes_the_preset_for_every_team_role(self):

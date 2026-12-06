@@ -164,8 +164,9 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         <em> Other</em> already chosen; change it if a better reason fits. If you Recommend
         while a fact is on Fail, you see a warning, but you can still go ahead. QC then takes a second look at
         those facts (a Fail on a green fact, or a Fail you still recommended) and may give their own
-        <strong> Pass</strong> or <strong>Fail</strong>; it is optional. Your decisions are counted as QC accepted or QC sent back; leads see
-        those counts, to support reviewers, not to rank them. You do not see the AI prediction card yourself.</>,
+        <strong> Pass</strong> or <strong>Fail</strong>; it is optional. Leads see a Reviewer score and a QC score
+        beside your name; both measure how often the AI agreed with the calls, not you. You do not see the AI
+        prediction card yourself.</>,
     },
     {
       q: <>What does each of the four facts ask me to prove?</>,

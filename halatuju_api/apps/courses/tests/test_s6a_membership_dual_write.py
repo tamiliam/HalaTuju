@@ -178,3 +178,94 @@ class DoorsTest(_Base):
         self.assertEqual((fresh.first_seen_at, fresh.role), (None, PartnerAdmin.MEMBER_ROLE))
         inv.refresh_from_db()
         self.assertIsNone(inv.accepted_at)
+
+
+def _invited(test):
+    """S6b: a bare invitee (`member`, no key, no row) whose open staff Invitation intends Reviewer."""
+    t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=test.org, permissions=[])
+    inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
+                                        organisation=test.org, invited_by=test.lead, partner_admin=t,
+                                        credential_issued=True)
+    return t, inv
+
+
+class BookkeepingFailsTheWholeArrivalTest(_Base):
+    """S6a review F3 (a failure in the invitation bookkeeping must never leave a signed-in person with no
+    role row), rewritten for S6b: S6a answered it with a ``finally`` around the join; S6b's `arrive` runs
+    the first-seen stamp, the acceptance (``strict``) and the join in ONE transaction, so the failure rolls
+    the stamp back too, the sign-in is refused with a retryable 503 and the next try joins."""
+
+    def _refused_then_joined(self, t, inv, fault):
+        with fault:
+            r = authed_client(t).get('/api/v1/admin/role/')
+        self.assertEqual((r.status_code, r.json()['code']), (503, 'sign_in_retry'))
+        fresh = PartnerAdmin.objects.get(pk=t.pk)
+        self.assertEqual((fresh.first_seen_at, fresh.role, sm.open_roles(t)), (None, PartnerAdmin.MEMBER_ROLE, set()))
+        r = authed_client(t).get('/api/v1/admin/role/')   # the retry
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+        inv.refresh_from_db()
+        self.assertIsNotNone(inv.accepted_at)
+
+    def test_closing_the_invitation_fails_so_nothing_is_written_and_the_retry_joins(self):
+        t, inv = _invited(self)
+        real = invitations.Invitation.objects.filter
+        calls = {'n': 0}
+
+        def flaky(*a, **kw):
+            if kw.get('audience__in') is not None and not calls['n']:
+                calls['n'] += 1
+                raise RuntimeError('bookkeeping down')
+            return real(*a, **kw)
+        self._refused_then_joined(t, inv, patch.object(invitations.Invitation.objects, 'filter', side_effect=flaky))
+
+    def test_the_activity_record_raises_so_nothing_is_written_and_the_retry_joins(self):
+        t, inv = _invited(self)
+        self._refused_then_joined(
+            t, inv, patch.object(invitations.staff_activity, 'record', side_effect=RuntimeError('activity down')))
+
+
+@override_settings(SUPABASE_URL='https://supabase.example.test', SUPABASE_SERVICE_ROLE_KEY='k')
+class BackfillSeenArrivesTest(_Base):
+    """S6a review F3 had `backfill_admin_seen` open the rows with its stamp (`sync`). S6b, owner Q3 (any
+    sign of use counts as signed in): its stamp IS a first sign-in, so it goes through `invitations.arrive`
+    at the stamp, like `AdminRoleView`: stamp, accept, join the intended role, in one transaction."""
+
+    def _backfill(self, t, fail=None):
+        from io import StringIO
+
+        from django.core.management import call_command
+        PartnerAdmin.objects.filter(pk=t.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000f3')
+        resp = patch('requests.get').start()
+        self.addCleanup(patch.stopall)
+        resp.return_value.status_code = 200
+        resp.return_value.json.return_value = {'last_sign_in_at': '2026-01-02T03:04:05+00:00'}
+        out = StringIO()
+        if fail is not None:
+            patch('apps.courses.staff_membership.join', side_effect=fail).start()
+        call_command('backfill_admin_seen', '--apply', stdout=out)
+        return out.getvalue(), PartnerAdmin.objects.get(pk=t.pk)
+
+    def test_a_bare_invitee_joins_the_invited_role_at_the_stamp(self):
+        t, inv = _invited(self)
+        _, fresh = self._backfill(t)
+        self.assertEqual((fresh.role, fresh.first_seen_at.isoformat(), fresh.last_seen_at.isoformat()),
+                         ('reviewer', '2026-01-02T03:04:05+00:00', '2026-01-02T03:04:05+00:00'))
+        row = _rows(t).get()
+        self.assertEqual((row.role, row.joined_by_id, row.invitation_id), (sm.REVIEWER, self.lead.pk, inv.pk))
+        inv.refresh_from_db()
+        self.assertIsNotNone(inv.accepted_at)
+
+    def test_a_pre_s6b_labelled_row_keeps_its_place(self):
+        """Q3: a labelled row from before S6b, never stamped, joins the role its label gave it (D1's rule)."""
+        t = make_admin('reviewer', owning_org=self.org)
+        self._backfill(t)
+        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+
+    def test_a_failed_join_writes_nothing_and_is_counted_unreadable(self):
+        from django.db import DatabaseError
+        t, inv = _invited(self)
+        out, fresh = self._backfill(t, fail=DatabaseError('down'))
+        self.assertEqual((fresh.first_seen_at, fresh.last_seen_at, fresh.role), (None, None, PartnerAdmin.MEMBER_ROLE))
+        self.assertEqual(sm.open_roles(t), set())
+        self.assertIn('unreadable 1', out)

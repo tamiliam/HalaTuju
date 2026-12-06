@@ -620,6 +620,87 @@ class TestEpfParser(SimpleTestCase):
         broken = _KWSP.replace('No. Majikan : 001307002', 'No. Majikan\nRINGKASAN AKAUN')
         self.assertEqual(parse_by_labels('epf', broken)['employer'], '')
 
+    # ── TD-EPF-1 (reader 1.4.0): the No. Majikan, never the member's IC ──────────────────────
+    _LABELS_INLINE = 'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002'
+
+    def _employer(self, block):
+        from apps.scholarship.income_engine.salary_figures import epf_no_employer
+        r = parse_by_labels('epf', self._edit(_KWSP, self._LABELS_INLINE, block))
+        return r['employer'], epf_no_employer(r), r['nric']
+
+    def test_labels_printed_as_a_block_read_the_employer_not_the_ic(self):
+        # The labels above their values: the line after "No. Majikan" is the IC. It was stored as
+        # the employer ('030303140253'); now the nine-digit number below it is read.
+        for block in ('No. Kad Pengenalan\nNo. Majikan\n: 030303140253\n: 001307002',
+                      'No. Kad Pengenalan\nNo. Majikan\n030303140253\n001307002',
+                      'No. Kad Pengenalan\nNo. Majikan\n:030303140253\n:001307002'):
+            employer, no_employer, nric = self._employer(block)
+            self.assertEqual(employer, '001307002', block)
+            self.assertNotEqual(employer, nric.replace('-', ''))
+            self.assertFalse(no_employer)
+
+    def test_member_number_and_ic_before_the_employer_are_skipped(self):
+        block = ('No. Kad Pengenalan\nNo. Majikan\nStatus Ahli (Nota 1)\n: 12345678\n:030303140253\n'
+                 '001307002')
+        self.assertEqual(self._employer(block)[0], '001307002')
+
+    def test_all_zeros_on_the_line_after_the_ic_keeps_the_no_employer_proof(self):
+        employer, no_employer, _ = self._employer(
+            'No. Kad Pengenalan\nNo. Majikan\n: 000101140253\n: 000000000')
+        self.assertEqual((employer, no_employer), ('000000000', True))
+
+    def test_all_zeros_inline_keeps_the_no_employer_proof(self):
+        employer, no_employer, _ = self._employer(
+            'No. Kad Pengenalan : 030303140253\nNo. Majikan : 000000000')
+        self.assertEqual((employer, no_employer), ('000000000', True))
+
+    def test_the_ic_after_the_label_is_never_the_employer(self):
+        # Only the IC follows the label (12 digits, plain, dashed or spaced): blank, not the IC,
+        # and never a no-employer proof.
+        for block in ('No. Kad Pengenalan\nNo. Majikan\n: 030303140253',
+                      'No. Kad Pengenalan : 030303-14-0253\nNo. Majikan : 030303-14-0253',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 030303140253',
+                      'No. Kad Pengenalan : 030303 14 0253\nNo. Majikan\n030303 14 0253'):
+            self.assertEqual(self._employer(block)[:2], ('', False), block)
+
+    def test_a_label_with_no_number_is_blank(self):
+        for block in ('No. Kad Pengenalan : 030303140253\nNo. Majikan',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan :',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : RINGKASAN'):
+            self.assertEqual(self._employer(block)[:2], ('', False), block)
+
+    def test_a_number_that_is_not_nine_digits_alone_is_blank(self):
+        for block in ('No. Kad Pengenalan : 030303140253\nNo. Majikan : 00130700',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 0013070021',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan\n001307002 SDN BHD'):
+            self.assertEqual(self._employer(block)[0], '', block)
+
+    def test_two_different_employer_numbers_are_blank(self):
+        block = 'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002\nNo. Majikan : 000000000'
+        self.assertEqual(self._employer(block)[:2], ('', False))
+
+    def test_two_nine_digit_lines_under_one_label_are_blank(self):
+        # Review r1: the window took the first nine-digit line, so the zeros above a real employer
+        # number read as "no employer" (and the other order hid the zeros). Both orders: blank.
+        for block in ('No. Kad Pengenalan\nNo. Majikan\nNo. Ahli KWSP\n: 030303140253\n: 000000000\n: 001307002',
+                      'No. Kad Pengenalan\nNo. Majikan\nNo. Ahli KWSP\n: 030303140253\n: 001307002\n: 000000000'):
+            self.assertEqual(self._employer(block)[:2], ('', False), block)
+
+    def test_a_slash_suffix_after_the_number_is_blank(self):
+        for block in ('No. Kad Pengenalan : 030303140253\nNo. Majikan : 000000000/01',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002-A'):
+            self.assertEqual(self._employer(block)[:2], ('', False), block)
+
+    def test_a_number_far_below_the_label_is_not_taken(self):
+        block = 'No. Kad Pengenalan : 030303140253\nNo. Majikan\n' + 'x\n' * 8 + '001307002'
+        self.assertEqual(self._employer(block)[0], '')
+
+    def test_inline_nine_digit_employer_reads_as_before(self):
+        self.assertEqual(parse_by_labels('epf', _KWSP)['employer'], '001307002')
+        employer, _, _ = self._employer(
+            'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002 Tarikh Penyata : 10/06/2026')
+        self.assertEqual(employer, '001307002')
+
     def test_non_kwsp_text_returns_none(self):
         self.assertIsNone(parse_by_labels('epf', 'just some random text with no kwsp markers'))
 

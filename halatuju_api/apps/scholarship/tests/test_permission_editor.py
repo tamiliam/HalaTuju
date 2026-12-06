@@ -700,7 +700,8 @@ class TestPersonPageReadsTheHistory(TestCase):
         for i in range(25):
             StaffPermissionChange.objects.create(target=fresh, organisation=self.org, kind='edit',
                                                  role='finance',
-                                                 before=[], after=['spending'] if i % 2 else [])
+                                                 before=[] if i % 2 else ['spending'],
+                                                 after=['spending'] if i % 2 else [])   # S6a F1: each a real change
         body = self._get(self.org_admin, fresh).json()
         self.assertEqual((len(body['history']), body['signed_in']), (20, False))
 
