@@ -292,6 +292,33 @@ class TestTheMentorAddsANote(_Base):
         self.assertEqual(StudentActivity.objects.filter(application__in=[self.app, self.theirs],
                                                         body='Met at the library.').count(), 0)
 
+    def test_another_organisations_file_is_refused_and_nothing_is_written(self):
+        foreign = _scholar()
+        mentoring.assign(make_admin('org_admin', owning_org=foreign.owning_organisation), foreign,
+                         make_mentor(foreign.owning_organisation, 'Stranger', email='stranger@example.invalid'),
+                         email_student=False)
+        before = StudentActivity.objects.count()
+        self.assertEqual(self.note(pk=foreign.id).status_code, 404)
+        self.assertEqual(StudentActivity.objects.count(), before)
+
+    def test_their_own_application_is_refused_and_nothing_is_written(self):
+        ProfileLoginAlias.objects.create(alias_uid=self.login.supabase_user_id, profile=self.app.profile)
+        before = StudentActivity.objects.count()
+        self.assertEqual(self.note().status_code, 404)
+        self.assertEqual(StudentActivity.objects.count(), before)
+
+    def test_a_mentor_deactivated_before_the_request_is_refused_and_nothing_is_written(self):
+        Mentor.objects.filter(pk=self.kavitha.pk).update(deactivated_at=timezone.now())
+        before = StudentActivity.objects.count()
+        self.assertEqual(self.note().status_code, 403)
+        self.assertEqual(StudentActivity.objects.count(), before)
+
+    def test_an_inactive_login_is_refused_and_nothing_is_written(self):
+        PartnerAdmin.objects.filter(pk=self.login.pk).update(is_active=False)
+        before = StudentActivity.objects.count()
+        self.assertIn(self.note().status_code, (401, 403))
+        self.assertEqual(StudentActivity.objects.count(), before)
+
     def test_an_end_racing_the_note_wins_and_nothing_is_written(self):
         real = mentoring._locked_open
 

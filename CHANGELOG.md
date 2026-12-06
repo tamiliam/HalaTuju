@@ -375,6 +375,7 @@ Branch access-s5-mentor-notes, not pushed. Migration: none. Services: both. Owne
   Q5); the access world gains an unassigned mentor, a past mentor and a View holder who mentors; the manifest, the
   mentor sweep, the mentor-methods list and the team tables matrix (`team_matrix_s1.S5_NOTE`) declare the one moved
   cell. Web: `ScholarActivity.test.tsx` (no toggle, plain note), the scholar page test (toggle follows the flag).
+- Tests: four more refusal cases for mentor notes (other organisation, own application, deactivated mentor, inactive login).
 
 ### test: Clean 1 / TD-843 - the fake-IC guard reads the test folders by a glob (tests only, NOT YET RUN, 2026-12-02)
 
