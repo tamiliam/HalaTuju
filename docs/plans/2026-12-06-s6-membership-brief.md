@@ -350,7 +350,7 @@ gates (Payments switches are read as today; signature columns untouched).
 **Rulings (owner, 6 Dec, direct):** Q1 = **yes**. Q2 = **delete, do not archive**: "Someone who has never signed in
 would never become a member; so there is nothing to archive. And they would have no work assigned to them either.
 Work can only be assigned to someone with a role. If the invited guest fails to sign in and the invite is
-cancelled, the record should be deleted at that superficial level." Q3 to Q8: open.
+cancelled, the record should be deleted at that superficial level." Q3, Q4, Q5, Q6, Q7, Q8 = **yes, as recommended** (owner, 6 Dec, direct). All eight ruled: the build may start once the lead agrees the counts and each data step gets its own yes.
 
 1. **The Add list.** On 2 Dec we decided that someone who has been invited but has not yet signed in can still be
    added to Admins or Reviewers (shown as "Not signed in yet"). Under your new rule they are not a team member yet,
