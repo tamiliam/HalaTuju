@@ -152,8 +152,13 @@ export default function IncomeWizard({
 
   // Family list P4: who works is the SERVED list (worked out from "Your story"), so a Story edit
   // shows here after the refresh; the roster-seeded local list only fills in while none is served.
-  const members: WorkingMember[] = app.income_working_members && app.income_working_members.length
-    ? app.income_working_members as WorkingMember[] : ans.income_working_members
+  // A worked-out case (`household_earners` is a list, even an empty one) uses the served list as it
+  // is, also when it is empty: the local guess could ask a studying sibling for a payslip the api
+  // will not use (review round 1). The guess stays only for an older api (null / absent).
+  const members: WorkingMember[] = Array.isArray(app.household_earners)
+    ? (app.income_working_members || []) as WorkingMember[]
+    : app.income_working_members && app.income_working_members.length
+      ? app.income_working_members as WorkingMember[] : ans.income_working_members
   const answers = {
     income_route: ans.income_route as IncomeRoute,
     income_earner: ans.income_earner as IncomeEarner,

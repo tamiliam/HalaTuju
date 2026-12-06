@@ -12,6 +12,12 @@
  * Family list (P4): the salary route no longer asks who works. The list comes from "Your story":
  * the served `income_working_members`, or (when that is empty) the working people in the served
  * `household_earners`. Request #84's tick check is gone with the question.
+ *
+ * The salary choice is never a dead end (review round 1): the api serves `household_earners` only
+ * once the route IS salary, so a student switching from STR may have no list here. Confirm stays
+ * enabled, the list we have (maybe []) is sent, and the api decides from "Your story". When it
+ * refuses (400 on `income_working_members`: nobody in Your story works), that refusal is shown in
+ * plain words in the error place.
  */
 
 import { useState } from 'react'
@@ -62,8 +68,8 @@ export default function IncomeRouteSwitch({
   const [error, setError] = useState<string | null>(null)
 
   // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
-  // Mirrors backend wizardComplete: STR needs an earner, salary needs ≥1 member.
-  const valid = route === 'str' ? !!earner : route === 'salary' ? members.length > 0 : false
+  // STR needs an earner (as wizardComplete). Salary: the api decides who works from "Your story".
+  const valid = route === 'str' ? !!earner : route === 'salary'
 
   const reset = () => { setOpen(false); setRoute(''); setEarner(''); setError(null) }
 
@@ -81,8 +87,11 @@ export default function IncomeRouteSwitch({
       )
       reset()
       onDone()
-    } catch {
-      setError(t('scholarship.incomeRouteSwitch.error'))
+    } catch (e) {
+      // The api refuses the salary route when nobody in "Your story" works (400 on that field).
+      const err = e as { status?: number; fieldErrors?: Record<string, unknown> }
+      const nobody = route === 'salary' && err?.status === 400 && !!err.fieldErrors?.income_working_members
+      setError(t(nobody ? 'scholarship.incomeRouteSwitch.nobodyWorks' : 'scholarship.incomeRouteSwitch.error'))
       setBusy(false)
     }
   }

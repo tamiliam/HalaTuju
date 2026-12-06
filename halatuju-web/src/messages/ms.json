@@ -1519,6 +1519,7 @@
         "title": "Bukti pendapatan isi rumah",
         "earnersTitle": "Siapakah dalam isi rumah anda yang mempunyai pendapatan atau pencen?",
         "earnersTip": "Senarai ini diambil daripada {story}: semua yang bekerja atau menerima pencen. Jika seseorang tiada lagi dalam senarai ini, kami masih menyimpan dokumennya, tetapi kami tidak menggunakannya.",
+        "earnersNone": "{story} tidak menyenaraikan sesiapa yang bekerja atau menerima pencen.",
         "editStoryAsk": "Ada yang tertinggal atau salah?",
         "editStoryLink": "Sunting {story}",
         "wizard": {
@@ -2104,7 +2105,8 @@
       "cancel": "Batal",
       "confirm": "Sahkan & kemas kini dokumen saya",
       "confirming": "Mengemas kini…",
-      "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi."
+      "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi.",
+      "nobodyWorks": "Kisah anda tidak menyenaraikan sesiapa yang bekerja. Tambah orang itu dalam Kisah anda dahulu."
     },
     "actionCentre": {
       "title": "Hampir siap, {name}",

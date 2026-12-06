@@ -195,9 +195,12 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
 })
 
 describe('the income route switch — IncomeRouteSwitch.tsx vs wizardComplete (lib/incomeWizard.ts)', () => {
-  it('the same completeness rule: STR needs an earner, salary needs at least one member', () => {
+  // Family list P4 review round 1: the switch's salary choice no longer needs a member in the browser
+  // (the api decides from "Your story" and refuses when nobody works), so it is never a dead end.
+  it('STR needs an earner as wizardComplete; salary is always confirmable (the api decides who works)', () => {
     const sw = web('src/components/IncomeRouteSwitch.tsx')
-    expect(sw).toContain("const valid = route === 'str' ? !!earner : route === 'salary' ? members.length > 0 : false")
+    expect(sw).toContain("const valid = route === 'str' ? !!earner : route === 'salary'")
+    expect(sw).not.toContain('members.length > 0')
     expect(wizardComplete({ income_route: 'str', income_earner: 'father' })).toBe(true)
     expect(wizardComplete({ income_route: 'str', income_earner: '' })).toBe(false)
     expect(wizardComplete({ income_route: 'salary', income_working_members: ['mother'] })).toBe(true)

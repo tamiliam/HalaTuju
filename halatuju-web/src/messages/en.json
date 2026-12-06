@@ -1519,6 +1519,7 @@
         "title": "Proof of household income",
         "earnersTitle": "Who in your household earns an income or pension?",
         "earnersTip": "This list comes from {story}: everyone there who works or gets a pension. If a person is no longer in this list, we keep their documents, but we do not use them.",
+        "earnersNone": "{story} lists nobody who works or gets a pension.",
         "editStoryAsk": "Missing someone, or something wrong?",
         "editStoryLink": "Edit {story}",
         "wizard": {
@@ -2104,7 +2105,8 @@
       "cancel": "Cancel",
       "confirm": "Confirm & update my documents",
       "confirming": "Updating…",
-      "error": "Sorry, we couldn't update that. Please try again."
+      "error": "Sorry, we couldn't update that. Please try again.",
+      "nobodyWorks": "Your story lists nobody who works. Add that person in Your story first."
     },
     "actionCentre": {
       "title": "Almost there, {name}",

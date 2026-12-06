@@ -6,7 +6,10 @@
  * so the student only reads it here. A wrong or missing person is fixed in "Your story", which the
  * link opens. The (i) tip says where the list comes from, and that papers of a person who has left
  * the list are kept but not used. Read only: the pills are list items, not buttons.
+ * A served EMPTY list says so in one plain sentence under the title (review round 1); the list is
+ * named by its title for a screen reader.
  */
+import { useId } from 'react'
 import type { HouseholdEarner, WorkingMemberRole } from '@/lib/api/application'
 import { storyRoleKey } from '@/lib/familyRoster'
 import InfoTip from '../InfoTip'
@@ -24,12 +27,16 @@ export default function HouseholdEarners({ earners, fallbackRoles, t, onEditStor
   const story = t('scholarship.nextSteps.tab.story')
   const people: { role: string; name: string; kind: string }[] = Array.isArray(earners)
     ? earners : fallbackRoles.map((role) => ({ role, name: '', kind: 'work' }))
+  const titleId = useId()
   return (
     <div>
       <div className="flex items-start gap-1.5">
-        <p className="flex-1 text-sm font-medium text-ground-800">{t(`${D}.earnersTitle`)}</p>
+        <p id={titleId} className="flex-1 text-sm font-medium text-ground-800">{t(`${D}.earnersTitle`)}</p>
         <InfoTip text={t(`${D}.earnersTip`).replace('{story}', story)} />
       </div>
+      {Array.isArray(earners) && earners.length === 0 && (
+        <p className="mt-1 text-sm text-ground-600">{t(`${D}.earnersNone`).replace('{story}', story)}</p>
+      )}
       <p className="mt-2 text-sm text-ground-600">
         {t(`${D}.editStoryAsk`)}{' '}
         {onEditStory && (
@@ -40,7 +47,7 @@ export default function HouseholdEarners({ earners, fallbackRoles, t, onEditStor
         )}
       </p>
       {people.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-2" data-testid="household-earners">
+        <ul aria-labelledby={titleId} className="mt-2 flex flex-wrap gap-2" data-testid="household-earners">
           {people.map((p, i) => (
             <li key={`${p.role}-${p.name}-${i}`}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary-600 bg-brand-fill px-4 py-2 text-sm text-brand-fill-ink">

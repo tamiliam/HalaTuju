@@ -152,21 +152,48 @@ export function storyRoleKey(role: string): string {
 }
 
 type Archived = { role: string; name: string; document_ids?: number[] | null }
+type Earner = { role: string; name: string }
+type Dropped = { role: string; name: string }
 
-/** Family list P4: the people a Story save took off the earner list. They are in `archived_earners`
- *  after the save but were not before it, and they have papers on file. Salary route only. A role can
- *  repeat, so people are matched by role and name, and counted (two unnamed brothers stay two). */
-export function droppedBySave<A extends Archived>(
-  before: { archived_earners?: A[] | null },
-  after: { archived_earners?: A[] | null; income_route?: string | null },
-): A[] {
+/** Family list P4: the people a Story save took off the earner list, for the drop note. Salary route
+ *  only. `archived_earners` is per ROLE (its name is only the first named person of that role), so
+ *  (review round 1):
+ *   - WHICH roles: a role whose archived document ids hold an id that was not archived before the
+ *     save. Never by name, so renaming a person already archived brings no note.
+ *   - WHO: the PRE-save `household_earners` people of that role that are not in the POST-save list
+ *     (per role, names counted as a multiset). A removed person with no name, or no certain answer
+ *     (no list before the save, or nobody left it), gives the role alone, never a guessed name. */
+export function droppedBySave(
+  before: { archived_earners?: Archived[] | null; household_earners?: Earner[] | null },
+  after: { archived_earners?: Archived[] | null; household_earners?: Earner[] | null; income_route?: string | null },
+): Dropped[] {
   if (after.income_route !== 'salary') return []
-  const key = (p: Archived) => `${p.role}|${(p.name || '').trim()}`
-  const seen = new Map<string, number>()
-  for (const p of before.archived_earners || []) seen.set(key(p), (seen.get(key(p)) || 0) + 1)
-  return (after.archived_earners || []).filter((p) => {
-    const left = seen.get(key(p)) || 0
-    if (left > 0) { seen.set(key(p), left - 1); return false }
-    return (p.document_ids || []).length > 0
-  })
+  const oldIds = new Map<string, Set<number>>()
+  for (const p of before.archived_earners || []) {
+    const ids = oldIds.get(p.role) || new Set<number>()
+    for (const id of p.document_ids || []) ids.add(id)
+    oldIds.set(p.role, ids)
+  }
+  const out: Dropped[] = []
+  for (const p of after.archived_earners || []) {
+    const had = oldIds.get(p.role) || new Set<number>()
+    if (!(p.document_ids || []).some((id) => !had.has(id))) continue   // nothing new archived for this role
+    const left = new Map<string, number>()
+    for (const e of after.household_earners || []) {
+      if (e.role === p.role) left.set((e.name || '').trim(), (left.get((e.name || '').trim()) || 0) + 1)
+    }
+    const named: string[] = []
+    let unnamed = false
+    for (const e of Array.isArray(before.household_earners) ? before.household_earners : []) {
+      if (e.role !== p.role) continue
+      const name = (e.name || '').trim()
+      const n = left.get(name) || 0
+      if (n > 0) { left.set(name, n - 1); continue }   // still an earner after the save
+      if (name) named.push(name)
+      else unnamed = true
+    }
+    for (const name of named) out.push({ role: p.role, name })
+    if (unnamed || !named.length) out.push({ role: p.role, name: '' })
+  }
+  return out
 }

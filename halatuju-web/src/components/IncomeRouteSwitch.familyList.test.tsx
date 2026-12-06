@@ -5,7 +5,8 @@
  * Action Centre's income-route switch no longer asks who works. The salary route sends the list from
  * "Your story" (the served `income_working_members`, or the working people of the served
  * `household_earners` when that is empty), carried page -> Action Centre -> switch. No tick chips, no
- * question; the STR route is unchanged.
+ * question; the STR route is unchanged. Review round 1: the salary choice is never a dead end; with
+ * no list it still confirms, sends [], and shows the api's "nobody works" refusal in plain words.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
 
@@ -83,12 +84,35 @@ describe('family list P4: the switch sends who works from "Your story"', () => {
       7, { income_route: 'salary', income_working_members: ['father', 'brother'] }, { token: 'test-token' })
   })
 
-  it('nobody who works: the salary route cannot be confirmed and nothing is sent', async () => {
+  it('no list yet (the STR route serves none): Confirm is enabled, [] is sent, the api decides', async () => {
     await openSwitch(null, null)
     fireEvent.click(screen.getByText(`${S}.route.salary`))
-    expect(confirmButton().disabled).toBe(true)
-    fireEvent.click(confirmButton())
-    expect(mockApi.switchIncomeRoute).not.toHaveBeenCalled()
+    expect(confirmButton().disabled).toBe(false)
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
+      7, { income_route: 'salary', income_working_members: [] }, { token: 'test-token' })
+    expect(screen.queryByText(`${S}.nobodyWorks`)).toBeNull()
+  })
+
+  it('nobody who works: the api refusal (400 on income_working_members) is shown in plain words', async () => {
+    await openSwitch(null, null)
+    const refusal = Object.assign(new Error('API error: 400'), {
+      status: 400, fieldErrors: { income_working_members: ['Your family details list no one who works.'] } })
+    mockApi.switchIncomeRoute.mockRejectedValueOnce(refusal)
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(screen.getByText(`${S}.nobodyWorks`)).toBeTruthy()
+    expect(screen.queryByText(`${S}.error`)).toBeNull()
+    expect(confirmButton().disabled).toBe(false)                     // she can try again after Your story
+  })
+
+  it('any other failure keeps the general error', async () => {
+    await openSwitch(['father'], EARNERS)
+    mockApi.switchIncomeRoute.mockRejectedValueOnce(Object.assign(new Error('API error: 500'), { status: 500 }))
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(screen.getByText(`${S}.error`)).toBeTruthy()
+    expect(screen.queryByText(`${S}.nobodyWorks`)).toBeNull()
   })
 
   it('the STR route is unchanged: whose name, then it sends that earner', async () => {

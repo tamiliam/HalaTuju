@@ -4,7 +4,9 @@
  * Family list P4: the "Your story" drop note. ONE plain grey line under "Saved", shown once, right
  * after a Save that took someone with papers off the earner list. One person: "your mother Sample
  * Name B". Many: every name in the same single note. No name: the role alone. Nobody dropped: no
- * note. `droppedBySave` works out who, by comparing `archived_earners` before and after the save.
+ * note. `droppedBySave` works out which roles by the newly archived document ids, and who by the
+ * people of that role who left `household_earners` with the save (review round 1: never by the
+ * per-role archived name, which can be a brother who stayed).
  * Real English words are used (en.json), so the sentences themselves are checked.
  */
 import { render, screen } from '@testing-library/react'
@@ -69,17 +71,23 @@ describe('StoryDropNote', () => {
 })
 
 describe('droppedBySave', () => {
-  const salary = (archived: { role: string; name: string; document_ids: number[] }[]) =>
-    ({ income_route: 'salary', archived_earners: archived })
+  type A = { role: string; name: string; document_ids: number[] }
+  type E = { role: string; name: string; kind: string }
+  const salary = (archived: A[], earners: E[] | null = []) =>
+    ({ income_route: 'salary', archived_earners: archived, household_earners: earners })
+  const work = (role: string, name: string): E => ({ role, name, kind: 'work' })
 
-  it('only people new to the archive, and only those with papers', () => {
-    const before = { archived_earners: [{ role: 'father', name: 'Sample Name A', document_ids: [1] }] }
+  it('only roles with newly archived papers; the name comes from who left the earner list', () => {
+    const before = {
+      archived_earners: [{ role: 'father', name: 'Sample Name A', document_ids: [1] }],
+      household_earners: [work('mother', 'Sample Name B'), work('sister', 'Sample Name C')],
+    }
     const after = salary([
       { role: 'father', name: 'Sample Name A', document_ids: [1] },     // already archived before: no note
       { role: 'mother', name: 'Sample Name B', document_ids: [2, 3] },  // new, with papers: noted
-      { role: 'sister', name: 'Sample Name C', document_ids: [] },      // new, no papers: no note
+      { role: 'sister', name: 'Sample Name C', document_ids: [] },      // no papers: no note
     ])
-    expect(droppedBySave(before, after).map((p) => p.name)).toEqual(['Sample Name B'])
+    expect(droppedBySave(before, after)).toEqual([{ role: 'mother', name: 'Sample Name B' }])
   })
 
   it('nothing dropped: an empty list (no note)', () => {
@@ -88,10 +96,34 @@ describe('droppedBySave', () => {
     expect(droppedBySave({ archived_earners: null }, { income_route: 'salary', archived_earners: null })).toEqual([])
   })
 
-  it('a repeated role is counted: a second unnamed brother is still new', () => {
-    const one = [{ role: 'brother', name: '', document_ids: [4] }]
-    const two = salary([...one, { role: 'brother', name: '', document_ids: [5] }])
-    expect(droppedBySave({ archived_earners: one }, two)).toEqual([{ role: 'brother', name: '', document_ids: [5] }])
+  it('two brothers: the working one is removed, the studying one stays; the note never names the one who stayed', () => {
+    // The api names the archived brother role by its FIRST named brother: here the one who stayed.
+    const before = { archived_earners: [], household_earners: [work('father', 'Sample Name A'), work('brother', 'Sample Name C')] }
+    const after = salary([{ role: 'brother', name: 'Sample Name D', document_ids: [5, 6] }],
+      [work('father', 'Sample Name A')])
+    const gone = droppedBySave(before, after)
+    expect(gone).toEqual([{ role: 'brother', name: 'Sample Name C' }])
+    expect(gone.map((p) => p.name)).not.toContain('Sample Name D')
+  })
+
+  it('no list before the save: the role alone, never the archived (per-role) name', () => {
+    const after = salary([{ role: 'brother', name: 'Sample Name D', document_ids: [5] }])
+    expect(droppedBySave({ archived_earners: [] }, after)).toEqual([{ role: 'brother', name: '' }])
+  })
+
+  it('a rename of a person already archived shows no note', () => {
+    const before = { archived_earners: [{ role: 'mother', name: 'Sample Name B', document_ids: [2, 3] }],
+      household_earners: [work('father', 'Sample Name A')] }
+    const after = salary([{ role: 'mother', name: 'Sample Name C', document_ids: [2, 3] }], [work('father', 'Sample Name A')])
+    expect(droppedBySave(before, after)).toEqual([])
+  })
+
+  it('a repeated role: every removed person is named once; an unnamed one adds the role alone', () => {
+    const before = { archived_earners: [],
+      household_earners: [work('brother', 'Sample Name A'), work('brother', 'Sample Name B'), work('brother', '')] }
+    const after = salary([{ role: 'brother', name: 'Sample Name A', document_ids: [4] }], [work('father', 'Sample Name C')])
+    expect(droppedBySave(before, after)).toEqual([
+      { role: 'brother', name: 'Sample Name A' }, { role: 'brother', name: 'Sample Name B' }, { role: 'brother', name: '' }])
   })
 
   it('the STR route never gets the note', () => {

@@ -108,6 +108,36 @@ describe('family list P4: the Documents earner list (salary route)', () => {
     expect(onEditStory).toHaveBeenCalledTimes(1)
   })
 
+  it('the list is named by its title for a screen reader', () => {
+    wizard({ household_earners: EARNERS })
+    const list = screen.getByRole('list', { name: 'Who in your household earns an income or pension?' })
+    expect(list).toBe(screen.getByTestId('household-earners'))
+  })
+
+  it('a served EMPTY list says so in one sentence, and the Edit Your story line still shows', () => {
+    wizard({ household_earners: [], income_working_members: [] }, () => {})
+    expect(screen.getByText('Your story lists nobody who works or gets a pension.')).toBeTruthy()
+    expect(screen.queryByTestId('household-earners')).toBeNull()
+    expect(screen.getByText('Missing someone, or something wrong?', { exact: false })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Edit Your story' })).toBeTruthy()
+  })
+
+  it('a served EMPTY list is used as it is: no payslip asked from a sibling the browser guessed', () => {
+    const renderCard = jest.fn(() => null)
+    const roster = { father_occupation: '', mother_occupation: '', income_working_members: [],
+      other_family_members: [{ role: 'brother', name: 'Sample Name C', occupation: 'other' }] }
+    const cardFor = (m: string) => (renderCard.mock.calls as unknown as [string, { member?: string }?][])
+      .filter(([, o]) => o?.member === m)
+    const view = (extra: Record<string, unknown>) => render(
+      <IncomeWizard app={{ ...sandboxApplication, income_route: 'salary', ...roster, ...extra } as unknown as ScholarshipApplication}
+        token="sandbox-token" t={t} renderCard={renderCard} docs={[]} lang="en" />)
+    view({ household_earners: [] })
+    expect(cardFor('brother')).toHaveLength(0)
+    // Teeth: an older api (no list) still falls back to the browser's guess from the roster.
+    view({ household_earners: undefined })
+    expect(cardFor('brother').length).toBeGreaterThan(0)
+  })
+
   it('the STR route is unchanged: whose STR, with no earner list', async () => {
     wizard({ income_route: 'str', household_earners: EARNERS })
     expect(screen.queryByTestId('household-earners')).toBeNull()
@@ -124,6 +154,11 @@ describe('HouseholdEarners on its own', () => {
     render(<HouseholdEarners earners={[]} fallbackRoles={[]} t={t} />)
     expect(screen.queryByRole('button', { name: 'Edit Your story' })).toBeNull()
     expect(screen.queryByTestId('household-earners')).toBeNull()
+  })
+
+  it('the "nobody" sentence is for a served empty list only, never for an older api (null)', () => {
+    render(<HouseholdEarners earners={null} fallbackRoles={[]} t={t} />)
+    expect(screen.queryByText('Your story lists nobody who works or gets a pension.')).toBeNull()
   })
 
   it('the tip is the shared InfoTip button: 18px look plus 13px padding each side = a 44px tap target', () => {
