@@ -10757,3 +10757,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-NEW-Eb] The manual test bans the words "fallback" and "B40", but its scope and the older "B40" hits in the Guide are not traced - low
 
 **Raised 2026-12-06 (AI prediction page rework, found in review; not fixed, owner freeze).** `halatuju-web/src/content/manual/__tests__/manual.test.ts:273-274` asserts that a source file has no "fallback" and no "B40". `halatuju-web/src/content/manual/basics-programme.tsx` has 4 "B40" hits and the suite is green, so the test reads a narrower set of files than its words suggest. Nobody traced which files the test covers and why. Fix: read the test, write down the files it covers, then decide: widen it to the whole Guide (and fix the 4 hits) or rename the test so its scope is clear. *(Misc lane, item E)*
+
+### [TD-NEW-EPFa] The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
+
+**Raised 2026-12-06 (EPF reader 1.4.0, review r1; not fixed).** `halatuju_api/apps/scholarship/doc_parse_epf.py` reads an inline employer number only when it ends at a space or at the line end. So `000000000/01` is not read. But `000000000 /01`, with a space before the suffix, still ends at a space, and the reader takes it as `000000000` (no employer). 0 real cases: no statement in the checked set prints the number this way. Fix if one shows up: refuse a nine-digit number that a slash suffix follows, with or without a space, and add a test. *(OCR lane, EPF employer fix; logged at the train join)*
