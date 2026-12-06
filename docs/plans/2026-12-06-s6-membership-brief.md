@@ -242,9 +242,9 @@ person per role JOINED:
     Invitation keeps the intended role; they join at sign-in. No access changes (they have never used it).
   - **Scope, from the counts:** D2 deletes exactly the **1** inactive, never-signed-in row with no open invitation.
     The **3** with a live open invitation are NOT deleted: they become bare invitees (the bullet above) and join
-    at sign-in; the org still wants them. The owner is shown this choice before D2 runs. Open choice for the owner:
-    the **1** ARCHIVED never-signed-in row (archived by Cancel under S1b) is also, under Q2, a record that should
-    not exist; recommended: delete it too in D2, for consistency.
+    at sign-in; the org still wants them (owner saw this choice, 6 Dec). **Owner ruling, 6 Dec: yes** — D2 also
+    deletes the **1** ARCHIVED never-signed-in row (archived by Cancel under S1b): under Q2 it is a record that
+    should not exist. D2 therefore deletes exactly 2 rows (with their unused logins and invitations).
   - REVOKED (or active with NO open invitation), never signed in, not archived (includes a revoked invite with a
     mistyped email): **delete** them (owner ruling Q2, 6 Dec): the account row, its unused login and its
     invitation go. Nothing is archived: a person who never signed in was never a member, so there is no record to
