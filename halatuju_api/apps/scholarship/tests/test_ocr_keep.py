@@ -276,6 +276,9 @@ class TestPrivate(_Base):
         'scholarship/management/commands/capture_parent_ic_text.py': {'ids_with_kept_text'},
         # OCR-16: the paid eval scores slips on their text and finds sample words (ids printed only).
         'scholarship/management/commands/eval_genuineness_38.py': {'kept_texts', 'ids_with_kept_text_containing'},
+        # TD-EPF-1 Path B: re-parses EPF statements on their stored text with the rules reader (no network or
+        # paid call; the text stays in memory, output by class only). Owner-approved 6 Dec 2026.
+        'scholarship/management/commands/reparse_epf_kept_text.py': {'ids_with_kept_text', 'kept_texts'},
         # OCR-15 part A 1.2.0: the parent IC read drops a corroborating document whose kept text is the card's
         # own page or shows a MyKad face. IDS ONLY: the text is compared inside ocr_keep and never returned.
         # The one live-path reader: owner-approved 29 Nov (ids only).

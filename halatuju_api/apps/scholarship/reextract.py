@@ -50,6 +50,25 @@ def reread_preflight(command, opts, *, refuse=True):
                        f'on the job, as on the halatuju-api service, or pass {ALLOW_WITHOUT_GENUINENESS}.')
 
 
+def supporting_read_context(doc) -> dict:
+    """What a supporting document's read is judged against (names, postcode, city, street, check_address),
+    from its application: one helper for `reextract_document` and the EPF kept-text re-parse
+    (`reparse_epf_kept_text`), so the two judge a read alike."""
+    from .views import BILL_DOC_TYPES
+    app = doc.application
+    profile = getattr(app, 'profile', None)
+    return {
+        'names': _vision.reference_names(app),   # student + guardians + roster parents (#126)
+        'postcode': getattr(profile, 'postal_code', '') or '',
+        'city': getattr(profile, 'city', '') or '',
+        # Code-health S2 #5c: the upload path passes the street line too — omitting it here
+        # put the matcher in locality-only mode, so a re-run could flip a bill that matched
+        # at upload (house number + street) to 'mismatch' on identical data.
+        'street': getattr(profile, 'address', '') or '',
+        'check_address': doc.doc_type in BILL_DOC_TYPES,
+    }
+
+
 def reextract_document(doc, *, reslot=False, fresh=True) -> bool:
     """Re-run the automatic read for one document, dispatched by type. Returns True when a
     known read ran, False for a type with no automatic check (caller decides what to do).
@@ -66,15 +85,9 @@ def reextract_document(doc, *, reslot=False, fresh=True) -> bool:
     elif doc.doc_type in TEXT_READ_DOC_TYPES:
         _vision.read_text_document(doc)                    # letter of intent → vision_fields['text']
     elif doc.doc_type in SUPPORTING_NAME_CHECK_TYPES:
-        profile = getattr(app, 'profile', None)
-        names = _vision.reference_names(app)   # student + guardians + roster parents (#126)
-        postcode = getattr(profile, 'postal_code', '') or ''
-        city = getattr(profile, 'city', '') or ''
-        # Code-health S2 #5c: the upload path passes the street line too — omitting it here
-        # put the matcher in locality-only mode, so a re-run could flip a bill that matched
-        # at upload (house number + street) to 'mismatch' on identical data.
-        street = getattr(profile, 'address', '') or ''
-        check_address = doc.doc_type in BILL_DOC_TYPES
+        ctx = supporting_read_context(doc)
+        names, postcode, city, street = ctx['names'], ctx['postcode'], ctx['city'], ctx['street']
+        check_address = ctx['check_address']
         ocr = _vision.ocr_document_full(doc)               # ONE fetch + ONE Vision call, shared
         if reslot:
             from .views import _reslot_income_doc
