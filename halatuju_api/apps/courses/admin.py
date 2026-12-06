@@ -113,3 +113,5 @@ class PartnerAdminAdmin(admin.ModelAdmin):
             by = SimpleNamespace(email=getattr(user, 'email', '') or getattr(user, 'username', ''),
                                  is_super=False, role='django_admin')
             staff_activity_hook.record_role_reset(old, obj, by=by)
+            from . import staff_membership
+            staff_membership.sync(obj)   # S6a: the stored membership follows the role (no staff actor)

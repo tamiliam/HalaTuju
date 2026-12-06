@@ -516,5 +516,7 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
         PartnerAdmin.objects.filter(pk=target.pk, role=target.role, is_active=True).update(
             permissions=plan['stored'])
         target.permissions = plan['stored']
+        from apps.courses.public import staff_membership
+        staff_membership.sync(target, by=by)       # S6a: the stored membership follows the keys
         record(target, plan['before'], plan['after'], by=by, kind='edit')
     return target, plan

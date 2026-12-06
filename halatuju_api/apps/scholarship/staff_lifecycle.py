@@ -302,6 +302,8 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
             audience='staff', partner_admin=target)).update(role=new_role)
         for k, v in fields.items():
             setattr(target, k, v)
+        from apps.courses.public import staff_membership
+        staff_membership.sync(target, by=by)       # S6a: the stored membership follows the switch
         if target.is_staff_mentor and new_role not in PartnerAdmin.STAFF_MENTOR_ROLES:
             from . import staff_mentor
             staff_mentor.leave(target, by=getattr(by, 'email', '') or '')

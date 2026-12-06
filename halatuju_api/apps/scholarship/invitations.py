@@ -9,6 +9,7 @@ own record rather than columns on `PartnerAdmin`.
 stay true; when the cron stops, the screen lies — exactly the failure `temp_password_expired` has
 today, sitting in Supabase metadata that nothing reads back.
 """
+import logging
 import secrets
 
 from django.db.models import Exists, OuterRef
@@ -16,6 +17,8 @@ from django.utils import timezone
 
 from . import staff_activity
 from .models import Invitation
+
+logger = logging.getLogger(__name__)
 
 #: How long a staff invitation is good for. ⚠ MUST TRACK THE TEMP-PASSWORD TTL: the login gate
 #: refuses an unchanged temp password past the TTL, so a different number here would let the
@@ -347,7 +350,21 @@ def accept_for_admin(admin, now=None):
     for pk, org_id in (closing if done else ()):
         staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
                               organisation=org_id)
+    _join_at_sign_in(admin, closing[0][0] if done and closing else None)
     return done
+
+
+def _join_at_sign_in(admin, invitation_id):
+    """S6a: the first sign-in opens the person's role rows (`staff_membership.sync`, ``joined_by`` NULL).
+    BEST-EFFORT for now, in its own savepoint, so a failure here rolls back only itself and never blocks
+    the sign-in; S6b moves the join into one real transaction with the first-seen stamp."""
+    from django.db import DatabaseError, transaction
+    from apps.courses.public import staff_membership
+    try:
+        with transaction.atomic():
+            staff_membership.sync(admin, invitation=invitation_id)
+    except DatabaseError:
+        logger.warning('Could not open the role rows for admin %s at sign-in', getattr(admin, 'pk', None))
 
 
 def revoke(inv, now=None):

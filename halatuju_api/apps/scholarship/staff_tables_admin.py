@@ -531,6 +531,7 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
                 audience='staff', partner_admin=target)).update(role=p['role'])
         for k, v in fields.items():
             setattr(target, k, v)
+        courses_public.staff_membership.sync(target, by=by)     # S6a: the stored membership, beside it
         if p['before'] != p['after']:
             spa.record(target, p['before'], p['after'], by=by, kind='edit')
     return target, p

@@ -534,6 +534,7 @@ def delete_mentor(caller, mentor, login):
         uid = row.supabase_user_id if row is not None else None
         Invitation.objects.filter(mentor=locked).delete()   # PROTECT on the mentor: theirs go first
         if row is not None:
+            courses_public.staff_membership.erase_history(row)   # S6a: an erase takes their role rows
             row.delete()
         locked.delete()
     done = staff_lifecycle.retire_login(uid, plan, account)
