@@ -8,12 +8,16 @@ Review r1: a stored 'ok' on such a read neither clears the semester ask nor acce
 (``semester_status.stored_verdict``); entry-route mentions, colleges, IPG boards and abbreviated
 universities stay green; an STPM final with a penggal word in its CGPA term is red.
 
+Review r2: the document payload (student and officer) serves such a read's verdict as 'wrong_doc'; the
+full title followed by its exam year is still the title; ``stored_verdict`` is a semester_reader pin.
+
 No AI. Every value is invented; the shapes follow the live reference reads (an STPM final read as a stage
 or year result with the exam board as its institution; two university slips read the same kind with a
 SEMESTER and a CGPA)."""
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import doc_chips as O
 from apps.scholarship.academic_engine import semester_check
@@ -22,6 +26,10 @@ from apps.scholarship.income_engine import semester_result_gap
 from apps.scholarship.income_engine.occupation import _has_read_doc
 from apps.scholarship.resolution_doc_match import DOC_MATCH_CHECKS
 from apps.scholarship.semester_status import stored_verdict
+from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
+from apps.scholarship.tests.factories import (TEST_JWT_SECRET, authed_client, create_document, make_application,
+                                              make_student)
 from apps.scholarship.tests.test_semester_read import full
 from apps.scholarship.tests.test_semester_status import doc_of, facts, new_vf, student_facts
 from apps.scholarship.tests.test_semester_status_doors import sem_doc
@@ -221,6 +229,87 @@ class StoredOkIsNotDoneTests(SimpleTestCase):
                 vision_address_match='', storage_path='', vision_text=''))
         self.assertEqual(coach(stored(**STPM_FINAL)), 'wrong_doc')
         self.assertEqual(coach(stored(**UNI_YEAR)), '')
+
+
+class TitleWithYearTests(SimpleTestCase):
+    """Review r2, nit 4: the full title with its exam year after it is still the title."""
+
+    def test_the_title_with_a_trailing_year_is_red_with_a_blank_institution(self):
+        for programme in ('SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2024', 'SIJIL TINGGI PERSEKOLAHAN MALAYSIA, 2024.',
+                          'SIJIL TINGGI PERSEKOLAHAN MALAYSIA (STPM) 2024',
+                          'SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2024 (STPM)', 'MALAYSIA HIGHER SCHOOL CERTIFICATE - 2023'):
+            with self.subTest(programme=programme):
+                self.assertEqual(exam_board_result(stored(**{**STPM_FINAL, 'institution': '',
+                                                             'programme': programme})), 'stpm')
+        self.assertEqual(exam_board_result(stored(**{**SPM, 'institution': '',
+                                                     'programme': 'SIJIL PELAJARAN MALAYSIA 2022'})), 'spm')
+
+    def test_a_number_that_is_no_year_or_a_longer_name_is_no_title(self):
+        for programme in ('SIJIL TINGGI PERSEKOLAHAN MALAYSIA 12345', 'SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2024 SAINS',
+                          'SIJIL TINGGI PERSEKOLAHAN MALAYSIA 20245', 'DIPLOMA SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2024'):
+            with self.subTest(programme=programme):
+                self.assertEqual(exam_board_result(stored(**{**STPM_FINAL, 'institution': '',
+                                                             'programme': programme})), '')
+
+
+class StoredVerdictIsPinnedTests(SimpleTestCase):
+    def test_stored_verdict_is_a_pin_of_the_semester_reader_model(self):   # review r2, nit 3
+        from apps.scholarship import model_registry
+        self.assertIn(('apps/scholarship/semester_status.py', 'stored_verdict'),
+                      model_registry.MODELS['semester_reader']['pins'])
+
+
+DOCS = '/api/v1/scholarship/documents/'
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class ServedVerdictTests(TestCase):
+    """Review r2, finding 1: the document payload serves an older stored-'ok' exam-body read as wrong_doc
+    (the web's help coach and "returned" card read it there); a university read is served 'ok'. The
+    stored read is never written."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.student = make_student(name=NAME, nric=IC)
+        cls.app = make_application('interviewing', student=cls.student)   # a stage the student list serves
+
+    def served(self, serializer, fields, path):
+        doc = sem_doc(self.app, new_vf(stored(**fields), 'ok'), path)
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            data = serializer(doc).data
+        doc.refresh_from_db()
+        self.assertEqual(doc.vision_fields['student_verdict'], 'ok')    # nothing written
+        return data['vision_fields']
+
+    def test_the_student_payload(self):
+        board = self.served(ApplicantDocumentSerializer, STPM_FINAL, 'sem-board-student')
+        self.assertEqual(board['student_verdict'], 'wrong_doc')
+        self.assertNotIn('institution', board['fields'])      # the student copy still drops the institution
+        self.assertEqual(self.served(ApplicantDocumentSerializer, UNI_YEAR, 'sem-uni-student')['student_verdict'],
+                         'ok')
+
+    def test_the_officer_payload(self):
+        board = self.served(AdminApplicantDocumentSerializer, STPM_FINAL, 'sem-board-officer')
+        self.assertEqual(board['student_verdict'], 'wrong_doc')
+        self.assertEqual(board['fields']['institution'], MPM)  # the officer keeps the read
+        self.assertEqual(self.served(AdminApplicantDocumentSerializer, UNI_YEAR, 'sem-uni-officer')['student_verdict'],
+                         'ok')
+
+    def test_other_verdicts_and_document_types_are_served_as_stored(self):
+        unread = sem_doc(self.app, new_vf(stored(**STPM_FINAL), 'unreadable'), 'sem-board-unreadable')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            self.assertEqual(ApplicantDocumentSerializer(unread).data['vision_fields']['student_verdict'],
+                             'unreadable')
+            other = create_document(application=self.app, doc_type='school_leaving_cert', storage_path='slc-ok',
+                                    content_type='image/jpeg', vision_fields=new_vf(stored(**STPM_FINAL), 'ok'))
+            self.assertEqual(ApplicantDocumentSerializer(other).data['vision_fields']['student_verdict'], 'ok')
+
+    def test_the_student_documents_endpoint(self):
+        sem_doc(self.app, new_vf(stored(**STPM_FINAL), 'ok'), 'sem-board-api')
+        resp = authed_client(self.student.supabase_user_id).get(DOCS)
+        self.assertEqual(resp.status_code, 200)
+        sem = [d for d in resp.json()['documents'] if d['doc_type'] == 'semester_result']
+        self.assertEqual([d['vision_fields']['student_verdict'] for d in sem], ['wrong_doc'])
 
 
 class SemesterAskStaysTests(TestCase):

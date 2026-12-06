@@ -387,11 +387,17 @@ def _word_in(pattern: str, text: str) -> bool:
     return re.search(rf'(?<![A-Z0-9])(?:{pattern})(?![A-Z0-9])', text) is not None
 
 
+#: What may follow a certificate's full title in the programme: its abbreviation and its exam year
+#: (review r2), each at most once, in either order, with spaces or punctuation between.
+_TITLE_TAIL = r'(?:\W*(?:SPM|STPM|(?:19|20)\d\d)){0,2}'
+
+
 def _is_title(programme: str, markers) -> bool:
     """The programme IS a certificate's full title (the first two `results_kind` markers), with at most
-    its abbreviation after it: "SIJIL PELAJARAN MALAYSIA (SPM)". Never a title inside a longer name."""
+    its abbreviation and its year after it: "SIJIL PELAJARAN MALAYSIA (SPM)", "SIJIL TINGGI PERSEKOLAHAN
+    MALAYSIA 2024" (review r2). Never a title inside a longer name."""
     titles = '|'.join(markers[:2])
-    return re.fullmatch(rf'\W*(?:{titles})(?:\W*(?:SPM|STPM))?\W*', programme) is not None
+    return re.fullmatch(rf'\W*(?:{titles}){_TITLE_TAIL}\W*', programme) is not None
 
 
 def _upper(fields: dict, key: str) -> str:
@@ -401,7 +407,12 @@ def _upper(fields: dict, key: str) -> str:
 def exam_board_result(fields) -> str:
     """The exam body's kind ('stpm', 'spm' or 'matric') when the stored read is a final result from
     another body (see the block above), else ''. '' when the institution names a tertiary place, when
-    the read points to two of these kinds, and for an STPM term slip."""
+    the read points to two of these kinds, and for an STPM term slip.
+
+    Known limits (review r2, left as written): an STPM term slip is told only by a term word in its
+    semester or programme, so a Majlis Peperiksaan slip read with no semester and no CGPA label counts
+    as a final (red); and the tertiary words are matched anywhere in the institution, an address
+    included, so "MAJLIS PEPERIKSAAN MALAYSIA, JALAN UNIVERSITI" is never caught (stays green)."""
     from ..results_kind import _CGPA, _MARKERS, _MPM, _MUET
     if not isinstance(fields, dict):
         return ''
