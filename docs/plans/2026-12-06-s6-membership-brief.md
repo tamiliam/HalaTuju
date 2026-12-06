@@ -180,7 +180,7 @@ person per role JOINED:
 ### Invite > sign-in > membership > role (S6b)
 
 1. **Invite.** The account row is still created at invite (the sign-in machinery needs it: the Supabase login, the
-   temporary password, linking by exact email in `get_admin`, Resend, Cancel -> archive, restore). But it is a
+   temporary password, linking by exact email in `get_admin`, Resend, Cancel -> delete (Q2), restore). But it is a
    **bare account**: `role = 'member'` (no role), `permissions = []` (explicit empty, never NULL). The INTENDED role
    lives only on the `Invitation` row (`role`). No membership row exists. Mentor and source invites are unchanged
    (their role is the account KIND, not a team role).
@@ -240,7 +240,7 @@ person per role JOINED:
 - **D2 (S6b) — accounts that never signed in.**
   - ACTIVE, never signed in, open invitation (a pending invitee): `role -> 'member'`, `permissions -> []`; the
     Invitation keeps the intended role; they join at sign-in. No access changes (they have never used it).
-  - **Scope, from the counts:** D2 deletes exactly the **1** inactive, never-signed-in row with no open invitation.
+  - **Scope, from the counts:** D2 deletes the **1** inactive, never-signed-in row with no open invitation (plus the 1 archived one, below: 2 in all).
     The **3** with a live open invitation are NOT deleted: they become bare invitees (the bullet above) and join
     at sign-in; the org still wants them (owner saw this choice, 6 Dec). **Owner ruling, 6 Dec: yes** — D2 also
     deletes the **1** ARCHIVED never-signed-in row (archived by Cancel under S1b): under Q2 it is a record that
