@@ -35,7 +35,7 @@ export const roleReviewer: ManualChapter = {
         want it.
         <br /><br />
         <strong>There is no AI prediction card on your Overview.</strong> It scores the AI, not you, and you
-        see neither the AI prediction box nor the card. Your Pass or Fail tap records the student&rsquo;s fact; it never
+        see neither the AI prediction block nor the card. Your Pass or Fail tap records the student&rsquo;s fact; it never
         marks you.
         <br /><br />
         <em>Your organisation may have given you more than this role&rsquo;s usual set</em> &mdash; for

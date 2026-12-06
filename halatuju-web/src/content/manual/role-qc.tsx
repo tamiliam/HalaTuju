@@ -73,13 +73,14 @@ export const roleQc: ManualChapter = {
         recorded; a Fail is not kept. The box never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s
         result, the award or what the student sees, and it never blocks or delays your decision. When you
         <strong> Accept</strong>, the final recorded call after your check is what the <strong>QC score</strong> in
-        the <strong>By reviewer</strong> table of the AI prediction block (organisation admins see that table)
-        compares the AI with; a case you send back or reject is not counted. If a super admin reopens a decided
+        the <strong>By reviewer</strong> table of the AI prediction block (organisation admins and super admins see that table)
+        compares the AI with; a case you send back or reject is not counted, nor is an accept you made before the
+        QC activity log began. If a super admin reopens a decided
         case and no new verdict is recorded, your earlier accept still counts. The QC score scores the AI, not
         the reviewer and not you. You see the AI prediction block yourself, at the foot of the Programmes page
         (with its <strong>AI score</strong> card at the end of the row at the top) and on a programme&rsquo;s
         Overview. <strong>AI prediction</strong> is a switch in Customise, and each layout has its own: a gift
-        with its own layout keeps its own switch. Where the switch is off, the box is hidden for you too.</>
+        with its own layout keeps its own switch. Where the switch is off, the block is hidden for you too.</>
       ),
     },
     {

@@ -290,6 +290,17 @@ describe('the AI score card', () => {
     expect(screen.getByTestId('ai-score-tile').textContent).toContain('–')
   })
 
+  it('uses the larger figure on the Programmes strip and keeps the applications line; the plain card does not', () => {
+    const { unmount } = render(<AiScoreTile ai={metrics()} t={t} strip />)
+    const stripFigure = screen.getByText('47%')
+    expect(stripFigure.className).toContain('text-2xl')
+    expect(screen.getByText('187 applications')).toBeTruthy()
+    unmount()
+    render(<AiScoreTile ai={metrics()} t={t} />)
+    expect(screen.getByText('47%').className).not.toContain('text-2xl')
+    expect(screen.getByText('187 applications')).toBeTruthy()
+  })
+
   it('draws nothing without the slice or without a score', () => {
     expect(render(<AiScoreTile ai={undefined} t={t} />).container.innerHTML).toBe('')
     expect(render(<AiScoreTile ai={{ applications: 3 } as unknown as VerdictMetrics} t={t} />).container.innerHTML).toBe('')

@@ -69,6 +69,15 @@ describe('the axis and the picture', () => {
     expect(screen.getAllByTestId('ai-trend-point')).toHaveLength(4)
   })
 
+  it('draws no dot for a listed month with no score and does not bridge it (two lone dots, no line)', () => {
+    draw([month('2026-08', 52), { ...month('2026-09', null, 0, 0), applications: 0 }, month('2026-10', 58)])
+    // The null month ends the run: each side is one lone month, and a lone month is a dot with no segment.
+    expect(screen.queryAllByTestId('ai-trend-seg')).toHaveLength(0)
+    expect(screen.getAllByTestId('ai-trend-dot')).toHaveLength(2)
+    // The server listed all three months, so all three keep a button.
+    expect(screen.getAllByTestId('ai-trend-point')).toHaveLength(3)
+  })
+
   it('draws a single month as a dot with no line', () => {
     draw([month('2026-09', 63)])
     expect(screen.queryAllByTestId('ai-trend-seg')).toHaveLength(0)

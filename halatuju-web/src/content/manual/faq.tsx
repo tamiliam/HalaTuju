@@ -159,7 +159,7 @@ export const FAQ: Record<Audience, QA[]> = {
         touch records nothing. On Accept or Confirm decline a Pass and a Fail are recorded; on Reopen or Reject only a Pass is. It
         never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s result, the award or what the student
         sees. The <strong>QC score</strong> in the <strong>By reviewer</strong> table counts only cases you
-        Accept, compared with the final recorded call after your check; a case you send back or reject is not counted.</>,
+        Accept, compared with the final recorded call after your check; a case you send back or reject is not counted, nor is an accept made before the QC activity log began.</>,
     },
     {
       q: <>Why is Accept blocked on this case?</>,
