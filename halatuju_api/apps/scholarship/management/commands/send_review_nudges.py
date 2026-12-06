@@ -1,7 +1,8 @@
 """Verdict-completion SLA nudges (TD-131).
 
 Run frequently (e.g. daily) via the internal cron endpoint job 'review-nudges'. For every
-assigned application with no recorded verdict yet, the verdict is due at
+assigned application with no recorded verdict yet, OR one QC reopened and sent back (TD-783: its
+clock starts at ``decision_reopened_at``; ``reopen`` clears the stamps below), the verdict is due at
 ``assigned_at + review_sla_days`` — per the application's OWNING ORGANISATION via
 ``org_config`` (Org Config Sprint C; blank org config = the platform's REVIEW_* settings). We:
 
@@ -47,9 +48,7 @@ class Command(BaseCommand):
         now = timezone.now()
 
         qs = (ScholarshipApplication.objects
-              .filter(assigned_to__isnull=False, assigned_at__isnull=False,
-                      verdict_decided_at__isnull=True)
-              .exclude(status__in=_TERMINAL)
+              .filter(review_sla.NUDGEABLE)
               .select_related('profile', 'assigned_to', 'owning_organisation'))
 
         org_admin_cache = {}  # org_id -> [email, ...] (org_admins are stable across the sweep)
@@ -94,7 +93,8 @@ class Command(BaseCommand):
                 sla_days, soon_days, grace_days = org_clocks
                 # ⚠ ONE arithmetic, in `review_sla` — the cached per-org clocks ride along so
                 # this sweep still reads `org_config` once per organisation, not once per row.
-                due = review_sla.review_due(app.assigned_at, clocks=org_clocks)
+                due = review_sla.review_due(app.assigned_at, clocks=org_clocks,
+                                            reopened_at=app.decision_reopened_at)
                 ref = pool_ref(app.id)
                 applicant_name = getattr(app.profile, 'name', '') if app.profile else ''
                 # TD-249: `due` is an aware UTC instant — the reviewer reads a MALAYSIAN date,

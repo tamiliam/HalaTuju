@@ -10086,9 +10086,11 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-782] The OCR-20 stream-bound gate refused a genuine IIUM offer letter - medium
 
 **Raised 2026-11-28 from case 1057.** On 27 Nov the student's original offer letter PDF was refused three times by `pdf_dict_keys` STREAM_REFUSAL ('a stream the gate and the renderer may bound differently', OCR-20 round 3 part 2). The page was not rendered and the letter was stored unreadable. The student's re-save through an online PDF tool passed the same gate (`render_refusal` (1, None), text layer read). This is the only case of this refusal since 20 Nov. The owner rule is that a genuine document that does not go green is reputational harm. Logged, not built. **Fix:** get the original file (ask the student if Storage no longer holds it), find the stream form that trips the gate, and decide with the owner whether to admit it safely. Add the redacted fixture and a regression test. *(B - M)*
-### [TD-783] A QC-reopened case gets no verdict reminder - low
+### [TD-783] A QC-reopened case gets no verdict reminder - low ✅ CLOSED 2026-12-06
 
 **Raised 2026-11-27 (#81 + #86).** A reopened case is on My open (`REVIEWERS_TURN`) but the nudges and the due-soon / overdue bands still read `AWAITING_VERDICT`, which needs no saved verdict, so no reminder is sent. Deliberate: the `assigned_at` clock would mail "overdue" at once about a case the interviewer has only just got back. **Fix:** a clock that starts at `decision_reopened_at` for a reopened case, then let the nudges and bands read it. *(A - S)*
+
+**Status:** CLOSED 2026-12-06. `review_sla.clock_start` (the later of `assigned_at` and `decision_reopened_at`) is the one home of the returned-case clock; `NUDGEABLE` (never decided, or reopened and the reviewer's turn) now feeds `send_review_nudges`, `in_band`, the Overview `attention` and `mine` bands, and `reopen_decision` clears the three reminder stamps so the returned round is reminded afresh. A verdict saved but never reopened (case 513) is deliberately given no clock. Tests: `test_reopen_clock.py`.
 
 ### [TD-784] A reopened decline at terminal `rejected` is not on My open - low
 

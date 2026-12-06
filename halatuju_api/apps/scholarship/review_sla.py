@@ -53,10 +53,8 @@ QC_STAGE = {'interviewed'}
 #: `AWAITING_VERDICT` missed the last two because both keep their `verdict_decided_at` stamp, so
 #: both cases dropped off the reviewer's list while still theirs to finish.
 #:
-#: ⚠ ONLY `programme_overview.mine` (the count and its rows) and `in_band(..., 'open')` read this.
-#: The nudges (`send_review_nudges`) and the due-soon / overdue bands stay on `AWAITING_VERDICT`:
-#: their clock is `assigned_at`, which would call a case QC returned today "overdue" at once and
-#: email the reviewer so (TD-NEW-REOPEN-NUDGE).
+#: ⚠ The `open` count and the "Returned by QC" flag read this whole population. The nudges and the
+#: due-soon / overdue bands read `NUDGEABLE` below — the part of it with a verdict clock (TD-783).
 #:
 #: ⚠ NO VERDICT TEST, ON PURPOSE. The three arms are, between them, every verdict state a case
 #: before QC can be in (none saved / saved and reopened / saved and stuck), so their union is just
@@ -66,6 +64,34 @@ REVIEWERS_TURN = (
     & Q(assigned_at__isnull=False)
     & ~Q(status__in=TERMINAL | QC_STAGE)
 )
+
+
+#: ⚠ **THE POPULATION WITH A VERDICT CLOCK (TD-783).** Never decided (`AWAITING_VERDICT`) OR a case
+#: QC reopened and sent back (`decision_reopened_at` set, and it is the reviewer's turn). Both are
+#: the reviewer's to finish, so both get reminders and sit in the bands.
+#:
+#: ⚠ **CASE 513 IS LEFT OUT ON PURPOSE.** A verdict saved that never reached QC (not reopened) is on
+#: "My open" but has NO clock: its only start would be the old `assigned_at`, which would mail
+#: "overdue" at once for work that is not late. Excluded, not given a made-up clock. Terminal
+#: `rejected` reopens (TD-784) are out too: `REVIEWERS_TURN` drops every terminal status.
+NUDGEABLE = AWAITING_VERDICT | (REVIEWERS_TURN & Q(decision_reopened_at__isnull=False))
+
+
+def clock_start(assigned_at, reopened_at=None):
+    """When the reviewer's CURRENT round began: the later of `assigned_at` and `decision_reopened_at`.
+
+    ⚠ ONE RULE, TWO SPELLINGS (this and `_clock_start_expr`). A reopened case is on a fresh clock
+    from the moment QC sent it back, else it would read "overdue" at once; the later-of keeps a
+    case reassigned AFTER its reopen on the new reviewer's own clock."""
+    if assigned_at is None:
+        return None
+    return max(assigned_at, reopened_at) if reopened_at else assigned_at
+
+
+def _clock_start_expr():
+    """`clock_start` as a database expression, so the bands stay plain ranges (TD-505)."""
+    from django.db.models.functions import Coalesce, Greatest
+    return Greatest('assigned_at', Coalesce('decision_reopened_at', 'assigned_at'))
 
 
 def returned_by_qc(queryset):
@@ -106,8 +132,9 @@ def clocks(org):
 _resolve_clocks = clocks
 
 
-def review_due(assigned_at, org=None, *, clocks=None):
-    """When the verdict is due: `assigned_at + review_sla_days` for the owning organisation.
+def review_due(assigned_at, org=None, *, clocks=None, reopened_at=None):
+    """When the verdict is due: the round's `clock_start` + `review_sla_days` for the owning
+    organisation (`reopened_at` = `decision_reopened_at`, so a returned case has its own clock).
 
     Returns `None` for an unassigned application — "never assigned" and "due right now" must
     not render the same. Pass `clocks=` (the tuple from `clocks()`) to reuse a cached read
@@ -116,10 +143,10 @@ def review_due(assigned_at, org=None, *, clocks=None):
     if assigned_at is None:
         return None
     sla_days = (clocks or _resolve_clocks(org))[0]
-    return assigned_at + timedelta(days=sla_days)
+    return clock_start(assigned_at, reopened_at) + timedelta(days=sla_days)
 
 
-def review_band(assigned_at, org=None, *, now=None, clocks=None):
+def review_band(assigned_at, org=None, *, now=None, clocks=None, reopened_at=None):
     """`'open' | 'due_soon' | 'overdue'` for one case's clock — or `None` if it has none.
 
     ⚠ **`now == due` IS OVERDUE, NOT DUE-SOON.** The sweep sends the overdue email at
@@ -131,7 +158,7 @@ def review_band(assigned_at, org=None, *, now=None, clocks=None):
     """
     if clocks is None:
         clocks = _resolve_clocks(org)
-    due = review_due(assigned_at, org, clocks=clocks)
+    due = review_due(assigned_at, org, clocks=clocks, reopened_at=reopened_at)
     if due is None:
         return None
     if now is None:
@@ -148,7 +175,7 @@ def in_band(queryset, band, *, now, clocks):
 
     ⚠ THE SAME POPULATION AND THE SAME `review_band` AS `programme_overview.attention` / `mine`,
     so an Overview card's count equals the list it opens. The clock is one organisation's
-    `(sla, soon)` pair, so each band is a plain range on `assigned_at` (TD-505: no id list, no
+    `(sla, soon)` pair, so each band is a plain range on the round's clock start (`clock_start`: `assigned_at`, or `decision_reopened_at` for a returned case) (TD-505: no id list, no
     Python pass): overdue is `assigned_at + sla <= now`, due-soon is `assigned_at + sla - soon <= now`
     but not overdue. The boundaries are `review_band`'s own, `now == due` being overdue.
 
@@ -157,12 +184,12 @@ def in_band(queryset, band, *, now, clocks):
     case QC returned, or one whose verdict saved without reaching QC, is still the reviewer's)."""
     if band == 'open':
         return queryset.filter(REVIEWERS_TURN)
-    qs = queryset.filter(AWAITING_VERDICT)
+    qs = queryset.filter(NUDGEABLE).annotate(verdict_clock_start=_clock_start_expr())
     sla, soon = clocks[0], clocks[1]
     overdue_at = now - timedelta(days=sla)
     if band == 'overdue':
-        return qs.filter(assigned_at__lte=overdue_at)
+        return qs.filter(verdict_clock_start__lte=overdue_at)
     if band == 'due_soon':
-        return qs.filter(assigned_at__gt=overdue_at,
-                         assigned_at__lte=now - timedelta(days=sla - soon))
+        return qs.filter(verdict_clock_start__gt=overdue_at,
+                         verdict_clock_start__lte=now - timedelta(days=sla - soon))
     return qs.none()
