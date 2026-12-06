@@ -44,6 +44,19 @@ def is_new_read(vision_fields) -> bool:
     return isinstance(vision_fields, dict) and bool(vision_fields.get(STAMP))
 
 
+def stored_verdict(doc_type: str, vision_fields) -> str:
+    """The stored ``student_verdict`` as every reader that asks "did this document read?" must take it.
+    TD-NEW-SEM320 (review r1): a semester reader's read stored as 'ok' that Rule 2 now calls the wrong
+    document (``wrong_document``: an exam-body final) is 'wrong_doc', the same answer as its red Type
+    chip, so the semester ask and the request stay open while the student is asked to upload again.
+    Read at serve time: nothing is written. Every other verdict and document type comes back as stored."""
+    vf = vision_fields if isinstance(vision_fields, dict) else {}
+    sv = vf.get('student_verdict', '') or ''
+    if sv == 'ok' and doc_type == 'semester_result' and is_new_read(vf) and wrong_document(vf.get('fields')):
+        return 'wrong_doc'
+    return sv
+
+
 def reader_state(fields: dict, key: str) -> str:
     """The reader's state for one value key ('name', 'nric', 'institution', 'cgpa'), '' when not stored."""
     state = fields.get(SEMESTER_STATE_OF[key]) if isinstance(fields, dict) else None

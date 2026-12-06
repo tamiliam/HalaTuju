@@ -12,8 +12,8 @@
     ]
   },
   "1.2.0": {
-    "digest": "de10d553b156326bbb165cfe70453e775a22017960659f8e9075e5366d1d639a",
-    "note": "TD-NEW-SEM320 (2026-12-06, owner): only a university semester or year result counts. What is asked of the AI and what is stored are unchanged. wrong_document (the stored verdict and kind_status) now also treats an STPM final, an SPM slip or a Matriculation result as the wrong document (exam_board_result: the results_kind markers plus the board names, read off the stored institution, programme, semester and CGPA label and term), whatever kind and CGPA were read. An STPM slip naming a penggal, semester or term is unchanged; an institution naming a university or polytechnic is never caught; two bodies at once change nothing.",
+    "digest": "e680fee93b7cd41f035e35a9541576c958ce30dd5b910c92ee8c4a5295e0c726",
+    "note": "TD-NEW-SEM320 (2026-12-06, owner; re-pinned after review r1, before go-live): only a university semester or year result counts. What is asked of the AI and what is stored are unchanged. wrong_document (the stored verdict and kind_status) now also treats an STPM final, an SPM slip or a Matriculation result as the wrong document, whatever kind and CGPA were read (exam_board_result). The body is read off the stored institution with the results_kind markers and the Malaysian boards (MPM or Malaysian Examinations Council; Lembaga Peperiksaan Malaysia, or Lembaga Peperiksaan with Kementerian Pendidikan); a programme counts only when it is the full SPM or STPM title. Whole words, digits included. An institution naming a university (or its abbreviation), polytechnic, institute, IPG, academy, Asasi or a college (not a Matriculation or Form Six college) is never caught. An STPM slip whose semester or programme names a penggal, semester or term and whose label is not the cumulative PNGK is unchanged; two bodies at once change nothing.",
     "also_ok": []
   }
 }
