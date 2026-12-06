@@ -387,6 +387,20 @@ class TestMonthlyFinalAndVersionOrder(SimpleTestCase):
         self.assertEqual([r['version'] for r in rows],
                          ['2026-12-01.1', '2026-11-28.10', '2026-11-28.9', '2026-09-19.1', 'pre-versioning', ''])
 
+    def test_qc_flips_keeps_the_latest_accept_on_the_current_verdict_only(self):
+        from apps.scholarship.prediction_metrics import _qc_flips
+        records = [(snap(), officer(), 'v', at(2026, 5, 10), 'r', pk) for pk in range(1, 7)]
+        rows = [
+            (1, {'decision': 'accept', 'qc_disagreed': ['identity']}, at(2026, 5, 11)),
+            (2, {'decision': 'accept', 'qc_disagreed': []}, at(2026, 5, 11)),            # a plain accept counts
+            (3, {'decision': 'accept'}, at(2026, 5, 11)),
+            (3, {'decision': 'reject'}, at(2026, 5, 12)),                               # latest is a reject: out
+            (4, {'decision': 'accept', 'qc_disagreed': ['income']}, at(2026, 5, 10)),   # same instant as the verdict: kept
+            (5, None, at(2026, 5, 11)),                                                 # no meta: no decision
+            (6, {'decision': 'accept', 'qc_disagreed': {'identity': 'pass'}}, at(2026, 5, 11)),   # not a list
+            (9, {'decision': 'accept', 'qc_disagreed': ['identity']}, at(2026, 5, 11))]           # not in the set
+        self.assertEqual(_qc_flips(rows, records), {1: ('identity',), 2: (), 4: ('income',), 6: ()})
+
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class TestReviewerAndQcScores(TestCase):
@@ -425,7 +439,7 @@ class TestReviewerAndQcScores(TestCase):
         qc(p2, at(2026, 5, 11), disagreed=[])
         qc(p3, at(2026, 5, 11))
         qc(p3, at(2026, 5, 12), decision='reopen')     # the latest decision is a send-back: no final call
-        qc(p4, at(2026, 5, 9), disagreed=['academic'])  # older than the verdict: it judged an earlier one
+        qc(p4, at(2026, 5, 9), disagreed=[])   # older than the verdict: it judged an earlier one (counted, it would keep academic failed: QC 12 of 24 -> 50)
 
     def body(self, who):
         r = authed_client(who).get(METRICS)
@@ -437,7 +451,8 @@ class TestReviewerAndQcScores(TestCase):
         a, b = rows[self.rev_a.pk], rows[self.rev_b.pk]
         # A: p1 -4, p2 +8, p3 -4, p4 -4 = -4 of 32 -> -12.5 -> -13 (below zero, half away from zero)
         self.assertEqual(a['reviewer_score_pct'], -13)
-        # QC: p1 with identity taken to pass (+8) and p2 (+8); p3 sent back, p4's look judged an old verdict
+        # QC: p1 with identity taken to pass (+8) and p2 (+8); p3 sent back, p4's look judged an old verdict.
+        # Were p4's old accept counted, its academic fail would stand (-4): 12 of 24 -> 50, so this pins the time filter.
         self.assertEqual(a['qc_score_pct'], 100)
         # B: identity Can't verify but passed (-1), three Certain passes (+6): 5 of 8 -> 63; no QC look
         self.assertEqual((b['reviewer_score_pct'], b['qc_score_pct']), (63, None))

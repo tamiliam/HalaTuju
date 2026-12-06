@@ -180,4 +180,3 @@ def score_final(records, qc_flips) -> dict:
     ``score_pct`` is None."""
     final = [(r[0], final_verdict(r[1], qc_flips[r[5]]), *r[2:]) for r in records if r[5] in qc_flips]
     return score_marks(final)
-
