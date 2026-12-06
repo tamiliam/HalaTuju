@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-848 - a read's free-text warnings are no longer served to the student (2026-12-07)
+
+The model's own free-text notes about a document (`vision_fields.warnings`) could reach the student's browser word for word, quoting names, numbers or odd wording. The student's copy of every document type now carries no `warnings` key. Every student door builds its payload with `ApplicantDocumentSerializer`, so one helper (`_without_warnings`, next to `_without_institution`) covers the document list, the upload answer, the read and re-run answers and the poll. The officer door is unchanged (the text, as plain words). The stored read is never edited. The student page showed no warnings before, so no new screen or words were added; the student web type lost its unused `warnings` field.
+
+- Student chips, pill and every other student field are the same as before (the chips never read `warnings`; a test pins it).
+- Files: `serializers/documents.py`, `halatuju-web/src/lib/api/documents.ts`. No model change, no migration.
+- Tests: new `test_student_warnings_td848.py` (the sentinel is nowhere in the student bytes for every document type, on the list, the read endpoint and the upload payloads; the officer keeps it; the chips are identical). Four older tests that read the student's warnings now read the officer's, and three now assert the student has none.
+
 ### fix: semester slot - an STPM final, SPM or Matriculation result is the wrong document (TD-NEW-SEM320, 2026-12-06)
 
 Owner rule: in the semester result slot only a university semester or year result counts. The semester reader (1.2.0) now treats a final result from an exam body (an STPM final from the Majlis Peperiksaan Malaysia, an SPM slip from the Lembaga Peperiksaan, a Matriculation result) as the wrong document, whatever kind the AI gave it and whatever CGPA it read: red Type "not a semester result", Name and IC capped, the student asked to upload again (existing words). It reads only the stored institution, programme, semester and CGPA label and term, with the results_kind markers; what is asked of the AI is unchanged. Forks: an STPM slip naming a penggal, semester or term stays as today (Form Six students are asked for a semester result); a Matriculation college's own semester slip is red (Matriculation students are never asked). An institution naming a university or polytechnic is never caught, so a university slip that mentions SPM or STPM stays green; two bodies at once change nothing. The chips turn red at deploy from the stored read. A stored verdict of ok on an older such read is never rewritten, but from deploy it is taken as the wrong document wherever it is read or served (the review rounds below).
