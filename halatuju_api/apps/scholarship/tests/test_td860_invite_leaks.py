@@ -66,9 +66,9 @@ class StaffInvitationLogTest(TestCase):
         with mock.patch('apps.scholarship.invitations.accept_for_admin', _boom), \
                 self.assertLogs(LOGGER, level='WARNING') as cm:
             resp = authed_client(admin).get('/api/v1/admin/role/')
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 503)   # S6b: the first sign-in is refused whole, retryable
         _assert_clean_log(self, cm, pk=admin.pk)
-        self.assertIn('Could not close the invitation', '\n'.join(cm.output))
+        self.assertIn('First sign-in refused', '\n'.join(cm.output))
 
 
 class SendErrorTextTest(TestCase):

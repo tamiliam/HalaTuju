@@ -118,10 +118,10 @@ class TestCancelArchivesTheInvitee(_Base):
 
     def test_the_archived_invitee_leaves_the_group_table(self):
         inv, account = self.invite()
-        self.assertIn(account.pk, self.reviewer_ids())             # invited into Reviewers
+        self.assertNotIn(account.pk, self.reviewer_ids())          # S6b: an invitee is not a member yet
         self.assertEqual(self.cancel(self.lead, inv).status_code, 200)
         ids = self.reviewer_ids()
-        self.assertNotIn(account.pk, ids)                          # before S1b: listed, switched off
+        self.assertNotIn(account.pk, ids)                          # and Cancel leaves them off the table
         self.assertIn(self.colleague.pk, ids)
 
     def test_the_archived_invitee_is_on_no_picker(self):

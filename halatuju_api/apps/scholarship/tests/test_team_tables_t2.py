@@ -439,11 +439,12 @@ class Invitations(TestCase):
         row, _, err = staff_reinvite.provision(None, email='new.admin@x.test', name='N', role='admin',
                                                org=None, owning_org=self.org)
         self.assertIsNone(err)
-        self.assertEqual(row.permissions, ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])   # M2b: + v2 preset
-        self.assertEqual(st.tables(row), ('admins',))
+        self.assertEqual((row.role, row.permissions), ('member', []))   # S6b: a bare account until sign-in
+        self.assertEqual(st.invite_account('admin'), ('member', []))
+        self.assertEqual(st.invite_permissions('admin'), ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])   # the join
         rev, _, _ = staff_reinvite.provision(None, email='new.rev@x.test', name='N', role='reviewer',
                                              org=None, owning_org=self.org)
-        self.assertEqual(rev.permissions, ['review'])                  # S6a: the preset as a list
+        self.assertEqual((rev.role, rev.permissions), ('member', []))  # S6b: bare; the preset joins at sign-in
 
     def test_only_an_admin_starts_below_its_preset(self):
         self.assertEqual(st.invite_permissions('admin'), ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])

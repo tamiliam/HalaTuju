@@ -209,13 +209,13 @@ class AdminInviteRoleTest(TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.json()['role'], 'reviewer')
         a = PartnerAdmin.objects.get(email='rev@example.com')
-        self.assertEqual(a.role, 'reviewer')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'reviewer'))   # S6b: bare till sign-in
         self.assertFalse(a.is_super)
 
     def test_invite_viewer(self):
         self._invite('view@example.com', 'admin')
         a = PartnerAdmin.objects.get(email='view@example.com')
-        self.assertEqual(a.role, 'admin')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'admin'))
         self.assertFalse(a.is_super)
 
     def test_invite_existing_supabase_user_grants_without_password(self):
@@ -231,7 +231,7 @@ class AdminInviteRoleTest(TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertTrue(r.json()['already_registered'])
         a = PartnerAdmin.objects.get(email='existing@example.com')
-        self.assertEqual(a.role, 'admin')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'admin'))
         self.assertIsNone(a.supabase_user_id)  # backfilled when they next sign in
         # They still get told they have access — but with no password in the mail.
         self.assertEqual(len(mail.outbox), 1)
@@ -252,16 +252,16 @@ class AdminInviteRoleTest(TestCase):
         # to invite 'super' falls back to the safe workhorse role.
         self._invite('sup2@example.com', 'super')
         a = PartnerAdmin.objects.get(email='sup2@example.com')
-        self.assertEqual(a.role, 'reviewer')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'reviewer'))
         self.assertFalse(a.is_super)
 
     def test_invite_defaults_to_reviewer(self):
         self._invite('def@example.com')  # no role sent
-        self.assertEqual(PartnerAdmin.objects.get(email='def@example.com').role, 'reviewer')
+        self.assertEqual(PartnerAdmin.objects.get(email='def@example.com').invitations.get().role, 'reviewer')
 
     def test_invalid_role_falls_back_to_reviewer(self):
         self._invite('bad@example.com', 'wizard')
-        self.assertEqual(PartnerAdmin.objects.get(email='bad@example.com').role, 'reviewer')
+        self.assertEqual(PartnerAdmin.objects.get(email='bad@example.com').invitations.get().role, 'reviewer')
 
     def test_non_super_cannot_invite(self):
         PartnerAdmin.objects.create(
@@ -317,7 +317,7 @@ class AdminInviteRoleTest(TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.json()['role'], 'org_admin')
         a = PartnerAdmin.objects.get(email='inspire@example.com')
-        self.assertEqual(a.role, 'org_admin')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'org_admin'))
         org = PartnerOrganisation.objects.get(code='inspire')
         self.assertEqual(a.owning_organisation_id, org.id)
         self.assertTrue(org.module_scholarship)
@@ -448,7 +448,7 @@ class PartnerAccountCreationTest(TestCase):
         mock_post.assert_not_called()                     # no Supabase account was created
         a = PartnerAdmin.objects.get(email='alice@gmail.com')
         self.assertIsNone(a.supabase_user_id)             # links on first Google sign-in
-        self.assertEqual(a.role, 'reviewer')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'reviewer'))   # S6b: bare till sign-in
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body.lower()
         self.assertIn('sign in with google', body)

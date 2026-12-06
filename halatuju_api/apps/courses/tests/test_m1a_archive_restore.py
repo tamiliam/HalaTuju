@@ -13,7 +13,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.courses import staff_reinvite, staff_tables
+from apps.courses import staff_reinvite
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import invitations, qc_separation
 from apps.scholarship.models import (
@@ -240,9 +240,11 @@ class TestReinviteRestoresTheSameRow(_Base):
         self.assertEqual(PartnerAdmin.objects.filter(email__iexact=target.email).count(), 1)
         row = PartnerAdmin.objects.get(pk=target.pk)
         self.assertIsNone(row.archived_at)
+        # S6b: a restore joins nothing: a bare account; the Invitation keeps the intended role.
         self.assertEqual((row.is_active, row.supabase_user_id, row.first_seen_at, row.role, row.name),
-                         (True, 'uid-new', None, 'admin', 'Kavitha Again'))
-        self.assertEqual(row.permissions, staff_tables.invite_permissions('admin'))
+                         (True, 'uid-new', None, 'member', 'Kavitha Again'))
+        self.assertEqual(row.permissions, [])
+        self.assertEqual(Invitation.objects.filter(partner_admin=row).latest('pk').role, 'admin')
         self.assertEqual(StaffActivity.objects.filter(actor=row).count(), 1)   # history still theirs
         waiting = invitations.open_only(Invitation.objects.filter(partner_admin=row))
         self.assertEqual(waiting.count(), 1)
@@ -277,6 +279,9 @@ class TestReinviteRestoresTheSameRow(_Base):
         r = self.invite(self.super, target.email, role='qc')
         self.assertEqual(r.status_code, 201, r.content)
         row = PartnerAdmin.objects.get(pk=target.pk)
+        self.assertEqual(row.role, 'member')                       # S6b: the restore is bare until sign-in
+        self.assertEqual(authed_client(row).get('/api/v1/admin/role/').status_code, 200)   # the join
+        row.refresh_from_db()
         self.assertEqual(row.role, 'qc')
         self.assertEqual(qc_separation.refusal(row, app), qc_separation.SELF_REVIEW)
         self.assertIn(app.pk, qc_separation.barred_ids(row, ScholarshipApplication.objects.all()))

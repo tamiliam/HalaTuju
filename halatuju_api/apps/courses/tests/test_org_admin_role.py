@@ -102,7 +102,7 @@ class TestOrgAdminInvite(_Base):
                                     'gift_scope': 'every'})   # TD-501: a reviewer names its gift
         self.assertEqual(r.status_code, 201)
         a = PartnerAdmin.objects.get(email='newrev@x.com')
-        self.assertEqual(a.role, 'reviewer')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'reviewer'))   # S6b: bare until first sign-in
         self.assertEqual(a.owning_organisation_id, self.bp.id)   # caller's org, forced
 
     def test_org_admin_org_input_ignored(self):
@@ -142,7 +142,7 @@ class TestAddTenant(_Base):
         org = PartnerOrganisation.objects.get(code='inspire2')
         self.assertTrue(org.module_scholarship)   # scholarship switched on for the tenant
         a = PartnerAdmin.objects.get(email='inspire-admin@x.com')
-        self.assertEqual(a.role, 'org_admin')
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'org_admin'))
         self.assertEqual(a.owning_organisation_id, org.id)
         self.assertIsNone(a.org_id)               # tenant is owning_org, NOT the referral org
 
@@ -319,15 +319,15 @@ class TestFinanceRoleInvites(_Base):
         r = self._invite('oa-uid', {'email': 'sam@x.com', 'name': 'Sam', 'role': 'admin'})
         self.assertEqual(r.status_code, 201)
         a = PartnerAdmin.objects.get(email='sam@x.com')
-        # Sprint S1: an Admin starts at Applications and Scholars; M2b: plus the admin pages it opened by label.
-        self.assertEqual((a.role, a.permissions), ('admin', ['see_all', 'scholars', *v2.ADMIN_PRESET_V2]))
+        self.assertEqual((a.role, a.permissions, a.invitations.get().role), ('member', [], 'admin'))
         self.assertEqual(a.owning_organisation_id, self.bp.id)   # caller's org, forced
 
     def test_super_invites_finance(self):
         r = self._invite('super-uid', {'email': 'sfin@x.com', 'name': 'S Fin', 'role': 'finance',
                                        'org_id': self.bp.id})
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(PartnerAdmin.objects.get(email='sfin@x.com').role, 'finance')
+        a = PartnerAdmin.objects.get(email='sfin@x.com')   # S6b: bare till sign-in; the invitation has the role
+        self.assertEqual((a.role, a.invitations.get().role), ('member', 'finance'))
 
     def test_a_finance_admin_cannot_invite_anyone(self):
         PartnerAdmin.objects.create(

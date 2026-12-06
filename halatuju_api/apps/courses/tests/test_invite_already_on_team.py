@@ -17,7 +17,6 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.courses.tests.test_admin_auth import TEST_JWT_SECRET, _token
 from apps.scholarship.tests.factories import make_admin
@@ -89,6 +88,7 @@ class AlreadyOnTheTeam(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         row.refresh_from_db()
         self.assertEqual((row.email, row.is_active), ('gita@gmail.com', True))
+        self.assertEqual((row.role, row.permissions), ('member', []))   # S6b: a re-invite joins nothing
         self.assertEqual(PartnerAdmin.objects.filter(email__iexact='gita@gmail.com').count(), 1)
         # …and the first Google sign-in with that verified address now links the row.
         from apps.courses.views_admin import PartnerAdminMixin
@@ -125,9 +125,11 @@ class AlreadyOnTheTeam(TestCase):
         r = self._invite(self.lead_a, 'old@gmail.com', role='admin', name='Old Again')
         self.assertEqual(r.status_code, 201, r.content)
         row.refresh_from_db()
-        self.assertEqual((row.role, row.is_active, row.permissions),
-                         ('admin', True, ['see_all', 'scholars', *v2.ADMIN_PRESET_V2]))   # M2b: + v2 preset
-        self.assertEqual(row.permission_set, ('see_all', 'scholars'))
+        # S6b: the old custom set is gone and the row is a bare account; the Admin start is joined at the
+        # first sign-in (M2b: `see_all`, `scholars` + the v2 preset), the Invitation keeps the role.
+        self.assertEqual((row.role, row.is_active, row.permissions), ('member', True, []))
+        from apps.scholarship.models import Invitation
+        self.assertEqual(Invitation.objects.filter(partner_admin=row).latest('pk').role, 'admin')
 
     def test_a_switched_off_colleague_who_has_signed_in_is_sent_to_restore(self):
         # Not reusable (TD-335 re-invites only a never-seen, work-free row), so the 409 stands.
@@ -220,5 +222,5 @@ class AlreadyOnTheTeam(TestCase):
         self.assertTrue(r.json()['already_registered'])
         row = PartnerAdmin.objects.get(email='student@example.org')
         self.assertEqual((row.role, row.owning_organisation_id, row.supabase_user_id),
-                         ('reviewer', self.org_a.id, None))
-        self.assertEqual(row.permissions, ['review'])   # S6a: an invitee gets the preset, as a list
+                         ('member', self.org_a.id, None))
+        self.assertEqual(row.permissions, [])   # S6b: an invitee is a bare account; the join comes at sign-in

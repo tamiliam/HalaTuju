@@ -146,7 +146,9 @@ class TestNoStaffPathReachesAMentor(TestCase):
             made = authed_client(self.super).post('/api/v1/admin/invite/', body, format='json')
         self.assertEqual(made.status_code, 201, made.content)
         row = PartnerAdmin.objects.get(email='newmentor@gmail.com')
-        self.assertEqual((row.role, row.mentor_id), ('reviewer', None))
+        self.assertEqual((row.role, row.mentor_id), ('member', None))   # S6b: bare until sign-in
+        from apps.scholarship.models import Invitation   # the fallback intends the reviewer, never the kind
+        self.assertEqual(Invitation.objects.get(partner_admin=row).role, 'reviewer')
 
     def test_the_staff_letter_refuses_a_mentor(self):
         from apps.scholarship import emails
