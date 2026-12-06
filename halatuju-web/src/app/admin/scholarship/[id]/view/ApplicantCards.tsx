@@ -24,6 +24,7 @@ import { Card, DiffMarker, Field, Grades, joinOr, resultsChangeKey, yn, NON_PARE
 import { GuardianCorrect } from './GuardianCorrect'
 import { GuardianCallRecord } from './GuardianCallRecord'
 import { FamilyAnswers } from './FamilyAnswers'
+import { scholarshipAppliedHold } from './scholarshipAppliedHold'
 
 const V = 'admin.scholarship.verified'
 const rm = (n: number) => `RM ${Number(n).toLocaleString('en-US')}`
@@ -427,6 +428,12 @@ export function ApplicantCards({
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                   <Field label={t('admin.scholarship.helpUniversity')} value={helpLabel(app.help_university)} />
                   <Field label={t('admin.scholarship.helpScholarship')} value={helpLabel(app.help_scholarship)} />
+                  <div className="col-span-2">
+                    <Field
+                      label={t('admin.scholarship.scholarshipAppliedHold')}
+                      value={scholarshipAppliedHold(app.other_scholarships, app.other_scholarships_text, t)}
+                    />
+                  </div>
                 </dl>
               </Card>
               </div>
