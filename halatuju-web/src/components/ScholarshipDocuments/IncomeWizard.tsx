@@ -17,7 +17,7 @@
  * (a `useEffectOnce`-style hook, or an honest dependency list) is a later design job. Until then
  * the entries stay, and this file may not gain a third.
  */
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useEffect } from 'react'
 import {
   updateScholarshipDetails,
   type ApplicantDocument,
@@ -37,68 +37,24 @@ import {
   type WorkingMember,
 } from '@/lib/incomeWizard'
 import { earningMembers, sameMemberSet } from '@/lib/familyRoster'
-import { clusterAnchorKey, clusterDocKey } from '@/lib/documentHelp'
+import { clusterAnchorKey } from '@/lib/documentHelp'
 import { servedRefuses } from '@/lib/incomeShown'
-import IncomeClusterCoach from '../IncomeClusterCoach'
-import MemberIncomeGroup from '../scholarship/MemberIncomeGroup'
-import { docKey, CollapsibleSection } from './cards'
+import { CollapsibleSection } from './cards'
 import { useFailedSaves, SaveFailedAlert, ANSWER_FIELDS } from './failedSaves'
 import { useEarnerTickCheck } from './EarnerTickCheck'
+import { Pills, Question, type RenderCard } from './incomeWizardParts'
+import IncomeStrRoute from './IncomeStrRoute'
+import IncomeSalaryRoute from './IncomeSalaryRoute'
 
 // ── Income wizard (Check-1 item 3) ────────────────────────────────────────
 // A few questions → the dynamic document checklist (compulsory + optional), drift-test: halatuju-web/src/lib/__tests__/incomeWizardDrift.test.ts
 // mirroring income_engine.income_requirements so the student's list matches the officer verdict exactly. Encouraging, never-punitive; nothing here blocks.
-
-// Income cluster docs whose per-file coach is suppressed — the one cluster coach speaks
-// for the whole earner cluster instead.
-const CLUSTER_COACH_DOCS = new Set([
-  'parent_ic', 'str', 'salary_slip', 'epf', 'birth_certificate', 'guardianship_letter',
-])
+// Pills / Question / CLUSTER_COACH_DOCS now live in ./incomeWizardParts; the two route blocks in ./IncomeStrRoute and ./IncomeSalaryRoute.
 
 // Slot model (TD-115): on the STR route these income docs belong to the single earner, so
 // their card is tagged with the earner (the backend tags uploads the same way). The
 // relationship docs (birth_certificate / guardianship_letter) stay member-less single slots.
 const STR_EARNER_DOCS = new Set(['str', 'parent_ic', 'salary_slip', 'epf'])
-
-// ⚠ MODULE SCOPE ON PURPOSE (TD-288): declared inside the wizard they were a new type each render,
-// so every answer remounted them and dropped keyboard focus to <body>. IncomeWizard.focus.test.tsx.
-function Pills({
-  options,
-  selected,
-  onPick,
-}: {
-  options: { value: string; label: string }[]
-  selected: string
-  onPick: (v: string) => void
-}) {
-  return (
-    <div className="flex flex-wrap gap-2 mt-1.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onPick(o.value)}
-          className={`min-h-11 text-sm px-4 py-2 rounded-full border transition-colors ${
-            selected === o.value
-              ? 'bg-brand-fill text-brand-fill-ink border-primary-600'
-              : 'text-ground-600 border-ground-300 hover:border-primary-400'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function Question({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <p className="text-sm font-medium text-ground-800">{label}</p>
-      {children}
-    </div>
-  )
-}
 
 export default function IncomeWizard({
   app,
@@ -112,7 +68,7 @@ export default function IncomeWizard({
   app: ScholarshipApplication
   token: string | null
   t: (key: string) => string
-  renderCard: (docType: string, opts?: { required?: boolean; helpOverride?: string; titleOverride?: string; member?: string; legacyBlank?: boolean; suppressCoach?: boolean }) => ReactNode
+  renderCard: RenderCard
   onChange?: () => void
   docs: ApplicantDocument[]
   lang: string
@@ -429,121 +385,19 @@ export default function IncomeWizard({
       {/* Dynamic checklist — appears once the wizard is answered. Compulsory docs carry a
           red * on the card title; optional docs carry no marker (the * is what distinguishes). */}
       {ready && ans.income_route === 'str' && (
-        <div className="space-y-3 pt-1">
-          {/* THE GROUP: the STR proof + the earner's IC (+ a relationship doc for mother/guardian).
-              Each card names the earner ("Father's STR document", "Father's IC"), so the box needs no
-              header. Green BORDER (no fill) + a "Complete" badge once every compulsory doc is on file.
-              Supplementary income evidence (salary slip / EPF / utilities) renders BELOW, outside the box. */}
-          <div className={`md:rounded-lg md:border md:bg-ground-50/60 md:p-2.5 space-y-2 ${
-            strComplete ? 'border-positive-300' : 'border-ground-100'}`}>
-            {strComplete && (
-              <div className="flex justify-end">
-                <span className="inline-flex items-center gap-1 rounded-full border border-positive-200 bg-positive-100 px-2 py-0.5 text-[10px] font-bold text-positive-700">
-                  <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M20 6 9 17l-5-5" />
-                  </svg>
-                  {iq('clusterDone')}
-                </span>
-              </div>
-            )}
-            {ordered(reqs.compulsory).map((dt) => (
-              <div key={dt}>
-                {renderCard(dt, { required: true, helpOverride: helpFor(dt), titleOverride: titleFor(dt),
-                  ...(STR_EARNER_DOCS.has(dt) ? { member: e, legacyBlank: true } : {}),
-                  suppressCoach: CLUSTER_COACH_DOCS.has(dt) })}
-                {/* The single cluster coach rides directly under the most recently uploaded cluster doc. */}
-                {e && clusterDocKey(dt, '') === strAnchor && (
-                  <div className="mt-2"><IncomeClusterCoach member={e} route="str" docs={docs} token={token} t={t} lang={lang} /></div>
-                )}
-              </div>
-            ))}
-            {strIcMembers.map((m) => <div key={docKey('parent_ic', m)}>{strIcCard(m)}</div>)}
-          </div>
-          {/* Supplementary income evidence (salary slip / EPF) — optional on the STR route (the STR
-              already evidences income), so it folds into a quiet collapsible (default closed) like
-              Utilities, so it never adds to the wall. Utilities render once in the shared block below. */}
-          {(() => {
-            const supp = ordered(reqs.optional).filter((dt) => !UTILITY_DOCS.includes(dt))
-            if (supp.length === 0) return null
-            return (
-              <CollapsibleSection
-                tone="optional"
-                title={iq('supplementaryTitle')}
-                summary={iq('supplementaryNote')}
-                openLabel={t('scholarship.docs.add')}
-                hideLabel={t('scholarship.docs.hide')}
-              >
-                <div className="space-y-3">
-                  {supp.map((dt) => (
-                    <div key={dt}>
-                      {renderCard(dt, { required: false, helpOverride: helpFor(dt), titleOverride: titleFor(dt),
-                        ...(STR_EARNER_DOCS.has(dt) ? { member: e, legacyBlank: true } : {}),
-                        suppressCoach: CLUSTER_COACH_DOCS.has(dt) })}
-                      {e && clusterDocKey(dt, '') === strAnchor && (
-                        <div className="mt-2"><IncomeClusterCoach member={e} route="str" docs={docs} token={token} t={t} lang={lang} /></div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CollapsibleSection>
-            )
-          })()}
-        </div>
+        <IncomeStrRoute compulsory={reqs.compulsory} optional={reqs.optional} utilityDocs={UTILITY_DOCS}
+          ordered={ordered} strComplete={strComplete} iq={iq} t={t} renderCard={renderCard}
+          helpFor={helpFor} titleFor={titleFor} strEarnerDocs={STR_EARNER_DOCS} e={e} strAnchor={strAnchor}
+          strIcMembers={strIcMembers} strIcCard={strIcCard} docs={docs} token={token} lang={lang} />
       )}
 
       {/* Salary route — one document block per ticked working member. */}
       {ready && ans.income_route === 'salary' && (
-        <div className="space-y-3 pt-1">
-          {reqs.members.map((block) => {
-            // This member's cluster coach rides under their most recently uploaded cluster doc.
-            const salAnchor = clusterAnchorKey(docs, block.member, 'salary')
-            const coach = (
-              <div className="mt-2"><IncomeClusterCoach member={block.member} route="salary" docs={docs} token={token} t={t} lang={lang} /></div>
-            )
-            return (
-            <div key={block.member} className="md:rounded-lg md:border md:border-ground-100 md:bg-ground-50/60 md:p-2.5 space-y-2">
-              <p className="text-xs font-semibold text-ground-700">{iq(`member.${block.member}`)}</p>
-              {block.compulsory.map(({ docType, member }) => (
-                <div key={docKey(docType, member)}>
-                  {renderCard(docType, { required: true, member,
-                    helpOverride: memberHelp(docType, block.member),
-                    titleOverride: memberTitle(docType, block.member),
-                    suppressCoach: CLUSTER_COACH_DOCS.has(docType) })}
-                  {clusterDocKey(docType, member) === salAnchor && coach}
-                </div>
-              ))}
-              {/* Income — shown ANY ONE way (owner 2026-07-25); since TD-262 F2 the screen SAYS so:
-                  three equal cards, the third opening in place to the cash/informal amount + its one
-                  letter. Green once any one is shown. The group owns whether its cards are open. */}
-              <MemberIncomeGroup
-                block={block}
-                t={t}
-                iq={iq}
-                shown={memberIncomeShown(block.member)}
-                served={app.income_shown}
-                presenceFallback={memberHasProof(block.member)}
-                declared={declaredAmount(ans.income_declared, block.member)}
-                hasSupportLetter={hasSupportLetter(block.member)}
-                onDeclare={saveDeclared}
-                renderCard={renderCard}
-                memberHelp={memberHelp}
-                memberTitle={memberTitle}
-                clusterCoachDocs={CLUSTER_COACH_DOCS}
-                docKeyOf={docKey}
-                clusterDocKeyOf={clusterDocKey}
-                salaryAnchor={salAnchor}
-                coach={coach}
-              />
-            </div>
-          )})}
-          {strIcMembers.map((m) => (
-            <div key={m} className="md:rounded-lg md:border md:border-ground-100 md:bg-ground-50/60 md:p-2.5 space-y-2">
-              <p className="text-xs font-semibold text-ground-700">{iq(`member.${m}`)}</p>
-              {strIcCard(m)}
-            </div>
-          ))}
-          <SaveFailedAlert saves={saves} fields={['income_declared']} onRetry={save} iq={iq} />
-        </div>
+        <IncomeSalaryRoute blocks={reqs.members} docs={docs} token={token} t={t} lang={lang} iq={iq}
+          renderCard={renderCard} memberHelp={memberHelp} memberTitle={memberTitle}
+          memberIncomeShown={memberIncomeShown} served={app.income_shown} memberHasProof={memberHasProof}
+          hasSupportLetter={hasSupportLetter} declared={ans.income_declared} saveDeclared={saveDeclared}
+          strIcMembers={strIcMembers} strIcCard={strIcCard} saves={saves} save={save} />
       )}
 
       {/* Utilities + closing note — SHARED across BOTH income routes (household-level docs are the
