@@ -219,20 +219,12 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
         return self._validate_person_name(value)
 
     def validate(self, attrs):
-        """Family list P1, read against the stored application (``context['application']``): the
-        moved-out count may not pass the finished count, and a family member ADDED now needs a name
-        (``family.new_member_name_error``; entries saved before names were asked still pass)."""
+        """Family list P1, read against the stored application (``context['application']``) by
+        ``family.family_save_errors``, the rule every door shares: the moved-out count may not pass
+        the finished count; on a save from the new web only, a family member ADDED now needs a name
+        (an old web's save passes as before; entries saved before names were asked still pass)."""
         from .. import family
-        stored = self.context.get('application')
-        errors = {}
-        split = family.sibling_split_error(attrs, stored)
-        if split:
-            errors['siblings_finished_away'] = [split]
-        if 'other_family_members' in attrs:
-            named = family.new_member_name_error(
-                attrs['other_family_members'], getattr(stored, 'other_family_members', None))
-            if named:
-                errors['other_family_members'] = [named]
+        errors = family.family_save_errors(attrs, self.context.get('application'))
         if errors:
             raise serializers.ValidationError(errors)
         return attrs

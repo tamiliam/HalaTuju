@@ -129,10 +129,10 @@ PROFILE_FAMILY_FIELDS = (
 DECIDED_STATUSES = frozenset({'recommended', 'awarded', 'active', 'maintenance', 'closed', 'rejected', 'withdrawn', 'expired'})
 
 
-def copy_family_roster(src, dst):
-    """Copy the structured roster fields between a StudentProfile and a
-    ScholarshipApplication (they share field names). Pure — the caller saves dst."""
-    for field in PROFILE_FAMILY_FIELDS:
+def copy_family_roster(src, dst, fields=PROFILE_FAMILY_FIELDS):
+    """Copy the structured roster fields (all, or ``fields`` from ``roster_fields_to_copy``) between
+    a StudentProfile and a ScholarshipApplication (same field names). Pure — the caller saves dst."""
+    for field in fields:
         setattr(dst, field, getattr(src, field))
 
 
@@ -295,29 +295,39 @@ def tertiary_ever(obj):
 def siblings_at_home(obj):
     """Siblings counted in the household. Version 1: school + tertiary, as before P1. Version 2:
     school + now + finished - moved out, never below 0 (owner: a sibling who finished and moved
-    out is not part of the household)."""
+    out is not part of the household). The moved-out number subtracted is never more than the
+    finished number (an empty one reads 0), so it can never take away a sibling who still studies."""
     school = _sibling_count(obj, 'siblings_in_school')
     now = _sibling_count(obj, 'siblings_in_tertiary')
     if roster_version(obj) < ROSTER_VERSION_SPLIT:
         return school + now
-    away = _sibling_count(obj, 'siblings_finished_away')
-    return max(0, school + now + finished_tertiary(obj) - away)
+    finished = finished_tertiary(obj)
+    away = min(_sibling_count(obj, 'siblings_finished_away'), finished)
+    return max(0, school + now + finished - away)
 
 
 def apply_split_marker(data):
-    """On a save that carries a "finished" count: mark the row version 2 and default the moved-out
-    count to 0 when the payload leaves it out. A save without "finished" leaves the version as it
-    is (a version 1 save stays version 1). Mutates and returns ``data``."""
-    if data.get('siblings_finished_tertiary') is not None:
-        data['family_roster_version'] = ROSTER_VERSION_SPLIT
-        if data.get('siblings_finished_away') is None:
-            data['siblings_finished_away'] = 0
+    """On a save that carries a "finished" count: mark the row version 2 and default moved out to 0
+    when the payload leaves it out. An empty (null) "finished" clears moved out too (cleared, not
+    refused). A save without the "finished" key leaves the version and moved out as they are (a
+    version 1 save stays version 1). Mutates and returns ``data``."""
+    if 'siblings_finished_tertiary' not in data:
+        return data
+    if data['siblings_finished_tertiary'] is None:
+        data['siblings_finished_away'] = None
+        return data
+    data['family_roster_version'] = ROSTER_VERSION_SPLIT
+    if data.get('siblings_finished_away') is None:
+        data['siblings_finished_away'] = 0
     return data
 
 
 def sibling_split_error(data, stored=None):
     """'' when the moved-out count fits, else ``SPLIT_AWAY_ERROR``. Reads the payload merged with
-    the stored row; a payload that carries "finished" without "moved out" means 0 moved out."""
+    the stored row; a payload that carries "finished" without "moved out" means 0 moved out. A save
+    that touches neither count is not judged, so an odd stored row never blocks an unrelated save."""
+    if 'siblings_finished_tertiary' not in data and 'siblings_finished_away' not in data:
+        return ''
     if 'siblings_finished_tertiary' in data:
         finished = data['siblings_finished_tertiary']
     else:
@@ -344,18 +354,85 @@ def new_member_name_error(raw, stored_members=None):
     stored list did."""
     if not isinstance(raw, list):
         return ''
-    nameless = 0
     for member in raw:
-        if not isinstance(member, dict):
-            continue
-        name = _member_name(member)
-        if not name:
-            nameless += 1
-        elif not is_valid_person_name(name):
+        if isinstance(member, dict) and _member_name(member) \
+                and not is_valid_person_name(_member_name(member)):
             return MEMBER_NAME_BAD
-    stored_nameless = sum(1 for m in (stored_members or [])
-                          if isinstance(m, dict) and not _member_name(m))
+    # Counted after cleaning, on both sides: an entry the cleaner drops (unknown role, past the
+    # cap) is never saved as a member, so it neither needs a name nor hides a nameless one.
+    nameless = sum(1 for m in clean_other_members(raw) if 'name' not in m)
+    stored_nameless = sum(1 for m in clean_other_members(stored_members or []) if 'name' not in m)
     return MEMBER_NAME_MISSING if nameless > stored_nameless else ''
+
+
+def is_new_family_client(data):
+    """THE test, on every door, of a save from the web that knows the split (P1): the payload carries
+    the ``siblings_finished_tertiary`` key (null too) OR a member entry carries a ``name`` key (empty
+    too). The web live before P1 sends neither. CONTRACT: the new web sends the
+    ``siblings_finished_tertiary`` key on EVERY save that carries any family field (the stored
+    value, null until answered) and a ``name`` key on every member (empty when blank)."""
+    if 'siblings_finished_tertiary' in data:
+        return True
+    members = data.get('other_family_members')
+    return isinstance(members, list) and any(isinstance(m, dict) and 'name' in m for m in members)
+
+
+#: What a stale OLD web page may not change on a version 2 row (lead ruling, review round 1).
+SPLIT_KEYS = ('siblings_in_tertiary', 'siblings_finished_tertiary', 'siblings_finished_away',
+              'family_roster_version', 'other_family_members')
+
+
+def _old_echo_on_split_row(data, row):
+    # The live old web resends siblings_in_tertiary and a nameless member list on EVERY save: on a
+    # version 2 row those are stale echoes ("now or before"; names stripped), never edits.
+    return row is not None and roster_version(row) >= ROSTER_VERSION_SPLIT \
+        and not is_new_family_client(data)
+
+
+def roster_fields_to_copy(data, dst):
+    """The roster fields a two-way copy may write onto ``dst`` after the save ``data``: all, except
+    that an old-web save never overwrites a version 2 row's split counts or members."""
+    if _old_echo_on_split_row(data, dst):
+        return tuple(f for f in PROFILE_FAMILY_FIELDS if f not in SPLIT_KEYS)
+    return PROFILE_FAMILY_FIELDS
+
+
+def family_save_errors(data, stored=None):
+    """THE family rule for every door (application details, profile PUT, profile sync), read against
+    the saved row ``stored`` (or None). First, on a version 2 row, an old-web save loses its
+    ``SPLIT_KEYS`` (removed from ``data``; every other field still saves). Then returns
+    ``{field: [message]}``, empty when it passes: the moved-out check, and the member-name rule
+    only on a save from a new client (``is_new_family_client``)."""
+    if _old_echo_on_split_row(data, stored):
+        for key in SPLIT_KEYS:
+            data.pop(key, None)
+    errors = {}
+    split = sibling_split_error(data, stored)
+    if split:
+        errors['siblings_finished_away'] = [split]
+    if 'other_family_members' in data and is_new_family_client(data):
+        named = new_member_name_error(data['other_family_members'],
+                                      getattr(stored, 'other_family_members', None))
+        if named:
+            errors['other_family_members'] = [named]
+    return errors
+
+
+def tidy_member_names(members):
+    """Profile door (it stores the member list as sent): trim each entry's ``name`` and cap it at
+    200 characters, as ``clean_other_members`` does; a blank name key is dropped. Nothing else in
+    the list changes. Returns the tidied list (a non-list is returned as it is)."""
+    if not isinstance(members, list):
+        return members
+    out = []
+    for member in members:
+        if isinstance(member, dict) and 'name' in member:
+            name = _member_name(member)[:200]
+            member = {k: v for k, v in member.items() if k != 'name'}
+            if name:
+                member['name'] = name
+        out.append(member)
+    return out
 
 
 def derive_first_in_family(application):
@@ -488,10 +565,11 @@ def clean_other_members(raw):
             continue
         role = member.get('role', '')
         occ = member.get('occupation', '')
-        if role not in ROLE_CODES or occ not in PROFESSION_CODES:
+        if not (isinstance(role, str) and isinstance(occ, str)) \
+                or role not in ROLE_CODES or occ not in PROFESSION_CODES:
             continue
         entry = {'role': role, 'occupation': occ}
-        other = (member.get('occupation_other', '') or '').strip()[:120]
+        other = str(member.get('occupation_other', '') or '').strip()[:120]
         if occ == 'other' and other:
             entry['occupation_other'] = other
         name = _member_name(member)[:200]

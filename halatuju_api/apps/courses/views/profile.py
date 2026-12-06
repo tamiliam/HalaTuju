@@ -23,22 +23,18 @@ def _scholarship_public():
 
 
 def _family_list_errors(profile, validated):
-    """Family list P1, the application door's rules read against the stored profile: the moved-out
-    count may not pass the finished count (a missing one means 0); a family member ADDED now needs a
-    valid name (entries saved before names were asked still pass). Returns the 400 errors, or {}
-    after marking a save that carries "finished" as version 2 (any other save leaves the version)."""
+    """Family list P1, the application door's rules read against the stored profile
+    (`family.family_save_errors`): the moved-out count may not pass the finished count; on a save
+    from the new web only, a family member ADDED now needs a valid name (an old web's save passes as
+    before). Returns the 400 errors, or {} after marking a save that carries "finished" as version 2
+    (a null "finished" clears moved out) and trimming each member name (`tidy_member_names`)."""
     family = _scholarship_public()
-    errors = {}
-    split = family.sibling_split_error(validated, profile)
-    if split:
-        errors['siblings_finished_away'] = [split]
-    if 'other_family_members' in validated:
-        named = family.new_member_name_error(validated['other_family_members'],
-                                             profile.other_family_members)
-        if named:
-            errors['other_family_members'] = [named]
+    errors = family.family_save_errors(validated, profile)
     if not errors:
         family.apply_split_marker(validated)
+        if 'other_family_members' in validated:
+            validated['other_family_members'] = family.tidy_member_names(
+                validated['other_family_members'])
     return errors
 
 
@@ -340,7 +336,9 @@ class ProfileView(APIView):
             if open_app is not None:
                 fields = []
                 if family_changed:
-                    copy_family_roster(profile, open_app); fields += list(PROFILE_FAMILY_FIELDS)
+                    # A stale old page on a version 2 application leaves its split and members.
+                    copy_fields = scholarship_public.roster_fields_to_copy(vd, open_app)
+                    copy_family_roster(profile, open_app, copy_fields); fields += list(copy_fields)
                     # Family list P1: first-in-family is DERIVED from the roster, as on the
                     # application door; a /profile edit must not leave it stale.
                     if scholarship_public.has_structured_roster(open_app):

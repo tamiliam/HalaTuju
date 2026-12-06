@@ -42,10 +42,6 @@ _ROSTER = {
     'other_family_members': [{'role': 'brother', 'occupation': 'factory'}],
     'siblings_in_school': 2, 'siblings_in_tertiary': 0,
 }
-#: The /profile door (family list P1) refuses an ADDED member without a name; the service tests
-#: above keep the nameless roster (the service itself does not check names).
-_ROSTER_PUT = {**_ROSTER, 'other_family_members': [
-    {'role': 'brother', 'occupation': 'factory', 'name': 'Sample Name A'}]}
 
 
 class TestCopyRoster(TestCase):
@@ -102,7 +98,7 @@ class TestProfilePutMirrorsToOpenApp(TestCase):
 
     def test_profile_edit_flows_into_open_app(self):
         app = make_application('shortlisted', cohort=self.cohort, student=self.profile)
-        r = self.client.put('/api/v1/profile/', _ROSTER_PUT, format='json')
+        r = self.client.put('/api/v1/profile/', _ROSTER, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         app.refresh_from_db()
         self.assertEqual(app.father_name, 'MURUGAN A/L SAMY')
@@ -111,7 +107,7 @@ class TestProfilePutMirrorsToOpenApp(TestCase):
     def test_profile_edit_does_not_touch_decided_app(self):
         app = make_application('rejected', cohort=self.cohort, student=self.profile,
                                father_name='OLD NAME')
-        r = self.client.put('/api/v1/profile/', _ROSTER_PUT, format='json')
+        r = self.client.put('/api/v1/profile/', _ROSTER, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         app.refresh_from_db()
         self.assertEqual(app.father_name, 'OLD NAME')   # frozen

@@ -7,13 +7,14 @@ siblings count for first-in-family, and the ones who moved out are NOT in the ho
 All values are made up.
 """
 from types import SimpleNamespace
+from unittest import mock
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.scholarship import family
+from apps.scholarship import check2_queries, family
 from apps.scholarship.anomaly_engine import sibling_tertiary_count
 from apps.scholarship.check2_confirms import _sync_household_size_confirm
 from apps.scholarship.check2_queries import sync_check2_queries
@@ -237,14 +238,22 @@ class TestHouseholdAsks(_Db):
         item = app.resolution_items.get(code='household_size_confirm')
         self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
 
-    def test_roster_undercount_fires_once_at_most(self):
+    def test_roster_undercount_is_raised_exactly_once(self):
         app = self._submitted(4, siblings_in_tertiary=0, siblings_finished_tertiary=1,
                               siblings_finished_away=1, family_roster_version=2)   # described 3 < 4
         self.assertEqual(household_roster_undercount(app), {'described': 3, 'size': 4})
-        sync_check2_queries(app)
-        sync_check2_queries(app)
-        self.assertLessEqual(
-            app.resolution_items.filter(code='household_roster_undercount').count(), 1)
+        asks = app.resolution_items.filter(code='household_roster_undercount')
+        # A cap high enough that no other ask can crowd this one out: the count is the rule's own.
+        with mock.patch.object(check2_queries, 'max_clarify', return_value=99):
+            sync_check2_queries(app)
+            self.assertEqual(asks.count(), 1)
+            self.assertEqual(asks.get().status, 'open')
+            sync_check2_queries(app)
+            self.assertEqual(asks.count(), 1)
+            asks.update(status='resolved', resolved_by='student', resolved_at=timezone.now())
+            sync_check2_queries(app)                     # an answered clarify is never re-asked
+        self.assertEqual(asks.count(), 1)
+        self.assertEqual(asks.get().status, 'resolved')
 
 
 @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -276,7 +285,9 @@ class TestDoors(_Db):
         app = self._app(other_family_members=[{'role': 'brother', 'occupation': 'factory'}])
         old = [{'role': 'brother', 'occupation': 'factory'}]
         self.assertEqual(self._patch(app, {'other_family_members': old}).status_code, 200)
-        r = self._patch(app, {'other_family_members': old + [{'role': 'sister', 'occupation': 'retail'}]})
+        # A new-web save (every entry carries a name key) that adds a nameless member is refused.
+        r = self._patch(app, {'other_family_members': [{**old[0], 'name': ''},
+                                                       {'role': 'sister', 'occupation': 'retail', 'name': ''}]})
         self.assertEqual(r.status_code, 400, r.content)
         self.assertIn('other_family_members', r.json())
         named = old + [{'role': 'sister', 'occupation': 'retail', 'name': 'Sample Name B'}]
@@ -292,7 +303,8 @@ class TestDoors(_Db):
         prof = make_student()
         r = self._put(prof, {'siblings_finished_tertiary': 1, 'siblings_finished_away': 2})
         self.assertEqual(r.status_code, 400, r.content)
-        r = self._put(prof, {'other_family_members': [{'role': 'brother', 'occupation': 'factory'}]})
+        r = self._put(prof, {'other_family_members': [{'role': 'brother', 'occupation': 'factory',
+                                                       'name': ''}]})     # a new-web save
         self.assertEqual(r.status_code, 400, r.content)
         r = self._put(prof, {'siblings_finished_tertiary': 1})
         self.assertEqual(r.status_code, 200, r.content)
