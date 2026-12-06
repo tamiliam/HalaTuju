@@ -131,6 +131,8 @@ describe('blocks appear by presence, never by role', () => {
     const qc = within(rows[1]).getByTestId('ai-qc-score')
     expect(qc.textContent).toContain('–')
     expect(within(qc).getByText('No QC second look yet').className).toContain('sr-only')
+    // Regression: the absolute sr-only text needs a positioned parent inside the scroll box, or it widens the page on a phone.
+    expect(within(qc).getByText('No QC second look yet').parentElement?.className).toContain('relative')
     expect(within(rows[2]).getByTestId('ai-reviewer-score').textContent).toBe('−5%')
   })
 

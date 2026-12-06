@@ -10,6 +10,7 @@ Customise has a sixth row, AI prediction, last in the default order; a five-row 
 
 - Review round 1: the Guide and FAQ now say a rejected case, and a case reopened by a super admin with no new verdict, are handled as they are in the QC score; the switch wording is per layout; By reviewer is for organisation admins and super admins; the Reviewer page no longer says QC gets the card. The Programmes page clears old AI figures when the sign-in changes (with a test), the card in the strip now matches the cards beside it, and a stale test comment was fixed.
 - Review round 2: the QC Guide page now names super admins for the By reviewer table and states the limit that QC accepts made before the activity log began are not counted, the Guide says "block" throughout, and two tests were added (a month with no score in the line graph; the strip card style).
+- Phone fix: the dash shown in By reviewer for a reviewer with no QC score no longer widens the page on a phone (its hidden screen reader text now sits in a positioned wrapper inside the scroll box); the sandbox sample now has the served shape (reviewer and QC scores, a month list) so the phone check draws the score graph.
 
 ### feat: AI prediction page rework part 4 (web) - reviewer and QC score columns, one line graph (2026-12-06)
 

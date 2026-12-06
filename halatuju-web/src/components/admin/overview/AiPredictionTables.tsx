@@ -168,7 +168,8 @@ export function ReviewerTable({ t, rows }: { t: Translate; rows: readonly Review
               </td>
               <td className={`${TD} font-bold text-brand-fill`} data-testid="ai-qc-score">
                 {r.qc_score_pct == null ? (
-                  <><span aria-hidden="true">{'–'}</span><span className="sr-only">{t(`${K}.noQc`)}</span></>
+                  // The wrapper is positioned so the absolute sr-only text stays inside the scroll box (else it widens the page on a phone).
+                  <span className="relative inline-block"><span aria-hidden="true">{'–'}</span><span className="sr-only">{t(`${K}.noQc`)}</span></span>
                 ) : scorePct(r.qc_score_pct)}
               </td>
             </tr>

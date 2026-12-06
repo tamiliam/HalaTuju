@@ -76,14 +76,20 @@ const aiCounts = (green: number, agreed: number) => ({
   green_fail_rate: (green - agreed) / green, unsure: 40, unsure_passed: 30, unsure_pass_rate: 0.75,
   few_green: false, few_unsure: false, few: false,
 })
-const aiReviewer = (id: number | null, name: string, label_key: string | null, applications: number) => ({
+const aiReviewer = (id: number | null, name: string, label_key: string | null, applications: number, qc: number | null = null) => ({
   ...aiCounts(100, 90), id, name, label_key, applications, qc_accepted: 4, qc_sent_back: 1,
+  reviewer_score_pct: 80 - applications, qc_score_pct: qc,
+})
+const aiMonth = (month: string, score_pct: number | null) => ({
+  month, applications: 20, points: 0, best: 0, lost: -5, score_pct,
 })
 const LONG_DOUBT_CODE = 'document_photo_is_blurred_and_cropped_so_the_total_household_income_cannot_be_read_reliably'
 const AI_METRICS = {
   applications: 187,
   score: {
     ...aiBlock(775, 736, { lost: -390 }), not_scored: 3, most_lost: { fact: 'pathway', points: -156 },
+    by_month: [aiMonth('2026-06', 52), aiMonth('2026-07', 61), aiMonth('2026-08', null), aiMonth('2026-09', 70),
+      aiMonth('2026-10', 66), aiMonth('2026-11', 74)],
     by_fact: {
       identity: { ...aiBlock(200, 268), top_reasons: [{ key: 'fail:documents_differ', points: -30 }, { key: 'fail:not_given', points: -20 }] },
       academic: { ...aiBlock(200, 224), top_reasons: [{ key: 'fail:interview_differs', points: -50 }, { key: 'pass:ruleNotMet', points: -28 }] },
@@ -91,8 +97,8 @@ const AI_METRICS = {
       income: { ...aiBlock(171, 136), top_reasons: [] },
     },
   },
-  by_reviewer: [aiReviewer(7, LONG_TAMIL, null, 12), aiReviewer(null, 'x', 'unmatched_reviewer', 3),
-    aiReviewer(8, 'Devi Penyemak', null, 2), aiReviewer(null, 'y', 'unnamed_reviewer', 2)],
+  by_reviewer: [aiReviewer(7, LONG_TAMIL, null, 12, 71), aiReviewer(null, 'x', 'unmatched_reviewer', 3),
+    aiReviewer(8, 'Devi Penyemak', null, 2, 64), aiReviewer(null, 'y', 'unnamed_reviewer', 2)],
   // The sandbox shows the super's view (the fold) so the phone check covers every part of the card.
   ai_team: {
     doubt_codes: [
