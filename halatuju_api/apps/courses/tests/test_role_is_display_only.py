@@ -137,7 +137,7 @@ ALLOWLIST = {
         "a role change writes the new role's preset as a list (a write, not a gate)"),
     'scholarship/management/commands/seed_role_memberships.py::null_reads_as': ('DISPLAY', 'S6a membership',
         'D1 data step: writes a NULL row out as the preset its label reads as today (a write, not a gate)'),
-    'scholarship/management/commands/seed_role_memberships.py::run': ('DISPLAY', 'S6a membership',
+    'scholarship/management/commands/seed_role_memberships.py::seed': ('DISPLAY', 'S6a membership',
         "D1 dates the membership rows it opened, by the rows' OWN role column, not PartnerAdmin.role"),
     'courses/referral_links.py::mark_refusal': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),

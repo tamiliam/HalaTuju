@@ -8,8 +8,8 @@ only after the S6a image is live and the phone check has passed, and only on the
 
 (a) KEYS COPIED AS HELD. A team row (`staff_permissions.TEAM_ROLES`) whose `permissions` is NULL reads as its
     role's preset; it is stored as exactly that list, `list(preset_for(role))`. An organisation admin's NULL
-    reads as the full set (fail-safe); it is stored as `staff_permissions_v2.ORG_ADMIN_FULL`, the list a
-    NULL org admin row is written as everywhere else (`org_admin_list`). Every row, archived and suspended
+    reads as the full set (fail-safe); it is stored as `ORG_ADMIN_FULL`, the list a
+    NULL org admin row is written as everywhere else (`staff_tables.invite_permissions`). Every row, archived and suspended
     included (the S6a-flip changes how every row is read, and a Restore rewrites the keys anyway). A row
     whose value is neither NULL nor a list is LEFT ALONE and counted (a team member reads it as no keys:
     filling it would grant). Each written row gets one `staff_permission_changes` row: kind 'edit_null',
@@ -29,10 +29,8 @@ from collections import Counter, defaultdict
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.courses import staff_permissions as sp
-from apps.courses import staff_permissions_v2 as v2
-from apps.courses.models import PartnerAdmin, TeamRoleMembership
-from apps.courses.public import staff_membership
+from apps.courses.public import PartnerAdmin, staff_membership, staff_tables
+from apps.courses.public import staff_permissions as sp
 from apps.scholarship.models import StaffPermissionChange
 
 #: The audit row's author and kind (the 0098 / 0101 pattern: a data step, no actor; a NULL row filled).
@@ -46,11 +44,12 @@ def null_reads_as(admin):
 
     THE ONE LABEL READ here (`test_role_is_display_only`): a data step writing a row's own preset out, not a
     gate. A team label reads as `preset_for(role)` (`staff_permissions.resolve`); an organisation admin as
-    `ORG_ADMIN_FULL` (the fail-safe full set, as `staff_permissions_v2.org_admin_list` writes it)."""
+    `ORG_ADMIN_FULL` (the fail-safe full set, the list `staff_tables.invite_permissions` gives a new
+    organisation admin; this module may not import the permission catalogue's second version)."""
     if admin.is_super:
         return None
     if admin.role == sp.LEAD_ROLE:
-        return v2.ORG_ADMIN_FULL
+        return tuple(staff_tables.invite_permissions(admin.role))     # `ORG_ADMIN_FULL`
     return sp.preset_for(admin.role) if admin.role in sp.TEAM_ROLES else None
 
 
@@ -81,7 +80,7 @@ def _member_rows():
     return list(PartnerAdmin.objects.filter(archived_at__isnull=True, first_seen_at__isnull=False).order_by('id'))
 
 
-def run(*, apply):
+def seed(*, apply):
     """The D1 report, and when ``apply`` the writes, in one transaction. Returns a dict of counts."""
     report = {'filled': Counter(), 'odd': Counter(), 'derived': defaultdict(Counter), 'opened': Counter(),
               'closed': Counter()}
@@ -113,9 +112,8 @@ def run(*, apply):
             if apply:
                 joined, _left = staff_membership.sync(admin)
                 if joined:
-                    TeamRoleMembership.objects.filter(
-                        partner_admin_id=admin.pk, role__in=joined, left_at__isnull=True,
-                    ).update(joined_at=admin.first_seen_at)
+                    admin.role_memberships.filter(role__in=joined, left_at__isnull=True).update(
+                        joined_at=admin.first_seen_at)
             for role in want - have:
                 report['opened'][role] += 1
             for role in have - want:
@@ -135,7 +133,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         apply = not opts['dry_run']
-        report = run(apply=apply)
+        report = seed(apply=apply)
         out = self.stdout.write
         out('D1 seed_role_memberships: ' + ('WRITTEN (one transaction)' if apply else 'DRY RUN, nothing written'))
         out('Memberships by the derived rule (signed in, not archived), by label (count 8):')
