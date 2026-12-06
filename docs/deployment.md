@@ -224,16 +224,23 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
    text with the rules reader (1.4.0).** No Storage fetch, no Vision, no Gemini: a statement that would need
    one is counted `needs_paid` and left alone. It refuses to start without `CLOUD_RUN_JOB` (set by Cloud Run
    on every job execution), so it never runs from a laptop. Decided cases are skipped, at select and at
-   write time. Output is by class only (no values). The genuineness flag makes the EPF score step run as on
-   the service (text-only scorer, no call); without it the stored score is kept (TD-407). DRY RUN (the
+   write time. Output is by class only (no values); the totals print the on/off state of both switches
+   below. **The job must read EXACTLY as the halatuju-api service reads**, so it sets the two switches the
+   read depends on to the SERVICE's values: `OCR_FIRST_EPF_RELAXED_ENABLED` (the EPF token read) and
+   `DOC_GENUINENESS_CHECK_ENABLED` (the genuineness step; off = the stored score is kept, TD-407). **The
+   lead copies both values from the live service (`gcloud run services describe halatuju-api`, env
+   section) at run time; do not guess them** and do not copy the placeholders below. DRY RUN (the
    default; writes nothing):
    `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
-   --project <project> --no-log-http --update-env-vars=DOC_GENUINENESS_CHECK_ENABLED=1
+   --project <project> --no-log-http
+   --update-env-vars=OCR_FIRST_EPF_RELAXED_ENABLED=<service value>,DOC_GENUINENESS_CHECK_ENABLED=<service value>
    --args=manage.py,reparse_epf_kept_text` (add `,--ids,<id>,<id>` to limit it; the ids then need gcloud's
-   `^@^` delimiter: `--args="^@^manage.py@reparse_epf_kept_text@--ids@<id>,<id>"`).
-   APPLY — **owner yes at run time only**, after reading the dry run's log:
+   `^@^` delimiter: `--args="^@^manage.py@reparse_epf_kept_text@--ids@<id>,<id>"`). Check the printed
+   switch states match the service before reading the rest.
+   APPLY — **owner yes at run time only**, after reading the dry run's log, with the same two values:
    `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account <account>
-   --project <project> --no-log-http --update-env-vars=DOC_GENUINENESS_CHECK_ENABLED=1
+   --project <project> --no-log-http
+   --update-env-vars=OCR_FIRST_EPF_RELAXED_ENABLED=<service value>,DOC_GENUINENESS_CHECK_ENABLED=<service value>
    --args=manage.py,reparse_epf_kept_text,--apply`. A second `--apply` writes nothing (unchanged rows).
 
 **Where documents go:** a new retrospective in `docs/retrospectives/`, release notes in
