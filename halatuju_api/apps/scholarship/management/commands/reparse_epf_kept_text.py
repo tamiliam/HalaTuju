@@ -56,8 +56,9 @@ import re
 from collections import Counter
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import DatabaseError, transaction
 
 from apps.scholarship import ocr_keep
 from apps.scholarship.doc_parse_epf import EPF_PARSER_VERSION, RELAXED_SWITCH, _relaxed_on
@@ -83,6 +84,12 @@ VERDICT_WORDS = frozenset({'ok', 'name_mismatch', 'address_mismatch', 'incomplet
 AUTH_WORDS = frozenset({'genuine', 'suspect', 'not_epf'})
 
 _ZEROS = '000000000'
+
+#: What one broken row may raise and still be counted as ``error`` (class name printed, the run goes on):
+#: a database fault or a row gone since it was listed (the reads, the locks, the store), and a bad stored
+#: or read value (a missing key, a wrong type, a bad number). Anything else stops the run.
+_ROW_ERRORS = (DatabaseError, ObjectDoesNotExist, ValueError, LookupError, TypeError, AttributeError,
+               ArithmeticError)
 
 
 def employer_class(fields) -> str:
@@ -115,7 +122,7 @@ def auth_word(auth) -> str:
     return s if s in AUTH_WORDS else 'other'
 
 
-def _fields(vf) -> dict:
+def _fields_dict(vf) -> dict:
     f = vf.get('fields') if isinstance(vf, dict) else None
     return f if isinstance(f, dict) else {}
 
@@ -202,7 +209,7 @@ class Command(BaseCommand):
                     self.counts['skipped_decided' if why == 'decided_record' else f'skipped_{why}'] += 1
                     continue
                 plans.append(self._plan(doc))
-            except Exception as e:  # noqa: BLE001 — one broken doc never stops the pass; class name only
+            except _ROW_ERRORS as e:    # one broken doc never stops the pass; class name only
                 plans.append({'kind': 'error', 'doc': doc, 'error': type(e).__name__})
         digest = plan_digest([p['line'] for p in plans if p['kind'] == 'write'], *self.switches,
                              EPF_PARSER_VERSION)
@@ -243,7 +250,7 @@ class Command(BaseCommand):
         if prior_auth and is_sample_flagged(doc):  # H9: a stored sample flag is never cleared by a text read
             result['authenticity'] = dict(prior_auth)
 
-        old, new = _fields(prior), _fields(result)
+        old, new = _fields_dict(prior), _fields_dict(result)
         fresh_auth = result.get('authenticity')
         new_auth = fresh_auth if isinstance(fresh_auth, dict) else prior_auth     # the store keeps it (TD-407)
         change = {
@@ -267,10 +274,10 @@ class Command(BaseCommand):
 
     def _one(self, plan, apply):
         """Print, count and (with --apply) write one planned row. Any exception goes to the class-only error
-        path: counted as ``error``, its class name printed, and the run goes on."""
+        path: counted as ``error``, its class name printed, and the run goes on (`_ROW_ERRORS`)."""
         try:
             self._one_inner(plan, apply)
-        except Exception as e:  # noqa: BLE001 — one broken doc never stops the pass; class name only
+        except _ROW_ERRORS as e:    # one broken doc never stops the pass; class name only
             self._error(plan['doc'], type(e).__name__)
 
     def _one_inner(self, plan, apply):
@@ -297,7 +304,7 @@ class Command(BaseCommand):
             return None
         try:
             outcome = self._write(doc, plan['prior'], line)
-        except Exception as e:  # noqa: BLE001 — one failed write never stops the pass; class name only
+        except _ROW_ERRORS as e:    # one failed write never stops the pass; class name only
             return self._error(doc, type(e).__name__)
         if outcome == 'written':
             self._count_change(plan['change'])

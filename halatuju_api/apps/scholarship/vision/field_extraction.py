@@ -4,6 +4,7 @@ the one long read is now a helper per document family, same calls in the same or
 
 import logging
 import re
+from contextlib import contextmanager
 
 from django.utils import timezone
 
@@ -314,12 +315,9 @@ def _read_birth_certificate(doc, ocr, image_fn, pre_words):
     return ex
 
 
-def _read_labelled_doc(doc, ocr, image_fn, extract=None):
-    """Every other type: the OCR text, read by its labels first, else by Gemini on the text.
-    ``extract`` (default: `vision.extract_document_fields`, looked up at call time so a test patch
-    reaches it) is the Gemini text read; an offline read (`read_fields_offline`) hands in its refusal."""
+def _read_labelled_doc(doc, ocr, image_fn):
+    """Every other type: the OCR text, read by its labels first, else by Gemini on the text."""
     from ..doc_parse import not_the_bill_read, parse_by_labels, rules_parser_version   # deterministic-first
-    extract = extract if extract is not None else _v.extract_document_fields
     r = ocr if ocr is not None else _v.ocr_document(doc)
     if r['error'] or not (r['text'] or '').strip():   # Vision OCR down → OUR outage (TD-392a), not the file
         return {'fields': {}, 'warnings': [], 'error': (f"{OCR_SERVICE_FAILED}: {r['error']}"
@@ -331,12 +329,12 @@ def _read_labelled_doc(doc, ocr, image_fn, extract=None):
     if not_bill is not None:          # S6 item 5: an Express Payment screen, not a bill: no Gemini read
         ex = not_bill
     elif parsed is not None:
-        ex = deterministic_or_epf_fallback(doc.doc_type, parsed, r['text'], extract)
+        ex = deterministic_or_epf_fallback(doc.doc_type, parsed, r['text'], _v.extract_document_fields)
         version = rules_parser_version(doc.doc_type, r['text'])   # OCR-first S6: the rules lane
         if version and ex.get('capture') == 'deterministic':   # never on a Gemini-filled 'mixed' read
             ex['parser_version'] = version
     else:
-        ex = extract(r['text'], doc.doc_type)
+        ex = _v.extract_document_fields(r['text'], doc.doc_type)
         ex['capture'] = 'ai'
     # TD-718: an STR application details page is not a proof, whichever reader (rules / Gemini) read it.
     from ..str_application_page import guard_str_source
@@ -434,11 +432,26 @@ class _OfflineGuard:
     def extract(self, *_args, **_kwargs):
         self.refuse('gemini')
 
+    @contextmanager
+    def gemini_refused(self):
+        """While the read runs, the package seam `vision.extract_document_fields` (the one every reader in
+        this module calls) is this guard's refusal, then put back. The readers are NOT handed the refusal
+        as an argument: `_read_labelled_doc` is pinned by the ``semester_reader`` model (the text path
+        `_read_semester_result` falls back to), so its source stays as it is. Process-wide while it runs:
+        for a management command (one thread), never a request."""
+        saved = _v.extract_document_fields
+        _v.extract_document_fields = self.extract
+        try:
+            yield
+        finally:
+            _v.extract_document_fields = saved
+
 
 def _compute_field_read(doc, *, names, postcode='', city='', street='', check_address=False, ocr=None,
                         offline=None) -> dict:
     """The read itself (dispatch by type, the verdict, the genuineness step), NOT stored. ``offline``
-    (an `_OfflineGuard`) refuses the Storage fetch and the Gemini text read; None = the normal read."""
+    (an `_OfflineGuard`) refuses the Storage fetch; None = the normal read. The Gemini text read is
+    refused by the caller around this call (`_OfflineGuard.gemini_refused`)."""
     # A full-pipeline ocr dict (ocr_document_full) may carry the fetched bytes + the word
     # boxes from its single Vision call — reuse them instead of re-downloading / re-billing.
     _o = ocr if isinstance(ocr, dict) else {}
@@ -461,7 +474,7 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     elif doc.doc_type == 'semester_result':
         ex = _read_semester_result(doc, ocr, _image)
     else:
-        ex = _read_labelled_doc(doc, ocr, _image, extract=offline.extract if offline is not None else None)
+        ex = _read_labelled_doc(doc, ocr, _image)
 
     result = _build_read_result(doc, ex, names=names, postcode=postcode, city=city, street=street,
                                 check_address=check_address)
@@ -492,9 +505,10 @@ def read_fields_offline(doc, *, text, names, postcode='', city='', street='', ch
     if doc.doc_type not in OFFLINE_DOC_TYPES:
         raise ValueError(f'read_fields_offline: not proven for doc type {doc.doc_type!r}')
     guard = _OfflineGuard()
-    result = _compute_field_read(doc, names=names, postcode=postcode, city=city, street=street,
-                                 check_address=check_address, ocr={'text': text or '', 'error': ''},
-                                 offline=guard)
+    with guard.gemini_refused():
+        result = _compute_field_read(doc, names=names, postcode=postcode, city=city, street=street,
+                                     check_address=check_address, ocr={'text': text or '', 'error': ''},
+                                     offline=guard)
     if guard.reached:                            # refused inside a caller that swallows errors
         raise PaidCallRefused(guard.reached[0])
     return result

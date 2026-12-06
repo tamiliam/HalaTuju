@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -570,27 +570,32 @@ class ReparseEpfTests(TestCase):
                 self.assertNotIn(word, out)
 
     def test_a_failed_write_prints_the_class_only_and_the_run_goes_on(self):
-        ic_row, zero_row, _same = self._three()
-        real = fe.store_field_read
-        calls = []
+        """Each kind of row error the command catches (`_ROW_ERRORS`: a bad value, a database fault, a row
+        gone since it was listed) is counted as error, printed by class name only, and the run goes on."""
+        for exc in (ValueError, DatabaseError, ApplicantDocument.DoesNotExist):
+            with self.subTest(exc.__name__):
+                ApplicantDocument.objects.filter(doc_type='epf').delete()
+                ic_row, zero_row, _same = self._three()
+                real = fe.store_field_read
+                calls = []
 
-        def store(row, result):
-            calls.append(row.pk)
-            if len(calls) == 1:                     # the first write fails, carrying values in its message
-                raise ValueError(f'bad row {FAKE_IC} MEENA employer {result["fields"].get("employer")}')
-            return real(row, result)
+                def store(row, result, exc=exc, calls=calls, real=real):
+                    calls.append(row.pk)
+                    if len(calls) == 1:             # the first write fails, carrying values in its message
+                        raise exc(f'bad row {FAKE_IC} MEENA employer {result["fields"].get("employer")}')
+                    return real(row, result)
 
-        with patch(f'{CMD}.store_field_read', side_effect=store):
-            out = self._apply()
-        first = ApplicantDocument.objects.get(pk=calls[0])
-        self.assertNotIn(MARKER, first.vision_fields)                                # the failed row is untouched
-        self.assertIn(f'doc{first.pk} error ValueError', out)
-        self.assertIn('error=1', out)
-        self.assertIn('written=1', out)                                               # the run went on
-        self.assertIsNone(re.search(r'\d{6,}', _without_digest(out)))
-        self.assertNotIn('MEENA', out)
-        self.assertNotIn('bad row', out)
-        self.assertEqual({ic_row.pk, zero_row.pk}, set(calls))
+                with patch(f'{CMD}.store_field_read', side_effect=store):
+                    out = self._apply()
+                first = ApplicantDocument.objects.get(pk=calls[0])
+                self.assertNotIn(MARKER, first.vision_fields)                        # the failed row is untouched
+                self.assertIn(f'doc{first.pk} error {exc.__name__}', out)
+                self.assertIn('error=1', out)
+                self.assertIn('written=1', out)                                       # the run went on
+                self.assertIsNone(re.search(r'\d{6,}', _without_digest(out)))
+                self.assertNotIn('MEENA', out)
+                self.assertNotIn('bad row', out)
+                self.assertEqual({ic_row.pk, zero_row.pk}, set(calls))
 
     # ── the engine reads the new values through the normal snapshot ───────────────────────────────────────
     def test_engine_reads_the_new_values(self):
