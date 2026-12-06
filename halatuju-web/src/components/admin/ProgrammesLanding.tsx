@@ -27,7 +27,7 @@ import { PHONE_PILL_SM } from '@/lib/phonePill'
 import { getMyProgrammes, type MyProgramme } from '@/lib/admin-api/myProgrammes'
 import { getVerdictMetrics, type VerdictMetrics } from '@/lib/admin-api/verdict'
 import GiftProgrammes from './GiftProgrammes'
-import { AiPredictionBlock } from './overview/AiPredictionSection'
+import { AiPredictionBlock, AiScoreTile } from './overview/AiPredictionSection'
 import PendingCards from './PendingCards'
 
 /** The counts a card may carry, in reading order, with the label each one wears. */
@@ -46,32 +46,18 @@ export function cardHref(p: MyProgramme): string {
     : withGift('/admin/programme/overview', p.code)
 }
 
+/** The strip's own card look (PendingTile's, without the link), so the AI score card sits in it as one of them. */
+const STRIP_BOX = 'flex min-h-11 items-center justify-between gap-3 px-4 py-3 sm:block sm:rounded-xl sm:border sm:border-ground-200 sm:bg-ground-0 sm:p-4 sm:shadow-sm'
+
 export default function ProgrammesLanding() {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  // ⚠ T5c P5b (owner 2026-11-05): ONE page called Overview — the caller's pending cards on top, the programme
-  // cards below. The pending strip is drawn in THIS chunk (no new async chunk: the bundle median has no room).
-  return (
-    <div data-testid="overview">
-      <h1 className="text-2xl font-semibold text-ground-900">{t('admin.orgPage.nav')}</h1>
-      <PendingCards token={token} />
-      {hasGiftDoor(role?.page_keys) ? <GiftProgrammes token={token} /> : <MyProgrammesCards token={token} />}
-      <OrganisationAiPrediction token={token} />
-    </div>
-  )
-}
-
-/**
- * LL1: the AI prediction block for ALL programmes together, at the foot of the page.
- *
- * ⚠ THE SERVER DECIDES WHO MAY SEE IT. A 403 (or any other failure) draws NOTHING: no banner, no console
- * noise. A reader the server refuses simply has no such block, and a page that apologised for a thing
- * that reader never had would be the noise.
- */
-function OrganisationAiPrediction({ token }: { token: string | null }) {
-  const { t } = useT()
   const [ai, setAi] = useState<VerdictMetrics | null>(null)
 
+  // LL1 + e12: ONE read of the AI prediction feeds both the block at the foot and the "AI score" card
+  // at the end of the pending strip. ⚠ THE SERVER DECIDES WHO MAY SEE IT: a 403 (or any other failure)
+  // draws NOTHING, neither block nor card. This page gets no organisation layout, so the Customise
+  // switch does not reach it (the Guide says so).
   useEffect(() => {
     if (!token) return
     let live = true
@@ -81,6 +67,21 @@ function OrganisationAiPrediction({ token }: { token: string | null }) {
     return () => { live = false }
   }, [token])
 
+  // ⚠ T5c P5b (owner 2026-11-05): ONE page called Overview — the caller's pending cards on top, the programme
+  // cards below. The pending strip is drawn in THIS chunk (no new async chunk: the bundle median has no room).
+  return (
+    <div data-testid="overview">
+      <h1 className="text-2xl font-semibold text-ground-900">{t('admin.orgPage.nav')}</h1>
+      <PendingCards token={token} last={ai?.score ? <AiScoreTile ai={ai} t={t} box={STRIP_BOX} /> : undefined} />
+      {hasGiftDoor(role?.page_keys) ? <GiftProgrammes token={token} /> : <MyProgrammesCards token={token} />}
+      <OrganisationAiPrediction ai={ai} />
+    </div>
+  )
+}
+
+/** LL1: the AI prediction block for ALL programmes together, at the foot of the page (nothing without `ai`). */
+function OrganisationAiPrediction({ ai }: { ai: VerdictMetrics | null }) {
+  const { t } = useT()
   if (!ai) return null
   return (
     <div className="mt-8">

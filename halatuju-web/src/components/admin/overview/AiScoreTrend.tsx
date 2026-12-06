@@ -70,7 +70,7 @@ function Picture({ dots, width, step, active, label }: {
       ))}
       {dots.map((d, i) => d.y !== null && (
         <circle key={d.m.month} data-testid="ai-trend-dot" cx={d.x} cy={d.y} r={i === active ? 6 : 4.5}
-          fill="currentColor" stroke="#fff" strokeWidth="2" />
+          fill="currentColor" className="stroke-ground-0" strokeWidth="2" />
       ))}
       {dots[last].y !== null && (
         <text x={dots[last].x} y={(dots[last].y as number) - 10} textAnchor="middle" fontSize="12" fontWeight="600"

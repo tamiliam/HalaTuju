@@ -16,7 +16,7 @@
 
 import { useState, type JSX, type ReactNode } from 'react'
 import type { AiOutcome, VerdictMetrics } from '@/lib/admin-api'
-import { DoubtList, FactTable, ReviewerTable, VersionTable, factName, signed } from './AiPredictionTables'
+import { DoubtList, FactTable, ReviewerTable, VersionTable, factName, scorePct, signed } from './AiPredictionTables'
 import { AiScoreTrend } from './AiScoreTrend'
 import type { SectionProps, Translate } from './sectionTypes'
 
@@ -140,6 +140,23 @@ export function AiPredictionBlock({ ai, t, note }: { ai: VerdictMetrics; t: Tran
         </>
       )}
     </section>
+  )
+}
+
+/** e12: the "AI score" stat card: the last tile of the funnel, and the last card of the Programmes
+ *  page strip (there with the strip's own `box`). `null` when the AI slice did not arrive. */
+export function AiScoreTile({ ai, t, box = 'rounded-xl border border-ground-200 bg-ground-0 p-3.5 max-md:p-3' }: {
+  ai?: VerdictMetrics | null; t: Translate; box?: string
+}) {
+  if (!ai?.score) return null
+  return (
+    <div className={box} data-testid="ai-score-tile">
+      <div className="text-[11px] font-medium text-ground-500">{t(`${K}.scoreTile`)}</div>
+      <div>
+        <div className="mt-0.5 text-xl font-semibold tabular-nums text-ground-900 max-md:text-base">{scorePct(ai.score.score_pct)}</div>
+        <div className="mt-0.5 text-[11px] text-ground-400">{t(`${K}.nApplications`, { n: String(ai.applications) })}</div>
+      </div>
+    </div>
   )
 }
 

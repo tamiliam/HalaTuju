@@ -7715,7 +7715,8 @@
         "money": "பணம்",
         "attention": "கவனம் தேவை",
         "applications_series": "காலப்போக்கில் விண்ணப்பங்களும் உதவிகளும்",
-        "money_series": "காலப்போக்கில் பணம்"
+        "money_series": "காலப்போக்கில் பணம்",
+        "ai_prediction": "AI கணிப்பு"
       },
       "allHidden": "இந்த மேலோட்டத்தின் எல்லாப் பலகைகளும் உங்கள் நிறுவனத்துக்காக அணைக்கப்பட்டுள்ளன. நிறுவன நிர்வாகி “தனிப்பயனாக்கு” வழியாக அவற்றை மீண்டும் இயக்கலாம்.",
       "funnel": {
@@ -7841,10 +7842,10 @@
         "unmatchedReviewer": "கணக்குடன் பொருத்தப்படாத மதிப்பீட்டாளர்",
         "notGiven": "கொடுக்கப்படவில்லை",
         "unnamedReviewer": "பெயரில்லாத மதிப்பீட்டாளர்",
-        "nApplications": "{n} applications",
+        "nApplications": "{n} விண்ணப்பங்கள்",
         "howScoring": "How scoring works",
         "notScored": "{n} decided facts had no AI mark to compare and are not scored.",
-        "scoreTile": "AI score",
+        "scoreTile": "AI மதிப்பெண்",
         "trendTitle": "AI score by month",
         "trendAria": "AI score by month, {n} months",
         "trendPoint": "{month}: score {score}, points lost {lost}, {n} applications",

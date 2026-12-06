@@ -13,7 +13,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import en from '@/messages/en.json'
-import { AiPredictionBlock, AiPredictionSection } from '../AiPredictionSection'
+import { AiPredictionBlock, AiPredictionSection, AiScoreTile } from '../AiPredictionSection'
 import type { ProgrammeOverview, VerdictMetrics } from '@/lib/admin-api'
 import { SECTION_RENDERERS } from '../OverviewSections'
 import { block, leadMetrics, metrics, superMetrics } from '@/test/aiPredictionFixture'
@@ -272,5 +272,26 @@ describe('the Overview renderer', () => {
     const odd = { applications: 3 } as unknown as VerdictMetrics
     const { container } = render(<AiPredictionSection data={overview({ ai_prediction: odd })} t={t} />)
     expect(container.querySelector('[data-testid="overview-ai-prediction"]')).toBeNull()
+  })
+})
+
+// e12: the AI score card (programme funnel and the Programmes page strip).
+describe('the AI score card', () => {
+  it('shows the label, the overall percent and the applications count', () => {
+    render(<AiScoreTile ai={metrics()} t={t} />)
+    expect(screen.getByTestId('ai-score-tile').textContent).toBe('AI score47%187 applications')
+  })
+
+  it('prints a minus for a negative score and a dash for a null one', () => {
+    const { unmount } = render(<AiScoreTile ai={metrics({ score: { ...metrics().score, score_pct: -12 } })} t={t} />)
+    expect(screen.getByTestId('ai-score-tile').textContent).toContain('−12%')
+    unmount()
+    render(<AiScoreTile ai={metrics({ score: { ...metrics().score, score_pct: null } })} t={t} />)
+    expect(screen.getByTestId('ai-score-tile').textContent).toContain('–')
+  })
+
+  it('draws nothing without the slice or without a score', () => {
+    expect(render(<AiScoreTile ai={undefined} t={t} />).container.innerHTML).toBe('')
+    expect(render(<AiScoreTile ai={{ applications: 3 } as unknown as VerdictMetrics} t={t} />).container.innerHTML).toBe('')
   })
 })

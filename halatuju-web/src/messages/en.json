@@ -7715,7 +7715,8 @@
         "money": "Money",
         "attention": "Needs attention",
         "applications_series": "Applications and awards over time",
-        "money_series": "Money over time"
+        "money_series": "Money over time",
+        "ai_prediction": "AI prediction"
       },
       "allHidden": "Every panel on this Overview has been switched off for your organisation. An organisation admin can switch them back on with Customise.",
       "funnel": {

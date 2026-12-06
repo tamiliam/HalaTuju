@@ -71,10 +71,41 @@ export const FAQ: Record<Audience, QA[]> = {
         and right on every fact. 0% means it did no better than saying &ldquo;Unsure&rdquo; on every fact.
         <strong> Below 0%</strong> means its confident mistakes cost more than its right answers won. <strong>Points
         lost</strong> adds up the negative marks, and <strong>By fact</strong> shows where. A Pass or Fail tap
-        records the student&rsquo;s fact; it does not rate the reviewer. Only organisation admins and QC see the
-        card (reviewers do not), and only organisation admins see the <strong>By reviewer</strong> counts. It
-        sits on a programme&rsquo;s <strong>Overview</strong> and at the foot of the <strong>Programmes</strong>
-        page.</>,
+        records the student&rsquo;s fact; it does not rate the reviewer. Each part folds: tap its heading to
+        close or open it, and <strong>How scoring works</strong> opens the list of outcomes and marks. The line
+        graph is the AI score month by month; a month with no decided application is left as a gap. Super
+        admins, organisation admins, admins who see every case, and QC see the block; reviewers, finance,
+        partners and mentors do not. It sits on a programme&rsquo;s <strong>Overview</strong> and at the foot of
+        the <strong>Programmes</strong> page.</>,
+    },
+    {
+      q: <>What do <strong>Reviewer score</strong> and <strong>QC score</strong> in <strong>By reviewer</strong> mean?</>,
+      a: <>Only organisation admins see <strong>By reviewer</strong>. <strong>Reviewer score</strong> is how often
+        the AI agreed with the reviewer&rsquo;s own call. <strong>QC score</strong> is how often the AI agreed
+        with the final recorded call after QC. Both score the <strong>AI</strong>, not the person. Only cases QC
+        accepted count for the QC score: a case QC sent back does not, and nor do QC checks made before this
+        record began. The QC score shows a dash (&ndash;) until QC has accepted one of that reviewer&rsquo;s
+        cases.</>,
+    },
+    {
+      q: <>What is the <strong>AI score</strong> card?</>,
+      a: <>A small card with the AI score as a percentage and, under it, how many applications it covers. It is
+        the last card in the row of figures on a programme&rsquo;s Overview (with the Applications figures) and
+        the last card in the row at the top of the <strong>Programmes</strong> page. The same people who see the
+        AI prediction block see the card; nobody else sees either. On a programme&rsquo;s Overview the card
+        belongs to the Applications panel, so where that panel is not shown (QC does not get it, or it is
+        switched off) the card is not shown either.</>,
+    },
+    {
+      q: <>Can the AI prediction block be switched off?</>,
+      a: <>Yes. <strong>AI prediction</strong> is one of the switches in <strong>Customise</strong> on a
+        programme&rsquo;s Overview, and the AI score card follows the same switch. Anyone who holds the settings
+        permission that opens Customise can switch it on or off, even if they cannot see AI data themselves:
+        they see only the switch, never the AI data, the same as the other five switches. It is one switch for
+        everyone: switched off, the block and the card are hidden for every person, including QC,
+        organisation admins and the super admin, until it is switched on again. The switch works on programme
+        Overviews only: the <strong>Programmes</strong> page does not follow it, so the block and the card always
+        show there for the people allowed to see them.</>,
     },
     {
       q: <>I&rsquo;m stuck, or something looks wrong — whom do I contact?</>,
@@ -124,8 +155,8 @@ export const FAQ: Record<Audience, QA[]> = {
         <strong> Confirm decline</strong>, <strong>Reopen</strong> or <strong>Reject</strong> and never holds the decision up. A fact you do not
         touch records nothing. On Accept or Confirm decline a Pass and a Fail are recorded; on Reopen or Reject only a Pass is. It
         never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s result, the award or what the student
-        sees. The <strong>QC accepted</strong> and <strong>QC sent back</strong> counts in the
-        <strong> By reviewer</strong> table come from your Accept or Reopen itself, not from this box.</>,
+        sees. The <strong>QC score</strong> in the <strong>By reviewer</strong> table counts only cases you
+        Accept, compared with the final recorded call after your check; a case you send back is not counted.</>,
     },
     {
       q: <>Why is Accept blocked on this case?</>,

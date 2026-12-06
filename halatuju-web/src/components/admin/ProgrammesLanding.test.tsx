@@ -20,7 +20,8 @@ import { metrics } from '@/test/aiPredictionFixture'
 
 jest.mock('@/lib/i18n', () => ({
   ...jest.requireActual('@/lib/i18n'),
-  useT: () => ({ t: (k: string) => k, locale: mockLocale }),
+  // e12: only the "{n} applications" line shows its number, so the AI score card's count can be read.
+  useT: () => ({ t: (k: string, v?: { n?: string }) => (k.endsWith('nApplications') ? `${k}|${v?.n}` : k), locale: mockLocale }),
 }))
 // LL1: the AI prediction block at the foot of the page. Refused unless a test serves it.
 jest.mock('@/lib/admin-api/verdict', () => ({ getVerdictMetrics: jest.fn() }))
@@ -223,5 +224,45 @@ describe('the AI prediction block at the foot of the page', () => {
     expect(warn).not.toHaveBeenCalled()
     spy.mockRestore()
     warn.mockRestore()
+  })
+})
+
+// e12: the AI score card, last in the strip at the top. Fed by the SAME verdict-metrics call (no second call);
+// the pending cards read nothing new for it.
+describe('the AI score card in the strip', () => {
+  it('is the last card of the strip, with the percent and the count, from one call', async () => {
+    mockRole = { role: 'org_admin' }
+    mockVerdict.mockResolvedValue(metrics())
+    render(<ProgrammesLanding />)
+    const tile = await screen.findByTestId('ai-score-tile')
+    const strip = screen.getByTestId('pending-cards')
+    const items = strip.querySelectorAll('li')
+    expect(items[items.length - 1].contains(tile)).toBe(true)
+    expect(tile.textContent).toContain('47%')
+    expect(tile.textContent).toContain('admin.programmeOverview.aiPrediction.nApplications|187')
+    expect(mockVerdict).toHaveBeenCalledTimes(1)
+    const { getMyPending } = jest.requireMock('@/lib/admin-api/myPending') as { getMyPending: jest.Mock }
+    expect(getMyPending).toHaveBeenCalledTimes(1)
+  })
+
+  it('is ABSENT when the server refuses verdict-metrics (403)', async () => {
+    mockRole = { role: 'reviewer' }
+    serve([prog({ cases: 1 })])
+    mockVerdict.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
+    render(<ProgrammesLanding />)
+    await screen.findByTestId('my-programme-b40')
+    await waitFor(() => expect(mockVerdict).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('ai-score-tile')).toBeNull()
+    expect(document.body.textContent).not.toContain('admin.programmeOverview.aiPrediction.scoreTile')
+  })
+
+  it('is ABSENT when the answer carries no score', async () => {
+    mockRole = { role: 'org_admin' }
+    mockVerdict.mockResolvedValue(metrics({ score: undefined as never }))
+    render(<ProgrammesLanding />)
+    await waitFor(() => expect(mockVerdict).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByTestId('ai-score-tile')).toBeNull()
+    expect(screen.queryByTestId('overview-ai-prediction')).toBeNull()
   })
 })

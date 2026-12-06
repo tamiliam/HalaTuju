@@ -417,9 +417,23 @@ export const roleOrgAdmin: ManualChapter = {
         <strong> AI score</strong> is the points won out of the best possible, as a whole percentage:
         100% means sure and right on every fact, 0% means no better than &ldquo;Unsure&rdquo; on every fact, and
         below 0% means its confident mistakes cost more than its right answers won. <strong>Points lost</strong>
-        and the <strong>By fact</strong> table show where it lost most. <strong>By reviewer</strong> gives plain
-        counts (applications, green but failed, unsure but passed, QC accepted, QC sent back) for organisation
-        admins only. Platform-only tools —
+        and the <strong>By fact</strong> table show where it lost most. Each part folds open and shut from its
+        heading; <strong>How scoring works</strong> opens the list of outcomes and marks. The line graph is the AI
+        score by month, with a gap for a month that has no decided application. <strong>By reviewer</strong>
+        (organisation admins only) has two columns: <strong>Reviewer score</strong>, how often the AI agreed with
+        the reviewer&rsquo;s own call, and <strong>QC score</strong>, how often the AI agreed with the final
+        recorded call after QC. Both score the AI, not the person. Only cases QC accepted count for the QC score
+        (a case sent back does not, nor do QC checks made before this record began), so it shows a dash until QC
+        has accepted one of that reviewer&rsquo;s cases. An <strong>AI score</strong> card (the score and how many
+        applications it covers) is the last card with the Applications figures here, and the last card in the
+        row at the top of the Programmes page. Super admins, organisation admins, admins who see every case and
+        QC see the block and the card; reviewers, finance, partners and mentors see neither.
+        <strong> AI prediction</strong> is also a switch in Customise, and the card follows it. Anyone who holds
+        the settings permission that opens Customise can switch it on or off, even if they cannot see AI data
+        themselves: they see only the switch, never the AI data, as with the other five switches. It is one switch
+        for everyone: switched off, the block and the card are hidden for every person, including QC,
+        organisation admins and the super admin, until it is switched on again. The Programmes page does not
+        follow the switch: the block and the card always show there for those allowed to see them. Platform-only tools —
         adding organisations or referral partners — never appear for you; those stay with the HalaTuju
         platform team.</>
       ),

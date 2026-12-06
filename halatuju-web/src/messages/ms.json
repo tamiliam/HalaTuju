@@ -7715,7 +7715,8 @@
         "money": "Wang",
         "attention": "Perlu perhatian",
         "applications_series": "Permohonan dan tajaan mengikut masa",
-        "money_series": "Wang mengikut masa"
+        "money_series": "Wang mengikut masa",
+        "ai_prediction": "Ramalan AI"
       },
       "allHidden": "Setiap panel pada Gambaran keseluruhan ini telah dimatikan untuk organisasi anda. Pentadbir organisasi boleh menghidupkannya semula melalui Sesuaikan.",
       "funnel": {
@@ -7841,10 +7842,10 @@
         "unmatchedReviewer": "Penyemak tidak dipadankan dengan akaun",
         "notGiven": "Tidak diberi",
         "unnamedReviewer": "Penyemak tanpa nama",
-        "nApplications": "{n} applications",
+        "nApplications": "{n} permohonan",
         "howScoring": "How scoring works",
         "notScored": "{n} decided facts had no AI mark to compare and are not scored.",
-        "scoreTile": "AI score",
+        "scoreTile": "Skor AI",
         "trendTitle": "AI score by month",
         "trendAria": "AI score by month, {n} months",
         "trendPoint": "{month}: score {score}, points lost {lost}, {n} applications",

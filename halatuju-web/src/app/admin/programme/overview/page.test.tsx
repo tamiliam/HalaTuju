@@ -35,6 +35,7 @@ import ProgrammeOverviewPage from './page'
 import * as api from '@/lib/admin-api'
 import { APPLICATION_STATUSES } from '@/lib/applicationStatus'
 import { act as actA15 } from '@testing-library/react'
+import { metrics } from '@/test/aiPredictionFixture'
 
 jest.mock('@/lib/i18n', () => ({
   useT: () => ({ t: (k: string, vars?: Record<string, string>) =>
@@ -778,5 +779,28 @@ describe('the loader does not re-read when `t` changes identity (A3.15)', () => 
     view.rerender(<ProgrammeOverviewPage />)
     await actA15(async () => {})
     expect(mockApi.getProgrammeOverview).toHaveBeenCalledTimes(before)
+  })
+})
+
+// e12: the AI score card is the LAST tile of the Applications grid, drawn from `ai_prediction` only when the
+// server sent it (it sends it only to those who may see AI data, and only while the switch is on).
+describe('the AI score card on a programme Overview', () => {
+  it('is the last tile of the Applications grid when ai_prediction arrived', async () => {
+    mockApi.getProgrammeOverview.mockResolvedValue({
+      ...ADMIN_PAYLOAD, sections: [...ADMIN_PAYLOAD.sections, 'ai_prediction'], ai_prediction: metrics() })
+    render(<ProgrammeOverviewPage />)
+    const tile = await screen.findByTestId('ai-score-tile')
+    const grid = screen.getByTestId('overview-funnel').querySelector('.grid')
+    expect(grid?.lastElementChild).toBe(tile)
+    expect(tile.textContent).toContain('47%')
+    expect(screen.getByTestId('overview-ai-prediction')).toBeTruthy()
+  })
+
+  it('is ABSENT, with the box, when the key is absent: no "AI score" anywhere on the page', async () => {
+    render(<ProgrammeOverviewPage />)
+    await screen.findByTestId('overview-funnel')
+    expect(screen.queryByTestId('ai-score-tile')).toBeNull()
+    expect(screen.queryByTestId('overview-ai-prediction')).toBeNull()
+    expect(document.body.textContent).not.toContain('admin.programmeOverview.aiPrediction.scoreTile')
   })
 })

@@ -116,3 +116,28 @@ describe('the rules', () => {
     expect(container.querySelector('[data-testid="pending-cards"]')).toBeNull()
   })
 })
+
+/* e12: the page may hand in one card of its own (the AI score), drawn LAST in the last row. PendingCards reads
+ * nothing new from my-pending for it. */
+describe('the page\'s own last card', () => {
+  const LAST = <span data-testid="own-last">x</span>
+
+  it('is the last item of the last row, after the quieter cards', async () => {
+    serve([{ key: 'unassigned', count: 1 }, { key: 'invitations', count: 2 }])
+    render(<PendingCards token="t" last={LAST} />)
+    await screen.findByTestId('pending-invitations')
+    const rows = screen.getByTestId('pending-cards').querySelectorAll('ul')
+    expect(rows.length).toBe(2)
+    expect(rows[0].querySelector('[data-testid="own-last"]')).toBeNull()
+    const items = rows[1].querySelectorAll(':scope > li')
+    expect(items[items.length - 1].querySelector('[data-testid="own-last"]')).not.toBeNull()
+  })
+
+  it('draws alone when no card is served, with no all-clear line', async () => {
+    serve([])
+    render(<PendingCards token="t" last={LAST} />)
+    await waitFor(() => expect(mockApi.getMyPending).toHaveBeenCalledTimes(1))
+    expect(screen.getByTestId('own-last')).toBeTruthy()
+    expect(screen.queryByTestId('pending-all-clear')).toBeNull()
+  })
+})

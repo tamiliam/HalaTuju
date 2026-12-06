@@ -15,7 +15,8 @@
  * beside real ones, and that reads as broken rather than as an editor.
  *
  * ⚠⚠ **SAVE PUTS THE FULL ORDERED LIST, NEVER A DIFF.** The server validates `sections` as a
- * permutation of the five customisable widgets; a diff carries no order, and the order is half of
+ * permutation of the six customisable widgets (an older server: five, saved as they came — this
+ * screen never adds a row the server did not send); a diff carries no order, and the order is half of
  * what this screen exists to record. (Configuration sends only what changed, deliberately, for the
  * opposite reason: its rows have no order and the audit line should name real changes.)
  *
