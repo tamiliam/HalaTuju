@@ -25,7 +25,7 @@ from apps.scholarship.tests.factories import (
 
 ASSIGNABLE = '/api/v1/admin/scholarship/assignable-admins/'
 APPLICANT = ('funnel', 'attention', 'applications_series')
-# LL1: `ai_prediction` follows `see_all`, `qc` or `review`, the keys whose B40 scope is not 'none', and is
+# LL1: `ai_prediction` follows `see_all` or `qc` only (`SECTION_KEYS['ai_prediction']`), and is
 # served after the widgets and before the personal pages. e11 (2026-12): it is now the LAST of `po.FULL`
 # (a Customise switch); `FULL_AI` is spelled out so it still pins the order `sections_for` serves.
 AI = 'ai_prediction'
