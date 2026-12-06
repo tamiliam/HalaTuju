@@ -25,10 +25,11 @@ from apps.scholarship.tests.factories import (
 
 ASSIGNABLE = '/api/v1/admin/scholarship/assignable-admins/'
 APPLICANT = ('funnel', 'attention', 'applications_series')
-# LL1: `ai_prediction` is a FIXED section (not customisable): it follows `see_all`, `qc` or `review`, the keys
-# whose B40 scope is not 'none', and is served after the widgets and before the personal pages.
+# LL1: `ai_prediction` follows `see_all`, `qc` or `review`, the keys whose B40 scope is not 'none', and is
+# served after the widgets and before the personal pages. e11 (2026-12): it is now the LAST of `po.FULL`
+# (a Customise switch); `FULL_AI` is spelled out so it still pins the order `sections_for` serves.
 AI = 'ai_prediction'
-FULL_AI = (*po.FULL, AI)
+FULL_AI = ('funnel', 'money', 'attention', 'applications_series', 'money_series', AI)
 
 
 class EverySectionHasAKey(TestCase):

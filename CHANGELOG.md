@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: AI prediction page rework, part 2 (server) - the AI prediction box joins Customise (2026-12-06)
+
+The AI prediction box on the Overview is now an ordinary Customise switch: an organisation (or one gift) can switch it off or move it, like the other five panels. It starts ON and LAST, so nothing changes for an organisation that never customised. It still reaches only the people whose permissions open it (see the whole organisation, or QC): a reviewer, a finance user or a partner never gets it, even when it is switched on.
+
+- Layouts saved before today hold five switches. They are read as they are, in their own order and with their own on/off choices, plus the AI box ON at the end (in memory only; no stored row is rewritten on a read). An older web page that sends five switches is accepted too, and the saved layout gains the sixth. Any other fault (another switch missing, an unknown or repeated switch, a wrong value) is still refused as before, and a direct save of the database row still needs all six.
+- Files: `overview_layout.py` (`CUSTOMISABLE` has six keys; new `upgraded()`), `programme_overview.py` (`FULL` has six keys; `sections_for` no longer adds the box separately), `views_admin/overview.py` (the save takes the upgrade). No model change, no migration.
+- Tests: `test_overview_layout.py` and `test_programme_overview.py` (the upgrade, the save path for an organisation and a gift, the role gate with the switch on and off); key lists in `test_labels_key_moves.py` updated to six.
+
 ### feat: AI prediction page rework, part 1 (server) - a score per reviewer, a QC score, a month line and the newest engine first (2026-12-06)
 
 The AI prediction data now carries what the reworked page needs. Nothing new is shown yet: the page changes come in the web parts. No new door, no new field on any record, no migration, and every gate is as before (the AI data only for those who see the whole organisation; the reviewer table only for an organisation admin or a super; the "For the AI team" fold only for a super).
