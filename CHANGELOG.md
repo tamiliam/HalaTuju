@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Case header - the owner's Malay and Tamil words (2026-12-07)
+
+The owner read the new case header words. Malay: the Contact box title is now "Butiran hubungan" (the old word could read as "relationship"). Tamil: the owner's own words are now in place for the place of birth, the reviewer, the "edit parent phone" button and the short Back link. Words only; no layout or logic change.
+
 ### docs: Staff Guide and FAQ describe the new case header and Contact box (2026-12-06)
 
 The place-of-birth answers now say the map-pin icon on the facts line (hover or tap for its name) instead of "Born: Perak" beside the NRIC. The reviewer guide adds one sentence on the icons (Submitted, Applied, Assigned reviewer) and points to the Contact box for the verified email and parent phone. The shared-phone FAQ, the org-admin "Calling the parent" step and the "parent phone is wrong" FAQ now name the phone and pencil icons in the Contact box instead of the old Record call and Edit buttons. English only; no code changed.
