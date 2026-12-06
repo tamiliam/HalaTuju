@@ -250,6 +250,10 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
    `plan changed: nothing written`, exits non-zero and writes nothing: run the dry run again, read it, and
    ask the owner again. A row that changes while the apply writes is skipped (`changed_since_read`). A
    second apply needs the digest of a fresh dry run and writes nothing (unchanged rows).
+   Run the apply soon after the dry run: a case decided in between makes the whole apply refuse. Known
+   limit (review r3, open TD): the digest covers each row's printed class line (classes, verdict and
+   genuineness words), not its full content. A kept-text or figure change between the runs that leaves the
+   line the same is not caught, so a short gap between the two runs keeps that risk small.
 
 **Where documents go:** a new retrospective in `docs/retrospectives/`, release notes in
 `docs/releases/`, sprint and incident history in `docs/sprint-history.md`, a domain rule in

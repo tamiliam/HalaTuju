@@ -94,7 +94,6 @@ def decided_now(doc) -> bool:
     return (isinstance(ctx, dict) and bool(ctx)) or _decided_status(status)
 
 
-
 def left_out(doc, include_decided=False) -> str:
     """The reason this row is not read, or '' when it is eligible. Superseded rows are not the current
     document; in-programme slips are hand-read and locked; decided cases (``_decided``: a decision
