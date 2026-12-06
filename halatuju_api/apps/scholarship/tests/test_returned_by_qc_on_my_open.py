@@ -5,7 +5,9 @@ The reopen is made by the REAL service (`reopen.reopen_decision`), so the case k
 exactly as production does. Checked on both readers of the rule: the Overview's `mine` section and
 the list the My-open card opens (`?assigned=me&band=open`). The flag needs the reviewer's turn too:
 a reopen left open while the case moved on (resubmitted to QC, or declined) is not "Returned by QC".
-The overdue / due-soon bands and the nudges are untouched: a returned or stuck case is never in them.
+TD-783: a returned case now runs on its OWN clock (from `decision_reopened_at`), so it has a band on
+My open and reads "open", not "overdue", after a reopen; a stuck case (verdict saved, never reopened)
+still has no clock and is in no band.
 """
 import datetime
 
@@ -82,11 +84,13 @@ class ReturnedByQcOnMyOpen(TestCase):
             self.assertNotIn(self.theirs.pk, rows)
         self.assertIn(self.theirs.pk, self._mine(self.rev_other))
 
-    def test_a_returned_or_stuck_case_has_no_clock_on_mine(self):
+    def test_a_returned_case_has_its_own_fresh_clock_and_a_stuck_one_has_none(self):
         mine = self._mine()
-        for app in (self.returned, self.stuck):
-            self.assertIsNone(mine[app.pk]['band'])
-            self.assertIsNone(mine[app.pk]['due_at'])
+        # TD-783: the clock starts at the reopen, so an old assignment does not make it overdue.
+        self.assertEqual(mine[self.returned.pk]['band'], 'open')
+        self.assertIsNotNone(mine[self.returned.pk]['due_at'])
+        self.assertIsNone(mine[self.stuck.pk]['band'])
+        self.assertIsNone(mine[self.stuck.pk]['due_at'])
 
     def test_the_overdue_and_due_soon_bands_stay_untouched(self):
         for band in ('overdue', 'due_soon'):
