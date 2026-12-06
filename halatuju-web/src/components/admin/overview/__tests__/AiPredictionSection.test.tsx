@@ -10,7 +10,7 @@
  *  * an absent slice draws nothing (a reviewer gets no card) and a payload with no score does not crash;
  *  * facts with no mark show a small "not scored" count, never invented marks.
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import en from '@/messages/en.json'
 import { AiPredictionBlock, AiPredictionSection } from '../AiPredictionSection'
@@ -42,12 +42,13 @@ describe('the card\'s figures (an organisation admin)', () => {
   it('prints the header, the two tiles and the legend from the served numbers', () => {
     render(<AiPredictionBlock ai={metrics()} t={t} />)
     const card = screen.getByTestId('overview-ai-prediction')
-    expect(within(card).getByText('Counted over 187 decided applications')).toBeTruthy()
+    expect(within(card).getByText('187 applications')).toBeTruthy()
     const score = screen.getByTestId('ai-tile-score')
     expect(score.textContent).toContain('AI score')
     expect(score.textContent).toContain('47%')
-    expect(score.textContent).toContain('+736 of a best +1,550 points. 100% = sure and right on every fact.')
-    expect(score.textContent).toContain('0% = no better than "Unsure" on every fact.')
+    // The long points paragraph is gone (the legend is opened below).
+    expect(score.textContent).not.toContain('of a best')
+    fireEvent.click(screen.getByRole('button', { name: 'How scoring works' }))
     const lost = screen.getByTestId('ai-tile-lost')
     expect(lost.textContent).toContain('Points lost')
     expect(lost.textContent).toContain('−390')
@@ -61,9 +62,9 @@ describe('the card\'s figures (an organisation admin)', () => {
   it('prints each fact row: outcome counts, score, points of best, lost, and the top reasons as chips', () => {
     render(<AiPredictionBlock ai={metrics()} t={t} />)
     const identity = screen.getByTestId('ai-fact-identity')
-    expect(identity.textContent).toContain('200 facts')
+    expect(identity.textContent).not.toContain('200 facts')
     expect(identity.textContent).toContain('67%')
-    expect(identity.textContent).toContain('+268 of +400')
+    expect(identity.textContent).not.toContain('+268 of +400')
     expect(identity.textContent).toContain('lost −52')
     const chips = within(screen.getByTestId('ai-reasons-identity')).getAllByRole('listitem')
     expect(chips.map((c) => c.textContent)).toEqual([
@@ -73,8 +74,8 @@ describe('the card\'s figures (an organisation admin)', () => {
   it('shows the "By fact" columns in the design\'s order', () => {
     render(<AiPredictionBlock ai={metrics()} t={t} />)
     const heads = within(screen.getByTestId('ai-by-fact')).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(heads).toEqual(['Fact', 'Right, sure', 'Right, leaning', 'Unsure', 'Wrong, leaning', 'Wrong, sure',
-      'Score', 'Where it lost most points'])
+    expect(heads).toEqual(['Fact', 'Score', 'Right, sure', 'Right, leaning', 'Unsure', 'Wrong, leaning', 'Wrong, sure',
+      'Where it lost most points'])
   })
 
   it('draws no reviewer table and no AI-team fold for an organisation admin without those keys', () => {
@@ -101,7 +102,6 @@ describe('a negative score', () => {
     ai.score.by_fact = { ...ai.score.by_fact, pathway: { ...ai.score.by_fact.pathway, points: -12, score_pct: -6 } }
     render(<AiPredictionBlock ai={ai} t={t} />)
     expect(screen.getByTestId('ai-tile-score').textContent).toContain('−20%')
-    expect(screen.getByTestId('ai-tile-score').textContent).toContain('−40 of a best +200 points')
     expect(screen.getByTestId('ai-fact-pathway').textContent).toContain('−6%')
   })
 
@@ -135,8 +135,8 @@ describe('blocks appear by presence, never by role', () => {
 
   it('draws the open "For the AI team" fold, with doubts and model versions, when ai_team arrived', () => {
     render(<AiPredictionBlock ai={superMetrics()} t={t} />)
-    const fold = screen.getByTestId('ai-team') as HTMLDetailsElement
-    expect(fold.open).toBe(true)
+    const fold = screen.getByTestId('ai-team')
+    expect(within(fold).getByRole('button', { name: 'For the AI team' }).getAttribute('aria-expanded')).toBe('true')
     expect(fold.textContent).toContain('For the AI team')
     expect(fold.textContent).toContain('Only you see this part.')
     expect(within(fold).getByTestId('ai-doubts').textContent).toContain('18 passed')
@@ -156,6 +156,72 @@ describe('blocks appear by presence, never by role', () => {
     render(<AiPredictionBlock ai={ai} t={t} />)
     expect(screen.getByTestId('ai-empty')).toBeTruthy()
     expect(screen.queryByTestId('ai-tile-score')).toBeNull()
+  })
+})
+
+describe('the folding headers', () => {
+  const headers = ['By fact', 'By reviewer', 'For the AI team', 'By model version']
+  const fixture = superMetrics
+  const btn = (name: string) => screen.getByRole('button', { name })
+
+  it.each(headers)('%s is a real button that folds and unfolds by click', (name) => {
+    render(<AiPredictionBlock ai={fixture()} t={t} />)
+    expect(btn(name).tagName).toBe('BUTTON')
+    expect(btn(name).getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(btn(name))
+    expect(btn(name).getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(btn(name))
+    expect(btn(name).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  // jsdom does not turn Enter or Space into a click, a browser does for a native button; so the
+  // test pins what makes that true: a focusable <button type="button">, not a div with a handler.
+  it.each(headers)('%s can be reached and worked from the keyboard (a native button)', (name) => {
+    render(<AiPredictionBlock ai={fixture()} t={t} />)
+    const b = btn(name)
+    expect(b.getAttribute('type')).toBe('button')
+    expect(b.getAttribute('role')).toBeNull()
+    expect(b.tabIndex).toBeGreaterThanOrEqual(0)
+    b.focus()
+    expect(document.activeElement).toBe(b)
+  })
+
+  it('hides a part\'s table while it is folded', () => {
+    render(<AiPredictionBlock ai={fixture()} t={t} />)
+    fireEvent.click(btn('By reviewer'))
+    expect(screen.queryAllByTestId('ai-reviewer-row')).toHaveLength(0)
+    fireEvent.click(btn('By model version'))
+    expect(screen.queryAllByTestId('ai-version-row')).toHaveLength(0)
+  })
+
+  it('starts with By fact open and "How scoring works" closed, and the legend opens', () => {
+    render(<AiPredictionBlock ai={metrics()} t={t} />)
+    expect(btn('By fact').getAttribute('aria-expanded')).toBe('true')
+    expect(btn('How scoring works').getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('ai-legend')).toBeNull()
+    fireEvent.click(btn('How scoring works'))
+    expect(btn('How scoring works').getAttribute('aria-expanded')).toBe('true')
+    expect(within(screen.getByTestId('ai-legend')).getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('shows the applications pill and none of the removed lines', () => {
+    render(<AiPredictionBlock ai={metrics()} t={t} />)
+    expect(screen.getByTestId('ai-applications').textContent).toBe('187 applications')
+    const text = screen.getByTestId('overview-ai-prediction').textContent as string
+    expect(text).not.toContain('Counted over')
+    expect(text).not.toContain('of a best')
+    expect(text).not.toMatch(/\d+ facts/)
+    expect(text).not.toMatch(/\+\d+ of \+\d+/)
+  })
+
+  it('puts Score second in By fact, with the percent and "lost" and no "+X of +Y" in the cell', () => {
+    render(<AiPredictionBlock ai={metrics()} t={t} />)
+    const heads = within(screen.getByTestId('ai-by-fact')).getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads[1]).toBe('Score')
+    const cell = within(screen.getByTestId('ai-fact-identity')).getByTestId('ai-score-pct').parentElement as HTMLElement
+    expect(cell.textContent).toContain('67%')
+    expect(cell.textContent).toContain('lost −52')
+    expect(cell.textContent).not.toMatch(/ of /)
   })
 })
 

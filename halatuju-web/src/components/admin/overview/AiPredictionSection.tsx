@@ -14,7 +14,7 @@
  * reviewer gets no card at all: the server refuses or omits it).
  */
 
-import type { JSX } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import type { AiOutcome, VerdictMetrics } from '@/lib/admin-api'
 import { DoubtList, FactTable, ReviewerTable, VersionTable, factName, scorePct, signed } from './AiPredictionTables'
 import type { SectionProps, Translate } from './sectionTypes'
@@ -31,7 +31,7 @@ const LEGEND: ReadonlyArray<readonly [AiOutcome, string]> = [
 ]
 
 function Tile({ tone, label, value, sub, testId }: {
-  tone: 'brand' | 'loss'; label: string; value: string; sub: string; testId: string
+  tone: 'brand' | 'loss'; label: string; value: string; sub?: string; testId: string
 }) {
   const box = tone === 'brand' ? 'border-brand-fill/30 bg-brand-fill/5' : 'border-critical-200 bg-critical-50'
   const text = tone === 'brand' ? 'text-brand-fill' : 'text-critical-800'
@@ -39,30 +39,54 @@ function Tile({ tone, label, value, sub, testId }: {
     <div className={`rounded-xl border p-4 ${box}`} data-testid={testId}>
       <div className={`text-sm font-semibold ${text}`}>{label}</div>
       <div className={`mt-1 text-3xl font-bold tabular-nums max-md:text-2xl ${text}`}>{value}</div>
-      <div className="mt-1.5 text-xs text-ground-600">{sub}</div>
+      {sub && <div className="mt-1.5 text-xs text-ground-600">{sub}</div>}
+    </div>
+  )
+}
+
+/** A folding part: a real button (native Enter and Space) with a chevron and `aria-expanded`. The
+ *  state is local and stored nowhere; a closed fold does not draw its content. */
+function Fold({ title, open: start = true, testId, box = '', btn = 'text-sm text-ground-900', small = false, children }: {
+  title: string; open?: boolean; testId?: string; box?: string; btn?: string; small?: boolean; children: ReactNode
+}) {
+  const [open, setOpen] = useState(start)
+  return (
+    <div className={box} data-testid={testId}>
+      <h3 className="m-0">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+          className={`flex min-h-11 w-full items-center justify-between gap-3 text-left font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-fill ${btn}`}>
+          <span>{title}</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+            strokeLinejoin="round" className={`shrink-0 transition-transform ${small ? 'h-4 w-4' : 'h-5 w-5'} ${open ? 'rotate-180' : ''}`}>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </h3>
+      {open && children}
     </div>
   )
 }
 
 function Legend({ t }: { t: Translate }) {
   return (
-    <ul className="mt-2 space-y-1 text-xs text-ground-600" data-testid="ai-legend">
-      {LEGEND.map(([o, colour]) => (
-        <li key={o}>
-          <b className={colour}>{t(`${K}.outcome.${o}`)} ({t(`${K}.points.${o}`)}):</b>{' '}
-          {t(`${K}.meaning.${o}`)}
-        </li>
-      ))}
-    </ul>
+    <Fold title={t(`${K}.howScoring`)} open={false} small testId="ai-legend-fold"
+      box="mt-2 rounded-lg border border-ground-200 bg-ground-50 px-3" btn="text-sm text-ground-800">
+      <ul className="space-y-1 pb-3 text-xs text-ground-600" data-testid="ai-legend">
+        {LEGEND.map(([o, colour]) => (
+          <li key={o}>
+            <b className={colour}>{t(`${K}.outcome.${o}`)} ({t(`${K}.points.${o}`)}):</b>{' '}
+            {t(`${K}.meaning.${o}`)}
+          </li>
+        ))}
+      </ul>
+    </Fold>
   )
 }
 
 function AiTeam({ ai, t }: { ai: NonNullable<VerdictMetrics['ai_team']>; t: Translate }) {
   return (
-    <details open className="rounded-xl border border-brand-fill/30 bg-brand-fill/5 px-4" data-testid="ai-team">
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-fill">
-        {t(`${K}.aiTeam`)}
-      </summary>
+    <Fold title={t(`${K}.aiTeam`)} testId="ai-team" box="rounded-xl border border-brand-fill/30 bg-brand-fill/5 px-4"
+      btn="text-sm text-brand-fill">
       <div className="space-y-5 pb-4 pt-1">
         <p className="text-xs text-ground-600">{t(`${K}.aiTeamOnly`)}</p>
         {ai.doubt_codes.length > 0 && (
@@ -72,13 +96,12 @@ function AiTeam({ ai, t }: { ai: NonNullable<VerdictMetrics['ai_team']>; t: Tran
           </div>
         )}
         {ai.by_version.length > 0 && (
-          <div data-testid="ai-by-version">
-            <h3 className={`${H3} mb-2`}>{t(`${K}.byVersion`)}</h3>
-            <VersionTable t={t} versions={ai.by_version} />
-          </div>
+          <Fold title={t(`${K}.byVersion`)} testId="ai-by-version">
+            <div className="pb-2"><VersionTable t={t} versions={ai.by_version} /></div>
+          </Fold>
         )}
       </div>
-    </details>
+    </Fold>
   )
 }
 
@@ -94,7 +117,8 @@ export function AiPredictionBlock({ ai, t, note }: { ai: VerdictMetrics; t: Tran
           {t(`${K}.title`)}
           {note && <span className="ml-2 text-xs font-normal text-ground-500">{note}</span>}
         </h2>
-        <p className="mt-1 text-sm text-ground-600">{t(`${K}.counted`, { n: String(ai.applications) })}</p>
+        <span className="mt-1.5 inline-block rounded-full bg-brand-fill/10 px-3 py-1 text-sm font-semibold text-brand-fill"
+          data-testid="ai-applications">{t(`${K}.nApplications`, { n: String(ai.applications) })}</span>
         {score.not_scored > 0 && (
           <p className={HINT} data-testid="ai-not-scored">{t(`${K}.notScored`, { n: String(score.not_scored) })}</p>
         )}
@@ -105,27 +129,24 @@ export function AiPredictionBlock({ ai, t, note }: { ai: VerdictMetrics; t: Tran
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Tile tone="brand" testId="ai-tile-score" label={t(`${K}.scoreTile`)} value={scorePct(score.score_pct)}
-              sub={t(`${K}.scoreSub`, { points: signed(score.points), best: signed(score.best) })} />
+            <Tile tone="brand" testId="ai-tile-score" label={t(`${K}.scoreTile`)} value={scorePct(score.score_pct)} />
             <Tile tone="loss" testId="ai-tile-lost" label={t(`${K}.lostTile`)} value={signed(score.lost)}
               sub={score.most_lost
                 ? t(`${K}.mostFrom`, { fact: factName(t, score.most_lost.fact), points: signed(score.most_lost.points) })
                 : t(`${K}.nothingLost`)} />
           </div>
 
-          <div data-testid="ai-by-fact">
-            <h3 className={H3}>{t(`${K}.byFact`)}</h3>
+          <Fold title={t(`${K}.byFact`)} testId="ai-by-fact">
             <p className={HINT}>{t(`${K}.byFactHint`)}</p>
             <Legend t={t} />
             <div className="mt-3"><FactTable t={t} facts={score.by_fact} /></div>
-          </div>
+          </Fold>
 
           {ai.by_reviewer && (
-            <div data-testid="ai-by-reviewer">
-              <h3 className={`${H3} mb-2`}>{t(`${K}.byReviewer`)}</h3>
+            <Fold title={t(`${K}.byReviewer`)} testId="ai-by-reviewer">
               <ReviewerTable t={t} rows={ai.by_reviewer} />
               <p className={HINT}>{t(`${K}.reviewerFootnote`)}</p>
-            </div>
+            </Fold>
           )}
 
           {ai.ai_team && <AiTeam ai={ai.ai_team} t={t} />}

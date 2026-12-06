@@ -93,9 +93,6 @@ function ScoreCell({ t, b }: { t: Translate; b: ScoreBlock }) {
   return (
     <div>
       <div className="text-base font-bold text-brand-fill" data-testid="ai-score-pct">{scorePct(b.score_pct)}</div>
-      <div className="text-xs text-ground-500">
-        {t(`${K}.pointsOfBest`, { points: signed(b.points), best: signed(b.best) })}
-      </div>
       <div className="text-xs text-critical-800">{t(`${K}.lost`, { points: signed(b.lost) })}</div>
     </div>
   )
@@ -110,12 +107,12 @@ export function FactTable({ t, facts }: { t: Translate; facts: Record<string, Fa
         <thead className={HEAD}>
           <tr>
             <th className={THC}>{t(`${K}.col.fact`)}</th>
+            <th className={THC}>{t(`${K}.col.score`)}</th>
             <th className={THC}>{t(`${K}.outcome.right_sure`)}</th>
             <th className={THC}>{t(`${K}.outcome.right_leaning`)}</th>
             <th className={THC}>{t(`${K}.outcome.unsure`)}</th>
             <th className={THC}>{t(`${K}.outcome.wrong_leaning`)}</th>
             <th className={THC}>{t(`${K}.outcome.wrong_sure`)}</th>
-            <th className={THC}>{t(`${K}.col.score`)}</th>
             <th className={THC}>{t(`${K}.col.lostMost`)}</th>
           </tr>
         </thead>
@@ -124,14 +121,11 @@ export function FactTable({ t, facts }: { t: Translate; facts: Record<string, Fa
             const b = facts[f]
             return (
               <tr key={f} className={ROW} data-testid={`ai-fact-${f}`}>
-                <td className={NAME}>
-                  {factName(t, f)}
-                  <div className="text-xs font-normal text-ground-500">{t(`${K}.nFacts`, { n: String(b.facts) })}</div>
-                </td>
+                <td className={NAME}>{factName(t, f)}</td>
+                <td className={TD}><ScoreCell t={t} b={b} /></td>
                 {OUTCOMES.map((o) => (
                   <td key={o} className={`${TD} ${OUTCOME_COLOUR[o]}`}>{b[o]}</td>
                 ))}
-                <td className={TD}><ScoreCell t={t} b={b} /></td>
                 <td className={TD} data-testid={`ai-reasons-${f}`}><ReasonChips t={t} reasons={b.top_reasons} /></td>
               </tr>
             )
