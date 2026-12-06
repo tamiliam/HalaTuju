@@ -13,7 +13,8 @@ reads as the role's preset. NULL changes meaning only in the later small step "S
 after the old NULL rows are filled (D1) and a read-only check counts 0 of them.
 
 Team roles are `admin`, `finance`, `qc` and `reviewer` (`staff_permissions.TEAM_ROLES`). An
-`org_admin` row is not part of this. Its NULL stays the fail-safe full set (`ORG_ADMIN_KEYS`). Mentor
+`org_admin` row is not part of the flip: its NULL stays the fail-safe full set when read. D1 still writes
+a NULL `org_admin` row out as that full set (`staff_permissions_v2.ORG_ADMIN_FULL`; live count 0). Mentor
 logins, "No group" members, partners and source users hold no key and keep NULL.
 
 ## (a) S6a ships with NULL still meaning the default (no hazard)
@@ -40,31 +41,63 @@ logins, "No group" members, partners and source users hold no key and keep NULL.
 - Rows that were NULL before S6a stay NULL until D1. An unchanged editor save writes nothing
   (#39 S4 fix 10), so it does not fill them either.
 
-## (b) D1 fills the NULLs (on the owner's yes)
+## (b) D1 fills the NULLs and seeds the memberships (on the owner's yes)
 
 This runs after the S6a image is live and the phone check has passed, and only on the owner's direct
-yes. It is a production write, so it follows `docs/deployment.md`: one transaction. It is idempotent:
-it touches only rows that are still NULL, so a second run updates 0. It covers archived and suspended
-rows too, because S6a-flip changes how every row is read and a Restore rewrites the keys anyway.
-The preset lists are in catalogue order, exactly as `preset_for` returns them.
+yes. It is a production write, so it follows `docs/deployment.md`: one transaction.
+
+**The route is the management command** `seed_role_memberships` (stage S6a-4), through the
+`release-decisions` job with an args override (the recipe in `docs/deployment.md`):
+
+1. `python manage.py seed_role_memberships --dry-run` writes nothing. It prints the membership totals per
+   role by the derived rule, by label (the brief's count 8), the NULL rows it would fill per role, any row
+   whose keys are neither NULL nor a list (left alone; expect none) and the memberships it would open.
+   Expect reviewer 37 to fill and nothing else (count 5, 6 Dec). The membership totals are count 8: the lead
+   reads them against count 1 (signed-in, not archived: admin 2, finance 1, org_admin 2, reviewer 39).
+2. On the owner's yes, `python manage.py seed_role_memberships`. One transaction:
+   - (a) every row whose `permissions` is NULL (SQL NULL or JSON null), archived and suspended included:
+     a team role gets `list(preset_for(role))`, an `org_admin` gets `ORG_ADMIN_FULL`. One
+     `staff_permission_changes` row each: kind `edit_null`, `before` = `after` = that list,
+     `changed_by_email` '', `changed_by_role` 'migration' (the 0098 pattern).
+   - (b) for every non-archived row with `first_seen_at` set: `staff_membership.sync`, then each seeded
+     membership's `joined_at` set to the person's `first_seen_at` (`joined_by` NULL).
+   It is idempotent: a second run fills 0 rows and opens 0 memberships. Its dry run after the write must
+   show "to fill: none" and "to open: none".
+
+TD-921's "Manage applications" key does not exist yet: the command never writes it. Nobody gains or loses a
+key (`test_s6_nobody_changes`, `test_s6a_d1_seed`).
+
+**The SQL equivalent of part (a)**, for the record or a by-hand run. It fills the keys only; the memberships
+need the command. The preset lists are in catalogue order, exactly as `preset_for` returns them, and
+`test_s6a_d1_seed::DeployOrderSqlTest` pins every list below to the code (a preset that changes later turns
+that test red, so the SQL cannot go stale silently).
 
 ```sql
 BEGIN;
-UPDATE partner_admins SET permissions = '["review"]'::jsonb
- WHERE role = 'reviewer' AND (permissions IS NULL OR permissions = 'null'::jsonb);
-UPDATE partner_admins SET permissions = '["see_all", "qc"]'::jsonb
- WHERE role = 'qc' AND (permissions IS NULL OR permissions = 'null'::jsonb);
-UPDATE partner_admins SET permissions = '["see_all", "scholars", "spending", "payments_prepare"]'::jsonb
- WHERE role = 'admin' AND (permissions IS NULL OR permissions = 'null'::jsonb);
-UPDATE partner_admins SET permissions = '["payments_approve"]'::jsonb
- WHERE role = 'finance' AND (permissions IS NULL OR permissions = 'null'::jsonb);
--- Read the four row counts. Each must match the counts from step (c) taken just before. COMMIT only then.
+WITH plan AS (
+  SELECT id, email, owning_organisation_id, role,
+         CASE role
+           WHEN 'reviewer'  THEN '["review"]'::jsonb
+           WHEN 'qc'        THEN '["see_all", "qc"]'::jsonb
+           WHEN 'admin'     THEN '["see_all", "scholars", "spending", "payments_prepare"]'::jsonb
+           WHEN 'finance'   THEN '["payments_approve"]'::jsonb
+           WHEN 'org_admin' THEN '["see_all", "scholars", "qc", "spending", "award_withdraw_approve", "invitations.view", "invitations.edit", "team.view", "sources.view", "sources.edit", "sponsors.view", "sponsors.edit", "sponsors.approve", "billing.view", "requests.view", "requests.edit", "settings.edit", "scholars.approve", "students.edit", "students.approve", "contracts.view", "contracts.edit", "programmes.edit", "announcements.view", "announcements.edit", "surveys.view", "surveys.edit", "development.view", "development.edit", "mentoring.view", "mentoring.edit", "organisation.admin"]'::jsonb
+         END AS after
+    FROM partner_admins
+   WHERE role IN ('admin', 'finance', 'qc', 'reviewer', 'org_admin')
+     AND (permissions IS NULL OR permissions = 'null'::jsonb)
+), audit AS (
+  INSERT INTO staff_permission_changes (target_id, target_email, organisation_id, kind, role, before,
+                                        after, changed_by_email, changed_by_role, created_at)
+  SELECT id, COALESCE(email, ''), owning_organisation_id, 'edit_null', role, after, after, '', 'migration', now()
+    FROM plan
+)
+UPDATE partner_admins p SET permissions = g.after FROM plan g WHERE p.id = g.id;
+-- Read the row count. It must match the counts from step (c) taken just before. COMMIT only then.
 COMMIT;
 ```
 
-Before any write, the builder of the D1 command (stage S6a-4) must check these lists against
-`staff_permissions.PRESETS` in the code being deployed. A preset that changes later would make the
-SQL out of date. `staff_permissions` stays unchanged by D1.
+`staff_permissions` stays unchanged by D1.
 
 ## (c) The lead checks, read-only, that 0 team NULLs are left
 

@@ -82,6 +82,12 @@ CENSUS = {
                                                          'list holds; the list leaves archived rows out'),
     S + 'management/commands/backfill_invitations.py::Command.handle': (3, 'FILTERED', 'staff not archived'),
     S + 'management/commands/bursary_e2e.py::Command._walk': (1, 'OWN_ROW', 'a seed it creates'),
+    S + 'management/commands/seed_role_memberships.py::_fill_rows': (1, 'ARCHIVE',
+        'S6a D1: fills NULL keys on archived rows too, on purpose (a Restore and the S6a-flip read them)'),
+    S + 'management/commands/seed_role_memberships.py::_member_rows': (1, 'FILTERED',
+        'S6a D1: memberships only for signed-in, not archived rows'),
+    S + 'management/commands/seed_role_memberships.py::run': (1, 'OWN_ROW',
+        'S6a D1: writes the row in hand, from _fill_rows'),
     S + 'management/commands/send_review_nudges.py::Command.handle.escalation_recipients':
         (1, 'ACTIVE', 'active org admins'),
     S + 'mentor_archive.py::archive': (1, 'ARCHIVE', 'the mentor archive itself'),
