@@ -71,3 +71,25 @@ describe('TD-755: the earners line and a role listed twice', () => {
       '{"status":"scholarship.nextSteps.story.cardA.prof.unemployed, scholarship.nextSteps.story.cardA.prof.homemaker"}')
   })
 })
+
+describe('TD-754: the officer sees whether the student confirmed the tick', () => {
+  const CONFIRMED = 'admin.scholarship.familyAnswers.tickConfirmed'
+
+  it('an unconfirmed warning reads as before, with no confirmed wording', () => {
+    renderIt({ earner_tick_warnings: [
+      { member: 'mother', kind: 'not_working', occupations: ['unemployed'], confirmed: false },
+      { member: 'guardian', kind: 'not_listed', confirmed: false },
+    ] })
+    expect(screen.getByTestId('earner-tick-warning-mother').textContent).not.toContain(CONFIRMED)
+    expect(screen.getByTestId('earner-tick-warning-guardian').textContent).not.toContain(CONFIRMED)
+  })
+
+  it('a confirmed warning adds that the student confirmed this person works', () => {
+    renderIt({ earner_tick_warnings: [
+      { member: 'mother', kind: 'not_working', occupations: ['unemployed'], confirmed: true },
+      { member: 'guardian', kind: 'not_listed', confirmed: true },
+    ] })
+    expect(screen.getByTestId('earner-tick-warning-mother').textContent).toContain(`; ${CONFIRMED}`)
+    expect(screen.getByTestId('earner-tick-warning-guardian').textContent).toContain(`; ${CONFIRMED}`)
+  })
+})

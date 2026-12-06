@@ -51,7 +51,9 @@ describe('#84 on the real income step: a disagreeing tick is not saved until "Ye
     expect(screen.getByRole('alertdialog').textContent).toContain(`${C}.askNotWorking`)
     expect(mockApi.updateScholarshipDetails).not.toHaveBeenCalled()
     await tap(`${C}.confirm`)
-    expect(memberSaves()).toEqual([[sandboxApplication.id, { income_working_members: ['father', 'mother'] }, { token: 'sandbox-token' }]])
+    // TD-754: the "yes" is sent with the tick, so the officer's page can say the student confirmed it.
+    expect(memberSaves()).toEqual([[sandboxApplication.id,
+      { income_working_members: ['father', 'mother'], earner_tick_confirmed: ['mother'] }, { token: 'sandbox-token' }]])
   })
 
   it('"No" never saves that member', async () => {

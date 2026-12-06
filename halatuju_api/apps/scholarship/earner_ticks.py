@@ -22,7 +22,7 @@ from .family import WORKING_MEMBER_ROLES, earner_tick_conflicts
 from .models import EarnerTickConfirmation
 
 
-def _stored(application):
+def _confirmation_row(application):
     """The application's confirmation row, or None. Reads the ``select_related`` cache when the
     caller joined it (the officer detail does), so it costs no query there."""
     try:
@@ -43,7 +43,7 @@ def sync_confirmations(application, confirmed=()):
     *confirmed* is ignored: there is nothing to confirm). Returns the stored ``members`` dict."""
     ticked = application.income_working_members if application.income_route == 'salary' else []
     ticked = [m for m in (ticked if isinstance(ticked, list) else []) if m in WORKING_MEMBER_ROLES]
-    row = _stored(application)
+    row = _confirmation_row(application)
     members = {m: v for m, v in ((row.members if row else None) or {}).items() if m in ticked}
     conflicts = earner_tick_conflicts(application) if confirmed else {}
     now = timezone.now().isoformat()
@@ -65,7 +65,7 @@ def sync_confirmations(application, confirmed=()):
 def mark_confirmed(warnings, application):
     """The officer's warnings, each with ``confirmed``: True only when the student said "yes" to
     THIS member against the SAME disagreement the family details give now (the stale rule)."""
-    row = _stored(application)
+    row = _confirmation_row(application)
     stored = (row.members if row else None) or {}
     out = []
     for w in warnings:

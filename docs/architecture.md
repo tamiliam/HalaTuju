@@ -165,6 +165,15 @@ languages. Partner, sponsor and student comms each have a platform switch and a 
   marks the holder for org admin notes no reviewer has read (`after_assignment`, logged and never blocking the
   mail); the list's `new_note` EXISTS column and the bell count, fenced to the caller's organisation). RLS on, one
   `service_role` policy.
+- Earner-tick confirmations (TD-754, 2026-12-06; scholarship 0221): `earner_tick_confirmations` — one row per
+  application (`application` OneToOne, CASCADE, reverse `earner_tick_confirmation`), `members` (JSON
+  `{member: {kind, occupations, confirmed_at}}`: the disagreement the student said "yes, they work" to), `updated_at`.
+  Written only by `apps/scholarship/earner_ticks.sync_confirmations`, from the two student income doors (details
+  PATCH and the income-route switch, `earner_tick_confirmed`, behind their ownership checks). Read only by
+  `earner_ticks.mark_confirmed` for the officer's `earner_tick_warnings[].confirmed`, joined into the officer detail
+  by `select_related` (no extra query). STALE RULE: a confirmation counts only while the member's served
+  disagreement is the same (`kind` and `occupations`); an untick drops it, the STR route drops all. Nothing owed
+  reads it. RLS on, one `service_role` policy (hand SQL: `docs/scholarship/td754-earner-tick-confirmation-cutover-sql.md`).
 
 ## Scheduled work
 

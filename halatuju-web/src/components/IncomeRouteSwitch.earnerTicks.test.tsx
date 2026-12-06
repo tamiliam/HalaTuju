@@ -94,7 +94,7 @@ describe('#84 after submission: the Action Centre asks before holding a disagree
     expect(screen.getByTestId('earner-tick-note-guardian').textContent).toContain(`${W}.noteNotListed`)
     await act(async () => { fireEvent.click(screen.getByText(`${S}.confirm`)) })
     expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
-      7, { income_route: 'salary', income_working_members: ['guardian'] }, { token: 'test-token' })
+      7, { income_route: 'salary', income_working_members: ['guardian'], earner_tick_confirmed: ['guardian'] }, { token: 'test-token' })   // TD-754
   })
 
   it('focus moves into the question (on "No") and back to the chip that opened it', async () => {

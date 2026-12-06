@@ -65,7 +65,8 @@ function EarnerTickNotes({ conflicts, members, t, whoKey }: {
 export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route, whoKey = WIZARD_WHO }: {
   conflicts: EarnerTickConflicts | null | undefined
   members: WorkingMemberRole[]
-  saveMembers: (next: WorkingMemberRole[]) => void
+  /** `confirmed` (TD-754): the member the student just said "yes, they work" for, stored on the server. */
+  saveMembers: (next: WorkingMemberRole[], confirmed?: WorkingMemberRole) => void
   t: (key: string) => string
   /** The income route on screen: a change drops an open question (STR and back never revives it). */
   route?: string
@@ -117,7 +118,7 @@ export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route, 
           <p id={`${ids}-ask`} className="font-medium">{said(t, asking, served, 'ask', whoKey)}</p>
           <p id={`${ids}-check`} className="mt-1">{t(`${W}.earnerCheck.askCheck`)}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { saveMembers(members.includes(asking) ? members : [...members, asking]); setPending(null) }}
+            <button type="button" onClick={() => { saveMembers(members.includes(asking) ? members : [...members, asking], asking); setPending(null) }}
               className="min-h-11 rounded-full border border-primary-600 bg-brand-fill px-4 py-2 text-sm text-brand-fill-ink">
               {t(`${W}.earnerCheck.confirm`)}
             </button>

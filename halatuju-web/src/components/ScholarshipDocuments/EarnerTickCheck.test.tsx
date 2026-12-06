@@ -18,10 +18,10 @@ const CONFLICTS: EarnerTickConflicts = {
 }
 
 function Harness({ start, onSave, conflicts = CONFLICTS, route = 'salary' }: {
-  start: WorkingMemberRole[]; onSave: (n: WorkingMemberRole[]) => void; conflicts?: EarnerTickConflicts | null; route?: string
+  start: WorkingMemberRole[]; onSave: (n: WorkingMemberRole[], yes?: WorkingMemberRole) => void; conflicts?: EarnerTickConflicts | null; route?: string
 }) {
   const [members, setMembers] = useState(start)
-  const check = useEarnerTickCheck({ conflicts, members, t, route, saveMembers: (n) => { onSave(n); setMembers(n) } })
+  const check = useEarnerTickCheck({ conflicts, members, t, route, saveMembers: (n, yes) => { if (yes) onSave(n, yes); else onSave(n); setMembers(n) } })
   return (
     <div>
       {(['father', 'mother', 'guardian'] as const).map((m) => (
@@ -60,7 +60,8 @@ describe('#84: ask before saving a disagreeing tick', () => {
     fireEvent.click(screen.getByText('tick-guardian'))
     expect(screen.getByRole('alertdialog').textContent).toContain(`${W}.askNotListed`)
     fireEvent.click(screen.getByText(`${W}.confirm`))
-    expect(onSave).toHaveBeenCalledWith(['father', 'guardian'])
+    // TD-754: the "yes" names the member, so the caller stores the confirmation.
+    expect(onSave).toHaveBeenCalledWith(['father', 'guardian'], 'guardian')
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.getByTestId('earner-tick-note-guardian').textContent).toContain(`${W}.noteNotListed`)
   })

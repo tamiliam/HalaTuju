@@ -331,10 +331,10 @@ export default function IncomeWizard({
   // Salary route — toggle a working household member in/out of the multi-select.
   const MEMBER_OPTIONS: WorkingMember[] = ['father', 'mother', 'guardian', 'brother', 'sister']
   const members = ans.income_working_members
-  // #84: a tick the family details disagree with is asked about before it is saved (EarnerTickCheck).
+  // #84: a tick the family details disagree with is asked about before it is saved (EarnerTickCheck); TD-754: a "yes" is stored too.
   // #1: only a tick that actually changes (a direct save or "Yes") stops the roster sync; "No" does not.
   const tickCheck = useEarnerTickCheck({ conflicts: app.earner_tick_conflicts, members, t, route: ans.income_route,
-    saveMembers: (next) => { setTouchedMembers(true); save({ income_working_members: next }) } })
+    saveMembers: (next, yes) => { setTouchedMembers(true); save({ income_working_members: next, ...(yes && { earner_tick_confirmed: [yes] }) }) } })
 
   // STR-route checklist display order: income evidence first, then the earner IC,
   // then the relationship doc.

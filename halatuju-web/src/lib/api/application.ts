@@ -299,7 +299,7 @@ export async function updateScholarshipDetails(
  *  route + its requirements. Never re-blocks the submission. */
 export async function switchIncomeRoute(
   id: number,
-  body: { income_route: 'str' | 'salary'; income_earner?: string; income_working_members?: string[] },
+  body: { income_route: 'str' | 'salary'; income_earner?: string; income_working_members?: string[]; earner_tick_confirmed?: string[] },
   options?: ApiOptions
 ): Promise<{ income_route: string; requirements: { route: string; members: unknown[]; compulsory: string[]; optional: string[] } }> {
   return apiRequest(`/api/v1/scholarship/applications/${id}/income-route/`, {

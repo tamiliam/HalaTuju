@@ -149,6 +149,7 @@
     "income_route",
     "income_earner",
     "income_working_members",
+    "earner_tick_confirmed",
     "income_declared",
     "income_nonearning",
     "siblings_in_school",
@@ -334,7 +335,8 @@
    "IncomeRouteSwitchSerializer": [
     "income_route",
     "income_earner",
-    "income_working_members"
+    "income_working_members",
+    "earner_tick_confirmed"
    ],
    "RefereeSerializer": [
     "id",

@@ -4762,7 +4762,8 @@
         "noEarner": "No one named",
         "earnerDisagrees": "{role} (the family details disagree)",
         "tickDisagrees": "Ticked as working, but the family details say: {status}",
-        "tickNotListed": "{role}: ticked as working, but not in the family details"
+        "tickNotListed": "{role}: ticked as working, but not in the family details",
+        "tickConfirmed": "the student confirmed this person works"
       },
       "call": {
         "needs": "Shared phone: call parent",

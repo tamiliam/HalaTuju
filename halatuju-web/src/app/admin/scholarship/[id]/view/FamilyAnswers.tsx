@@ -27,7 +27,7 @@ const OTHER_ROLES = new Set(['brother', 'sister', 'guardian'])
  *  `family.earner_tick_warnings` (the one rule is `family.earner_tick_conflicts`). Declared here,
  *  not on `AdminScholarshipDetail`, because `admin-api/applications.ts` sits at the 600-line limit.
  *  Absent (an older api) or empty = no warning, a plain "Earns". */
-export type EarnerTickWarning = { member: string; kind: 'not_working' | 'not_listed'; occupation?: string; occupations?: string[] }
+export type EarnerTickWarning = { member: string; kind: 'not_working' | 'not_listed'; occupation?: string; occupations?: string[]; confirmed?: boolean }
 type FamilyDetail = AdminScholarshipDetail & { earner_tick_warnings?: EarnerTickWarning[] | null }
 
 type Member = { key: string; role: string; name?: string; occupation?: string; occupationOther?: string }
@@ -95,6 +95,7 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
                 {disagrees && (
                   <p className="mt-0.5 text-xs font-medium text-caution-800" data-testid={`earner-tick-warning-${m.role}`}>
                     ⚠ {t(`${FA}.tickDisagrees`, { status: conflictOccupations(disagrees).map((o) => t(`${CA}.prof.${o}`)).join(', ') })}
+                    {disagrees.confirmed && `; ${t(`${FA}.tickConfirmed`)}`}
                   </p>
                 )}
                 {typeof amount === 'number' && amount > 0 && (
@@ -115,6 +116,8 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
       {notListed.map((w) => (
         <p key={w.member} className="mt-2 text-xs font-medium text-caution-800" data-testid={`earner-tick-warning-${w.member}`}>
           ⚠ {t(`${FA}.tickNotListed`, { role: roleLabel(w.member) })}
+          {/* TD-754: the student said "yes, they work" to this same disagreement (served, stale-checked). */}
+          {w.confirmed && `; ${t(`${FA}.tickConfirmed`)}`}
         </p>
       ))}
       {earners && (

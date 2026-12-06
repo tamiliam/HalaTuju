@@ -258,9 +258,9 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         # it (`serializers_admin_gift`, 2026-09-28), and a join costs no query where a lazy FK
         # read cost one — `test_query_budgets.py` measured 38 -> 39 without it. `source` likewise
         # (sources Sprint C: the cockpit's `source` key; an applicant WITH a source is measured).
+        # TD-754: the student's "yes, they work" row (a OneToOne) rides the same join, no query.
         # org-fence: the shared lookup; every caller re-gates via _org_allows /
         # _scoped_application / _require_app_write / _require_qc before use.
-        # TD-754: the student's "yes, they work" row (a OneToOne) rides the same join, no query.
         return ScholarshipApplication.objects.select_related(
             'profile', 'cohort', 'programme', 'source', 'assigned_to',
             'owning_organisation', 'earner_tick_confirmation').filter(pk=pk).first()

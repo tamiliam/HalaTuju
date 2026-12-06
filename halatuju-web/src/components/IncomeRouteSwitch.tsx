@@ -55,6 +55,7 @@ export default function IncomeRouteSwitch({
   const [route, setRoute] = useState<'str' | 'salary' | ''>('')
   const [earner, setEarner] = useState('')
   const [members, setMembers] = useState<WorkingMemberRole[]>([])
+  const [confirmed, setConfirmed] = useState<WorkingMemberRole[]>([])   // TD-754: the "yes, they work" answers
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -62,9 +63,9 @@ export default function IncomeRouteSwitch({
   // Mirrors backend wizardComplete: STR needs an earner, salary needs ≥1 member.
   const valid = route === 'str' ? !!earner : route === 'salary' ? members.length > 0 : false
 
-  const reset = () => { setOpen(false); setRoute(''); setEarner(''); setMembers([]); setError(null) }
+  const reset = () => { setOpen(false); setRoute(''); setEarner(''); setMembers([]); setConfirmed([]); setError(null) }
   // #84: the local choice is the "save"; a disagreeing tick is asked about first (and a route change drops the question).
-  const tickCheck = useEarnerTickCheck({ conflicts: earnerTickConflicts, members, t, route, saveMembers: setMembers,
+  const tickCheck = useEarnerTickCheck({ conflicts: earnerTickConflicts, members, t, route, saveMembers: (next, yes) => { setMembers(next); if (yes) setConfirmed((c) => (c.includes(yes) ? c : [...c, yes])) },
     whoKey: 'scholarship.incomeRouteSwitch.who' })   // the switch's own member labels, sentence case
 
   const confirm = async () => {
@@ -76,7 +77,8 @@ export default function IncomeRouteSwitch({
         applicationId,
         route === 'str'
           ? { income_route: 'str', income_earner: earner }
-          : { income_route: 'salary', income_working_members: members },
+          : { income_route: 'salary', income_working_members: members,
+              earner_tick_confirmed: confirmed.filter((m) => members.includes(m)) },   // only those still ticked
         { token },
       )
       reset()

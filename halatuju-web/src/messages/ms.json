@@ -4762,7 +4762,8 @@
         "noEarner": "Tiada yang dinamakan",
         "earnerDisagrees": "{role} (butiran keluarga tidak sepadan)",
         "tickDisagrees": "Ditanda sebagai bekerja, tetapi butiran keluarga menyatakan: {status}",
-        "tickNotListed": "{role}: ditanda sebagai bekerja, tetapi tiada dalam butiran keluarga"
+        "tickNotListed": "{role}: ditanda sebagai bekerja, tetapi tiada dalam butiran keluarga",
+        "tickConfirmed": "pelajar mengesahkan orang ini bekerja"
       },
       "call": {
         "needs": "Telefon dikongsi: hubungi ibu bapa",
