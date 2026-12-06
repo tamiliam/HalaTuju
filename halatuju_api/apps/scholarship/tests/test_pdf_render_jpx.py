@@ -1,7 +1,8 @@
 """TD-692: what a genuine scanned letter's page may hold that the render pre-filter used to refuse.
 
 A JPEG2000 (JPX) image (charged by its own header; an unread header refused) and an ASCIIHex stream (decoded and
-charged). JBIG2 is NOT allowed (TD-697): an image or mask using it is refused. Synthetic PDFs only.
+charged). JBIG2 is allowed since TD-697 in one narrow shape (`test_pdf_render_jbig2`); here only its place among
+an image's filters, and the JBIG2 image builders. Synthetic PDFs only.
 """
 import io
 import math
@@ -171,8 +172,8 @@ class AJpeg2000Image(SimpleTestCase):
     def test_other_unlisted_filters_on_the_page_are_still_refused(self):
         for name, img in (('LZW', _image(10, 10).replace(b'/FlateDecode', b'/LZWDecode')),
                           ('ASCIIHex', _image(10, 10).replace(b'/FlateDecode', b'/ASCIIHexDecode')),
-                          ('JBIG2 after another filter', _jbig2(10, 10).replace(
-                              b'/Filter /JBIG2Decode', b'/Filter [/FlateDecode /JBIG2Decode]'))):
+                          ('JBIG2 before another filter', _jbig2(10, 10).replace(
+                              b'/Filter /JBIG2Decode', b'/Filter [/JBIG2Decode /FlateDecode]'))):
             with self.subTest(name):
                 pdf = _jpx_page(img)
                 self.assertTrue(_refusal(pdf).startswith("Refused: an image filter outside the whitelist ('/"))
@@ -347,24 +348,50 @@ class ADecodeWork(SimpleTestCase):
         self.assertTrue(pdf_pages.pdf_first_page_png(pdf).startswith(b'\x89PNG'))
 
 
-def _jbig2(w, h, extra=b'', data=b'\x00' * 64, mask=False):
-    """A JBIG2 image XObject (the check reads its dictionary and lengths only)."""
+def _segment(number, kind, data=b'', refs=b''):
+    """One JBIG2 segment, embedded form (T.88 7.2): short referred-to form, 1-byte page association."""
+    return (number.to_bytes(4, 'big') + bytes([kind, len(refs) << 5]) + refs + b'\x01'
+            + len(data).to_bytes(4, 'big') + data)
+
+
+def _page_info(w, h):
+    """A page information segment's data (T.88 7.4.8): width, height, resolutions, flags, striping."""
+    return w.to_bytes(4, 'big') + h.to_bytes(4, 'big') + bytes(8) + b'\x00' + b'\x00\x00'
+
+
+def _generic(w, h, x=0, y=0, coded=b'\x00' * 32, template=0, mmr=False):
+    """An immediate generic region segment's data (T.88 7.4.1, 7.4.6): region info, flags, AT pixels, data."""
+    head = b''.join(v.to_bytes(4, 'big') for v in (w, h, x, y)) + b'\x00' + bytes([int(mmr) | template << 1])
+    at = b'' if mmr else bytes([3, 0xFF, 0xFD, 0xFF, 2, 0xFE, 0xFE, 0xFE]) if template == 0 else b'\x03\xff'
+    return head + at + coded
+
+
+def _jbig2_data(w, h, regions=None):
+    """A JBIG2 stream in the allowed shape: page information, generic regions (default: one, the whole page),
+    end of page. Never decoded here: the check reads headers only."""
+    regions = [_generic(w, h)] if regions is None else regions
+    return (_segment(0, 48, _page_info(w, h)) + b''.join(_segment(1 + i, 38, r) for i, r in enumerate(regions))
+            + _segment(1 + len(regions), 49))
+
+
+def _jbig2(w, h, extra=b'', data=None, mask=False):
+    """A JBIG2 image XObject; its data by default `_jbig2_data` of the same size."""
     kind = b'/ImageMask true' if mask else b'/ColorSpace /DeviceGray'
     return _stream(b'<< /Type /XObject /Subtype /Image /Width %d /Height %d ' % (w, h) + kind
-                   + b' /BitsPerComponent 1 /Filter /JBIG2Decode ' + extra, data)
+                   + b' /BitsPerComponent 1 /Filter /JBIG2Decode ' + extra, _jbig2_data(w, h) if data is None else data)
 
 
-
-# ── TD-697: JBIG2 is not allowed (a byte cap does not bound pdfium's JBIG2 decode time).
+# ── TD-697: a JBIG2 image or mask in the allowed shape passes (charged by its segment headers,
+#    `test_pdf_render_jbig2`); the gate's verdict is the same wherever it is drawn.
 class AJbig2Image(SimpleTestCase):
-    def test_a_jbig2_image_or_mask_is_refused(self):
-        refused = "Refused: an image filter outside the whitelist ('/JBIG2Decode')"
+    def test_a_jbig2_image_or_mask_passes_and_is_charged(self):
         mask = _jpx(40, 30, _jpx_bytes(40, 30), extra=b'/Mask 7 0 R')
-        for name, pdf in (('an image', _jpx_page(_jbig2(800, 600))),
-                          ('a mask on a JPX image', _jpx_page(mask, objs={7: _jbig2(400, 300, mask=True)}))):
+        for name, pdf, px in (('an image', _jpx_page(_jbig2(800, 600)), 800 * 600),
+                              ('a mask on a JPX image', _jpx_page(mask, objs={7: _jbig2(400, 300, mask=True)}),
+                               400 * 300)):
             with self.subTest(name):
-                self.assertEqual(_refusal(pdf), refused)
-                self.assertIsNone(pdf_pages.pdf_first_page_png(pdf))
+                self.assertIsNone(_refusal(pdf))
+                self.assertEqual(_cost(pdf)['jbig2_work'], 2 * px + 3 * 20_000)
 
     def test_an_unlisted_filter_drawn_10000_times_is_refused_fast(self):
         self.assertTrue(_refusal(_jpx_page(_image(10, 10).replace(b'/FlateDecode', b'/LZWDecode'), draws=10_000))
