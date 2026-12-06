@@ -2,7 +2,8 @@
 
 `role` is editable on `apps/courses/admin.py`'s `PartnerAdminAdmin` while `permissions` is read-only. Since M3a
 an organisation admin STORES its keys, so a role change that kept them would carry them to the new role. A save
-that changes `role` sets `permissions` to NULL (exactly the pre-M3a reading) and writes one
+that changes `role` sets `permissions` to the new role's keys as an explicit list (S6a: a team role's preset, a
+promoted organisation admin `ORG_ADMIN_FULL`, which reads exactly as the old NULL did) and writes one
 `staff_permission_changes` row, kind 'role_change', through the editor's own writer.
 """
 from unittest import mock
@@ -71,7 +72,7 @@ class PromotingToOrgAdmin(TestCase):
             with self.subTest(role=name):
                 self.assertTrue(row.permissions)                                    # its 0097 list
                 after = admin_site_role_change(row, 'org_admin')
-                self.assertEqual((after.role, after.permissions), ('org_admin', None))
+                self.assertEqual((after.role, after.permissions), ('org_admin', list(v2.ORG_ADMIN_FULL)))  # S6a F4
                 self.assertEqual(sp.resolve(after), sp.preset_for('org_admin'))
                 self.assertEqual(v2.effective_v2(after), v2.effective_v2(lead))
                 self.assertEqual(st.tables(after), st.tables(lead))

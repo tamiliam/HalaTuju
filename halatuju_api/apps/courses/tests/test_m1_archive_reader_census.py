@@ -86,8 +86,8 @@ CENSUS = {
         'S6a D1: fills NULL keys on archived rows too, on purpose (a Restore and the S6a-flip read them)'),
     S + 'management/commands/seed_role_memberships.py::_member_rows': (1, 'FILTERED',
         'S6a D1: memberships only for signed-in, not archived rows'),
-    S + 'management/commands/seed_role_memberships.py::seed': (1, 'OWN_ROW',
-        'S6a D1: writes the row in hand, from _fill_rows'),
+    S + 'management/commands/seed_role_memberships.py::_write_if_still_null': (1, 'OWN_ROW',
+        'S6a D1: writes the row in hand, from _fill_rows, only while it is still NULL (review F2)'),
     S + 'management/commands/send_review_nudges.py::Command.handle.escalation_recipients':
         (1, 'ACTIVE', 'active org admins'),
     S + 'mentor_archive.py::archive': (1, 'ARCHIVE', 'the mentor archive itself'),

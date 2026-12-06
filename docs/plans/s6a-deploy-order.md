@@ -38,6 +38,11 @@ logins, "No group" members, partners and source users hold no key and keep NULL.
   window between the S6a deploy and any rollback, a preset row written by the new image would show
   the Custom badge on the old image. Access does not change. This is why D1 runs only after the S6a
   image is live, and never while a rollback to the old image is being considered.
+- **Owner's phone check: the Custom badge disappears on rows whose switches equal the role preset.** A row
+  already stored as a list exactly equal to its role's preset (for example a finance row holding only
+  `payments_approve`) showed the Custom badge before S6a, because any non-NULL list did. From S6a it shows no
+  badge. This is an intended correction (the switches are the preset), not a regression: nobody's keys
+  change. Pinned by `test_s6a_explicit_lists::IsCustomTest::test_a_stored_list_equal_to_its_preset_loses_the_custom_badge`.
 - Rows that were NULL before S6a stay NULL until D1. An unchanged editor save writes nothing
   (#39 S4 fix 10), so it does not fill them either.
 
@@ -58,7 +63,10 @@ yes. It is a production write, so it follows `docs/deployment.md`: one transacti
    - (a) every row whose `permissions` is NULL (SQL NULL or JSON null), archived and suspended included:
      a team role gets `list(preset_for(role))`, an `org_admin` gets `ORG_ADMIN_FULL`. One
      `staff_permission_changes` row each: kind `edit_null`, `before` = `after` = that list,
-     `changed_by_email` '', `changed_by_role` 'migration' (the 0098 pattern).
+     `changed_by_email` '', `changed_by_role` 'migration' (the 0098 pattern). The write requires the row
+     still NULL at that moment (`STILL_NULL`), so a permission edit saved since the read stands, with no
+     audit row and no count for it. These rows change no key, so the person page's Changes list does not
+     show them (`_permission_history` skips a row with nothing added or removed, before its limit).
    - (b) for every non-archived row with `first_seen_at` set: `staff_membership.sync`, then each seeded
      membership's `joined_at` set to the person's `first_seen_at` (`joined_by` NULL).
    It is idempotent: a second run fills 0 rows and opens 0 memberships. Its dry run after the write must
@@ -86,16 +94,24 @@ WITH plan AS (
     FROM partner_admins
    WHERE role IN ('admin', 'finance', 'qc', 'reviewer', 'org_admin')
      AND (permissions IS NULL OR permissions = 'null'::jsonb)
-), audit AS (
-  INSERT INTO staff_permission_changes (target_id, target_email, organisation_id, kind, role, before,
-                                        after, changed_by_email, changed_by_role, created_at)
-  SELECT id, COALESCE(email, ''), owning_organisation_id, 'edit_null', role, after, after, '', 'migration', now()
-    FROM plan
+), filled AS (
+  UPDATE partner_admins p SET permissions = g.after
+    FROM plan g
+   WHERE p.id = g.id
+     AND (p.permissions IS NULL OR p.permissions = 'null'::jsonb)
+  RETURNING p.id, p.email, p.owning_organisation_id, p.role, g.after
 )
-UPDATE partner_admins p SET permissions = g.after FROM plan g WHERE p.id = g.id;
+INSERT INTO staff_permission_changes (target_id, target_email, organisation_id, kind, role, before,
+                                      after, changed_by_email, changed_by_role, created_at)
+SELECT id, COALESCE(email, ''), owning_organisation_id, 'edit_null', role, after, after, '', 'migration', now()
+  FROM filled;
 -- Read the row count. It must match the counts from step (c) taken just before. COMMIT only then.
 COMMIT;
 ```
+
+The UPDATE re-checks that the row is still NULL, exactly as the command does (`STILL_NULL`, S6a review F2):
+a permission edit saved between the read and the write is never overwritten, and the audit row is written
+only for a row the UPDATE actually changed (`RETURNING`). `DeployOrderSqlTest` pins the condition.
 
 `staff_permissions` stays unchanged by D1.
 

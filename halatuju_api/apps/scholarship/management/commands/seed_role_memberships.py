@@ -28,6 +28,7 @@ from collections import Counter, defaultdict
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import JSONField, Q, Value
 
 from apps.courses.public import PartnerAdmin, staff_membership, staff_tables
 from apps.courses.public import staff_permissions as sp
@@ -70,9 +71,22 @@ def _odd_shape(admin):
             and not isinstance(admin.permissions, (list, tuple)))
 
 
+#: A row still NULL: SQL NULL or JSON null (both read as None). The write requires it, so a permission edit
+#: saved between D1's read and its write is never overwritten (S6a review F2); the by-hand SQL in
+#: `docs/plans/s6a-deploy-order.md` carries the same condition.
+STILL_NULL = Q(permissions__isnull=True) | Q(permissions=Value(None, JSONField()))
+
+
 def _fill_rows():
-    """Every row, archived included on purpose (see (a)); `fill_for` picks the team and lead rows."""
+    """Every row, archived included on purpose (see (a)); `fill_for` picks the team and lead rows. Read
+    unlocked (a sign-in is never held up): the write re-checks `STILL_NULL`, and on Postgres an UPDATE
+    re-reads its WHERE on the newest row after any concurrent writer commits."""
     return list(PartnerAdmin.objects.order_by('id'))
+
+
+def _write_if_still_null(admin, after):
+    """Write ``after`` on ``admin`` only while its keys are still NULL. True when exactly one row changed."""
+    return PartnerAdmin.objects.filter(STILL_NULL, pk=admin.pk).update(permissions=after) == 1
 
 
 def _member_rows():
@@ -94,14 +108,15 @@ def seed(*, apply):
             if plan is None:
                 continue
             before, after = plan
-            report['filled'][label] += 1
-            filled[admin.pk] = after
             if apply:
-                PartnerAdmin.objects.filter(pk=admin.pk).update(permissions=after)
+                if not _write_if_still_null(admin, after):
+                    continue                              # edited since the read: theirs stands, no audit row
                 StaffPermissionChange.objects.create(
                     target_id=admin.pk, target_email=admin.email or '',
                     organisation_id=admin.owning_organisation_id, kind=NULL_KIND, role=label,
                     before=before, after=after, changed_by_email='', changed_by_role=BY_ROLE)
+            report['filled'][label] += 1
+            filled[admin.pk] = after
         for admin in _member_rows():
             if admin.pk in filled:
                 admin.permissions = filled[admin.pk]      # read as written (the dry run writes nothing)

@@ -14,7 +14,9 @@ from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
 from apps.courses.models import PartnerAdmin
+from apps.scholarship.models import StaffPermissionChange
 from apps.scholarship.tests.factories import make_org
+from apps.scholarship.views_admin.staff import HISTORY_LIMIT, _permission_history
 from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1
 
 
@@ -57,6 +59,33 @@ class NobodyChangesTest(TestCase):
             with self.subTest(name=name):
                 self.assertEqual(read(a.pk), before[name])
         self.assertEqual(holders(), held_before)
+
+    def test_the_served_history_is_unchanged_by_d1(self):
+        """S6a review F1: D1's `edit_null` rows change no key, so the person page's "Changes" list serves
+        exactly what it served before, and they never push a real change out of `HISTORY_LIMIT`."""
+        viewer = self.people['super']
+        served = {name: _permission_history(a, viewer) for name, a in self.people.items()}
+        run_d1()
+        self.assertTrue(StaffPermissionChange.objects.filter(kind='edit_null').exists())
+        for name, a in self.people.items():
+            with self.subTest(name=name):
+                self.assertEqual(_permission_history(PartnerAdmin.objects.get(pk=a.pk), viewer), served[name])
+
+    def test_a_real_change_is_not_pushed_out_by_d1_rows(self):
+        a = self.people['reviewer_custom']
+        for i in range(HISTORY_LIMIT):
+            StaffPermissionChange.objects.create(target_id=a.pk, organisation_id=self.org.pk, kind='edit',
+                                                 role='reviewer', before=['review'], after=['review', 'spending'],
+                                                 changed_by_role='org_admin')
+        oldest_real = StaffPermissionChange.objects.filter(target_id=a.pk).order_by('id').first()
+        for _ in range(3):
+            StaffPermissionChange.objects.create(target_id=a.pk, organisation_id=self.org.pk, kind='edit_null',
+                                                 role='reviewer', before=['review'], after=['review'],
+                                                 changed_by_role='migration')
+        rows = _permission_history(a, self.people['super'])
+        self.assertEqual(len(rows), HISTORY_LIMIT)
+        self.assertTrue(all(r['added'] or r['removed'] for r in rows))
+        self.assertEqual(rows[-1]['at'], oldest_real.created_at)
 
     def test_the_world_covers_every_kind_d1_fills(self):
         """The sweep above is only as good as its people: every label D1 fills appears NULL in it."""

@@ -461,6 +461,8 @@ LEAD_READS = {
         'an organisation admin\'s invitation writes the organisation admin\'s full set (a write, not a gate)'),
     'courses/staff_membership.py::derived_roles': (1, 'DISPLAY', 'S6a membership',
         'the dual write records the lead tier as the org_admin role row (a write, not a gate)'),
+    'courses/admin.py::PartnerAdminAdmin.save_model': (1, 'DISPLAY', 'S6a membership',
+        'a Django-admin promotion writes the organisation admin\'s full set, as an invitation does (review F4)'),
     'scholarship/management/commands/seed_role_memberships.py::null_reads_as': (1, 'DISPLAY', 'S6a membership',
         'D1 writes a NULL organisation admin row out as the full set it reads as (a write, not a gate)'),
     'courses/staff_tables.py::in_reviewers': (1, 'DISPLAY', 'T5a tables',

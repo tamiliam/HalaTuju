@@ -336,22 +336,30 @@ def accept_for_admin(admin, now=None):
 
     Each invitation it closes is an `invitation_accepted` row on the arriving person's own activity
     list (common profile S3) — written here, the one place an invitation is accepted.
+
+    ⚠ THE JOIN RUNS WHATEVER HAPPENS TO THE BOOKKEEPING (S6a review F3): `_touch_seen` has already stamped
+    `first_seen_at` and never fires again, so a join skipped here would leave a signed-in person with no
+    role row. Hence the ``finally``.
     """
+    invitation_id = None
     try:
-        now = now or timezone.now()
-        closing = list(Invitation.objects.filter(
-            audience__in=ACCOUNT_AUDIENCES, partner_admin=admin,
-            accepted_at__isnull=True, revoked_at__isnull=True).values_list('pk', 'organisation_id'))
-        done = Invitation.objects.filter(
-            pk__in=[pk for pk, _ in closing],
-            accepted_at__isnull=True, revoked_at__isnull=True).update(accepted_at=now)
-    except Exception:  # noqa: BLE001 — closing sibling invitations is best-effort; the accept itself stands
-        return 0
-    for pk, org_id in (closing if done else ()):
-        staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
-                              organisation=org_id)
-    _join_at_sign_in(admin, closing[0][0] if done and closing else None)
-    return done
+        try:
+            now = now or timezone.now()
+            closing = list(Invitation.objects.filter(
+                audience__in=ACCOUNT_AUDIENCES, partner_admin=admin,
+                accepted_at__isnull=True, revoked_at__isnull=True).values_list('pk', 'organisation_id'))
+            done = Invitation.objects.filter(
+                pk__in=[pk for pk, _ in closing],
+                accepted_at__isnull=True, revoked_at__isnull=True).update(accepted_at=now)
+        except Exception:  # noqa: BLE001 — closing sibling invitations is best-effort; the accept itself stands
+            return 0
+        invitation_id = closing[0][0] if done and closing else None
+        for pk, org_id in (closing if done else ()):
+            staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
+                                  organisation=org_id)
+        return done
+    finally:
+        _join_at_sign_in(admin, invitation_id)
 
 
 def _join_at_sign_in(admin, invitation_id):

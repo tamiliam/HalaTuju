@@ -149,3 +149,46 @@ class DoorsTest(_Base):
             r = authed_client(t).get('/api/v1/admin/role/')
         self.assertEqual(r.status_code, 200, r.content[:200])
         self.assertEqual(sm.open_roles(t), set())
+
+
+class JoinWhateverTheBookkeepingTest(_Base):
+    """S6a review F3: `_touch_seen` stamps `first_seen_at` once in a row's life, so the join must run even
+    when the invitation bookkeeping fails; else a signed-in person is left with no role row."""
+
+    def _invited(self):
+        t = make_admin('reviewer', owning_org=self.org)
+        invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
+                                      organisation=self.org, invited_by=self.lead, partner_admin=t,
+                                      credential_issued=True)
+        return t
+
+    def test_closing_the_invitation_fails_yet_the_row_opens(self):
+        t = self._invited()
+        broken = patch.object(invitations, 'Invitation')
+        with broken as inv_model:
+            inv_model.objects.filter.side_effect = RuntimeError('bookkeeping down')
+            r = authed_client(t).get('/api/v1/admin/role/')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+
+    def test_the_activity_record_raises_yet_the_row_opens(self):
+        t = self._invited()
+        with patch.object(invitations.staff_activity, 'record', side_effect=RuntimeError('activity down')):
+            r = authed_client(t).get('/api/v1/admin/role/')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+
+    @override_settings(SUPABASE_URL='https://supabase.example.test', SUPABASE_SERVICE_ROLE_KEY='k')
+    def test_backfill_admin_seen_opens_the_row_with_the_stamp(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        t = make_admin('reviewer', owning_org=self.org)
+        PartnerAdmin.objects.filter(pk=t.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000f3')
+        resp = patch('requests.get').start()
+        self.addCleanup(patch.stopall)
+        resp.return_value.status_code = 200
+        resp.return_value.json.return_value = {'last_sign_in_at': '2026-01-02T03:04:05+00:00'}
+        call_command('backfill_admin_seen', '--apply', stdout=StringIO())
+        self.assertIsNotNone(PartnerAdmin.objects.get(pk=t.pk).first_seen_at)
+        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})

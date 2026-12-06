@@ -23,7 +23,9 @@ reads as "not recorded" — the honest answer. Do not let a later change turn th
 """
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 
 
@@ -69,9 +71,13 @@ class Command(BaseCommand):
             self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()}')
             if o['apply']:
                 # Conditional on still being NULL, so a real visit recorded while this ran always
-                # wins over the approximation.
-                PartnerAdmin.objects.filter(pk=a.pk, first_seen_at__isnull=True).update(
-                    first_seen_at=stamp, last_seen_at=stamp)
+                # wins over the approximation. A stamped person has arrived, so their role rows open
+                # with it, in the same transaction (S6a dual write, review F3: `staff_membership.sync`).
+                with transaction.atomic():
+                    if PartnerAdmin.objects.filter(pk=a.pk, first_seen_at__isnull=True).update(
+                            first_seen_at=stamp, last_seen_at=stamp):
+                        a.first_seen_at = a.last_seen_at = stamp
+                        staff_membership.sync(a)
 
         never = PartnerAdmin.objects.filter(supabase_user_id__isnull=True).count()
         self.stdout.write('')

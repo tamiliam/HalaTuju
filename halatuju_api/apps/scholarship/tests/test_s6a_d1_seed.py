@@ -172,6 +172,40 @@ class D1SeedTest(TestCase):
         self.assertEqual(_state(), before)
 
 
+class D1NeverOverwritesAnEditTest(TestCase):
+    """S6a review F2: the write requires the row still NULL (SQL NULL or JSON null), so a permission edit saved
+    between D1's read and its write stands, with no audit row and no count for it."""
+
+    def setUp(self):
+        self.org = make_org()
+        self.target = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
+        self.other = make_admin('qc', owning_org=self.org, first_seen_at=timezone.now())
+
+    def test_a_concurrent_custom_save_is_left_alone(self):
+        read = d1._fill_rows
+
+        def stale_then_saved():
+            rows = read()                                           # D1 has read the row as NULL ...
+            PartnerAdmin.objects.filter(pk=self.target.pk).update(permissions=['review', 'qc'])   # ... then a save
+            return rows
+
+        with patch.object(d1, '_fill_rows', stale_then_saved):
+            report = d1.seed(apply=True)
+        self.assertEqual(PartnerAdmin.objects.get(pk=self.target.pk).permissions, ['review', 'qc'])
+        self.assertFalse(StaffPermissionChange.objects.filter(target_id=self.target.pk).exists())
+        self.assertEqual(dict(report['filled']), {'qc': 1})
+        self.assertEqual(PartnerAdmin.objects.get(pk=self.other.pk).permissions, list(sp.preset_for('qc')))
+
+    def test_a_json_null_is_filled_like_a_sql_null(self):
+        from django.db.models import JSONField, Value
+        PartnerAdmin.objects.filter(pk=self.target.pk).update(permissions=Value(None, JSONField()))
+        self.assertFalse(PartnerAdmin.objects.filter(pk=self.target.pk, permissions__isnull=True).exists())
+        self.assertTrue(PartnerAdmin.objects.filter(d1.STILL_NULL, pk=self.target.pk).exists())
+        run_d1()
+        self.assertEqual(PartnerAdmin.objects.get(pk=self.target.pk).permissions, ['review'])
+        self.assertEqual(StaffPermissionChange.objects.filter(target_id=self.target.pk).count(), 1)
+
+
 class DeployOrderSqlTest(TestCase):
     """The SQL in `docs/plans/s6a-deploy-order.md` (b) writes exactly what the command writes."""
 
@@ -184,3 +218,7 @@ class DeployOrderSqlTest(TestCase):
         self.assertEqual({role: json.loads(keys) for role, keys in found.items()}, want)
         self.assertIn("'edit_null'", text)
         self.assertIn("'migration'", text)
+        # F2: the by-hand UPDATE re-checks the row is still NULL (SQL NULL or JSON null), as `STILL_NULL` does,
+        # and the audit rows come from what it actually changed.
+        self.assertIn("AND (p.permissions IS NULL OR p.permissions = 'null'::jsonb)", text)
+        self.assertIn('FROM filled;', text)
