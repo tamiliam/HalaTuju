@@ -463,7 +463,6 @@ def admin_site_role_change(admin, role):
     role change outside the app's own writers.)"""
     from django.contrib import admin as django_admin
     from django.contrib.auth import get_user_model
-    from django.forms.models import model_to_dict
     from django.test import RequestFactory
     from apps.courses.admin import PartnerAdminAdmin
     user = get_user_model().objects.filter(username='site-admin').first() or \
@@ -472,10 +471,10 @@ def admin_site_role_change(admin, role):
     request.user = user
     model_admin = PartnerAdminAdmin(PartnerAdmin, django_admin.site)
     row = PartnerAdmin.objects.get(pk=admin.pk)
-    form_class = model_admin.get_form(request, row, change=True)
-    data = {k: ('' if v is None else v) for k, v in model_to_dict(row, fields=form_class.base_fields).items()}
-    data['role'] = role
-    form = form_class(data=data, instance=row)
+    # S6b: the form posts the role alone. Re-posting every field as one value cleared the split date-time
+    # fields (first_seen_at, archived_at, ...: `_0` / `_1` widgets), so a member read as never signed in.
+    form_class = model_admin.get_form(request, row, change=True, fields=['role'])
+    form = form_class(data={'role': role}, instance=row)
     if not form.is_valid():
         raise AssertionError(f'the admin form refused the change: {form.errors.as_json()}')
     model_admin.save_model(request, form.save(commit=False), form, change=True)

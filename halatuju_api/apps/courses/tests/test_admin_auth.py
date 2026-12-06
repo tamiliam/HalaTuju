@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerOrganisation, PartnerAdmin, StudentProfile
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
@@ -872,7 +873,9 @@ class AdminSetPasswordTest(TestCase):
     def test_a_non_admin_with_a_fresh_recovery_is_refused(self):
         # Review F3: a student or sponsor following their own reset link must never reach the
         # service-role password write. No PartnerAdmin row → 403, and Supabase is never touched.
-        PartnerAdmin.objects.filter(supabase_user_id='partner-uid').delete()
+        gone = PartnerAdmin.objects.get(supabase_user_id='partner-uid')
+        staff_membership.erase_history(gone)   # S6a: the erase path takes the role rows first (PROTECT)
+        gone.delete()
         r, p = self._recover(minutes_ago=1)
         self.assertEqual(r.status_code, 403)
         self.assertEqual(r.json()['error'], 'not_an_admin')

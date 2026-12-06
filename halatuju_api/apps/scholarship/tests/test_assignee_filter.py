@@ -84,10 +84,15 @@ class AssigneeFilterTest(TestCase):
                 self.assertNotIn(left_out.pk, reviewers, (gift, left_out.name))
 
     def test_an_org_admin_who_joined_reviewers_is_current(self):
+        """S6b, owner Q8: a key alone never seats anyone. The organisation admin holding `review` is NOT
+        current until they JOIN Reviewers (the Add, `staff_tables_admin.change`); then they are."""
+        from apps.scholarship import staff_tables_admin as sta
         joined = make_working_admin('org_admin', owning_org=self.org, name='ZZ Lead Reviews',
                                     email='zz.lead.reviews@example.test')
         joined.permissions = list(joined.permissions or []) + ['review']
         joined.save(update_fields=['permissions'])
+        self.assertNotIn(joined.pk, self.groups(self.lead, self.gift_1)[0])   # the key alone: not seated
+        sta.change(joined.pk, sta.REVIEWERS, 'add', by=joined)   # the lead adds themselves (T2 ruling 5)
         self.assertIn(joined.pk, self.groups(self.lead, self.gift_1)[0])
 
     # ── group (b): past holders ────────────────────────────────────────────────────────────────

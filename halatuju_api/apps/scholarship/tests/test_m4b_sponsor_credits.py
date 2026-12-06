@@ -359,11 +359,14 @@ class TestAPersonInReviewersAndAdmins(_Credits):
         self.assertEqual((_seats(keyed)['record'], _seats(keyed)['cancel']), (True, True))
         self.assertEqual((_seats(plain)['record'], _seats(plain)['cancel']), (False, False))
 
-    def test_holding_an_admins_switch_seats_the_person_in_admins(self):
+    def test_holding_an_admins_switch_never_seats_the_person_in_admins(self):
+        """S6b, owner Q8: a key alone never seats anyone (before S6b the Sponsors switch seated them at
+        Admins). The switch still works its seat (`test_the_stored_key_decides_not_the_label`)."""
         from apps.courses import staff_tables
         keyed = _exact(make_admin('reviewer', owning_org=self.org), ['review', 'sponsors.view', 'sponsors.edit'])
         plain = make_admin('reviewer', owning_org=self.org)
-        self.assertEqual((staff_tables.in_admins(keyed), staff_tables.in_reviewers(keyed)), (True, True))
+        self.assertEqual((staff_tables.in_admins(keyed), staff_tables.in_reviewers(keyed)), (False, True))
+        self.assertTrue(_seats(keyed)['record'])
         self.assertEqual((staff_tables.in_admins(plain), staff_tables.in_reviewers(plain)), (False, True))
 
 

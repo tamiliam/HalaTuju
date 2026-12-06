@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import staff_activity, staff_activity_backfill as backfill
 from apps.scholarship.models import (
@@ -67,6 +68,7 @@ class TestM1AnEmailMapsOnlyToARowThatExistedAtTheTime(_Backfill):
         AssignmentEvent.objects.create(application=self.app, to_admin=self.qc,
                                        by_email='ops@example.test')
         AssignmentEvent.objects.update(created_at=LONG_AGO)
+        staff_membership.erase_history(old)   # the erase path: the role rows first (PROTECT)
         old.delete()                                            # it had no recorded work
         new = make_admin('admin', owning_org=self.org, email='ops@example.test')   # today
         report = backfill.run(apply=True)

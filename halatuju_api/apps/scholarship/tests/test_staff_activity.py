@@ -24,6 +24,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import (
     closure, invitations, source_invite, source_witness, staff_activity, staff_lifecycle,
@@ -153,6 +154,7 @@ class TestTheWriter(_Base):
         """D6: the list is own-only, so it goes with the person (CASCADE)."""
         gone = make_admin('reviewer', owning_org=self.org)
         staff_activity.record(gone, V.FIRST_SIGN_IN)
+        staff_membership.erase_history(gone)   # S6a: what the erase path does first (the PROTECT)
         gone.delete()
         self.assertNoRows()
 

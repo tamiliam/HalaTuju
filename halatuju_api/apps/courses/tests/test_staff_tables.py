@@ -89,9 +89,11 @@ class Tables(TestCase):
         self.assertEqual(st.tables(lead), ('admins', 'mentors'))
         stopped = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
         self.assertEqual(st.tables(self._a('reviewer', mentor=stopped)), ('reviewers',))
-        # A finance row is never an active mentor (7d), so never at Mentors.
-        self.assertEqual(st.tables(self._a('finance', mentor=Mentor.objects.create(organisation=self.org))),
-                         ('admins',))
+        # S6b (brief "Mentor stays where it is"; owner Q7: a Finance label is an Admin with its switches): Mentors
+        # reads the mentor RECORD, no label. A finance row is kept off Mentors by its writers, which keep its
+        # record DEACTIVATED (7d); that is the shape it holds.
+        stopped_f = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
+        self.assertEqual(st.tables(self._a('finance', mentor=stopped_f)), ('admins',))
 
 
 class PageGate(TestCase):

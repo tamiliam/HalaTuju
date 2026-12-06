@@ -9,6 +9,7 @@ from unittest import mock
 from django.test import TestCase, override_settings
 from PIL import Image
 
+from apps.courses import staff_membership
 from apps.scholarship import staff_photo, storage
 from apps.scholarship.models import ReviewerProfile, StaffProfile
 from apps.scholarship.tests.factories import (
@@ -216,6 +217,7 @@ class TestPhoto(TestCase):
         self._post(upload(image_bytes()))
         path = StaffProfile.objects.get(partner_admin=self.me).photo_path
         with self.captureOnCommitCallbacks(execute=True):
+            staff_membership.erase_history(self.me)   # AdminDeleteView: the role rows first (PROTECT)
             self.me.delete()                       # what AdminDeleteView does (target.delete())
         self.assertIn(path, self.deleted)
 

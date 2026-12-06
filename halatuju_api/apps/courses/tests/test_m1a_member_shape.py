@@ -102,7 +102,11 @@ class MemberModelShapeTest(TestCase):
         self.assertEqual(dict(PartnerAdmin.ROLE_CHOICES)['member'], 'No group')
 
     def test_member_with_a_kept_link_never_mentors_now(self):
-        admin = make_admin('member', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+        """S6b (brief "Mentor stays where it is"): `mentors_now` reads the mentor RECORD, no label. "No group"
+        keeps a link only with the mentor DEACTIVATED (its writers stop it, `staff_mentor.leave`), so it
+        never mentors now. (Before S6b the `member` label was read as well.)"""
+        kept = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
+        admin = make_admin('member', owning_org=self.org, mentor=kept)
         self.assertTrue(admin.is_member)
         self.assertTrue(admin.is_staff_mentor)
         self.assertFalse(admin.mentors_now)

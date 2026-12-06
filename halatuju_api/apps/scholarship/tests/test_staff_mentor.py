@@ -442,8 +442,10 @@ class TestFinanceIsNeverAnActiveMentor(_Base):
         self.assertIsNotNone(mentor.deactivated_at)
         # 7a's Reactivate: refused (a staff login).
         self.assertEqual(self.act(mentor, 'reactivate').json().get('code'), 'staff_mentor')
-        # Even with the mentor record forced active, the readers say no.
-        Mentor.objects.filter(pk=mentor.pk).update(deactivated_at=None)
+        # S6b (brief "Mentor stays where it is"; owner Q7: a Finance label is an Admin with its switches): the
+        # readers ask the mentor RECORD, no label, so the finance row is kept from mentoring by the writers
+        # above, which keep its record DEACTIVATED. (Before S6b the label was also read, so a record forced
+        # active outside every writer still read "no"; that label read is gone on purpose.) The readers:
         self.officer.refresh_from_db()
         self.assertFalse(self.officer.mentors_now)
         self.assertFalse(works_with_students(self.officer))

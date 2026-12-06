@@ -14,6 +14,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import staff_activity, staff_activity_backfill as backfill
 from apps.scholarship.models import (
@@ -182,6 +183,7 @@ class TestPurgedSubjects(_World):
             target=target, target_email=target.email, organisation=self.org, kind='edit',
             before=['review'], after=['review', 'spending'], changed_by_email='oa@example.test')
         StaffPermissionChange.objects.filter(pk=change.pk).update(created_at=LONG_AGO)
+        staff_membership.erase_history(target)   # the erase path: the role rows first (PROTECT)
         target.delete()                                    # SET_NULL: the history row survives
         self.report()
         row = _rebuilt().get(verb=V.PERMISSIONS_CHANGED)
