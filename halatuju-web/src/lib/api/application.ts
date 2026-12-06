@@ -116,7 +116,7 @@ export interface ScholarshipApplication {
   mother_name: string
   mother_occupation: string
   mother_occupation_other: string
-  other_family_members: Array<{ role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string }>
+  other_family_members: Array<{ role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string; name?: string }>
   // Income Check-1 wizard answers (Documents → Household income).
   income_route: '' | 'str' | 'salary'
   income_earner: '' | 'father' | 'mother' | 'guardian' // STR route (single earner)
@@ -131,6 +131,10 @@ export interface ScholarshipApplication {
     { reason?: string; since?: string }>>
   siblings_in_school: number | null
   siblings_in_tertiary: number | null
+  // Family list P1: "in college now" is siblings_in_tertiary on version 2 rows; null = not answered yet.
+  siblings_finished_tertiary?: number | null
+  siblings_finished_away?: number | null
+  family_roster_version?: number | null
   // Address pre-fill from the profile (S14) — round-trips through the details
   // PATCH, but stored on the profile (state already came from /apply).
   address: string

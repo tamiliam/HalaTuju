@@ -115,9 +115,12 @@ export interface StudentProfile {
   mother_name?: string
   mother_occupation?: string
   mother_occupation_other?: string
-  other_family_members?: { role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string }[]
+  other_family_members?: { role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string; name?: string }[]
   siblings_in_school?: number | null
   siblings_in_tertiary?: number | null
+  siblings_finished_tertiary?: number | null
+  siblings_finished_away?: number | null
+  family_roster_version?: number | null
   // Pathway / "Your Plans" (profile-level home; two-way synced with an open application)
   pathway_certainty?: string
   chosen_pathway?: string

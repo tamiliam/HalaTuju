@@ -158,6 +158,8 @@ export function useProfileForm() {
         otherFamilyMembers: Array.isArray(profileData.other_family_members) ? profileData.other_family_members : [],
         siblingsInSchool: profileData.siblings_in_school ?? 0,
         siblingsInTertiary: profileData.siblings_in_tertiary ?? 0,
+        siblingsFinishedTertiary: profileData.siblings_finished_tertiary ?? null,
+        siblingsFinishedAway: profileData.siblings_finished_away ?? null,
       })
       setMeritScore(profileData.merit_score ?? null)
       setProfileObj(profileData)
@@ -201,7 +203,7 @@ export function useProfileForm() {
   const updateFamily = <K extends keyof FamilyRosterForm>(key: K, value: FamilyRosterForm[K]) =>
     setFamily(prev => ({ ...prev, [key]: value }))
   const addFamilyMember = () =>
-    setFamily(prev => ({ ...prev, otherFamilyMembers: [...prev.otherFamilyMembers, { role: 'brother', occupation: '' }] }))
+    setFamily(prev => ({ ...prev, otherFamilyMembers: [...prev.otherFamilyMembers, { role: 'brother', occupation: '', name: '' }] }))
   const removeFamilyMember = (i: number) =>
     setFamily(prev => ({ ...prev, otherFamilyMembers: prev.otherFamilyMembers.filter((_, j) => j !== i) }))
   const updateFamilyMember = (i: number, patch: Partial<OtherMember>) =>

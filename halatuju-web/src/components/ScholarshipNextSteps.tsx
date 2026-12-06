@@ -31,7 +31,7 @@ import FieldLabel from '@/components/FieldLabel'
 import FamilyRosterFields from '@/components/FamilyRosterFields'
 import type { ConfirmTarget } from '@/lib/actionCentre'
 import { resultsEditPath } from '@/lib/qualification'
-import { type OtherMember } from '@/lib/familyRoster'
+import { memberNameMissing, type OtherMember } from '@/lib/familyRoster'
 
 // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
 // Anti-spam ceiling for the free-text Story fields — mirrors the backend's
@@ -130,7 +130,7 @@ export default function ScholarshipNextSteps({
 
   // Family-roster member pool (the elective-subjects pattern).
   const addMember = () =>
-    update('otherFamilyMembers', [...form.otherFamilyMembers, { role: 'brother', occupation: '' }])
+    update('otherFamilyMembers', [...form.otherFamilyMembers, { role: 'brother', occupation: '', name: '' }])
   const removeMember = (i: number) =>
     update('otherFamilyMembers', form.otherFamilyMembers.filter((_, j) => j !== i))
   const updateMember = (i: number, patch: Partial<OtherMember>) =>
@@ -183,6 +183,7 @@ export default function ScholarshipNextSteps({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!token) return
+    if (form.otherFamilyMembers.some(memberNameMissing)) { setError(t('scholarship.nextSteps.story.cardA.memberNameRequired')); return }
     setSaving(true)
     setError(null)
     setSaved(false)
