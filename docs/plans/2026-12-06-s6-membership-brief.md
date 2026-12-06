@@ -241,8 +241,12 @@ person per role JOINED:
   - ACTIVE, never signed in, open invitation (a pending invitee): `role -> 'member'`, `permissions -> []`; the
     Invitation keeps the intended role; they join at sign-in. No access changes (they have never used it).
   - REVOKED (or active with NO open invitation), never signed in, not archived (includes a revoked invite with a
-    mistyped email): **archive** them, as Cancel invitation does since 19 Nov (Q2), unless `staff_work.unfinished`
-    says work waits on them (count 4; those are listed for the lead by id, not archived).
+    mistyped email): **delete** them (owner ruling Q2, 6 Dec): the account row, its unused login and its
+    invitation go. Nothing is archived: a person who never signed in was never a member, so there is no record to
+    keep. Count 4 is the safety proof that none holds a case (work needs a role, but the old code gave invitees a
+    role at invite); if count 4 is not zero, the lead shows the owner those rows by id before anything is deleted.
+  - **From S6b on, Cancel invitation deletes** the never-signed-in account (row, login, invitation) instead of
+    archiving it (replaces the 19 Nov S1b behaviour, TD-615). An archive stays only for a person who did sign in.
 - **D3 (S6c) — finance and view-only admin.** `role='finance'` rows -> Admin membership (they already sit at
   Admins by key) and label `admin`; their keys already stored (S2 / 0097). `qc` rows -> label `reviewer` (they
   already hold `qc` and a Reviewer membership from D1). Open invitations carrying `finance` -> `admin`, `qc` ->
@@ -342,6 +346,11 @@ reverses a 2 Dec ruling: a full publish with a phone check. S6c is auth-adjacent
 gates (Payments switches are read as today; signature columns untouched).
 
 ## OWNER: questions (plain words, with a recommendation each)
+
+**Rulings (owner, 6 Dec, direct):** Q1 = **yes**. Q2 = **delete, do not archive**: "Someone who has never signed in
+would never become a member; so there is nothing to archive. And they would have no work assigned to them either.
+Work can only be assigned to someone with a role. If the invited guest fails to sign in and the invite is
+cancelled, the record should be deleted at that superficial level." Q3 to Q8: open.
 
 1. **The Add list.** On 2 Dec we decided that someone who has been invited but has not yet signed in can still be
    added to Admins or Reviewers (shown as "Not signed in yet"). Under your new rule they are not a team member yet,
