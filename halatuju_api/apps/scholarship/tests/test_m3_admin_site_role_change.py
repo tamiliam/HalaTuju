@@ -105,3 +105,18 @@ class OnlyARoleChangeResets(TestCase):
                 admin_site_role_change(lead, 'reviewer')
         row = PartnerAdmin.objects.get(pk=lead.pk)
         self.assertEqual((row.role, row.permissions), ('org_admin', list(ORG_ADMIN_MIGRATED)))
+
+
+class BackToABareAccount(TestCase):
+    """S6b review B2: a member put back to the bare label holds no role and mentors no more."""
+
+    def test_a_member_set_to_member_leaves_every_role_and_mentoring(self):
+        from apps.scholarship.models import Mentor
+        org = make_org()
+        row = make_working_admin('reviewer', owning_org=org, mentor=Mentor.objects.create(organisation=org))
+        self.assertTrue(PartnerAdmin.objects.get(pk=row.pk).mentors_now)
+        after = admin_site_role_change(row, st.BARE_ROLE)
+        self.assertEqual(staff_membership.open_roles(after), frozenset())
+        self.assertFalse(after.mentors_now)
+        self.assertIsNotNone(Mentor.objects.get(pk=after.mentor_id).deactivated_at)
+        self.assertEqual(st.tables(after), ())

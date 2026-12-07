@@ -279,6 +279,13 @@ class TestThePersonBlock(TestCase):
         self.assertEqual(r.status_code, 200)
         return len(ctx)
 
+    def test_a_reviewer_with_every_switch_off_is_on_the_reviewer_route(self):
+        # S6b Q5: the route reads the stored membership, not the keys, so a Reviewer stays listed.
+        bare = make_working_admin('reviewer', owning_org=self.org, name='No Keys', email='nokeys@example.org',
+                                  permissions=[])
+        self.assertTrue(staff_person.on_reviewer_route(bare))
+        self._get(self.lead, self._reviewer_url(bare))
+
     def test_query_counts(self):
         measured = {
             'admin': self._count(self.lead, self._admin_url(self.admin)),

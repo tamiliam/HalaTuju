@@ -148,9 +148,14 @@ def _member(row):
 def _membership_follows(old, obj, *, role_changed):
     """S6b: the Django admin's save moves the stored membership by explicit join / leave (no staff actor),
     never `sync`. See `PartnerAdminAdmin.save_model`. A first sign-in here is `arrive`'s, not this."""
-    from . import staff_membership
+    from . import staff_membership, staff_tables
     if _member(old) and not _member(obj):
         staff_membership.close_all(obj, None)   # archived, or the first-seen stamp cleared
+    elif role_changed and _member(old) and obj.role == staff_tables.BARE_ROLE:
+        # Back to a bare account: no role at all, mentoring included (`mentors_now` reads no label now).
+        staff_membership.close_all(obj, None)
+        from .views_admin import staff_mentor_leaves
+        staff_mentor_leaves(obj, by='')
     elif role_changed and _member(old):
         staff_membership.switch_label(obj, old.role, obj.role)   # leave the old role, join the new one
 
