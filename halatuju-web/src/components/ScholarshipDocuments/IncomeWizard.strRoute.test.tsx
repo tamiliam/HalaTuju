@@ -1,0 +1,104 @@
+/**
+ * @jest-environment jsdom
+ *
+ * Request #88 Part 1, Fix 3 — Q1 "Do you have an STR document?" Yes only opens the STR upload; it
+ * no longer saves income_route='str' by itself. The route is saved as 'str' once an STR document is
+ * on file (the server refuses it before then: `income_route_guard`, code `str_not_on_file`).
+ * An application already on 'str' keeps its route. `t` echoes its key.
+ */
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import IncomeWizard from './IncomeWizard'
+import type { ApplicantDocument, ScholarshipApplication } from '@/lib/api'
+import { sandboxApplication } from '@/sandbox/fixtures/scholarship'
+import * as api from '@/lib/api'
+import { routeSaveable, strOnFile } from './strRouteAnswer'
+
+jest.mock('@/lib/api', () => ({
+  __esModule: true,
+  ...jest.requireActual('@/lib/api'),
+  updateScholarshipDetails: jest.fn(),
+}))
+jest.mock('../IncomeClusterCoach', () => ({ __esModule: true, default: () => null }))
+
+const mockApi = api as jest.Mocked<typeof api>
+const W = 'scholarship.docs.income.wizard'
+const STR_DOC = { id: 9, doc_type: 'str', household_member: '' } as unknown as ApplicantDocument
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  mockApi.updateScholarshipDetails.mockResolvedValue({} as never)
+})
+
+const el = (extra: Record<string, unknown>, docs: ApplicantDocument[]) => (
+  <IncomeWizard
+    app={{ ...sandboxApplication, income_earner: 'father', income_working_members: ['father'], ...extra } as unknown as ScholarshipApplication}
+    token="sandbox-token" t={(k: string) => k} renderCard={() => null} docs={docs} lang="en" />
+)
+const patches = () => mockApi.updateScholarshipDetails.mock.calls.map((c) => c[1] as Record<string, unknown>)
+const routeSaves = () => patches().filter((p) => 'income_route' in p).map((p) => p.income_route)
+const click = async (key: string) => {
+  await act(async () => { fireEvent.click(screen.getByText(`${W}.${key}`)) })
+}
+
+describe('request #88 Fix 3 — Yes alone never saves the STR route', () => {
+  it('Yes with no STR on file opens the STR questions but saves no route', async () => {
+    render(el({ income_route: 'salary', receives_str: false }, []))
+    await click('yes')
+    expect(routeSaves()).toEqual([])
+    expect(screen.getByText(`${W}.q2Str`)).toBeTruthy()        // the STR branch is open
+  })
+
+  it('Yes with an STR on file saves the STR route, as before', async () => {
+    render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
+    await click('yes')
+    expect(routeSaves()).toEqual(['str'])
+  })
+
+  it('an STR landing on file after Yes saves the STR route once', async () => {
+    const { rerender } = render(el({ income_route: 'salary', receives_str: false }, []))
+    await click('yes')
+    expect(routeSaves()).toEqual([])
+    await act(async () => { rerender(el({ income_route: 'salary', receives_str: false }, [STR_DOC])) })
+    await act(async () => { rerender(el({ income_route: 'salary', receives_str: false }, [STR_DOC, { ...STR_DOC, id: 10 }])) })
+    expect(routeSaves()).toEqual(['str'])
+  })
+
+  it('No always saves the salary route', async () => {
+    render(el({ income_route: 'str', receives_str: true }, []))
+    await click('no')
+    expect(routeSaves()).toEqual(['salary'])
+  })
+
+  it('the open-time prefill no longer writes str; it is saved once the STR shows on file', async () => {
+    const { rerender } = render(el({ income_route: '', income_earner: '', receives_str: true }, []))
+    await act(async () => {})
+    expect(routeSaves()).toEqual([])
+    expect(patches()[0]).toEqual({ income_earner: 'father' })   // the earner default still persists
+    await act(async () => { rerender(el({ income_route: '', income_earner: '', receives_str: true }, [STR_DOC])) })
+    expect(routeSaves()).toEqual(['str'])
+  })
+
+  it('the open-time prefill still writes salary', async () => {
+    render(el({ income_route: '', receives_str: false }, []))
+    await act(async () => {})
+    expect(routeSaves()).toEqual(['salary'])
+  })
+
+  it('a family already on the STR route keeps it: nothing is re-saved on open', async () => {
+    render(el({ income_route: 'str', receives_str: true }, []))
+    await act(async () => {})
+    expect(routeSaves()).toEqual([])
+    expect(screen.getByText(`${W}.q2Str`)).toBeTruthy()
+  })
+})
+
+describe('strRouteAnswer helpers', () => {
+  it('only a str route needs an STR on file', () => {
+    expect(strOnFile([])).toBe(false)
+    expect(strOnFile(undefined)).toBe(false)
+    expect(strOnFile([STR_DOC])).toBe(true)
+    expect(routeSaveable('salary', [])).toBe(true)
+    expect(routeSaveable('str', [])).toBe(false)
+    expect(routeSaveable('str', [STR_DOC])).toBe(true)
+  })
+})

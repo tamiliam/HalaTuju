@@ -75,14 +75,42 @@ class TestSwitch(_Base):
         self.app.income_working_members = ['mother']
         self.app.save()
         sync_resolution_items(self.app)
+        # Request #88 Part 1: the STR route opens only with an STR document on file.
+        ApplicantDocument.objects.create(
+            application=self.app, doc_type='str', storage_path='p/str.png')
         r = self._post({'income_route': 'str', 'income_earner': 'mother'})
         self.assertEqual(r.status_code, 200, r.content)
         self.app.refresh_from_db()
         self.assertEqual(self.app.income_route, 'str')
         self.assertEqual(self.app.income_earner, 'mother')
         self.assertEqual(self.app.income_working_members, [])
-        # STR route now wants the STR document.
-        self.assertIn('income_proof_missing', self._codes('open'))
+        # The STR is on file, so the STR route does not ask for it again.
+        self.assertNotIn('income_proof_missing', self._codes('open'))
+
+    def test_salary_to_str_refused_without_an_str_on_file(self):
+        # Request #88 Part 1: a tap never sets the STR route; an STR document must be on file.
+        self.app.income_route = 'salary'
+        self.app.income_earner = ''
+        self.app.income_working_members = ['mother']
+        self.app.save()
+        r = self._post({'income_route': 'str', 'income_earner': 'mother'})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json().get('code'), 'str_not_on_file')
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.income_route, 'salary')
+        self.assertEqual(self.app.income_working_members, ['mother'])
+
+    def test_salary_to_str_refused_when_the_only_str_is_superseded(self):
+        from django.utils import timezone as tz
+        self.app.income_route = 'salary'
+        self.app.income_earner = ''
+        self.app.income_working_members = ['mother']
+        self.app.save()
+        ApplicantDocument.objects.create(
+            application=self.app, doc_type='str', storage_path='p/old.png', superseded_at=tz.now())
+        r = self._post({'income_route': 'str', 'income_earner': 'mother'})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json().get('code'), 'str_not_on_file')
 
     def test_response_carries_new_requirements(self):
         r = self._post({'income_route': 'salary', 'income_working_members': ['father', 'mother']})

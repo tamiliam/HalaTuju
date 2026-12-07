@@ -2181,7 +2181,7 @@
         },
         "income_proof_missing": {
           "title": "Muat naik dokumen STR anda",
-          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Inilah bukti pendapatan yang kami perlukan — slip gaji atau penyata KWSP tidak boleh menggantikannya."
+          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Jika anda tiada STR, dokumen pendapatan pencari nafkah (slip gaji terkini atau penyata KWSP) juga diterima."
         },
         "income_earner_undeclared": {
           "title": "Beritahu kami tentang pendapatan keluarga anda",
@@ -4908,7 +4908,7 @@
           "results_slip_unreadable": "Slip keputusan tidak dapat dibaca — minta salinan yang lebih jelas.",
           "grades_unverified": "Gred belum disemak automatik dengan slip — sahkan secara visual.",
           "str_present_unverified": "Dokumen STR ada tetapi belum dipadankan dengan isi rumah — sahkan.",
-          "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR (slip gaji atau KWSP tidak boleh menggantikannya).",
+          "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR, atau dokumen pendapatan pencari nafkah sebagai ganti (slip gaji terkini atau penyata KWSP juga diterima).",
           "income_earner_undeclared": "Pelajar belum memberitahu pendapatan siapa yang ditunjukkan (wizard pendapatan belum lengkap) — kami tidak dapat menyemak dokumen sehingga itu.",
           "earner_ic_missing": "Tiada KP dimuat naik untuk: {members} — kami tidak dapat mengesahkan dokumen pendapatan milik keluarga. Minta KP itu.",
           "earner_ic_unreadable": "KP untuk {members} tidak dapat dibaca — minta gambar yang lebih jelas.",
@@ -10521,6 +10521,7 @@
       "close": "Tutup"
     },
     "lockedNote": "Peringkat temu duga anda telah bermula, jadi dokumen ini tidak lagi boleh diubah di sini. Jika ada yang kurang, penyemak anda akan memintanya daripada anda.",
+    "income": { "notSalarySlip": "Ini bukan slip gaji. Muat naik slip gaji mereka, atau tunjukkan pendapatan mereka dengan cara lain.", "cashPointer": "Dokumen yang dimuat naik sebagai slip gaji mereka bukan slip gaji. Jika mereka dibayar tunai atau bekerja secara tidak formal, beritahu kami di sini.", "strNotOnFile": "Muat naik dokumen STR anda dahulu, kemudian pilih ini." },
     "actionCentre": {
       "takePhoto": "Ambil gambar",
       "section": {

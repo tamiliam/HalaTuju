@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from .. import gift_sources, request_ip
+from ..income_route_guard import refuses_str_route, str_route_refusal
 from ..models import ScholarshipApplication
 from ..serializers import (
     ApplicationCreateSerializer,
@@ -187,6 +188,8 @@ class ApplicationDetailView(APIView):
             )
         serializer = ApplicationDetailsUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if refuses_str_route(application, serializer.validated_data.get('income_route')):   # request #88
+            return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
         save_application_details(application, serializer.validated_data)
         # If a confirmed profile was edited back to incomplete, un-confirm it so
         # the funnel stays honest.
@@ -217,6 +220,8 @@ class IncomeRouteSwitchView(APIView):
         serializer = IncomeRouteSwitchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
+        if refuses_str_route(application, d['income_route']):   # request #88: the same rule as the PATCH
+            return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
         switch_income_route(application, route=d['income_route'],
                             earner=d.get('income_earner', ''),
                             members=d.get('income_working_members', []), by='student')
