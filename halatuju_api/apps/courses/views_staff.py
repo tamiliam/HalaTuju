@@ -525,6 +525,7 @@ class AdminListView(PartnerAdminMixin, APIView):
                 # the screen renders a word rather than re-deriving the rule — the same split
                 # `_reviewer_dict` / `reviewerTable.ts` uses.
                 'invitation': _invitation_dict(invites.get(a.id)),
+                'intended_role': intended_role(a, invitations=grouped.get(a.id, [])) if a.first_seen_at is None else None,
                 **seats[a.id],
                 'photo_url': cards[a.id]['photo_url'], **({'phone': cards[a.id]['phone']} if phones else {}),
             })

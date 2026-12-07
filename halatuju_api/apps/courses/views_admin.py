@@ -204,6 +204,7 @@ def _invitation_dict(inv):
         return None
     from apps.scholarship import public as scholarship_public
     return {
+        'id': inv.id,   # S6b: so the screen can Resend or Cancel this invitation
         'status': scholarship_public.invitations.status_of(inv),
         'sent_at': inv.last_sent_at.isoformat() if inv.last_sent_at else None,
         'send_count': inv.send_count,

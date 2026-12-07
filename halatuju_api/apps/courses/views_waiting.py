@@ -37,6 +37,8 @@ class WaitingToReplyView(PartnerAdminMixin, APIView):
                 rows = rows.none()
         rows = [a for a in rows if not a.is_super]
         grouped = _invitations_grouped(rows)
+        # Q4: a cancelled invitation leaves the list (the latest invitation's status, from the same preload).
+        rows = [a for a in rows if not (grouped.get(a.id) and _invitation_dict(grouped[a.id][0])['status'] == 'revoked')]
         data = []
         for a in rows:
             invs = grouped.get(a.id, [])

@@ -75,6 +75,8 @@ Owner rulings of 6 Dec 2026 (Invite > Sign-in > Membership > Role; Q1 to Q8; see
 
 ### S6b
 
+- **S6b API fields:** each Waiting to reply row's `invitation` now carries its `id` (so the web can Resend or Cancel); a cancelled (revoked) invitation leaves that list (owner Q4), the others stay; the People list (`/admin/admins/`) carries `intended_role` for a never-signed-in invitee (null for everyone else), both from the one-query invitation preload. Tests: `test_s6b_api_fields.py`.
+
 ### feat: S6b - readers move to the stored membership; an invitee holds no role (ACCESS-BY-SWITCHES, 2026-12-07)
 
 Owner rule of 6 Dec 2026: Invite > Sign-in > Membership > Role. An invitee (never signed in) is not a member, and only members hold roles. Deploy order: `docs/plans/s6b-deploy-order.md`.
