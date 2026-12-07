@@ -166,8 +166,10 @@ def _academic_doc(doc, dt):
     # V4: the promoted academic docs field-extract; a blank/wrong image is held for re-upload
     # rather than silently resolving its request. A real read ('ok') accepts. Semester method Phase 1:
     # a semester result read as 'unreadable' (a failed or empty read) is held too; the school-leaving
-    # certificate keeps its old rule.
-    sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')
+    # certificate keeps its old rule. TD-NEW-SEM320: a stored 'ok' on an exam-body final in the semester
+    # slot is 'wrong_doc' here, as on its red Type chip (`semester_status.stored_verdict`).
+    from .semester_status import stored_verdict
+    sv = stored_verdict(dt, getattr(doc, 'vision_fields', None))
     if sv in ('', 'review_manually'):
         return 'pending'
     if sv == 'wrong_doc' or (sv == 'unreadable' and dt == 'semester_result'):
