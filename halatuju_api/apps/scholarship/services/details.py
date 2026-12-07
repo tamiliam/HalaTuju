@@ -39,7 +39,10 @@ def save_application_details(application, data):
     sends it here so the student saves everything with one button.
     """
     from .. import family
+    from ..family_earners import earners_frozen
     deeper = {k: data[k] for k in _DEEPER_FIELDS if k in data}
+    if earners_frozen(application):     # family list P2, review round 1: a stamped list never
+        deeper.pop('income_working_members', None)     # moves again; the browser's ticks are ignored
     # Normalise the optional member pool to a safe shape before persisting.
     if 'other_family_members' in deeper:
         deeper['other_family_members'] = family.clean_other_members(deeper['other_family_members'])

@@ -173,11 +173,13 @@ class TestDatabaseReaders(TestCase):
             {'role': 'mother', 'name': 'Sample Name B', 'document_ids': sorted([slip.id, ic.id])}])
         self.assertEqual(_income_earning_members(app), ['father'])
 
-    def test_a_retired_members_paper_is_not_archived(self):
+    def test_a_retired_members_paper_is_not_archived_and_does_not_count(self):
+        # review round 1, engine: a worked-out case counts the papers of WORKERS only, as the
+        # frozen list does after the decision; the pensioner's paper is kept, not archived
         app = self.make(mother_occupation='retired')
         create_document(app, 'epf', storage_path='p/1', household_member='mother')
         self.assertEqual(archived_earners(app), [])
-        self.assertEqual(_income_earning_members(app), ['father', 'mother'])
+        self.assertEqual(_income_earning_members(app), ['father'])
 
     def test_a_superseded_paper_is_not_archived(self):
         from django.utils import timezone
@@ -252,7 +254,11 @@ class TestRouteSwitch(TestCase):
         app = self.make()
         s = IncomeRouteSwitchSerializer(data={'income_route': 'salary'}, context={'application': app})
         self.assertTrue(s.is_valid(), s.errors)
-        switch_income_route(app, route='salary', members=['mother'], by='student')
+        with self.assertLogs('apps.scholarship.services', level='INFO') as logs:
+            switch_income_route(app, route='salary', members=['mother'], by='student')
+        line = next(m for m in logs.output if 'income_route_switch' in m)
+        self.assertIn('members=- ', line)               # the STORED list is logged, not the ticks
+        self.assertNotIn('mother', line)
         app.refresh_from_db()
         self.assertEqual(app.income_route, 'salary')
         self.assertEqual(app.income_working_members, [])

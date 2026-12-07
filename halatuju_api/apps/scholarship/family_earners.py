@@ -63,12 +63,20 @@ def _salary_with_roster(app, route=None):
     return (route or '').strip() == 'salary' and _has_roster(app)
 
 
+def earners_frozen(app):
+    """True once the decision stamped the row (``earners_frozen_at`` set). From then on the list
+    and the stamp never move again: not on a reopen, a cancelled reopen, an award revert or a
+    second decision (review round 1). Read even inside ``derivation_off``."""
+    return getattr(app, 'earners_frozen_at', None) is not None
+
+
 def derives(app, route=None):
-    """True when the earner list is worked out from the roster: the case is not decided, the
-    income route is salary (or ``route``, for a switch about to happen) and a structured roster
-    is filled in. A row without a status (a test stand-in) reads its stored ticks."""
+    """True when the earner list is worked out from the roster: the case is not decided, not
+    stamped (``earners_frozen``: a reopened stamped case reads its stored list), the income route
+    is salary (or ``route``, for a switch about to happen) and a structured roster is filled in. A
+    row without a status (a test stand-in) reads its stored ticks."""
     from .family import DECIDED_STATUSES
-    if _DERIVATION_OFF.get():
+    if _DERIVATION_OFF.get() or earners_frozen(app):
         return False
     status = getattr(app, 'status', None)
     if not isinstance(status, str) or not status or status in DECIDED_STATUSES:
@@ -90,10 +98,11 @@ def no_paper_fallback(app):
 
 def paper_roles(app):
     """The roles whose tagged papers may count, or None when the old rule applies (every tagged
-    paper counts). A worked-out case: the display list (workers and pensioners). A stamped case:
-    its frozen ``income_working_members`` list, read as stored, never worked out again."""
+    paper counts). A worked-out case: the evidence list (workers only, review round 1: a
+    pensioner's paper counts neither before nor after the decision). A stamped case: its frozen
+    ``income_working_members`` list, read as stored, never worked out again."""
     if derives(app):
-        return set(display_roles(app))
+        return set(evidence_roles(app))
     if stamped(app):
         stored = getattr(app, 'income_working_members', None)
         return {m for m in stored if m in EARNER_ROLES} if isinstance(stored, (list, tuple)) else set()
@@ -119,7 +128,8 @@ def _people(app):
     A brother or sister on "other" whose own words say they study is left out
     (``gaps.check2_entries``), and so is one on "other" when the student said a sibling studies
     and the role has no real job code (``gaps._studying_sibling_on_other``, request #864): we do
-    not ask a student for a payslip. A pensioner is never left out that way."""
+    not ask a student for a payslip. A pensioner is never left out that way, and neither is a
+    worker with a payslip or EPF tagged to their role (``_has_pay_paper``, review round 1)."""
     from .income_engine.gaps import _entry_code, _studying_sibling_on_other, check2_entries
     out = []
     for role in ('father', 'mother'):
@@ -132,11 +142,21 @@ def _people(app):
         studies = _studying_sibling_on_other(app, role, codes)
         for entry, code in zip(entries, codes):
             kind = _earner_kind(code)
-            if kind == 'work' and studies:
+            if kind == 'work' and studies and not _has_pay_paper(app, role):
                 continue
             if kind:
                 out.append((role, _stripped(entry.get('name')), kind))
     return out
+
+
+def _has_pay_paper(app, role):
+    """True when a live payslip or EPF is tagged to ``role``: that person works, whatever the
+    student said about a sibling studying. False on a stand-in without documents."""
+    from .document_snapshot import tagged_members
+    try:
+        return role in tagged_members(app, ('salary_slip', 'epf'))
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def _roles(app, kinds):
@@ -214,10 +234,14 @@ def hashed_earners(app, stored):
     return stored if same_set(stored, derived) else derived
 
 
-def switch_members(app, members):
-    """The value the route switch writes to ``income_working_members`` on the salary route: the
-    browser's ticks, except on a worked-out case, where the stored value stays as it is."""
-    return app.income_working_members if derives(app) else list(members)
+def switch_members(app, route, members):
+    """The value the route switch writes to ``income_working_members``. A stamped row keeps its
+    stored list on either route (review round 1: the browser's ticks are ignored). Else the STR
+    route clears it, a worked-out salary case keeps the stored value, and any other salary case
+    takes the browser's ticks."""
+    if earners_frozen(app) or (route == 'salary' and derives(app)):
+        return app.income_working_members
+    return list(members) if route == 'salary' else []
 
 
 def freeze_earners_on_save(app, save_kwargs):
@@ -226,11 +250,13 @@ def freeze_earners_on_save(app, save_kwargs):
     list into ``income_working_members`` (kept as it is when it is the same set) and stamp
     ``earners_frozen_at`` (now). Mutates ``save_kwargs``: when the caller passed ``update_fields``
     both columns are added to it, or the write would be lost. A new row, a save that does not
-    write the status, or a row that was already decided is left alone, so the stamp and the list
-    never move again. Costs one query, and only on a save into a decided status."""
+    write the status, a row that was already decided, or a row already stamped (a reopened case
+    decided again) is left alone, so the stamp and the list never move again. Costs one query,
+    and only on a save into a decided status."""
     from django.utils import timezone
     from .family import DECIDED_STATUSES
-    if app._state.adding or app.pk is None or (app.status or '') not in DECIDED_STATUSES:
+    if (app._state.adding or app.pk is None or earners_frozen(app)
+            or (app.status or '') not in DECIDED_STATUSES):
         return
     fields = save_kwargs.get('update_fields')
     if fields is not None and 'status' not in fields:

@@ -543,7 +543,7 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
     switch through the broad details PATCH would revert profile_complete → shortlisted the
     moment the salary route's new docs are unmet — the trap this endpoint avoids.)
 
-      route='str'    → income_earner set, income_working_members cleared.
+      route='str'    → income_earner set, income_working_members cleared (a stamped row keeps it).
       route='salary' → income_working_members set, income_earner cleared.
     """
     members = list(members or [])
@@ -551,18 +551,18 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
     if route == 'str':
         application.income_route = 'str'
         application.income_earner = earner or ''
-        application.income_working_members = []
-    elif route == 'salary':   # family list P2: a worked-out case ignores the ticks (switch_members)
-        from ..family_earners import switch_members
+    elif route == 'salary':
         application.income_route, application.income_earner = 'salary', ''
-        application.income_working_members = switch_members(application, members)
     else:
         raise ValueError(f'switch_income_route: bad route {route!r}')
+    from ..family_earners import switch_members   # family list P2: worked-out or stamped keeps it
+    application.income_working_members = switch_members(application, route, members)
     application.save(update_fields=['income_route', 'income_earner', 'income_working_members'])
     # Audit (owner's call: audit-log only, no officer pre-interview flag). Cloud Logging
-    # is the durable trail; no in-app surface + no migration.
+    # is the durable trail; no in-app surface + no migration. The STORED list is logged.
     logger.info('income_route_switch app=%s from=%s to=%s earner=%s members=%s by=%s',
-                application.id, from_route or '(none)', route, earner or '-', members or '-', by)
+                application.id, from_route or '(none)', route, earner or '-',
+                application.income_working_members or '-', by)
     from ..resolution import sync_resolution_items
     sync_resolution_items(application)
     return application

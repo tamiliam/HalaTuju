@@ -56,6 +56,7 @@ SAFETY (LL5 phase C1b).
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import string
@@ -153,18 +154,32 @@ def _in_review(twin) -> bool:
     return verdict_context.stage_facts(twin)['in_review_status'] is True
 
 
+def _twin_reading(app):
+    """The earner list the twins read must be their source row's (family list P2, review round 1). A
+    stamped row, or one whose list is worked out today, reads the same on every copy (the stamp travels
+    with the copy). Any other row reads its stored ticks, so the twins do too: derivation off, or an
+    undecided twin would work the list out of the roster while its source does not."""
+    from apps.scholarship import family_earners
+    if family_earners.derives(app) or family_earners.stamped(app):
+        return contextlib.nullcontext()
+    return family_earners.derivation_off()
+
+
 def _by_twin(app, stored_fingerprint, status_codes, build_verdict):
     """``(fingerprint, note, snapshot)`` from the twins once today's fingerprint differs from the stored
-    one, or None when no twin matches (see THE STAGE). Snapshots are built on the copies only."""
-    matches = [twin for twin in _other_stage_twins(app, status_codes) if _fingerprint(twin) == stored_fingerprint]
-    if not matches:
-        return None
-    if not all(_in_review(twin) for twin in matches):
-        return None, 'decided_group_twin' if len(matches) == 1 else 'twin_not_unique', None
-    snapshots = [_lens_snapshot(twin, build_verdict) for twin in matches]
-    if len({json.dumps(snapshot, sort_keys=True) for snapshot in snapshots}) > 1:
-        return None, 'twin_not_unique', None
-    return stored_fingerprint, lens_human.RECOVERED_BY_TWIN, snapshots[0]
+    one, or None when no twin matches (see THE STAGE). Snapshots are built on the copies only, and every
+    copy reads its source row's earner list (`_twin_reading`)."""
+    with _twin_reading(app):
+        matches = [twin for twin in _other_stage_twins(app, status_codes)
+                   if _fingerprint(twin) == stored_fingerprint]
+        if not matches:
+            return None
+        if not all(_in_review(twin) for twin in matches):
+            return None, 'decided_group_twin' if len(matches) == 1 else 'twin_not_unique', None
+        snapshots = [_lens_snapshot(twin, build_verdict) for twin in matches]
+        if len({json.dumps(snapshot, sort_keys=True) for snapshot in snapshots}) > 1:
+            return None, 'twin_not_unique', None
+        return stored_fingerprint, lens_human.RECOVERED_BY_TWIN, snapshots[0]
 
 
 def _recompute(app, current_key_check, status_codes, build_verdict):
