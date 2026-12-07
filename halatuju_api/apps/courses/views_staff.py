@@ -401,6 +401,15 @@ class AdminResendView(PartnerAdminMixin, APIView):
         # Google or existing login — TD-440) is never reset: `reissue_credential` answers no
         # password and the "sign in as you always do" note is re-sent. Otherwise a fresh temp
         # password AND a fresh TTL clock (shared with the source and mentor Resends).
+        # S6b fix A5: a bare invitee's role is its INVITATION's: the open one's (a refresh keeps it) or,
+        # with none open, the latest one's intended role; none recoverable is refused before any reset.
+        role = target.role
+        if role == staff_tables.BARE_ROLE:
+            role = (target.invitations.filter(audience='staff').exclude(role='').order_by('-created_at')
+                    .values_list('role', flat=True).first())
+            if not role:
+                return Response({'error': f'{target.name} has no invitation role to re-send.',
+                                 'code': 'no_intended_role'}, status=409)
         temp_password, err = staff_reinvite.reissue_credential(target)
         if err == 'not_configured':
             return Response({'error': 'Supabase service role key not configured'}, status=500)
@@ -412,12 +421,10 @@ class AdminResendView(PartnerAdminMixin, APIView):
         # above. Two clocks would let this screen say "still valid" about a password the login gate
         # already refuses. `credential_issued` reflects what THIS send did: a target with no UID is
         # sent no password, so it stays false and the screen says "no reply" rather than "expired".
-        # S6b: a bare invitee's role is the INVITATION's (''), never its account's `member`.
-        bare = target.role == staff_tables.BARE_ROLE
-        inv = _record_invitation(target, '' if bare else target.role, target.owning_organisation,
+        inv = _record_invitation(target, role, target.owning_organisation,
                                  invited_by=admin, credential_issued=bool(temp_password))
         emailed = send_partner_welcome_email(
-            target.email, target.name, (inv.role if bare and inv else target.role), temp_password=temp_password,
+            target.email, target.name, role, temp_password=temp_password,
             ref=(f'invitation {inv.pk}' if inv else None),
         )
         _record_invitation_send(inv, emailed, 'send failed', actor=admin)

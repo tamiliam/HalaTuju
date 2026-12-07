@@ -260,3 +260,35 @@ class FixA3A4SignInGuardsTest(_Base):
             r = authed_client(acct).get('/api/v1/admin/role/')
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertIn('reviewers', r.json()['tables'])
+
+
+@override_settings(**SUPABASE)
+class FixA5ResendKeepsTheIntendedRoleTest(_Base):
+    """S6b fix A5: a bare invitee with no OPEN invitation is re-sent with the latest invitation's intended
+    role; with none recoverable, Resend refuses 409 `no_intended_role` before any password reset."""
+
+    def _resend(self, acct):
+        with patch('apps.courses.staff_reinvite.reissue_credential', return_value=('pw', None)) as reset, \
+                patch('apps.courses.views_staff.send_partner_welcome_email', return_value=True) as sent:
+            r = authed_client(self.lead).post(f'/api/v1/admin/admins/{acct.pk}/resend/')
+        return r, reset, sent
+
+    def test_no_open_invitation_falls_back_to_the_latest_intended_role(self):
+        r = self.invite(self.lead, 'a5-fallback@example.com', role='admin', name='Test Invitee')
+        self.assertIn(r.status_code, (200, 201), r.content[:300])
+        acct = PartnerAdmin.objects.get(email='a5-fallback@example.com')
+        Invitation.objects.filter(partner_admin=acct).update(revoked_at=timezone.now())
+        r, _reset, sent = self._resend(acct)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(sent.call_args.args[2], 'admin')
+        fresh = Invitation.objects.filter(partner_admin=acct, revoked_at__isnull=True).get()
+        self.assertEqual(fresh.role, 'admin')
+
+    def test_no_recoverable_role_is_refused_409_before_any_reset(self):
+        from apps.scholarship.tests.factories import make_admin
+        acct = make_admin('member', owning_org=self.org, email='a5-none@example.com')
+        r, reset, sent = self._resend(acct)
+        self.assertEqual((r.status_code, r.json()['code']), (409, 'no_intended_role'))
+        reset.assert_not_called()
+        sent.assert_not_called()
+        self.assertFalse(Invitation.objects.filter(partner_admin=acct).exists())
