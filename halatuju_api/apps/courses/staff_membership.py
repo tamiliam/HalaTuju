@@ -246,9 +246,17 @@ def join_invited(admin, invitation):
     that role and its preset keys as an explicit list (`staff_tables.invite_permissions`, what an Add
     writes), then `join` opens that ONE membership row (``joined_by`` = the inviter). Not best-effort:
     the caller (`invitations.arrive`) runs it in the first-seen transaction, so a failure leaves nothing
-    half-joined. A NON-bare account is a mentor or source login (no team role: `sync` joins nothing) or
-    a row INVITED BEFORE S6b, labelled and never signed in, so never seeded by D1: its first sign-in is
-    seeded by D1's own rule (`sync`), so it joins what it was invited to. Returns ``(joined, left)``."""
+    half-joined.
+
+    JOINS NOTHING (fix A3): with no open ``invitation`` (expired, cancelled or absent: the join lapsed with
+    it, bare or labelled alike), or for a revoked or archived row (a suspended person never joins at
+    sign-in; `may_hold_roles` still keeps a suspended MEMBER's seats, so a Restore gives them back).
+    A NON-bare account with an open invitation is a mentor or source login (no team role: `sync` joins
+    nothing) or a row INVITED BEFORE S6b, labelled and never signed in, so never seeded by D1: its first
+    sign-in is seeded by D1's own rule (`sync`), so it joins what it was invited to. Returns
+    ``(joined, left)``."""
+    if invitation is None or not admin.is_active or admin.archived_at is not None:
+        return [], []
     role = getattr(invitation, 'role', '') or ''
     if not (admin.role == staff_tables.BARE_ROLE and staff_tables.joins_at_sign_in(role)):
         return sync(admin, by=getattr(invitation, 'invited_by', None), invitation=invitation)

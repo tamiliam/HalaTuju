@@ -245,43 +245,28 @@ def _record_invitation_send(inv, ok, error='', actor=None):
 
 
 def _touch_seen(admin):
-    """Record that this person opened the console. Returns True the FIRST time only.
+    """Record that this person opened the console: `last_seen_at` only (the analogue of
+    `views_sponsor._touch_last_seen`).
 
-    The analogue of `views_sponsor._touch_last_seen`, which has been doing this for sponsors since
-    July while staff had nothing at all — the reason an invitation that was never acted on has been
-    indistinguishable from a colleague of a year.
+    S6b fix A4: `first_seen_at` is NOT stamped here any more. Its one writer at sign-in is
+    `invitations.arrive`, whose conditional UPDATE (rowcount 1 exactly once in a row's life) also
+    accepts the invitation and joins its role in one transaction; a second writer here could stamp a
+    row "signed in" with no join (an archived or revoked row, or `arrive` losing a race).
 
-    Two writes, because they answer two questions:
-
-    - **`first_seen_at` is a single conditional UPDATE**, filtered on the column still being NULL.
-      That makes it atomic and idempotent, and the rowcount is `1` exactly once in the row's life —
-      no second query needed, and it cannot double-fire under concurrent requests. **That rowcount
-      is the invitation-acceptance hook**, which is why this returns a bool.
-    - **`last_seen_at` is throttled**, because "are they still with us?" is measured in days and an
-      UPDATE on every console request buys no extra information.
-
-    `.update()` not `.save()`: never touches another field, cannot race with a concurrent write,
-    and a visit does not read as an edit to the account.
-
-    Best-effort throughout — nobody's console breaks because we could not record that they used it.
+    `last_seen_at` is throttled ("are they still with us?" is measured in days). `.update()` not
+    `.save()`: never touches another field, and a visit does not read as an edit to the account.
+    Best-effort — nobody's console breaks because we could not record that they used it.
     """
     from datetime import timedelta
-    first = False
     try:
         now = timezone.now()
-        if admin.first_seen_at is None:
-            first = bool(PartnerAdmin.objects.filter(pk=admin.pk, first_seen_at__isnull=True)
-                         .update(first_seen_at=now))
-            if first:
-                admin.first_seen_at = now
         hours = getattr(settings, 'ADMIN_SEEN_THROTTLE_HOURS', 24)
         if admin.last_seen_at and (now - admin.last_seen_at) < timedelta(hours=hours):
-            return first
+            return
         PartnerAdmin.objects.filter(pk=admin.pk).update(last_seen_at=now)
         admin.last_seen_at = now
     except Exception:   # noqa: BLE001 — telemetry must never break the caller
         pass
-    return first
 
 
 class AdminRoleView(PartnerAdminMixin, APIView):
@@ -303,12 +288,14 @@ class AdminRoleView(PartnerAdminMixin, APIView):
         # S6b: the FIRST arrival stamps first_seen_at, accepts the invitation and JOINS its role in ONE
         # transaction (`invitations.arrive`); a failure refuses, retryable, with nothing written.
         from apps.scholarship import public as scholarship_public
-        try:
-            if admin.first_seen_at is None and scholarship_public.invitations.arrive(admin):
-                staff_activity_hook.record(admin, 'first_sign_in')   # S3; best-effort, never raises
-        except Exception as exc:   # noqa: BLE001 — refused whole, never half-joined
-            logger.warning('First sign-in refused for admin %s: %s', admin.pk, type(exc).__name__)
-            return Response({'error': 'Please try again.', 'code': 'sign_in_retry'}, status=503)
+        if admin.first_seen_at is None:
+            try:
+                if scholarship_public.invitations.arrive(admin):
+                    staff_activity_hook.record(admin, 'first_sign_in')   # S3; best-effort, never raises
+            except Exception as exc:   # noqa: BLE001 — refused whole, never half-joined
+                logger.warning('First sign-in refused for admin %s: %s', admin.pk, type(exc).__name__)
+                return Response({'error': 'Please try again.', 'code': 'sign_in_retry'}, status=503)
+            admin = self._find_admin(request) or admin   # fix A4: the join (or a racer's) is read fresh
         _touch_seen(admin)   # last_seen_at only now: the first-seen stamp is `arrive`'s
         reviewer_profile_complete = scholarship_public.reviewer_profile_complete
         from . import org_config

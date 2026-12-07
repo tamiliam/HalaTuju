@@ -365,14 +365,16 @@ def arrive(admin, now=None):
     a failure, with nothing written and ``admin.first_seen_at`` back to None: `AdminRoleView` refuses
     the sign-in with a retryable error, so nobody is ever left signed in but half-joined.
     A cancelled or run-out invitation is not open, so it joins nothing: the person signs in a bare
-    member with no role (an org admin may Add them)."""
+    member with no role (an org admin may Add them). An archived or revoked row is not stamped at all
+    (returns False): only an active, unarchived row arrives (fix A3)."""
     from django.db import transaction
     from apps.courses.public import PartnerAdmin, staff_membership
     now = now or timezone.now()
     try:
         with transaction.atomic():
-            if not PartnerAdmin.objects.filter(pk=admin.pk, first_seen_at__isnull=True).update(
-                    first_seen_at=now):
+            # fix A3: an archived or revoked row is never stamped "signed in" (and so never joins)
+            if not PartnerAdmin.objects.filter(pk=admin.pk, first_seen_at__isnull=True, archived_at__isnull=True,
+                                               is_active=True).update(first_seen_at=now):
                 return False
             admin.first_seen_at = now
             staff_inv = Invitation.objects.filter(

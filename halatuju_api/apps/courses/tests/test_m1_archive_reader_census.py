@@ -58,7 +58,7 @@ CENSUS = {
     C + 'supabase_admin.py::link_login': (2, 'ACTIVE', 'links an active row only'),
     C + 'views_admin.py::PartnerAdminMixin._find_admin': (2, 'ACTIVE', 'the caller: active only'),
     C + 'views_admin.py::_invitations_for': (1, 'OWN_ROW', 'rows of an already filtered list'),
-    C + 'views_admin.py::_touch_seen': (2, 'OWN_ROW', "the caller's own row"),
+    C + 'views_admin.py::_touch_seen': (1, 'OWN_ROW', "the caller's own row"),
     C + 'views_staff.py::AdminDeleteView._delete_locked': (1, 'FENCED', '_deletable_now -> the fence'),
     C + 'views_staff.py::AdminInviteView.post': (1, 'ARCHIVE', 'archived -> restore or not_invitable'),
     C + 'views_staff.py::AdminListView.get': (1, 'FILTERED', 'the staff list'),

@@ -174,3 +174,89 @@ class ReinviteAndRestoreJoinNothingTest(_Base):
                                                 owning_org=self.org, temp_password='pw')
         self.assertIsNone(err)
         self.assertFalse(_rows(row).filter(left_at__isnull=True).exists())
+
+
+@override_settings(**SUPABASE)
+class FixA3A4SignInGuardsTest(_Base):
+    """S6b fix round A3 / A4: only an active, unarchived row arrives; an expired or absent invitation joins
+    nothing, bare or labelled; the first admin/role answer reads the join fresh."""
+
+    def _labelled(self, email, *, inv=True, **kw):
+        from apps.scholarship.tests.factories import make_admin
+        with unjoined():                     # a labelled invitee written before S6b: no row, never signed in
+            acct = make_admin('reviewer', owning_org=self.org, email=email, **kw)
+        if inv:
+            Invitation.objects.create(audience='staff', email=email, role='reviewer', partner_admin=acct,
+                                      organisation=self.org, invited_by=self.lead)
+        return acct
+
+    def _bare(self, email, **kw):
+        r = self.invite(self.lead, email, name='Test Invitee')
+        self.assertIn(r.status_code, (200, 201), r.content[:300])
+        acct = PartnerAdmin.objects.get(email=email)
+        if kw:
+            PartnerAdmin.objects.filter(pk=acct.pk).update(**kw)
+            acct.refresh_from_db()
+        return acct
+
+    def _arrive(self, acct):
+        from apps.scholarship.invitations import arrive
+        return arrive(acct)
+
+    def test_an_archived_row_is_never_stamped_and_joins_nothing(self):
+        acct = self._bare('a3-archived@example.com', archived_at=timezone.now())
+        self.assertFalse(self._arrive(acct))
+        acct.refresh_from_db()
+        self.assertIsNone(acct.first_seen_at)
+        self.assertEqual(acct.role, 'member')
+        self.assertFalse(_rows(acct).exists())
+
+    def test_a_revoked_row_is_never_stamped_and_joins_nothing(self):
+        acct = self._bare('a3-revoked@example.com', is_active=False)
+        self.assertFalse(self._arrive(acct))
+        acct.refresh_from_db()
+        self.assertIsNone(acct.first_seen_at)
+        self.assertFalse(_rows(acct).exists())
+
+    def test_join_invited_itself_refuses_a_revoked_row(self):
+        from apps.courses import staff_membership
+        acct = self._labelled('a3-revoked-join@example.com', is_active=False, first_seen_at=timezone.now())
+        inv = Invitation.objects.get(partner_admin=acct)
+        self.assertEqual(staff_membership.join_invited(acct, inv), ([], []))
+        self.assertFalse(_rows(acct).exists())
+
+    def test_a_labelled_row_with_an_expired_invitation_joins_nothing(self):
+        acct = self._labelled('a3-expired@example.com')
+        Invitation.objects.filter(partner_admin=acct).update(
+            expires_at=timezone.now() - timezone.timedelta(days=1), credential_issued=True)
+        self.assertTrue(self._arrive(acct))
+        self.assertFalse(_rows(acct).exists())
+
+    def test_a_labelled_row_with_no_invitation_joins_nothing(self):
+        acct = self._labelled('a3-absent@example.com', inv=False)
+        self.assertTrue(self._arrive(acct))
+        self.assertFalse(_rows(acct).exists())
+
+    def test_a_labelled_pre_s6b_invitee_first_answer_lists_their_tables(self):
+        """A4: the sync path never updates the instance's flags; the answer re-reads them."""
+        acct = self._labelled('a4-first@example.com')
+        r = authed_client(acct).get('/api/v1/admin/role/')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertIn('reviewers', r.json()['tables'])
+        self.assertEqual(list(_rows(acct).values_list('role', flat=True)), ['reviewer'])
+
+    def test_a_lost_race_still_answers_fresh(self):
+        """A4: `arrive` returning False (another request joined first, AFTER this one read the caller)
+        still answers with the join."""
+        from apps.courses import staff_membership
+        acct = self._bare('a4-race@example.com')
+
+        def racer_won(admin, now=None):
+            PartnerAdmin.objects.filter(pk=admin.pk).update(role='reviewer', first_seen_at=timezone.now())
+            staff_membership.join(PartnerAdmin.objects.get(pk=admin.pk), 'reviewer')
+            return False
+
+        with patch('apps.scholarship.invitations.arrive', side_effect=racer_won):
+            r = authed_client(acct).get('/api/v1/admin/role/')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertIn('reviewers', r.json()['tables'])
