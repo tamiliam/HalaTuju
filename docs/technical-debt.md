@@ -372,7 +372,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-524** - A hold verdict can reach QC accept with no amount - medium
 - **TD-531** - Multi-gift sprint scope: reviewers made without a gift choice; two readings of the case gift - medium - **FIXED (2026-11-07, multi-gift)**
 - **TD-540** - Drop the old `partner_admins.programme_id` column and its write-only mirror - low
-- **TD-541** - A non-super admin with no organisation reads every organisation's reviewers on the other reviewer endpoints - medium
+- **TD-541** - A non-super admin with no organisation reads every organisation's reviewers on the other reviewer endpoints - medium ✅ CLOSED 2026-12-07 (S6b)
 - **TD-542** - The case-assign picker greys by the application's gift only; the server also accepts the cohort's gift - low
 - **TD-543** - Audit gaps: refused set-gifts requests and invite-time gifts write no audit line - low
 - **TD-546** - One shared CRON_SECRET opens every cron job (SEC-05) - low - **FIXED (2026-11-07, A1.9a)**
@@ -8671,9 +8671,11 @@ inside the locked block; the lock rule). *(A · S)*
 
 **Raised 2026-11-07 by the multi-gift reviewers sprint.** A reviewer's gifts now live in `reviewer_gifts` (TD-531). Nothing reads `PartnerAdmin.programme` any more, but the column is kept so a rollback of the web or API finds it filled: `apps/courses/staff_gift.set_gifts` still writes it (the one gift when exactly one is chosen, else NULL). **Fix:** once the multi-gift deploy has run cleanly for a while, remove the mirror in `set_gifts`, drop the field from `PartnerAdmin` with a migration, and apply the column drop to the live database with the owner's yes. Check `docs/decisions.md` and the cutover SQL docs for any reader first. *(A · S)*
 
-### [TD-541] A non-super admin with no organisation reads every organisation's reviewers on the other reviewer endpoints - medium
+### [TD-541] A non-super admin with no organisation reads every organisation's reviewers on the other reviewer endpoints - medium ✅ CLOSED 2026-12-07 (S6b)
 
 **Raised 2026-11-07 by the multi-gift adversarial review.** `_ReviewersBase._side` returns `org_id = None` for a non-super whose `owning_organisation` is empty, and `_reviewers` reads None as "no narrowing", so that account resolves every organisation's reviewers. The set-gifts endpoint now fails closed (404, regression test in `test_multi_gift_reviewers.py`). **Not fixed:** pause, restore, the list, the detail and the other endpoints built on `_reviewers`. **Fix:** make `_side` (or `_reviewers`) refuse a non-super with no organisation once, for all of them, then add one test per endpoint. *(A · S)*
+
+**Closed 2026-12-07 (S6b, 7bb53b3f8):** `_side` refuses `surface_gates.org_less_non_super` (403) for every endpoint built on it: the reviewers list, detail, pause, programme and system emails, and the invitations list, invite and cancel. The People list gives such a caller nothing. Tests in `test_s6b_api_fields.py`; the set-gifts endpoint's own 404 check is gone (unreachable).
 
 ### [TD-542] The case-assign picker greys by the application's gift only; the server also accepts the cohort's gift - low
 

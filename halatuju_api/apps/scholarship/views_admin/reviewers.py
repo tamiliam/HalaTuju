@@ -452,12 +452,8 @@ class AdminReviewerProgrammeView(_ReviewersBase):
             return err
         if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
             return self._deny_role()
-        # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving.
-        # ⚠ A non-super with NO organisation makes `_side` return org_id None, which `_reviewers` reads
-        # as "no narrowing" (every organisation). Fail closed here: 404, never every org's people
-        # (TD-541 logs the same gap on the other reviewer endpoints).
-        if org_id is None and not admin.is_super:
-            return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
+        # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
+        # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
         target = self._reviewers(org_id).filter(pk=pk).first()
         if target is None:
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
