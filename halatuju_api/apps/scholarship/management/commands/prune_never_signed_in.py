@@ -25,6 +25,8 @@ non-zero exit, a dry run too) when:
     invitation, or their own staff profile row (only their own profile screens create one);
   * any row still mentors a scholar (`staff_work.scholars_now`: open assignments `staff_mentor.leave` would
     end; owner: work is assigned only to someone with a role);
+  * a bucket-1 row has an ACTIVE mentor record, even with no scholars (mentoring is role work; bucket 1 never
+    calls `staff_mentor.leave`, which logs inside the transaction and writes no history);
   * a bucket-2/3 row has a footprint (`staff_footprint.footprint`), holds a group (`staff_tables.groups_to_leave`,
     or any open membership row), or its login is not PROVEN unused.
 Every bucket-2/3 login is read BEFORE any write. Proof is: no UID at all, or a Supabase read that succeeded,
@@ -155,6 +157,8 @@ def db_refusals(admin, bucket):
         out.append('sign of use: ' + ', '.join(signs))
     if n := staff_work.scholars_now(admin):
         out.append(f'mentors {n} scholar(s)')
+    if bucket == UPDATE and _active_mentor(admin):
+        out.append('active mentor record')   # role work: never ended here (no history row; `leave` logs in-txn)
     # No sole-org-admin check: `staff_delete_rules.is_sole_org_admin` counts only SIGNED-IN org admins, so it
     # is False for every never-signed-in row, and a row with any sign of use is refused above (pinned in tests).
     if bucket in DELETES:
@@ -163,6 +167,10 @@ def db_refusals(admin, bucket):
         if staff_tables.groups_to_leave(admin) or staff_membership.open_roles(admin):
             out.append('holds a group')
     return out
+
+
+def _active_mentor(admin):
+    return admin.mentor_id is not None and Mentor.objects.filter(pk=admin.mentor_id, deactivated_at=None).exists()
 
 
 def _mentor_word(admin):
@@ -212,7 +220,6 @@ def _lock_plan_rows(rows):
 def _bare(admin):
     """Bucket 1 under the lock. N1: one history row with what they held before (role and keys), as D1 writes."""
     before_role, before = admin.role, staff_permissions_admin.history_held(admin)
-    staff_mentor.leave(admin)   # 0 and nothing written unless a staff mentor (as `change_role`); none mentored here
     admin.role, admin.permissions = BARE, []
     admin.save(update_fields=['role', 'permissions'])
     staff_membership.close_all(admin, None)

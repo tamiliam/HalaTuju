@@ -59,9 +59,9 @@ only, from a scratchpad script. Never `set_session(readonly=True)` through the p
      job execution SUCCEEDS (exit 0). Any refusal makes the job execution FAIL (a non-zero exit, a dry run too)
      and the log ends in `dry run: REFUSED: N row(s) ... (ids ...)`; each refused row's line names its reasons:
      a stored sign of use in any bucket (`last_seen_at`, a staff activity row such as a first sign-in or an
-     accepted invitation, an accepted invitation, their own profile), mentoring a scholar now, the sole org
-     admin, and in buckets 2/3 a footprint, a group, or a login not proven unused (read failed, gone, another
-     id or email, or a sign-in). A failed execution writes nothing: show the owner those ids. Count 4 = 0 is
+     accepted invitation, an accepted invitation, their own profile), mentoring a scholar now, in bucket 1
+     an active mentor record (even with no scholars), and in buckets 2/3 a footprint, a group, or a login
+     not proven unused (read failed, gone, another id or email, or a sign-in). A failed execution writes nothing: show the owner those ids. Count 4 = 0 is
      the expected proof.
    - **Apply only on the owner's yes,** with the counts the dry run showed:
      `--args=manage.py,prune_never_signed_in,--apply,--expect-update,3,--expect-delete,2` (same command

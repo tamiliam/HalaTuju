@@ -267,12 +267,19 @@ class TestMentorAndOrgAdmin(_World):
 
     def test_a_pending_invitee_who_mentors_refuses_with_the_count(self):   # N4
         self.mentor(self.pending, 2)
-        out = self.refuses('mentor=yes scholars=2 REFUSE(mentors 2 scholar(s))')
+        out = self.refuses('mentor=yes scholars=2 REFUSE(mentors 2 scholar(s), active mentor record)')
         self.assertEqual(MentorAssignment.objects.filter(ended_at__isnull=True).count(), 2)   # nothing ended
 
-    def test_a_pending_invitee_with_a_mentor_record_and_no_scholars_is_bared(self):
+    def test_a_pending_invitee_with_an_active_mentor_record_and_no_scholars_refuses(self):   # round 3
         self.mentor(self.pending, 0)
-        self.assertIn(f'id={self.pending.pk} bucket=1 ', self.run_cmd())
+        self.refuses('mentor=yes scholars=0 REFUSE(active mentor record)')   # no AUDIT line, nothing written
+        mentor = Mentor.objects.get(pk=PartnerAdmin.objects.get(pk=self.pending.pk).mentor_id)
+        self.assertIsNone(mentor.deactivated_at)
+
+    def test_a_pending_invitee_with_a_deactivated_mentor_record_is_bared(self):
+        self.mentor(self.pending, 0)
+        Mentor.objects.filter(pk=PartnerAdmin.objects.get(pk=self.pending.pk).mentor_id).update(
+            deactivated_at=timezone.now())
         self.assertIn('mentor=yes scholars=0', self.run_cmd())
         self.apply()
         self.assertEqual(PartnerAdmin.objects.get(pk=self.pending.pk).role, 'member')
