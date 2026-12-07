@@ -44,7 +44,26 @@ only, from a scratchpad script. Never `set_session(readonly=True)` through the p
      limit is enforced only in the web app), and on S6b their first sign-in would make them a member with
      their label's keys.
 5. **Deploy the S6b services:** api; also web, if the web half rides in the same train.
-6. **D2 `prune_never_signed_in`,** when it exists (S6b-2d). Not before.
+6. **D2 `prune_never_signed_in`** (S6b-2d), on the `release-decisions` job image (the S6b image from step 1;
+   it needs the job's `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`). It touches only team rows (`admin`,
+   `finance`, `qc`, `reviewer`, `org_admin`, `member`) with `first_seen_at` NULL; never a super, mentor,
+   source or partner row. Bucket 1 (active, open invitation) becomes a bare invitee (`member`, no keys, open
+   memberships closed; the invitation keeps its role, they join at sign-in). Buckets 2 (revoked, or active
+   with no open invitation) and 3 (archived) are deleted as People -> Delete does: row, invitations,
+   history, then the unused login after the commit.
+   - **Dry run first (read-only, the default).** It prints one line per row by id (bucket, role, active,
+     archived, open invitation, intended role, login plan, login used) and the totals:
+     `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account tamiliam@gmail.com
+     --project gen-lang-client-0871147736 --args=manage.py,prune_never_signed_in`.
+     Expected: **3 updates (bucket 1), 2 deletes (1 in bucket 2, 1 in bucket 3)**, and no `REFUSE(...)`.
+     Any `REFUSE` (a footprint, a group, or a login not proven unused: read failed, gone, another id or
+     email, or a sign-in) stops the run whole: show the owner those ids. Count 4 = 0 is the expected proof.
+   - **Apply only on the owner's yes,** with the counts the dry run showed:
+     `--args=manage.py,prune_never_signed_in,--apply,--expect-update,3,--expect-delete,2` (same command
+     otherwise). If the counts differ, or any refusal holds, it writes nothing. One transaction; a login
+     that cannot be removed after the commit is reported (`login=failed`: remove it by hand in Supabase
+     Auth) and the row stays deleted.
+   - A second run is a no-op (0 / 0).
 
 ```sql
 -- (a) never-signed-in labelled rows, by role

@@ -92,6 +92,12 @@ CENSUS = {
         'S6a D1: memberships only for signed-in, not archived rows'),
     S + 'management/commands/seed_role_memberships.py::_write_if_still_null': (1, 'OWN_ROW',
         'S6a D1: writes the row in hand, from _fill_rows, only while it is still NULL (review F2)'),
+    S + 'management/commands/prune_never_signed_in.py::_candidates': (1, 'ARCHIVE',
+        'S6b D2: never-signed-in team rows, archived included on purpose (bucket 3 deletes them)'),
+    S + 'management/commands/prune_never_signed_in.py::_open_invitation': (1, 'OWN_ROW',
+        'S6b D2: the open staff invitation of the row in hand'),
+    S + 'management/commands/prune_never_signed_in.py::_apply_plan': (1, 'OWN_ROW',
+        'S6b D2: locks and re-judges the rows the plan holds (archived ones are bucket 3)'),
     S + 'management/commands/send_review_nudges.py::Command.handle.escalation_recipients':
         (1, 'ACTIVE', 'active org admins'),
     S + 'mentor_archive.py::archive': (1, 'ARCHIVE', 'the mentor archive itself'),
