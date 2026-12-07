@@ -10781,3 +10781,15 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-NEW-S6-admin-delete] The Django admin cannot delete a staff row that has role memberships - low
 
 **Raised 2026-12-06 (ACCESS-BY-SWITCHES S6a review F4).** `team_role_memberships.partner_admin` is PROTECT, so deleting a `PartnerAdmin` on the Django admin screen (or a `PartnerOrganisation` whose `org` CASCADE reaches one) is refused: Django shows its own "protected related objects" page, never a 500 (`apps/courses/tests/test_s6a_django_admin_membership.py`). This is on purpose for now: the Django admin does NOT call `staff_membership.erase_history`, because that would change what an erase means (only the Team page's erase and `mentor_invite.delete_mentor` may take the history). A super who truly needs the row gone uses the Team page's erase. **Fix:** decide with the owner whether the Django admin should offer a delete at all for staff rows (`has_delete_permission` False), or route it through the erase rules. *(S6a)*
+
+### [TD-NEW-S6b-picker] The assign picker lists by key; the hand-over needs a Reviewers seat - medium
+
+**Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b review).** The assign picker in `views_admin/lifecycle.py` lists by key (`team_holding(('review','see_all'))`), while `may_hand_to` needs a Reviewers seat. A seated Reviewer with no keys is missing from the picker, and a key holder with no seat is listed and then refused. Nobody can be handed a case wrongly (the refusal holds); the list is just not the same set as the rule. **Fix:** list the picker from the stored Reviewers membership (`staff_tables.in_reviewers`), in a sprint that may touch `lifecycle.py`, and pin both cases. *(S6b)*
+
+### [TD-NEW-S6b-orgadmin-label] The Admins table still seats an org-admin invitee by label until S6c - low
+
+**Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b review).** `staff_tables.in_admins` still seats an org-admin INVITEE in Admins by label until S6c. It opens nothing (the A2 gate holds every door shut) but shows in `tables`. **Fix:** S6c reads the stored membership for the lead tier too. *(S6b)*
+
+### [TD-NEW-S6b-autojoin] The test suite's auto-join hook can hide a writer that forgets to join - low
+
+**Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b review).** The autouse `post_save` hook in `conftest.py` (`factories.seed_joined`) joins every labelled `PartnerAdmin` a test creates, the shape D1 leaves in production. A production writer that sets a role label but forgets to join would therefore pass every test that relies on the hook. The guard file `apps/courses/tests/test_s6b_writers_join.py` drives each writer of a labelled row with the hook off, so it covers today's writers; a NEW writer needs a line there. The hook itself is not restricted. **Fix:** none needed beyond adding each new writer to the guard file. *(S6b)*

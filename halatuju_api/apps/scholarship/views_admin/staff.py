@@ -321,9 +321,10 @@ class AdminTeamCandidatesView(_AdminBase):
     (a super: every organisation, or ``?organisation=<id>``) the caller may act on, not in that table,
     whom an Add would accept. Revoked / inactive people and other organisations' are never listed.
 
-    An invitee who has never signed in STAYS addable here (owner, 2026-12-02) — they are not working
-    staff anywhere else, so the row carries ``signed_in`` (the one `staff_lifecycle.has_signed_in`
-    rule) and the sheet labels a False one "Not signed in yet"."""
+    An invitee who has never signed in is still LISTED, flagged ``signed_in`` False (the one
+    `staff_lifecycle.has_signed_in` rule; the sheet labels it "Not signed in yet"), but an Add of them is
+    refused ``not_arrived`` (S6b, owner: Invite > Sign-in > Membership > Role): they join the role they
+    were invited to at first sign-in, and only a member holds a role."""
 
     def get(self, request, table):
         from apps.courses import staff_permissions as sp

@@ -478,7 +478,7 @@ class TestScholarshipReachesCoursesThroughThePublicDoor(SimpleTestCase):
                          f'delete the line and lower the ceiling; or the scanner broke): {missing}')
 
     def test_the_allowlist_only_shrinks(self):
-        # 155 direct (file, module, name) entries today. Lower this when a line is deleted.
+        # 152 direct (file, module, name) entries today. Lower this when a line is deleted.
         self.assertLessEqual(len(SCHOLARSHIP_COURSES_ALLOWED), 152)
 
     def test_a_synthetic_new_direct_import_is_caught(self):
