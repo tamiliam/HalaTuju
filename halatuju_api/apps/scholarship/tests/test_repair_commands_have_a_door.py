@@ -64,11 +64,11 @@ DOCUMENTED_ROUTE = {
                                 'the release-decisions job args override (CLAUDE.md, How a change '
                                 'reaches production, item 12): --dry-run, then --apply, AFTER the API '
                                 'deploy. Idempotent; lead-gated.'),
-    'family_earners_dry_run': ('Family list P2 go-live step 2 (docs/deployment.md, Family list go-live): '
+    'family_earners_dry_run': ('Family list P2 go-live step 3 (docs/deployment.md, Family list go-live): '
                                'read-only, ids and counts only; run through the release-decisions job '
                                'args override (CLAUDE.md, How a change reaches production, item 12).'),
-    'family_quiet_sync': ('Family list P2 go-live step 3 (docs/deployment.md, Family list go-live): count, '
-                          'then --apply on its own owner yes, through the release-decisions job args '
+    'family_quiet_sync': ('Family list P2 go-live steps 4 and 8 (docs/deployment.md, Family list go-live): '
+                          'count, then --apply on its own owner yes, through the release-decisions job args '
                           'override (CLAUDE.md, How a change reaches production, item 12).'),
 }
 

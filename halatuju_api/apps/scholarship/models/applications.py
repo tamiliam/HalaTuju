@@ -384,6 +384,7 @@ class ScholarshipApplication(models.Model):
     # Check 2 STEP 2: when the student was first notified that clarify queries were raised
     # (sent once at submission, so they come back and answer). Idempotent.
     query_raised_notified_at = models.DateTimeField(null=True, blank=True)
+    family_catch_up_at = models.DateTimeField(null=True, blank=True)  # family_catch_up: the day-7 catch-up ran (once)
     # Partner comms (2026-07-26): when the referring organisation was told this student had
     # completed / had been awarded. Stamped by the hourly `send_partner_milestones` sweep, so
     # each milestone reaches a partner exactly once. NULL = not yet told. Same shape as

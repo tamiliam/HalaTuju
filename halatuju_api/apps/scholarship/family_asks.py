@@ -4,8 +4,10 @@ list, and the ONE rule for when raising one is silent.
 When the family list goes live, an OLD case (submitted before ``FAMILY_EARNERS_LIVE_AT``) gets a new
 set of family asks at its next ordinary sync. The student did nothing to cause them, so they must not
 send her an email of their own. "Silent" means only this: the raise does not clear
-``query_raised_notified_at``, so the hourly sweep does not announce it. The ask is still raised, still
-shows in the Action Centre and still counts in the daily reminder.
+``query_raised_notified_at``, so the hourly sweep does not announce it. The ask is still raised and
+still shows in the Action Centre, but no email of its own goes in the 7 days after go-live
+(``FAMILY_QUIET_DAYS``). On or after day 7 the catch-up (``family_quiet_sync --catch-up``; the rule is
+in ``family_catch_up.py``) lets the normal email go once for each old case whose family ask is still open.
 
 ``family_raise_is_silent`` is used by both sync doors (``check2_queries.sync_check2_queries`` and
 ``resolution.sync_resolution_items``) and covers the quiet pass (``quiet_sync``) too. A sync that also

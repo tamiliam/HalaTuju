@@ -278,27 +278,41 @@ commands is ids, counts and roles only.
    (`halatuju_api/cloudbuild.yaml:134`); after the deploy, check the job image matches the service image,
    because a failed job update only WARNs and the build goes on. If the train slips past
    the date, move it in the same commit, before the deploy. A case submitted before it gets no email of its
-   own for a newly visible family ask (the ask is still raised and still shows in the Action Centre and the
-   reminder); any other new ask emails as usual. Old cases are quiet only for 7 days after the date
-   (`FAMILY_QUIET_DAYS`); after that a family ask emails like any other.
-1. **Deploy the API first, never the web first.** Check the new revision serves (it is the one taking
-   traffic and answers on the health route) before step 2.
-2. **Dry run:** `--args=manage.py,family_earners_dry_run` (read-only; it rolls back whatever it touches).
-   Read buckets B to J in the job log. **The owner's yes is needed before step 3.**
-3. **Quiet sync, count first:** `--args=manage.py,family_quiet_sync` prints `Would sync <n> applications`.
+   own for a newly raised family ask in the 7 days after the date (`FAMILY_QUIET_DAYS`): the ask is still
+   raised and still shows in the Action Centre. Any other new ask emails as usual. After the 7 days a new
+   family ask emails like any other, and step 8 lets the normal email go once for each old case whose
+   family ask was raised in the quiet days and is still open.
+1. **Migrations, by hand, before the API deploy.** Scholarship `0221_family_sibling_split`,
+   `0222_earners_frozen_at` and `0223_family_catch_up_at`, and courses `0103_family_sibling_split`, each
+   with **the owner's yes** (the DDL and the ledger row are in each file's docstring). Skip any already
+   in the ledger. The new image reads these columns, so they come first.
+2. **Deploy the API first, never the web first.** Check the new revision serves (it is the one taking
+   traffic and answers on the health route), and check the job image matches the service image, before
+   step 3.
+3. **Dry run:** `--args=manage.py,family_earners_dry_run` (read-only; it rolls back whatever it touches).
+   Read buckets B to J in the job log. **The owner's yes is needed before step 4.**
+4. **Quiet sync, count first:** `--args=manage.py,family_quiet_sync` prints `Would sync <n> applications`.
    Then `--args=manage.py,family_quiet_sync,--apply` (a live write: **its own owner yes**) prints
    `Synced <n> applications quietly; ids=...` and `Cleared <m> notify stamps; ids=...`. The two sync
-   counts must match; if not, stop and ask. Note `<m>`: step 4 needs it.
-4. **Compare the empty-stamp rise with the cleared count.** Before step 3 and again after it, count the
+   counts must match; if not, stop and ask. Note `<m>`: step 5 needs it.
+5. **Compare the empty-stamp rise with the cleared count.** Before step 4 and again after it, count the
    undecided, submitted cases whose `query_raised_notified_at` is empty (a read-only count, through the
    lead's usual read route). A rise is EXPECTED: a non-family ask is news, so `--apply` clears its stamp
    and the hourly sweep emails that student as usual. Stop only if the rise is LARGER than the cleared
    count `<m>` that `--apply` printed: then something else is clearing stamps.
-5. **Deploy the web.**
-6. **After the next hourly sweep**, check the number of query emails sent is not above a normal hour's.
+6. **Deploy the web.**
+7. **After the next hourly sweep**, check the number of query emails sent is not above a normal hour's.
    If it is, stop and ask before anything else ships.
-
-The three new migrations of Family list P2 run only on the owner's yes at run time.
+8. **Day 7: the catch-up (last).** On or after `FAMILY_EARNERS_LIVE_AT` + 7 days. First check the job
+   image still matches the service image (it must carry the same date constant). Dry run:
+   `--args=manage.py,family_quiet_sync,--catch-up` prints `Would catch up <n> applications ...; ids=...`
+   (counts and ids only). Then, only with **its own owner yes**,
+   `--args=manage.py,family_quiet_sync,--catch-up,--apply` prints `Caught up <n> applications ...; ids=...`;
+   the two counts must match (if not, stop and ask). It sends no mail itself: it clears each old case's
+   notify stamp and stamps `family_catch_up_at`, so the next hourly sweep sends the normal "a few things
+   we need" email once. A second run selects nobody and sends nothing. Run before the day-7 line, it
+   selects nobody and writes nothing. A case the sweep would not email (a status other than
+   `profile_complete` or `interviewing`, or `CHECK2_STUDENT_QUERIES_ENABLED` off) is not selected.
 
 ### Environment variables (Cloud Run `halatuju-api`)
 
