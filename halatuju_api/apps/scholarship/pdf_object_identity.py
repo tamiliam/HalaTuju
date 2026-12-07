@@ -18,7 +18,9 @@ comments, a SUPERSET of every place either reader could find an object:
    pdfium (`_odd_header`): '3.', '+3', '0003', a 256-byte number pdfium cuts short, '3 0 %x<EOL>obj'. One
    anywhere refuses the file: no one can say which number pdfium gives it.
 3. An /ObjStm stream the cross-reference does not name (pdfium parses it; pypdf never looks) refuses the file.
-4. Every cross-reference row in every section (`pdf_xref_rows`), the rows pypdf ignores or overrides too.
+4. Every cross-reference row in every section (`pdf_xref_rows`), the rows pypdf ignores or overrides too. Item 4
+   batch 2: one table 'xref 1 N' written for 'xref 0 N' (object 0's free row first) has its rows filed one number
+   down, only when every row in use sits on the one header of that number (`_shifted_rows`).
 5. Every /Root and /Encrypt in the raw file names what pypdf's trailer names (`_trailer_key`, round 3).
 6. R8: a '#' not followed by two hex digits in a name (pdfium decodes a '#' and ANY two bytes, a non-hex byte
    as 0: '/Encry#7Gt' is '/Encrypt' to pdfium only) refuses the file wherever any reader may read a watched name
@@ -188,7 +190,8 @@ class Identity:
         self.packed = {}
         self.walk = Walk(self.data, meter, getattr(reader, 'pdfium_rebuilds', False))   # TD-827 r2
         self.walk.run(reader._startxref)           # the whole chain, from the start both readers take, or refused
-        streams = {stm for stm, _ in reader.xref_objStm.values()}
+        self._shifted_rows()
+        streams ={stm for stm, _ in reader.xref_objStm.values()}
         starts = [at for at, _ in self.owners]
         for at, end, name in self._names():
             if name != b'/ObjStm':
@@ -209,6 +212,24 @@ class Identity:
                 self._refuse('an object stream index the gate cannot read')
             for i in range(n):
                 self.packed.setdefault(int(words[2 * i]), []).append((stm, i))
+
+    def _shifted_rows(self) -> None:
+        """Item 4 batch 2: a table written 'xref 1 N' where 'xref 0 N' was meant (`Walk.one_off_shape`: one section,
+        one subsection, object 0's free row first, every other row in use in generation 0). Probe (pypdf 6.21.4,
+        pypdfium2 4.30): pypdf sees the table is not zero-indexed and moves each row whose offset holds the header of
+        the number below its label down to that number; pdfium checks its first row in use, finds another number's
+        header there and rebuilds its table from the object headers (the last copy of each number). So when EVERY
+        row in use sits on the ONE header of the number below its label (`_on_header`, which also needs that
+        number to have one copy only), both readers read each object from that one header: the rows are filed
+        under that number (`Walk.shift_down`) and every other check runs as before. Any other row (a row on its
+        own number's header, two numbers away, on a second copy, on no header) leaves the rows as written."""
+        walk = self.walk
+        if not walk.one_off_shape():
+            return
+        used = [(num, a, b) for num, rows in walk.rows.items() if num != 1 for _, _, a, b in rows]
+        self.reader._counted.charge(_PAIR_WORK * (len(used) + 1))
+        if all(self._on_header(num - 1, a, b) for num, a, b in used):
+            walk.shift_down()
 
     def _on_header(self, num: int, row: int, gen: int) -> bool:
         """Does a row (offset ``row``, generation ``gen``) sit on ``num``'s ONE clean header (only white space or

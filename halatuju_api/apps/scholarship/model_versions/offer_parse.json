@@ -125,5 +125,10 @@
     "digest": "5603cad96744bcfdc21a41ff48e3803c2f959d2968902f4bd45c351df8d57cca",
     "note": "TD-NEW-gate-genuine-refusals part 3, review round 1 (2026-12-07): the render gate's /Info repeat rule (pdf_dict_keys) passes /Info twice only in a real trailer, the dictionary pypdf reads right after its own cross-reference table reader consumed the word 'trailer' from the file. Before, a comment ending in 'trailer' just before any dictionary (a page, the catalogue, a content stream's) let /Info twice through there. Refuses more, only such files, a trailer found only by pypdf's xref rebuild, and an 'xtrailer' row bleed; the genuine trailer shapes pass as before. Also in this digest, comments only: the _dict_entry_read, OCR-12 and pdf_object_identity notes.",
     "also_ok": []
+  },
+  "2.10.9": {
+    "digest": "3de3b3ca525c57c41a22b58a9e7b9cd1ed43872e4aed2e43e5380de359ee1bbd",
+    "note": "TD-NEW-gate-genuine-refusals item 4 batch 2 (2026-12-07): the render gate's cross-reference check reads one more genuine shape. A file whose one table is written 'xref 1 N' where 'xref 0 N' was meant (one section, one subsection, object 0's free row first, every other row in use in generation 0) has its rows filed one number down, only when every row in use sits on the one header of the number below its label. Probe (pypdf 6.21.4, pypdfium2 4.30.0): pypdf moves each such row down to that number; pdfium finds another number's header under its first row in use and rebuilds from the object headers; with one copy of each number both read the same bytes. A second copy, a partial shift, a row two numbers away, a shift by two, two subsections, an incremental update, a free or generation-1 row, or object 0's row in use: all refused as before. Answers change only by letters the gate refused before now being read: 1 genuine offer letter (stored twice in the corpus). Refuses less, never more.",
+    "also_ok": []
   }
 }

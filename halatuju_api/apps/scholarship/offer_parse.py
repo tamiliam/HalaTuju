@@ -361,7 +361,7 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # 2.9.0 (UMS C2): a one-column name-like line under a UMS name is the first address line, not a wrapped
 # tail; a UMS lock whose name only partly matches the profile name is refused (`offer_exact.name_cut_verdict`).
 # 2.10.0 (OCR-19 owed): PISMP subjects closed to the catalogue. 2.10.1 (TD-REBUILD-HIDDEN): pdfium's own copy.
-PARSER_VERSION = '2.10.8'  # 2.10.4 JBIG2; 2.10.5 '/#23'; 2.10.6 repeat keys; 2.10.7 TD-938; 2.10.8 real trailer (gate)
+PARSER_VERSION = '2.10.9'  # 2.10.5 '/#23'; 2.10.6 repeat keys; 2.10.7 TD-938; 2.10.8 real trailer; 2.10.9 shifted rows
 # A bare ringgit amount ("RM499.00") — the matriculation letter's "Yuran Pendaftaran" value, and a
 # tell that the positional block pairing has shifted if it turns up in a text slot.
 _MONEY_RE = re.compile(r'^RM\s*[\d,]+(?:\.\d{2})?$', re.IGNORECASE)

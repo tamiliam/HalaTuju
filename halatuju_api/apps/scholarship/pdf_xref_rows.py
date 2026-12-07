@@ -51,6 +51,7 @@ class Walk:
         #: pdfium finds no start: it rebuilds, the walk reads pypdf's chain. TD-827 r2: set from the start where
         #: pypdf reads a byte-order-mark file in its own frame (`bom_frame`) and pdfium the cut, which it rebuilds.
         self.rebuilt = rebuilt
+        self.sections = []           # per section read: the first number of each subsection (a table), or None
         self._bio = io.BytesIO(data)
 
     def _row(self, rank, num, kind, a, b):
@@ -135,6 +136,25 @@ class Walk:
             self.meter._refuse('a cross-reference link the gate cannot read')
         return v + self.base if v else None
 
+    def one_off_shape(self) -> bool:
+        """Item 4 batch 2 (shifted rows): is the chain ONE section, a table with ONE subsection 'xref 1 N', whose
+        first row is free (offset 0, generation 65535: object 0's row, labelled 1) and every other row in use, in
+        generation 0? A writer that meant 'xref 0 N' made it: each row is labelled one number above its object.
+        `pdf_object_identity` shifts the rows (`shift_down`) only when every row in use also sits on the one header
+        of the number below its label."""
+        if self.sections != [[1]]:
+            return False
+        head = self.rows.get(1, [])
+        if not head or any(row[1:] != ('f', 0, 65535) for row in head):
+            return False
+        return all(kind == 'n' and b == 0 for num, rows in self.rows.items() if num != 1 for _, kind, _, b in rows)
+
+    def shift_down(self) -> None:
+        """Each row filed under the number below its label: what pypdf's own fix of a table not zero-indexed reads
+        (its rows moved one by one, where the header at the offset is that number) and what pdfium reads (the
+        first row in use is not on its number's header, so it rebuilds its table from the object headers)."""
+        self.rows = {num - 1: rows for num, rows in self.rows.items()}
+
     def _skip(self, q):
         """Past white space and comments (both readers skip them between words)."""
         end = _LEAD.match(self.data, q).end()
@@ -144,6 +164,8 @@ class Walk:
     def _table(self, q, rank):
         data = self.data
         start_q = q
+        firsts = []
+        self.sections.append(firsts)
         while True:
             q = self._skip(q)
             if data.startswith(b'trailer', q):
@@ -156,6 +178,7 @@ class Walk:
             if not m:
                 return None
             first, count = int(m.group(1)), int(m.group(2))
+            firsts.append(first)
             q = self._skip(m.end())
             if q + 20 * count > len(data) + 20:
                 return None
@@ -190,6 +213,7 @@ class Walk:
             self._row(rank, num, 'n' if kind == b'n' else '?', a, b)
 
     def _stream(self, q, rank):
+        self.sections.append(None)
         m = _STREAM_HEAD.match(self.data, q)
         if not m:
             return None
