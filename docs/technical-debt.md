@@ -10764,24 +10764,32 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 ### [TD-930] A stale tab's family edit is dropped silently - low
 
-**Raised 2026-12-07 (family list P5; real number at push time).** A family edit saved from a stale browser tab is dropped without the student being told. Raised with the family list (P5); not fixed.
+**Raised 2026-12-07 (family list, P1 review; not fixed).** A family edit saved from a stale browser tab (a page loaded before the family list went live, or before another save) is dropped by the API without the student being told. The student thinks the edit was saved. Fix: tell the student to reload, and add a test. *(Misc lane, family list)*
 
-### [TD-NEW-family-digest] family.py is outside the verdict digest - low
+### [TD-934] family.py is outside the verdict digest - medium
 
-**Raised 2026-12-07 (family list P5; real number at push time).** `halatuju_api/apps/scholarship/family.py` is not part of the verdict digest, so a change to its rules does not flag decided cases. Raised with the family list (P5); not fixed.
+**Raised 2026-12-07 (family list; not fixed; on the audit list).** `halatuju_api/apps/scholarship/family.py` holds family-list rules that decide who earns, so it feeds eligibility. It is not part of the verdict engine digest. A rule change in that file does not flag decided cases for a re-check. Fix: add the file to the digest (this changes the digest, so plan it with a version bump), or move the rules into a file the digest already covers. *(Misc lane, family list)*
 
-### [TD-NEW-cerita-anda] The old Malay key still says "Cerita anda"; the new keys say "Kisah anda" - low
+### [TD-935] Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
 
-**Raised 2026-12-07 (family list P5; real number at push time).** The older Malay wording for Your story is "Cerita anda"; the family list keys use "Kisah anda". One name should be used throughout. Raised with the family list (P5); not fixed.
+**Raised 2026-12-07 (family list; not fixed).** The old Malay key says "Cerita anda" (`halatuju-web/src/messages/ms.json`, about line 2600). The family-list keys say "Kisah anda" (the owner's pick). One name is needed everywhere. The old key was left alone under the freeze. *(Misc lane, family list)*
 
-### [TD-NEW-first-in-family] A stale first-in-family value - low
+### [TD-936] Stale first_in_family on rows saved before the family list went live - low
 
-**Raised 2026-12-07 (family list P5; real number at push time).** The first-in-family value can go stale when the family list changes. Raised with the family list (P5); not fixed.
+**Raised 2026-12-07 (family list; new saves fixed, stored rows not cleaned).** Before the family build, the profile save door copied the family list but did not work out `first_in_family` again. The family build fixes new saves. Rows saved before go-live can still hold a stale value. A clean-up of stored rows is a live write and needs the owner's yes. *(Misc lane, family list)*
 
-### [TD-NEW-D7-sponsor-prompt] Sponsor profile prompt (plan item D7) - low
+### [TD-937] The sponsor profile prompt reads the old sibling count - low
 
-**Raised 2026-12-07 (family list P5; real number at push time).** The sponsor profile prompt does not yet read the family list (plan item D7 of `family_plan_v2.md`). Not done in P5.
+**Raised 2026-12-07 (family list, plan item D7; the owner chose "leave it").** `halatuju_api/apps/scholarship/profile_prompts.py` (about lines 161 and 163) and `profile_inputs.py` (about lines 98-99) stay on the legacy sibling count. They do not read the new sibling split (school, college now, finished, moved out). *(Misc lane, family list)*
 
 ### [TD-929] Route switch Cancel and Confirm are 40 px, minimum is 44 - low
 
-**Raised 2026-12-07 (family list P5; real number at push time).** `halatuju-web/src/components/IncomeRouteSwitch.tsx`: the Cancel and Confirm buttons are 40 px tall; the tap-target minimum is 44 px. Raised in the P4 review; deliberately not changed in P5.
+**Raised 2026-12-07 (family list, P4 review; not fixed).** `halatuju-web/src/components/IncomeRouteSwitch.tsx`: the Cancel and Confirm buttons are 40 px tall; the tap-target minimum is 44 px. This is an old problem and not urgent. Deliberately not changed in the family build. *(Misc lane, family list)*
+
+### [TD-932] A student who empties the family list gets a general error with no reason - low
+
+**Raised 2026-12-07 (family list, P5 check; not fixed; no new words under the freeze).** The API refuses a save that would empty the family details (code `FAMILY_EMPTY`, English words only). The web never shows those words. "Your story" after submit (`halatuju-web/src/components/ScholarshipNextSteps.tsx`, the save near line 195) shows the general translated "could not save" message with no reason. The profile page (`halatuju-web/src/app/profile/useProfileEditor.ts`, near line 185) shows an old hard-coded English toast, "Failed to save profile. Please try again.", which is not translated. Fix: one web key in en/ms/ta for this refusal, and move the toast into the message files. *(Misc lane, family list)*
+
+### [TD-933] A reopened case with a saved earner list still says the list comes from Your story - low
+
+**Raised 2026-12-07 (family list, P5 check; not fixed; a fix needs new words).** After the first decision, the earner list of a case is saved and does not change. When such a case is reopened, the Documents tab (`halatuju-web/src/components/ScholarshipDocuments/HouseholdEarners.tsx`) shows the saved list as role pills with no names. It still says the list comes from Your story and shows an "Edit Your story" link, but an edit does not change a saved list. Fix: on a saved list, show a plain line that the list is fixed, and hide the link. *(Misc lane, family list)*
