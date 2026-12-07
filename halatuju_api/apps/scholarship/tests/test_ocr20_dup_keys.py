@@ -9,6 +9,7 @@ judged page, a blank one too (`pdf_pdfium_check` rule f); the ``words`` op refus
 full (`pdfium_worker._op_words`). Fictional words only.
 """
 import io
+import re
 import zlib
 from unittest.mock import patch
 
@@ -285,6 +286,75 @@ class InfoTwicePassesOnlyInARealTrailer(SimpleTestCase):
         before. pdfium cannot open the second at all. Both refuse now."""
         for name, pdf in (('comment, CR', _doc(b' /Contents 5 0 R' + INFO_TWICE, pre={3: b'%x trailer\r'})),
                           ('xtrailer, 57 spaces', _bleed_trailer(57)), ('xtrailer, 1 space', _bleed_trailer(1))):
+            with self.subTest(name):
+                self.assertEqual(_reason(pdf), _DICT_REFUSAL)
+
+
+def _main_table_again(pdf, extra=b''):
+    """``pdf`` (a `_doc` whose body may have grown) with its main table rebuilt at true offsets and ``extra`` in
+    the main trailer."""
+    body = pdf.partition(b'xref\n0 13\n')[0]
+    off = {int(m[1]): m.start() for m in re.finditer(rb'(?m)^(\d+) 0 obj', body)}
+    return (body + b'xref\n0 13\n0000000000 65535 f \n' + b''.join(b'%010d 00000 n \n' % off[k] for k in range(1, 13))
+            + b'trailer\n<< /Size 13 /Root 1 0 R' + extra + b' >>\nstartxref\n%d\n%%%%EOF\n' % len(body))
+
+
+def _section_in_a_string(keys):
+    """Object 12 holds, inside a string, a whole cross-reference section whose trailer has ``keys``; the main
+    trailer's /Prev points at it, so pypdf's table reader reads it there."""
+    fake = b'xref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 13' + keys + b' >>'
+    pdf = _main_table_again(_doc().replace(b'/Name (Layer) >>', b'/Name (Layer) /Junk (' + fake + b') >>'))
+    return _main_table_again(pdf, b' /Prev %d' % pdf.index(b'xref\n0 1\n'))
+
+
+class TheTrailerMarkIsExact(SimpleTestCase):
+    """Part 3 review round 2: the mark `pdf_dict_keys._xref_table` sets is taken by the next dictionary read on
+    the same file only, at the very spot where pypdf's table reader ended the word 'trailer', and it excuses
+    /Info only. Each test below fails if one of those parts is taken away (probed with mutants)."""
+
+    def test_a_mark_left_by_a_failed_read_does_not_reach_the_next_file(self):
+        from apps.scholarship import pdf_dict_keys
+        pdf_dict_keys._HERE.trailer = None
+        first = _doc().replace(b'trailer\n<< /Size 13 /Root 1 0 R >>', b'trailer\n12 0 R')
+        self.assertIsNotNone(_reason(first))                    # the read fails after the table reader marked
+        self.assertIsNotNone(pdf_dict_keys._HERE.trailer)       # today the mark is left set (TD-944)
+        self.assertEqual(_reason(_doc(b' /Contents 5 0 R' + INFO_TWICE, pre={3: b'%x trailer\n'})), _DICT_REFUSAL)
+
+    def test_a_section_inside_a_string_sets_the_mark_and_excuses_info_only(self):
+        """The mark is set wherever startxref or /Prev sends pypdf's table reader, even inside a string (or an
+        unused stream's data): /Info twice in such a fake trailer passes. Harmless: /Info is metadata only (the
+        gate never reads it; pdfium draws every page the same with either copy), and nothing else is excused
+        there: /Root twice in the same fake trailer refuses."""
+        self.assertIsNone(_reason(_section_in_a_string(INFO_TWICE)))
+        self.assertEqual(_texts(_section_in_a_string(INFO_TWICE)), ['GENUINE', PAGE_TWO])
+        self.assertEqual(_reason(_section_in_a_string(b' /Root 1 0 R /Root 1 0 R')), _DICT_REFUSAL)
+
+    def test_other_keys_twice_in_a_real_trailer_refuse(self):
+        for keys in (b' /Root 1 0 R', b' /Prev 0 /Prev 0', b' /Size 13', b' /X <<' + INFO_TWICE + b' >>',
+                     INFO_TWICE + b' /Root 1 0 R'):
+            with self.subTest(keys):
+                self.assertEqual(_reason(_doc(trailer=keys)), _DICT_REFUSAL)
+
+    def test_only_the_word_the_table_reader_ended_vouches(self):
+        """A comment ending in 'trailer' between the real word and '<<' (the position check), and a trailer read a
+        second time when pypdf rebuilds after a /Prev that points at no table (the mark lasts one dictionary), and
+        a trailer pypdf finds only by rebuilding (no table read, no mark): /Info twice refuses in each."""
+        base = _doc(trailer=INFO_TWICE)
+        x = int(base.rsplit(b'startxref\n', 1)[1].split(b'\n')[0])
+        reread = _main_table_again(_doc(), INFO_TWICE + b' /Prev %d' % (_doc().index(b'PAGE TWO') + 2))
+        for name, pdf in (('a comment between', base.replace(b'trailer\n<<', b'trailer\n% trailer\n<<')),
+                          ('read again by the rebuild', reread),
+                          ('found by the rebuild', base.replace(b'startxref\n%d\n' % x, b'startxref\n10\n'))):
+            with self.subTest(name):
+                self.assertEqual(_reason(pdf), _DICT_REFUSAL)
+
+    def test_the_word_must_have_a_byte_before_it_in_view(self):
+        """58 white-space bytes after the word put it at the very start of the 65-byte view: refused (the limit is
+        57), with a line end before the word or an 'x' bleed."""
+        base = _doc(trailer=INFO_TWICE)
+        self.assertIsNone(_reason(base.replace(b'trailer\n<<', b'trailer' + b' ' * 57 + b'<<')))
+        for name, pdf in (('LF', base.replace(b'trailer\n<<', b'trailer' + b' ' * 58 + b'<<')),
+                          ('xtrailer', _bleed_trailer(58))):
             with self.subTest(name):
                 self.assertEqual(_reason(pdf), _DICT_REFUSAL)
 

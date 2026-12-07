@@ -76,6 +76,10 @@ readers provably end on the same thing (`_repeat_agrees`); every other repeated 
     Review round 1: the word alone was not enough. A comment inside an ordinary object can end with it
     ('3 0 obj %x trailer' then the page's '<<'), and pypdf's xref rebuild takes any 'trailer' in the file (in a
     comment, a string or stream data); neither sets the mark, so /Info twice there refuses.
+    Review round 2: the mark is set wherever startxref or /Prev sends pypdf's table reader, whatever surrounds
+    those bytes, so it CAN be inside a string or an unused stream's data (a /Prev to a whole fake section in a
+    string: /Info twice in that fake trailer passes). Harmless: only /Info is excused there (/Root twice in the
+    same fake trailer refuses).
 An allowed repeat is counted (`_Frame.repeats`) so the one-key-one-value check still balances.
 
 pypdf with no `GateReader` (other readers, the pdfium child's layout op and `page_flags`) is unchanged.
@@ -417,7 +421,9 @@ def _xref_table(reader, stream) -> None:
     """Review round 1 (part 3): pypdf's cross-reference table read. It returns just past the word 'trailer' it
     consumed (its only normal end; a size it cannot read rebuilds and leaves the stream at its end). On a gate
     file, that spot is marked for the next dictionary read on this thread (`_read_dict`), the trailer pypdf reads
-    next (`PdfReader._read_xref`): the one place a dictionary is a real trailer to `_repeat_agrees`."""
+    next (`PdfReader._read_xref`): the one place a dictionary is a real trailer to `_repeat_agrees`. Review round
+    2: 'real' means only that pypdf's table reader read it, wherever startxref or /Prev sent it (inside a string
+    or stream data too); that excuses /Info alone."""
     _pypdf_xref_table(reader, stream)
     if _meter(stream) is stream and _around(stream, 7, 0)[0] == b'trailer':
         _HERE.trailer = (stream, io.BytesIO.tell(stream))
