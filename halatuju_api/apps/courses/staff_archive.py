@@ -162,7 +162,7 @@ def before_delete(caller, admin_id, data):
       ERASE (no records): None, and today's path answers it;
     - else the archive, or its refusal."""
     from .staff_delete_rules import is_sole_org_admin, lock_org_admins_of
-    from .staff_fence import _deletable_now
+    from .staff_fence import _deletable_now, manageable_as_invited
     from .views_admin import scholarship_staff
     if str(admin_id) == str(caller.pk):
         return Response({'error': 'You cannot delete your own account.', 'code': 'self'}, status=403)
@@ -174,6 +174,7 @@ def before_delete(caller, admin_id, data):
         lock_org_admins_of(admin_id)
         target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()
         if (target is None or not _deletable_now(caller, target, work={}) or is_sole_org_admin(target, lock=True)
+                or not manageable_as_invited(caller, target)   # S6b review R1: then today's path 404s
                 or not staff_footprint.footprint(target)):
             return None
         done = archive_locked(caller, target)

@@ -136,8 +136,6 @@ ALLOWLIST = {
         "a bare account ('member') takes the invitation's intended role at first sign-in (a write, not a gate)"),
     'courses/staff_tables.py::joins_at_sign_in': ('DISPLAY', 'S6b invite order',
         'which invited roles are written bare and joined at sign-in (an invite write, not a gate)'),
-    'courses/views_staff.py::AdminResendView.post': ('DISPLAY', 'S6b invite order',
-        "a bare invitee's Resend keeps the invitation's intended role (a write, not a gate)"),
     'courses/staff_membership.py::sync': ('DISPLAY', 'S6a membership',
         "closes the membership rows by their OWN role column (a write), not PartnerAdmin.role"),
     # S6b-2b (readers use stored membership): the membership row's OWN role column, not PartnerAdmin.role.
@@ -208,6 +206,9 @@ ALLOWLIST = {
     'courses/staff_fence.py::manageable_if_restored': ('GATE-LEFT', 'target rule',
         'the caller arm reads manage_team (M3b G1); the TARGET arm stays: an org admin manages only the '
         'manageable roles, never a super or a fellow org admin (list K)'),
+    'courses/staff_fence.py::intended_role': ('GATE-LEFT', 'target rule',
+        "S6b review R1/R5: a bare never-signed-in TARGET is judged by its invitation's intended role (Revoke, "
+        'Delete, Resend, the re-invite and Cancel ask it; Resend reissues it); list K'),
     'courses/staff_fence.py::staff_target_readable': ('GATE-LEFT', 'target rule',
         'M1a O10: the caller arm reads manage_team (M3b G1); the TARGET arm stays: a fellow org admin\'s page '
         'is view-only (list K)'),
@@ -546,11 +547,13 @@ def test_every_lead_tier_read_is_allowlisted_with_its_exact_count():
 #: M3b (A10): every label gate still standing, by owner. M3b converted the 37 T5e gates and DELETED their
 #: entries; the 14 left read a TARGET, or wait for M4 / TD-613 / M3c (list K), and were re-labelled.
 #: S3 / M4b (2026-11-23): the four money gates (credit record / cancel / steps, the Vircle ID) read switches;
-#: their entries are DELETED. The 10 left all read a TARGET: no money gate stands on a label.
+#: their entries are DELETED. The 10 left all read a TARGET: no money gate stands on a label. S6b review R1
+#: (2026-12-07) adds `intended_role`, a TARGET read too (a bare invitee judged by its invitation).
 GATE_LEFT_PINNED = {
     'courses/staff_delete_rules.py::_live_org_admin': 'target rule',
     'courses/staff_delete_rules.py::_org_admins': 'target rule',
     'courses/staff_fence.py::_deletable_now': 'target rule',
+    'courses/staff_fence.py::intended_role': 'target rule',
     'courses/staff_fence.py::manageable_if_restored': 'target rule',
     'courses/staff_fence.py::staff_target_readable': 'target rule',
     'courses/views_staff.py::AdminDeleteView._delete_locked': 'target rule',

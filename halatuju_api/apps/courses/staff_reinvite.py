@@ -51,13 +51,17 @@ def may_reuse(caller, existing):
     new role and name — skipping Restore, the role pairs and the Finance refusals. So the row must
     also carry NO footprint (assigned cases, slots, runs, verdicts…: a never-signed-in invitee can
     hold assigned cases, since a cancel unassigns nothing), and `bring_back` refuses a login that
-    has been used with its own password, and a Google row that already has a login."""
-    from .views_admin import _staff_target_manageable, scholarship_staff
+    has been used with its own password, and a Google row that already has a login.
+
+    ⚠ S6b review R1: manageable as INVITED (`staff_fence.manageable_as_invited`), so an org admin's re-invite
+    never rewrites a super's org_admin invitation through the invitee's bare `member` row."""
+    from .staff_fence import manageable_as_invited
+    from .views_admin import scholarship_staff
     if existing is not None and existing.is_archived:   # M1a: an archived row comes back by `restore`
         from .staff_archive import may_restore
         return may_restore(caller, existing)
     if not (existing is not None and not existing.is_active and existing.first_seen_at is None
-            and not existing.is_super and _staff_target_manageable(caller, existing)):
+            and not existing.is_super and manageable_as_invited(caller, existing)):
         return False
     staff_footprint, _ = scholarship_staff()
     return not staff_footprint.has_footprint(existing)

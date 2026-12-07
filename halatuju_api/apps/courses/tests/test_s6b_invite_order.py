@@ -264,25 +264,36 @@ class FixA3A4SignInGuardsTest(_Base):
 
 @override_settings(**SUPABASE)
 class FixA5ResendKeepsTheIntendedRoleTest(_Base):
-    """S6b fix A5: a bare invitee with no OPEN invitation is re-sent with the latest invitation's intended
-    role; with none recoverable, Resend refuses 409 `no_intended_role` before any password reset."""
+    """S6b fix A5 + review R5: a bare invitee is re-sent with its OPEN invitation's intended role. A revoked (or
+    accepted) invitation is never reissued; with none open, Resend refuses 409 `no_intended_role` before any
+    password reset."""
 
-    def _resend(self, acct):
+    def _resend(self, acct, caller=None):
         with patch('apps.courses.staff_reinvite.reissue_credential', return_value=('pw', None)) as reset, \
                 patch('apps.courses.views_staff.send_partner_welcome_email', return_value=True) as sent:
-            r = authed_client(self.lead).post(f'/api/v1/admin/admins/{acct.pk}/resend/')
+            r = authed_client(caller or self.lead).post(f'/api/v1/admin/admins/{acct.pk}/resend/')
         return r, reset, sent
 
-    def test_no_open_invitation_falls_back_to_the_latest_intended_role(self):
+    def test_a_revoked_higher_role_invitation_is_never_reissued(self):
         r = self.invite(self.lead, 'a5-fallback@example.com', role='admin', name='Test Invitee')
         self.assertIn(r.status_code, (200, 201), r.content[:300])
         acct = PartnerAdmin.objects.get(email='a5-fallback@example.com')
-        Invitation.objects.filter(partner_admin=acct).update(revoked_at=timezone.now())
+        Invitation.objects.filter(partner_admin=acct).update(revoked_at=timezone.now(), role='org_admin')
+        r, reset, sent = self._resend(acct, self.super)    # a super passes the R1 fence; R5 still refuses
+        self.assertEqual((r.status_code, r.json()['code']), (409, 'no_intended_role'))
+        reset.assert_not_called()
+        sent.assert_not_called()
+        self.assertFalse(Invitation.objects.filter(partner_admin=acct, revoked_at__isnull=True).exists())
+
+    def test_the_open_invitation_wins_over_a_newer_revoked_one(self):
+        r = self.invite(self.lead, 'a5-open@example.com', role='reviewer', name='Test Invitee')
+        self.assertIn(r.status_code, (200, 201), r.content[:300])
+        acct = PartnerAdmin.objects.get(email='a5-open@example.com')
+        Invitation.objects.create(audience='staff', email=acct.email, role='admin', partner_admin=acct,
+                                  organisation=self.org, revoked_at=timezone.now())   # newer, cancelled
         r, _reset, sent = self._resend(acct)
         self.assertEqual(r.status_code, 200, r.content[:300])
-        self.assertEqual(sent.call_args.args[2], 'admin')
-        fresh = Invitation.objects.filter(partner_admin=acct, revoked_at__isnull=True).get()
-        self.assertEqual(fresh.role, 'admin')
+        self.assertEqual(sent.call_args.args[2], 'reviewer')
 
     def test_no_recoverable_role_is_refused_409_before_any_reset(self):
         from apps.scholarship.tests.factories import make_admin

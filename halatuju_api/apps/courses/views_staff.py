@@ -27,6 +27,7 @@ from rest_framework.views import APIView
 
 from . import referral_links, staff_archive, staff_gift, staff_membership, staff_reinvite, staff_tables
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
+from .staff_fence import intended_role, manageable_as_invited   # S6b review R1: a bare invitee's own role
 from .models import PartnerAdmin, PartnerOrganisation
 from .views_admin import (PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES,
                           PartnerAdminMixin, _invitation_dict, _invitations_for,
@@ -163,7 +164,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
         with transaction.atomic():
             lock_org_admins_of(admin_id)   # T2 review: two supers, one org's two org admins, at once
             target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()
-            if target is None or not _staff_target_manageable(admin, target):
+            if target is None or not manageable_as_invited(admin, target):
                 return Response({'error': 'Admin not found'}, status=404)
             if target.is_super:
                 return Response({'error': 'Cannot delete a super admin', 'code': 'not_deletable'},
@@ -384,7 +385,7 @@ class AdminResendView(PartnerAdminMixin, APIView):
             return Response({'error': 'Super admin access required'}, status=403)
 
         target = PartnerAdmin.objects.filter(id=admin_id).first()
-        if target is None or not _staff_target_manageable(admin, target):
+        if target is None or not manageable_as_invited(admin, target):
             # Not found OR not manageable by this caller (cross-org / super target) — 404,
             # so an org_admin can't probe for the existence of other orgs' or platform staff.
             return Response({'error': 'Admin not found'}, status=404)
@@ -401,15 +402,12 @@ class AdminResendView(PartnerAdminMixin, APIView):
         # Google or existing login — TD-440) is never reset: `reissue_credential` answers no
         # password and the "sign in as you always do" note is re-sent. Otherwise a fresh temp
         # password AND a fresh TTL clock (shared with the source and mentor Resends).
-        # S6b fix A5: a bare invitee's role is its INVITATION's: the open one's (a refresh keeps it) or,
-        # with none open, the latest one's intended role; none recoverable is refused before any reset.
-        role = target.role
-        if role == staff_tables.BARE_ROLE:
-            role = (target.invitations.filter(audience='staff').exclude(role='').order_by('-created_at')
-                    .values_list('role', flat=True).first())
-            if not role:
-                return Response({'error': f'{target.name} has no invitation role to re-send.',
-                                 'code': 'no_intended_role'}, status=409)
+        # S6b fix A5 + review R5: a bare invitee's role is its OPEN invitation's (a refresh keeps it). A revoked
+        # or accepted one is never reissued; with none open, refused before any reset.
+        role = intended_role(target, open_only=True)
+        if not role:
+            return Response({'error': f'{target.name} has no invitation role to re-send.',
+                             'code': 'no_intended_role'}, status=409)
         temp_password, err = staff_reinvite.reissue_credential(target)
         if err == 'not_configured':
             return Response({'error': 'Supabase service role key not configured'}, status=500)
@@ -558,7 +556,7 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
             return self._revoke_locked(request, admin, target)
 
     def _revoke_locked(self, request, admin, target):
-        if target is None or not _staff_target_manageable(admin, target):
+        if target is None or not manageable_as_invited(admin, target):
             # 404 for a missing row OR a target outside this caller's remit (cross-org / super).
             return Response({'error': 'Admin not found'}, status=404)
 
