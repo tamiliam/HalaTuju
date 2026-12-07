@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### fix: Case header - the owner's Malay and Tamil words (2026-12-07)
 
-The owner read the new case header words. Malay: the Contact box title is now "Butiran hubungan" (the old word could read as "relationship"). Tamil: the owner's own words are now in place for the place of birth, the reviewer, the "edit parent phone" button and the short Back link. Words only; no layout or logic change. Debt register: TD-928 (the other Back keys in the Tamil file keep the older word, so Tamil has two words for Back until the owner picks one).
+The owner read the new case header words. Malay: the Contact box title is now "Butiran hubungan" (the old word could read as "relationship"). Tamil: the owner's own words are now in place for the place of birth, the reviewer, the "edit parent phone" button and the short Back link. Words only; no layout or logic change. Debt register: TD-928 (the other Back keys in the Tamil file keep the older word, so Tamil has two words for Back until the owner picks one) and TD-943 (the Guide pictures of the case page are from June 2026 and can show the old header; not retaken).
 
 ### docs: Staff Guide and FAQ describe the new case header and Contact box (2026-12-06)
 
