@@ -38,7 +38,7 @@ def _plan(admin):
                                    ).order_by('-created_at').first()
     if inv is None or (inv.credential_issued and inv.expires_at and inv.expires_at <= timezone.now()):
         return None, []
-    if admin.role == staff_tables.BARE_ROLE:
+    if admin.is_member:                              # a bare invitee (`staff_tables.BARE_ROLE`)
         role = staff_membership.OF_LABEL.get(inv.role) if staff_tables.joins_at_sign_in(inv.role) else None
         return inv.pk, [role] if role else []
     return inv.pk, sorted(staff_membership.seat_roles(staff_tables.seated(admin)))

@@ -59,13 +59,14 @@ class EverySaveKeepsMembershipInStepTest(TestCase):
         self.org = make_org()
 
     def test_a_first_seen_stamp_here_is_a_first_sign_in(self):
-        """Q3: a pre-S6b labelled row stamped here joins what its label gives (`arrive` -> D1's rule)."""
+        """Q3: a stamp here is a first sign-in (`arrive`). S6b fix A3: with NO open invitation a pre-S6b
+        labelled row joins nothing (an absent invitation joins nothing, bare or labelled); an Add seats it."""
         with unjoined():
             t = make_admin('reviewer', owning_org=self.org)
         self.assertEqual(sm.open_roles(t), set())
         after = _site_save(PartnerAdmin.objects.get(pk=t.pk), True, first_seen_at=timezone.now())
         self.assertIsNotNone(after.first_seen_at)
-        self.assertEqual(sm.open_roles(after), {sm.REVIEWER})
+        self.assertEqual(sm.open_roles(after), set())
 
     def test_a_create_already_signed_in_joins_its_role(self):
         template = PartnerAdmin(name='ZZ New Person', email='zz.new@example.test', role='reviewer',
