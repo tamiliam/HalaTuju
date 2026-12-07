@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   getStpmQuizQuestions,
@@ -19,6 +19,7 @@ import {
   KEY_STPM_QUIZ_SIGNALS,
   KEY_STPM_QUIZ_BRANCH,
   KEY_REPORT_GENERATED,
+  KEY_QUIZ_SIGNALS,
 } from '@/lib/storage'
 
 const ICON_EMOJI: Record<string, string> = {
@@ -73,7 +74,11 @@ function convertGradesToApiFormat(stpmGrades: Record<string, string>): {
 
 export default function StpmQuizPage() {
   const router = useRouter()
-  const { isAuthenticated, isLoading: authLoading, showAuthGate } = useAuth()
+  const searchParams = useSearchParams()
+  // TD-706: ?return=application (the scholarship form's quiz link) sends the student back to the
+  // form after submit, as on the main quiz. Only that one value is honoured — no open redirect.
+  const returnTo = searchParams?.get('return')
+  const { isAuthenticated, isLoading: authLoading, showAuthGate, token } = useAuth()
   const { t, locale } = useT()
 
   // Quiz state
@@ -113,9 +118,14 @@ export default function StpmQuizPage() {
   useEffect(() => {
     if (authLoading || !isAuthenticated) return
 
+    // TD-706 review round 1: the grades step keeps the way back to the form. Only the literal
+    // 'application' is carried, as a fixed path; the query value is never used as a URL.
+    const gradesStep = returnTo === 'application'
+      ? '/onboarding/stpm-grades?return=application'
+      : '/onboarding/stpm-grades'
     const stpmGradesStr = localStorage.getItem(KEY_STPM_GRADES)
     if (!stpmGradesStr) {
-      router.push('/onboarding/stpm-grades')
+      router.push(gradesStep)
       return
     }
 
@@ -123,7 +133,7 @@ export default function StpmQuizPage() {
     const { subjects, grades } = convertGradesToApiFormat(stpmGrades)
 
     if (subjects.length < 2) {
-      router.push('/onboarding/stpm-grades')
+      router.push(gradesStep)
       return
     }
 
@@ -153,7 +163,7 @@ export default function StpmQuizPage() {
         setError(t('stpmQuiz.loadError'))
         setLoading(false)
       })
-  }, [authLoading, isAuthenticated, locale, router, t])
+  }, [authLoading, isAuthenticated, locale, router, t, returnTo])
 
   // After Q2 is answered, resolve Q3 and Q4 from the backend
   const handleQ2Answered = useCallback(async (q2OptionIndex: number) => {
@@ -236,13 +246,18 @@ export default function StpmQuizPage() {
 
     setSubmitting(true)
     try {
-      const result = await submitStpmQuiz(quizAnswers, apiSubjects, apiGrades, lang)
+      // TD-706: pass the token so the backend saves student_signals to the profile (the form's
+      // quiz_done). Without it the STPM result was never saved.
+      const result = await submitStpmQuiz(quizAnswers, apiSubjects, apiGrades, lang, token ? { token } : undefined)
       // Store signals in localStorage for dashboard to pick up
       localStorage.setItem(KEY_STPM_QUIZ_SIGNALS, JSON.stringify(result.student_signals))
       localStorage.setItem(KEY_STPM_QUIZ_BRANCH, result.branch)
       // Reset report gate — new quiz unlocks report generation
       localStorage.removeItem(KEY_REPORT_GENERATED)
-      router.push('/dashboard')
+      // TD-706 review round 1: the server now holds the STPM set, so a main-quiz copy left in this
+      // browser is stale. The sign-in sync would send it back up over the STPM set; drop it.
+      localStorage.removeItem(KEY_QUIZ_SIGNALS)
+      router.push(returnTo === 'application' ? '/scholarship/application' : '/dashboard')
     } catch {
       setError(t('stpmQuiz.submitError'))
       setSubmitting(false)
@@ -437,7 +452,7 @@ export default function StpmQuizPage() {
               disabled={!allAnswered || submitting}
               className="btn-primary disabled:opacity-40"
             >
-              {submitting ? t('quiz.submitting') : t('quiz.seeResults')}
+              {submitting ? t('quiz.submitting') : t(returnTo === 'application' ? 'quiz.returnToApplication' : 'quiz.seeResults')}
             </button>
           ) : (
             <>

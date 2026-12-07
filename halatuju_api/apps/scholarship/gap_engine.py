@@ -18,7 +18,7 @@ from django.utils import timezone
 from apps.courses import public as courses_public
 
 from .profile_engine import (
-    DEFAULT_LANGUAGE, _funding, _pathway, _quiz_interests, _resolve_language,
+    DEFAULT_LANGUAGE, _funding, _pathway, _quiz_interests, _quiz_work_style, _resolve_language,
     _siblings_studying_display, _yesno,
 )
 
@@ -90,7 +90,7 @@ in {target_language}). Return at most 3. Return JSON only.
 
 APPLICANT CONTEXT
 Pathway: {pathway}
-Interest-quiz signals (strongest interests + work style): {quiz_interests}
+Interest-quiz signals (strongest interests{quiz_work_style}): {quiz_interests}
 Household income (RM/month): {household_income}; household size: {household_size}
 Receives STR: {receives_str}
 First in family to attend tertiary: {first_in_family}; siblings studying: {siblings_studying}
@@ -207,6 +207,7 @@ def _build_gap_prompt(application, target_language=DEFAULT_LANGUAGE, existing=No
         target_language=target_language,
         pathway=_pathway(application),
         quiz_interests=_quiz_interests(application),
+        quiz_work_style=_quiz_work_style(application),
         household_income=_val(getattr(profile, 'household_income', None) if profile else None),
         household_size=_val(getattr(profile, 'household_size', None) if profile else None),
         receives_str=_yesno(getattr(profile, 'receives_str', None) if profile else None),

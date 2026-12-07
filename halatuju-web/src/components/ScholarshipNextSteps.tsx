@@ -30,7 +30,7 @@ import InfoBox from '@/components/InfoBox'
 import FieldLabel from '@/components/FieldLabel'
 import FamilyRosterFields from '@/components/FamilyRosterFields'
 import type { ConfirmTarget } from '@/lib/actionCentre'
-import { resultsEditPath } from '@/lib/qualification'
+import { quizPathFor, resultsEditPath } from '@/lib/qualification'
 import { type OtherMember } from '@/lib/familyRoster'
 
 // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
@@ -301,7 +301,9 @@ export default function ScholarshipNextSteps({
         </div>
         <p className="text-sm text-ground-600">{t('scholarship.nextSteps.step1Body')}</p>
         {!c.quiz_done && (
-          <Link href="/quiz?return=application" className="btn-primary inline-block text-sm">
+          // TD-706: an STPM student takes the STPM quiz — decided by the results held, the
+          // same source the results-edit link above trusts.
+          <Link href={`${quizPathFor(profile?.results_held)}?return=application`} className="btn-primary inline-block text-sm">
             {t('scholarship.nextSteps.step1Cta')}
           </Link>
         )}
