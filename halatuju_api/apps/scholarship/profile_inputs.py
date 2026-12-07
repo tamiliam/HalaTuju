@@ -223,6 +223,12 @@ _SIGNAL_LABELS = {
     'field_agriculture': 'agriculture', 'field_heavy_industry': 'heavy industry',
     'field_electrical': 'electrical', 'field_civil': 'civil & construction',
     'field_aero_marine': 'aeronautical & marine', 'field_oil_gas': 'oil & gas',
+    # TD-706: the STPM quiz's own field_interest signals (its health/business/creative reuse the
+    # labels above). The main quiz never makes these keys, so its output cannot move. The STPM
+    # shape has no work_preference_signals, so an STPM student's read is fields only.
+    'field_engineering': 'engineering', 'field_pure_science': 'pure & applied science',
+    'field_tech': 'technology & computing', 'field_education': 'education',
+    'field_law': 'law', 'field_finance': 'accounting & finance',
     'hands_on': 'hands-on work', 'problem_solving': 'problem-solving',
     'people_helping': 'helping people', 'creative': 'creative work',
 }

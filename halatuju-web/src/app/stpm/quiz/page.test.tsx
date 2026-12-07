@@ -224,3 +224,63 @@ describe('STPM quiz: the total is nine from the first question', () => {
     expect(mockApi.submitStpmQuiz).toHaveBeenCalledTimes(1)
   })
 })
+
+// TD-706: the scholarship form links an STPM student here with ?return=application. The page now
+// sends the token (so the result is saved to the profile) and goes back to the form, as /quiz does.
+describe('STPM quiz: saved to the profile, and back to the application (TD-706)', () => {
+  async function flush() {
+    await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve() })
+  }
+  async function answerAll() {
+    await open()
+    for (const text of ['A1', 'B1', 'C1', 'D1']) {
+      fireEvent.click(screen.getByText(text))
+      await flush()
+      act(() => { jest.advanceTimersByTime(300) })
+    }
+  }
+  beforeEach(() => {
+    mockApi.resolveStpmQuizQ3Q4.mockRejectedValue(new Error('down'))   // the short path: 4 questions
+    mockApi.submitStpmQuiz.mockResolvedValue({ student_signals: { riasec_seed: {} }, branch: 'science' } as never)
+  })
+  afterEach(() => {
+    mockParams.delete('return')
+    mockAuth.token = 'tok'
+  })
+
+  it('sends the token when signed in', async () => {
+    await answerAll()
+    fireEvent.click(screen.getByText('quiz.seeResults'))
+    await flush()
+    expect(mockApi.submitStpmQuiz.mock.calls[0][4]).toEqual({ token: 'tok' })
+    expect(mockRouter.push).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('still submits with no token, sending none', async () => {
+    mockAuth.token = null as unknown as string
+    await answerAll()
+    fireEvent.click(screen.getByText('quiz.seeResults'))
+    await flush()
+    expect(mockApi.submitStpmQuiz).toHaveBeenCalledTimes(1)
+    expect(mockApi.submitStpmQuiz.mock.calls[0][4]).toBeUndefined()
+    expect(mockRouter.push).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('return=application: the button says so and goes back to the application', async () => {
+    mockParams.set('return', 'application')
+    await answerAll()
+    expect(screen.queryByText('quiz.seeResults')).toBeNull()
+    fireEvent.click(screen.getByText('quiz.returnToApplication'))
+    await flush()
+    expect(mockRouter.push).toHaveBeenCalledWith('/scholarship/application')
+  })
+
+  it.each(['https://evil.example', '/admin', 'dashboard'])('ignores any other return value (%s)', async (value) => {
+    mockParams.set('return', value)
+    await answerAll()
+    fireEvent.click(screen.getByText('quiz.seeResults'))
+    await flush()
+    expect(mockRouter.push).toHaveBeenCalledWith('/dashboard')
+    expect(mockRouter.push).not.toHaveBeenCalledWith(value)
+  })
+})

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-706 - STPM students go to the STPM quiz from the application form (2026-12-07)
+
+The application form's quiz step sent every student to the SPM-leaver quiz. A student whose server-held results are STPM (`results_held`, the same field the form's results-edit link reads) now gets the STPM quiz; everyone else, and a missing profile or value, keeps the SPM-leaver quiz. Both links carry `?return=application`. The STPM quiz page now sends the sign-in token on submit, so the result is saved to the profile and the form reads the quiz as done (before this the STPM quiz never saved to the profile); signed out it still works and saves nothing. With `return=application` it says "Return to my application" and goes back to the form, as the main quiz does; any other return value is ignored (no open redirect). No new words: both labels are the main quiz's own keys. The sign-in hydrate now puts an STPM-shaped saved result in the STPM browser key and clears the main key; a main-quiz result is copied as before. The AI sponsor profile and gap prompts now have labels for the STPM quiz's field signals (engineering, pure & applied science, technology & computing, education, law, accounting & finance); a main-quiz student's text is unchanged and pinned by a test. Not covered: STPM students who already took the SPM-leaver quiz keep their old answers; no re-take prompt or backfill. No model change, no migration.
+
+- Files: `ScholarshipNextSteps.tsx`, `lib/qualification.ts` (new `quizPathFor`), `app/stpm/quiz/page.tsx`, `lib/auth-context.tsx`, `apps/scholarship/profile_inputs.py`.
+- Tests: `ScholarshipNextSteps.quizLink.test.tsx` (new), `hydrateQuizSignals.test.tsx` (new), `stpm/quiz/page.test.tsx` (token and return), `test_stpm_quiz_api.py` (saved when signed in, not when signed out or anonymous, quiz done after), `test_profile_engine.py` (`_quiz_interests` both shapes, main output pinned).
+
 ### fix: TD-783 - a case QC sends back gets reminders on its own clock (2026-12-06)
 
 A case QC reopened sat on the interviewer's My open list but got no reminder and no due-soon or overdue band. `review_sla` now starts that round's clock at `decision_reopened_at` (`clock_start`), the nudge sweep, `in_band` and the Overview read the new `NUDGEABLE` population, and a reopen clears the three reminder stamps. A saved verdict that never reopened (case 513) still gets no reminder. Tests: `test_reopen_clock.py`.

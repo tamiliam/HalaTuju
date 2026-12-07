@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   getStpmQuizQuestions,
@@ -73,7 +73,11 @@ function convertGradesToApiFormat(stpmGrades: Record<string, string>): {
 
 export default function StpmQuizPage() {
   const router = useRouter()
-  const { isAuthenticated, isLoading: authLoading, showAuthGate } = useAuth()
+  const searchParams = useSearchParams()
+  // TD-706: ?return=application (the scholarship form's quiz link) sends the student back to the
+  // form after submit, as on the main quiz. Only that one value is honoured — no open redirect.
+  const returnTo = searchParams?.get('return')
+  const { isAuthenticated, isLoading: authLoading, showAuthGate, token } = useAuth()
   const { t, locale } = useT()
 
   // Quiz state
@@ -236,13 +240,15 @@ export default function StpmQuizPage() {
 
     setSubmitting(true)
     try {
-      const result = await submitStpmQuiz(quizAnswers, apiSubjects, apiGrades, lang)
+      // TD-706: pass the token so the backend saves student_signals to the profile (the form's
+      // quiz_done). Without it the STPM result was never saved.
+      const result = await submitStpmQuiz(quizAnswers, apiSubjects, apiGrades, lang, token ? { token } : undefined)
       // Store signals in localStorage for dashboard to pick up
       localStorage.setItem(KEY_STPM_QUIZ_SIGNALS, JSON.stringify(result.student_signals))
       localStorage.setItem(KEY_STPM_QUIZ_BRANCH, result.branch)
       // Reset report gate — new quiz unlocks report generation
       localStorage.removeItem(KEY_REPORT_GENERATED)
-      router.push('/dashboard')
+      router.push(returnTo === 'application' ? '/scholarship/application' : '/dashboard')
     } catch {
       setError(t('stpmQuiz.submitError'))
       setSubmitting(false)
@@ -437,7 +443,7 @@ export default function StpmQuizPage() {
               disabled={!allAnswered || submitting}
               className="btn-primary disabled:opacity-40"
             >
-              {submitting ? t('quiz.submitting') : t('quiz.seeResults')}
+              {submitting ? t('quiz.submitting') : t(returnTo === 'application' ? 'quiz.returnToApplication' : 'quiz.seeResults')}
             </button>
           ) : (
             <>
