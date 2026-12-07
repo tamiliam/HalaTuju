@@ -10786,9 +10786,11 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b review).** The assign picker in `views_admin/lifecycle.py` lists by key (`team_holding(('review','see_all'))`), while `may_hand_to` needs a Reviewers seat. A seated Reviewer with no keys is missing from the picker, and a key holder with no seat is listed and then refused. Nobody can be handed a case wrongly (the refusal holds); the list is just not the same set as the rule. **Fix:** list the picker from the stored Reviewers membership (`staff_tables.in_reviewers`), in a sprint that may touch `lifecycle.py`, and pin both cases. *(S6b)*
 
-### [TD-NEW-S6b-orgadmin-label] The Admins table still seats an org-admin invitee by label until S6c - low
+### [TD-NEW-S6b-orgadmin-label] The Admins table still seats an org-admin invitee by label until S6c - low ✅ CLOSED 2026-12-07 (S6b review round 3, R4)
 
 **Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b review).** `staff_tables.in_admins` still seats an org-admin INVITEE in Admins by label until S6c. It opens nothing (the A2 gate holds every door shut) but shows in `tables`. **Fix:** S6c reads the stored membership for the lead tier too. *(S6b)*
+
+**Closed 2026-12-07 (S6b review R4).** The lead arm of `staff_tables.in_admins` now asks `staff_permissions.may_hold_roles` (no extra query; the query budgets did not move), so a never-signed-in org admin sits in no table and the Overview landing (`my-programmes`) lists none of the organisation's gifts; after the first sign-in (`invitations.arrive`) they sit in Admins and see them. Evidence: `apps/courses/tests/test_s6b_review_round3.py::R4AnOrgAdminInviteeSitsNowhereTest`. Reading the stored membership for the lead tier stays with S6c.
 
 ### [TD-NEW-S6b-autojoin] The test suite's auto-join hook can hide a writer that forgets to join - low
 

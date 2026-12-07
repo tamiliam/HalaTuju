@@ -17,28 +17,63 @@ HAS used the console but whose `first_seen_at` was never stamped (sign-ins were 
 
 ## The order
 
-1. **`backfill_admin_seen`, report only**, through the `release-decisions` job with an args override
-   (recipe in `docs/deployment.md`). It lists, by id only, each row it would stamp, its open invitation
-   and the roles `arrive` would join. The lead reads it.
-2. **`backfill_admin_seen --apply`**, on the owner's yes. Each stamp goes through `invitations.arrive`
-   (one transaction per row; a failure writes nothing and is counted unreadable). Re-runnable.
-3. **The read-only count below.** It must be 0, or exactly the known open invitees that the backfill
-   leaves alone (provisioned but never signed in, or no Supabase account at all: genuine invitees).
-   Any other row is a person who would lose their keys: stop and tell the owner.
-4. **Then deploy S6b.**
+S6b adds NO migration. Every probe below is read-only (`BEGIN READ ONLY ... COMMIT;`), counts or ids
+only, from a scratchpad script. Never `set_session(readonly=True)` through the pooler.
 
-Read-only probe only: `BEGIN READ ONLY`, counts only, from a scratchpad script. Never
-`set_session(readonly=True)` through the pooler.
+0. **Preconditions.** S6a is live; D1 (`seed_role_memberships`) has been run once, on the S6a image
+   (`docs/plans/s6a-deploy-order.md`); the lead's read-only check for 0 team NULLs has passed.
+   ⚠ D1 is ONCE ONLY. The "run it again" advice in `s6a-deploy-order.md` (if D1 errors) holds only on
+   the S6a image, before S6b. On the S6b image `seed_role_memberships --apply` refuses whenever ANY
+   `team_role_memberships` row exists (review R3); its dry run still reports.
+1. **Build the S6b image. Point ONLY the `release-decisions` job at it.** The services (api, web) stay
+   on the S6a image.
+2. **`backfill_admin_seen`, report only, on that job** with an args override (recipe in
+   `docs/deployment.md`). It lists, by id only, each row it would stamp, the invitation `arrive` would
+   accept and the role it would join, and the revoked rows it leaves alone. The report judges each
+   invitation at the stamp, exactly as `--apply` does (review R2). The lead reads it.
+3. **`backfill_admin_seen --apply`, on the owner's yes,** on the same job image. Each stamp goes through
+   `invitations.arrive` (one transaction per row; a failure writes nothing and is counted unreadable).
+   Re-runnable.
+4. **The two read-only probes below.**
+   - (a) The count split BY ROLE must be 0 for every role, or exactly the known open invitees that the
+     backfill leaves alone (provisioned but never signed in, or no Supabase account at all: genuine
+     invitees, which D2 leaves alone too). Any other row is a person who would lose their keys: stop and
+     tell the owner.
+   - (b) The ids of org_admin invitees whose open invitation has EXPIRED. The owner decides whether to
+     cancel them before the deploy: a pre-S6b expired invitee can still sign in (the invitation's time
+     limit is enforced only in the web app), and on S6b their first sign-in would make them a member with
+     their label's keys.
+5. **Deploy the S6b services:** api; also web, if the web half rides in the same train.
+6. **D2 `prune_never_signed_in`,** when it exists (S6b-2d). Not before.
 
 ```sql
+-- (a) never-signed-in labelled rows, by role
 BEGIN READ ONLY;
-SELECT count(*)
+SELECT role, count(*)
   FROM partner_admins
  WHERE is_active
    AND archived_at IS NULL
-   AND role <> 'super'
    AND role IN ('admin', 'finance', 'qc', 'reviewer', 'org_admin')
-   AND first_seen_at IS NULL;
+   AND first_seen_at IS NULL
+ GROUP BY role
+ ORDER BY role;
+COMMIT;
+
+-- (b) ids only: org_admin invitees whose open staff invitation has expired
+BEGIN READ ONLY;
+SELECT pa.id
+  FROM partner_admins pa
+ WHERE pa.is_active
+   AND pa.archived_at IS NULL
+   AND pa.role = 'org_admin'
+   AND pa.first_seen_at IS NULL
+   AND EXISTS (SELECT 1 FROM invitations i
+                WHERE i.partner_admin_id = pa.id
+                  AND i.audience = 'staff'
+                  AND i.accepted_at IS NULL
+                  AND i.revoked_at IS NULL
+                  AND i.expires_at < now())
+ ORDER BY pa.id;
 COMMIT;
 ```
 

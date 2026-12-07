@@ -88,6 +88,15 @@ Owner rule of 6 Dec 2026: Invite > Sign-in > Membership > Role. An invitee (neve
 - **Only a member mentors:** `mentors_now` also needs a signed-in, unarchived login. Setting a member to the bare label on the Django admin closes every role and leaves mentoring.
 - **Review fixes.** A1: a second D1 run refuses once a non-seed writer has written a membership row. A2: an invitee holds no keys until first sign-in (the door reads the record: `on_record`, `effective_v2_on_record`). A3: an archived, revoked or expired row joins nothing at sign-in. **Behaviour change:** a labelled row with no open invitation joins nothing, so it needs a Resend or an Add. A4: `admin/role/` re-reads after the arrival. A5: Resend keeps the intended role, or answers 409 `no_intended_role`. A6: the `backfill_admin_seen` report shows each row's invitation and role. Also: the reviewer detail route reads `in_reviewers`.
 - **Tests and debt.** `test_s6b_writers_join` drives each production writer with the test auto-join hook off. Debt: TD-NEW-S6b-picker, TD-NEW-S6b-orgadmin-label, TD-NEW-S6b-autojoin.
+- **Review round 3 (2026-12-07).**
+  - R1: one helper, `staff_fence.manageable_as_invited` (with `intended_role`), judges a bare never-signed-in row by its open (else latest) invitation's role. Revoke, Delete, Resend, the re-invite (`may_reuse`) and Cancel ask it, so an organisation admin can no longer manage a super's org-admin invitee.
+  - R2: `backfill_admin_seen`'s report judges each invitation at the stamp through `arrive`'s own `joinable_invitation`, so the report and `--apply` agree.
+  - R3: D1 is once only. `seed_role_memberships --apply` refuses whenever any membership row exists; the dry run still reports. `non_seed_rows` is removed.
+  - R4: the lead arm of `in_admins` asks `may_hold_roles`, so an org-admin invitee sits in no table and lists no gifts until first sign-in. TD-NEW-S6b-orgadmin-label is closed.
+  - R5: Resend reissues only an OPEN invitation's role; with none open it answers 409 `no_intended_role`.
+  - R6: a test pins that the Staff list loads every counted org admin of each organisation it lists (`sole_org_admin_ids(whole=True)`).
+  - R7: `docs/plans/s6b-deploy-order.md` is rewritten: the job image first, the report, the apply, the probes by role and for expired org-admin invitees, then the services, then D2.
+  - R8: commit f9b54b1b5's body says `on_reviewer_route` lists invitees, labelled; B1 had moved that to `in_reviewers`.
 
 ### docs: Guide and FAQ refresh - six lines now match the screens (TD-844, TD-850, TD-851) (2026-12-05)
 
