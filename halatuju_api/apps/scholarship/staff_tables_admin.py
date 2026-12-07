@@ -127,7 +127,7 @@ def table_keys(target, table):
         return ['review'] if table == REVIEWERS and sp.lead_reviews(target) else []
     if table == ADMINS:
         return [k for k in staff_tables.admin_keys(target) if k in ADMIN_TABLE_KEYS]
-    held = sp.resolve(target)
+    held = sp.on_record(target)
     return [k for k in REVIEWER_TABLE_KEYS if k in held]
 
 
@@ -205,7 +205,7 @@ def _plan_add(target, table):
         return {'role': role, 'before': [], 'after': list(sp.preset_for(role)), 'stored': list(sp.preset_for(role))}
     if _in(target, table):
         raise Refused('already_in', 400, f'{target.name} is already in this table.')
-    before = list(sp.resolve(target))
+    before = list(sp.on_record(target))
     if sp.is_lead_tier(target):            # Reviewers only (may_act / _in keep Admins away)
         # M3a (A6): `review` is ADDED to their stored list; every other key they store is kept.
         from . import staff_permissions_admin as spa
@@ -254,7 +254,7 @@ def _plan_remove(target, table, open_n, to_no_group=False):
             raise Refused(HAS_OPEN_CASES, 409,
                           f'{target.name} has {n} open case(s) assigned. Reassign their cases first.',
                           open_cases=n)
-    before = list(sp.resolve(target))
+    before = list(sp.on_record(target))
     if to_mentor:
         # A mentor login holds no staff key; its row stores NULL (the 7a shape).
         from apps.courses.models import PartnerAdmin

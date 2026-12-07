@@ -59,13 +59,9 @@ def _actor_id(by):
     return by.pk if isinstance(by, PartnerAdmin) else None
 
 
-def may_hold_roles(admin):
-    """THE MEMBER TEST (owner, 6 Dec: Invite > Sign-in > Membership > Role; only members hold roles): a row
-    that has SIGNED IN (`first_seen_at`), is not archived and is never a super. Whether the row is active is
-    the caller's question (a suspended member is still one: `staff_tables.seated`). Read by the D1 seed
-    (`derived_roles`) and the Mentor role (`PartnerAdmin.mentors_now`)."""
-    return (admin is not None and not admin.is_super and getattr(admin, 'archived_at', None) is None
-            and admin.first_seen_at is not None)
+#: THE MEMBER TEST. Its one home is `staff_permissions.may_hold_roles` (S6b A2: the key doors read it too,
+#: and this leaf imports that module, never the other way); named here for the readers that ask it here.
+may_hold_roles = sp.may_hold_roles
 
 
 def derived_roles(admin):
@@ -102,7 +98,7 @@ def _derived_reviewer(admin):
     if not staff_tables.team_member(admin):
         return False
     return (admin.role in ('reviewer', 'qc')   # the seed's reading of the pre-S6b label, nowhere else
-            or bool(set(staff_tables.REVIEWER_KEYS) & set(sp.resolve(admin))))
+            or bool(set(staff_tables.REVIEWER_KEYS) & set(sp.on_record(admin))))
 
 
 def open_roles(admin):

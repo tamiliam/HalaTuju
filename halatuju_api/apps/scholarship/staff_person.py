@@ -72,7 +72,7 @@ def on_reviewer_route(target):
         return False
     if sp.is_lead_tier(target):
         return sp.lead_reviews(target)
-    return target.role in sp.TEAM_ROLES and bool(REVIEWER_ROUTE_KEYS & set(sp.resolve(target)))
+    return target.role in sp.TEAM_ROLES and bool(REVIEWER_ROUTE_KEYS & set(sp.on_record(target)))
 
 
 def opens_elsewhere(viewer, target):

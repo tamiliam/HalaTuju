@@ -162,13 +162,31 @@ ORG_ADMIN_KEY = 'organisation.admin'
 
 
 def holds_org_admin_powers(admin):
-    """THE ONE READER of `ORG_ADMIN_KEY`: a non-super org admin whose stored list holds it, or whose row
-    is NULL / not a list (fail-safe, as `org_admin_v2`: a role change writes NULL). Any other row: False,
-    even one that somehow stores the key."""
+    """THE ONE DOOR of `ORG_ADMIN_KEY`: `org_admin_powers_on_record`, for a MEMBER only (S6b A2: an invitee
+    who never signed in, or an archived row, holds no key, `may_hold_roles`)."""
+    return may_hold_roles(admin) and org_admin_powers_on_record(admin)
+
+
+def org_admin_powers_on_record(admin):
+    """THE ONE READER of `ORG_ADMIN_KEY` on the row, never a door (the record: the editor's switch, a save
+    that keeps it, `on_record`): a non-super org admin whose stored list holds it, or whose row is NULL /
+    not a list (fail-safe, as `org_admin_v2`: a role change writes NULL). Any other row: False, even one
+    that somehow stores the key."""
     if not is_lead_tier(admin):
         return False
     stored = getattr(admin, 'permissions', None)
     return not isinstance(stored, (list, tuple)) or ORG_ADMIN_KEY in stored
+
+
+def may_hold_roles(admin):
+    """THE MEMBER TEST, its one home (owner, 6 Dec: Invite > Sign-in > Membership > Role; only members hold
+    roles or keys): a row that has SIGNED IN (`first_seen_at`), is not archived and is never a super. Whether
+    the row is active is the caller's question (a suspended member is still one: `staff_tables.seated`).
+    Read by `resolve` and `staff_permissions_v2.effective_v2` (S6b A2: an invitee holds no key; a super is
+    exempt there), the D1 seed (`staff_membership.derived_roles`) and the Mentor role
+    (`PartnerAdmin.mentors_now`), through `staff_membership.may_hold_roles`. Reads the row in hand only."""
+    return (admin is not None and not admin.is_super and getattr(admin, 'archived_at', None) is None
+            and getattr(admin, 'first_seen_at', None) is not None)
 
 
 def resolve(admin):
@@ -182,7 +200,21 @@ def resolve(admin):
       team member  → `permissions` cleaned, or the preset of `role` when it is NULL
       anyone else  → nothing (a referral partner, a SOURCE user — source sign-in S1 —, an unknown
                      role, None). A source user is never a team member, whatever `permissions` says.
+      not a member → nothing (S6b A2): an invitee who never signed in, or an archived row, holds no key
+                     whatever its label (`may_hold_roles`), so a token alone opens no applicant data.
     """
+    if admin is None:
+        return ()
+    if admin.is_super:
+        return CATALOGUE
+    return on_record(admin) if may_hold_roles(admin) else ()
+
+
+def on_record(admin):
+    """THE RECORD, never a door (S6b A2): the keys stored, or preset, for `admin`'s row, as `resolve` read
+    them before the member gate, whatever the row's sign-in. For readers that SHOW or STORE a target's
+    switches (the person page, the tables, a role change's plan and history), so an invitee's saved set is
+    neither wiped nor misreported. Deciding what anyone may DO or SEE is `resolve` (or `holds`)."""
     if admin is None:
         return ()
     if admin.is_super:
@@ -190,7 +222,7 @@ def resolve(admin):
     if admin.role == LEAD_ROLE:
         stored = getattr(admin, 'permissions', None)
         held = clean(stored) if isinstance(stored, (list, tuple)) else ORG_ADMIN_KEYS
-        return _ordered((*held, *LEAD_BY_ROLE) if holds_org_admin_powers(admin) else held)
+        return _ordered((*held, *LEAD_BY_ROLE) if org_admin_powers_on_record(admin) else held)
     if admin.role not in PRESETS:
         return ()
     stored = getattr(admin, 'permissions', None)
@@ -227,7 +259,7 @@ def is_custom(admin):
 def _two_parts(admin):
     """``(old keys, stored v2 keys, the role's v2 preset)`` — M2b compares each part to its own preset."""
     from . import staff_permissions_v2 as v2      # v2 imports this leaf: read lazily, no cycle
-    return resolve(admin), v2.stored_v2(admin), v2.V2_PRESETS.get(admin.role, ())
+    return on_record(admin), v2.stored_v2(admin), v2.V2_PRESETS.get(admin.role, ())
 
 
 def preset_diff(admin):
@@ -324,7 +356,7 @@ def team_holding(keys, *, with_lead=False):
     custom = (PartnerAdmin.objects.filter(role__in=roles, permissions__isnull=False)
               .only('id', 'role', 'permissions'))
     custom_ids = [a.pk for a in custom
-                  if (lead_reviews(a) if a.role == LEAD_ROLE else wanted & set(resolve(a)))]
+                  if (lead_reviews(a) if a.role == LEAD_ROLE else wanted & set(on_record(a)))]
     return (Q(permissions__isnull=True, role__in=preset_roles)
             | Q(pk__in=custom_ids))
 

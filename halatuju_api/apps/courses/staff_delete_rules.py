@@ -93,16 +93,18 @@ def is_sole_org_admin(target, lock=False):
     return _last_holder(target, powers_holder_ids(target.owning_organisation_id, lock=lock))
 
 
-def sole_org_admin_ids(caller, targets):
+def sole_org_admin_ids(caller, targets, whole=False):
     """The ids among ``targets`` that `is_sole_org_admin` would refuse: ONE query for a whole table (the
     organisations' active org admins, counted and then read for the powers), and none at all unless the
-    caller is a super with an active org admin listed."""
+    caller is a super with an active org admin listed. ``whole=True`` (the Staff list: every signed-in,
+    unarchived row of whole organisations, so every counted org admin of theirs) counts from ``targets``
+    themselves, with no query (S6b A2: its budget is fixed; an archived row is inactive, never counted)."""
     from .staff_permissions import holds_org_admin_powers
     live = [t for t in targets if _live_org_admin(t)]
     if caller is None or not caller.is_super or not live:
         return set()
     rows, holders = {}, set()
-    for a in _org_admins(owning_organisation_id__in={t.owning_organisation_id for t in live}):
+    for a in (live if whole else _org_admins(owning_organisation_id__in={t.owning_organisation_id for t in live})):
         rows.setdefault(a.owning_organisation_id, set()).add(a.id)
         if holds_org_admin_powers(a):
             holders.add(a.id)

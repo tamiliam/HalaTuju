@@ -161,8 +161,8 @@ def held_set(target):
     """What `target` holds as the editor sees it: `resolve` (today's keys), then the stored v2 page keys
     (`stored_page_keys`; M2b, M3c), then Organisation admin powers when held (S2 / M4a)."""
     from apps.courses import staff_permissions as sp
-    powers = (_v2().ORG_ADMIN_KEY,) if sp.holds_org_admin_powers(target) else ()
-    return (*sp.resolve(target), *stored_page_keys(target), *powers)
+    powers = (_v2().ORG_ADMIN_KEY,) if sp.org_admin_powers_on_record(target) else ()
+    return (*sp.on_record(target), *stored_page_keys(target), *powers)
 
 
 def not_held(asked, by):
@@ -184,12 +184,12 @@ def not_held(asked, by):
 
 def v2_editor(target, by=None):
     """M2b D9: the v2 page keys by group for the Permissions tab — each ``{key, page, level, grantable,
-    reason, held}`` (``held`` = `effective_v2`, what opens today; ``reason`` = why it cannot be ticked)
+    reason, held}`` (``held`` = `effective_v2_on_record`, what the record opens; ``reason`` = why it cannot be ticked)
     — ``v2_held``, the STORED grantable keys the editor's ticks start from, and ``v2_preset``, the role's
     v2 part (`V2_PRESETS`) that "Custom" and Reset weigh it against — served, so the web keeps no copy."""
     from apps.courses import staff_permissions as sp
     v2 = _v2()
-    effective = set(v2.effective_v2(target))
+    effective = set(v2.effective_v2_on_record(target))   # S6b A2: the record, never the door
     # M3c (A12): a key the viewer cannot give is served with the reason 'not_held'.
     cannot = set(not_held(v2.CATALOGUE_V2, by))
 
@@ -202,7 +202,7 @@ def v2_editor(target, by=None):
     lead = sp.is_lead_tier(target)
     return {'v2_keys': groups, 'v2_held': list(stored_page_keys(target)),
             # S2 / M4a (owner Q1): an org admin card's Organisation admin powers switch and its plain list.
-            'org_admin_powers': ({'held': sp.holds_org_admin_powers(target),
+            'org_admin_powers': ({'held': sp.org_admin_powers_on_record(target),
                                   'powers': [code for code, _gates in v2.ORG_ADMIN_POWERS]} if lead else None),
             'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(target.role, ())),
             # M3c (A12): today's keys the viewer cannot give (the v2 ones carry 'not_held').
@@ -490,7 +490,7 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
             raise PermissionChangeRefused('not_found', 404, 'Admin not found')
         if not with_v2 and isinstance(asked, (list, tuple)):
             asked = [*asked, *stored_page_keys(target)]
-        if not with_powers and isinstance(asked, (list, tuple)) and sp.holds_org_admin_powers(target):
+        if not with_powers and isinstance(asked, (list, tuple)) and sp.org_admin_powers_on_record(target):
             asked = [*asked, _v2().ORG_ADMIN_KEY]
         plan = plan_change(target, asked, by=by)
         # #39 S4 review fix 10: "changed" means what the person can DO changed. A list that resolves

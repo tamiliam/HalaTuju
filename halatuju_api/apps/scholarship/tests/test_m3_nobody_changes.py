@@ -12,6 +12,8 @@ assignment rules, the payment approval gate and fallback, the key holders of the
 admin route's `opens_elsewhere`. Then Restore, and the Team -> Reviewers Add / Remove round trip (A6).
 S2 / M4a: the rows also go through 0100 (the powers key), the old read takes the powers from the role,
 and the one owner-ruled difference is the display-only change `factories.M4A_DISPLAY_ONLY` names.
+S6b A2: the second owner-ruled difference, `_a2`: a NON-MEMBER (an invitee who never signed in, an archived
+row) holds no key, so it reads nothing and opens nothing; every member reads as before.
 """
 import copy
 from contextlib import ExitStack
@@ -28,6 +30,7 @@ from apps.courses import staff_tables as st
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import my_pending, payments_chain, programme_overview, staff_person
 from apps.scholarship.services import assignment
+from apps.scholarship.views_admin.base import b40_scope
 from apps.scholarship.tests.factories import (
     M4A_DISPLAY_ONLY, TEST_JWT_SECRET, authed_client, m4a_display, make_admin, make_org,
 )
@@ -96,6 +99,43 @@ def _m4a(read, a):
     return out
 
 
+def _a2(read, a):
+    """The read with the S6b A2 change (owner, 6 Dec: Invite > Sign-in > Membership > Role) applied: a member,
+    or a super, reads as before; a NON-MEMBER (`sp.may_hold_roles` False) holds no key, page, door, seat at
+    Reviewers, section or gate, so refused everywhere. What stays: the organisation admin's seat at Admins,
+    read off the LABEL until S6c (`staff_tables.in_admins`, the record; it opens nothing, every door above
+    is shut), and the pending cards `read` asks with the scope forced to 'all' (a non-member's own scope is
+    'none', so they never see them: `test_every_shape_reads_the_same_on_every_reader`). The super may hand
+    an invitee a case at the picker's key check (`may_hand_to` asks keys of a SIGNED-IN target only), and
+    the service then refuses it `not_signed_in` first."""
+    from apps.scholarship.staff_lifecycle import has_signed_in
+    if a.is_super or sp.may_hold_roles(a):
+        return read
+    out = {'resolve': (), 'effective_v2': (), 'page_keys': (),
+           'tables': ('admins',) if read['in_admins'] else (),
+           'doors': {d: False for d in st.DOOR_KEYS}, 'in_reviewers': False, 'in_admins': read['in_admins'],
+           'may_do_admin_work': False, 'sections': (), 'is_review_target': False,
+           'super hands to them': not has_signed_in(a), 'they hand to a reviewer': False,
+           'may_approve a run': False}
+    if 'pending cards' in read:
+        # only the Admins seat's application cards, from the forced scope; every card behind a door is gone
+        out['pending cards'] = [c for c in read['pending cards'] if c['key'] in _APPLICATION_CARDS]
+    return out
+
+
+#: `my_pending._application_cards`: the cards the Admins seat reads with the scope 'all' (forced by `read`).
+_APPLICATION_CARDS = ('unassigned', 'overdue', 'awaiting_qc')
+
+
+def _a2_org(reads, gone):
+    """The organisation's reads with the S6b A2 change applied: the non-members `gone` (pks) hold no key, so
+    they leave every key's holders and the approver fallback; nothing else moves."""
+    out = dict(reads)
+    out['holders'] = {k: [pk for pk in pks if pk not in gone] for k, pks in reads['holders'].items()}
+    out['fallback_approvers'] = [pk for pk in reads['fallback_approvers'] if pk not in gone]
+    return out
+
+
 #: The doors `_m4a` remaps: those whose every key is display-only. Pinned to EXACTLY `credits_check` (M4b review
 #: SF6) by `RemapScope`, so a later door cannot slip through the remap unseen.
 _DISPLAY_ONLY_DOORS = frozenset(d for d, keys in st.DOOR_KEYS.items() if set(keys) <= set(M4A_DISPLAY_ONLY))
@@ -140,7 +180,7 @@ class NobodyChanges(TestCase):
             'org_admin, revoked': shape('org_admin', is_active=False),
             'org_admin, revoked, ["review"]': shape('org_admin', ['review'], is_active=False),
             'org_admin, archived': shape('org_admin', is_active=False),
-            'org_admin, pending (never signed in)': shape('org_admin'),
+            'org_admin, pending (never signed in)': shape('org_admin', first_seen_at=None, joined=False),
             'admin, stored': shape('admin', ['see_all', 'scholars', 'spending', 'payments_prepare']),
             'admin, NULL': shape('admin'),
             'admin with a stored lead-only key': shape('admin', ['see_all', 'scholars', 'manage_team']),
@@ -209,8 +249,15 @@ class NobodyChanges(TestCase):
         after = {n: self.read(a) for n, a in migrated.items()}
         for name in rows:
             with self.subTest(shape=name):
-                self.assertEqual(after[name], _m4a(before[name], migrated[name]))
-        self.assertEqual(self.org_reads(), org_before)
+                self.assertEqual(after[name], _a2(_m4a(before[name], migrated[name]), migrated[name]))
+        gone = {a.pk for a in migrated.values() if not (a.is_super or sp.may_hold_roles(a))}
+        self.assertEqual(gone, {self.shapes[n].pk for n in ('org_admin, archived',
+                                                             'org_admin, pending (never signed in)')})
+        for pk in gone:     # S6b A2: a non-member's own scope is 'none', so no pending card reaches them
+            a = self.load(PartnerAdmin(pk=pk))
+            self.assertEqual(b40_scope(a), 'none')
+            self.assertEqual(my_pending.pending_for(a, b40_scope=b40_scope(a)), [])
+        self.assertEqual(self.org_reads(), _a2_org(org_before, gone))
 
     def test_the_two_live_shapes_become_the_planned_lists(self):
         full = [*sp.ORG_ADMIN_KEYS, *M0098.V2_KEYS, M0099.KEY, M0100.KEY]
@@ -224,7 +271,10 @@ class NobodyChanges(TestCase):
             before = {(v, t): _old_opens_elsewhere(rows[v], rows[t]) for v in rows for t in rows}
         migrated = {n: self.migrate(a) for n, a in rows.items()}
         after = {(v, t): staff_person.opens_elsewhere(migrated[v], migrated[t]) for v in rows for t in rows}
-        self.assertEqual(after, before)
+        # S6b A2 (`_a2`): a non-member viewer opens nothing; every member viewer answers exactly as before.
+        member = {v for v in rows if migrated[v].is_super or sp.may_hold_roles(migrated[v])}
+        self.assertEqual(member, set(rows) - {'org_admin, archived', 'org_admin, pending (never signed in)'})
+        self.assertEqual(after, {(v, t): before[(v, t)] and v in member for v, t in before})
 
     def test_a_revoked_org_admin_restored_after_the_migration_gets_back_what_it_had(self):
         for name in ('org_admin, revoked', 'org_admin, revoked, ["review"]', 'org_admin, archived'):
@@ -236,7 +286,13 @@ class NobodyChanges(TestCase):
                 after = self.migrate(self.shapes[name])
                 PartnerAdmin.objects.filter(pk=after.pk).update(is_active=True)
                 restored = self.load(after)
-                self.assertEqual(self.read(restored), _m4a(old, restored))
+                self.assertEqual(self.read(restored), _a2(_m4a(old, restored), restored))
+                if restored.archived_at is not None:
+                    # S6b A2: restored but still archived reads nothing (above); un-archived, what it had.
+                    self.assertEqual(self.read(restored)['resolve'], ())
+                    PartnerAdmin.objects.filter(pk=after.pk).update(archived_at=None)
+                    restored = self.load(after)
+                    self.assertEqual(self.read(restored), _m4a(old, restored))
 
     def test_a_shape_the_migration_has_not_reached_still_reads_safely(self):
         # NULL is fail-safe: the new code reads it as the full set (A2), so a row the data step missed,

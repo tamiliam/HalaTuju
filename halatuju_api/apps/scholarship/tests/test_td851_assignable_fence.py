@@ -9,6 +9,7 @@ refused, and so is an organisation admin whose assign key was taken off. `?for=f
 (its own fence, `_case_list_fence`). Synthetic "ZZ" names and example.test only.
 """
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses import staff_permissions_v2 as v2
@@ -170,7 +171,9 @@ class EveryoneElseIsRefusedTest(TestCase):
         r = authed_client(gone).get(ASSIGNABLE)
         self.assertEqual((r.status_code, r.json()), (403, {'error': 'Admin access required'}))
 
-    def test_a_never_signed_in_person_is_fenced_by_the_key_not_by_sign_in(self):
+    def test_a_never_signed_in_person_is_fenced_by_the_key_they_do_not_hold_yet(self):
+        # S6b A2 (owner: Invite > Sign-in > Membership > Role): an invitee holds NO key, so an org admin
+        # invitee is refused like anyone without the assign key; the same row signed in holds it again.
         pending_rv = make_admin('reviewer', owning_org=self.org, name='ZZ Shut Pending',
                                 email=_email('ZZ Shut Pending'), first_seen_at=None)
         self.assertIsNone(pending_rv.first_seen_at)
@@ -179,7 +182,11 @@ class EveryoneElseIsRefusedTest(TestCase):
         pending_lead = make_admin('org_admin', owning_org=self.org, name='ZZ Shut Pending Lead',
                                   email=_email('ZZ Shut Pending Lead'), first_seen_at=None)
         self.assertIsNone(pending_lead.first_seen_at)
-        self.assertEqual(authed_client(pending_lead).get(ASSIGNABLE).status_code, 200)
+        self.assertFalse(surface_gates.may_assign(pending_lead))
+        r = authed_client(pending_lead).get(ASSIGNABLE)
+        self.assertEqual((r.status_code, r.json()), (403, ROLE_REFUSAL))
+        PartnerAdmin.objects.filter(pk=pending_lead.pk).update(first_seen_at=timezone.now())
+        self.assertEqual(authed_client(PartnerAdmin.objects.get(pk=pending_lead.pk)).get(ASSIGNABLE).status_code, 200)
 
     def test_the_full_lead_of_the_same_organisation_still_reads_it(self):
         self.assertEqual(authed_client(self.lead).get(ASSIGNABLE).status_code, 200)

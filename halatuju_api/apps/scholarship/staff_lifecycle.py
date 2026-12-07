@@ -251,9 +251,9 @@ def plan_role_change(target, new_role):
             # T2: the keys are KEPT across a switch out (materialised; NULL only when equal to the new
             # preset), so nothing is reset and the key consequences are none.
             'permissions_reset': False,
-            'keeps': list(staff_permissions.resolve(target)),
+            'keeps': list(staff_permissions.on_record(target)),
             'consequences': staff_permissions_admin.consequences(
-                target, staff_permissions.resolve(target), staff_permissions.resolve(target))}
+                target, staff_permissions.on_record(target), staff_permissions.on_record(target))}
 
 
 def change_role(target_id, new_role, *, dry_run=False, by=None):
@@ -282,7 +282,7 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         plan = plan_role_change(target, new_role)
         if dry_run:
             return target, plan
-        before = staff_permissions.resolve(target)
+        before = staff_permissions.on_record(target)
         # T2 (review 2026-11-03): the person's resolved keys are KEPT exactly (S6a: always as a list, never
         # NULL). A switch never gives or takes a key.
         # M2b: the stored v2 keys are kept too, and a switch TO `admin` stores `ADMIN_PRESET_V2` — the
@@ -310,7 +310,7 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
             staff_mentor.leave(target, by=getattr(by, 'email', '') or '')
         if plan['permissions_reset'] or v2_after != v2_before:
             staff_permissions_admin.record(target, [*before, *v2_before],
-                                           [*staff_permissions.resolve(target), *v2_after],
+                                           [*staff_permissions.on_record(target), *v2_after],
                                            by=by, kind='role_change')
     return target, plan
 

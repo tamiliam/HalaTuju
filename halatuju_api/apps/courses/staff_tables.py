@@ -65,9 +65,10 @@ team_member = _team_member
 
 
 def admin_keys(admin):
-    """The ADMIN keys a team member holds, `see_all` dropped when `qc` is held (it is what `qc`
-    brings, T5b `staff_permissions.IMPLIES` — so a `qc` holder can never hold it as an admin hat)."""
-    held = set(sp.resolve(admin))
+    """The ADMIN keys a team member holds ON RECORD (S6b A2: `sp.on_record`, the chips and the D1 seed; a door
+    adds `has_perm`), `see_all` dropped when `qc` is held (it is what `qc` brings, T5b
+    `staff_permissions.IMPLIES` — so a `qc` holder can never hold it as an admin hat)."""
+    held = set(sp.on_record(admin))
     if 'qc' in held:
         held.discard('see_all')
     return tuple(k for k in ADMIN_KEYS if k in held)

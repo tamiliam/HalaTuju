@@ -140,7 +140,7 @@ class AdminStaffPermissionsView(_AdminBase):
                          'preset': list(sp.preset_for(target.role)), 'manageable': manageable,
                          # M1a (owner O12, addendum): each table's own preset, for that table's "Custom".
                          'table_presets': staff_tables_admin.table_presets(target),
-                         'permissions': list(sp.resolve(target)),
+                         'permissions': list(sp.on_record(target)),
                          'custom': sp.is_custom(target), 'keys': list(spa.editable_keys()),
                          # M2b D9: the v2 page keys by group (`v2_keys`) and the stored ones (`v2_held`).
                          **spa.v2_editor(target, admin),
