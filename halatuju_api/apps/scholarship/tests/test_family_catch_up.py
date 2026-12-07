@@ -20,17 +20,30 @@ from apps.scholarship import family_catch_up
 from apps.scholarship.family_asks import FAMILY_QUIET_DAYS
 from apps.scholarship.models import ResolutionItem, ScholarshipApplication, ScholarshipCohort
 from apps.scholarship.services import send_due_query_emails
+from apps.scholarship.tests.factories import make_application
 from apps.scholarship.tests.test_family_quiet_asks import only_these_asks
 
 _LIVE_AT = 'apps.scholarship.family_asks.FAMILY_EARNERS_LIVE_AT'
 _FAMILY = 'declared_income_evidence_missing'
 _SEND = 'apps.scholarship.emails.send_query_raised_email'
+#: Review round 4, M1: every run opens with what the switch reads in this process.
+ON = 'Student query switch CHECK2_STUDENT_QUERIES_ENABLED reads ON in this process.\n'
+OFF = 'Student query switch CHECK2_STUDENT_QUERIES_ENABLED reads OFF in this process.\n'
 
 
 def _run(*args):
     out = StringIO()
     call_command('family_quiet_sync', '--catch-up', *args, stdout=out)
     return out.getvalue()
+
+
+def _split(new=(), old=()):
+    """The dry run's two go-live lines (review round 4, S1), ids only."""
+    return (f'Of these, {len(new)} have a family ask first raised on or after go-live (no email of its '
+            f'own yet); ids={",".join(map(str, new))}\n'
+            f'and {len(old)} have only family asks first raised before go-live (most likely emailed the '
+            'normal way then; the code cannot prove it, so they are emailed again unless --ids leaves '
+            f'them out); ids={",".join(map(str, old))}\n')
 
 
 @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
@@ -47,8 +60,8 @@ class _Base(TestCase):
         profile = StudentProfile.objects.create(
             supabase_user_id=f'cu-{self.id()}-{n}', name=f'Sample Name {n}',
             contact_email=f'sample-{n}@example.invalid')
-        app = ScholarshipApplication.objects.create(
-            cohort=self.cohort, profile=profile, status='profile_complete',
+        app = make_application(
+            'profile_complete', cohort=self.cohort, student=profile, status='profile_complete',
             profile_completed_at=self.now - timedelta(days=submitted_days_ago),
             notify_email=f'sample-{n}@example.invalid',
             query_raised_notified_at=self.told if told else None)
@@ -80,6 +93,9 @@ class TestTheDaySevenLine(_Base):
 
     def test_just_before_and_at_the_line(self):
         old = self._case('A', submitted_days_ago=40)
+        # Review round 4, S2: the last email must be before this test's line (go-live 30 days ago).
+        ScholarshipApplication.objects.filter(pk=old.pk).update(
+            query_raised_notified_at=self.now - timedelta(days=35))
         with mock.patch(_LIVE_AT, self.now - timedelta(days=30)):
             line = family_catch_up.day_seven_line()
             self.assertEqual(line, self.now - timedelta(days=30) + FAMILY_QUIET_DAYS)
@@ -95,11 +111,12 @@ class TestTheCatchUp(_Base):
         old = self._case('A')
         with self._after_the_line():
             text = _run()
-            self.assertEqual(text, f'Would catch up 1 applications (no --apply: nothing written); ids={old.id}\n')
+            self.assertEqual(text, ON + f'Would catch up 1 applications (no --apply: nothing written); '
+                                        f'ids={old.id}\n' + _split(new=[old.id]))
             self.assertEqual(self._row(old), (self.told, None))
             text = _run('--apply')
         self.assertEqual(
-            text, f'Caught up 1 applications (notify stamp cleared, catch-up stamped); ids={old.id}\n')
+            text, ON + f'Caught up 1 applications (notify stamp cleared, catch-up stamped); ids={old.id}\n')
         notified, stamp = self._row(old)
         self.assertIsNone(notified)
         self.assertIsNotNone(stamp)
@@ -178,8 +195,8 @@ class TestTheCatchUp(_Base):
                                                        ('C', 'recommended'), ('D', 'interviewed'))]
         keep = self._case('E', status='interviewing')
         with self._after_the_line():
-            self.assertEqual(_run('--apply'), 'Caught up 1 applications (notify stamp cleared, '
-                                              f'catch-up stamped); ids={keep.id}\n')
+            self.assertEqual(_run('--apply'), ON + 'Caught up 1 applications (notify stamp cleared, '
+                                                   f'catch-up stamped); ids={keep.id}\n')
         for case in cases:
             self.assertEqual(self._row(case), (self.told, None))
 
@@ -208,6 +225,129 @@ class TestTheCatchUp(_Base):
         self.assertIn('student query emails are switched off', text)
         self.assertEqual(self._row(case), (self.told, None))
 
+    def test_a_stamp_before_the_line_is_selected_and_one_at_the_line_is_not(self):
+        """Review round 4, S2: a stamp at or after the day-7 line means a normal email already went
+        after the quiet ended, so the catch-up must not clear it."""
+        before, at = self._case('A'), self._case('B')
+        live = self.now - timedelta(days=8)
+        line = live + FAMILY_QUIET_DAYS
+        ScholarshipApplication.objects.filter(pk=before.pk).update(
+            query_raised_notified_at=line - timedelta(microseconds=1))
+        ScholarshipApplication.objects.filter(pk=at.pk).update(query_raised_notified_at=line)
+        with mock.patch(_LIVE_AT, live):
+            reason, apps = family_catch_up.catch_up_candidates()
+            _run('--apply')
+        self.assertIsNone(reason)
+        self.assertEqual([a.id for a in apps], [before.id])
+        self.assertEqual(self._row(at), (line, None))
+        self.assertIsNone(self._row(before)[0])
+
+    def test_only_a_case_inside_the_sweeps_due_window_is_selected(self):
+        """Nit (review round 4): condition (e)'s due window is applied, at the selection's own time.
+        The real org ceiling (6 hours) is always passed by an old case after the line, so the window
+        is stood in by one 30 days long."""
+        from django.db.models import Q
+        inside, outside = self._case('A', submitted_days_ago=40), self._case('B', submitted_days_ago=20)
+        seen = []
+
+        def window(now):
+            seen.append(now)
+            return Q(profile_completed_at__lte=now - timedelta(days=30))
+        with self._after_the_line(), mock.patch(
+                'apps.scholarship.services.query_emails._query_email_due_window', side_effect=window):
+            reason, apps = family_catch_up.catch_up_candidates(now=self.now)
+        self.assertIsNone(reason)
+        self.assertEqual([a.id for a in apps], [inside.id])
+        self.assertEqual(seen, [self.now])
+        self.assertNotIn(outside.id, [a.id for a in apps])
+
+
+class TestTheSwitchLine(_Base):
+    """Review round 4, M1: the release-decisions job does not carry the service's
+    CHECK2_STUDENT_QUERIES_ENABLED. Every path says what it reads here; OFF is never called normal."""
+
+    def _sync(self, *args):
+        out = StringIO()
+        call_command('family_quiet_sync', *args, stdout=out)
+        return out.getvalue()
+
+    def test_every_path_opens_with_the_switch_reading_on(self):
+        case = self._case('A')
+        with self._after_the_line():
+            texts = [self._sync('--ids', str(case.id)), _run(), _run('--apply'),
+                     self._sync('--apply', '--ids', str(case.id))]
+        for text in texts:
+            self.assertTrue(text.startswith(ON), text)
+            self.assertNotIn('STOP', text)
+            self.assertNotIn('WARNING', text)
+
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=False)
+    def test_the_sync_with_the_switch_off_says_stop_and_its_apply_warns(self):
+        from apps.scholarship.management.commands import family_quiet_sync as cmd
+        case = self._case('A', ask=None)
+        dry = self._sync('--ids', str(case.id))
+        self.assertEqual(dry, OFF + cmd.SWITCH_STOP + '\nWould sync 1 applications quietly '
+                                                       '(no --apply: nothing written).\n')
+        applied = self._sync('--apply', '--ids', str(case.id))
+        self.assertTrue(applied.startswith(OFF + cmd.SWITCH_STOP + '\n'))
+        self.assertTrue(applied.endswith(cmd.SYNC_OFF_WARNING + '\n'))
+        for text in (dry, applied):
+            self.assertIn('CHECK2_STUDENT_QUERIES_ENABLED=<service value>', text)
+            self.assertNotIn('normal', text)
+
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=False)
+    def test_the_catch_up_with_the_switch_off_says_stop_and_its_apply_warns_and_writes_nothing(self):
+        from apps.scholarship.management.commands import family_quiet_sync as cmd
+        case = self._case('A')
+        with self._after_the_line():
+            dry, applied = _run(), _run('--apply')
+        off = ('Catch-up: student query emails are switched off in this process '
+               '(CHECK2_STUDENT_QUERIES_ENABLED). Nobody is selected; nothing written.\n')
+        self.assertEqual(dry, OFF + cmd.SWITCH_STOP + '\n' + off)
+        self.assertEqual(applied, OFF + cmd.SWITCH_STOP + '\n' + off + cmd.CATCH_UP_OFF_WARNING + '\n')
+        for text in (dry, applied):
+            self.assertNotIn('normal', text)
+        self.assertEqual(self._row(case), (self.told, None))
+
+
+class TestRoundFourGuards(_Base):
+    def test_the_dry_run_splits_the_cases_by_go_live_and_both_still_go(self):
+        """Review round 4, S1: there is no time that proves the normal email went after the ask's
+        last raise, so both kinds are candidates; the dry run only counts them, ids only."""
+        new, old = self._case('A'), self._case('B')
+        live = self.now - timedelta(days=8)
+        ResolutionItem.objects.filter(application=old).update(created_at=live - timedelta(microseconds=1))
+        ResolutionItem.objects.filter(application=new).update(created_at=live)     # at go-live = new
+        with mock.patch(_LIVE_AT, live):
+            text = _run()
+        self.assertEqual(text, ON + 'Would catch up 2 applications (no --apply: nothing written); '
+                                    f'ids={new.id},{old.id}\n' + _split(new=[new.id], old=[old.id]))
+
+    def test_a_row_changed_between_the_read_and_the_write_is_not_overwritten_or_counted(self):
+        """Review round 4, S3: the write is conditional. A row another run already caught up (and the
+        sweep then stamped again) keeps its stamps; a row whose notify stamp was cleared meanwhile
+        is not stamped; only the row really written is counted."""
+        again, cleared, fine = self._case('A'), self._case('B'), self._case('C')
+        earlier = self.now - timedelta(hours=2)
+        real = family_catch_up.catch_up_candidates
+
+        def racing(ids=(), now=None):
+            found = real(ids, now)
+            ScholarshipApplication.objects.filter(pk=again.pk).update(
+                family_catch_up_at=earlier, query_raised_notified_at=self.now)
+            ScholarshipApplication.objects.filter(pk=cleared.pk).update(query_raised_notified_at=None)
+            return found
+        with self._after_the_line(), mock.patch.object(family_catch_up, 'catch_up_candidates',
+                                                       side_effect=racing):
+            text = _run('--apply')
+        self.assertEqual(text, ON + 'Caught up 1 applications (notify stamp cleared, catch-up stamped); '
+                                    f'ids={fine.id}\n')
+        self.assertEqual(self._row(again), (self.now, earlier))
+        self.assertEqual(self._row(cleared), (None, None))
+        notified, stamp = self._row(fine)
+        self.assertIsNone(notified)
+        self.assertIsNotNone(stamp)
+
     def test_the_catch_up_does_not_sync(self):
         case = self._case('A', ask=None)
         with self._after_the_line(), mock.patch('apps.scholarship.check2_queries.sync_check2_queries') as sync:
@@ -221,8 +361,8 @@ class TestTheOutput(_Base):
         a, b = self._case('A'), self._case('B')
         with self._after_the_line():
             texts = [_run(), _run('--apply'), _run()]
-        self.assertEqual(texts[1], 'Caught up 2 applications (notify stamp cleared, catch-up stamped); '
-                                   f'ids={a.id},{b.id}\n')
+        self.assertEqual(texts[1], ON + 'Caught up 2 applications (notify stamp cleared, catch-up stamped); '
+                                        f'ids={a.id},{b.id}\n')
         for text in texts:
             self.assertNotIn('Sample Name', text)
             self.assertNotIn('@', text)
@@ -231,7 +371,8 @@ class TestTheOutput(_Base):
         a, b = self._case('A'), self._case('B')
         with self._after_the_line():
             self.assertEqual(_run('--ids', str(b.id)),
-                             f'Would catch up 1 applications (no --apply: nothing written); ids={b.id}\n')
+                             ON + f'Would catch up 1 applications (no --apply: nothing written); ids={b.id}\n'
+                             + _split(new=[b.id]))
             _run('--apply', '--ids', str(b.id))
         self.assertEqual(self._row(a), (self.told, None))
         self.assertIsNone(self._row(b)[0])

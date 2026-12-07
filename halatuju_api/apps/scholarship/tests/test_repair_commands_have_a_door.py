@@ -69,7 +69,8 @@ DOCUMENTED_ROUTE = {
                                'args override (CLAUDE.md, How a change reaches production, item 12).'),
     'family_quiet_sync': ('Family list P2 go-live steps 4 and 8 (docs/deployment.md, Family list go-live): '
                           'count, then --apply on its own owner yes, through the release-decisions job args '
-                          'override (CLAUDE.md, How a change reaches production, item 12).'),
+                          'override (CLAUDE.md, How a change reaches production, item 12), with the '
+                          'execution set to the service value of CHECK2_STUDENT_QUERIES_ENABLED.'),
 }
 
 # Family list P2 (review round 1): two go-live commands that do not follow the backfill_/repair_

@@ -272,16 +272,24 @@ commands is ids, counts and roles only.
    setting can change it. **Production will not start while the placeholder is set**:
    `ScholarshipConfig.ready()` calls `family_asks.refuse_placeholder_in_production()`, which stops the
    start-up when the settings module is `halatuju.settings.production` AND a managed database is set
-   (`DATABASE_URL` that is not SQLite, or `DB_HOST`). This stops both the `halatuju-api` web service and
-   the `release-decisions` job (same image, same settings module). Tests, local dev, CI and the image
-   build are never stopped by it. The api build moves `release-decisions` to the new image automatically
+   (`DATABASE_URL` that is not SQLite, or `DB_HOST`). It stops the `release-decisions` job too ONLY if the
+   job carries the same two settings, so the operator checks that, by NAME only: in the env section of
+   `gcloud run jobs describe release-decisions` (and of the service), `DJANGO_SETTINGS_MODULE` is
+   `halatuju.settings.production` and `DATABASE_URL` (or `DB_HOST`) is present. Read the variable
+   names and that one settings-module value; never print, copy or paste any other value (the database
+   URL holds a password). If either name is missing on the job, stop and ask. Tests, local dev, CI and
+   the image build are never stopped by it. The api build moves `release-decisions` to the new image automatically
    (`halatuju_api/cloudbuild.yaml:134`); after the deploy, check the job image matches the service image,
    because a failed job update only WARNs and the build goes on. If the train slips past
    the date, move it in the same commit, before the deploy. A case submitted before it gets no email of its
    own for a newly raised family ask in the 7 days after the date (`FAMILY_QUIET_DAYS`): the ask is still
    raised and still shows in the Action Centre. Any other new ask emails as usual. After the 7 days a new
-   family ask emails like any other, and step 8 lets the normal email go once for each old case whose
-   family ask was raised in the quiet days and is still open.
+   family ask emails like any other, and step 8 lets the normal email go once to EVERY old case (submitted
+   before the date) that the sweep can email and that still has an open family ask the student can see,
+   whose last query email went before the day-7 line and that was never caught up. That includes a case
+   whose family ask was raised, and emailed the normal way, BEFORE the date: the code has no time that
+   proves an email went after the ask's last raise, so when unclear the email goes. Step 8's dry run
+   counts the two kinds apart, with ids, so the owner can leave the second kind out with `--ids`.
 1. **Migrations, by hand, before the API deploy.** Scholarship `0221_family_sibling_split`,
    `0222_earners_frozen_at` and `0223_family_catch_up_at`, and courses `0103_family_sibling_split`, each
    with **the owner's yes** (the DDL and the ledger row are in each file's docstring). Skip any already
@@ -291,10 +299,19 @@ commands is ids, counts and roles only.
    step 3.
 3. **Dry run:** `--args=manage.py,family_earners_dry_run` (read-only; it rolls back whatever it touches).
    Read buckets B to J in the job log. **The owner's yes is needed before step 4.**
-4. **Quiet sync, count first:** `--args=manage.py,family_quiet_sync` prints `Would sync <n> applications`.
-   Then `--args=manage.py,family_quiet_sync,--apply` (a live write: **its own owner yes**) prints
-   `Synced <n> applications quietly; ids=...` and `Cleared <m> notify stamps; ids=...`. The two sync
-   counts must match; if not, stop and ask. Note `<m>`: step 5 needs it.
+4. **Quiet sync, count first.** The `release-decisions` job does not carry the service's
+   `CHECK2_STUDENT_QUERIES_ENABLED`, and the sync reads it (off, a non-family ask clears no notify stamp
+   and its student is never emailed). So BOTH executions set it to the SERVICE's value, as item 13 does:
+   **the lead copies the value from the live service (`gcloud run services describe halatuju-api`, env
+   section) at run time; do not guess it** and do not copy the placeholder. Add
+   `--update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>` to each `gcloud run jobs execute`.
+   `--args=manage.py,family_quiet_sync` first prints `Student query switch CHECK2_STUDENT_QUERIES_ENABLED
+   reads <ON|OFF> in this process.`: it must read what the service reads. A `STOP` line (the switch reads
+   OFF) means stop: check the override before anything else. Then it prints `Would sync <n> applications`.
+   Then `--args=manage.py,family_quiet_sync,--apply` (a live write: **its own owner yes**, same override)
+   prints the same switch line, `Synced <n> applications quietly; ids=...` and `Cleared <m> notify
+   stamps; ids=...`. The two sync counts must match; if not, stop and ask. A `WARNING` line after the
+   counts (the apply ran with the switch OFF) means stop and ask. Note `<m>`: step 5 needs it.
 5. **Compare the empty-stamp rise with the cleared count.** Before step 4 and again after it, count the
    undecided, submitted cases whose `query_raised_notified_at` is empty (a read-only count, through the
    lead's usual read route). A rise is EXPECTED: a non-family ask is news, so `--apply` clears its stamp
@@ -304,15 +321,27 @@ commands is ids, counts and roles only.
 7. **After the next hourly sweep**, check the number of query emails sent is not above a normal hour's.
    If it is, stop and ask before anything else ships.
 8. **Day 7: the catch-up (last).** On or after `FAMILY_EARNERS_LIVE_AT` + 7 days. First check the job
-   image still matches the service image (it must carry the same date constant). Dry run:
-   `--args=manage.py,family_quiet_sync,--catch-up` prints `Would catch up <n> applications ...; ids=...`
-   (counts and ids only). Then, only with **its own owner yes**,
-   `--args=manage.py,family_quiet_sync,--catch-up,--apply` prints `Caught up <n> applications ...; ids=...`;
-   the two counts must match (if not, stop and ask). It sends no mail itself: it clears each old case's
-   notify stamp and stamps `family_catch_up_at`, so the next hourly sweep sends the normal "a few things
-   we need" email once. A second run selects nobody and sends nothing. Run before the day-7 line, it
-   selects nobody and writes nothing. A case the sweep would not email (a status other than
-   `profile_complete` or `interviewing`, or `CHECK2_STUDENT_QUERIES_ENABLED` off) is not selected.
+   image still matches the service image (it must carry the same date constant). Both executions carry
+   `--update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>`, copied from the live service at
+   run time as in step 4 (do not guess it). Each first prints the switch line; it must read what the
+   service reads. A `STOP` line (OFF) means stop and check the override: with OFF the catch-up selects
+   nobody, and that is never a normal result. Dry run: `--args=manage.py,family_quiet_sync,--catch-up`
+   prints `Would catch up <n> applications ...; ids=...` and then splits them: how many have a family ask
+   first raised on or after go-live (no email of their own yet), and how many have only family asks first
+   raised before go-live (most likely emailed the normal way then), each with ids (counts and ids only).
+   **Who gets the email:** every old case (submitted before go-live) that the sweep can email (status
+   `profile_complete` or `interviewing`, inside the sweep's due window), with an open family ask the
+   student can see, whose last query email went before the day-7 line, and that was never caught up;
+   BOTH kinds above are included. To leave the second kind out, the owner names the ids to keep with
+   `--ids`. Then, only with **its own owner yes**, `--args=manage.py,family_quiet_sync,--catch-up,--apply`
+   (same override, same `--ids` if any) prints `Caught up <n> applications ...; ids=...`; the two counts
+   must match (if not, stop and ask; a row that changed between the read and the write is skipped, not
+   overwritten). A `WARNING` line (the apply ran with the switch OFF) means nothing was written: run it
+   again with the override. It sends no mail itself: it clears each case's notify stamp and stamps
+   `family_catch_up_at`, so the next hourly sweep sends the normal "a few things we need" email once. The
+   stamp stays for good, even if that sweep then sends nothing (for example, the ask was answered first):
+   the case is never caught up again. A second run selects nobody and sends nothing. Run before the day-7
+   line, it selects nobody and writes nothing.
 
 ### Environment variables (Cloud Run `halatuju-api`)
 

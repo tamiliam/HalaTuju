@@ -54,6 +54,10 @@ def _app(*, route='salary', earner='father', student_name='Arun A/L Kumar', **kw
     kw.setdefault('father_name', 'Kumar A/L Raju')
     kw.setdefault('mother_name', 'Saraswathy A/P Muthu')
     kw.setdefault('other_family_members', [])
+    if earner in ('father', 'mother'):
+        # Family list: the family answers decide who earns, so the earner carries an earning code;
+        # else the slip is not read as theirs and the salary-slip checks below would pass for nothing.
+        kw.setdefault(f'{earner}_occupation', 'private')
     return make_application('profile_complete', income_route=route, income_earner=earner,
                             income_working_members=[earner] if route == 'salary' else [],
                             student=make_student(nric=STUDENT_NRIC, name=student_name), **kw)

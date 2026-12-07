@@ -18,12 +18,30 @@ rows synced, and with ``--apply`` the notify stamps cleared (compare it with go-
 With ``--catch-up`` it does NOT sync. It selects the old cases whose family ask is still open on or
 after the day-7 line (``family_catch_up.py`` holds the rule) and, with ``--apply``, clears each one's
 notify stamp and stamps ``family_catch_up_at``, so the next hourly sweep sends the normal email once.
-Before the day-7 line it selects nobody and writes nothing. It sends no mail itself.
+Before the day-7 line it selects nobody and writes nothing. It sends no mail itself. Its dry run
+also splits the cases by go-live (review round 4, S1): asks first raised on or after go-live versus
+only before it (those were most likely emailed the normal way then; the code cannot prove it).
+
+Every run first prints what ``CHECK2_STUDENT_QUERIES_ENABLED`` reads in THIS process, ON or OFF
+(review round 4, M1). The release-decisions job does not carry the service's value, so go-live
+steps 4 and 8 set it on the execution. OFF prints a STOP line; ``--apply`` with OFF also prints a
+WARNING after the counts (the sync then raised non-family asks without clearing a notify stamp).
 
 Run each only with the owner's yes, after its dry run, through the release-decisions job args
-override (CLAUDE.md, How a change reaches production, item 12).
+override (CLAUDE.md, How a change reaches production, item 12), with the switch override of
+docs/deployment.md, Family list go-live, steps 4 and 8.
 """
 from django.core.management.base import BaseCommand, CommandError
+
+SWITCH_LINE = 'Student query switch CHECK2_STUDENT_QUERIES_ENABLED reads {} in this process.'
+SWITCH_STOP = ('STOP: the switch is OFF here. If the halatuju-api service reads ON, this job execution '
+               'is missing the override (docs/deployment.md, Family list go-live, steps 4 and 8): run it '
+               'again with --update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>.')
+SYNC_OFF_WARNING = ('WARNING: --apply ran with the switch OFF. A non-family ask this run raised did NOT '
+                    'clear its notify stamp, so the hourly sweep will not email that student about it, and the '
+                    'cleared count above is not a real count. Stop and ask before anything else.')
+CATCH_UP_OFF_WARNING = ('WARNING: --apply ran with the switch OFF: nobody was caught up and nothing was '
+                        'written. Run it again with the override.')
 
 
 def _quiet_sync_ids(raw):
@@ -42,16 +60,26 @@ class Command(BaseCommand):
         parser.add_argument('--catch-up', action='store_true',
                             help='Run only the day-7 catch-up (no sync); with --apply it writes.')
 
+    def _say_switch(self):
+        """Review round 4, M1: what the switch reads here, and a STOP line when it is OFF."""
+        from apps.scholarship.family_catch_up import switch_is_on
+        on = switch_is_on()
+        self.stdout.write(SWITCH_LINE.format('ON' if on else 'OFF'))
+        if not on:
+            self.stdout.write(SWITCH_STOP)
+        return on
+
     def handle(self, *args, **options):
+        ids = _quiet_sync_ids(options['ids'])
+        on = self._say_switch()
         if options['catch_up']:
-            return self._catch_up(_quiet_sync_ids(options['ids']), options['apply'])
+            return self._catch_up(ids, options['apply'], on)
         from apps.scholarship.check2_queries import quiet_sync, sync_check2_queries
         from apps.scholarship.family import DECIDED_STATUSES
         from apps.scholarship.models import ScholarshipApplication
 
         qs = (ScholarshipApplication.objects.exclude(status__in=DECIDED_STATUSES)
               .filter(profile_completed_at__isnull=False).order_by('id'))
-        ids = _quiet_sync_ids(options['ids'])
         if ids:
             qs = qs.filter(id__in=ids)
         found = list(qs.values_list('id', flat=True))
@@ -71,8 +99,10 @@ class Command(BaseCommand):
         # non-family ask is news, so the sweep will email those students). Ids only, never personal data.
         self.stdout.write(f'Synced {len(synced)} applications quietly; ids={",".join(map(str, synced))}')
         self.stdout.write(f'Cleared {len(cleared)} notify stamps; ids={",".join(map(str, cleared))}')
+        if not on:
+            self.stdout.write(SYNC_OFF_WARNING)
 
-    def _catch_up(self, ids, apply):
+    def _catch_up(self, ids, apply, on):
         """Review round 3 must-fix (owner ruling A): counts and application ids only."""
         from apps.scholarship import family_catch_up as cu
         if apply:
@@ -84,7 +114,7 @@ class Command(BaseCommand):
             self.stdout.write(f'Catch-up: the day-7 line ({cu.day_seven_line().isoformat()}) is not reached '
                               'yet. Nobody is selected; nothing written.')
         elif reason == cu.SWITCHED_OFF:
-            self.stdout.write('Catch-up: student query emails are switched off '
+            self.stdout.write('Catch-up: student query emails are switched off in this process '
                               '(CHECK2_STUDENT_QUERIES_ENABLED). Nobody is selected; nothing written.')
         elif apply:
             self.stdout.write(f'Caught up {len(done)} applications (notify stamp cleared, catch-up stamped); '
@@ -92,3 +122,11 @@ class Command(BaseCommand):
         else:
             self.stdout.write(f'Would catch up {len(done)} applications (no --apply: nothing written); '
                               f'ids={",".join(map(str, done))}')
+            new, old = cu.by_go_live(apps)
+            self.stdout.write(f'Of these, {len(new)} have a family ask first raised on or after go-live '
+                              f'(no email of its own yet); ids={",".join(map(str, new))}')
+            self.stdout.write(f'and {len(old)} have only family asks first raised before go-live (most '
+                              'likely emailed the normal way then; the code cannot prove it, so they are '
+                              f'emailed again unless --ids leaves them out); ids={",".join(map(str, old))}')
+        if apply and not on:
+            self.stdout.write(CATCH_UP_OFF_WARNING)
