@@ -21920,3 +21920,11 @@ Owner ruling, 28 Nov 2026 ("1"). Case 513 (submitted, at interviewing, its quiz 
 **Rationale:** One rule, one parity fixture, both screens. A read-only dry run on live data (3 Dec, 1241 applications) found 0 ticks changing, so the switch was safe. The owner chose the switch on 4 Dec.
 **Trade-offs:** A payload with no chips shows no tick (accepted, pinned by tests). `documentFacts` stays alive for `parentName` (TD-908 shrinks it).
 **Revisit if:** the owner wants `parentName` on the chips (then delete the web fact layer), or an old cached payload without chips is seen in practice.
+
+## 2026-12-07 - The income route needs no consent to switch; it follows the documents at every stage (owner, request #88)
+**Decision:** owner's words, 7 Dec 2026: "There is no need for a consent to switch, which is an internal arrangement. The consent is for sharing information."
+- **The route follows the documents at every stage**: before consent, after consent, with a reviewer, and on a reopened case. Consent status never gates a route switch.
+- **When a valid STR and complete salary documents both hold, the route is STR** (the stronger case wins, STR preferred; see the 2026-12-07 request #88 design: documents decide the route, a tap never sets it).
+- **An automatic switch is internal: it sends the student no email about the switch.** Whether asks the switch raises send their usual email is still open (owner question 3c in the #88 Part 2 spec).
+**Status:** #88 Part 1 (land/req88-part1, `apps/scholarship/income_route_guard.py`) refuses an STR switch with no STR on file only while the case is shortlisted; that limit is a stopgap. #88 Part 2 (held: freeze, then the household-earners work landing) builds the re-check on every income document read or delete under this ruling. On a reopened case with a frozen earner list, the salary set is judged against that frozen list whatever the current route.
+**Revisit if:** the owner rules that a switch on a case with a reviewer must be shown to the reviewer first.
