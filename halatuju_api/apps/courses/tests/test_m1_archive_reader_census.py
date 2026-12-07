@@ -96,8 +96,10 @@ CENSUS = {
         'S6b D2: never-signed-in team rows, archived included on purpose (bucket 3 deletes them)'),
     S + 'management/commands/prune_never_signed_in.py::_open_invitation': (1, 'OWN_ROW',
         'S6b D2: the open staff invitation of the row in hand'),
-    S + 'management/commands/prune_never_signed_in.py::_apply_plan': (1, 'OWN_ROW',
-        'S6b D2: locks and re-judges the rows the plan holds (archived ones are bucket 3)'),
+    S + 'management/commands/prune_never_signed_in.py::_lock_plan_rows': (2, 'OWN_ROW',
+        'S6b D2: locks the rows the plan holds and their Mentors (archived ones are bucket 3)'),
+    S + 'management/commands/prune_never_signed_in.py::signs_of_use': (1, 'OWN_ROW',
+        'S6b D2: the accepted invitations of the row in hand (a sign of use, archived or not)'),
     S + 'management/commands/send_review_nudges.py::Command.handle.escalation_recipients':
         (1, 'ACTIVE', 'active org admins'),
     S + 'mentor_archive.py::archive': (1, 'ARCHIVE', 'the mentor archive itself'),

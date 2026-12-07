@@ -18,16 +18,29 @@ login, a source user and a referral partner are never touched (their roles are n
    go with it: CASCADE), and its unused login retired AFTER the commit.
 3. ARCHIVED (archived by Cancel under S1b): deleted the same way.
 
-SAFETY. Dry run by default. The WHOLE run refuses, writing nothing, when a bucket-2/3 row has a footprint
-(`staff_footprint.footprint`), holds a group (`staff_tables.groups_to_leave`, or any open membership row), or
-its login is not PROVEN unused. Every bucket-2/3 login is read BEFORE any write. Proof is: no UID at all, or a
-Supabase read that succeeded, names the same `id` as the row's UID and the row's email, with an empty
-`last_sign_in_at` (and `staff_lifecycle.login_plan_and_use`, the plan Delete uses, agreeing it was never
-used). FAILED, GONE, INERT, a different id or email, a sign-in, or a login shared with a student or sponsor
-are all unknown: refused. `--apply` needs `--expect-update N --expect-delete M` matching the plan. The writes
-are ONE transaction, re-checked under row locks; logins are retired after the commit through
-`staff_lifecycle.retire_login` (a failure is reported, never raised; the row stays deleted, as on Delete).
-Every write logs an AUDIT line with the id only.
+SAFETY. Dry run by default. The WHOLE run refuses, writing nothing, and ends in a `CommandError` (a
+non-zero exit, a dry run too) when:
+  * any row, in any bucket, shows a STORED SIGN OF USE (owner Q3: any sign of use counts as signed in;
+    `signs_of_use`): a `last_seen_at`, any `StaffActivity` row they did (arriving included), an ACCEPTED
+    invitation, or their own staff profile row (only their own profile screens create one);
+  * any row still mentors a scholar (`staff_work.scholars_now`: open assignments `staff_mentor.leave` would
+    end; owner: work is assigned only to someone with a role);
+  * any row is its organisation's sole org admin (`staff_delete_rules.is_sole_org_admin`, as Delete asks;
+    an invitee never counts there, so this is a backstop);
+  * a bucket-2/3 row has a footprint (`staff_footprint.footprint`), holds a group (`staff_tables.groups_to_leave`,
+    or any open membership row), or its login is not PROVEN unused.
+Every bucket-2/3 login is read BEFORE any write. Proof is: no UID at all, or a Supabase read that succeeded,
+names the same `id` as the row's UID and the row's email, with an empty `last_sign_in_at`, and
+`staff_lifecycle.login_plan_and_use` (the plan Delete uses) not seeing a sign-in or failing its own read.
+FAILED, GONE, INERT, a different id or email, or a sign-in are all unknown: refused. A login shared with a
+student, alias or sponsor (`login_plan_and_use` says 'kept') is proven unused by our own read: the row goes,
+the login STAYS (the line says `login_plan=kept`). `--apply` needs `--expect-update N --expect-delete M`
+matching the plan. The writes are ONE transaction, every check above (but the login read) made again under
+the locks (Mentor, then the organisation's org admins, then the rows: the order Revoke takes); any change
+since the plan rolls it all back. Bucket 1 writes one `StaffPermissionChange` per person (kind 'role_change',
+the role and keys held before, by the data-step actor, as D1). The AUDIT lines (ids only) are logged only
+after the commit. Logins are retired after the commit through `staff_lifecycle.retire_login` (a failure is
+reported, never raised; the row stays deleted, as on Delete).
 """
 import logging
 from collections import Counter
@@ -36,9 +49,11 @@ from dataclasses import dataclass, field
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.courses.public import PartnerAdmin, staff_membership, staff_tables, supabase_admin
-from apps.scholarship import invitations, staff_footprint, staff_lifecycle, staff_mentor
-from apps.scholarship.models import Invitation
+from apps.courses.public import (PartnerAdmin, is_sole_org_admin, lock_org_admins_of, staff_membership,
+                                 staff_tables, supabase_admin)
+from apps.scholarship import (invitations, staff_footprint, staff_lifecycle, staff_mentor, staff_permissions_admin,
+                              staff_work)
+from apps.scholarship.models import Invitation, Mentor, StaffActivity, StaffPermissionChange, StaffProfile
 
 logger = logging.getLogger('apps.scholarship.prune_never_signed_in')
 
@@ -47,6 +62,10 @@ TEAM = ('admin', 'finance', 'qc', 'reviewer', 'org_admin', 'member')
 BARE = staff_tables.BARE_ROLE
 UPDATE, DELETE_REVOKED, DELETE_ARCHIVED = 1, 2, 3
 DELETES = (DELETE_REVOKED, DELETE_ARCHIVED)
+#: The bucket-1 history row's author (D1's `seed_role_memberships.BY_ROLE`: a data step, nobody pressed a button).
+BY_ROLE = 'migration'
+#: The login plans whose row may go once OUR read has proven the login unused ('kept': shared, it stays).
+PROVEN_PLANS = ('delete', 'kill', 'kept')
 
 
 @dataclass
@@ -57,6 +76,7 @@ class Row:
     plan: str = 'not read'       # the login plan (buckets 2/3): `login_plan_and_use`'s word
     account: object = None
     used: str = '-'              # 'no' (proven), 'yes', 'unknown: ...', or '-' (bucket 1: not read)
+    mentor: str = 'no'           # 'no', or 'yes scholars=N' (a staff mentor and how many they mentor now)
     refusals: list = field(default_factory=list)
 
 
@@ -84,6 +104,22 @@ def bucket_of(admin, has_open):
     return DELETE_REVOKED
 
 
+def signs_of_use(admin):
+    """N3 (owner Q3: any sign of use counts as signed in): what the DATABASE holds that says this person came,
+    whatever `first_seen_at` says. Names only, never a value."""
+    out = []
+    if admin.last_seen_at is not None:
+        out.append('last_seen_at')
+    verbs = sorted(set(StaffActivity.objects.filter(actor_id=admin.pk).values_list('verb', flat=True)))
+    if verbs:
+        out.append('activity ' + '+'.join(verbs))
+    if Invitation.objects.filter(partner_admin_id=admin.pk, accepted_at__isnull=False).exists():
+        out.append('accepted invitation')
+    if StaffProfile.objects.filter(partner_admin_id=admin.pk).exists():
+        out.append('own profile')
+    return out
+
+
 def _same_email(account, admin):
     return (account.get('email') or '').strip().lower() == (admin.email or '').strip().lower()
 
@@ -91,7 +127,7 @@ def _same_email(account, admin):
 def read_login(row):
     """Read a bucket-2/3 login: fills ``plan`` / ``account`` / ``used`` and adds a refusal unless it is PROVEN
     unused. Our own read checks id, email and sign-in; `login_plan_and_use` (unchanged) then gives the plan
-    Delete would carry out, and must agree."""
+    Delete would carry out, and must not contradict it."""
     admin = row.admin
     uid = admin.supabase_user_id
     if not uid:
@@ -109,20 +145,31 @@ def read_login(row):
     else:
         plan, acct, used = staff_lifecycle.login_plan_and_use(admin)
         row.plan, row.account = plan, acct
-        row.used = 'no' if used is False and plan != supabase_admin.FAILED else f'unknown: plan {plan}'
+        # 'kept' with `used` None: shared with a student / alias / sponsor, so not read there; ours proved it.
+        row.used = 'no' if used is not True and plan in PROVEN_PLANS else f'unknown: plan {plan}'
     if row.used != 'no':
         row.refusals.append(f'login {row.used}')
 
 
-def check_delete(row):
-    """Footprint and group refusals for a bucket-2/3 row (DB only; re-run under the lock)."""
-    admin = row.admin
+def db_refusals(admin, bucket, lock=False):
+    """Every DB-only refusal for one row (the plan, and again under the locks: ``lock``). Words only."""
     out = []
-    if staff_footprint.footprint(admin):
-        out.append('footprint')
-    if staff_tables.groups_to_leave(admin) or staff_membership.open_roles(admin):
-        out.append('holds a group')
+    if signs := signs_of_use(admin):
+        out.append('sign of use: ' + ', '.join(signs))
+    if n := staff_work.scholars_now(admin):
+        out.append(f'mentors {n} scholar(s)')
+    if is_sole_org_admin(admin, lock=lock):
+        out.append('sole org admin')
+    if bucket in DELETES:
+        if staff_footprint.footprint(admin):
+            out.append('footprint')
+        if staff_tables.groups_to_leave(admin) or staff_membership.open_roles(admin):
+            out.append('holds a group')
     return out
+
+
+def _mentor_word(admin):
+    return 'no' if admin.mentor_id is None else f'yes scholars={staff_work.scholars_now(admin)}'
 
 
 def plan_rows():
@@ -133,9 +180,9 @@ def plan_rows():
         bucket = bucket_of(admin, inv is not None)
         if bucket is None:
             continue
-        row = Row(admin, bucket, inv.role if inv else None)
+        row = Row(admin, bucket, inv.role if inv else None, mentor=_mentor_word(admin))
+        row.refusals.extend(db_refusals(admin, bucket))
         if bucket in DELETES:
-            row.refusals.extend(check_delete(row))
             read_login(row)
         rows.append(row)
     return rows
@@ -146,47 +193,75 @@ def line(row):
     return (f'id={a.pk} bucket={row.bucket} role={a.role} active={"yes" if a.is_active else "no"} '
             f'archived={"yes" if a.archived_at else "no"} open_invitation={"yes" if row.open_role is not None else "no"} '
             f'intended_role={row.open_role or "-"} login_plan={row.plan if row.bucket in DELETES else "-"} '
-            f'login_used={row.used}' + (f' REFUSE({", ".join(row.refusals)})' if row.refusals else ''))
+            f'login_used={row.used} mentor={row.mentor}'
+            + (f' REFUSE({", ".join(row.refusals)})' if row.refusals else ''))
 
 
 class Refused(CommandError):
-    """The whole run refused: nothing written."""
+    """The whole run refused: nothing written. A `CommandError`, so the job exits non-zero."""
+
+
+def _lock_plan_rows(rows):
+    """Inside the transaction: the Mentors first, then each row's organisation's org admins, then the rows, in
+    id order (the order Revoke takes: `lock_mentor_of`, `lock_org_admins_of`, the target)."""
+    pks = sorted(r.admin.pk for r in rows)
+    mentor_ids = PartnerAdmin.objects.filter(pk__in=pks, mentor_id__isnull=False).values_list('mentor_id', flat=True)
+    list(Mentor.objects.select_for_update().filter(pk__in=list(mentor_ids)).order_by('pk').values_list('pk', flat=True))
+    for pk in pks:
+        lock_org_admins_of(pk)
+    return {a.pk: a for a in PartnerAdmin.objects.select_for_update().filter(pk__in=pks).order_by('pk')}
+
+
+def _bare(admin):
+    """Bucket 1 under the lock. N1: one history row with what they held before (role and keys), as D1 writes."""
+    before_role, before = admin.role, staff_permissions_admin.history_held(admin)
+    staff_mentor.leave(admin)   # 0 and nothing written unless a staff mentor (as `change_role`); none mentored here
+    admin.role, admin.permissions = BARE, []
+    admin.save(update_fields=['role', 'permissions'])
+    staff_membership.close_all(admin, None)
+    StaffPermissionChange.objects.create(
+        target=admin, target_email=admin.email or '', organisation_id=admin.owning_organisation_id,
+        kind='role_change', role=before_role, before=list(before), after=[], changed_by_email='',
+        changed_by_role=BY_ROLE)
 
 
 def _apply_plan(rows):
     """ONE transaction: each row re-read under a lock and re-judged; any change since the plan rolls it all back.
-    Returns the logins to retire after the commit."""
-    retire = []
+    Returns ``(logins to retire, AUDIT lines)``, both for after the commit."""
+    retire, audit = [], []
     with transaction.atomic():
-        locked = {a.pk: a for a in PartnerAdmin.objects.select_for_update().filter(
-            pk__in=[r.admin.pk for r in rows]).order_by('pk')}
+        locked = _lock_plan_rows(rows)
         for row in rows:
             admin = locked.get(row.admin.pk)
             if admin is None or admin.first_seen_at is not None or admin.role not in TEAM:
                 raise Refused(f'REFUSED: row {row.admin.pk} changed since the plan. Nothing was written.')
             if bucket_of(admin, _open_invitation(admin) is not None) != row.bucket:
                 raise Refused(f'REFUSED: row {admin.pk} changed bucket since the plan. Nothing was written.')
+            if found := db_refusals(admin, row.bucket, lock=True):
+                raise Refused(f'REFUSED: row {admin.pk} changed since the plan ({", ".join(found)}). '
+                              'Nothing was written.')
             if row.bucket == UPDATE:
-                staff_mentor.leave(admin)   # 0 and nothing written unless a staff mentor (as `change_role`)
-                admin.role, admin.permissions = BARE, []
-                admin.save(update_fields=['role', 'permissions'])
-                staff_membership.close_all(admin, None)
-                logger.info('AUDIT d2_invitee_bared target=%s', admin.pk)
+                _bare(admin)
+                audit.append(('AUDIT d2_invitee_bared target=%s', (admin.pk,)))
                 continue
-            row.admin = admin
-            if check_delete(row):
-                raise Refused(f'REFUSED: row {admin.pk} gained work or a group since the plan. Nothing was written.')
             uid, pk = admin.supabase_user_id, admin.pk
             staff_mentor.leave(admin)
             staff_membership.erase_history(admin)
             admin.delete()
-            logger.info('AUDIT d2_never_signed_in_deleted target=%s bucket=%s', pk, row.bucket)
+            audit.append(('AUDIT d2_never_signed_in_deleted target=%s bucket=%s', (pk, row.bucket)))
             retire.append((pk, uid, row.plan, row.account))
-    return retire
+    return retire, audit
+
+
+def _login_note(word):
+    if word == supabase_admin.FAILED:
+        return ' (could not be removed: remove it by hand in Supabase Auth)'
+    return ' (shared with a student, alias or sponsor: the login stays)' if word == 'kept' else ''
 
 
 def prune(*, apply, expect_update=None, expect_delete=None, out=print):
-    """Report, and with ``apply`` write. Returns ``(updates, deletes, logins)``; raises `Refused` on apply."""
+    """Report, and with ``apply`` write. Returns ``(updates, deletes, logins)``. Raises `Refused` (a
+    `CommandError`) on any refusal, in a dry run too, so the job exits non-zero."""
     rows = plan_rows()
     for row in rows:
         out(line(row))
@@ -196,23 +271,23 @@ def prune(*, apply, expect_update=None, expect_delete=None, out=print):
         f'bucket3 (archived, deleted)={totals[DELETE_ARCHIVED]}; updates={updates} deletes={deletes}')
     refused = [r for r in rows if r.refusals]
     if refused:
-        msg = (f'REFUSED: {len(refused)} row(s) may not be deleted (ids '
-               f'{", ".join(str(r.admin.pk) for r in refused)}): show the owner. Nothing was written.')
-        if apply:
-            raise Refused(msg)
-        out('dry run: ' + msg.replace('Nothing was written.', 'An --apply would write nothing.'))
+        raise Refused(('' if apply else 'dry run: ') + f'REFUSED: {len(refused)} row(s) may not be changed (ids '
+                      f'{", ".join(str(r.admin.pk) for r in refused)}): show the owner. Nothing was written'
+                      + ('.' if apply else ', and an --apply would write nothing.'))
     if not apply:
         out('dry run: nothing written. Re-run with --apply --expect-update N --expect-delete M.')
         return updates, deletes, []
     if (updates, deletes) != (expect_update, expect_delete):
         raise Refused(f'REFUSED: the plan is {updates} update(s) and {deletes} delete(s), not the expected '
                       f'{expect_update} and {expect_delete}. Nothing was written.')
+    retire, audit = _apply_plan(rows)
+    for message, args in audit:   # N2: only once the transaction has committed
+        logger.info(message, *args)
     logins = []
-    for pk, uid, plan, account in _apply_plan(rows):
+    for pk, uid, plan, account in retire:
         word = staff_lifecycle.retire_login(uid, plan, account) if uid else plan
         logger.info('AUDIT d2_login_retired target=%s login=%s', pk, word)
-        out(f'id={pk} login={word}' + (' (could not be removed: remove it by hand in Supabase Auth)'
-                                        if word == supabase_admin.FAILED else ''))
+        out(f'id={pk} login={word}{_login_note(word)}')
         logins.append((pk, word))
     out(f'applied: updates={updates} deletes={deletes}')
     return updates, deletes, logins
@@ -230,4 +305,4 @@ class Command(BaseCommand):
         if opts['apply'] and (opts['expect_update'] is None or opts['expect_delete'] is None):
             raise CommandError('--apply needs --expect-update N and --expect-delete M. Nothing was written.')
         prune(apply=opts['apply'], expect_update=opts['expect_update'], expect_delete=opts['expect_delete'],
-            out=self.stdout.write)
+              out=self.stdout.write)

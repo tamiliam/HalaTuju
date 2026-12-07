@@ -52,17 +52,24 @@ only, from a scratchpad script. Never `set_session(readonly=True)` through the p
    with no open invitation) and 3 (archived) are deleted as People -> Delete does: row, invitations,
    history, then the unused login after the commit.
    - **Dry run first (read-only, the default).** It prints one line per row by id (bucket, role, active,
-     archived, open invitation, intended role, login plan, login used) and the totals:
+     archived, open invitation, intended role, login plan, login used, mentor) and the totals:
      `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account tamiliam@gmail.com
      --project gen-lang-client-0871147736 --args=manage.py,prune_never_signed_in`.
-     Expected: **3 updates (bucket 1), 2 deletes (1 in bucket 2, 1 in bucket 3)**, and no `REFUSE(...)`.
-     Any `REFUSE` (a footprint, a group, or a login not proven unused: read failed, gone, another id or
-     email, or a sign-in) stops the run whole: show the owner those ids. Count 4 = 0 is the expected proof.
+     Expected: **3 updates (bucket 1), 2 deletes (1 in bucket 2, 1 in bucket 3)**, no `REFUSE(...)`, and the
+     job execution SUCCEEDS (exit 0). Any refusal makes the job execution FAIL (a non-zero exit, a dry run too)
+     and the log ends in `dry run: REFUSED: N row(s) ... (ids ...)`; each refused row's line names its reasons:
+     a stored sign of use in any bucket (`last_seen_at`, a staff activity row such as a first sign-in or an
+     accepted invitation, an accepted invitation, their own profile), mentoring a scholar now, the sole org
+     admin, and in buckets 2/3 a footprint, a group, or a login not proven unused (read failed, gone, another
+     id or email, or a sign-in). A failed execution writes nothing: show the owner those ids. Count 4 = 0 is
+     the expected proof.
    - **Apply only on the owner's yes,** with the counts the dry run showed:
      `--args=manage.py,prune_never_signed_in,--apply,--expect-update,3,--expect-delete,2` (same command
-     otherwise). If the counts differ, or any refusal holds, it writes nothing. One transaction; a login
-     that cannot be removed after the commit is reported (`login=failed`: remove it by hand in Supabase
-     Auth) and the row stays deleted.
+     otherwise). If the counts differ, or any refusal holds (every check is made again under the locks), it
+     writes nothing and the execution fails. One transaction; each bared invitee gets a permission-history
+     row (what they held before); the AUDIT lines are logged after the commit. A login that cannot be
+     removed after the commit is reported (`login=failed`: remove it by hand in Supabase Auth) and the row
+     stays deleted; a login shared with a student, alias or sponsor stays (`login=kept`).
    - A second run is a no-op (0 / 0).
 
 ```sql
