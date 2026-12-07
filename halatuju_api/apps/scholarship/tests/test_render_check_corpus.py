@@ -24,13 +24,20 @@ from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_pa
 #: cleared the 3 name refusals (a stamp named '/#23...': the escape for '#', now allowed in a clean word). Part 3
 #: cleared the 6 dictionary refusals (2 offer letters: a content stream naming '/Filter /FlateDecode' twice alike;
 #: a birth certificate, an IC, a parent IC and a results slip: a trailer naming /Info twice, metadata only). The 8
-#: left, each with its reason, are NOT yet narrowed because no rule was yet proven to read alike in the gate and
-#: pdfium:
-#: - cross-reference row (6: objects 16 and 11 twice in 3 offer letters; 1, 4 and 5 in an STPM slip, a salary slip
-#:   and a school leaving certificate): a row that is not the object's one copy, likely an incremental update
-#:   (a /Prev chain) whose newest copy pdfium also keeps; not yet proven.
-#: - trailer root (2 offer letters): a second trailer names another /Root; pdfium merges trailers on rebuild, the
-#:   last one wins; not yet proven to be the same root pypdf reads.
+#: refusals left are 6 real documents (2 are stored twice in the corpus). Each has its written reason here.
+#: STAY REFUSED FOR GOOD (4 refusals, 3 documents). Each is an incremental update: a file saved again with a new
+#: section added after the first. Owner decision 2026-12-07: the strict rule stays, with no exception for
+#: incremental updates, because the gate cannot prove that pypdf and pdfium keep the same copy of each object.
+#: The student must send the file again (the original, or a clear photo or scan); TD-926 covers the words.
+#: - trailer root (2 refusals: one offer letter stored twice): its second trailer names another /Root.
+#: - cross-reference row, object 16 (1: an offer letter): the added section gives the object a second row.
+#: - cross-reference row, object 1 (1: an STPM results slip): the same shape.
+#: OPEN, NOT YET NARROWED (4 refusals, 3 documents). None is an incremental update, so the decision above does
+#: not settle them. No rule is proven yet to read alike in the gate and pdfium:
+#: - cross-reference row, object 11 (2 refusals: one offer letter exported twice): the table starts at 'xref 1 13',
+#:   so every row sits one object away from its copy (shifted rows). Next phase of the gate work.
+#: - cross-reference row, object 4 (1: a salary slip): two sections and two trailers with no /Prev link.
+#: - cross-reference row, object 5 (1: a school leaving certificate): cause not yet examined.
 #: The empty file is refused too but is never counted here.
 _XREF_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
 KNOWN_GAPS = Counter({
