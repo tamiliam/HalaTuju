@@ -93,9 +93,10 @@ class TestCancelAnInvitation(TestCase):
         self.assertEqual(authed_client(account).get(LIST).status_code, 403)   # a reviewer: no
         r = self._cancel(self.org_admin, inv)
         self.assertEqual(r.status_code, 200, r.content[:200])
-        # S6b-2c (owner Q2): a never-signed-in invitee is DELETED with its invitation, not switched off
-        self.assertFalse(type(account).objects.filter(pk=account.pk).exists())
-        self.assertFalse(Invitation.objects.filter(pk=inv.pk).exists())
+        account.refresh_from_db()
+        self.assertFalse(account.is_active)
+        inv.refresh_from_db()
+        self.assertEqual(invitations.status_of(inv), 'revoked')
 
     def test_the_address_can_be_invited_again_afterwards(self):
         inv = self._sponsor_inv()

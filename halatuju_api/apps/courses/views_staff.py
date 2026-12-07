@@ -413,9 +413,8 @@ class AdminResendView(PartnerAdminMixin, APIView):
         try:   # S6b-2c: a failed record is a 502 before any email
             inv = _record_invitation(target, role, target.owning_organisation,
                                      invited_by=admin, credential_issued=bool(temp_password))
-        except staff_invitee.RECORD_ERRORS:   # logged by `_record_invitation`
-            return Response({'error': 'Could not record the invitation. Nothing was sent; try again.',
-                             'code': 'invite_record_failed'}, status=502)
+        except staff_invitee.RECORD_ERRORS:   # logged; fix F4: a reissued password is already dead, say so
+            return staff_invitee.resend_record_failed(temp_password)
         emailed = send_partner_welcome_email(
             target.email, target.name, role, temp_password=temp_password,
             ref=(f'invitation {inv.pk}' if inv else None),
@@ -551,8 +550,8 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
             target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()
             erased = []
             response = self._revoke_locked(request, admin, target, erased)
-        if erased:   # S6b-2c: an erased invitee's login goes after the commit, as Delete's does
-            response.data['login'] = scholarship_staff()[1].retire_login(*erased[0])
+        if erased:   # S6b-2c: an erased invitee's login goes after the commit; a failure is said, as Delete says it
+            staff_invitee.retire_after_erase(response, *erased[0])
         return response
 
     def _revoke_locked(self, request, admin, target, erased):

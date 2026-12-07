@@ -246,7 +246,9 @@ class TestCancelKillsThePassword(TestCase):
         self.assertTrue(gone.call_args[0][0].endswith(f'/auth/v1/admin/users/{uid}'))
         put.assert_not_called()
         self.assertIn('login=deleted', ' '.join(logs.output))
-        self.assertFalse(type(account).objects.filter(pk=account.pk).exists())   # S6b-2c Q2: deleted, not archived
+        account.refresh_from_db()
+        self.assertIsNotNone(account.archived_at)
+        self.assertIsNone(account.supabase_user_id)
         self.assertEqual(len(mail.outbox), 0)
 
     def test_a_password_they_chose_is_never_touched(self):
@@ -264,7 +266,8 @@ class TestCancelKillsThePassword(TestCase):
         gone.assert_not_called()
         self.assertEqual(r.json()['login'], 'kept')
         self.assertIn('login=kept', ' '.join(logs.output))
-        self.assertFalse(type(account).objects.filter(pk=account.pk).exists())   # S6b-2c Q2: deleted, not archived
+        account.refresh_from_db()
+        self.assertIsNotNone(account.archived_at)
 
     def test_a_failed_login_removal_after_the_cancel_is_reported(self):
         # S1b review round (mirrors Delete, `staff_archive` ~170): the read worked, so the archive committed,
@@ -278,7 +281,10 @@ class TestCancelKillsThePassword(TestCase):
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertEqual(r.json()['login'], 'failed')
         self.assertIn('STAFF_LOGIN_ORPHANED', ' '.join(logs.output))
-        self.assertFalse(type(account).objects.filter(pk=account.pk).exists())   # S6b-2c Q2: deleted, not archived
+        account.refresh_from_db()
+        inv.refresh_from_db()
+        self.assertIsNotNone(account.archived_at)
+        self.assertIsNotNone(inv.revoked_at)
 
     def test_a_login_that_is_also_a_student_is_left_alone(self):
         inv, account = self._staff_inv()

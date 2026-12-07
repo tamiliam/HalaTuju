@@ -371,24 +371,33 @@ def plan_login_retirement(admin):
     'kept', 'none' (no login linked), or `GONE` / `INERT` / `FAILED` from the read. Only `FAILED`
     should stop the delete. Read-only: the caller acts AFTER the row is gone (`retire_login`), so a
     failure deleting the row can never leave it pointing at a removed login (review M2)."""
+    return login_plan_and_use(admin)[:2]
+
+
+def login_plan_and_use(admin):
+    """`plan_login_retirement`'s ``(word, account)`` plus ``used``: True when the SAME Supabase read shows a
+    sign-in (``last_sign_in_at`` set), False when there is no login or it never signed in, and None when the
+    login was not read (shared with a student, alias or sponsor). S6b-2c fix F1: an empty `first_seen_at` is
+    "not recorded", not "never signed in", so `staff_invitee.erase_locked` deletes only when ``used`` is
+    False. One read, no extra network call."""
     from apps.courses import public as courses_public
     uid = admin.supabase_user_id
     if not uid:
-        return 'none', None
+        return 'none', None, False
     if login_used_elsewhere(uid):
-        return 'kept', None
+        return 'kept', None, None
     account = courses_public.supabase_admin.read_auth_user(uid)
     if not isinstance(account, dict):
-        return account, None
+        return account, None, False
+    used = bool(account.get('last_sign_in_at'))
     if (account.get('email') or '').strip().lower() != (admin.email or '').strip().lower():
-        return 'kept', None
+        return 'kept', None, used
     owes = courses_public.password_change_flag.rotation_state(account)[0] is not None
-    never_signed_in = not account.get('last_sign_in_at')
-    if _identity_providers(account) <= {'email'} and (never_signed_in or owes):
-        return 'delete', account
+    if _identity_providers(account) <= {'email'} and (not used or owes):
+        return 'delete', account, used
     if owes:
-        return 'kill', account
-    return 'kept', None
+        return 'kill', account, used
+    return 'kept', None, used
 
 
 def retire_login(uid, plan, account):

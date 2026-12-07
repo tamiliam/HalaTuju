@@ -13,6 +13,13 @@ with it, `Invitation.partner_admin` is CASCADE), and the Supabase login only whe
 Returns None, and writes nothing, when the row is not an erasable invitee (has signed in, archived, a source
 or mentor login, or carries ANY footprint or group: a pre-S6b row that somehow holds a trace). The caller then
 does what it did before (archive / revoke): a person who has signed in keeps today's behaviour unchanged.
+
+⚠ DELETION IS THE NARROW EXCEPTION (S6b-2c fix F1). An empty `first_seen_at` means "not recorded", NOT "never
+signed in" (`models_staff`; the backfill was best-effort and skipped revoked rows): a review revoked a
+labelled `admin` with a used login and erased them. So only a BARE row (`staff_tables.BARE_ROLE`, what an
+S6b invite makes) is ever deleted, and only when the same Supabase read shows the login never signed in
+(`staff_lifecycle.login_plan_and_use`; a login it could not read counts as used). This also keeps Revoke off
+the roles Delete refuses (`staff_fence._DELETABLE_ROLES`, fix F2).
 """
 import logging
 
@@ -35,14 +42,17 @@ def erase_locked(caller, row):
     login plan to carry out after the commit, or `login_cleanup_failed`), or None when it is not erasable."""
     from . import staff_membership, staff_tables
     from .views_admin import scholarship_staff, staff_mentor_leaves
-    if not is_invitee(row):
+    if not is_invitee(row) or not row.is_member:   # fix F1a: only a bare invitee (`staff_tables.BARE_ROLE`)
         return None
     staff_footprint, staff_lifecycle = scholarship_staff()
     if staff_footprint.footprint(row) or staff_tables.groups_to_leave(row):
         return None
-    plan, account = staff_lifecycle.plan_login_retirement(row)
+    plan, account, used = staff_lifecycle.login_plan_and_use(row)   # the one Supabase read
     if plan == 'failed':
         return Archived('login_cleanup_failed', None, None, None, None)
+    if used is not False:   # fix F1b: the login has signed in (or could not be read): never delete
+        row.planned_login = (plan, account)   # the fallback archive reuses this read (`archive_locked`)
+        return None
     uid, pk, role = row.supabase_user_id, row.pk, row.role
     staff_mentor_leaves(row, by=(getattr(caller, 'email', '') or '')[:254])
     staff_membership.erase_history(row)
@@ -52,7 +62,28 @@ def erase_locked(caller, row):
     return Archived(None, None, plan, account, uid)
 
 
+def retire_after_erase(response, uid, plan, account):
+    """After the commit, People -> Revoke's erased invitee loses its login (`retire_login`). Fix F3: a removal
+    that fails is said on the reply, in People -> Delete's words, never a silent 200."""
+    from .views_admin import scholarship_staff
+    login = response.data['login'] = scholarship_staff()[1].retire_login(uid, plan, account)
+    if login == 'failed':
+        response.data['message'] += ', but their sign-in could not be removed — tell support.'
+    return response
+
+
 RECORD_ERRORS = (DatabaseError, RuntimeError, ValueError, OSError)   # what a failed invitation record can raise
+
+
+def resend_record_failed(temp_password):
+    """The Resend's 502 when its invitation record fails (fix F4). The password is reissued FIRST, because the
+    record says whether a password was issued (`credential_issued`, which `credential_was_issued` reads back),
+    so a record cannot honestly go first. When a password WAS reissued, the one in their last letter is dead:
+    the answer says so and asks for Resend again, never "Nothing was sent"."""
+    from rest_framework.response import Response
+    error = ('Could not record the invitation. The password in their last letter no longer works; press '
+             'Resend again.' if temp_password else 'Could not record the invitation. Nothing was sent; try again.')
+    return Response({'error': error, 'code': 'invite_record_failed'}, status=502)
 
 
 def provision_and_record(record, reuse, admin, *, email, name, role, org, owning_org, gifts):

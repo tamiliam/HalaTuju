@@ -422,8 +422,9 @@ class AnInviteeIsNotAnOrgAdmin(TestCase):
             r = authed_client(self.boss).post(f'/api/v1/admin/invitations/{self.inv.pk}/cancel/', {}, format='json')
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertEqual(r.json()['status'], 'revoked')
-        # S6b-2c (owner Q2): a never-signed-in invitee is DELETED by Cancel, not archived
-        self.assertFalse(PartnerAdmin.objects.filter(pk=self.b.pk).exists())
+        b = _fresh(self.b)
+        self.assertIsNotNone(b.archived_at)
+        self.assertFalse(b.is_active)
         gone.assert_called_once_with('uid-invitee-b')
         a = _fresh(self.a)
         self.assertTrue(a.is_active)
@@ -474,11 +475,10 @@ class AnOrganisationWhoseOnlyOrgAdminIsAnInvitee(TestCase):
         self.assertFalse(sp.holds_org_admin_powers(b))   # S6b A2: but no door opens before sign-in
 
     def test_revoke_of_the_invitee_is_allowed(self):
-        with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted'):
-            r = authed_client(self.boss).patch(f'/api/v1/admin/admins/{self.b.pk}/revoke/', {'action': 'revoke'},
-                                               format='json')
+        r = authed_client(self.boss).patch(f'/api/v1/admin/admins/{self.b.pk}/revoke/', {'action': 'revoke'},
+                                           format='json')
         self.assertEqual(r.status_code, 200, r.content[:300])
-        self.assertFalse(PartnerAdmin.objects.filter(pk=self.b.pk).exists())   # S6b-2c Q2: deleted, not suspended
+        self.assertFalse(_fresh(self.b).is_active)
 
     def test_delete_of_the_invitee_with_no_work_is_allowed(self):
         with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted'):

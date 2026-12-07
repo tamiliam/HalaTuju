@@ -33,6 +33,8 @@ class WaitingToReplyView(PartnerAdminMixin, APIView):
                 .select_related('owning_organisation').order_by('-created_at', '-pk'))
         if not admin.is_super:
             rows = rows.filter(owning_organisation_id=admin.owning_organisation_id)
+            if admin.owning_organisation_id is None:   # fix F5: never `IS NULL` (every org-less invitee)
+                rows = rows.none()
         rows = [a for a in rows if not a.is_super]
         grouped = _invitations_grouped(rows)
         data = []
