@@ -236,6 +236,58 @@ def is_open(inv):
     return inv.accepted_at is None and inv.revoked_at is None
 
 
+# ── who may act on a row (S6b, owner: rows the caller may not manage show no Resend / Cancel) ─────
+def may_cancel(admin, inv, invitations=None):
+    """THE INVITATIONS CANCEL'S FENCE, ONE HOME: may ``admin`` withdraw ``inv``, an invitation ALREADY inside
+    their organisation fence (a queryset filter at both callers)? False = `AdminInvitationCancelView`'s 404; the
+    list serves it per row as `may_cancel`. Refused: no `invitations.edit`; a MENTOR invitation (withdrawn on the
+    Mentors page); a super's account; a source user the caller may not manage (`source_invite.manageable`); and
+    for a non-super, a staff invitation outside what this page ever sent (`KIND_CANCELLABLE_ROLES`), judged on
+    the invitation's role AND the account's role NOW, a bare invitee by its INTENDED role (S6b R1: one a super
+    has since promoted to org_admin is not theirs). ``invitations``: the account's preloaded staff rows
+    (`intended_role`), so a list asks this with no query per row."""
+    from apps.courses import public as courses_public
+    from . import mentor_invite, source_invite, surface_gates
+    if not surface_gates.may_edit_invitations(admin) or inv.audience == mentor_invite.AUDIENCE:
+        return False
+    account = inv.partner_admin if inv.audience in ACCOUNT_AUDIENCES else None
+    if account is not None and account.is_super:
+        return False
+    if inv.audience == 'source_partner' and not source_invite.manageable(admin, account):
+        return False
+    if admin.is_super or inv.audience != 'staff':
+        return True
+    invitable = {r for roles in KIND_CANCELLABLE_ROLES.values() for r in roles}
+    return inv.role in invitable and (account is None or (
+        courses_public.intended_role(account, invitations=invitations) or account.role) in (*invitable, 'member'))
+
+
+def row_rights(admin, invs):
+    """``{invitation id: (may_resend, may_cancel)}`` for a page of invitations (`AdminInvitationsView`), each
+    decided by the SAME fence its endpoint enforces, so the page offers a button only where the action would
+    act: a STAFF row's Resend is the account's (`staff_invitee.resend_refusal`), a SPONSOR's is the invitations
+    POST (`invitations.edit`), a SOURCE's and a MENTOR's are their own pages' (`source_invite.manageable`,
+    `mentor_invite.manageable`). Cancel is `may_cancel`. ``invs`` come with ``mentor`` select_related and
+    ``partner_admin__invitations`` prefetched (ONE query for the page), so no row costs a query: an account's
+    rows, newest first, are what `intended_role` reads for a never-signed-in invitee."""
+    from apps.courses import public as courses_public
+    from . import mentor_invite, source_invite, surface_gates
+    out = {}
+    for i in invs:
+        pa = i.partner_admin
+        own = sorted(pa.invitations.all(), key=lambda x: (x.created_at, x.pk), reverse=True) if pa else []
+        if i.audience == 'staff' and pa is not None:
+            resend = courses_public.staff_invitee.resend_refusal(admin, pa, own) is None
+        elif i.audience == 'source_partner':
+            resend = source_invite.manageable(admin, pa)
+        elif i.audience == mentor_invite.AUDIENCE:
+            resend = mentor_invite.manageable(admin, i.mentor)
+        else:
+            resend = surface_gates.may_edit_invitations(admin)
+        out[i.id] = (resend, may_cancel(admin, i, own))
+    return out
+
+
 # ── writing ──────────────────────────────────────────────────────────────────────
 def open_invitation(audience, email):
     return open_only(Invitation.objects.filter(

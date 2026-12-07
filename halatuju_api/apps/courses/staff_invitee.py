@@ -30,6 +30,7 @@ from django.db import DatabaseError, transaction
 
 from . import staff_reinvite
 from .staff_archive import Archived
+from .staff_fence import intended_role, manageable_as_invited
 
 logger = logging.getLogger('apps.courses.views_admin')
 
@@ -88,6 +89,43 @@ def resend_record_failed(temp_password):
     error = ('Could not record the invitation. The password in their last letter no longer works; press '
              'Resend again.' if temp_password else 'Could not record the invitation. Nothing was sent; try again.')
     return Response({'error': error, 'code': 'invite_record_failed'}, status=502)
+
+
+def resend_refusal(caller, target, invitations=None):
+    """THE STAFF RESEND'S FENCE, ONE HOME (S6b: the Invitations list serves it per row as `may_resend`, so the
+    page offers Resend exactly where `views_staff.AdminResendView` would act). None when ``caller`` may re-send
+    ``target``'s invitation, else the first refusal the Resend answers, in its order: 'forbidden' (403, no
+    `manage_team`), 'not_found' (404, `manageable_as_invited`), 'not_active' (400), 'already_joined' (400),
+    'no_intended_role' (409, no OPEN staff invitation). ``invitations``: the target's staff `Invitation` rows,
+    newest first (`staff_fence.intended_role`); a list preloads them for all its rows, and with none given they
+    are read here ONCE for a never-signed-in row (none for any other), never once per question."""
+    if caller is None or not caller.has_perm('manage_team'):
+        return 'forbidden'
+    if invitations is None and target is not None and target.first_seen_at is None:
+        invitations = list(target.invitations.filter(audience='staff').order_by('-created_at', '-pk'))
+    if target is None or not manageable_as_invited(caller, target, invitations):
+        return 'not_found'
+    if not target.is_active:
+        return 'not_active'
+    if target.first_seen_at is not None:
+        return 'already_joined'
+    return None if intended_role(target, open_only=True, invitations=invitations) else 'no_intended_role'
+
+
+def resend_refused(code, target):
+    """The Resend's answer for a `resend_refusal` code: the same bodies and statuses it has always sent."""
+    from rest_framework.response import Response
+    if code == 'forbidden':
+        return Response({'error': 'Super admin access required'}, status=403)
+    if code == 'not_found':   # not found OR not manageable (cross-org / super target): 404, no existence probe
+        return Response({'error': 'Admin not found'}, status=404)
+    if code == 'not_active':   # switched off = cannot sign in, so a Resend would email a useless password
+        return Response({'error': f'{target.name} cannot sign in — restore them first.', 'code': 'not_active'},
+                        status=400)
+    if code == 'already_joined':   # signed in = their password is their own (TD-440)
+        return Response({'error': f'{target.name} has already signed in.', 'code': 'already_joined'}, status=400)
+    return Response({'error': f'{target.name} has no invitation role to re-send.', 'code': 'no_intended_role'},
+                    status=409)
 
 
 def provision_and_record(record, reuse, admin, *, email, name, role, org, owning_org, gifts):

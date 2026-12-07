@@ -45,6 +45,10 @@ export interface InvitationRow {
   source_code?: string | null
   /** Which MENTOR a mentor invitation signs somebody in as (S7b follow-up); null otherwise. */
   mentor_id?: number | null
+  /** S6b: the server's own Resend / Cancel fences for the signed-in admin, per row. A false hides
+   *  the button; the page derives neither. */
+  may_resend: boolean
+  may_cancel: boolean
 }
 
 /** A source's sign-in state on the Sources list and the invite form (`source_invite.sign_in_states`):

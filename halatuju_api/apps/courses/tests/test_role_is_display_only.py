@@ -241,6 +241,9 @@ ALLOWLIST = {
         'recipient routing: org admins are copied'),
     'scholarship/invitations.py::for_kind': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
+    'scholarship/invitations.py::may_cancel': ('GATE-LEFT', 'target rule',
+        'the Invitations Cancel fence, moved from AdminInvitationCancelView.post (S6b, one home): the invitation\'s '
+        'and the account\'s role NOW (TARGET reads); the caller gate reads invitations.edit (M3b G2); list K'),
     'scholarship/invitations.py::kind_of': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'scholarship/management/commands/backfill_invitations.py::Command.handle': ('DISPLAY', 'account kind',
@@ -338,9 +341,6 @@ ALLOWLIST = {
         'super-only action (has_role super): a super holds every key; the override stays'),
     'scholarship/views_admin/graduation.py::AdminBursaryWitnessView.post': ('OVERRIDE', 'owner override',
         'super-only action (has_role super): a super holds every key; the override stays'),
-    'scholarship/views_admin/invitations.py::AdminInvitationCancelView.post': ('GATE-LEFT', 'target rule',
-        'the invitation\'s and the account\'s role NOW (TARGET reads); the caller gate reads '
-        'invitations.edit (M3b G2); list K'),
     'scholarship/views_admin/lifecycle.py::AdminAssignableAdminsView.get': ('DISPLAY', 'account kind',
         'the LISTED set; who may be picked is the served may_assign_to flag'),
     'scholarship/views_admin/lifecycle.py::AdminScopeListView.get': ('DISPLAY', 'account kind',
@@ -567,8 +567,8 @@ GATE_LEFT_PINNED = {
     'courses/views_staff.py::AdminDeleteView._delete_locked': 'target rule',
     'courses/views_staff.py::AdminInviteView.post': 'target rule',
     'courses/views_staff.py::AdminRevokeView._revoke_locked': 'target rule',
+    'scholarship/invitations.py::may_cancel': 'target rule',   # S6b: moved from AdminInvitationCancelView.post
     'scholarship/staff_tables_admin.py::may_act': 'target rule',
-    'scholarship/views_admin/invitations.py::AdminInvitationCancelView.post': 'target rule',
 }
 
 

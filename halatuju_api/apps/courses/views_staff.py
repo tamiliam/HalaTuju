@@ -371,34 +371,22 @@ class AdminResendView(PartnerAdminMixin, APIView):
     """
 
     def post(self, request, admin_id):
-        admin = self.get_admin(request)
-        if not admin or not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
-            return Response({'error': 'Super admin access required'}, status=403)
-
-        target = PartnerAdmin.objects.filter(id=admin_id).first()
-        if target is None or not manageable_as_invited(admin, target):
-            # Not found OR not manageable by this caller (cross-org / super target) — 404,
-            # so an org_admin can't probe for the existence of other orgs' or platform staff.
-            return Response({'error': 'Admin not found'}, status=404)
-        # Switched off = cannot sign in, so a Resend would email a password that lets nobody in.
-        if not target.is_active:
-            return Response({'error': f'{target.name} cannot sign in — restore them first.',
-                             'code': 'not_active'}, status=400)
-        # Signed in = their password is their own (TD-440): the page offers Resend only on a waiting
-        # invitation, and a direct call is refused the same way, as the source and mentor Resends are.
-        if target.first_seen_at is not None:
-            return Response({'error': f'{target.name} has already signed in.',
-                             'code': 'already_joined'}, status=400)
+        admin = self.get_admin(request)   # M3b G1: `manage_team` (a super holds every key), then the fence
+        target = PartnerAdmin.objects.filter(id=admin_id).first() if admin and admin.has_perm('manage_team') else None
+        # S6b: ONE fence (`staff_invitee.resend_refusal`), served by the Invitations list as `may_resend`: 403 no
+        # key; 404 not found or not manageable (no existence probe); 400 switched off; 400 signed in (TD-440); 409
+        # no OPEN staff invitation (fix A5 + review R5: a revoked or accepted one is never reissued).
+        refused = staff_invitee.resend_refusal(admin, target)
+        if refused:
+            return staff_invitee.resend_refused(refused, target)
         # A login we did not make (no UID; or a UID `get_admin` linked from the person's own
         # Google or existing login — TD-440) is never reset: `reissue_credential` answers no
         # password and the "sign in as you always do" note is re-sent. Otherwise a fresh temp
         # password AND a fresh TTL clock (shared with the source and mentor Resends).
-        # S6b fix A5 + review R5: a bare invitee's role is its OPEN invitation's (a refresh keeps it). A revoked
-        # or accepted one is never reissued; with none open, refused before any reset.
+        # A bare invitee's role is its OPEN invitation's (a refresh keeps it); one withdrawn since the fence: 409.
         role = intended_role(target, open_only=True)
         if not role:
-            return Response({'error': f'{target.name} has no invitation role to re-send.',
-                             'code': 'no_intended_role'}, status=409)
+            return staff_invitee.resend_refused('no_intended_role', target)
         temp_password, err = staff_reinvite.reissue_credential(target)
         if err == 'not_configured':
             return Response({'error': 'Supabase service role key not configured'}, status=500)

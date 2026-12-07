@@ -81,10 +81,17 @@ class AdminInvitationsView(_ReviewersBase):
             listed = inv_service.open_only(listed)
 
         rows = []
-        for i in listed.order_by('-created_at').prefetch_related('gift_rows__programme'):
+        page = list(listed.select_related('mentor').order_by('-created_at').prefetch_related(
+            'gift_rows__programme', 'partner_admin__invitations'))   # S6b: the accounts' rows, for `intended_role`
+        rights = inv_service.row_rights(admin, page)   # S6b: each endpoint's own fence, no query per row
+        for i in page:
             pa = i.partner_admin
             gifts = sponsor_invite_gifts.row_payload(i)
             rows.append({
+                # S6b (owner): may THIS caller Resend / Cancel this row? The page draws the buttons from these
+                # alone (serve-never-derive), so it never offers an action the endpoint then refuses.
+                'may_resend': rights[i.id][0],
+                'may_cancel': rights[i.id][1],
                 'id': i.id,
                 'name': i.name or (pa.name if pa else ''),
                 'email': i.email,
@@ -303,33 +310,16 @@ class AdminInvitationCancelView(_ReviewersBase):
         if org_id is not None:
             qs = qs.filter(organisation_id=org_id)
         inv = qs.first()
-        invitable = {r for roles in inv_service.KIND_CANCELLABLE_ROLES.values() for r in roles}
+        # S6b: ONE fence (`invitations.may_cancel`), served by the list as `may_cancel`: an org_admin acts only
+        # on what this page could have sent, judged on the invitation's role AND the account's (intended) role
+        # NOW; never a super's account; a source user only where `source_invite.manageable`; never a MENTOR
+        # invitation (withdrawn on the Mentors page, which also stamps the mentor inactive). Each: 404.
+        if inv is None or not inv_service.may_cancel(admin, inv):
+            return Response({'error': 'not_found', 'code': 'not_found'},
+                            status=status.HTTP_404_NOT_FOUND)
         # ⚠ A SOURCE invitation provisioned an account too (source sign-in S2), so it is switched
         # off with the invitation exactly as a staff one is (`ACCOUNT_AUDIENCES`).
-        account = (inv.partner_admin if inv is not None
-                   and inv.audience in inv_service.ACCOUNT_AUDIENCES else None)
-        # An org_admin acts only on what this page could have sent — judged on the invitation's
-        # role AND the account's role NOW (a never-signed-in invitee a super has since promoted to
-        # org_admin is not theirs to switch off; review fix 2026-10-05).
-        if inv is None or (not admin.is_super and inv.audience == 'staff' and (
-                inv.role not in invitable or (account is not None and (   # S6b R1: a bare invitee's INTENDED role
-                    courses_public.intended_role(account) or account.role) not in (*invitable, 'member')))):
-            return Response({'error': 'not_found', 'code': 'not_found'},
-                            status=status.HTTP_404_NOT_FOUND)
-        if account is not None and account.is_super:
-            return Response({'error': 'not_found', 'code': 'not_found'},
-                            status=status.HTTP_404_NOT_FOUND)
-        # A source invitation: only a source user this caller may manage (`source_invite.manageable`
-        # — a super, or the organisation admin of the source's own organisation).
-        from .. import mentor_invite, source_invite
-        if inv.audience == 'source_partner' and not source_invite.manageable(admin, account):
-            return Response({'error': 'not_found', 'code': 'not_found'},
-                            status=status.HTTP_404_NOT_FOUND)
-        # A MENTOR invitation (S7a) is withdrawn on the Mentors page (Revoke), which also stamps the
-        # mentor inactive; here it is not found, so the two can never leave different marks.
-        if inv.audience == mentor_invite.AUDIENCE:
-            return Response({'error': 'not_found', 'code': 'not_found'},
-                            status=status.HTTP_404_NOT_FOUND)
+        account = inv.partner_admin if inv.audience in inv_service.ACCOUNT_AUDIENCES else None
         not_open = Response({'error': 'not_open', 'code': 'not_open'},
                             status=status.HTTP_400_BAD_REQUEST)
         # ⚠ CONDITIONAL WRITES, NOT A READ THEN A WRITE (review fix 2026-10-05): an acceptance or a
