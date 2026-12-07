@@ -19,7 +19,8 @@ from django.test import SimpleTestCase
 from pypdf import PdfReader
 from pypdf.generic import NameObject
 
-from apps.scholarship import pdf_layer_guards as guards, pdf_object_identity as identity, pdf_render_check
+from apps.scholarship import (pdf_layer_guards as guards, pdf_object_identity as identity, pdf_render_check,
+                              pdf_xref_rows)
 from apps.scholarship.tests import _pdf_generations as gen
 from apps.scholarship.tests import _timing
 
@@ -293,13 +294,23 @@ class HighByteWhiteSpace(SimpleTestCase):
 
     def test_a_header_split_or_ended_by_a_high_byte_is_a_second_copy(self):
         cases = {'I1': {'sep': b'\x80'}, 'I2': {'sep': b'\xff'}, 'I6': {'sep': b' ', 'after': b'\x80'},
-                 'I6f': {'sep': b' ', 'after': b'\xff'}, 'I5': {'sep': b'\x80', 'rebuild': False},
-                 'I5_ff': {'sep': b'\xff', 'rebuild': False},
-                 'I5_after': {'sep': b' ', 'after': b'\x80', 'rebuild': False},
-                 'I1_vt': {'sep': b'\x0b'}, 'I1_control': {'sep': b' '}}
+                 'I6f': {'sep': b' ', 'after': b'\xff'}, 'I1_vt': {'sep': b'\x0b'}, 'I1_control': {'sep': b' '}}
         for name, kw in cases.items():
             with self.subTest(case=name):
                 self.assertEqual(_verdict(gen.high_byte_header(**kw)), (0, 'OverBudget: ' + TWO))
+
+    def test_the_bad_row_cases_stop_at_the_row_grammar_first(self):
+        """I5: row 6 starts with spaces, outside the one row grammar (TD-948), so that refusal comes first. With
+        the grammar off, the identity scan still finds the second copy."""
+        cases = {'I5': {'sep': b'\x80', 'rebuild': False}, 'I5_ff': {'sep': b'\xff', 'rebuild': False},
+                 'I5_after': {'sep': b' ', 'after': b'\x80', 'rebuild': False}}
+        for name, kw in cases.items():
+            with self.subTest(case=name):
+                pdf = gen.high_byte_header(**kw)
+                self.assertEqual(_verdict(pdf), (0, 'OverBudget: ' + pdf_xref_rows.ODD_ROW))
+                with mock.patch.object(pdf_xref_rows.Walk, '_grammar', lambda *a: None), \
+                        mock.patch.object(pdf_xref_rows.Walk, '_gap', lambda *a: None):
+                    self.assertEqual(_verdict(pdf), (0, 'OverBudget: ' + TWO))
 
     def test_a_good_row_does_not_make_it_pass(self):
         """I5g: no bad row, so pdfium does not rebuild and draws the light page too. Refused all the same (one

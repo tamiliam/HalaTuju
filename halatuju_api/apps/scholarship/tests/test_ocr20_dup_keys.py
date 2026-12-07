@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from apps.scholarship import pdf_pages, pdfium_run
+from apps.scholarship import pdf_pages, pdf_xref_rows, pdfium_run
 
 FONT = b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
 STICKER = b'1 g 0 0 400 100 re f 0 g BT /F1 24 Tf 10 40 Td (FORGED) Tj ET'
@@ -164,6 +164,8 @@ def _reason(pdf):
 
 
 _DICT_REFUSAL = 'OverBudget: a dictionary the gate and the renderer may read differently'
+_ODD_ROW = 'OverBudget: ' + pdf_xref_rows.ODD_ROW
+_ODD_TABLE = 'OverBudget: ' + pdf_xref_rows.ODD_TABLE
 
 
 class ARepeatBothReadersReadAlike(SimpleTestCase):
@@ -271,13 +273,29 @@ class InfoTwicePassesOnlyInARealTrailer(SimpleTestCase):
             'CR only': base.replace(b'trailer\n<<', b'trailer\r<<'),
             'CR LF': base.replace(b'trailer\n<<', b'trailer\r\n<<'),
             'a space': base.replace(b'trailer\n<<', b'trailer <<'),
-            'a comment line before the word': base.replace(b'trailer\n<<', b'%c\ntrailer\n<<'),
-            'the word on the last row line': base.replace(b' \ntrailer\n<<', b' trailer\n<<'),
         }
         for name, pdf in cases.items():
             with self.subTest(name):
                 self.assertIsNone(_reason(pdf))
                 self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
+
+    def test_two_trailer_shapes_now_stop_at_the_row_grammar(self):
+        """TD-948: a comment between the last row and 'trailer', and 'trailer' on the last row's line (that row
+        ends ' t'), are outside the one row grammar, so they are refused there first. No genuine file in the
+        corpus has either. With the grammar off, the real-trailer rule still reads both as before."""
+        base = _doc(trailer=INFO_TWICE)
+        cases = {
+            'a comment line before the word': (base.replace(b'trailer\n<<', b'%c\ntrailer\n<<'), _ODD_TABLE),
+            'the word on the last row line': (base.replace(b' \ntrailer\n<<', b' trailer\n<<'), _ODD_ROW),
+        }
+        for name, (pdf, why) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_reason(pdf), why)
+                with patch.object(pdf_xref_rows.Walk, '_grammar', lambda *a: None), \
+                        patch.object(pdf_xref_rows.Walk, '_gap', lambda *a: None):
+                    self.assertIsNone(_reason(pdf))
+                    self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
+                self.assertFalse(any(_texts(pdf)))
 
     def test_regression_the_word_alone_no_longer_vouches(self):
         """Before review round 1 these passed (the word 'trailer' and white space before '<<' were enough): a page

@@ -39,7 +39,7 @@ from collections import OrderedDict
 from typing import Optional
 
 from . import pdfium_worker
-from .pdf_xref_rows import cut_bom
+from .pdf_doubled_file import pdfium_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -137,10 +137,11 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[lis
     budget, or no slot came free within its wait budget. ``account``: the upload whose budget pays when ``data`` is
     pdfium's own copy of it (TD-REBUILD-HIDDEN, `pdf_rebuild_text`); the memo stays keyed on ``data``.
     TD-827 r2: one byte-order mark before '%PDF-' is cut (`cut_bom`), nothing moved, so pdfium reads the bytes as a
-    viewer reads the stored file. ``account`` is cut the same way, so the upload and its copy share ONE budget."""
-    data = cut_bom(data)
+    viewer reads the stored file. ``account`` is cut the same way, so the upload and its copy share ONE budget.
+    Item 4 batch 3: a file written twice that `pdf_doubled_file.first_half` reads is handed over as its first half."""
+    data = pdfium_bytes(data)
     own = hashlib.sha256(data).digest()
-    digest = own if account is None else hashlib.sha256(cut_bom(account)).digest()
+    digest = own if account is None else hashlib.sha256(pdfium_bytes(account)).digest()
     keys = [_memo_key(own, op) for op in ops]
     with _MEMO_LOCK:
         while True:
