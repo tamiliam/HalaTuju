@@ -7,6 +7,7 @@ the JBIG2 streams are segment headers built here, never encoded (the check reads
 """
 import io
 import zlib
+from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -194,8 +195,8 @@ class JbigGlobals(SimpleTestCase):
                                                  _globals(zlib.compress(_EOF), b'/Filter [/FlateDecode]'))))
 
     def test_a_globals_flate_bomb_is_refused_fast(self):
-        """Pinned by the work (TD-693): the check never asks zlib for more than the cap plus one byte, whatever the
-        bomb holds. Time is only the backstop."""
+        """Pinned by the work (TD-693): the check asks zlib ONCE, for the cap plus one byte, whatever the bomb holds
+        (a second bounded call on the tail would inflate the bomb piece by piece). Time is only the backstop."""
         pdf = _with_globals(b'<< /JBIG2Globals 7 0 R >>',
                             _globals(zlib.compress(b'\x00' * 50_000_000), b'/Filter /FlateDecode'))
         asked, real = [], zlib.decompressobj
@@ -211,11 +212,12 @@ class JbigGlobals(SimpleTestCase):
             def __getattr__(self, name):
                 return getattr(self._inner, name)
 
-        with wall_backstop(self), mock.patch.object(pdf_jbig2.zlib, 'decompressobj', Counted):
+        only_jbig2 = SimpleNamespace(decompressobj=Counted, error=zlib.error)    # pdf_jbig2's zlib, no other module's
+        with wall_backstop(self), mock.patch.object(pdf_jbig2, 'zlib', only_jbig2):
             reason = _refusal(pdf)
         self.assertEqual(reason, 'OverBudget: JBIG2 globals past the render cap')
-        self.assertIn(pdf_jbig2.MAX_GLOBALS_BYTES + 1, asked)
-        self.assertNotIn(0, asked)                           # 0 = no limit: the whole bomb would be inflated
+        self.assertEqual(asked, [65_536 + 1])                # one call, bounded (0 would mean no limit)
+        self.assertEqual(pdf_jbig2.MAX_GLOBALS_BYTES, 65_536)
 
     def test_other_globals_shapes_are_refused(self):
         eof = _globals(_EOF)
@@ -255,8 +257,8 @@ class ARefusedJbig2Stream(SimpleTestCase):
         with wall_backstop(self), mock.patch.object(
                 pdf_jbig2, '_segment_header', wraps=pdf_jbig2._segment_header) as headers:
             self.assertEqual(self._reason(flood), 'Refused: a JBIG2 image with too many segments')
-        self.assertLessEqual(headers.call_count, pdf_jbig2.MAX_SEGMENTS)
-        flood =_segment(0, 48, _page_info(800, 600)) + b''.join(_segment(i, 50, bytes(4)) for i in range(1, 300))
+        self.assertLessEqual(headers.call_count, 256)        # the literal, so a raised MAX_SEGMENTS fails here
+        flood = _segment(0, 48, _page_info(800, 600)) + b''.join(_segment(i, 50, bytes(4)) for i in range(1, 300))
         self.assertEqual(self._reason(flood), 'Refused: a JBIG2 image with too many segments')
 
     def test_at_most_max_segments(self):
