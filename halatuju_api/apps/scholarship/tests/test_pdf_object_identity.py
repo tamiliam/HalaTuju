@@ -537,6 +537,7 @@ class EscapedHashNames(SimpleTestCase):
         self.assertTrue(identity.name_disagrees('/#ABC', b'\x0b', b'/#23ABC'))   # 0x0b after: still refused
         self.assertTrue(identity.name_disagrees('/#\x07', b' ', b'/#23#07'))     # a control byte decoded
         self.assertTrue(identity.name_disagrees('/#A', b' ', b'/#23A\x80'))
+        self.assertTrue(identity.name_disagrees('/#\x10', b' ', b'/#23\x10'))    # a raw control byte in the word
 
     def test_regression_the_strict_rule_refused_the_genuine_letter(self):
         """Before: '/#23...' was refused as a name the readers may decode differently. Now it passes, and the same
