@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-783 - a case QC sends back gets reminders on its own clock (2026-12-06)
+
+A case QC reopened sat on the interviewer's My open list but got no reminder and no due-soon or overdue band. `review_sla` now starts that round's clock at `decision_reopened_at` (`clock_start`), the nudge sweep, `in_band` and the Overview read the new `NUDGEABLE` population, and a reopen clears the three reminder stamps. A saved verdict that never reopened (case 513) still gets no reminder. Tests: `test_reopen_clock.py`.
+
+### fix: TD-784 - a reopened decline shows on the interviewer's My open list (2026-12-06)
+
+A decline that was reopened (the case stays at `rejected`, the student's status does not move) was missing from My open because `REVIEWERS_TURN` dropped every terminal status. `review_sla.REOPENED_DECLINE` now admits `rejected` when an open reopen of the decline is on file, so the case shows on My open and gets reminders on its reopen clock; every other terminal status stays out. The "Returned by QC" mark is now QC's alone: a super-admin reopen (it writes a `decision_reopened` activity row; QC's path does not) shows no mark, decided in one `Exists`, no migration. Reminders skip a holder who can no longer review (`holder_can_review`) but the org-admin escalation still goes out and the stamps are set, so it is not retried daily. Tests: `test_returned_by_qc_on_my_open.py`, `test_reopen_clock.py`, `test_reopened_decline_my_open.py`.
+
 ### fix: semester slot - an STPM final, SPM or Matriculation result is the wrong document (TD-NEW-SEM320, 2026-12-06)
 
 Owner rule: in the semester result slot only a university semester or year result counts. The semester reader (1.2.0) now treats a final result from an exam body (an STPM final from the Majlis Peperiksaan Malaysia, an SPM slip from the Lembaga Peperiksaan, a Matriculation result) as the wrong document, whatever kind the AI gave it and whatever CGPA it read: red Type "not a semester result", Name and IC capped, the student asked to upload again (existing words). It reads only the stored institution, programme, semester and CGPA label and term, with the results_kind markers; what is asked of the AI is unchanged. Forks: an STPM slip naming a penggal, semester or term stays as today (Form Six students are asked for a semester result); a Matriculation college's own semester slip is red (Matriculation students are never asked). An institution naming a university or polytechnic is never caught, so a university slip that mentions SPM or STPM stays green; two bodies at once change nothing. The chips turn red at deploy from the stored read. A stored verdict of ok on an older such read is never rewritten, but from deploy it is taken as the wrong document wherever it is read or served (the review rounds below).

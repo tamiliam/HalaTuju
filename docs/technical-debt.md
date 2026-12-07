@@ -10086,13 +10086,21 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-782] The OCR-20 stream-bound gate refused a genuine IIUM offer letter - medium
 
 **Raised 2026-11-28 from case 1057.** On 27 Nov the student's original offer letter PDF was refused three times by `pdf_dict_keys` STREAM_REFUSAL ('a stream the gate and the renderer may bound differently', OCR-20 round 3 part 2). The page was not rendered and the letter was stored unreadable. The student's re-save through an online PDF tool passed the same gate (`render_refusal` (1, None), text layer read). This is the only case of this refusal since 20 Nov. The owner rule is that a genuine document that does not go green is reputational harm. Logged, not built. **Fix:** get the original file (ask the student if Storage no longer holds it), find the stream form that trips the gate, and decide with the owner whether to admit it safely. Add the redacted fixture and a regression test. *(B - M)*
-### [TD-783] A QC-reopened case gets no verdict reminder - low
+### [TD-783] A QC-reopened case gets no verdict reminder - low ✅ CLOSED 2026-12-06
 
 **Raised 2026-11-27 (#81 + #86).** A reopened case is on My open (`REVIEWERS_TURN`) but the nudges and the due-soon / overdue bands still read `AWAITING_VERDICT`, which needs no saved verdict, so no reminder is sent. Deliberate: the `assigned_at` clock would mail "overdue" at once about a case the interviewer has only just got back. **Fix:** a clock that starts at `decision_reopened_at` for a reopened case, then let the nudges and bands read it. *(A - S)*
 
-### [TD-784] A reopened decline at terminal `rejected` is not on My open - low
+**Status:** CLOSED 2026-12-06. `review_sla.clock_start` (the later of `assigned_at` and `decision_reopened_at`) is the one home of the returned-case clock; `NUDGEABLE` (never decided, or reopened and the reviewer's turn) now feeds `send_review_nudges`, `in_band`, the Overview `attention` and `mine` bands, and `reopen_decision` clears the three reminder stamps so the returned round is reminded afresh. A verdict saved but never reopened (case 513) is deliberately given no clock. Tests: `test_reopen_clock.py`.
+
+### [TD-784] A reopened decline at terminal `rejected` is not on My open - low ✅ CLOSED 2026-12-06
 
 **Raised 2026-11-27 (#81 + #86).** `REVIEWERS_TURN` excludes terminal statuses, so a decline that QC reopened while the case sits at `rejected` does not appear on the interviewer's list. Logged, not built; check how a reopen leaves `rejected` before widening. A super-admin reopen also shows the "Returned by QC" mark. **Fix:** decide whether a reopened `rejected` case returns to `interviewing`, or admit it in the rule. *(A - S)*
+
+**Status:** CLOSED 2026-12-06. A reopen leaves the case AT `rejected` (the student keeps her status) with `decision_reopened_at` set and an open `DecisionReopen` row (`reopened_from='rejected'`); `review_writes_closed` already lets the reviewer re-record the verdict, and `close_reopen_with_change` closes the row. `review_sla.REOPENED_DECLINE` (status `rejected`, stamp set, an open row reopened from `rejected`) is now admitted into `REVIEWERS_TURN`, so the case is on My open and, through `NUDGEABLE`, on the reopen clock with reminders. The open-row test keeps out a declined case whose QC send-back row is still open (resubmitted, then accepted at QC). Every other terminal status stays out. The "Returned by QC" mark is now QC's alone (review round 1, owner approved): `review_sla.returned_by_qc` excludes a send-back with a `decision_reopened` staff-activity row on the case at or after the reopen row (the super-admin path writes it; QC's path passes `activity=False`), as one `Exists` in the same query, no migration. A super-admin reopen shows no mark. A reopen from before activity rows reads as QC's. Tests: `test_reopened_decline_my_open.py`.
+
+### [TD-931] staff_activity has no index on its subject - low
+
+**Raised 2026-12-06 (TD-784 review round 2).** `staff_activity` has no index on `(subject_type, subject_id)`, and `review_sla.returned_by_qc` looks rows up by exactly that pair (a correlated `Exists` for a super-admin reopen). Postgres plans it as a semi-join, one scan per query, so it is fine today; as the table grows every My open and admin list read scans more of it. Logged, not built, because it needs a migration. **Fix:** add an index on `(subject_type, subject_id)` in a migration, with the owner's yes. *(A - S)*
 
 ### [TD-786] The OCR-16 stored-OCR-text guard has three known gaps - low
 
