@@ -64,6 +64,11 @@ class TestPeopleIntendedRole(_Base):
         self.assertIsNone(rows[self.colleague.pk]['intended_role'])
         self.assertIsNone(rows[self.lead.pk]['intended_role'])
 
+    def test_an_invitee_whose_only_invitation_is_cancelled_shows_no_invited_role(self):   # F4
+        inv, account = self.invite(role='admin', email='p9@example.test', uid='u-p9')
+        type(inv).objects.filter(pk=inv.pk).update(revoked_at=timezone.now())
+        self.assertIsNone(self.rows()[account.pk]['intended_role'])   # never "Invited as" a dead invitation
+
     def test_the_query_count_is_flat(self):
         client = authed_client(self.lead)
         self.invite(email='p2@example.test', uid='u-p2')
