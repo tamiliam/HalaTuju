@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - Tests updated for that: tests/test_ocr20_dup_keys.py and tests/test_pdf_object_identity.py (each case still checked with the rule off, so the older checks keep their cover).
 - Version: offer_parse 2.10.11.
 - Tests: new tests/test_pdf_xref_row_grammar.py (21 tests); tests/test_pdf_shifted_rows.py updated (46 tests); 10 mutants, all killed.
+- Review round 1: PASS WITH FIXES, no must-fix; two tests added, no logic change. They pin that a NUL byte between the table's words is refused like a tab or form feed, and that rows written straight after the count are refused by the walk's own table check.
 
 ### fix: TD-NEW-gate-genuine-refusals item 4 batch 3 - a file written twice is read as its first half (2026-12-07)
 

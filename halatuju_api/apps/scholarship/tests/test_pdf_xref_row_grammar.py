@@ -194,22 +194,38 @@ class TheRowEndings(SimpleTestCase):
 
 class TheTableGaps(SimpleTestCase):
     def test_after_xref(self):
+        """Tab, form feed and NUL are refused (NUL: review round 1)."""
         for gap, want in ((b' ', (1, None)), (b'\r\n', (1, None)), (b'\r', (1, None)), (b'', (0, ODD_TABLE)),
-                          (b' %c\n', (0, ODD_TABLE)), (b'\t', (0, ODD_TABLE)), (b'\x0c', (0, ODD_TABLE))):
+                          (b' %c\n', (0, ODD_TABLE)), (b'\t', (0, ODD_TABLE)), (b'\x0c', (0, ODD_TABLE)),
+                          (b'\x00', (0, ODD_TABLE))):
             with self.subTest(gap=gap):
                 self.assertEqual(_gate(_grammar_doc(_letter(), gaps=(gap, b'\n', b''))), want)
 
     def test_after_the_count(self):
-        """A comment there: pypdf's own read fails first (it does not skip it; pdfium does)."""
+        """A comment there: pypdf's own read fails first (it does not skip it; pdfium does). NUL: review round 1."""
         for gap, want in ((b'\r\n', (1, None)), (b' \n', (1, None)), (b'\r', (1, None)),
                           (b' %c\n', (0, 'PdfReadError: Could not read Null object')),
-                          (b'\x0c', (0, ODD_TABLE)), (b'\t\n', (0, ODD_TABLE)), (b'\n\x80', (0, ODD_ROW))):
+                          (b'\x0c', (0, ODD_TABLE)), (b'\t\n', (0, ODD_TABLE)), (b'\x00', (0, ODD_TABLE)),
+                          (b'\n\x80', (0, ODD_ROW))):
             with self.subTest(gap=gap):
                 self.assertEqual(_gate(_grammar_doc(_letter(), gaps=(b'\n', gap, b''))), want)
 
+    def test_no_gap_after_the_count(self):
+        """Review round 1: rows straight after the count. Through the gate pypdf reads the count and the first
+        offset as one number and its declared-size limit refuses first; the walk's own refusal is pinned in
+        `TheWalkDirectly.test_no_gap_after_the_count`."""
+        plain = _grammar_doc(_letter(), gaps=(b'\n', b'', b''))
+        self.assertIn(b'xref\n0 60000000000 65535 f \n', plain)
+        padded = plain.replace(b'xref\n0 6', b'xref\n0 0000000006')
+        for name, pdf in (('0 6<rows>', plain), ('0 0000000006<rows>', padded)):
+            with self.subTest(name=name):
+                self.assertEqual(_gate(pdf),
+                                 (0, 'LimitReachedError: Declared size 60000000000 exceeds allowed limit of 30!'))
+
     def test_after_the_last_row(self):
+        """NUL: review round 1."""
         for gap, want in ((b'\n', (1, None)), (b'\r\n', (1, None)), (b'%c\n', (0, ODD_TABLE)),
-                          (b'\x0c', (0, ODD_TABLE))):
+                          (b'\x0c', (0, ODD_TABLE)), (b'\x00', (0, ODD_TABLE))):
             with self.subTest(gap=gap):
                 self.assertEqual(_gate(_grammar_doc(_letter(), gaps=(b'\n', b'\n', gap))), want)
 
@@ -267,10 +283,10 @@ class TheWalkDirectly(SimpleTestCase):
     class _Refusal(Exception):
         pass
 
-    def _why(self, call):
+    def _why(self, call, data=b'xref\n0 1\n0000000000 65535 f \ntrailer'):
         meter = mock.Mock()
         meter._refuse.side_effect = self._Refusal
-        walk = pdf_xref_rows.Walk(b'xref\n0 1\n0000000000 65535 f \ntrailer', meter)
+        walk = pdf_xref_rows.Walk(data, meter)
         try:
             call(walk)
         except self._Refusal:
@@ -293,3 +309,12 @@ class TheWalkDirectly(SimpleTestCase):
         self.assertIsNone(self._why(lambda walk: walk._gap(4, 4, False)))
         self.assertEqual(self._why(lambda walk: walk._gap(3, 5, False)), pdf_xref_rows.ODD_TABLE)   # 'f\n'
         self.assertEqual(data[3:5], b'f\n')
+
+    def test_no_gap_after_the_count(self):
+        """Review round 1: the rows straight after the count ('0 1<row>', '0 0000000001<row>'). The walk refuses the
+        table itself; with a line feed there it reads the table."""
+        row, tail = b'0000000000 65535 f \n', b'trailer\n<< /Size 1 >>'
+        for data in (b'xref\n0 1' + row + tail, b'xref\n0 0000000001' + row + tail):
+            with self.subTest(data=data):
+                self.assertEqual(self._why(lambda walk: walk._table(4, 0), data), pdf_xref_rows.ODD_TABLE)
+        self.assertIsNone(self._why(lambda walk: walk._table(4, 0), b'xref\n0 1\n' + row + tail))
