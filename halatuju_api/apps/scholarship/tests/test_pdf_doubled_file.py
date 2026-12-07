@@ -576,6 +576,52 @@ class CapTests(_AsToday):
                 self.assertEqual(decode.call_count, decoded)
 
 
+class RoundThreeTests(_AsToday):
+    """Review round 3: the memo key and the '#' name cases its mutants showed untested."""
+
+    def test_two_files_sharing_their_first_megabyte(self):
+        """Review round 3: the memo key is the whole file, not its first 1 MB. Two files of just over 1 MB share
+        all but their last 40 bytes: the first is a doubled file the rule reads; the second is the same with one
+        byte changed in B's trailer, so B is not a moved copy and the file is judged whole, as today. Halves of
+        about 500 KB keep the startxref number at six digits in both halves."""
+        one = doubled(pad=500_080 - len(half(pad=0)))
+        two = bytearray(one)
+        two[-40] ^= 1
+        two = bytes(two)
+        self.assertGreater(len(one) - 40, 1_000_000)
+        self.assertEqual(one[:1_000_000], two[:1_000_000])
+        self.assertEqual(doubled_file.first_half(one), one[:len(one) // 2])
+        self.assert_as_today(two)                   # judged after the first: a key on a prefix would answer A
+
+    def test_a_watched_word_inside_a_longer_name(self):
+        """Review round 3: the '#' name check is 'contains', not 'equals': an ordinary object holding /#58RefStm
+        (decodes to /XRefStm) or /#4Cinearized2 (decodes to /Linearized2) is not one plain table."""
+        self._not_one_table([('/#58RefStm', {'extra_obj': b'/K /#58RefStm '}),
+                             ('/#4Cinearized2', {'extra_obj': b'/K /#4Cinearized2 '})])
+
+    def test_a_name_runs_through_0x0b_0x80_and_0xff(self):
+        """Review round 3: the rule's '#' name scan ends a name only at PDF white space or a delimiter, so it runs
+        on through 0x0b, 0x80 and 0xff (a reader that stops there sees less, never more). '/X<byte>#2FLinearized'
+        decodes to '/X<byte>/Linearized', which holds /Linearized: not one plain table, judged as today.
+        '/Encry#7<byte>t' holds no strict '#' escape, so it is pinned as the real code reads it today."""
+        for byte in (b'\x0b', b'\x80', b'\xff'):
+            with self.subTest(byte=byte):
+                self._not_one_table([('#2F', {'extra_obj': b'/K /X%s#2FLinearized ' % byte})])
+                data = doubled(extra_obj=b'/K /Encry#7%st ' % byte)
+                a = data[:len(data) // 2]
+                self.assertIsNotNone(doubled_file._one_table(a))
+                if byte == b'\x0b':
+                    # The gate refuses A alone (a name the renderer may read as /Encrypt), so the rule does not
+                    # fire and the whole file gets that same refusal, as today.
+                    self.assertIn('/Encry', _verdict(a))
+                    self.assert_as_today(data)
+                else:
+                    # A alone passes the gate, so the rule fires: exactly as if A alone had been uploaded.
+                    self.assertEqual(doubled_file.first_half(data), a)
+                    self.assertIsNone(_verdict(a))
+                    self.assertEqual(_verdict(data), _verdict(a))
+
+
 class MemoTests(_Clean):
     def test_two_files_two_entries(self):
         """The memo key is the sha256 of the whole file: two different doubled files each get their own A."""
