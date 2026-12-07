@@ -2181,7 +2181,7 @@
         },
         "income_proof_missing": {
           "title": "Upload your STR document",
-          "desc": "Your household is on the STR route, so please upload your STR (Sumbangan Tunai Rahmah) document. This is the income proof we need — a salary slip or EPF statement won't replace it."
+          "desc": "Your household is on the STR route, so please upload your STR (Sumbangan Tunai Rahmah) document. If you don't have one, income documents for the earner (a recent salary slip or EPF statement) are also accepted."
         },
         "income_earner_undeclared": {
           "title": "Tell us about your family's income",
@@ -4916,7 +4916,7 @@
           "results_slip_unreadable": "The results slip could not be read — ask for a clearer copy.",
           "grades_unverified": "Grades not yet auto-checked against the slip — confirm them by eye.",
           "str_present_unverified": "STR document present but not yet matched to the household — confirm.",
-          "income_proof_missing": "No STR document uploaded — this household is on the STR route, so request the STR (a salary slip or EPF won't substitute).",
+          "income_proof_missing": "No STR document uploaded — this household is on the STR route, so request the STR, or income documents for the earner instead (a recent salary slip or EPF statement is also accepted).",
           "income_earner_undeclared": "The student hasn't said whose income they're showing (the income wizard is incomplete) — we can't check the documents until they do.",
           "earner_ic_missing": "No IC uploaded for: {members} — we can't confirm the income documents belong to the family. Request it.",
           "earner_ic_unreadable": "Couldn't read the IC for: {members} — ask for a clearer photo.",
@@ -10529,6 +10529,7 @@
       "close": "Close"
     },
     "lockedNote": "Your interview stage has started, so this document can no longer be changed here. If something is missing, your reviewer will ask you for it.",
+    "income": { "notSalarySlip": "This isn't a salary slip. Upload their payslip, or show their income another way.", "cashPointer": "The document uploaded as their salary slip isn't a salary slip. If they're paid in cash or work informally, tell us here instead.", "strNotOnFile": "We could not find your STR on file yet. Upload it below; your answer is saved once it is on file.", "strUploadBelow": "Upload your STR below. No STR? Choose No to show income with payslips." },
     "actionCentre": {
       "takePhoto": "Take a photo",
       "replace": "Replace",

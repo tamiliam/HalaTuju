@@ -81,8 +81,46 @@ class TestSwitch(_Base):
         self.assertEqual(self.app.income_route, 'str')
         self.assertEqual(self.app.income_earner, 'mother')
         self.assertEqual(self.app.income_working_members, [])
-        # STR route now wants the STR document.
+        # STR route now wants the STR document. Request #88 Part 1: after consent the switch is
+        # the only way onto the STR route, so it is NOT refused without an STR on file; the
+        # STR upload task opens here instead.
         self.assertIn('income_proof_missing', self._codes('open'))
+
+    def _salary_before_consent(self):
+        self.app.status = 'shortlisted'
+        self.app.income_route = 'salary'
+        self.app.income_earner = ''
+        self.app.income_working_members = ['mother']
+        self.app.save()
+
+    def test_salary_to_str_refused_before_consent_without_an_str_on_file(self):
+        # Request #88 Part 1: before consent the wizard's STR upload door is open, so a tap alone
+        # does not set the STR route.
+        self._salary_before_consent()
+        r = self._post({'income_route': 'str', 'income_earner': 'mother'})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json().get('code'), 'str_not_on_file')
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.income_route, 'salary')
+        self.assertEqual(self.app.income_working_members, ['mother'])
+
+    def test_salary_to_str_refused_before_consent_when_the_only_str_is_superseded(self):
+        self._salary_before_consent()
+        ApplicantDocument.objects.create(
+            application=self.app, doc_type='str', storage_path='p/old.png',
+            superseded_at=timezone.now())
+        r = self._post({'income_route': 'str', 'income_earner': 'mother'})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json().get('code'), 'str_not_on_file')
+
+    def test_salary_to_str_allowed_before_consent_with_a_live_str(self):
+        self._salary_before_consent()
+        ApplicantDocument.objects.create(
+            application=self.app, doc_type='str', storage_path='p/str.png')
+        r = self._post({'income_route': 'str', 'income_earner': 'mother'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.income_route, 'str')
 
     def test_response_carries_new_requirements(self):
         r = self._post({'income_route': 'salary', 'income_working_members': ['father', 'mother']})

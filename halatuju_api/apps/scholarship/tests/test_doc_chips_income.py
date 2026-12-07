@@ -99,13 +99,20 @@ class OfficerIncomeChipTests(SimpleTestCase):
             self.assertNotIn('type', states(O.chips_for(proof(auth=auth))))
         self.assertEqual(states(O.chips_for(proof(auth='not_salary_slip')))['type'], 'red')
 
-    def test_a_wrong_type_caps_name_and_ic_no_red_keeps_the_date_and_drops_the_values(self):
+    def test_a_wrong_type_leaves_name_and_ic_no_their_own_colour_and_drops_the_values(self):
+        # request #88 Part 1: the Type chip alone carries the problem; a matching Name / IC No stays green
         for doc_type, auth in (('salary_slip', 'not_salary_slip'), ('epf', 'not_epf')):
             chips = O.chips_for(proof(doc_type, auth=auth, nric='030303010001', nric_status='match'))
             got = states(chips)
-            self.assertEqual((got['type'], got['name'], got['ic_no']), ('red', 'red', 'red'))
+            self.assertEqual((got['type'], got['name'], got['ic_no']), ('red', 'green', 'green'))
             self.assertEqual([c for c in chips if c['kind'] == 'plain'], [])
+            self.assertEqual(O.pill_for(chips), 'problem')   # the Type chip still says it
+        mismatch = states(O.chips_for(proof(auth='not_salary_slip', name_status='mismatch',
+                                            nric='030303010001', nric_status='mismatch')))
+        self.assertEqual((mismatch['name'], mismatch['ic_no']), ('red', 'red'))
         self.assertEqual(states(O.chips_for(proof(auth='not_salary_slip')))['date'], 'green')
+        self.assertNotIn('ic_no', states(O.chips_for(proof(auth='not_salary_slip',
+                                                            extra={'vision_fields': {'student_verdict': 'wrong_doc'}}))))
 
     def test_the_support_doc(self):
         read = O.chips_for({'id': 1, 'doc_type': 'income_support_doc',
@@ -172,6 +179,8 @@ class StudentIncomeChipTests(SimpleTestCase):
         self.assertEqual(act(proof(nric='7', nric_status='mismatch'))['icNo'], 'fix_entry')
         self.assertEqual(act(proof(nric='7', nric_status='check_both'))['icNo'], 'reupload')
         self.assertEqual(act(proof(auth='not_salary_slip'))['type'], 'reupload')
+        wrong = act(proof(auth='not_salary_slip', nric='7', nric_status='match'))   # request #88 Part 1
+        self.assertEqual((wrong['name'], wrong['icNo']), ('none', 'none'))
         self.assertEqual(act(proof(period='Jan 2001'))['date'], 'add_doc')
         self.assertEqual(act(proof(period='bulan lepas'))['date'], 'reupload')
 
@@ -187,6 +196,14 @@ class StudentIncomeChipTests(SimpleTestCase):
                         self.assertIn(c['student_action'], ('reupload', 'fix_entry', 'add_doc', 'we_check'))
                     else:
                         self.assertEqual(c['student_action'], 'none')
+
+    def test_a_wrong_type_leaves_a_matching_name_and_ic_no_green(self):
+        # request #88 Part 1: only the Type chip is red; Name and IC No show their own match
+        for doc_type, auth in (('salary_slip', 'not_salary_slip'), ('epf', 'not_epf')):
+            chips = S.chips_for(proof(doc_type, auth=auth, nric='030303010001', nric_status='match'))
+            got = states(chips)
+            self.assertEqual((got['type'], got['name'], got['icNo']), ('red', 'green', 'green'))
+            self.assertEqual([c for c in chips if c['kind'] == 'plain'], [])
 
     def test_labels_are_the_field_names_and_the_amount_is_plain(self):
         chips = S.chips_for(proof(auth='suspect', extra={'figure_refused': True}))
