@@ -267,20 +267,28 @@ the `release-decisions` job args override (item 12 above), with `--account <acco
 commands is ids, counts and roles only.
 
 0. **Set `FAMILY_EARNERS_LIVE_AT`** (`halatuju_api/apps/scholarship/family_asks.py`) to the end of the
-   train day, Malaysian time, written in UTC. If the train slips past it, move it in the same commit, before
-   the deploy. A case submitted before it gets no email of its own for a newly visible family ask (the ask
-   is still raised and still shows in the Action Centre and the reminder); any other new ask emails as usual.
+   train day, Malaysian time, written in UTC, as a new `datetime(...)` literal. **Production will not
+   start while the placeholder is set**: `ScholarshipConfig.ready()` calls
+   `family_asks.refuse_placeholder_in_production()`, which stops the start-up when the settings module is
+   `halatuju.settings.production` AND a managed database is set (`DATABASE_URL` that is not SQLite, or
+   `DB_HOST`). Tests, local dev, CI and the image build are never stopped by it. If the train slips past
+   the date, move it in the same commit, before the deploy. A case submitted before it gets no email of its
+   own for a newly visible family ask (the ask is still raised and still shows in the Action Centre and the
+   reminder); any other new ask emails as usual. Old cases are quiet only for 7 days after the date
+   (`FAMILY_QUIET_DAYS`); after that a family ask emails like any other.
 1. **Deploy the API first, never the web first.** Check the new revision serves (it is the one taking
    traffic and answers on the health route) before step 2.
 2. **Dry run:** `--args=manage.py,family_earners_dry_run` (read-only; it rolls back whatever it touches).
    Read buckets B to J in the job log. **The owner's yes is needed before step 3.**
 3. **Quiet sync, count first:** `--args=manage.py,family_quiet_sync` prints `Would sync <n> applications`.
    Then `--args=manage.py,family_quiet_sync,--apply` (a live write: **its own owner yes**) prints
-   `Synced <n> applications`. The two counts must match; if not, stop and ask.
-4. **The empty-stamp count must not go up.** Before step 3 and again after it, count the undecided,
-   submitted cases whose `query_raised_notified_at` is empty (a read-only count, through the lead's usual
-   read route). The second count must not be higher than the first. If it is, stop: the hourly sweep
-   would email those students.
+   `Synced <n> applications quietly; ids=...` and `Cleared <m> notify stamps; ids=...`. The two sync
+   counts must match; if not, stop and ask. Note `<m>`: step 4 needs it.
+4. **Compare the empty-stamp rise with the cleared count.** Before step 3 and again after it, count the
+   undecided, submitted cases whose `query_raised_notified_at` is empty (a read-only count, through the
+   lead's usual read route). A rise is EXPECTED: a non-family ask is news, so `--apply` clears its stamp
+   and the hourly sweep emails that student as usual. Stop only if the rise is LARGER than the cleared
+   count `<m>` that `--apply` printed: then something else is clearing stamps.
 5. **Deploy the web.**
 6. **After the next hourly sweep**, check the number of query emails sent is not above a normal hour's.
    If it is, stop and ask before anything else ships.

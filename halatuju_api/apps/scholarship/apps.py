@@ -30,3 +30,7 @@ class ScholarshipConfig(AppConfig):
         # through the editor's own writer, registered here for the same app-boundary reason.
         from .staff_permissions_admin import record_role_reset
         public.staff_activity_hook.PERMISSION_RECORDER = record_role_reset
+        # Family list P2, review round 2 (fix 3): production does not start while the go-live date
+        # is still the placeholder (docs/deployment.md, "Family list go-live", step 0).
+        from .family_asks import refuse_placeholder_in_production
+        refuse_placeholder_in_production()

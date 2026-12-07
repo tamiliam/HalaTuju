@@ -285,12 +285,13 @@ def working_members(application) -> list:
     blank/None/garbage JSON value (returns []).
 
     Family list P2: on an undecided salary-route case with a structured roster the list is worked
-    out from the roster (``family_earners.evidence_roles``) and the stored ticks are not read."""
-    from ..family_earners import derives, evidence_roles
+    out from the roster (``family_earners.evidence_roles``) and the stored ticks are not read. A
+    stamped row off the salary route reads nobody (``family_earners.frozen_off_salary``)."""
+    from ..family_earners import derives, evidence_roles, frozen_off_salary
     if derives(application):
         return evidence_roles(application)
     raw = getattr(application, 'income_working_members', None) or []
-    if not isinstance(raw, (list, tuple)):
+    if frozen_off_salary(application) or not isinstance(raw, (list, tuple)):
         return []
     chosen = {m for m in raw if m in _MEMBER_ORDER}
     return [m for m in _MEMBER_ORDER if m in chosen]

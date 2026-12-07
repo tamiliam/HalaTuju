@@ -15,6 +15,8 @@ from apps.scholarship.tests import test_check2_queries as c2
 from apps.scholarship.tests.factories import create_document, make_application
 from apps.scholarship.tests.test_family_quiet_asks import only_these_asks
 
+_FAMILY_ASK = 'declared_income_evidence_missing'     # the narrowed set's one code (review round 2)
+
 
 def _dry_run(*args):
     out = StringIO()
@@ -146,21 +148,47 @@ class TestTheQuietSync(c2._Base):
         self.app.refresh_from_db()
         self.assertIsNone(self.app.query_raised_notified_at)
 
-    def test_the_command_counts_without_apply_and_quiets_only_family_asks_with_it(self):
-        # was: test_the_command_counts_without_apply_and_syncs_quietly_with_it
+    def test_the_command_quiets_only_family_asks_and_prints_the_cleared_stamps(self):
+        """Was: test_the_command_counts_without_apply_and_quiets_only_family_asks_with_it (and before
+        that test_the_command_counts_without_apply_and_syncs_quietly_with_it). Review round 2: the
+        family ask is the narrowed set's one code, and --apply prints the rows really synced and the
+        notify stamps it cleared, as ids."""
         self._stamp()
         out = StringIO()
         call_command('family_quiet_sync', '--ids', str(self.app.id), stdout=out)
         self.assertIn('Would sync 1 applications', out.getvalue())
         self.assertFalse(self.app.resolution_items.filter(source='check2').exists())
-        with only_these_asks(family=[_MEMBER_PROOF_CODE['father']]):
-            call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=StringIO())
-        self.assertTrue(self.app.resolution_items.filter(source='check2', status='open').exists())
+        out = StringIO()
+        with only_these_asks(family=[_FAMILY_ASK]):
+            call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=out)
+        self.assertTrue(self.app.resolution_items.filter(code=_FAMILY_ASK, status='open').exists())
+        self.assertIn(f'Synced 1 applications quietly; ids={self.app.id}\n', out.getvalue())
+        self.assertIn('Cleared 0 notify stamps; ids=\n', out.getvalue())
         self.app.refresh_from_db()
         self.assertIsNotNone(self.app.query_raised_notified_at)        # a family ask alone: quiet
-        call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=StringIO())
+        out = StringIO()
+        call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=out)
         self.app.refresh_from_db()
         self.assertIsNone(self.app.query_raised_notified_at)           # device + transport: news
+        self.assertIn(f'Cleared 1 notify stamps; ids={self.app.id}\n', out.getvalue())
+
+    def test_a_non_family_ask_clears_the_stamp_and_is_counted(self):
+        """New in review round 2: a member's income proof is no longer a family ask, so --apply
+        clears the stamp for it and counts it."""
+        self._stamp()
+        out = StringIO()
+        with only_these_asks(family=[_MEMBER_PROOF_CODE['father']]):
+            call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=out)
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.query_raised_notified_at)
+        self.assertIn(f'Cleared 1 notify stamps; ids={self.app.id}\n', out.getvalue())
+
+    def test_an_unstamped_row_is_not_counted_as_cleared(self):
+        """New in review round 2: a row the sweep never stamped has nothing to clear."""
+        out = StringIO()
+        call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=out)
+        self.assertIn('Synced 1 applications', out.getvalue())
+        self.assertIn('Cleared 0 notify stamps; ids=\n', out.getvalue())
 
     def test_the_command_skips_a_decided_case(self):
         self._stamp()
@@ -168,6 +196,7 @@ class TestTheQuietSync(c2._Base):
         out = StringIO()
         call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=out)
         self.assertIn('Synced 0 applications', out.getvalue())
+        self.assertIn('Cleared 0 notify stamps; ids=\n', out.getvalue())
         self.assertFalse(self.app.resolution_items.filter(source='check2').exists())
         self.app.refresh_from_db()
         self.assertIsNotNone(self.app.query_raised_notified_at)

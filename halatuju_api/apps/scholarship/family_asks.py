@@ -11,41 +11,38 @@ shows in the Action Centre and still counts in the daily reminder.
 ``resolution.sync_resolution_items``) and covers the quiet pass (``quiet_sync``) too. A sync that also
 raised any NON-family ask is never silent: that ask is news the student should hear about.
 
-Pure: no database. Imports only the ask catalogue (``check2_specs``), which is pure data.
+Review round 2 (ruling Q2=A): the set holds only the asks whose raise truly changes when the family
+list goes live, and an old case is silent only for ``FAMILY_QUIET_DAYS`` after go-live. Then every
+ask emails as before; nothing stays silent for good.
+
+Pure: no database. Reads only the clock and, for the go-live guard, the environment.
 """
+import os
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone as _tz
+from datetime import datetime, timedelta, timezone as _tz
 
-from .check2_specs import (
-    _MEMBER_EPF_CODE, _MEMBER_PENSION_CODE, _MEMBER_PROOF_CODE, _PARENT_STATUS_CODE, _STR_IC_CODE)
+from django.utils import timezone
 
-#: ⚠ PLACEHOLDER. Set to the end of the train day at the final rebase; if the train slips past it,
-#: move it in the same commit before deploy. A case whose ``profile_completed_at`` is BEFORE this
-#: moment is an OLD case: a newly raised family ask never clears its notify stamp. On or after it,
-#: or not submitted, the case behaves as before. (Pattern: ``offer_sync.PICKER_COMPLETE_AT``.)
-FAMILY_EARNERS_LIVE_AT = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_tz.utc)   # PLACEHOLDER: 23:59:59 MYT
+#: The placeholder go-live moment (23:59:59 MYT on the planned train day). Production refuses to
+#: start while ``FAMILY_EARNERS_LIVE_AT`` is still this very object (``refuse_placeholder_in_production``).
+FAMILY_EARNERS_LIVE_AT_PLACEHOLDER = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_tz.utc)
 
-#: Every ask whose EXISTENCE depends on the family details or on the earner list. Not here: the
-#: pathway confirm, the STPM asks, the household size confirm, the bills, the academic and offer asks,
-#: and any document ask that does not depend on who is in the family (the reasons are in the tests).
-FAMILY_ASK_CODES = frozenset({
-    # Check 2 documents: a member's proof of income, pension statement and EPF (the deprecated
-    # memberless EPF codes only auto-resolve today), the STR IC holder, a declared wage's proof.
-    *_MEMBER_PROOF_CODE.values(), *_MEMBER_PENSION_CODE.values(),
-    *_MEMBER_EPF_CODE.values(), 'unemployment_epf_missing', 'epf_statement_missing',
-    *_STR_IC_CODE.values(), 'str_needs_recipient_ic', 'declared_income_evidence_missing',
-    # Check 2 clarifies: a parent's status and the family questions.
-    *_PARENT_STATUS_CODE.values(),
-    'informal_income_detail', 'pension_amount_unknown', 'unemployment_detail_unknown',
-    'deceased_parent_detail', 'informal_work_detail', 'household_roster_undercount',
-    'sibling_level_unknown', 'sibling_tertiary_funding', 'sibling_school_detail',
-    # Verdict tickets (resolution.py) whose existence follows the earner list.
-    'income_earner_undeclared', 'earner_ic_missing', 'earner_ic_unreadable',
-    'birth_cert_missing', 'birth_cert_unreadable', 'birth_cert_not_genuine', 'birth_cert_mismatch',
-    'guardianship_letter_missing', 'guardianship_letter_unreadable',
-    'guardianship_letter_not_genuine', 'father_patronymic_mismatch',
-})
+#: ⚠ Set to the end of the train day at the final rebase, as a NEW ``datetime(...)`` literal (the
+#: guard checks for the placeholder object itself); if the train slips past it, move it in the same
+#: commit before deploy (docs/deployment.md, "Family list go-live", step 0). A case whose
+#: ``profile_completed_at`` is BEFORE this moment is an OLD case: for ``FAMILY_QUIET_DAYS`` after it,
+#: a newly raised family ask does not clear its notify stamp. (Pattern: ``offer_sync.PICKER_COMPLETE_AT``.)
+FAMILY_EARNERS_LIVE_AT = FAMILY_EARNERS_LIVE_AT_PLACEHOLDER
+
+#: How long after go-live an old case stays silent. From go-live + this, every ask emails as today.
+FAMILY_QUIET_DAYS = timedelta(days=7)
+
+#: The asks whose raise truly changes when the family list goes live: only the one Check 2 ask that
+#: reads the worked-out earner list itself (salary route, ``income_declared_gaps``). Every other code
+#: of round 1 is out: it reads the roster or the papers rather than the earner list, is raised by the
+#: STR or the verdict for a reason of its own, or is unclear (the reasons are in the tests).
+FAMILY_ASK_CODES = frozenset({'declared_income_evidence_missing'})
 
 _QUIET = ContextVar('check2_quiet_sync', default=False)
 
@@ -66,11 +63,38 @@ def quiet_sync():
 def family_raise_is_silent(application, codes):
     """True when a sync that newly raised exactly ``codes`` (student-visible) must NOT clear the
     notify stamp: every code is a family ask, AND either the quiet pass is on or the case is old
-    (``profile_completed_at`` set and before ``FAMILY_EARNERS_LIVE_AT``). Nothing raised → False."""
+    (``profile_completed_at`` set and before ``FAMILY_EARNERS_LIVE_AT``) and it is still before
+    ``FAMILY_EARNERS_LIVE_AT + FAMILY_QUIET_DAYS``. Nothing raised → False."""
     codes = set(codes)
     if not codes or not codes <= FAMILY_ASK_CODES:
         return False
     if _QUIET.get():
         return True
     submitted = getattr(application, 'profile_completed_at', None)
-    return submitted is not None and submitted < FAMILY_EARNERS_LIVE_AT
+    return (submitted is not None and submitted < FAMILY_EARNERS_LIVE_AT
+            and timezone.now() < FAMILY_EARNERS_LIVE_AT + FAMILY_QUIET_DAYS)
+
+
+def _is_production(environ, settings_module):
+    """The project's production signal, never ``not DEBUG``: the production settings module AND a
+    managed database (``DATABASE_URL`` or ``DB_HOST``, as ``settings/base.py`` reads it). The image
+    build's throw-away SQLite URL, local dev and CI (development settings) are not production."""
+    url = environ.get('DATABASE_URL') or ''
+    managed = bool(environ.get('DB_HOST')) or (bool(url) and not url.startswith('sqlite'))
+    return managed and (settings_module or '').endswith('settings.production')
+
+
+def refuse_placeholder_in_production(environ=None, settings_module=None, live_at=None):
+    """Review round 2 (fix 3): called from ``ScholarshipConfig.ready()``, so a production process
+    (web, job or migrate) fails to start while ``FAMILY_EARNERS_LIVE_AT`` is still the placeholder.
+    Silent everywhere else. The message names the constant and the doc step; it holds no secret."""
+    from django.core.exceptions import ImproperlyConfigured
+    environ = os.environ if environ is None else environ
+    if settings_module is None:
+        from django.conf import settings
+        settings_module = getattr(settings, 'SETTINGS_MODULE', '') or ''
+    live_at = FAMILY_EARNERS_LIVE_AT if live_at is None else live_at
+    if live_at is FAMILY_EARNERS_LIVE_AT_PLACEHOLDER and _is_production(environ, settings_module):
+        raise ImproperlyConfigured(
+            'family_asks.FAMILY_EARNERS_LIVE_AT is still the placeholder date. Set it to the end of '
+            'the train day before deploying: see docs/deployment.md, "Family list go-live", step 0.')

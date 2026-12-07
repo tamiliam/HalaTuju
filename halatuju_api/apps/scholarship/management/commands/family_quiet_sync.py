@@ -9,7 +9,8 @@ Each application goes through the normal ``sync_check2_queries`` inside
 only FAMILY asks (``family_asks.FAMILY_ASK_CODES``) leaves the notify stamp alone, so the hourly
 sweep does not email the student about them; a sync that also raised any other ask clears it as
 always (review round 1: that ask is news). (A student who was never emailed at all is still emailed
-once by the sweep, as always.) A decided application is skipped. Prints counts and ids only.
+once by the sweep, as always.) A decided application is skipped. Prints counts and ids only: the
+rows synced, and with ``--apply`` the notify stamps cleared (compare it with go-live step 4).
 Run it only with the owner's yes, after the dry run (``family_earners_dry_run``), through the
 release-decisions job args override (CLAUDE.md, How a change reaches production, item 12).
 """
@@ -44,7 +45,16 @@ class Command(BaseCommand):
         if not options['apply']:
             self.stdout.write(f'Would sync {len(found)} applications quietly (no --apply: nothing written).')
             return
+        synced, cleared = [], []
         with quiet_sync():
             for app in qs.iterator():
+                stamped_before = app.query_raised_notified_at is not None
                 sync_check2_queries(app)
-        self.stdout.write(f'Synced {len(found)} applications quietly; ids={",".join(map(str, found))}')
+                synced.append(app.id)
+                if stamped_before and not qs.model.objects.filter(
+                        pk=app.pk, query_raised_notified_at__isnull=False).exists():
+                    cleared.append(app.id)
+        # Review round 2 (fix 4): the rows really synced, and the notify stamps the run cleared (a
+        # non-family ask is news, so the sweep will email those students). Ids only, never personal data.
+        self.stdout.write(f'Synced {len(synced)} applications quietly; ids={",".join(map(str, synced))}')
+        self.stdout.write(f'Cleared {len(cleared)} notify stamps; ids={",".join(map(str, cleared))}')

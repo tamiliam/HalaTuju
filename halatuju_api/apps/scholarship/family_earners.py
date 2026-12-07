@@ -90,6 +90,14 @@ def stamped(app):
     return not _DERIVATION_OFF.get() and getattr(app, 'earners_frozen_at', None) is not None
 
 
+def frozen_off_salary(app):
+    """True on a stamped row whose income route is not salary (review round 2, ruling Q1=A). Its
+    frozen list is kept as stored, but nobody on it is read as a worker and none of their papers
+    count, as before the engine fix, when the STR switch cleared the list. Back on salary, the
+    frozen list reads again. Read even inside ``derivation_off``, like ``earners_frozen``."""
+    return earners_frozen(app) and _stripped(getattr(app, 'income_route', '')) != 'salary'
+
+
 def no_paper_fallback(app):
     """True when an empty earner list stays empty (no fall-back to tagged papers): a worked-out
     case, or a stamped one. An old decided row (no stamp) keeps the fall-back."""
@@ -100,10 +108,13 @@ def paper_roles(app):
     """The roles whose tagged papers may count, or None when the old rule applies (every tagged
     paper counts). A worked-out case: the evidence list (workers only, review round 1: a
     pensioner's paper counts neither before nor after the decision). A stamped case: its frozen
-    ``income_working_members`` list, read as stored, never worked out again."""
+    ``income_working_members`` list, read as stored, never worked out again; off the salary route
+    (``frozen_off_salary``) nobody's papers."""
     if derives(app):
         return set(evidence_roles(app))
     if stamped(app):
+        if frozen_off_salary(app):
+            return set()
         stored = getattr(app, 'income_working_members', None)
         return {m for m in stored if m in EARNER_ROLES} if isinstance(stored, (list, tuple)) else set()
     return None
