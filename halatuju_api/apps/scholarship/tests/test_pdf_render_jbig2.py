@@ -6,12 +6,13 @@ immediate generic region) was stored unreadable while every /JBIG2Decode image w
 the JBIG2 streams are segment headers built here, never encoded (the check reads headers only).
 """
 import io
-import time
 import zlib
+from unittest import mock
 
 from django.test import SimpleTestCase
 
 from apps.scholarship import pdf_jbig2, pdf_pages, pdf_render_check
+from apps.scholarship.tests._timing import wall_backstop
 from apps.scholarship.tests.test_ocr_visible import _stream
 from apps.scholarship.tests.test_pdf_render_check import FULL_PAGE, _a4, _annotated
 from apps.scholarship.tests.test_pdf_render_jpx import (
@@ -193,11 +194,28 @@ class JbigGlobals(SimpleTestCase):
                                                  _globals(zlib.compress(_EOF), b'/Filter [/FlateDecode]'))))
 
     def test_a_globals_flate_bomb_is_refused_fast(self):
-        bomb = zlib.compress(b'\x00' * 50_000_000)
-        start = time.perf_counter()
-        reason = _refusal(_with_globals(b'<< /JBIG2Globals 7 0 R >>', _globals(bomb, b'/Filter /FlateDecode')))
+        """Pinned by the work (TD-693): the check never asks zlib for more than the cap plus one byte, whatever the
+        bomb holds. Time is only the backstop."""
+        pdf = _with_globals(b'<< /JBIG2Globals 7 0 R >>',
+                            _globals(zlib.compress(b'\x00' * 50_000_000), b'/Filter /FlateDecode'))
+        asked, real = [], zlib.decompressobj
+
+        class Counted:
+            def __init__(self, *args, **kwargs):
+                self._inner = real(*args, **kwargs)
+
+            def decompress(self, data, max_length=0):
+                asked.append(max_length)
+                return self._inner.decompress(data, max_length)
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+        with wall_backstop(self), mock.patch.object(pdf_jbig2.zlib, 'decompressobj', Counted):
+            reason = _refusal(pdf)
         self.assertEqual(reason, 'OverBudget: JBIG2 globals past the render cap')
-        self.assertLess(time.perf_counter() - start, 2)
+        self.assertIn(pdf_jbig2.MAX_GLOBALS_BYTES + 1, asked)
+        self.assertNotIn(0, asked)                           # 0 = no limit: the whole bomb would be inflated
 
     def test_other_globals_shapes_are_refused(self):
         eof = _globals(_EOF)
@@ -230,13 +248,15 @@ class ARefusedJbig2Stream(SimpleTestCase):
         return _refusal(_jpx_page(_jbig2(w, h, data=data)))
 
     def test_a_1_mb_flood_of_empty_segments_is_refused_fast(self):
-        """About 95,000 end-of-file segments (11 bytes each): the walk stops at `MAX_SEGMENTS`."""
+        """About 95,000 end-of-file segments (11 bytes each): the walk stops at `MAX_SEGMENTS`. Pinned by the work
+        (TD-693): the segment headers read, never the seconds. Time is only the backstop."""
         flood = b''.join(_segment(i, 51) for i in range(95_000))
         self.assertGreater(len(flood), 1_000_000)
-        start = time.perf_counter()
-        self.assertEqual(self._reason(flood), 'Refused: a JBIG2 image with too many segments')
-        self.assertLess(time.perf_counter() - start, 2)
-        flood = _segment(0, 48, _page_info(800, 600)) + b''.join(_segment(i, 50, bytes(4)) for i in range(1, 300))
+        with wall_backstop(self), mock.patch.object(
+                pdf_jbig2, '_segment_header', wraps=pdf_jbig2._segment_header) as headers:
+            self.assertEqual(self._reason(flood), 'Refused: a JBIG2 image with too many segments')
+        self.assertLessEqual(headers.call_count, pdf_jbig2.MAX_SEGMENTS)
+        flood =_segment(0, 48, _page_info(800, 600)) + b''.join(_segment(i, 50, bytes(4)) for i in range(1, 300))
         self.assertEqual(self._reason(flood), 'Refused: a JBIG2 image with too many segments')
 
     def test_at_most_max_segments(self):

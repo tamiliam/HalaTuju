@@ -170,7 +170,7 @@ def walk(data: bytes, allowed: frozenset) -> tuple:
         n += 1
         if n > MAX_SEGMENTS:
             raise _Unread('a JBIG2 image with too many segments')
-        kind, body, length = _header(data, at)
+        kind, body, length = _segment_header(data, at)
         if kind not in allowed:
             raise _Unread(f'a JBIG2 segment type outside the whitelist ({kind})')
         if ended and kind != END_OF_FILE:
@@ -200,7 +200,7 @@ def walk(data: bytes, allowed: frozenset) -> tuple:
     return largest, work
 
 
-def _header(data: bytes, at: int) -> tuple:
+def _segment_header(data: bytes, at: int) -> tuple:
     """(segment type, offset of its data, data length) of the segment header at ``at`` (T.88 7.2): segment number
     (4 bytes); flags (1: the type in the low 6 bits, bit 6 a 4-byte page association); the referred-to count in the
     top 3 bits of the next byte (short form, at most 4; 7 is the long form, refused; 5 and 6 are invalid), then
