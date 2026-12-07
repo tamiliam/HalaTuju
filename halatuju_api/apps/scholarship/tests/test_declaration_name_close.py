@@ -267,7 +267,7 @@ class PayslipOnlyWarningTests(SimpleTestCase):
 
     def test_the_serializer_shows_a_filtered_copy_and_never_edits_the_stored_read(self):
         from rest_framework import serializers as drf
-        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer as ApplicantDocumentSerializer   # TD-848: the officer door
         doc = _doc()
         doc.vision_fields['warnings'] = [self.EMPLOYER, self.HANDWRITTEN]
         with mock.patch.object(drf.ModelSerializer, 'to_representation',
@@ -279,18 +279,18 @@ class PayslipOnlyWarningTests(SimpleTestCase):
 
     def test_the_serializer_leaves_a_typed_payslip_alone(self):
         from rest_framework import serializers as drf
-        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer as ApplicantDocumentSerializer   # TD-848: the officer door
         doc = _doc(seen='private')
         doc.vision_fields['warnings'] = [self.EMPLOYER]
         with mock.patch.object(drf.ModelSerializer, 'to_representation',
                                lambda self, inst: {'id': 1, 'vision_fields': inst.vision_fields}):
             data = ApplicantDocumentSerializer().to_representation(doc)
-        self.assertIs(data['vision_fields'], doc.vision_fields)
+        self.assertEqual(data["vision_fields"]["warnings"], [self.EMPLOYER])
 
     def test_the_filter_and_the_chips_share_one_payload(self):
         # Chip S0 regression: a second to_representation in the class replaced this filter.
         from rest_framework import serializers as drf
-        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer as ApplicantDocumentSerializer   # TD-848: the officer door
         doc = _doc()
         doc.vision_fields['warnings'] = [self.EMPLOYER, self.HANDWRITTEN]
         with mock.patch.object(drf.ModelSerializer, 'to_representation',
@@ -971,7 +971,7 @@ class TypeNoteAndSpecificPeriodTests(SimpleTestCase):
 
     def test_the_serializer_hides_the_live_warning_and_keeps_the_stored_read(self):
         from rest_framework import serializers as drf
-        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer as ApplicantDocumentSerializer   # TD-848: the officer door
         doc = _doc()
         doc.vision_fields['warnings'] = [self.LIVE, PayslipOnlyWarningTests.HANDWRITTEN]
         with mock.patch.object(drf.ModelSerializer, 'to_representation',
