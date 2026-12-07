@@ -112,4 +112,4 @@ class MembershipDriftTest(ArchiveCase):
         with patch('apps.courses.supabase_admin.read_auth_user', return_value=None):
             r = authed_client(t).get('/api/v1/admin/role/')
         self.assertEqual(r.status_code, 200, r.content[:200])
-        self.assertMoved(before, **{f'p{t.pk}': {sm.REVIEWER}})   # a pre-S6b row: D1's rule, late
+        self.assertMoved(before)                         # fix A3c: no open invitation joins nothing, labelled or bare
