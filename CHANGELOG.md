@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
+
+- Owner decision 8 Dec (option A): keep Job 1 (refuse a PDF whose text layer can differ from what is drawn, and every crash and cost guard). Replace Job 2 (refusing a file only because it was re-saved, updated or joined).
+- The split is a closed list in code: `pdf_render_check.RESAVED`, five whole refusal reasons (a second cross-reference row, a second copy, a second generation, a newer free row, a second trailer naming another document root). Every other refusal is Job 1 and is unchanged.
+- New route (`pdf_render_check.render_route`): a Job 2 file is not refused. pdfium (in its child process, on the upload's own time budget) saves its own full copy of the file, the WHOLE gate runs again on that copy, and the copy's pages are drawn for the AI. No copy, or a copy the gate refuses, is refused as before.
+- No text layer is trusted on this route: such a file has no text layer, no page texts, no layout, no ink and no word boxes, so no rules lane (offer_exact, offer_parse UMS, spm_cert_parse, pdf_rules_pages) can lock a value from it. `pdf_ink.ink_ops` keeps the strict gate on purpose.
+- Corpus (pdfium only, no AI calls): before, 4 refusals (3 documents: 3754 stored twice, 7650, 2803), all Job 2; after, 0 refused and all 4 drawn from the copy. 1069 already passes (batch 3).
+- Version: offer_parse 2.10.12 (the register that lists the pdf files). results_doc and offer_reader not bumped: their files did not change (same as batch 3 and TD-948).
+- Tests: new tests/test_td952_resaved_render.py (14 tests: the closed list, the copy route, the crash guards on crafted files, no text lock, the 4 real cases when the fixtures root is set); tests/test_render_check_corpus.py now pins the copied files (KNOWN_COPIES) and has no known gaps left.
+- Files: pdf_render_check.py, pdf_pages.py, pdf_ink.py, eval/render_check_corpus.py, offer_parse.py (version), model_versions/offer_parse.json.
+- Needs an Opus adversarial review and an owner phone check before it goes live (money and eligibility class).
+
 ### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
 
 - The hole: a cross-reference row with a digit where the space after the offset belongs, then a tab, was read one way by the renderer (pdfium) and another by the gate (pypdf). The gate's checks skipped such rows, so a page could be drawn from bytes the gate never read. Five built test files of this kind passed the gate.

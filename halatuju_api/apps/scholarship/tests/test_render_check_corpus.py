@@ -14,6 +14,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from apps.scholarship.eval import render_check_corpus
+from apps.scholarship.tests import _pdf_generations as gen
 from apps.scholarship.tests.test_pdf_render_check import HOSTILE, PHOTO
 from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_page
 
@@ -31,17 +32,18 @@ from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_pa
 #: read as its first half, `pdf_doubled_file`). The 4 refusals left are 3 real documents (1 is stored twice in the
 #: corpus). Each has its written reason here. With the fixtures root set, the refusals must EQUAL this list: a fix
 #: that clears one must drop its entry here.
-#: STAY REFUSED FOR GOOD (4 refusals, 3 documents). Each is an incremental update: a file saved again with a new
-#: section added after the first. Owner decision 2026-12-07: the strict rule stays, with no exception for
-#: incremental updates, because the gate cannot prove that pypdf and pdfium keep the same copy of each object.
-#: The student must send the file again (the original, or a clear photo or scan); TD-926 covers the words.
-#: - trailer root (2 refusals: one offer letter stored twice): its second trailer names another /Root.
+#: Those 4 refusals (3 documents) were each an incremental update: a file saved again with a new section added
+#: after the first. Owner decision 2026-12-07 kept them refused; owner decision 2026-12-08 (TD-952, option A)
+#: replaced that: a file refused ONLY for being saved again is drawn from pdfium's own copy (the copy passes the
+#: whole gate), its text layer never read. All 3 now render from the copy (`KNOWN_COPIES`), so none is refused.
+#: The empty file is refused too but is never counted here.
+KNOWN_GAPS = Counter()
+_XREF_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
+#: The files drawn from pdfium's copy, by the upload's own refusal (measured 2026-12-08 on the fixtures root):
+#: - trailer root (2: one offer letter stored twice): its second trailer names another /Root.
 #: - cross-reference row, object 16 (1: an offer letter): the added section gives the object a second row.
 #: - cross-reference row, object 1 (1: an STPM results slip): the same shape.
-#: No refusal is left open.
-#: The empty file is refused too but is never counted here.
-_XREF_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
-KNOWN_GAPS = Counter({
+KNOWN_COPIES = Counter({
     _XREF_ROW.format(1): 1, _XREF_ROW.format(16): 1,
     'OverBudget: a trailer names another document root': 2,
 })
@@ -59,6 +61,8 @@ class TheFixtureCorpusThroughTheRenderGate(SimpleTestCase):
             self.assertGreater(census['files'], 0, 'HALATUJU_FIXTURES_ROOT names no PDFs: nothing was measured')
             self.assertEqual(dict(census['refused_not_empty']), dict(KNOWN_GAPS),
                              f"{census['files']} PDFs; the refusals, by reason, are not the known gaps")
+            self.assertEqual(dict(census['copied']), dict(KNOWN_COPIES),
+                             f"{census['files']} PDFs; the files drawn from pdfium's copy are not the known ones")
         unknown = census['refused_not_empty'] - KNOWN_GAPS
         self.assertFalse(unknown, f"{census['files']} PDFs; refused beyond the empty files and known gaps, by "
                                   f"reason: {dict(unknown)}")
@@ -68,17 +72,18 @@ class TheFixtureCorpusThroughTheRenderGate(SimpleTestCase):
         refused letter is counted by its reason."""
         files = {'photo.pdf': PHOTO, os.path.join('sub', 'SCAN.PDF'): _jpx_page(_jpx(300, 200, _jpx_bytes(300, 200))),
                  os.path.join('sub', 'deeper', 'empty.pdf'): b'', 'notes.txt': b'not a pdf',
-                 'refused.Pdf': HOSTILE['an image filter outside the whitelist']}
+                 'refused.Pdf': HOSTILE['an image filter outside the whitelist'], 'resaved.pdf': gen.incremental()}
         with tempfile.TemporaryDirectory() as root:
             for name, data in files.items():
                 os.makedirs(os.path.dirname(os.path.join(root, name)), exist_ok=True)
                 with open(os.path.join(root, name), 'wb') as f:
                     f.write(data)
             census = render_check_corpus.census(root)
-        self.assertEqual((census['files'], census['empty'], census['pages']), (4, 1, 2))
+        self.assertEqual((census['files'], census['empty'], census['pages']), (5, 1, 3))
         self.assertEqual(sum(census['refused'].values()), 2)
         self.assertEqual(census['refused_not_empty'],
                          Counter({"Refused: an image filter outside the whitelist ('/ASCIIHexDecode')": 1}))
+        self.assertEqual(sum(census['copied'].values()), 1)          # TD-952: saved again, drawn from the copy
 
     def test_the_root_comes_from_the_environment(self):
         with patch.dict(os.environ, {render_check_corpus.ROOT_ENV: 'elsewhere'}):

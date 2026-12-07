@@ -28,6 +28,7 @@ and per call.
 import math
 import re
 import zlib
+from collections import namedtuple
 
 from pypdf.generic import StreamObject
 
@@ -107,6 +108,69 @@ _MAX_CONTENT_BYTES = 8_000_000
 
 class Refused(ValueError):
     """The page's render is refused (outside the whitelist or past a cap)."""
+
+
+# ── TD-952 (owner decision 8 Dec 2026, option A): a file refused ONLY because it was saved again is rendered from
+#    pdfium's own copy, never refused for that alone. The gate has two jobs. Job 1 (kept): refuse a file whose text
+#    layer can differ from what is drawn, and every crash and cost guard. Job 2 (replaced): the refusals below,
+#    which a genuine re-save, incremental update or joined file produces (an object rewritten by a later save, a
+#    later trailer naming the new catalogue). For those the gate cannot prove pypdf and pdfium keep the same copy
+#    of each object, so the TEXT is still never read (`pdf_pages._layer_read` refuses at the open, as before), but
+#    the pages are drawn: pdfium saves the document as IT holds it (`FPDF_SaveAsCopy`, in the child, under its time,
+#    memory and CPU limits and the upload's one budget), the WHOLE gate (this module's walk, `pdf_pdfium_load`, the
+#    identity and row checks) runs again on that copy, and only a copy that passes is rendered. pdfium renders the
+#    copy's objects, the very ones the walk charged, so a hostile page that only pdfium would draw is refused there
+#    by the same caps. A closed list: any other refusal stays a refusal.
+#: The Job 2 refusals (``render_refusal``'s reason, whole). Anything else is Job 1 and stays refused.
+RESAVED = tuple(re.compile(p) for p in (
+    r'OverBudget: object \d+ has a cross-reference row that is not its one copy',
+    r'OverBudget: object \d+ has more than one copy',
+    r'OverBudget: object \d+ is in use in more than one generation',
+    r'OverBudget: object \d+ is free in a newer cross-reference row',
+    r'OverBudget: a trailer names another document root',
+))
+AS_IS, COPY, REFUSED = 'as_is', 'copy', 'refused'
+
+
+#: How a PDF's pages may be rendered: ``kind`` AS_IS (``source`` is the upload), COPY (``source`` is pdfium's copy,
+#: ``account`` the upload whose pdfium budget pays) or REFUSED (``source`` None); ``count`` pypdf's page count of
+#: ``source`` (0 when refused); ``reason`` the upload's own refusal (None when AS_IS).
+Route = namedtuple('Route', 'kind count source account reason')
+
+
+def resaved(reason) -> bool:
+    """True for a Job 2 refusal (`RESAVED`): the file was saved again, nothing else is known against it."""
+    return bool(reason) and any(p.fullmatch(reason) for p in RESAVED)
+
+
+def pdfium_copy(data: bytes) -> bytes:
+    """pdfium's own copy of ``data`` (`pdf_rebuild_text.op_letters` with ``save``: ``FPDF_SaveAsCopy``, a full
+    save under one fresh cross-reference table), b'' when none came (the child failed, the save failed, past
+    `pdf_rebuild_text.max_copy`). Asked on the bytes pdfium is handed (`pdf_doubled_file.frame`)."""
+    from . import pdfium_run
+    from .pdf_doubled_file import frame
+    from .pdf_rebuild_text import copy_of, max_copy
+    got = pdfium_run.ask(data, [{'op': 'letters', 'rebuilt': True, 'save': True,
+                                 'max_copy': max_copy(len(frame(data)))}])
+    return (copy_of(got[0]) or b'') if got else b''
+
+
+def render_route(data: bytes, pick) -> Route:
+    """The route of ``data``'s pages ``pick(count)`` to pdfium (TD-952). AS_IS when `render_refusal` passes them;
+    for a Job 2 refusal (`resaved`) COPY when pdfium's copy passes `render_refusal` for ``pick`` of ITS count, else
+    REFUSED (the upload's reason, and why the copy failed); REFUSED for any other refusal. Never raises."""
+    n, why = render_refusal(data, pick)
+    if why is None:
+        return Route(AS_IS, n, data, None, None)
+    if not resaved(why):
+        return Route(REFUSED, 0, None, None, why)
+    copy = pdfium_copy(data)
+    if not copy:
+        return Route(REFUSED, 0, None, None, f'{why} (no pdfium copy)'[:200])
+    m, copy_why = render_refusal(copy, pick)
+    if copy_why is not None:
+        return Route(REFUSED, 0, None, None, f'{why} (pdfium copy: {copy_why})'[:200])
+    return Route(COPY, m, copy, data, why)
 
 
 def render_refusal(data: bytes, pick) -> tuple:
