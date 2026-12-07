@@ -191,7 +191,7 @@ class Identity:
         self.walk = Walk(self.data, meter, getattr(reader, 'pdfium_rebuilds', False))   # TD-827 r2
         self.walk.run(reader._startxref)           # the whole chain, from the start both readers take, or refused
         self._shifted_rows()
-        streams ={stm for stm, _ in reader.xref_objStm.values()}
+        streams = {stm for stm, _ in reader.xref_objStm.values()}
         starts = [at for at, _ in self.owners]
         for at, end, name in self._names():
             if name != b'/ObjStm':
@@ -215,12 +215,16 @@ class Identity:
 
     def _shifted_rows(self) -> None:
         """Item 4 batch 2: a table written 'xref 1 N' where 'xref 0 N' was meant (`Walk.one_off_shape`: one section,
-        one subsection, object 0's free row first, every other row in use in generation 0). Probe (pypdf 6.21.4,
-        pypdfium2 4.30): pypdf sees the table is not zero-indexed and moves each row whose offset holds the header of
-        the number below its label down to that number; pdfium checks its first row in use, finds another number's
-        header there and rebuilds its table from the object headers (the last copy of each number). So when EVERY
-        row in use sits on the ONE header of the number below its label (`_on_header`, which also needs that
-        number to have one copy only), the rows are filed under that number (`Walk.shift_down`) and every other
+        one subsection, object 0's free row first, every other row in use in generation 0, and since review round 2
+        the table PLAIN byte for byte, `Walk._plain_table`). Probe (pypdf 6.21.4, pypdfium2 4.30): pypdf sees the
+        table is not zero-indexed and moves each row whose offset holds the header of the number below its label down
+        to that number. pdfium checks its first row in use; in a plain table it reads the gate's offset, so where that
+        row sits on the header below, it finds another number's header there and rebuilds its table from the object
+        headers (the last copy of each number). Review round 2: a row that is not plain (a digit at byte 10) is read
+        at another offset by pdfium, which then kept the table as written; such a table is not the shape. If pdfium
+        ever keeps a shifted table, `pdf_pdfium_check.judge_pages` hides every judged page (`Walk.shifted`). So
+        when EVERY row in use sits on the ONE header of the number below its label (`_on_header`, which also needs
+        that number to have one copy only), the rows are filed under that number (`Walk.shift_down`) and every other
         check runs as before. Both readers then read each object from that one header ONLY where pdfium's rebuild
         finds the header, i.e. outside strings and stream data. Review round 1: the raw scan counts a header inside
         a string or a stream's data too, so such a file passes `render_refusal` while pypdf reads that object and

@@ -36,6 +36,12 @@ _HEADER_SIZE = 9               # pdfium rebuilds when the start is below this
 _HEADER_LIMIT = 1024           # pdfium takes the first '%PDF' at offsets 0 to this (probe)
 _SUBSECTION = re.compile(rb'(\d{1,10})[\x00\t\x0c ]+(\d{1,10})')
 _STREAM_HEAD = re.compile(rb'(\d{1,10})[\x00\t\n\x0c\r ]+(\d{1,5})[\x00\t\n\x0c\r ]+obj')
+#: Item 4 batch 2, review round 2: the shifted-rows table read byte for byte (`Walk._plain_table`). 'xref', a line
+#: end, '1 N' in plain digits, the same line end; then N rows of exactly 20 bytes (10 digits, a space, 5 digits, a
+#: space, 'n' or 'f', a space, that line end); then 'trailer'. One line end throughout: CR (the genuine files) or
+#: LF (the PDF standard's other one-byte end).
+_PLAIN_HEAD = re.compile(rb'xref([\r\n])1 ([1-9][0-9]{0,9})\1')
+_PLAIN_ROW = re.compile(rb'[0-9]{10} [0-9]{5} [nf] ')
 #: A row: (section rank, kind, a, b). Kind 'n' in use (a offset, b generation), 'f' free, 'p' packed (a stream,
 #: b index, generation 0), '?' a type neither reader agrees on. Rank 0 is the newest section; a hybrid file's
 #: /XRefStm ranks just newer than its own table (both readers let its rows win there).
@@ -52,6 +58,9 @@ class Walk:
         #: pypdf reads a byte-order-mark file in its own frame (`bom_frame`) and pdfium the cut, which it rebuilds.
         self.rebuilt = rebuilt
         self.sections = []           # per section read: the first number of each subsection (a table), or None
+        self.tables = []             # where each table's 'xref' keyword starts
+        self.skipped = False         # a classic row the gate's model of pypdf could not split (pypdf's recovery)
+        self.shifted = False         # the rows were filed one number down (`shift_down`)
         self._bio = io.BytesIO(data)
 
     def _row(self, rank, num, kind, a, b):
@@ -143,19 +152,46 @@ class Walk:
         `pdf_object_identity` shifts the rows (`shift_down`) only when every row in use also sits on the one header
         of the number below its label. Review round 1: generation 65535 is needed (with 0, pypdf reads object 1 as
         null and pdfium draws it); offset 0 and ONE section keep the rule narrow to the letter's shape (the files a
-        looser rule would pass are read alike by both). Each is pinned in `tests/test_pdf_shifted_rows.py`."""
-        if self.sections != [[1]]:
+        looser rule would pass are read alike by both). Each is pinned in `tests/test_pdf_shifted_rows.py`.
+        Review round 2: the table must also be PLAIN, read from its raw bytes (`_plain_table`), and no row may be one
+        the gate's model of pypdf could not split (`skipped`). The gate's two row models are only models: a digit
+        at byte 10 ('%010d0' then a tab) is offset G to them and 10*G to pdfium, which reads digits on (atoi64), so
+        pdfium kept the table as written while the gate filed the rows one down. In a plain table both readers and
+        both models read each row's offset and generation the same way."""
+        if self.sections != [[1]] or self.skipped or not self._plain_table():
             return False
         head = self.rows.get(1, [])
         if not head or any(row[1:] != ('f', 0, 65535) for row in head):
             return False
         return all(kind == 'n' and b == 0 for num, rows in self.rows.items() if num != 1 for _, kind, _, b in rows)
 
+    def _plain_table(self) -> bool:
+        """Review round 2: is the ONE table, byte for byte, 'xref', '1 N' and N rows of exactly 20 bytes (`_PLAIN_HEAD`,
+        `_PLAIN_ROW`: 10 digits, a space, 5 digits, a space, 'n' or 'f', a space, the line end), with 'trailer' right
+        after the last row and one line end (CR or LF) throughout? Any other byte anywhere in it: not the shape."""
+        if len(self.tables) != 1:
+            return False
+        data, at = self.data, self.tables[0]
+        m = _PLAIN_HEAD.match(data, at)
+        if not m:
+            return False
+        end, count, p = m.group(1), int(m.group(2)), m.end()
+        self.meter.charge(p - at + 20 * count)
+        for i in range(count):
+            row = data[p + 20 * i:p + 20 * i + 20]
+            if not (_PLAIN_ROW.fullmatch(row, 0, 19) and row[19:] == end):
+                return False
+        return data.startswith(b'trailer', p + 20 * count)
+
     def shift_down(self) -> None:
-        """Each row filed under the number below its label: what pypdf's own fix of a table not zero-indexed reads
-        (its rows moved one by one, where the header at the offset is that number) and what pdfium reads (the
-        first row in use is not on its number's header, so it rebuilds its table from the object headers)."""
+        """Each row filed under the number below its label. pypdf's own fix of a table not zero-indexed moves each
+        row to the number whose header sits at its offset. pdfium checks its first row in use: in a plain table
+        (`_plain_table`) it reads the same offset as the gate, finds the header of the number below there and
+        rebuilds its table from the object headers. If pdfium ever keeps the table as written instead (its own
+        valid-table word, `pdf_rebuild_text.op_letters` 'own'), `pdf_pdfium_check.judge_pages` hides every judged
+        page (``shifted``, review round 2)."""
         self.rows = {num - 1: rows for num, rows in self.rows.items()}
+        self.shifted = True
 
     def _skip(self, q):
         """Past white space and comments (both readers skip them between words)."""
@@ -168,6 +204,7 @@ class Walk:
         start_q = q
         firsts = []
         self.sections.append(firsts)
+        self.tables.append(q - 4)                     # `_section` hands the bytes just past 'xref'
         while True:
             q = self._skip(q)
             if data.startswith(b'trailer', q):
@@ -207,6 +244,7 @@ class Walk:
         else:
             parts = line[:16].split(b' ')
             if len(parts) != 2 or not all(p.isdigit() for p in parts):
+                self.skipped = True                 # review round 2: on the shifted route, not the shape
                 return                              # pypdf finds this one by its own header search
             a, b = int(parts[0]), int(parts[1])
         if kind == b'f':

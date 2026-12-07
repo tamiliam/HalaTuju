@@ -12,6 +12,10 @@ row in use sits on the ONE header of that number (`Walk.one_off_shape`, `Identit
 is read as written and refused as before. A header inside a string or a stream's data is still one header to the
 gate, so such a file passes the gate while pdfium's rebuild never finds that object: the copy read
 (`pdf_rebuild_text`) is what keeps its text out (`HiddenHeaderTests`, review round 1).
+Review round 2: the gate's row models read a row's offset from its first 10 bytes, pdfium reads digits on. A digit
+at byte 10 moved pdfium's offset, so pdfium kept the table as written while the gate shifted it. The shape now asks
+for a PLAIN table byte for byte (`PlainTableTests`), and a shifted file pdfium does not rebuild has every judged
+page hidden (`PdfiumKeptTheTableTests`).
 Every file is built here (`twin`, the letter's structure: CR line ends, one table, no /Prev): rectangles only.
 """
 import io
@@ -22,8 +26,10 @@ import pypdfium2.raw as pdfium_raw
 from django.test import SimpleTestCase
 from pypdf import PdfReader
 
-from apps.scholarship import pdf_layer_guards as guards, pdf_object_identity, pdf_render_check, pdf_xref_rows
+from apps.scholarship import (pdf_layer_guards as guards, pdf_object_identity, pdf_pdfium_check, pdf_render_check,
+                              pdf_xref_rows)
 from apps.scholarship.tests import test_rebuild_hidden as hidden
+from apps.scholarship.tests._pdf_generations import gen_stream
 
 LIGHT = b'0 g 72 700 300 1 re f'
 SECOND = b'0 g 72 700 300 1 re f\r0 g 72 600 300 1 re f'      # a second copy of the content: two rectangles
@@ -368,3 +374,229 @@ class HiddenHeaderTests(SimpleTestCase):
                 self.assertIn('GENUINE', text)
                 self.assertIn('FAKEWORD', text)
                 self.assertTrue(drawn)
+
+
+def digit_at_10(eol=b'\n', trick=(2, 4, 6, 8, 10)):
+    """Review round 2, the reviewer's file. A table 'xref 1 12' whose row labelled k sits on object k-1's header to
+    the gate. Each row in ``trick`` is written '%010d' % G, then '0', a tab and '0000': offset G and generation 0 to
+    the gate's row models, but offset 10*G to pdfium (atoi64 reads the 11 digits), and 10*G is object k's OWN header.
+    So pdfium's first row in use checks out and it keeps the table as written. Objects 1, 3, 5, 7 and 9 are fillers
+    (each after a run of spaces, where G falls); 2 is the catalogue, 4 the pages, 6 the page, 8 the seen text, 10 the
+    font, 11 FAKEWORD (a second /Contents stream). pypdf files the plain rows one down and reads every object."""
+    out = bytearray(b'%PDF-1.4' + eol)
+    off, runs = {}, {}
+    for f in (1, 3, 5, 7, 9):
+        runs[f] = len(out)
+        out += b' ' * 40
+        off[f] = len(out)
+        out += b'%d 0 obj' % f + eol + b'<< /F %d >>' % f + eol + b'endobj' + eol
+    needed = {
+        2: b'<< /Type /Catalog /Pages 4 0 R >>',
+        4: b'<< /Type /Pages /Kids [6 0 R] /Count 1 >>',
+        6: (b'<< /Type /Page /Parent 4 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 10 0 R >> >> '
+            b'/Contents [8 0 R 11 0 R] >>'),
+        8: gen_stream(hidden.SEEN),
+        10: hidden.FONT,
+    }
+    g = {}
+    for k in (2, 4, 6, 8, 10):
+        here = len(out)
+        if k in trick:
+            g[k] = max(runs[k - 1], -(-here // 10))
+            assert g[k] <= off[k - 1]
+            out += b' ' * (10 * g[k] - here)
+        off[k] = len(out)
+        out += b'%d 0 obj' % k + eol + needed[k] + eol + b'endobj' + eol
+    off[11] = len(out)
+    out += b'11 0 obj' + eol + gen_stream(hidden.FAKE) + eol + b'endobj' + eol
+    tail = b' ' + eol if len(eol) == 1 else eol
+    rows = [b'%010d 65535 f' % 0 + tail]
+    for label in range(2, 13):
+        rows.append(b'%010d0\t0000 n' % g[label] + tail if label in g else b'%010d 00000 n' % off[label - 1] + tail)
+    assert all(len(r) == 20 for r in rows)
+    at = len(out)
+    out += b'xref' + eol + b'1 %d' % len(rows) + eol + b''.join(rows)
+    out += b'trailer' + eol + b'<< /Size 12 /Root 2 0 R >>' + eol
+    out += b'startxref' + eol + b'%d' % at + eol + b'%%EOF' + eol
+    return bytes(out)
+
+
+def _swap_row(pdf, label, row):
+    """``pdf`` (a `twin`) with the row LABELLED ``label`` replaced by the raw bytes ``row`` (20 bytes)."""
+    assert len(row) == 20
+    head = pdf.index(b'\rxref\r1 7\r')                                  # not 'startxref'
+    at = head + len(b'\rxref\r1 7\r') + 20 * (label - 1)
+    assert pdf[at:at + 20].endswith(b' \r')
+    return pdf[:at] + row + pdf[at + 20:]
+
+
+def _head(pdf, n):
+    """Object ``n``'s header offset in a `twin`."""
+    return pdf.index(b'\r%d 0 obj' % n) + 1
+
+
+def _checks_off():
+    """The round 2 checks switched off (the hole reopened): every table plain, no row ever skipped."""
+    never = property(lambda walk: False, lambda walk, value: None)
+    return mock.patch.multiple(pdf_xref_rows.Walk, create=True, _plain_table=lambda walk: True, skipped=never)
+
+
+def _pdfium_kept_the_table(pdf):
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        return pdfium_raw.FPDF_DocumentHasValidCrossReferenceTable(doc.raw) == 1
+    finally:
+        doc.close()
+
+
+class PlainTableTests(SimpleTestCase):
+    """Review round 2: the shape asks for a plain table, read from its raw bytes (`Walk._plain_table`)."""
+
+    def test_the_digit_at_byte_10_file_is_refused(self):
+        """LF, CR and CRLF row ends. The probe pinned: pdfium keeps the table as written, and every other condition
+        of the shape holds (the hole: with the round 2 checks off the shape fired). Each check alone refuses it: the
+        table is not plain, and the tricked rows are ones the gate's model of pypdf cannot split."""
+        for eol in (b'\n', b'\r', b'\r\n'):
+            with self.subTest(eol=eol):
+                pdf = digit_at_10(eol)
+                self.assertTrue(_pdfium_kept_the_table(pdf))
+                walk = _walk(pdf)
+                self.assertEqual((walk.one_off_shape(), walk._plain_table(), walk.skipped), (False, False, True))
+                walk.skipped = False
+                self.assertFalse(walk.one_off_shape())
+                with _checks_off():
+                    self.assertTrue(_walk(pdf).one_off_shape())
+                self.assertEqual(_verdict(pdf)[0], 0)
+
+    def test_control_the_same_file_with_plain_rows_passes(self):
+        """No row tricked: pdfium rebuilds, both read every object (FAKEWORD is a plain second stream here)."""
+        pdf = digit_at_10(trick=())
+        self.assertFalse(_pdfium_kept_the_table(pdf))
+        self.assertTrue(_walk(pdf).one_off_shape())
+        self.assertEqual(_verdict(pdf), (1, None))
+
+    def _refused(self, pdf):
+        """Not plain (pinned on its own: most such rows are also ones pypdf's model skips), not the shape, and the
+        rows read as written are refused."""
+        walk = _walk(pdf)
+        self.assertEqual((walk._plain_table(), walk.one_off_shape()), (False, False))
+        self.assertEqual(_verdict(pdf), (0, SHIFTED_ROW.format(4)))
+
+    def test_byte_10_must_be_a_space(self):
+        """A tab, a digit (11 digits, the 5-digit generation cut to 4) and a NUL at byte 10 of the row for object 4."""
+        pdf = twin()
+        at = _head(pdf, 4)
+        for row in (b'%010d\t00000 n \r' % at, b'%011d 0000 n \r' % at, b'%010d\x0000000 n \r' % at):
+            with self.subTest(row=row):
+                self._refused(_swap_row(pdf, 5, row))
+
+    def test_byte_16_must_be_a_space(self):
+        pdf = twin()
+        at = _head(pdf, 4)
+        for row in (b'%010d 00000\tn \r' % at, b'%010d 000000n \r' % at):
+            with self.subTest(row=row):
+                self._refused(_swap_row(pdf, 5, row))
+
+    def test_the_generation_is_five_plain_digits(self):
+        """'+0000' is generation 0 to the gate's model of pdfium and a row pypdf's model cannot split."""
+        pdf = twin()
+        at = _head(pdf, 4)
+        for row in (b'%010d +0000 n \r' % at, b'%010d 0000a n \r' % at, b'%010d  0000 n \r' % at):
+            with self.subTest(row=row):
+                self._refused(_swap_row(pdf, 5, row))
+
+    def test_the_offset_is_ten_plain_digits(self):
+        pdf = twin()
+        at = _head(pdf, 4)
+        for row in (b'+%09d 00000 n \r' % at, b' %09d 00000 n \r' % at):
+            with self.subTest(row=row):
+                self._refused(_swap_row(pdf, 5, row))
+
+    def test_one_line_end_throughout(self):
+        """The genuine files end every line with CR ('n \\r'); a row ending ' \\n' or '\\r\\n' among them, or the
+        kind byte not 'n' or 'f', is not the shape."""
+        pdf = twin()
+        at = _head(pdf, 4)
+        for row in (b'%010d 00000 n \n' % at, b'%010d 00000 n\r\n' % at, b'%010d 00000 N \r' % at):
+            with self.subTest(row=row):
+                self._refused(_swap_row(pdf, 5, row))
+
+    def test_the_header_lines_are_plain(self):
+        pdf = twin()
+        heads = (b'xref\r01 7\r', b'xref\r1  7\r', b'xref \r1 7\r', b'xref\r1 7 \r', b'xref\n1 7\r', b'xref\r\n1 7\r')
+        for head in heads:
+            with self.subTest(head=head):
+                self.assertFalse(_walk(pdf.replace(b'xref\r1 7\r', head)).one_off_shape())
+
+    def test_trailer_right_after_the_last_row(self):
+        pdf = twin()
+        self._refused(pdf.replace(b'trailer\r', b' \rtrailer\r'))
+
+    def test_the_genuine_line_ends_are_plain(self):
+        """CR throughout (the genuine files, `twin`) and LF throughout (the PDF standard's other one-byte end)."""
+        self.assertTrue(_walk(twin()).one_off_shape())
+        self.assertTrue(_walk(_shifted_doc(None, 'array')).one_off_shape())
+
+    def test_a_row_pypdfs_model_cannot_split_is_not_the_shape(self):
+        """The walk marks it (`skipped`); the shape then fails on that alone (a direct test: in a plain table no row
+        is skipped, so the plain-table check would refuse first)."""
+        walk = _walk(_swap_row(twin(), 5, b'%010d\t00000 n \r' % _head(twin(), 4)))
+        self.assertTrue(walk.skipped)
+        walk = _walk(twin())
+        self.assertFalse(walk.skipped)
+        walk.skipped = True
+        self.assertFalse(walk.one_off_shape())
+
+    def test_one_table_only(self):
+        walk = _walk(twin())
+        walk.tables.append(walk.tables[0])
+        self.assertFalse(walk._plain_table())
+
+
+class GenerationTests(SimpleTestCase):
+    """Review round 2: the mutant '`_on_header` ignores the generation' survived. A header in generation 1 under a
+    row in generation 0 must not take the row."""
+
+    def test_a_header_in_another_generation_under_a_row_in_generation_0(self):
+        """The spare object's header is '5 1 obj', its row (labelled 6) in generation 0: every row is in generation
+        0, so the shape holds, but the row is not on the header below in its generation. Rows read as written."""
+        pdf = twin(spare_gen=1, rows=_row(SPARE + 1, gen=0))
+        self.assertTrue(_walk(pdf).one_off_shape())
+        self.assertEqual(_verdict(pdf), (0, SHIFTED_ROW.format(4)))
+
+    def test_on_header_needs_the_same_generation(self):
+        pdf = twin(spare_gen=1)
+        at = pdf.index(b'\r%d 1 obj' % SPARE) + 1
+        identity = pdf_object_identity.Identity(None)
+        identity.data = pdf
+        identity.headers = {SPARE: {at: 1}}
+        self.assertEqual((identity._on_header(SPARE, at, 1), identity._on_header(SPARE, at, 0)), (True, False))
+
+
+class PdfiumKeptTheTableTests(SimpleTestCase):
+    """Review round 2, belt and braces: the gate shifted the rows (`Walk.shifted`) but pdfium says it kept the table
+    as written (its valid-table word, 'own' False): `pdf_pdfium_check.judge_pages` hides every judged page. Shown
+    with the round 2 checks of the shape switched off (`_checks_off`: the hole they close reopened)."""
+
+    def test_every_page_is_hidden(self):
+        pdf = digit_at_10()
+        with _checks_off():
+            self.assertEqual(_verdict(pdf), (1, None))                    # the gate alone would pass it
+            text, drawn, layout = hidden._read(pdf)
+        self.assertNotIn('FAKEWORD', text + layout)
+        self.assertEqual((text, drawn, layout), ('', False, ''))
+
+    def test_control_without_the_check_fakeword_is_read(self):
+        """Why the check is there: with it off too, pypdf's FAKEWORD reaches the text pdfium never draws."""
+        pdf = digit_at_10()
+        with _checks_off(), mock.patch.object(pdf_pdfium_check, '_shifted', return_value=False):
+            text, _, _ = hidden._read(pdf)
+        self.assertIn('FAKEWORD', text)
+
+    def test_a_shifted_file_pdfium_rebuilds_is_not_hidden(self):
+        """pdfium's own word that it rebuilt: the check stays quiet (the plain shifted file keeps its text)."""
+        pdf = _shifted_doc(None, 'array')
+        self.assertFalse(_pdfium_kept_the_table(pdf))
+        text, drawn, _ = hidden._read(pdf)
+        self.assertIn('GENUINE', text)
+        self.assertTrue(drawn)
