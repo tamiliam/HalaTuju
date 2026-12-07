@@ -33,7 +33,7 @@ def _bare(case, acct):
 
 @override_settings(**SUPABASE)
 class InviteOrderGapsTest(_Base):
-    def _invitee(self, email='gap@example.com', role='reviewer'):
+    def _invitee(self, email='gap@example.test', role='reviewer'):
         r = self.invite(self.lead, email, role=role, name='Test Invitee')
         self.assertIn(r.status_code, (200, 201), r.content[:300])
         return PartnerAdmin.objects.get(email=email)
@@ -48,7 +48,7 @@ class InviteOrderGapsTest(_Base):
         self.assertEqual(_state(acct), first)           # no row, key, history, acceptance or stamp moved
 
     def test_a_failure_at_the_accept_step_rolls_the_whole_first_sign_in_back(self):
-        acct = self._invitee('gap-accept@example.com', 'admin')
+        acct = self._invitee('gap-accept@example.test', 'admin')
         with patch('apps.scholarship.invitations.accept_for_admin', side_effect=RuntimeError('boom')):
             r = authed_client(acct).get('/api/v1/admin/role/')
         self.assertEqual((r.status_code, r.json()['code']), (503, 'sign_in_retry'))
@@ -61,7 +61,7 @@ class InviteOrderGapsTest(_Base):
                          ['admin'])
 
     def test_a_resend_writes_no_membership_and_no_key(self):
-        acct = self._invitee('gap-resend@example.com')
+        acct = self._invitee('gap-resend@example.test')
         before = _state(acct)
         with patch('apps.courses.staff_reinvite.reissue_credential', return_value=('pw', None)), \
                 patch('apps.courses.views_staff.send_partner_welcome_email', return_value=True):
@@ -71,18 +71,18 @@ class InviteOrderGapsTest(_Base):
         _bare(self, PartnerAdmin.objects.get(pk=acct.pk))
 
     def test_a_second_invite_to_a_waiting_address_writes_no_membership_and_no_key(self):
-        acct = self._invitee('gap-twice@example.com')
+        acct = self._invitee('gap-twice@example.test')
         before = _state(acct)
-        self.invite(self.lead, 'gap-twice@example.com', role='admin', name='Test Invitee')   # refused or reissued
+        self.invite(self.lead, 'gap-twice@example.test', role='admin', name='Test Invitee')   # refused or reissued
         after = _state(acct)
         for field in ('keys', 'rows', 'first_seen_at', 'accepted'):
             self.assertEqual(after[field], before[field], field)
         _bare(self, PartnerAdmin.objects.get(pk=acct.pk))
 
     def test_an_invite_made_again_after_a_cancel_writes_no_membership_and_no_key(self):
-        acct = self._invitee('gap-cancel@example.com')
+        acct = self._invitee('gap-cancel@example.test')
         Invitation.objects.filter(partner_admin=acct).update(revoked_at=timezone.now())
-        self.invite(self.lead, 'gap-cancel@example.com', role='reviewer', name='Test Invitee')
-        row = PartnerAdmin.objects.filter(email='gap-cancel@example.com').order_by('-id').first()
+        self.invite(self.lead, 'gap-cancel@example.test', role='reviewer', name='Test Invitee')
+        row = PartnerAdmin.objects.filter(email='gap-cancel@example.test').order_by('-id').first()
         self.assertIsNone(row.first_seen_at)
         _bare(self, row)

@@ -668,3 +668,33 @@ def test_the_three_callers_are_what_they_say(world):
     assert row['member_no_role'].first_seen_at is not None and not sm.open_roles(row['member_no_role'])
     assert row['reviewer_all_off'].first_seen_at is not None and row['reviewer_all_off'].permissions == []
     assert sm.open_roles(row['reviewer_all_off']) == {sm.REVIEWER}
+    from apps.scholarship.models import Invitation
+    d2 = row['invitee_d2']   # S6b-2d: D2 bucket 1's shape
+    assert (d2.role, d2.permissions, d2.first_seen_at) == ('member', [], None) and not sm.open_roles(d2)
+    assert Invitation.objects.filter(partner_admin=d2, accepted_at=None, revoked_at=None, role='reviewer').exists()
+
+
+# ── TD-947: a signed-in row holding the `review` key with NO membership ────────────────────────────────────────
+#: `keys_no_join` (owner Q8: a key alone seats nobody). Recorded AS IT STANDS, not fixed here (S6b-2d brief): the
+#: doors it passes beyond `member_a`'s self doors. Each one reads the key without asking for a membership. When
+#: TD-947 shuts one, this set shrinks in the same change. No xfail, no allowlist growth.
+KEYS_NO_JOIN_OPENS = {
+    # the self doors `reviewer_all_off` also passes (PENDING_EXTRA: a signed-in staff row's own pages)
+    ('api/v1/admin/profile/', 'get'), ('api/v1/admin/profile/', 'put'),
+    ('api/v1/admin/scholarship/scopes/', 'get'), ('api/v1/admin/scholarship/staff-notifications/count/', 'get'),
+    # TD-947: Reviewer doors that read the `review` key and never ask for the Reviewers membership
+    ('api/v1/admin/reviewer-profile/', 'get'), ('api/v1/admin/reviewer-profile/', 'patch'),
+    ('api/v1/admin/scholarship/applications/', 'get'), ('api/v1/admin/scholarship/programme-overview/', 'get'),
+    ('api/v1/admin/scholarship/source-names/', 'get'),
+}
+
+
+@pytest.mark.django_db
+def test_td947_keys_without_membership_opens_only_what_is_recorded(world):
+    from apps.courses import staff_membership as sm
+    who = world.keys_no_join
+    assert who.first_seen_at is not None and not sm.open_roles(who) and 'review' in (who.permissions or [])
+    opened = {(route, method) for route, method in PENDING_PAIRS
+              if SELF_DOORS not in ENTRIES[(route, method)]['allow']
+              and _passes(world, access_world.KEYS_NO_JOIN, route, method)}
+    assert opened == KEYS_NO_JOIN_OPENS, sorted(opened)

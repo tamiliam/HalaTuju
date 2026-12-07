@@ -63,3 +63,18 @@ class InviteOrderDoors(TestCase):
         r = authed_client(self.org_admin).get(PROGRAMMES)
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()['every_gift'])
+
+    def test_a_reviewer_with_every_switch_off_who_mentors_lands_through_the_mentor_arm(self):
+        """S6b-2c' add-on: the mentor arm of `lands` stands alone. A signed-in Reviewer who is ALSO a mentor,
+        with every switch off, still opens the Overview landing; the same person without the mentor record
+        is refused (the Reviewer arm alone needs `review`)."""
+        from apps.scholarship import staff_mentor
+        both = make_admin('reviewer', owning_org=self.org, permissions=[])
+        self.assertFalse(both.has_perm('review'))
+        self.assertEqual(self.status(both, PROGRAMMES), 403)          # the Reviewer arm alone: shut
+        mentor, err = staff_mentor.add(self.org_admin, both)
+        self.assertIsNone(err)
+        self.assertIsNotNone(mentor)
+        both.refresh_from_db()
+        self.assertTrue(both.mentors_now)
+        self.assertEqual(self.status(both, PROGRAMMES), 200)          # the mentor arm opens it
