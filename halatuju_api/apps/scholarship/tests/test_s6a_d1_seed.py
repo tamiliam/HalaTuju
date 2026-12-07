@@ -179,6 +179,49 @@ class D1SeedTest(TestCase):
         self.assertEqual(_state(), before)
 
 
+class D1RefusesAfterS6bTest(TestCase):
+    """S6b fix A1: once a non-seed writer has written a membership row (a sign-in's join, an Add, a
+    Remove, an archive), the write refuses and writes nothing; the dry run still reports."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = make_org()
+        cls.people = make_d1_people(cls.org)
+
+    def test_a_seed_after_an_s6b_join_refuses_and_writes_nothing(self):
+        from django.core.management.base import CommandError
+        from apps.scholarship.models import Invitation
+        person = self.people['reviewer_null']
+        inv = Invitation.objects.create(audience='staff', email='a1@example.test', role='reviewer',
+                                        partner_admin=person, organisation=self.org)
+        # the S6b sign-in shape: the join carries the invitation that brought them
+        TeamRoleMembership.objects.filter(partner_admin=person).update(invitation=inv)
+        before = _state()
+        with self.assertRaises(CommandError) as ctx:
+            run_d1()
+        self.assertIn('REFUSED: 1 membership row(s)', str(ctx.exception))
+        self.assertEqual(_state(), before)
+        out = run_d1('--dry-run')
+        self.assertIn('DRY RUN, nothing written', out)
+        self.assertIn('A write (without --dry-run) would refuse.', out)
+        self.assertEqual(_state(), before)
+
+    def test_an_add_or_a_remove_also_marks_the_rows(self):
+        person = self.people['admin_stored']
+        sm.leave(person, sm.ADMIN)                       # a Remove (left_at)
+        self.assertEqual(sm.non_seed_rows(), 1)
+        sm.join(person, sm.ADMIN, by=self.people['org_admin_stored'])   # an Add (joined_by)
+        self.assertEqual(sm.non_seed_rows(), 2)
+        with self.assertRaises(d1.StaleSeed):
+            d1.seed(apply=True)
+
+    def test_the_seeds_own_rows_never_mark(self):
+        TeamRoleMembership.objects.all().delete()
+        run_d1()
+        self.assertEqual(sm.non_seed_rows(), 0)
+        self.assertIn('Memberships opened: none', run_d1())        # so a re-run on S6a stays idempotent
+
+
 class D1NeverOverwritesAnEditTest(TestCase):
     """S6a review F2: the write requires the row still NULL (SQL NULL or JSON null), so a permission edit saved
     between D1's read and its write stands, with no audit row and no count for it."""

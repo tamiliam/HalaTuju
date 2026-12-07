@@ -259,6 +259,14 @@ def join_invited(admin, invitation):
     return ([joined] if opened else []), []
 
 
+def non_seed_rows():
+    """How many rows carry a mark the D1 seed never writes: a ``joined_by``, an ``invitation`` or a
+    ``left_at`` (the seed's S6b refusal, fix A1: `seed_role_memberships.non_seed_rows`)."""
+    from django.db.models import Q
+    return _model().objects.filter(
+        Q(joined_by__isnull=False) | Q(invitation__isnull=False) | Q(left_at__isnull=False)).count()
+
+
 def close_all(admin, by):
     """An archive: every open row of ``admin`` closed (``left_by`` = ``by``). Returns how many."""
     if admin is None or admin.pk is None:
