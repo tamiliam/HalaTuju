@@ -620,25 +620,18 @@ def test_money_past_the_award_needs_view_scholars(world):
 #:   `review` key is what opens them), though the Reviewers table still lists it (`test_team_tables_matrix`).
 SELF_DOORS = 'member_a'
 #: What the three callers still pass beyond the self doors. ``SELF`` is a declared self door (the staff member's
-#: own profile page: owner "profile / sign-in / role"). ``HOLE`` is a door that reads the ROLE LABEL, not
-#: membership or a key, found by this sweep: asserted as it stands (no xfail: `test_code_standards` budget 0), so
-#: closing it fails the case here and the entry goes in the same change. The lead briefs the fix.
+#: own profile page: owner "profile / sign-in / role"). A ``HOLE`` (a door reading the ROLE LABEL, not membership
+#: or a key) is asserted as it stands (no xfail: `test_code_standards` budget 0), so closing it fails the case here
+#: and the entry goes in the same change. S6b-2c' closed the four this sweep found (scopes/ and the note count for
+#: an invitee, my-pending/ and my-programmes/ for `reviewer_all_off`): none is open.
 PENDING_EXTRA = {
     ('api/v1/admin/profile/', 'get', 'invitee_pending'): 'SELF: the staff member\'s own profile',
     ('api/v1/admin/profile/', 'put', 'invitee_pending'): 'SELF: the staff member\'s own profile',
-    ('api/v1/admin/scholarship/scopes/', 'get', 'invitee_pending'):
-        'HOLE (S6b-2c prime): `AdminScopeListView` admits the admin LABEL of a never-signed-in invitee',
-    ('api/v1/admin/scholarship/staff-notifications/count/', 'get', 'invitee_pending'):
-        'HOLE (S6b-2c prime): the notification count admits the admin LABEL of a never-signed-in invitee',
     ('api/v1/admin/profile/', 'get', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
     ('api/v1/admin/profile/', 'put', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
     ('api/v1/admin/scholarship/scopes/', 'get', 'reviewer_all_off'): 'SELF: a member\'s own organisation and gifts',
     ('api/v1/admin/scholarship/staff-notifications/count/', 'get', 'reviewer_all_off'):
         'SELF: a member\'s own notification count',
-    ('api/v1/admin/scholarship/my-pending/', 'get', 'reviewer_all_off'):
-        'HOLE (S6b-2c prime): the Reviewer landing (`lands`) admits a Reviewer with every switch off',
-    ('api/v1/admin/scholarship/my-programmes/', 'get', 'reviewer_all_off'):
-        'HOLE (S6b-2c prime): the Programmes landing admits a Reviewer with every switch off',
 }
 PENDING_PAIRS = [p for p in PAIRS if p[0] not in INTERNAL_ROUTES]
 

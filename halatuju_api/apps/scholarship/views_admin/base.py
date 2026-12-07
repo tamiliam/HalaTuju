@@ -255,6 +255,12 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
             request._halatuju_admin = super().get_admin(request)
         return request._halatuju_admin
 
+    @staticmethod
+    def _member(admin):
+        """A super, or a MEMBER (`staff_permissions.may_hold_roles`: signed in, not archived). A never-signed-in
+        invitee is neither (owner: Invite > Sign-in > Membership > Role) and opens no staff door (S6b-2c')."""
+        return admin.is_super or courses_public.staff_permissions.may_hold_roles(admin)
+
     def _deny(self):
         return Response({'error': 'Admin access required'}, status=status.HTTP_403_FORBIDDEN)
 
