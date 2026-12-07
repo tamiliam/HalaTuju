@@ -623,10 +623,9 @@ SELF_DOORS = 'member_a'
 #: own profile page: owner "profile / sign-in / role"). A ``HOLE`` (a door reading the ROLE LABEL, not membership
 #: or a key) is asserted as it stands (no xfail: `test_code_standards` budget 0), so closing it fails the case here
 #: and the entry goes in the same change. S6b-2c' closed the four this sweep found (scopes/ and the note count for
-#: an invitee, my-pending/ and my-programmes/ for `reviewer_all_off`): none is open.
+#: an invitee, my-pending/ and my-programmes/ for `reviewer_all_off`): none is open. TD-946 (S6b) shut admin/profile/
+#: to an invitee of any label (it read the label, not membership): only signed-in rows keep it.
 PENDING_EXTRA = {
-    ('api/v1/admin/profile/', 'get', 'invitee_pending'): 'SELF: the staff member\'s own profile',
-    ('api/v1/admin/profile/', 'put', 'invitee_pending'): 'SELF: the staff member\'s own profile',
     ('api/v1/admin/profile/', 'get', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
     ('api/v1/admin/profile/', 'put', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
     ('api/v1/admin/scholarship/scopes/', 'get', 'reviewer_all_off'): 'SELF: a member\'s own organisation and gifts',

@@ -105,6 +105,7 @@ Owner rule of 6 Dec 2026: Invite > Sign-in > Membership > Role. An invitee (neve
   - R6: a test pins that the Staff list loads every counted org admin of each organisation it lists (`sole_org_admin_ids(whole=True)`).
   - R7: `docs/plans/s6b-deploy-order.md` is rewritten: the job image first, the report, the apply, the probes by role and for expired org-admin invitees, then the services, then D2.
   - R8: commit f9b54b1b5's body says `on_reviewer_route` lists invitees, labelled; B1 had moved that to `in_reviewers`.
+- **TD-946 (S6b): the profile door follows membership.** `admin/profile/` GET and PUT refuse (403) anyone who is neither a super nor a signed-in member (`may_hold_roles`), so a never-signed-in invitee of any label is refused until its first `admin/role/` call; the referral organisation's contact is changed only by a super or a member org admin of that organisation (stored membership), anyone else sending a changed value gets 403 `org_contact_not_allowed` with nothing written (an unchanged echo passes). New: `test_td946_profile_door`.
 
 ### docs: Guide and FAQ refresh - six lines now match the screens (TD-844, TD-850, TD-851) (2026-12-05)
 

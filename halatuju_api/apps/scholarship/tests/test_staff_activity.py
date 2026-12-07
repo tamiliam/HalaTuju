@@ -700,12 +700,17 @@ class TestThePeopleActions(_Base):
                          {'fields': ['name', 'organisation']})
 
     def test_profile_updated_by_a_referral_partner(self):
-        partner = make_admin('partner', org=make_org(), first_seen_at=None)
-        resp = authed_client(partner).put(
+        partner = make_admin('partner', org=make_org())   # TD-946: a signed-in member; the contact is not theirs
+        resp = authed_client(partner).put('/api/v1/admin/profile/', {'name': 'New Name'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, partner, org=False).meta, {'fields': ['name']})
+
+    def test_profile_updated_by_an_organisation_admin(self):
+        lead = make_admin('org_admin', org=self.org, owning_org=self.org)   # TD-946: the contact's writer
+        resp = authed_client(lead).put(
             '/api/v1/admin/profile/', {'name': 'New Name', 'org_phone': '03-555'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, partner, org=False).meta,
-                         {'fields': ['name', 'organisation']})
+        self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, lead).meta, {'fields': ['name', 'organisation']})
 
 
 def _png():
