@@ -817,8 +817,8 @@
       "apps/scholarship/tests/test_whatsapp.py": 1
     },
     "query_budgets": {
-      "api/v1/admin/scholarship/applications/<int:pk>/::GET::no-documents": 33,
-      "api/v1/admin/scholarship/applications/<int:pk>/::GET::three-documents": 33
+      "api/v1/admin/scholarship/applications/<int:pk>/::GET::no-documents": 32,
+      "api/v1/admin/scholarship/applications/<int:pk>/::GET::three-documents": 32
     }
   }
 }

@@ -246,6 +246,15 @@ def may_cancel_held_decline(admin, app):
 class _AdminBase(courses_public.PartnerAdminMixin, APIView):
     """Shared 403-if-not-admin guard + own-application lookup."""
 
+    def get_admin(self, request):
+        """The caller, read ONCE per request (S6b: the assign budget). A view and its prologue
+        (`_scoped_application`, `_require_app_write`, ...) each asked, so the same row was read twice.
+        Staleness, said honestly: a second ask in the SAME request gets the first read's instance (its own
+        in-memory writes included), never a fresh row; no view here re-reads the caller to see a write."""
+        if '_halatuju_admin' not in request.__dict__:   # None (no caller) is remembered too
+            request._halatuju_admin = super().get_admin(request)
+        return request._halatuju_admin
+
     def _deny(self):
         return Response({'error': 'Admin access required'}, status=status.HTTP_403_FORBIDDEN)
 

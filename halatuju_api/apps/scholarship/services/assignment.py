@@ -19,7 +19,6 @@ from .queries_sla import is_ready_for_assignment
 logger = logging.getLogger('apps.scholarship.services')
 
 
-
 # WHO MAY HOLD A CASE (and therefore act on it — record a verdict, propose interview times, etc.).
 # ONE predicate, `is_review_target`: scheduling._can_review reads it too, so the interview surface can
 # never drift out of step with the rest of the review surface again (a stale copy silently blocked a
@@ -336,15 +335,16 @@ def _refuse_stage(application, current, reviewer, now):
         raise AssignmentError('not_ready')
 
 
-def _locked(reviewer):
-    """``reviewer`` (or its pk) re-read with its row locked (the permissions editor's lock). A row that
-    has vanished keeps the stale object (None for a pk), which `_can_review` then judges as before.
-    ⚠ NO KEY (#75 re-check 3): a reassign's deferred `from_admin` FK check takes KEY SHARE on the old
-    holder at COMMIT; plain FOR UPDATE here blocked it and deadlocked against a racing unassign. NO KEY
-    UPDATE never blocks KEY SHARE, yet still conflicts with the editors' FOR UPDATE and other assigns."""
-    from apps.courses.models import PartnerAdmin
-    row = PartnerAdmin.objects.select_for_update(no_key=True).filter(pk=getattr(reviewer, 'pk', reviewer)).first()
-    return row or (None if isinstance(reviewer, int) else reviewer)
+def _locked(reviewer, *, seat=False):
+    """``reviewer`` (or its pk) re-read with its row locked (the editors' lock); a vanished row keeps the
+    stale object (None for a pk). ⚠ NO KEY (#75 re-check 3): a reassign's deferred FK check takes KEY SHARE
+    on the old holder at COMMIT, which FOR UPDATE blocked (a deadlock with an unassign); NO KEY UPDATE still
+    conflicts with the editors' FOR UPDATE and other assigns. S6b ``seat``: the SAME query locks the open
+    Reviewers row too and reads their roles (`test_s6b_assign_seat_lock` has the race and lock-order proof)."""
+    from apps.courses.public import PartnerAdmin, staff_membership as sm
+    qs = PartnerAdmin.objects.select_for_update(no_key=True).filter(pk=getattr(reviewer, 'pk', reviewer))
+    row = seat and sm.annotate(qs.filter(role_memberships__role=sm.REVIEWER, role_memberships__left_at=None)).first()
+    return row or qs.first() or (None if isinstance(reviewer, int) else reviewer)   # no open row: read alone
 
 
 def _record_assignment(by_admin, application, current, reviewer):
@@ -419,7 +419,7 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
     with transaction.atomic():
         held, holder = application.assigned_to_id, None
         if reviewer is not None:
-            reviewer = _locked(reviewer)
+            reviewer = _locked(reviewer, seat=True)
         elif held is not None:
             # #75 re-check: an UNASSIGN locks the outgoing holder first, the assign's order (reviewer,
             # then case), so it never holds the case while a stale assign of that holder waits on it.

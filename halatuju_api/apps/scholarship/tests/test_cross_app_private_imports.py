@@ -361,7 +361,6 @@ SCHOLARSHIP_COURSES_ALLOWED = frozenset({
     ('scholarship/serializers_admin/interviews.py', 'apps.courses', 'org_config'),
     ('scholarship/serializers_admin/names.py', 'apps.courses.models', 'PartnerAdmin'),
     ('scholarship/services/assignment.py', 'apps.courses', 'staff_tables'),
-    ('scholarship/services/assignment.py', 'apps.courses.models', 'PartnerAdmin'),
     ('scholarship/services/decline.py', 'apps.courses', 'org_config'),
     ('scholarship/services/intake.py', 'apps.courses', 'org_config'),
     ('scholarship/services/intake.py', 'apps.courses.models', 'StudentProfile'),
@@ -480,7 +479,7 @@ class TestScholarshipReachesCoursesThroughThePublicDoor(SimpleTestCase):
 
     def test_the_allowlist_only_shrinks(self):
         # 155 direct (file, module, name) entries today. Lower this when a line is deleted.
-        self.assertLessEqual(len(SCHOLARSHIP_COURSES_ALLOWED), 153)
+        self.assertLessEqual(len(SCHOLARSHIP_COURSES_ALLOWED), 152)
 
     def test_a_synthetic_new_direct_import_is_caught(self):
         cases = {
