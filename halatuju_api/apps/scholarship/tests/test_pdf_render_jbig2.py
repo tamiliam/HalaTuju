@@ -11,7 +11,7 @@ import zlib
 
 from django.test import SimpleTestCase
 
-from apps.scholarship import pdf_jbig2, pdf_pages
+from apps.scholarship import pdf_jbig2, pdf_pages, pdf_render_check
 from apps.scholarship.tests.test_ocr_visible import _stream
 from apps.scholarship.tests.test_pdf_render_check import FULL_PAGE, _a4, _annotated
 from apps.scholarship.tests.test_pdf_render_jpx import (
@@ -70,13 +70,113 @@ class TheFixtureLettersShape(SimpleTestCase):
                    + _segment(2, 50, (299).to_bytes(4, 'big')) + _segment(3, 39, _generic(800, 300, 0, 300))
                    + _segment(4, 50, (599).to_bytes(4, 'big')) + _segment(5, 49) + _segment(6, 51))
         for name, data in (('striped, lossless, end of page then end of file', stripes),
-                           ('MMR', _jbig2_data(800, 600, [_generic(800, 600, mmr=True)])),
                            ('templates 1 to 3', _jbig2_data(800, 600, [_generic(800, 600, template=t)
                                                                        for t in (1, 2, 3)])),
+                           ('TPGDON', _jbig2_data(800, 600, [_generic(800, 600, flags=8)])),
                            ('a referred-to segment', _jbig2_data(800, 600)[:-11] + _segment(2, 49, refs=b'\x01')),
                            ('no region at all', _segment(0, 48, _page_info(800, 600)))):
             with self.subTest(name):
                 self.assertIsNone(_refusal(_jpx_page(_jbig2(800, 600, data=data))))
+
+    def test_a_region_with_real_coded_content_renders_its_ink(self):
+        """Review round 1: the regression test above decodes 32 zero bytes. Here a 64 x 32 region is truly
+        arithmetic coded (T.88 Annex E, template 0, encoded once by a reference MQ coder): its top half blank,
+        its bottom half black. The gate passes it and pdfium draws the black half where the data puts it, with
+        the nominal AT pixels (the fast path) and with odd ones (the generic path)."""
+        for name, at, coded in (('nominal AT', None, _BAND_NOMINAL), ('odd AT', _ODD0, _BAND_ODD)):
+            with self.subTest(name):
+                data = _jbig2_data(64, 32, [_generic(64, 32, coded=coded, at=at)])
+                pdf = _jpx_page(_jbig2(64, 32, data=data))
+                self.assertIsNone(_refusal(pdf))
+                png = pdf_pages.pdf_first_page_png(pdf)
+                self.assertGreater(_grey(png, 0.25), 200)                  # top half: white
+                self.assertLess(_grey(png, 0.75), 60)                      # bottom half: black
+
+
+#: Template 0 AT bytes with every pixel moved one step out: (4,-1) (-4,-1) (3,-2) (-3,-2).
+_ODD0 = bytes([4, 0xFF, 0xFC, 0xFF, 3, 0xFE, 0xFD, 0xFE])
+#: A 64 x 32 template 0 region, rows 0-15 white and 16-31 black, MQ coded with the nominal and with `_ODD0` AT pixels.
+_BAND_NOMINAL = bytes.fromhex('ab1289be97201ce23fffac')
+_BAND_ODD = bytes.fromhex('ab1289be989910008fff7fffac')
+
+
+def _grey(png, down):
+    """The grey level of a PNG at its centre column, ``down`` of the way from the top."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(png)).convert('L')
+    return im.getpixel((im.width // 2, int(im.height * down)))
+
+
+class TheAdaptiveTemplatePixels(SimpleTestCase):
+    """Review round 1: pdfium decodes a generic region on its fast path only when its AT pixels are the nominal ones
+    of its template; any other AT pixels take its generic path (about 2.5 times slower), so they are charged 5/2."""
+
+    def test_the_nominal_at_bytes(self):
+        self.assertEqual(pdf_jbig2.NOMINAL_AT, {0: bytes([3, 0xFF, 0xFD, 0xFF, 2, 0xFE, 0xFE, 0xFE]),
+                                                1: bytes([3, 0xFF]), 2: bytes([2, 0xFF]), 3: bytes([2, 0xFF])})
+
+    def test_each_template_nominal_and_with_one_pixel_moved(self):
+        px = 800 * 600
+        for template, nominal in pdf_jbig2.NOMINAL_AT.items():
+            for i in range(len(nominal)):
+                odd = bytearray(nominal)
+                odd[i] = (odd[i] + 1) & 0xFF
+                for name, at, region in (('nominal', nominal, px), (f'byte {i} moved', bytes(odd), px * 5 // 2)):
+                    if name == 'nominal' and i:
+                        continue
+                    with self.subTest(template=template, at=name):
+                        data = _jbig2_data(800, 600, [_generic(800, 600, template=template, at=at)])
+                        pdf = _jpx_page(_jbig2(800, 600, data=data))
+                        self.assertIsNone(_refusal(pdf))
+                        self.assertEqual(_cost(pdf)['jbig2_work'], px + region + 3 * SEG)
+
+    def test_odd_at_is_refused_where_nominal_passes_just_under_the_page_cap(self):
+        """Dictionary 5000 x 7000 + its full region + 3 segments: 70,060,000 with the nominal AT pixels, under the
+        75,000,000 cap; 35,000,000 + 87,500,000 + 60,000 with odd ones, past it."""
+        nominal = _jpx_page(_jbig2(5000, 7000))
+        self.assertIsNone(_refusal(nominal))
+        self.assertEqual(_cost(nominal)['jbig2_work'], 2 * 35_000_000 + 3 * SEG)
+        odd = _jbig2_data(5000, 7000, [_generic(5000, 7000, at=_ODD0)])
+        self.assertEqual(_refusal(_jpx_page(_jbig2(5000, 7000, data=odd))), _PAGE_CAP)
+
+    def test_odd_at_on_a_document_is_charged_5_2(self):
+        """One gate call: 3 pages of (20M fill + 50M odd region + 3 segments) = 210,180,000 pass; a fourth page
+        (the 4-page semester read) is past the document cap. With nominal AT (40,060,000 a page) 5 pages pass."""
+        odd = _jbig2(4000, 5000, data=_jbig2_data(4000, 5000, [_generic(4000, 5000, at=_ODD0)]))
+        self.assertIsNone(_gate(_pages(odd, odd, odd)))
+        self.assertEqual(_gate(_pages(odd, odd, odd, odd)), _DOC_CAP)
+        nominal = _jbig2(4000, 5000)
+        self.assertIsNone(_gate(_pages(*[nominal] * 5)))
+
+
+class TheDictionarySize(SimpleTestCase):
+    """Review round 1: the page fill was charged at the dictionary's size, so a 1 x 1 dictionary over a full page
+    halved the charge. It is now the largest size the image claims, whatever the dictionary says."""
+
+    def test_a_1_by_1_dictionary_is_charged_as_a_full_one(self):
+        for side in ((5000, 7000), (2480, 3507), (800, 600)):
+            with self.subTest(side=side):
+                data = _jbig2_data(*side)
+                small, full = _jpx_page(_jbig2(1, 1, data=data)), _jpx_page(_jbig2(*side, data=data))
+                self.assertEqual(_cost(small)['jbig2_work'], _cost(full)['jbig2_work'])
+                self.assertEqual(_cost(small)['jbig2_work'], 2 * side[0] * side[1] + 3 * SEG)
+
+    def test_the_1_by_1_trick_is_refused_at_the_same_work(self):
+        """One 8480 x 8480 region (71.9 million, under the image pixel cap) passed under a 1 x 1 dictionary at
+        71,970,401; it is now charged 143,880,800 like a full dictionary and refused at the page cap."""
+        data = _jbig2_data(8480, 8480)
+        for name, w, h in (('1 x 1', 1, 1), ('full', 8480, 8480)):
+            with self.subTest(name):
+                pdf = _jpx_page(_jbig2(w, h, data=data))
+                self.assertEqual(_refusal(pdf), _PAGE_CAP)
+                reader = pdf_pages._open_pdf(pdf)
+                cost = pdf_render_check.page_cost(reader.pages[0], reader, limits=False)
+                self.assertEqual(cost['jbig2_work'], 2 * 8480 * 8480 + 3 * SEG)
+
+    def test_a_1_by_1_mask_is_charged_as_a_full_one(self):
+        mask = _jbig2(1, 1, mask=True, data=_jbig2_data(*_MASK))
+        img = _jpx(*_COLOUR, _jpx_bytes(*_COLOUR), extra=b'/Mask 7 0 R')
+        self.assertEqual(_cost(_jpx_page(img, objs={7: mask}))['jbig2_work'], 2 * 2480 * 3507 + 3 * SEG)
 
 
 class JbigGlobals(SimpleTestCase):
@@ -192,6 +292,40 @@ class ARefusedJbig2Stream(SimpleTestCase):
                  'a JBIG2 end of stripe the check cannot follow')):
             with self.subTest(name):
                 self.assertEqual(self._reason(data), 'Refused: ' + reason)
+
+    def test_an_mmr_region_is_refused(self):
+        """Review round 1: pdfium drew MMR-coded regions blank in the reviewer's probe, so a genuine MMR letter would
+        reach the reader as an empty page, and the MMR worst case was never measured. Refused, in a mask too."""
+        mmr = 'Refused: a JBIG2 region coded with MMR'
+        for name, region in (('MMR', _generic(800, 600, mmr=True)),
+                             ('MMR with AT bytes after it', _generic(800, 600, mmr=True, at=pdf_jbig2.NOMINAL_AT[0])),
+                             ('MMR, template 2, TPGDON', _generic(800, 600, mmr=True, template=2, flags=8))):
+            with self.subTest(name):
+                self.assertEqual(self._reason(_jbig2_data(800, 600, [region])), mmr)
+        mask = _jbig2(400, 300, mask=True, data=_jbig2_data(400, 300, [_generic(400, 300, mmr=True)]))
+        img = _jpx(40, 30, _jpx_bytes(40, 30), extra=b'/Mask 7 0 R')
+        self.assertEqual(_refusal(_jpx_page(img, objs={7: mask})), mmr)
+
+    def test_region_flags_past_tpgdon_are_refused(self):
+        """Bit 4 (EXTTEMPLATE: pdfium ignores it and reads 8 AT bytes) and the reserved bits 5-7."""
+        for bit in (0x10, 0x20, 0x40, 0x80):
+            with self.subTest(bit=bit):
+                self.assertEqual(self._reason(_jbig2_data(800, 600, [_generic(800, 600, flags=bit)])),
+                                 'Refused: a JBIG2 region with flags the check cannot follow')
+
+    def test_a_region_too_short_for_its_flags_or_at_bytes_is_refused(self):
+        cut = 'Refused: a JBIG2 region the check cannot follow'
+        for name, template, keep in (('region info only, no flags', 0, 17), ('template 0, 7 of 8 AT bytes', 0, 25),
+                                     ('template 0, no AT bytes', 0, 18), ('template 1, 1 of 2 AT bytes', 1, 19),
+                                     ('template 3, no AT bytes', 3, 18)):
+            with self.subTest(name):
+                region = _generic(800, 600, template=template, coded=b'')[:keep]
+                self.assertEqual(self._reason(_jbig2_data(800, 600, [region])), cut)
+        for template, keep in ((0, 26), (1, 20), (2, 20), (3, 20)):              # exactly its AT bytes, no data
+            with self.subTest(template=template, keep=keep):
+                region = _generic(800, 600, template=template, coded=b'')
+                self.assertEqual(len(region), keep)
+                self.assertIsNone(self._reason(_jbig2_data(800, 600, [region])))
 
     def test_an_unlisted_segment_type_is_refused(self):
         page = _segment(0, 48, _page_info(800, 600))

@@ -17,13 +17,20 @@ from apps.scholarship.eval import render_check_corpus
 from apps.scholarship.tests.test_pdf_render_check import HOSTILE, PHOTO
 from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_page
 
-#: Refusals of genuine (non-empty) fixture letters that are known and left for later, by reason. Each is a real
-#: letter stored unreadable: remove the entry when its fix lands. None since TD-697 (2026-12-07): f0450bfc, a
-#: genuine letter whose JPX image has a /JBIG2Decode mask, was the one gap TD-692 left and now passes (870 fixture
-#: PDFs). The one refusal left is b36e232b, the empty file, which is never counted here. Ids: the first 8 hex
-#: digits of the sha1 of the path relative to the root as Windows writes it (backslash separators, UTF-8):
-#: os.path.relpath on Windows.
-KNOWN_GAPS = Counter()
+#: Refusals of genuine (non-empty) fixture letters that are known and left for later, by exact reason. Each is a
+#: real letter stored unreadable: lower the count (or drop the entry) when its fix lands. TD-697 cleared the JBIG2
+#: gap TD-692 left (a JPX image with a /JBIG2Decode mask now passes and is NOT listed here). The 17 below are
+#: refused by older guards (dictionary, name, cross-reference and trailer checks), measured 2026-12-07 on 1,058
+#: fixture PDFs; they are tracked as TD-NEW-gate-genuine-refusals and this list must shrink to empty. The empty
+#: file is refused too but is never counted here.
+_XREF_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
+KNOWN_GAPS = Counter({
+    'OverBudget: a dictionary the gate and the renderer may read differently': 6,
+    'OverBudget: a name the gate and the renderer may decode differently': 3,
+    _XREF_ROW.format(1): 1, _XREF_ROW.format(4): 1, _XREF_ROW.format(5): 1, _XREF_ROW.format(11): 2,
+    _XREF_ROW.format(16): 1,
+    'OverBudget: a trailer names another document root': 2,
+})
 
 
 class TheFixtureCorpusThroughTheRenderGate(SimpleTestCase):

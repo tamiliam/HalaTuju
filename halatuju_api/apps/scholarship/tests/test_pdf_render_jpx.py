@@ -10,7 +10,7 @@ import zlib
 
 from django.test import SimpleTestCase
 
-from apps.scholarship import pdf_jpx, pdf_pages, pdf_pdfium_load, pdf_render_check
+from apps.scholarship import pdf_jbig2, pdf_jpx, pdf_pages, pdf_pdfium_load, pdf_render_check
 from apps.scholarship.pdf_layer_guards import ascii_hex
 from apps.scholarship.tests.test_ocr_visible import SPM_TEXT, _show, _stream
 from apps.scholarship.tests.test_pdf_render_check import FULL_PAGE, _a4, _annotated, _image
@@ -359,10 +359,12 @@ def _page_info(w, h):
     return w.to_bytes(4, 'big') + h.to_bytes(4, 'big') + bytes(8) + b'\x00' + b'\x00\x00'
 
 
-def _generic(w, h, x=0, y=0, coded=b'\x00' * 32, template=0, mmr=False):
-    """An immediate generic region segment's data (T.88 7.4.1, 7.4.6): region info, flags, AT pixels, data."""
-    head = b''.join(v.to_bytes(4, 'big') for v in (w, h, x, y)) + b'\x00' + bytes([int(mmr) | template << 1])
-    at = b'' if mmr else bytes([3, 0xFF, 0xFD, 0xFF, 2, 0xFE, 0xFE, 0xFE]) if template == 0 else b'\x03\xff'
+def _generic(w, h, x=0, y=0, coded=b'\x00' * 32, template=0, mmr=False, at=None, flags=0):
+    """An immediate generic region segment's data (T.88 7.4.1, 7.4.6): region info, flags, AT pixels, data. ``at``:
+    the AT bytes (default: the template's nominal ones, none for MMR); ``flags``: more flag bits (TPGDON is 8)."""
+    head = b''.join(v.to_bytes(4, 'big') for v in (w, h, x, y)) + b'\x00' + bytes([int(mmr) | template << 1 | flags])
+    if at is None:
+        at = b'' if mmr else pdf_jbig2.NOMINAL_AT[template]
     return head + at + coded
 
 
