@@ -75,9 +75,11 @@ CENSUS = {
     S + 'bursary.py::foundation_notify_emails': (1, 'ACTIVE', 'active supers'),
     S + 'emails/payment_mail.py::_instruction_cc': (1, 'ACTIVE', 'active org admins'),
     S + 'invitations.py::accept_for_admin': (2, 'SHAPE', 'a sign-in: an archived row has no login'),
-    S + 'invitations.py::arrive': (2, 'SHAPE', 'S6b first sign-in: an archived row has no login'),
+    S + 'invitations.py::arrive': (1, 'SHAPE', 'S6b first sign-in: an archived row has no login'),
     S + 'invitations.py::create_or_refresh': (1, 'OWN_ROW', 'the caller passes the row'),
     S + 'invitations.py::open_invitation': (1, 'SHAPE', 'open ones only; the archive cancelled them'),
+    S + 'invitations.py::joinable_invitation': (1, 'SHAPE', 'S6b first sign-in (arrive, the backfill report): '
+                                                         'an archived row has no login'),
     S + 'invitations.py::purge_expired': (1, 'SHAPE', 'housekeeping by age'),
     S + 'invitations.py::without_superseded': (1, 'OWN_ROW', 'S1b: a later invitation of the row the '
                                                          'list holds; the list leaves archived rows out'),

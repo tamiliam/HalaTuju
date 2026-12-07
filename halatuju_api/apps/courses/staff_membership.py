@@ -263,12 +263,10 @@ def join_invited(admin, invitation):
     return ([joined] if opened else []), []
 
 
-def non_seed_rows():
-    """How many rows carry a mark the D1 seed never writes: a ``joined_by``, an ``invitation`` or a
-    ``left_at`` (the seed's S6b refusal, fix A1: `seed_role_memberships.non_seed_rows`)."""
-    from django.db.models import Q
-    return _model().objects.filter(
-        Q(joined_by__isnull=False) | Q(invitation__isnull=False) | Q(left_at__isnull=False)).count()
+def membership_count():
+    """How many membership rows exist, open or closed: the D1 seed refuses to write while any does (S6b
+    review R3, once only: `seed_role_memberships.existing_rows`)."""
+    return _model().objects.count()
 
 
 def close_all(admin, by):

@@ -377,17 +377,26 @@ def arrive(admin, now=None):
                                                is_active=True).update(first_seen_at=now):
                 return False
             admin.first_seen_at = now
-            staff_inv = Invitation.objects.filter(
-                audience='staff', partner_admin=admin, accepted_at__isnull=True, revoked_at__isnull=True,
-            ).select_related('invited_by').order_by('-created_at').first()
-            if staff_inv is not None and status_of(staff_inv, now) not in (INVITED, NO_REPLY):
-                staff_inv = None   # an EXPIRED credential: their join lapsed with it (no_reply never expires)
+            staff_inv = joinable_invitation(admin, now)
             accept_for_admin(admin, now, strict=True)
             staff_membership.join_invited(admin, staff_inv)
     except Exception:
         admin.first_seen_at = None
         raise
     return True
+
+
+def joinable_invitation(admin, now):
+    """The staff invitation a first sign-in at ``now`` would JOIN: the newest open one, unless its
+    credential has run out by ``now`` (EXPIRED: the join lapsed with it; `no_reply` never expires). None
+    otherwise. `arrive`'s own choice, and `backfill_admin_seen`'s report asks it at the SAME ``now`` (the
+    stamp), through `staff_activity_hook.joinable`, so the report and --apply never disagree (S6b R2)."""
+    staff_inv = Invitation.objects.filter(
+        audience='staff', partner_admin=admin, accepted_at__isnull=True, revoked_at__isnull=True,
+    ).select_related('invited_by').order_by('-created_at').first()
+    if staff_inv is not None and status_of(staff_inv, now) not in (INVITED, NO_REPLY):
+        return None
+    return staff_inv
 
 
 def revoke(inv, now=None):

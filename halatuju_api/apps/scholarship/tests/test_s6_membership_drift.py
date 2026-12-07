@@ -19,7 +19,7 @@ from apps.courses.models import PartnerAdmin
 from apps.courses.tests.test_m1a_archive_restore import ARCHIVE, SUPABASE, ArchiveCase, no_group, reviewed
 from apps.scholarship import staff_lifecycle, staff_permissions_admin, staff_tables_admin
 from apps.scholarship.tests.factories import authed_client, make_admin
-from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1
+from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1_on_the_s6a_table as run_d1
 
 
 @override_settings(**SUPABASE)

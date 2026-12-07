@@ -32,5 +32,6 @@ class ScholarshipConfig(AppConfig):
         public.staff_activity_hook.PERMISSION_RECORDER = record_role_reset
         # S6a/S6b merge (2026-12-07): the Django admin screen and `backfill_admin_seen` write a first
         # sign-in through `invitations.arrive`, registered here for the same app-boundary reason.
-        from .invitations import arrive
+        from .invitations import arrive, joinable_invitation
         public.staff_activity_hook.ARRIVER = arrive
+        public.staff_activity_hook.JOINABLE = joinable_invitation   # S6b R2: the backfill report's own question

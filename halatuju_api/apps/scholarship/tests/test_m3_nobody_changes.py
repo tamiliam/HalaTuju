@@ -289,7 +289,12 @@ class NobodyChanges(TestCase):
                 self.assertEqual(self.read(restored), _a2(_m4a(old, restored), restored))
                 if restored.archived_at is not None:
                     # S6b A2: restored but still archived reads nothing (above); un-archived, what it had.
+                    # S6b review R4: an archived org admin sits in no table either, so "what it had" is read
+                    # off the un-archived copy (its Admins seat comes back with the row).
                     self.assertEqual(self.read(restored)['resolve'], ())
+                    restored_before.archived_at = None
+                    with _old_rules():
+                        old = self.read(restored_before)
                     PartnerAdmin.objects.filter(pk=after.pk).update(archived_at=None)
                     restored = self.load(after)
                     self.assertEqual(self.read(restored), _m4a(old, restored))

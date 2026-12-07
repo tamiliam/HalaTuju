@@ -57,3 +57,16 @@ def arrive(admin, *, now):
     if ARRIVER is None:
         raise RuntimeError('staff_activity_hook: no first-sign-in writer is registered')
     return ARRIVER(admin, now=now)
+
+
+#: `apps.scholarship.invitations.joinable_invitation`, set by `ScholarshipConfig.ready` (S6b review R2): the
+#: invitation `arrive` would join at a given ``now``, so `backfill_admin_seen`'s report judges expiry at the
+#: stamp exactly as its --apply does. None = not registered.
+JOINABLE = None
+
+
+def joinable(admin, *, now):
+    """The staff invitation a first sign-in at ``now`` would join (or None). Raises with no reader registered."""
+    if JOINABLE is None:
+        raise RuntimeError('staff_activity_hook: no invitation reader is registered')
+    return JOINABLE(admin, now)

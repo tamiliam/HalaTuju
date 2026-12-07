@@ -88,11 +88,14 @@ def seed_admin(admin):
 
 def in_admins(admin):
     """S6b: a super; the organisation admin BY ROLE (M3a A4: their seat is the lead tier, still read off
-    the label until S6c); else an open `admin` membership row — a JOIN, never a key (owner Q8)."""
+    the label until S6c) once a MEMBER (S6b review R4: `sp.may_hold_roles`, the row in hand — a never-signed-in
+    org_admin invitee sits nowhere); else an open `admin` membership row — a JOIN, never a key (owner Q8)."""
     if admin is None or not getattr(admin, 'is_active', True):
         return False
-    if admin.is_super or sp.is_lead_tier(admin):
+    if admin.is_super:
         return True
+    if sp.is_lead_tier(admin):
+        return sp.may_hold_roles(admin)
     return _holds(admin, 'admin')
 
 

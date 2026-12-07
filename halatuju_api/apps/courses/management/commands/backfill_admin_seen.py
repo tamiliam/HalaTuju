@@ -28,15 +28,13 @@ from django.db import transaction
 from apps.courses.models import PartnerAdmin
 
 
-def _plan(admin):
-    """``(invitation id or None, roles)`` that `invitations.arrive` would accept and join for ``admin`` now:
-    the newest open staff invitation (an expired one joins nothing), joined as `join_invited` does."""
-    from django.utils import timezone
-
-    from apps.courses import staff_membership, staff_tables
-    inv = admin.invitations.filter(audience='staff', accepted_at__isnull=True, revoked_at__isnull=True,
-                                   ).order_by('-created_at').first()
-    if inv is None or (inv.credential_issued and inv.expires_at and inv.expires_at <= timezone.now()):
+def _plan(admin, now):
+    """``(invitation id or None, roles)`` that `invitations.arrive` would accept and join for ``admin`` at
+    ``now`` — the STAMP --apply passes it (S6b review R2), asked through `arrive`'s own choice
+    (`staff_activity_hook.joinable`: the newest open staff invitation; an expired one joins nothing)."""
+    from apps.courses import staff_activity_hook, staff_membership, staff_tables
+    inv = staff_activity_hook.joinable(admin, now=now)
+    if inv is None:
         return None, []
     if admin.is_member:                              # a bare invitee (`staff_tables.BARE_ROLE`)
         role = staff_membership.OF_LABEL.get(inv.role) if staff_tables.joins_at_sign_in(inv.role) else None
@@ -88,7 +86,7 @@ class Command(BaseCommand):
                 continue
             if not o['apply']:
                 # S6b fix A6: what `arrive` would accept and join (ids and roles only, never a name).
-                inv_id, roles = _plan(a)
+                inv_id, roles = _plan(a, stamp)   # R2: at the stamp, the `now` --apply's `arrive` uses
                 self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()} · invitation '
                                   f'{inv_id or "none"} · joins {", ".join(roles) or "nothing"}')
                 seeded += 1

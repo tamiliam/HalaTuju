@@ -20,18 +20,16 @@ only after the S6a image is live and the phone check has passed, and only on the
     `joined_at` is the person's `first_seen_at`, `joined_by` NULL. An archived row, or one that never signed
     in, gets none.
 
-⚠ S6b FIX A1: ONCE ONLY. From S6b the readers ask the stored rows, and they hold what the S6b writers wrote
-(owner Q5: a Reviewer with every switch off keeps the seat; Q8: a key alone seats nobody). A re-run of (b) would
-re-derive the seats from the label and keys and undo both. So the write REFUSES (`StaleSeed`, nothing written)
-once any membership row carries a mark only a non-seed writer leaves (`non_seed_rows`): a `joined_by` (an
-Add, a label switch by a person), an `invitation` (a first sign-in) or a `left_at` (a Remove, an archive, a
-switch). The seed itself writes none of the three: it opens rows with no actor and no invitation, and on the
-S6a image, where it runs once, the dual write keeps stored == derived, so it never closes one. The dry run
-still reports, and says it would refuse.
+⚠ S6b: ONCE ONLY (fix A1, made strict by review R3). From S6b the readers ask the stored rows, and they hold
+what the S6b writers wrote (owner Q5: a Reviewer with every switch off keeps the seat; Q8: a key alone seats
+nobody). A re-run of (b) would re-derive the seats from the label and keys and undo both. A marker cannot tell
+a seed row from a writer's (an editor change or a Django-admin join leaves none, and the seed's own closes set
+`left_at`), so the write REFUSES (`StaleSeed`, nothing written) whenever ANY membership row exists: D1 already
+ran, and S6b keeps membership through its writers. The dry run still reports, and says a write would refuse.
+The re-run advice in `docs/plans/s6a-deploy-order.md` held only on the S6a image, before S6b.
 
-Idempotent: a second run fills 0 rows and opens 0 memberships. `--dry-run` prints the same report (per-role
-membership totals from the derived rule, by label: the brief's "count 8"; the NULL rows to fill, per role)
-and writes nothing. Nobody gains or loses a key: `test_s6_nobody_changes` and `test_s6a_d1_seed` pin it.
+`--dry-run` prints the same report (per-role membership totals from the derived rule, by label: the brief's
+"count 8"; the NULL rows to fill, per role) and writes nothing. Nobody gains or loses a key: `test_s6_nobody_changes` and `test_s6a_d1_seed` pin it.
 """
 from collections import Counter, defaultdict
 
@@ -108,21 +106,21 @@ class StaleSeed(Exception):
     """The write refused: membership rows from a non-seed writer exist (S6b fix A1)."""
 
 
-REFUSE_MESSAGE = ('REFUSED: {n} membership row(s) were written by a non-seed path (an Add, a sign-in, a '
-                  'Remove, an archive or a label switch). D1 runs once, on the S6a image, before S6b; a re-run '
-                  'now would re-derive seats from labels and keys and undo owner rulings Q5 and Q8. '
+REFUSE_MESSAGE = ('REFUSED: {n} membership row(s) already exist. D1 runs once, on the S6a image, before S6b; '
+                  'it has already run, and S6b keeps membership through its own writers (Add, Remove, the first '
+                  'sign-in). A re-run would re-derive seats from labels and keys and undo owner rulings Q5 and Q8. '
                   'Nothing was written.')
 
 
-def non_seed_rows():
-    """How many membership rows carry a mark the seed never writes (see the module docstring, A1)."""
-    return staff_membership.non_seed_rows()
+def existing_rows():
+    """How many membership rows exist at all: any one means D1 already ran (S6b review R3)."""
+    return staff_membership.membership_count()
 
 
 def seed(*, apply):
     """The D1 report, and when ``apply`` the writes, in one transaction. Returns a dict of counts.
-    Raises `StaleSeed` (nothing written) when ``apply`` and `non_seed_rows` is not 0."""
-    stale = non_seed_rows()
+    Raises `StaleSeed` (nothing written) when ``apply`` and ANY membership row exists (`existing_rows`)."""
+    stale = existing_rows()
     if apply and stale:
         raise StaleSeed(REFUSE_MESSAGE.format(n=stale))
     report = {'stale': stale, 'filled': Counter(), 'odd': Counter(), 'derived': defaultdict(Counter), 'opened': Counter(),

@@ -17,7 +17,7 @@ from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import StaffPermissionChange
 from apps.scholarship.tests.factories import make_org
 from apps.scholarship.views_admin.staff import HISTORY_LIMIT, _permission_history
-from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1
+from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1_on_the_s6a_table as run_d1
 
 
 def read(pk):
