@@ -528,6 +528,15 @@ class PlainTableTests(SimpleTestCase):
             with self.subTest(head=head):
                 self.assertFalse(_walk(pdf.replace(b'xref\r1 7\r', head)).one_off_shape())
 
+    def test_the_count_line_ends_as_the_xref_line_does(self):
+        """Review round 3: LF rows under a head whose count line ends in CR. The rows agree with the first line end,
+        so only the head's own second line end refuses it (the CR-rows case above is refused by its rows too)."""
+        pdf = _shifted_doc(None, 'array')
+        self.assertTrue(_walk(pdf).one_off_shape())
+        self.assertEqual(pdf.count(b'xref\n1 7\n'), 1)
+        walk = _walk(pdf.replace(b'xref\n1 7\n', b'xref\n1 7\r'))
+        self.assertEqual((walk._plain_table(), walk.one_off_shape()), (False, False))
+
     def test_trailer_right_after_the_last_row(self):
         pdf = twin()
         self._refused(pdf.replace(b'trailer\r', b' \rtrailer\r'))
