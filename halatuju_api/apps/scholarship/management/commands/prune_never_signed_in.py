@@ -25,8 +25,6 @@ non-zero exit, a dry run too) when:
     invitation, or their own staff profile row (only their own profile screens create one);
   * any row still mentors a scholar (`staff_work.scholars_now`: open assignments `staff_mentor.leave` would
     end; owner: work is assigned only to someone with a role);
-  * any row is its organisation's sole org admin (`staff_delete_rules.is_sole_org_admin`, as Delete asks;
-    an invitee never counts there, so this is a backstop);
   * a bucket-2/3 row has a footprint (`staff_footprint.footprint`), holds a group (`staff_tables.groups_to_leave`,
     or any open membership row), or its login is not PROVEN unused.
 Every bucket-2/3 login is read BEFORE any write. Proof is: no UID at all, or a Supabase read that succeeded,
@@ -49,8 +47,7 @@ from dataclasses import dataclass, field
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.courses.public import (PartnerAdmin, is_sole_org_admin, lock_org_admins_of, staff_membership,
-                                 staff_tables, supabase_admin)
+from apps.courses.public import PartnerAdmin, lock_org_admins_of, staff_membership, staff_tables, supabase_admin
 from apps.scholarship import (invitations, staff_footprint, staff_lifecycle, staff_mentor, staff_permissions_admin,
                               staff_work)
 from apps.scholarship.models import Invitation, Mentor, StaffActivity, StaffPermissionChange, StaffProfile
@@ -151,15 +148,15 @@ def read_login(row):
         row.refusals.append(f'login {row.used}')
 
 
-def db_refusals(admin, bucket, lock=False):
-    """Every DB-only refusal for one row (the plan, and again under the locks: ``lock``). Words only."""
+def db_refusals(admin, bucket):
+    """Every DB-only refusal for one row (the plan, and again under the locks). Words only."""
     out = []
     if signs := signs_of_use(admin):
         out.append('sign of use: ' + ', '.join(signs))
     if n := staff_work.scholars_now(admin):
         out.append(f'mentors {n} scholar(s)')
-    if is_sole_org_admin(admin, lock=lock):
-        out.append('sole org admin')
+    # No sole-org-admin check: `staff_delete_rules.is_sole_org_admin` counts only SIGNED-IN org admins, so it
+    # is False for every never-signed-in row, and a row with any sign of use is refused above (pinned in tests).
     if bucket in DELETES:
         if staff_footprint.footprint(admin):
             out.append('footprint')
@@ -237,7 +234,7 @@ def _apply_plan(rows):
                 raise Refused(f'REFUSED: row {row.admin.pk} changed since the plan. Nothing was written.')
             if bucket_of(admin, _open_invitation(admin) is not None) != row.bucket:
                 raise Refused(f'REFUSED: row {admin.pk} changed bucket since the plan. Nothing was written.')
-            if found := db_refusals(admin, row.bucket, lock=True):
+            if found := db_refusals(admin, row.bucket):
                 raise Refused(f'REFUSED: row {admin.pk} changed since the plan ({", ".join(found)}). '
                               'Nothing was written.')
             if row.bucket == UPDATE:

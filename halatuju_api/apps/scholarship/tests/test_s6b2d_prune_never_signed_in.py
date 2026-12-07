@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -276,9 +277,15 @@ class TestMentorAndOrgAdmin(_World):
         self.apply()
         self.assertEqual(PartnerAdmin.objects.get(pk=self.pending.pk).role, 'member')
 
-    def test_a_sole_org_admin_refuses(self):   # N5: wired to the Delete door's own helper
-        with patch.object(d2, 'is_sole_org_admin', side_effect=lambda a, lock=False: a.pk == self.archived.pk):
-            self.refuses('REFUSE(sole org admin)')
+    def test_the_sole_org_admin_rule_never_counts_a_never_signed_in_invitee(self):   # N5: why D2 needs no check
+        from apps.courses.staff_delete_rules import is_sole_org_admin
+        org = make_org()
+        invitee = make_admin('org_admin', owning_org=org, first_seen_at=None)
+        self.assertFalse(is_sole_org_admin(invitee))            # the ONLY org admin of its organisation
+        with transaction.atomic():
+            self.assertFalse(is_sole_org_admin(invitee, lock=True))
+        invitee.first_seen_at = timezone.now()                  # control: once signed in, the rule counts them
+        self.assertTrue(is_sole_org_admin(invitee))
 
     def test_an_invitee_org_admin_never_counts_as_the_org_admin(self):
         # Owner 25 Nov: an invitee is never an organisation's admin, so `is_sole_org_admin` is False for every

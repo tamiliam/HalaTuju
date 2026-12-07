@@ -38,7 +38,6 @@ _CATALOGUE_HOMES = {
     'staff_target_readable': ('staff_fence', 'staff_target_readable'),
     'delete_fields': ('staff_delete_rules', 'delete_fields'),
     'sole_org_admin_ids': ('staff_delete_rules', 'sole_org_admin_ids'),
-    'is_sole_org_admin': ('staff_delete_rules', 'is_sole_org_admin'),   # S6b-2d fix N5: D2 prune reuses the rule
     'lock_org_admins_of': ('staff_delete_rules', 'lock_org_admins_of'),   # S2 / M4a
     'powers_holder_ids': ('staff_delete_rules', 'powers_holder_ids'),   # S2 / M4a review
     'archive_asked': ('staff_archive', 'archive_asked'),
@@ -83,8 +82,7 @@ class TestStageOneNames(SimpleTestCase):
     def test_every_stage_one_name_is_listed_and_is_the_home_object(self):
         from importlib import import_module
         stage_one = list(_CATALOGUE_HOMES)[list(_CATALOGUE_HOMES).index('PartnerAdminMixin'):]
-        self.assertEqual(len(stage_one), 21)       # S2 / M4a: + lock_org_admins_of, + powers_holder_ids; S6b R1: + intended_role;
-        # S6b-2d fix N5: + is_sole_org_admin (a pinned name tally, one per exported name)
+        self.assertEqual(len(stage_one), 20)       # S2 / M4a: + lock_org_admins_of, + powers_holder_ids; S6b R1: + intended_role
         for name in stage_one:
             module, home_name = _CATALOGUE_HOMES[name]
             with self.subTest(name=name):
