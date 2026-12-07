@@ -167,6 +167,10 @@ Batch 2 (cross-reference row guard, the shifted-rows letter): its 2 genuine refu
 - `offer_parse` PARSER_VERSION 2.10.9.
 - Debt: TD-945 logged (a NUL byte inside a content-stream name is judged by neither the name check nor the content-bytes check; not built, freeze holds).
 
+### fix: unreadable texts offer a photo or scan of the printed document (2026-12-08)
+
+Owner decision 8 Dec (~05:31 MYT): a PDF the edited-file check refuses is stored as plain unreadable, so the student only saw "upload a clearer copy". Eight student texts for an unreadable document now end with one neutral sentence that offers another way in: "You can also upload a clear photo or scan of the printed document." Where the text already asks for a photo (results slip and income document consent blockers) it says "You can also upload a scan of the printed document." Keys: consent blockers offer_letter, results_slip, income_document and higher_results _unreadable; Action Centre offer, results_slip and higher_results _unreadable; documentsTab.slip.action.reuploadWhole. en, ms and ta. Web only; no logic change (the guard redesign is TD-952). Tests: `unreadablePhotoScanLine.test.ts`.
+
 ### fix: TD-783 - a case QC sends back gets reminders on its own clock (2026-12-06)
 
 A case QC reopened sat on the interviewer's My open list but got no reminder and no due-soon or overdue band. `review_sla` now starts that round's clock at `decision_reopened_at` (`clock_start`), the nudge sweep, `in_band` and the Overview read the new `NUDGEABLE` population, and a reopen clears the three reminder stamps. A saved verdict that never reopened (case 513) still gets no reminder. Tests: `test_reopen_clock.py`.

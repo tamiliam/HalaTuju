@@ -1844,9 +1844,9 @@
         "parent_ic_person_mismatch": "IC ibu bapa atau penjaga anda tidak sepadan dengan dokumen pendapatan anda (ditunjukkan merah dalam langkah Dokumen) — sila semak dan muat naik semula.",
         "parent_link_mismatch": "Sijil kelahiran (atau surat penjagaan) anda tidak mengaitkan anda dengan ibu bapa atau penjaga ini — nama atau nombor IC padanya tidak sepadan dengan maklumat anda atau mereka (ditunjukkan merah dalam langkah Dokumen). Sila pastikan ia sijil anda sendiri dan IC orang yang betul, dan muat naik semula yang salah.",
         "parent_name_link_mismatch": "Nama pada IC bapa atau adik-beradik anda tidak sepadan dengan nama bapa anda seperti yang tertera dalam nama anda sendiri (selepas A/L, A/P, bin atau binti) atau pada sijil kelahiran anda (ditunjukkan merah dalam langkah Dokumen) — sila semak sama ada anda memuat naik IC orang yang betul.",
-        "results_slip_unreadable": "Kami tidak dapat membaca slip keputusan anda — sila muat naik semula salinan yang lebih jelas dan lurus dalam langkah Dokumen.",
-        "offer_letter_unreadable": "Kami tidak dapat membaca surat tawaran anda — sila muat naik semula salinan yang lebih jelas dalam langkah Dokumen.",
-        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen.",
+        "results_slip_unreadable": "Kami tidak dapat membaca slip keputusan anda — sila muat naik semula salinan yang lebih jelas dan lurus dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
+        "offer_letter_unreadable": "Kami tidak dapat membaca surat tawaran anda — sila muat naik semula salinan yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.",
+        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
         "parent_ic_missing": "Muat naik IC ibu bapa atau penjaga anda dalam langkah Dokumen.",
         "income_proof_missing": "Muat naik dokumen STR (Sumbangan Tunai Rahmah) anda dalam langkah Dokumen.",
         "income_incomplete": "Lengkapkan bahagian Pendapatan isi rumah dalam langkah Dokumen.",
@@ -1875,7 +1875,7 @@
         "no_application": "Kami tidak dapat menemui permohonan anda.",
         "higher_results_missing": "Muat naik keputusan STPM, Matrikulasi, Asasi atau Diploma anda dalam langkah Dokumen.",
         "higher_results_name_mismatch": "Nama pada keputusan anda tidak sepadan dengan nama anda — sila muat naik semula keputusan anda sendiri dalam langkah Dokumen.",
-        "higher_results_unreadable": "Kami tidak dapat membaca keputusan anda — sila muat naik salinan yang lebih jelas dalam langkah Dokumen.",
+        "higher_results_unreadable": "Kami tidak dapat membaca keputusan anda — sila muat naik salinan yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.",
         "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."
       },
       "given": "Persetujuan diberikan. Terima kasih.",
@@ -2157,7 +2157,7 @@
         },
         "results_slip_unreadable": {
           "title": "Muat naik semula slip keputusan yang lebih jelas",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "results_slip_name_mismatch": {
           "title": "Semak nama pada slip keputusan",
@@ -2237,7 +2237,7 @@
         },
         "offer_unreadable": {
           "title": "Surat tawaran sukar dibaca",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "offer_no_identity": {
           "title": "Muat naik surat tawaran peribadi anda",
@@ -2509,7 +2509,7 @@
         },
         "higher_results_unreadable": {
           "title": "Muat naik semula salinan keputusan yang lebih jelas",
-          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "higher_results_name_mismatch": {
           "title": "Semak nama pada keputusan anda",
@@ -10436,7 +10436,7 @@
       "slipSays": "slip menyatakan",
       "uncertainNote": "Kami akan semak semula secara manual",
       "cgpaNotOnSlip": "Tiada pada slip ini",
-      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
+      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
     },
     "pathwayCheck": {
       "startYearOne": "Pemberian ini untuk pelajar yang kursusnya bermula pada {year}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan.",
