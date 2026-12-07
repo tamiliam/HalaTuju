@@ -26,9 +26,11 @@ from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_pa
 #: a birth certificate, an IC, a parent IC and a results slip: a trailer naming /Info twice, metadata only). Batch 2
 #: cleared the 2 shifted-rows refusals (one offer letter exported twice: its one table starts at 'xref 1 13', so
 #: every row sits one object above its copy; both readers read each object from its one header) and the object 5
-#: refusal (a school leaving certificate with the same shape: its table starts at 'xref 1 7'). The 5 refusals left
-#: are 4 real documents (1 is stored twice in the corpus). Each has its written reason here. With the fixtures root
-#: set, the refusals must EQUAL this list: a fix that clears one must drop its entry here.
+#: refusal (a school leaving certificate with the same shape: its table starts at 'xref 1 7'). Batch 3 cleared the
+#: object 4 refusal (a salary slip: one whole file written twice, the second copy's offsets counted from the start,
+#: read as its first half, `pdf_doubled_file`). The 4 refusals left are 3 real documents (1 is stored twice in the
+#: corpus). Each has its written reason here. With the fixtures root set, the refusals must EQUAL this list: a fix
+#: that clears one must drop its entry here.
 #: STAY REFUSED FOR GOOD (4 refusals, 3 documents). Each is an incremental update: a file saved again with a new
 #: section added after the first. Owner decision 2026-12-07: the strict rule stays, with no exception for
 #: incremental updates, because the gate cannot prove that pypdf and pdfium keep the same copy of each object.
@@ -36,14 +38,11 @@ from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_pa
 #: - trailer root (2 refusals: one offer letter stored twice): its second trailer names another /Root.
 #: - cross-reference row, object 16 (1: an offer letter): the added section gives the object a second row.
 #: - cross-reference row, object 1 (1: an STPM results slip): the same shape.
-#: OPEN, NOT YET NARROWED (1 refusal, 1 document). Not an incremental update, so the decision above does not
-#: settle it. No rule is proven yet to read alike in the gate and pdfium:
-#: - cross-reference row, object 4 (1: a salary slip): a file written twice, two sections and two trailers with
-#:   no /Prev link. Planned as batch 3.
+#: No refusal is left open.
 #: The empty file is refused too but is never counted here.
 _XREF_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
 KNOWN_GAPS = Counter({
-    _XREF_ROW.format(1): 1, _XREF_ROW.format(4): 1, _XREF_ROW.format(16): 1,
+    _XREF_ROW.format(1): 1, _XREF_ROW.format(16): 1,
     'OverBudget: a trailer names another document root': 2,
 })
 
