@@ -11,7 +11,7 @@ from apps.scholarship.services import application_completeness
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 
 
-def _valid_submit_payload():
+def valid_submit_payload():
     """A complete science-branch STPM quiz submission."""
     return {
         'answers': [
@@ -172,7 +172,7 @@ class TestStpmQuizSubmitEndpoint(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.url = '/api/v1/stpm/quiz/submit/'
-        self.valid_payload = _valid_submit_payload()
+        self.valid_payload = valid_submit_payload()
 
     def test_returns_200_with_valid_data(self):
         resp = self.client.post(self.url, self.valid_payload, format='json')
@@ -264,7 +264,7 @@ class TestStpmQuizSubmitPersistence(TestCase):
         self.profile = make_student(supabase_user_id=self.uid, exam_type='STPM')
         self.app = make_application('shortlisted', cohort=make_cohort(code='td706s'),
                                     student=self.profile)
-        self.payload = _valid_submit_payload()
+        self.payload = valid_submit_payload()
 
     def test_signed_in_student_saves_signals_and_quiz_reads_done(self):
         assert application_completeness(self.app)['quiz_done'] is False

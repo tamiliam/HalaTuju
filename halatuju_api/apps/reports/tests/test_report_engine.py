@@ -591,8 +591,8 @@ _MAIN_QUIZ_SIGNALS = {
 def _real_stpm_signals():
     """A real STPM-quiz result: the STPM engine run on the API tests' science submission."""
     from apps.courses.stpm_quiz_engine import process_stpm_quiz
-    from apps.courses.tests.test_stpm_quiz_api import _valid_submit_payload
-    p = _valid_submit_payload()
+    from apps.courses.tests.test_stpm_quiz_api import valid_submit_payload
+    p = valid_submit_payload()
     return process_stpm_quiz(p['answers'], p['subjects'], p['grades'], 'en')['student_signals']
 
 
