@@ -22,14 +22,15 @@ def _scholarship_public():
     return scholarship_public
 
 
-def _family_list_errors(profile, validated):
+def _family_list_errors(profile, validated, open_app=None):
     """Family list P1, the application door's rules read against the stored profile
     (`family.family_save_errors`): the moved-out count may not pass the finished count; on a save
     from the new web only, a family member ADDED now needs a valid name (an old web's save passes as
-    before). Returns the 400 errors, or {} after marking a save that carries "finished" as version 2
+    before); a copy to `open_app` may not empty its filled list after submit (P2). Returns the 400
+    errors, or {} after marking a save that carries "finished" as version 2
     (a null "finished" clears moved out) and trimming each member name (`tidy_member_names`)."""
     family = _scholarship_public()
-    errors = family.family_save_errors(validated, profile)
+    errors = family.family_save_errors(validated, profile, open_app)
     if not errors:
         family.apply_split_marker(validated)
         if 'other_family_members' in validated:
@@ -278,7 +279,10 @@ class ProfileView(APIView):
         serializer = ProfileUpdateSerializer(profile, data=request.data, partial=True)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        family_errors = _family_list_errors(profile, serializer.validated_data)
+        # The open application the roster/pathway copy below writes to, read BEFORE anything is
+        # saved: a copy that would empty its filled family list after submit refuses the whole PUT.
+        open_app = self._open_application(profile, serializer.validated_data)
+        family_errors = _family_list_errors(profile, serializer.validated_data, open_app)
         if family_errors:
             return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -321,18 +325,12 @@ class ProfileView(APIView):
         from apps.scholarship import public as scholarship_public
         PROFILE_FAMILY_FIELDS = scholarship_public.PROFILE_FAMILY_FIELDS
         PROFILE_PATHWAY_FIELDS = scholarship_public.PROFILE_PATHWAY_FIELDS
-        DECIDED_STATUSES = scholarship_public.DECIDED_STATUSES
         copy_family_roster = scholarship_public.copy_family_roster
         copy_pathway = scholarship_public.copy_pathway
         vd = serializer.validated_data
         family_changed = any(f in vd for f in PROFILE_FAMILY_FIELDS)
         pathway_changed = any(f in vd for f in PROFILE_PATHWAY_FIELDS)
         if family_changed or pathway_changed:
-            # Reverse relation, not an import: one fewer `courses -> scholarship` edge for an
-            # identical queryset (app-boundary standard).
-            open_app = (profile.scholarship_applications
-                        .exclude(status__in=DECIDED_STATUSES)
-                        .order_by('-id').first())
             if open_app is not None:
                 fields = []
                 if family_changed:
@@ -350,6 +348,18 @@ class ProfileView(APIView):
                 open_app.save(update_fields=fields)
 
         return Response({'message': 'Profile updated'})
+
+    @staticmethod
+    def _open_application(profile, validated):
+        """The student's latest undecided application when the PUT carries a family or pathway
+        field (the two-way copy's target), else None. Reverse relation, not an import: one fewer
+        `courses -> scholarship` edge for an identical queryset (app-boundary standard)."""
+        scholarship_public = _scholarship_public()
+        if not any(f in validated for f in (scholarship_public.PROFILE_FAMILY_FIELDS
+                                            + scholarship_public.PROFILE_PATHWAY_FIELDS)):
+            return None
+        return (profile.scholarship_applications
+                .exclude(status__in=scholarship_public.DECIDED_STATUSES).order_by('-id').first())
 
 
 class ProfileSyncView(APIView):

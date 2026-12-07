@@ -94,6 +94,67 @@ class TestNamelessCountEveryDoor(_FamilyDoors, TestCase):
                     self.assertEqual(row.siblings_in_school, 1)
                     self.assertEqual(row.family_roster_version, stored)
 
+    def test_a_client_sent_roster_version_is_ignored_at_the_sync_door(self):
+        # P2 review round 1 (doors): the third door, the login-time profile sync.
+        for stored, sent in ((None, 2), (2, 1)):
+            with self.subTest(stored=stored, sent=sent):
+                split = {'siblings_finished_tertiary': 0, 'siblings_finished_away': 0} if stored else {}
+                row = self._row('profile_sync', family_roster_version=stored, **split)
+                code, row, body = self._save('profile_sync', row, {'family_roster_version': sent,
+                                                                   'siblings_in_school': 1})
+                self.assertEqual(code, 200, body)
+                self.assertEqual(row.siblings_in_school, 1)
+                self.assertEqual(row.family_roster_version, stored)
+
+
+#: P2 review round 1 (doors): six stored members saved with no name (old ones), and the four hand-made
+#: new-web additions that were let through before (an odd-case role, a padded role, an unknown role,
+#: a 7th row with a job). Every one is now counted as an added member with no name.
+SIX_OLD = [{'role': 'brother', 'occupation': 'factory'}, {'role': 'sister', 'occupation': 'retail'}] * 3
+ADDED = (('odd case', {'role': 'Brother', 'name': ''}),
+         ('padded role', {'role': ' brother'}),
+         ('unknown role', {'role': 'cousin', 'occupation': 'factory', 'name': ''}),
+         ('7th row earning', {'role': 'brother', 'occupation': 'factory', 'name': ''}))
+
+
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestEveryNamelessRowCounted(_FamilyDoors, TestCase):
+    def _payload(self, added):
+        return {'siblings_finished_tertiary': None, 'other_family_members': SIX_OLD + [added]}
+
+    def test_the_profile_put_refuses_and_copies_nothing(self):
+        for label, added in ADDED:
+            with self.subTest(added=label):
+                prof = make_student(other_family_members=SIX_OLD)
+                app = make_application('shortlisted', cohort=self.cohort, student=prof,
+                                       other_family_members=SIX_OLD)
+                code, prof, body = self._save('profile_put', prof, self._payload(added))
+                self.assertEqual(code, 400, body)
+                self.assertEqual(json.loads(body), {'other_family_members': [family.MEMBER_NAME_MISSING]})
+                self.assertEqual(prof.other_family_members, SIX_OLD)
+                app.refresh_from_db()
+                self.assertEqual(app.other_family_members, SIX_OLD)
+
+    def test_the_application_patch_refuses_with_member_name_missing(self):
+        for label, added in ADDED:
+            with self.subTest(added=label):
+                app = self._row('application', other_family_members=SIX_OLD)
+                code, app, body = self._save('application', app, self._payload(added))
+                self.assertEqual(code, 400, body)
+                self.assertEqual(json.loads(body), {'other_family_members': [family.MEMBER_NAME_MISSING]})
+                self.assertEqual(app.other_family_members, SIX_OLD)
+
+    def test_seven_stored_nameless_rows_may_be_saved_back(self):
+        seven = SIX_OLD + [{'role': 'brother', 'occupation': 'factory'}]
+        for label, members in (('unchanged', seven), ('reordered', seven[::-1]),
+                               ('one deleted', seven[1:])):
+            with self.subTest(save=label):
+                prof = make_student(other_family_members=seven)
+                code, prof, body = self._save('profile_put', prof, {
+                    'siblings_finished_tertiary': None, 'other_family_members': members})
+                self.assertEqual(code, 200, body)
+                self.assertEqual(prof.other_family_members, members)
+
 
 @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class TestApplyPrefillCarriesTheSplit(TestCase):

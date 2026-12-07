@@ -18,6 +18,7 @@ sponsor-profile prompt + the officer summary; the frontend carries its own
 en/ms/ta labels keyed by the same code (``lib/familyRoster.ts``).
 """
 import re
+from types import SimpleNamespace
 
 # A person's NAME: letters + spaces + the connectors seen in Malaysian names — "/" (A/L, A/P, S/O,
 # D/O), "@" (alias), initials (.), apostrophe (D'CRUZ), hyphen (NUR-AIN). NO digits — an IC / phone
@@ -266,6 +267,7 @@ ROSTER_VERSION_SPLIT = 2
 SPLIT_AWAY_ERROR = 'The number who moved out cannot be more than the number who finished.'
 MEMBER_NAME_MISSING = 'Enter the name (as in IC) of each family member you add.'
 MEMBER_NAME_BAD = 'Enter the name as printed on the IC — letters only, not the IC number.'
+FAMILY_EMPTY = 'Your family details cannot be left empty. Fill in at least one parent or family member.'
 
 
 def roster_version(obj):
@@ -350,11 +352,11 @@ def _member_name(member):
 def _nameless_members(members):
     # The same count on both sides, NOT through the cleaner (review round 3): the profile door stores
     # the list as sent, so a row with no occupation yet is a member too (stored: an old one; sent: an
-    # added one). A row of an unknown role or past the cap is never a member at the application door.
+    # added one). P2 review round 1 (doors): EVERY row with no text name counts - no role filter, no
+    # cap - as that door also keeps an odd-case role ("Brother"), an unknown role and a 7th row.
     if not isinstance(members, list):
         return 0
-    return sum(1 for m in members[:MAX_OTHER_MEMBERS] if isinstance(m, dict)
-               and isinstance(m.get('role'), str) and m['role'] in ROLE_CODES and not _member_name(m))
+    return sum(1 for m in members if isinstance(m, dict) and not _member_name(m))
 
 
 def new_member_name_error(raw, stored_members=None):
@@ -403,12 +405,46 @@ def roster_fields_to_copy(data, src, dst):
     return tuple(f for f in PROFILE_FAMILY_FIELDS if f not in skip)
 
 
-def family_save_errors(data, stored=None):
+#: The roster values whose emptiness decides ``has_structured_roster``.
+_FILLED_KEYS = ('father_name', 'father_occupation', 'mother_name', 'mother_occupation',
+                'other_family_members')
+
+
+def _roster_writes(data, stored, copy_to):
+    """The filled-roster values the save ``data`` writes onto the application it is judged on: the
+    application door's own (the member list as the cleaner will store it), or, with ``copy_to``, the
+    profile door's copy (every field ``roster_fields_to_copy`` lets through, sent or as stored on the
+    profile, as ``copy_family_roster`` writes them; no family field sent, no copy)."""
+    if copy_to is None:
+        writes = {f: data[f] for f in _FILLED_KEYS if f in data}
+        if 'other_family_members' in writes:
+            writes['other_family_members'] = clean_other_members(writes['other_family_members'])
+        return writes
+    if not any(f in data for f in PROFILE_FAMILY_FIELDS):
+        return {}
+    copied = roster_fields_to_copy(data, stored, copy_to)
+    return {f: data.get(f, getattr(stored, f, None)) for f in _FILLED_KEYS if f in copied}
+
+
+def family_emptied_error(app, writes):
+    """``FAMILY_EMPTY`` when ``writes`` ({field: value}; a field not in it stays as stored) would
+    take the FILLED family list of a submitted application (``profile_completed_at`` set) to an
+    empty one, else ''. P2 review round 1 (doors): an emptied list sent the case back to the stored
+    ticks. Before submit, or on a list never filled, nothing is judged; a profile has no submit."""
+    if getattr(app, 'profile_completed_at', None) is None or not has_structured_roster(app):
+        return ''
+    after = SimpleNamespace(**{f: writes.get(f, getattr(app, f, None)) for f in _FILLED_KEYS})
+    return '' if has_structured_roster(after) else FAMILY_EMPTY
+
+
+def family_save_errors(data, stored=None, copy_to=None):
     """THE family rule for every door (application details, profile PUT, profile sync), read against
     the saved row ``stored`` (or None). First, on a version 2 row, an old-web save loses its
     ``SPLIT_KEYS`` (removed from ``data``; every other field still saves). Then returns
-    ``{field: [message]}``, empty when it passes: the moved-out check, and the member-name rule
-    only on a save from a new client (``is_new_family_client``)."""
+    ``{field: [message]}``, empty when it passes: the moved-out check, the member-name rule only on
+    a save from a new client (``is_new_family_client``), and for every client the emptied-list rule
+    (``family_emptied_error``) on the application ``stored``, or on ``copy_to``, the open application
+    the profile PUT copies the roster to."""
     if _old_echo_on_split_row(data, stored):
         for key in SPLIT_KEYS:
             data.pop(key, None)
@@ -421,6 +457,10 @@ def family_save_errors(data, stored=None):
                                       getattr(stored, 'other_family_members', None))
         if named:
             errors['other_family_members'] = [named]
+    emptied = family_emptied_error(stored if copy_to is None else copy_to,
+                                   _roster_writes(data, stored, copy_to))
+    if emptied:
+        errors.setdefault('other_family_members', [emptied])
     return errors
 
 

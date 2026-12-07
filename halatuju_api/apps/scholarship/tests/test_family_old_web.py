@@ -100,18 +100,27 @@ class TestNewClientRule(SimpleTestCase):
 
 
 class TestNamesCountedAfterCleaning(SimpleTestCase):
-    def test_an_entry_the_cleaner_drops_needs_no_name(self):
-        raw = [{'role': 'cousin', 'occupation': 'factory', 'name': ''}]     # unknown role: dropped
-        self.assertEqual(family.new_member_name_error(raw), '')
+    """P2 review round 1 (doors): every row with no text name is counted, with no role filter and no
+    cap. The three tests below were rewritten from the role-filter and cap pins (old names in each)."""
 
-    def test_a_dropped_stored_entry_does_not_cover_a_new_nameless_one(self):
+    def test_an_entry_of_an_unknown_role_needs_a_name(self):
+        """Was test_an_entry_the_cleaner_drops_needs_no_name (an unknown role was not counted)."""
+        raw = [{'role': 'cousin', 'occupation': 'factory', 'name': ''}]
+        self.assertEqual(family.new_member_name_error(raw), family.MEMBER_NAME_MISSING)
+
+    def test_a_stored_entry_of_an_unknown_role_covers_one_nameless_row(self):
+        """Was test_a_dropped_stored_entry_does_not_cover_a_new_nameless_one (the stored row of an
+        unknown role was not counted). It is an old nameless member now: one stays allowed, two not."""
         stored = [{'role': 'cousin', 'occupation': 'factory'}]
-        self.assertEqual(family.new_member_name_error([{**SISTER, 'name': ''}], stored),
+        self.assertEqual(family.new_member_name_error([{**SISTER, 'name': ''}], stored), '')
+        self.assertEqual(family.new_member_name_error([{**SISTER, 'name': ''}] * 2, stored),
                          family.MEMBER_NAME_MISSING)
 
-    def test_entries_past_the_cap_are_not_counted(self):
+    def test_entries_past_the_cap_are_counted(self):
+        """Was test_entries_past_the_cap_are_not_counted (a row past the 6th was not counted)."""
         named = [{**SISTER, 'name': 'Sample Name A'}] * family.MAX_OTHER_MEMBERS
-        self.assertEqual(family.new_member_name_error(named + [{**SISTER, 'name': ''}]), '')
+        self.assertEqual(family.new_member_name_error(named + [{**SISTER, 'name': ''}]),
+                         family.MEMBER_NAME_MISSING)
 
     def test_an_odd_role_is_dropped_not_an_error(self):
         self.assertEqual(family.clean_other_members([{'role': ['brother'], 'occupation': 'factory'},
