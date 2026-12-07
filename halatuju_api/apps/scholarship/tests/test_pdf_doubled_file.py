@@ -24,7 +24,8 @@ NOT_ONE_COPY = 'OverBudget: object {} has a cross-reference row that is not its 
 
 def half(base=0, word=WORD, pad=1500, extra_obj=b'', extra_trailer=b'', row=ROW, nudge=None, sx_nudge=0, tail=b'\r\n',
          lead=b'', early=b'', rows=7, size=None, after=b'\r\n', head=(b'\r\n', b'\r\n'), ends=(b'\r\n', b'\r\n'),
-         sx=b'%d', free=b'0000000000 65535 f\r\n', pin=None):
+         sx=b'%d', free=b'0000000000 65535 f\r\n', pin=None, first=b'0', head_n=None, tsep=b'\r\n', key0=b'',
+         eof=b'%%EOF', gap=b''):
     """One whole PDF whose offsets count from ``base`` (the bytes written before it). ``pad`` keeps the startxref
     number at four digits in both halves. ``nudge``: {object: added to its row's offset}; ``sx_nudge``: added to
     the startxref number; ``row``: the in-use row's format; ``lead``: bytes before '%PDF-' (counted); ``early``:
@@ -32,7 +33,9 @@ def half(base=0, word=WORD, pad=1500, extra_obj=b'', extra_trailer=b'', row=ROW,
     None), ``after`` (between the trailer's '>>' and 'startxref'), ``head`` (the table head's line end), ``ends``
     (the line ends after 'startxref' and after its number), ``sx`` (the startxref number's format), ``free`` (row
     0), ``pin`` ({object: its row's offset counted from ``base``}). ``head``: the line ends after 'xref' and after
-    '0 N'."""
+    '0 N'. Review round 2: ``first`` (the subsection's first object), ``head_n`` (N as written in the head; N when
+    None), ``tsep`` (between 'trailer' and '<<'), ``key0`` (written first in the trailer's dictionary), ``eof``
+    (the end marker), ``gap`` (between the last row and 'trailer')."""
     content = b'BT /F1 24 Tf 72 700 Td (%s) Tj ET' % word
     objects = {
         1: b'<< /Length %d >>\r\nstream\r\n' % len(content) + content + b'\r\nendstream',
@@ -49,12 +52,12 @@ def half(base=0, word=WORD, pad=1500, extra_obj=b'', extra_trailer=b'', row=ROW,
         offs[num] = base + len(out)
         out += b'%d 0 obj\r\n' % num + body + b'\r\nendobj\r\n'
     at = base + len(out)
-    out += b'xref' + head[0] + b'0 %d' % rows + head[1] + free
+    out += b'xref' + head[0] + first + b' ' + (b'%d' % rows if head_n is None else head_n) + head[1] + free
     out += b''.join(row % (base + pin[n] if n in (pin or {}) else offs[n] + (nudge or {}).get(n, 0))
-                    for n in range(1, rows))
-    out += b'trailer\r\n<< /Size %s /Info 6 0 R /Root 3 0 R %s>>' % (b'%d' % rows if size is None else size,
-                                                                       extra_trailer)
-    out += after + b'startxref' + ends[0] + sx % (at + sx_nudge) + ends[1] + b'%%EOF'
+                    for n in range(1, rows)) + gap
+    out += b'trailer' + tsep + b'<< %s/Size %s /Info 6 0 R /Root 3 0 R %s>>' % (
+        key0, b'%d' % rows if size is None else size, extra_trailer)
+    out += after + b'startxref' + ends[0] + sx % (at + sx_nudge) + ends[1] + eof
     return bytes(out + tail)
 
 
@@ -112,6 +115,22 @@ def doubled(second=None, **kw):
     """A + B: B is ``half`` counted from len(A) with the same arguments, then ``second``'s changes."""
     a = half(**kw)
     return a + half(len(a), **{**kw, **(second or {})})
+
+
+def eighth(header):
+    """``half`` arguments for N = 8: an eighth object, written with ``header``, first in the file (offset 17), and
+    row 7 pointing at it. So A has exactly N-1 headers."""
+    return {'rows': 8, 'pin': {7: 17}, 'early': header + b'\r\n<< >>\r\nendobj\r\n'}
+
+
+def big_table(rows):
+    """A whole PDF of no pages with a table of ``rows`` rows, every row in use pointing at offset 9; for the row
+    cap only (`_one_table`, never the gate)."""
+    a = bytearray(b'%PDF-1.4\n%\n')
+    start = len(a)
+    a += b'xref\n0 %d\n0000000000 65535 f\r\n' % rows + b'0000000009 00000 n\r\n' * (rows - 1)
+    a += b'trailer\n<< /Size %d >>\nstartxref\n%d\n%%%%EOF\n' % (rows, start)
+    return bytes(a)
 
 
 def _verdict(data):
@@ -297,6 +316,8 @@ class StillRefusedTests(_AsToday):
                          ('an object stream', {'extra_obj': b'/Type /ObjStm '}),
                          ('linearised', {'extra_obj': b'/Linearized 1 '}),
                          ('linearised, escaped', {'extra_obj': b'/Line#61rized 1 '}),
+                         ('linearised, a lower-case hex escape', {'extra_obj': b'/#4cinearized 1 '}),
+                         ('an object stream, lower-case hex escapes', {'extra_obj': b'/Type /Obj#53t#6d '}),
                          ('/Encrypt in an object', {'extra_obj': b'/Encrypt 1 '}),
                          ('a second table word', {'extra_obj': b'(xref) '})]:
             with self.subTest(name):
@@ -315,8 +336,9 @@ class StillRefusedTests(_AsToday):
                 self.assert_as_today(data)
 
     def test_first_half_refused_alone(self):
-        """Conditions 1-3 hold, but A alone is refused (a second copy of object 1): read whole, as before."""
-        data = doubled(early=b'1 0 obj\r\n<< /Spare true >>\r\nendobj\r\n')
+        """Conditions 1-3 hold, but A alone is refused (row 4 one byte off its header, in both halves): read whole,
+        as before. (Round 2: a second copy of object 1 is now refused by condition 2c, more than N-1 headers.)"""
+        data = doubled(nudge={4: 1})
         a, b = data[:len(data) // 2], data[len(data) // 2:]
         table = doubled_file._one_table(a)
         self.assertIsNotNone(table)
@@ -375,14 +397,22 @@ class RoundOneTests(_AsToday):
                              ('given twice', {'size': b'7 /Size 7'})])
 
     def test_every_object_header_has_its_row(self):
-        """2c: every 'k g obj' in A, anywhere, has 0 < k < N."""
+        """2c: every 'k g obj' in A, anywhere, has 0 < k < N. Round 2: each case below but the last two keeps exactly
+        N-1 headers (an eighth object written first, row 7 pointing at it), so only the number is wrong; the control
+        with the number right is read as A."""
+        self.assertEqual(doubled_file.first_half(doubled(**eighth(b'7 0 obj'))), half(**eighth(b'7 0 obj')))
         self._not_one_table([
-            ('a header past the table', {'early': b'9 0 obj\r\n<< >>\r\nendobj\r\n'}),
-            ('a header for N itself', {'early': b'7 0 obj\r\n<< >>\r\nendobj\r\n'}),
-            ('a header for object 0', {'early': b'0 0 obj\r\n<< >>\r\nendobj\r\n'}),
+            ('a header past the table', eighth(b'9 0 obj')),
+            ('a header for N itself', eighth(b'8 0 obj')),
+            ('a header for object 0', eighth(b'0 0 obj')),
+            ('a zero-padded header (8 digits)', eighth(b'00000007 0 obj')),
             ('a header inside a content string', {'word': b'9 0 obj'}),
             ('an object with no row (N = 6)', {'rows': 6}),
         ])
+
+    def test_no_more_headers_than_rows_in_use(self):
+        """Round 2: more than N-1 headers (a second copy of object 1, its number in range) is refused at once."""
+        self._not_one_table([('a second object 1', {'early': b'1 0 obj\r\n<< /Spare true >>\r\nendobj\r\n'})])
 
     def test_row_bounds_and_the_free_row(self):
         """Every row in use points inside A before the table; row 0 is (0, 65535, f)."""
@@ -463,7 +493,97 @@ class BoundedCostTests(_Clean):
         self.assertEqual(judge.call_count, 0)
 
 
+class RoundTwoTests(_AsToday):
+    """Review round 2: the belt conditions its mutants showed untested. Each case is not read as a first half and
+    gives today's whole-file verdict."""
+
+    def test_more_of_the_trailer_grammar(self):
+        self._not_one_table([
+            ('R runs into a digit', {'extra_trailer': b'/X 3 0 R0 '}),
+            ('R runs into a digit, in an array', {'extra_trailer': b'/X [3 0 R0] '}),
+            ('a hex string with a space', {'extra_trailer': b'/X <41 42> '}),
+            ('a hex string with letters past F', {'extra_trailer': b'/X <zz> '}),
+            ('an empty inner dictionary', {'extra_trailer': b'/X <<>> '}),
+            ('an inner dictionary in an array', {'extra_trailer': b'/X [<<>>] '}),
+            ('an unclosed array of numbers', {'extra_trailer': b'/X [1 2 '}),
+            ('a key that is not a name', {'key0': b'1 2 '}),
+            ("'trailer<<', no white space", {'tsep': b''}),
+        ])
+
+    def test_the_table_head(self):
+        """'0 N': the first object is 0, N has no leading zero and at most 6 digits."""
+        self._not_one_table([('a leading zero in N', {'head_n': b'07'}), ('first object 3', {'first': b'3'}),
+                             ('N with 7 digits', {'head_n': b'1000000'})])
+
+    def test_the_rows_run_up_to_the_trailer(self):
+        """Nothing between the last row and 'trailer' (checked before any row is read)."""
+        self._not_one_table([('a comment', {'gap': b'% x\r\n'}), ('a line end', {'gap': b'\r\n'})])
+
+    def test_eof_only_in_a_comment(self):
+        """'%%EOF' once, but earlier in a comment, and none at A's tail."""
+        self._not_one_table([('no end marker', {'early': b'% %%EOF\r\n', 'eof': b'', 'tail': b''})])
+
+    def test_never_raises(self):
+        """Anything unexpected in the checks: not read as a first half, judged whole as today."""
+        with mock.patch.object(doubled_file, '_one_table', side_effect=RuntimeError('boom')):
+            self.assert_as_today(doubled())
+
+
+class CapTests(_AsToday):
+    """Review round 2: each cap is checked before the work it bounds (counted in calls, not seconds); a file at the
+    cap is still read."""
+
+    def test_the_trailer_region_cap(self):
+        a = half()
+        region = a.find(b'startxref') - a.find(b'trailer')
+        for extra, expect in [(doubled_file.MAX_TRAILER - region, 1), (doubled_file.MAX_TRAILER - region + 1, 0)]:
+            with self.subTest(extra=extra), mock.patch.object(doubled_file, '_trailer_entries',
+                                                              wraps=doubled_file._trailer_entries) as entries:
+                table = doubled_file._one_table(half(extra_trailer=b' ' * extra))
+                self.assertEqual(table is not None, bool(expect))
+                self.assertEqual(entries.call_count, expect)
+
+    def test_the_row_cap(self):
+        for rows, expect in [(doubled_file.MAX_ROWS, 1), (doubled_file.MAX_ROWS + 1, 0)]:
+            with self.subTest(rows=rows), mock.patch.object(doubled_file, '_table_rows',
+                                                            wraps=doubled_file._table_rows) as read:
+                table = doubled_file._one_table(big_table(rows))
+                self.assertEqual(table is not None, bool(expect))
+                self.assertEqual(read.call_count, expect)
+
+    def test_the_escaped_name_cap(self):
+        """At most MAX_ESCAPED_NAMES '#' names are decoded; one more is refused before it is decoded."""
+        cap = doubled_file.MAX_ESCAPED_NAMES
+        for count, refused in [(cap, False), (cap + 1, True), (100_000, True)]:
+            with self.subTest(count=count), mock.patch.object(doubled_file, '_decode',
+                                                              wraps=doubled_file._decode) as decode:
+                self.assertIs(doubled_file._escaped_structure(b'/#41 ' * count), refused)
+                self.assertEqual(decode.call_count, cap)
+        self._not_one_table([('one name too many', {'extra_obj': b'/K [%s] ' % (b'/#41 ' * (cap + 1))})])
+        self.assertIsNotNone(doubled_file._one_table(half(extra_obj=b'/K [%s] ' % (b'/#41 ' * cap))))
+
+    def test_the_name_length_cap(self):
+        """A '#' name longer than MAX_NAME as written is refused without being decoded; '#' bytes outside names
+        decode nothing."""
+        longest = doubled_file.MAX_NAME
+        for name, refused, decoded in [(b'/#41' + b'a' * (longest - 4), False, 1),
+                                       (b'/#41' + b'a' * (longest - 3), True, 0),
+                                       (b'/' + b'#41' * 400_000, True, 0),
+                                       (b'(' + b'#' * 400_000 + b')', False, 0)]:
+            with self.subTest(len(name)), mock.patch.object(doubled_file, '_decode',
+                                                            wraps=doubled_file._decode) as decode:
+                self.assertIs(doubled_file._escaped_structure(name + b' '), refused)
+                self.assertEqual(decode.call_count, decoded)
+
+
 class MemoTests(_Clean):
+    def test_two_files_two_entries(self):
+        """The memo key is the sha256 of the whole file: two different doubled files each get their own A."""
+        one, two = doubled(), doubled(word=b'Doublez')
+        self.assertEqual(doubled_file.first_half(one), one[:len(one) // 2])
+        self.assertEqual(doubled_file.first_half(two), two[:len(two) // 2])
+        self.assertEqual(doubled_file.first_half(one), one[:len(one) // 2])
+
     def test_same_bytes_same_answer_and_a_normal_file_pays_nothing(self):
         data = doubled()
         with mock.patch.object(doubled_file, '_passes_alone', wraps=doubled_file._passes_alone) as alone:

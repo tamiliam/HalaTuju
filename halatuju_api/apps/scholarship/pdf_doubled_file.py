@@ -28,7 +28,7 @@ The rule (`first_half`; every condition must hold, else the file is judged whole
    first `ALONE_FIRST` and the last, as `pdf_render_check.render_refusal` judges them (the file-wide checks run
    on opening, whatever the pages). Review round 1: it read EVERY page of A (500 pages took 46 s in the web
    process). It is a belt, not the only check: once the rule fires the gate judges A with its own page pick, exactly
-   as if A alone had been uploaded. So the rule adds at most one ordinary gate pass on A to any file.
+   as if A alone had been uploaded.
 5. Then the gate's reader (`gate_bytes`, `pdf_layer_guards.GateReader`) and pdfium (`pdfium_bytes`,
    `pdfium_run.ask`) are both handed A, the way a byte-order mark is cut (`pdf_xref_rows.cut_bom`); so is the
    rebuild model (`pdf_rebuild_text.save_op`). Every reader of an upload opens it through those two, so no path
@@ -37,7 +37,20 @@ The rule (`first_half`; every condition must hold, else the file is judged whole
 Why the readers agree: B is a pure copy of A moved by len(A), so a reader of either half reads the same objects,
 and both the gate and the renderer are handed A only. A byte-order mark before a doubled file is not the shape
 (the file must start with '%PDF-'), so the two hand-offs (this one first, then the mark's) always give the same
-bytes. Content-addressed memo: the same bytes always get the same answer.
+bytes. Content-addressed memo (sha256 of the whole file): the same bytes always get the same answer.
+
+What the rule costs (review round 2, same day). Its own checks run before any meter, so each is bounded by a cap
+checked BEFORE the work it bounds; a file past a cap is not the shape and is judged whole, as before. Round 2
+measured a file built to reach the loops (not a doubled file at all) at 2.7 s for 8 MB and 7.1 s for 20 MB in the
+'#'-name loop (the gate on the same file: 0.8 s and 2.1 s), 1.5 s and 3.8 s in the trailer's token loop, and up to
+327 MB of memory for one long '#' name. Order in `_one_table`, cheapest first: byte counts and finds over A; the
+trailer region at most `MAX_TRAILER` bytes; the plain words; the tail and the table head (short matches); N at
+most `MAX_ROWS` and the rows ending exactly at 'trailer'; the trailer's tokens (within `MAX_TRAILER`); the '#'
+names (one C scan; at most `MAX_ESCAPED_NAMES` decoded, none longer than `MAX_NAME`); the N rows; the object
+headers (one C scan; more than N-1 headers is refused at once). So before condition 4 the rule costs a fixed
+number of linear scans of A plus Python steps bounded by the caps (at most about 4 KB of tokens, 256 short names,
+100,000 rows and as many headers), and condition 3 copies A twice. Condition 4 then adds one ordinary, metered
+gate pass on A (the first `ALONE_FIRST` pages and the last).
 """
 import hashlib
 import re
@@ -66,6 +79,18 @@ _TOKEN = re.compile(rb'(' + _WS + rb'+)|/[A-Za-z][A-Za-z0-9]*|[0-9]+(?![A-Za-z0-
 #: (`vision.semester_read.MAX_PAGES`; the offer reader 3, the Vision route 1) or the first two and the last
 #: (`pdf_pages.pdf_pages_png`).
 ALONE_FIRST = 4
+#: Review round 2: the caps on the rule's own work (module note), each checked before the work it bounds.
+#: The trailer region, 'trailer' to 'startxref' (the genuine file's is 55 bytes; a plain trailer with an /ID is
+#: well under 1 KB).
+MAX_TRAILER = 4_096
+#: N, the table's rows (the genuine file has 23); read from the head's digits before any row is read.
+MAX_ROWS = 100_000
+#: The '#' names decoded. Not a cap on '#' bytes: compressed stream data holds about one '#' in 256 bytes (the
+#: genuine file's first half has 785 in 282 KB) but far fewer '#' names (53 there). A file with more is refused.
+MAX_ESCAPED_NAMES = 256
+#: A '#' name longer than this, as written, is refused before it is decoded: the PDF implementation limit on a
+#: name (127 bytes; the genuine file's longest '#' name is 107).
+MAX_NAME = 127
 _ESCAPED_NAME = re.compile(rb'/[^\x00\t\n\x0c\r ()<>\[\]{}/%]*#[^\x00\t\n\x0c\r ()<>\[\]{}/%]*')
 _HEX = re.compile(rb'#([0-9A-Fa-f]{2})')
 _MEMO_SIZE = 16
@@ -145,12 +170,15 @@ def _halves(data: bytes):
 
 def _one_table(a: bytes):
     """Condition 2: (the in-use rows' offset positions and values, the startxref number's position and digits) when
-    A is one plain classic table and nothing else (module note); else None."""
+    A is one plain classic table and nothing else (module note); else None. Review round 2: cheapest checks first,
+    and every loop after a cap that bounds it (module note, 'What the rule costs')."""
     if any(a.count(w) != 1 for w in (b'startxref', b'trailer', b'%%EOF')) or a.count(b'xref') != 2:
         return None
-    if any(w in a for w in _NOT_PLAIN) or _escaped_structure(a):
+    at, tr = a.find(b'startxref'), a.find(b'trailer')
+    if not tr < at or at - tr > MAX_TRAILER:
         return None
-    at = a.find(b'startxref')
+    if any(w in a for w in _NOT_PLAIN):
+        return None
     tail = _TAIL.fullmatch(a, at)
     if not tail:
         return None
@@ -159,6 +187,23 @@ def _one_table(a: bytes):
     if not head:
         return None
     count, p = int(head.group(2)), head.end()
+    if count > MAX_ROWS or p + 20 * count != tr:        # the N rows run from the head exactly up to 'trailer'
+        return None
+    trailer = a[tr:at]
+    if any(w in trailer for w in _NOT_IN_TRAILER):
+        return None
+    entries = _trailer_entries(trailer)
+    if entries is None or entries.get(b'/Size') != (b'%d' % count,) or _escaped_structure(a):
+        return None
+    used = _table_rows(a, p, count, start)
+    if used is None or not _headers_in_table(a, count):
+        return None
+    return used, tail.start(1), tail.group(1)
+
+
+def _table_rows(a: bytes, p: int, count: int, start: int):
+    """The N rows from ``p`` (N at most `MAX_ROWS`, checked before): [(an in-use row's offset position, its offset)]
+    when row 0 is exactly the free row and every other row is in use inside A before the table; else None."""
     used = []
     for i in range(count):
         row = _ROW.fullmatch(a, p + 20 * i, p + 20 * i + 20)
@@ -172,19 +217,14 @@ def _one_table(a: bytes):
             return None
         else:
             used.append((p + 20 * i, off))
-    trailer = a[p + 20 * count:at]
-    if any(w in trailer for w in _NOT_IN_TRAILER):
-        return None
-    entries = _trailer_entries(trailer)
-    if entries is None or entries.get(b'/Size') != (b'%d' % count,) or not _headers_in_table(a, count):
-        return None
-    return used, tail.start(1), tail.group(1)
+    return used
 
 
 def _trailer_entries(trailer: bytes):
     """Condition 2a: {key: its value's tokens} when ``trailer`` is exactly 'trailer', white space, ONE flat
     dictionary and white space; else None. A value is a whole number, a reference 'k g R', a name, a hex string or a
-    flat array of those tokens; a key given twice is refused."""
+    flat array of those tokens; a key given twice is refused. Its caller keeps ``trailer`` within `MAX_TRAILER`
+    bytes, and each token is looked at a fixed number of times (round 2: an array no longer searches the rest)."""
     whole = _TRAILER.fullmatch(trailer)
     if not whole:
         return None
@@ -202,8 +242,10 @@ def _trailer_entries(trailer: bytes):
         if not key.startswith(b'/') or key in entries or i == len(tokens):
             return None
         if tokens[i] == b'[':
-            end = tokens.index(b']', i) if b']' in tokens[i:] else -1
-            if end < 0 or b'[' in tokens[i + 1:end]:
+            end = i + 1
+            while end < len(tokens) and tokens[end] not in (b'[', b']'):
+                end += 1
+            if end == len(tokens) or tokens[end] == b'[':      # unclosed, or nested
                 return None
             width = end + 1 - i
         elif tokens[i + 2:i + 3] == [b'R'] and tokens[i].isdigit() and tokens[i + 1].isdigit():
@@ -218,21 +260,33 @@ def _trailer_entries(trailer: bytes):
 
 def _headers_in_table(a: bytes, count: int) -> bool:
     """Condition 2c: every object header in A (`_HEADER`, found anywhere: in strings, streams and comments too) has a
-    number from 1 to N-1, so each has its row in use."""
-    for m in _HEADER.finditer(a):
+    number from 1 to N-1, so each has its row in use. Round 2: at most N-1 headers (more means two headers of one
+    number), so the loop stops by its N-th header."""
+    for k, m in enumerate(_HEADER.finditer(a), 1):
         num = m.group(1)
-        if len(num) > 7 or not 0 < int(num) < count:
+        if k >= count or len(num) > 7 or not 0 < int(num) < count:
             return False
     return True
 
 
 def _escaped_structure(a: bytes) -> bool:
-    """A name written with '#' escapes that decodes to one of the words condition 2 keeps out."""
-    for m in _ESCAPED_NAME.finditer(a):
-        name = _HEX.sub(lambda h: bytes([int(h.group(1), 16)]), m.group())
+    """A name written with '#' escapes that decodes to one of the words condition 2 keeps out. Round 2: more than
+    `MAX_ESCAPED_NAMES` such names, or one longer than `MAX_NAME` as written, also counts (refused before it is
+    decoded), so at most `MAX_ESCAPED_NAMES` short names are ever decoded."""
+    if b'#' not in a:
+        return False
+    for k, m in enumerate(_ESCAPED_NAME.finditer(a)):
+        if k >= MAX_ESCAPED_NAMES or m.end() - m.start() > MAX_NAME:
+            return True
+        name = _decode(m.group())
         if any(w in name for w in _NOT_PLAIN):
             return True
     return False
+
+
+def _decode(name: bytes) -> bytes:
+    """A name with each '#' and two hex digits (either case) turned into its byte."""
+    return _HEX.sub(lambda h: bytes([int(h.group(1), 16)]), name)
 
 
 def _moved_copy(a: bytes, b: bytes, table) -> bool:
