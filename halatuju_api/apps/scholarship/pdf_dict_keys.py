@@ -57,6 +57,19 @@ not end on one. In a content stream a number may end on NUL (`_CONTENT_DISAGREE`
 there, and NUL ends the number and is white space to both pypdf's content loop (WHITESPACES) and pdfium (the wider
 compare found 20 genuine STPM files with a NUL after a number in their content).
 
+TD-NEW-gate-genuine-refusals part 3 (2026-12-07): two repeated keys are let through, each only where the two
+readers provably end on the same thing (`_repeat_agrees`); every other repeated key still refuses:
+  * a key whose second value is a NAME byte-identical, as read, to its first (genuine: a content stream's
+    '/Filter /FlateDecode /Length n /Filter /FlateDecode'). Whichever copy a reader keeps, it is the same word, and
+    each copy's word ends were already checked alike for both readers (the name checks, OCR-12 and part 1).
+    Identical numbers, references, arrays or dictionaries still refuse (no genuine file needs them);
+  * /Info named twice, both values references, in a trailer dictionary (read from the file itself, at the top
+    level, right after the word 'trailer' and pypdf's white space). The two readers DO keep different /Info (pypdf
+    the first, pdfium the last; measured), but /Info is document metadata only: nothing in the gate reads it and
+    pdfium draws a page the same with either (measured on synthetic files). /Root, /Encrypt, /Size and /Info in
+    any other dictionary still refuse.
+An allowed repeat is counted (`_Frame.repeats`) so the one-key-one-value check still balances.
+
 pypdf with no `GateReader` (other readers, the pdfium child's layout op and `page_flags`) is unchanged.
 """
 import io
@@ -95,6 +108,8 @@ _CONTENT_DISAGREE = _DISAGREE - _PYPDF_SPACE
 _REF_ENDS = _DELIMITERS - _DISAGREE
 _REF_TAIL = re.compile(rb'[+-]?\d+(\s+)\d+(\s+)R\Z')
 _CHECKED = (IndirectObject, NumberObject, FloatObject, NullObject, BooleanObject)
+#: Part 3: the bytes before a trailer dictionary pypdf reads ('trailer', then only pypdf's white space).
+_TRAILER_TAIL = re.compile(rb'(?:\A|[\x00\t\n\x0c\r ])trailer[\x00\t\n\x0c\r ]*\Z')
 #: How far past a dictionary or a stream's data the keyword checks look (uncharged; first 64 bytes): white
 #: space or comments running past it refuse.
 _PEEK = 4096
@@ -109,11 +124,15 @@ _pypdf_warning = _pypdf_dicts.logger_warning
 
 class _Frame:
     """One dictionary or array being read: its gate meter (None: not a gate stream) and, for a dictionary, the
-    objects pypdf read directly in it and whether it reached its normal end; the stream it is read from."""
-    __slots__ = ('meter', 'is_dict', 'reads', 'ended', 'stream')
+    objects pypdf read directly in it and whether it reached its normal end; the stream it is read from. Part 3,
+    for a gate dictionary: where it starts, the last key read, each key's first value (its type, and its raw
+    bytes for a name), the (first, second) values of a key just read again, and the repeats let through."""
+    __slots__ = ('meter', 'is_dict', 'reads', 'ended', 'stream', 'start', 'key', 'firsts', 'dup', 'repeats')
 
     def __init__(self, meter, is_dict: bool, stream=None):
         self.meter, self.is_dict, self.reads, self.ended, self.stream = meter, is_dict, 0, False, stream
+        self.start = io.BytesIO.tell(stream) if meter is not None and stream is not None else None
+        self.key, self.firsts, self.dup, self.repeats = None, {}, None, 0
 
 
 def _frames() -> list:
@@ -157,7 +176,7 @@ def _around(stream, back: int, ahead: int) -> tuple:
 
 def _read_dict(stream, pdf, forced_encoding=None, **kwargs):
     """pypdf's dictionary read; for a gate stream, refused unless it reached its normal end (`_stream_data`)."""
-    frame = _Frame(_meter(stream), True)
+    frame = _Frame(_meter(stream), True, stream)
     frames = _frames()
     frames.append(frame)
     try:
@@ -177,7 +196,8 @@ def _stream_data(*, stream, pdf, data):
     meter = frame.meter if frame is not None else None
     if frame is not None:
         frame.ended = True
-        if meter is not None and (frame.reads != 2 * len(data) or _around(stream, 2, 0)[0] != b'>>'):
+        entries = len(data) + frame.repeats                  # part 3: an allowed repeat read a key and a value too
+        if meter is not None and (frame.reads != 2 * entries or _around(stream, 2, 0)[0] != b'>>'):
             meter._refuse(REFUSAL)
     if meter is None:
         return _pypdf_stream_data(stream=stream, pdf=pdf, data=data)
@@ -301,9 +321,13 @@ def _read_object(stream, pdf, forced_encoding=None, **kwargs):
     (in a content stream a number on a `_CONTENT_DISAGREE` one), and a reference's 'R' must end its word for
     pdfium too (round 3 part 3)."""
     frames = _frames()
-    if frames and frames[-1].is_dict:
-        frames[-1].reads += 1
+    frame = frames[-1] if frames and frames[-1].is_dict else None
+    if frame is not None:
+        frame.reads += 1
+    at = io.BytesIO.tell(stream) if frame is not None and frame.meter is not None else None
     result = _pypdf_read_object(stream, pdf, forced_encoding, **kwargs)
+    if at is not None:
+        _dict_entry_read(frame, stream, at, result)
     meter = _meter(stream) if isinstance(result, _CHECKED) else None
     if meter is None:
         return result
@@ -325,6 +349,46 @@ def _read_object(stream, pdf, forced_encoding=None, **kwargs):
     return result
 
 
+def _dict_entry_read(frame, stream, at: int, result) -> None:
+    """Part 3: an object pypdf just read directly in a gate dictionary (a key on odd reads, its value on even
+    ones). Keeps each key's first value (type; raw bytes for a name, at most 127 bytes, read uncharged) and, when
+    a key comes again, the (first, second) pair for `_warning` to judge."""
+    if frame.reads % 2:
+        frame.key = result
+        return
+    raw = None
+    if isinstance(result, NameObject):
+        end = io.BytesIO.tell(stream)
+        io.BytesIO.seek(stream, at)
+        raw = io.BytesIO.read(stream, end - at)
+        io.BytesIO.seek(stream, end)
+    value = (type(result), raw)
+    if frame.key in frame.firsts:
+        frame.dup = (frame.key, frame.firsts[frame.key], value)
+    else:
+        frame.firsts[frame.key] = value
+
+
+def _repeat_agrees(frame, frames: list, key) -> bool:
+    """Part 3: may the key pypdf just warned was named twice pass? Only a name value byte-identical to the first,
+    or /Info twice as references in a trailer dictionary (see the module notes). Anything else: no."""
+    dup, frame.dup = frame.dup, None
+    if dup is None or dup[0] != key or key != frame.key:
+        return False
+    _, (kind1, raw1), (kind2, raw2) = dup
+    if kind1 is NameObject and kind2 is NameObject:
+        return raw1 is not None and raw1 == raw2
+    if key != '/Info' or kind1 is not IndirectObject or kind2 is not IndirectObject:
+        return False
+    if len(frames) != 1 or frame.stream is not frame.meter or frame.start is None:
+        return False                                     # a trailer is read from the file, not inside anything
+    io_at = io.BytesIO.tell(frame.stream)
+    io.BytesIO.seek(frame.stream, max(frame.start - 64, 0))
+    before = io.BytesIO.read(frame.stream, min(frame.start, 64))
+    io.BytesIO.seek(frame.stream, io_at)
+    return _TRAILER_TAIL.search(before) is not None
+
+
 def _name_check(read_name):
     """The name reader in place (`pdf_layer_guards._read_name`, OCR-12), with the length rule on top."""
     def _read_name(stream, pdf):
@@ -342,10 +406,16 @@ def _name_check(read_name):
 
 def _warning(message, **values):
     """pypdf's warning in its dictionary module: while a gate dictionary is read, ANY warning refuses the file
-    (raised from outside pypdf's try block, so it leaves the parse at once). Then the warning installed before."""
+    (raised from outside pypdf's try block, so it leaves the parse at once), but for a repeated key
+    `_repeat_agrees` lets through (part 3; counted, so the dictionary's read count still balances). Then the
+    warning installed before."""
     frames = _frames()
     if frames and frames[-1].is_dict and frames[-1].meter is not None:
-        frames[-1].meter._refuse(REFUSAL)
+        frame = frames[-1]
+        if 'key' in values and _repeat_agrees(frame, frames, values['key']):
+            frame.repeats += 1
+        else:
+            frame.meter._refuse(REFUSAL)
     _pypdf_warning(message, **values)
 
 

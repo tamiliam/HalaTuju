@@ -9,6 +9,7 @@ judged page, a blank one too (`pdf_pdfium_check` rule f); the ``words`` op refus
 full (`pdfium_worker._op_words`). Fictional words only.
 """
 import io
+import zlib
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -28,14 +29,15 @@ def _head(resources=b''):
             + resources + b' >>')
 
 
-def _stream(head, data):
-    return head + b' /Length %d >>\nstream\n' % len(data) + data + b'\nendstream'
+def _stream(head, data, tail=b''):
+    return head + b' /Length %d' % len(data) + tail + b' >>\nstream\n' + data + b'\nendstream'
 
 
-def _doc(page1=b' /Contents 5 0 R', content=GENUINE, *, sticker=STICKER, resources=b'', catalog=b'', trailer=b''):
-    """Two pages. Page 1 is ``_head(resources) + page1``; object 5 holds ``content``, 6 a plain /Link, 7 the
-    ``sticker`` form, 8 a /Square sticker with an /AP, 9 a blank stream, 12 an optional-content group; page 2
-    (10, 11) an ordinary text layer."""
+def _doc(page1=b' /Contents 5 0 R', content=GENUINE, *, sticker=STICKER, resources=b'', catalog=b'', trailer=b'',
+         content_head=b'<<', content_tail=b''):
+    """Two pages. Page 1 is ``_head(resources) + page1``; object 5 holds ``content`` (its dictionary
+    ``content_head`` /Length n ``content_tail``), 6 a plain /Link, 7 the ``sticker`` form, 8 a /Square sticker
+    with an /AP, 9 a blank stream, 12 an optional-content group; page 2 (10, 11) an ordinary text layer."""
     out, off = bytearray(b'%PDF-1.4\n'), {}
 
     def obj(n, body):
@@ -46,7 +48,7 @@ def _doc(page1=b' /Contents 5 0 R', content=GENUINE, *, sticker=STICKER, resourc
     obj(2, b'<< /Type /Pages /Kids [3 0 R 10 0 R] /Count 2 >>')
     obj(3, _head(resources) + page1 + b' >>')
     obj(4, FONT)
-    obj(5, _stream(b'<<', content))
+    obj(5, _stream(content_head, content, content_tail))
     obj(6, b'<< /Type /Annot /Subtype /Link' + RECT + b' /Border [0 0 0] >>')
     obj(7, _stream(FORM, sticker))
     obj(8, b'<< /Type /Annot /Subtype /Square' + RECT + b' /F 4 /AP << /N 7 0 R >> >>')
@@ -145,6 +147,71 @@ class AKeyNamedTwiceRefusesTheFile(SimpleTestCase):
         with patch.object(pdf_pdfium_check, 'judge_pages', side_effect=swallowed):
             self.assertFalse(_drawn(_doc()))
             self.assertFalse(any(_texts(_doc())))
+
+
+def _flate_twice(second=b'/FlateDecode', first=b'/FlateDecode', tail=b''):
+    """Object 5 as the genuine offer letters write it: '/Filter X /Length n /Filter Y', the data deflated."""
+    return _doc(content=zlib.compress(GENUINE), content_head=b'<< /Filter ' + first,
+                content_tail=b' /Filter ' + second + tail)
+
+
+def _reason(pdf):
+    from apps.scholarship.pdf_render_check import render_refusal
+    pdf_pages._layer_memo_clear()
+    return render_refusal(pdf, lambda n: range(n))[1]
+
+
+_DICT_REFUSAL = 'OverBudget: a dictionary the gate and the renderer may read differently'
+
+
+class ARepeatBothReadersReadAlike(SimpleTestCase):
+    """TD-NEW-gate-genuine-refusals part 3: the two repeated keys genuine letters carry pass; just outside refuses.
+    Measured (pypdf 6.21.4 lenient, pypdfium2 4.30.0): pypdf keeps the first copy, pdfium the last; a byte-identical
+    name is the same either way, and a trailer's /Info (metadata only) leaves every page drawn the same."""
+
+    def test_a_name_named_twice_alike_passes(self):
+        pdf = _flate_twice()                                             # 2 offer letters' content stream shape
+        self.assertIsNone(_reason(pdf))
+        self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
+
+    def test_info_named_twice_in_the_trailer_passes(self):
+        pdf = _doc(trailer=b' /Info 12 0 R /Info 6 0 R')                 # 4 files' trailer shape
+        self.assertIsNone(_reason(pdf))
+        self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
+
+    def test_just_outside_the_rule_refuses(self):
+        cases = {
+            'another name': _flate_twice(b'/ASCIIHexDecode'),            # pdfium decodes by the LAST /Filter
+            'same name, other spelling': _flate_twice(b'/Flate#44ecode'),
+            'other spelling first': _flate_twice(first=b'/Flate#44ecode'),
+            'a number alike': _doc(content_tail=b' /Length %d' % len(GENUINE)),
+            'Info in the catalog': _doc(catalog=b' /Info 12 0 R /Info 6 0 R'),
+            'Info in the trailer, not a reference': _doc(trailer=b' /Info 12 0 R /Info << /Title (X) >>'),
+            'Info in the trailer, alike, not a reference': _doc(trailer=b' /Info << >> /Info << >>'),
+            'Root in the trailer, alike': _doc(trailer=b' /Root 1 0 R'),
+            'Info in a page': _doc(b' /Contents 5 0 R /Info 12 0 R /Info 6 0 R'),
+            'a name alike, then a null key': _flate_twice(tail=b' null /X'),
+        }
+        for name, pdf in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_reason(pdf), _DICT_REFUSAL)
+                self.assertFalse(any(_texts(pdf)))
+
+    def test_the_trailer_tail(self):
+        from apps.scholarship.pdf_dict_keys import _TRAILER_TAIL
+        for before, ok in ((b'0 n \ntrailer\n', True), (b'trailer', True), (b'\rtrailer \r\n', True),
+                           (b'/trailer ', False), (b'xtrailer\n', False), (b'trailer %c\n', False),
+                           (b'trailer\n/X ', False), (b'trailer\x0b', False)):
+            with self.subTest(before):
+                self.assertEqual(bool(_TRAILER_TAIL.search(before)), ok)
+
+    def test_regression_a_plain_pypdf_keeps_the_first_and_the_repeat_never_sticks(self):
+        from pypdf import PdfReader
+        pdf = _doc(trailer=b' /Info 12 0 R /Info 6 0 R')
+        self.assertEqual(PdfReader(io.BytesIO(pdf)).trailer.raw_get('/Info').idnum, 12)   # the FIRST copy
+        self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
+        self.assertFalse(any(_texts(PROBES['d3_contents_only'])))       # the next file's repeat still refuses
+        self.assertEqual(_texts(_flate_twice()), ['GENUINE', PAGE_TWO])
 
 
 class PdfiumJudgesABlankPageToo(SimpleTestCase):
