@@ -13,6 +13,7 @@ from .views_profile import AdminProfileView
 from .views_staff import (AdminDeleteView, AdminInviteView, AdminListView, AdminResendView,
                           AdminRevokeView)
 from .views_staff_list import StaffListView
+from .views_waiting import WaitingToReplyView
 from .views_referral_partners import AdminReferralPartnerDetailView, AdminReferralPartnerListView
 
 urlpatterns = [
@@ -33,6 +34,7 @@ urlpatterns = [
     path('admin/referral-partners/<int:org_id>/', AdminReferralPartnerDetailView.as_view(),
          name='admin-referral-partner-detail'),
     path('admin/admins/', AdminListView.as_view(), name='admin-list'),
+    path('admin/waiting-to-reply/', WaitingToReplyView.as_view(), name='admin-waiting-to-reply'),   # S6b-2c Q4
     path('admin/staff/', StaffListView.as_view(), name='admin-staff-list'),   # M1a: the Staff list
     path('admin/admins/<int:admin_id>/', AdminDeleteView.as_view(), name='admin-delete'),
     path('admin/admins/<int:admin_id>/revoke/', AdminRevokeView.as_view(), name='admin-revoke'),

@@ -113,17 +113,21 @@ def sole_org_admin_ids(caller, targets, whole=False):
             or _last_holder(t, holders & rows.get(t.owning_organisation_id, set()))}
 
 
-def delete_fields(caller, target, work=None, sole=None):
+def delete_fields(caller, target, work=None, sole=None, invitations=None):
     """`work`, `deletable`, `delete_never` and `revocable` for one row. ``work`` is the row's entry of
     `staff_footprint.footprints` (a table) or None to read this one person's; ``sole`` is the table's
     `sole_org_admin_ids`, or None to ask for this one person. TD-616 (sprint S1): not `deletable` while
-    in a group (`staff_tables.groups_to_leave`, the `in_a_group` refusal of every Delete door)."""
+    in a group (`staff_tables.groups_to_leave`, the `in_a_group` refusal of every Delete door).
+    S6b-2c: ``invitations`` (the target's preloaded rows, a list; a table passes them so no query is made per
+    row) judges a bare invitee by its INTENDED role (`staff_fence.manageable_as_invited`); None = the plain fence."""
     from . import staff_tables
+    from .staff_fence import manageable_as_invited
     from .views_admin import _deletable_now, _staff_target_manageable, scholarship_staff
     if work is None:
         staff_footprint, _ = scholarship_staff()
         work = staff_footprint.footprint(target)
-    manageable = _staff_target_manageable(caller, target)
+    manageable = (_staff_target_manageable(caller, target) if invitations is None
+                  else manageable_as_invited(caller, target, invitations))
     alone = manageable and (target.id in sole if sole is not None else is_sole_org_admin(target))
     # `_deletable_now` with NO work answers the rule alone: may this caller ever delete this row?
     never = alone or target.pk == caller.pk or not _deletable_now(caller, target, work={})   # M1a: never yourself

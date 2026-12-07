@@ -268,8 +268,10 @@ class AdminInvitationCancelView(_ReviewersBase):
     ⚠ **THE LINK STOPS WORKING.** A SPONSOR invitation carries no credential: once withdrawn it no
     longer closes on their registration (`views_sponsor._close_admin_invitation`) nor files them
     into its gifts (`sponsor_signup.signup_programmes_for`) — both skip withdrawn ones. A STAFF
-    invitation provisioned an account with a temporary password up front. Since sprint S1b (owner,
-    2026-11-19, TD-615) withdrawing it ARCHIVES that never-used account in the same step
+    invitation provisioned an account with a temporary password up front. Since S6b-2c (owner Q2) withdrawing
+    it DELETES that never-signed-in invitee (`staff_invitee.erase_locked`: row, role history, invitations, and
+    the login when ours and unused): it holds no work. Before that (S1b, 2026-11-19, TD-615) it ARCHIVED the
+    never-used account in the same step; that remains the fallback for a row carrying a trace
     (`staff_archive.archive_locked`, the archive Delete uses): off every group table and picker, its
     login retired after the commit (`staff_lifecycle.retire_login`), and the address free to be invited
     again (the re-invite restores the same row). Decided under the row lock: refused `400 not_open` if
@@ -351,7 +353,10 @@ class AdminInvitationCancelView(_ReviewersBase):
             if archive:
                 # S1b (owner, 2026-11-19): the archive Delete uses, refusals and all. It also cancels
                 # their other open invitations, leaves mentoring and clears the login link.
-                done = courses_public.staff_archive.archive_locked(admin, row)
+                # S6b-2c (owner Q2): a never-signed-in invitee holds no work, so it is DELETED, not archived
+                # (`staff_invitee.erase_locked`); only a trace-carrying row falls back to the archive.
+                done = (courses_public.staff_invitee.erase_locked(admin, row)
+                        or courses_public.staff_archive.archive_locked(admin, row))
                 if done.error:
                     transaction.set_rollback(True)
                     return courses_public.staff_archive.refusal(row.name, done)

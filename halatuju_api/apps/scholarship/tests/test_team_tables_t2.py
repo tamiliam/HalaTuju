@@ -493,7 +493,7 @@ class Invitations(TestCase):
             partner_admin=account, credential_issued=False, ttl_days=7)
         r = authed_client(self.lead).post(f'/api/v1/admin/invitations/{inv.pk}/cancel/', {}, format='json')
         self.assertEqual(r.status_code, 200, r.content[:300])
-        self.assertTrue(Invitation.objects.filter(pk=inv.pk, revoked_at__isnull=False).exists())
+        self.assertFalse(Invitation.objects.filter(pk=inv.pk).exists())   # S6b-2c: an invitee is deleted
 
 
 class PaymentChainUnchanged(TestCase):

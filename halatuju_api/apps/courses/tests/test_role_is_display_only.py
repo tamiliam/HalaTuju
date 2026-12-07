@@ -223,6 +223,8 @@ ALLOWLIST = {
         'the roster lists staff kinds'),
     'courses/views_staff.py::AdminRevokeView._revoke_locked': ('GATE-LEFT', 'target rule',
         'the sole-org-admin guard on the locked TARGET row; list K, M3b'),
+    'courses/views_waiting.py::WaitingToReplyView.get': ('DISPLAY', 'account kind',
+        'leaves out the source, mentor and super logins from the list of invitees'),
     'courses/views_staff.py::_listed_on_people': ('DISPLAY', 'T5a tables',
         'who is listed on People'),
     'courses/views_staff_list.py::StaffListView.get': ('DISPLAY', 'account kind',

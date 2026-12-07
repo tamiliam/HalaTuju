@@ -66,8 +66,8 @@ from .staff_gift import _gift_refusal as gift_refusal
 from .staff_gift import _not_found as gift_not_found
 from .staff_gift import resolve_gifts
 from . import (
-    org_config, password_change_flag, staff_activity_hook, staff_archive, staff_gift, staff_membership,
-    staff_permissions, staff_reinvite, staff_tables, supabase_admin, theme_tokens, theme_versions,
+    org_config, password_change_flag, staff_activity_hook, staff_archive, staff_gift, staff_invitee,
+    staff_membership, staff_permissions, staff_reinvite, staff_tables, supabase_admin, theme_tokens, theme_versions,
 )
 from .tvet_families import family_of
 from .tvet_institutions import HELD
@@ -95,7 +95,7 @@ __all__ = [
     'gift_as_id', 'gift_refusal', 'gift_not_found', 'resolve_gifts',
     'contrast',
     # Module doors (F2b stage 2): the object IS the home module, so patches on it keep working.
-    'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_membership',
+    'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_invitee', 'staff_membership',
     'staff_permissions', 'staff_reinvite', 'staff_tables', 'supabase_admin',
     'theme_tokens', 'theme_versions',
     # H3b: the organisation tunables door, for new scholarship callers (older ones still import it

@@ -54,8 +54,11 @@ class R1AnOrgAdminCannotManageASupersOrgAdminInviteeTest(_Base):
         self.assertEqual((inv.role, inv.invited_by_id, inv.revoked_at), ('org_admin', self.super.pk, None))
 
     def _revoke(self, target):
-        return authed_client(self.lead).patch(f'/api/v1/admin/admins/{target.pk}/revoke/', {'action': 'revoke'},
-                                              format='json')
+        with patch('apps.courses.supabase_admin.read_auth_user', side_effect=lambda uid: {'id': uid, 'last_sign_in_at': None, 'identities': [{'provider': 'email'}],
+                                                                'app_metadata': {'must_change_password': True}}), \
+                patch('apps.courses.supabase_admin.delete_auth_user', return_value='deleted'):
+            return authed_client(self.lead).patch(f'/api/v1/admin/admins/{target.pk}/revoke/',
+                                                  {'action': 'revoke'}, format='json')
 
     def _resend(self, target):
         with patch(RESET, return_value=('pw', None)) as reset, patch(MAIL, return_value=True):
@@ -74,7 +77,7 @@ class R1AnOrgAdminCannotManageASupersOrgAdminInviteeTest(_Base):
         self.assertEqual(self._revoke(self.theirs).status_code, 404)
         self._untouched()
         self.assertEqual(self._revoke(self.own).status_code, 200)
-        self.assertFalse(PartnerAdmin.objects.get(pk=self.own.pk).is_active)
+        self.assertFalse(PartnerAdmin.objects.filter(pk=self.own.pk).exists())   # S6b-2c: an invitee is deleted
 
     def test_delete_refused_for_theirs_either_way_allowed_for_own(self):
         self.assertEqual(self.delete(self.lead, self.theirs).status_code, 404)

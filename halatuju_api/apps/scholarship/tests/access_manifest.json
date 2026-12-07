@@ -288,6 +288,20 @@
    "note": ""
   },
   {
+   "route": "api/v1/admin/waiting-to-reply/",
+   "method": "get",
+   "allow": [
+    "super",
+    "org_admin_a",
+    "admin_a",
+    "org_admin_b"
+   ],
+   "hide": [],
+   "object": null,
+   "flags": [],
+   "note": "S6b-2c Q4: the staff list's own door (team_roster)"
+  },
+  {
    "route": "api/v1/admin/admins/<int:admin_id>/",
    "method": "delete",
    "allow": [

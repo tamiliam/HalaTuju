@@ -495,6 +495,8 @@ V2_DOOR_MODULES = {
     'courses/views_staff.py',
     # M1a: the Staff list, the SAME team_roster door (parity: test_m1a_staff_list's gate tests)
     'courses/views_staff_list.py',
+    # S6b-2c: Waiting to reply, the SAME team_roster door (parity: test_s6b2c_invitee_delete's gate test)
+    'courses/views_waiting.py',
     # S2 / M4a: Payments read (`may_read`: the old keys, or the payments_read door — View or the powers)
     'scholarship/payments_chain.py',
     # S3 / M4b: the credit seats (maker: sponsors.edit; checker: sponsors.check; cancel: sponsors.edit)

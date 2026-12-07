@@ -10795,3 +10795,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-NEW-S6b-autojoin] The test suite's auto-join hook can hide a writer that forgets to join - low
 
 **Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b review).** The autouse `post_save` hook in `conftest.py` (`factories.seed_joined`) joins every labelled `PartnerAdmin` a test creates, the shape D1 leaves in production. A production writer that sets a role label but forgets to join would therefore pass every test that relies on the hook. The guard file `apps/courses/tests/test_s6b_writers_join.py` drives each writer of a labelled row with the hook off, so it covers today's writers; a NEW writer needs a line there. The hook itself is not restricted. **Fix:** none needed beyond adding each new writer to the guard file. *(S6b)*
+
+### [TD-NEW-S6b-list-fence] Three delete_fields callers still judge by the bare label - low
+
+**Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b-2c).** The People list (`views_staff`) now judges `manageable` and `delete_fields` by the intended role through `manageable_as_invited`, using one preloaded invitation query (no per-row query). The other callers of `staff_delete_rules.delete_fields` (`scholarship/staff_list.py`, `views_admin/reviewers.py`, `views_admin/staff.py` person page) have no preload and would pay a query per row, so they still use the plain fence on the bare `member` label. **Fix:** give each a `_invitations_grouped` preload and pass `invitations=`. *(S6b-2c)*

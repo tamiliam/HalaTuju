@@ -43,9 +43,9 @@ class StaffInvitationLogTest(TestCase):
         admin = make_admin('reviewer', email=EMAIL, first_seen_at=None)
         with mock.patch('apps.scholarship.invitations.create_or_refresh', _boom), \
                 self.assertLogs(LOGGER, level='WARNING') as cm:
-            out = views_admin._record_invitation(
-                admin, 'reviewer', None, invited_by=None, credential_issued=False)
-        self.assertIsNone(out)
+            with self.assertRaises(BoomError):   # S6b-2c: transactional, no longer swallowed
+                views_admin._record_invitation(
+                    admin, 'reviewer', None, invited_by=None, credential_issued=False)
         _assert_clean_log(self, cm, pk=admin.pk)
         self.assertIn('Could not record the invitation', '\n'.join(cm.output))
 

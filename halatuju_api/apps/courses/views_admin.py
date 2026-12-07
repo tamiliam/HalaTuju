@@ -21,7 +21,7 @@ from collections import Counter
 import requests as http_requests
 from django.conf import settings
 from django.utils import timezone
-from django.db import connection
+from django.db import connection, transaction
 from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -171,24 +171,31 @@ class PartnerAdminMixin:
         return None, None, admin
 
 
-def _invitations_for(admins):
-    """`{partner_admin_id: Invitation}` for a page of staff, in ONE query.
+def _invitations_grouped(admins):
+    """`{partner_admin_id: [Invitation, ...]}` (newest first) for a page of staff, in ONE query.
 
     Two multi-valued relations counted in one queryset multiply each other, and an invitation is
     multi-valued per admin (a superseded grant leaves its history behind). So this is fetched
-    separately and joined in Python — the same discipline `_reviewer_workloads` documents.
+    separately and joined in Python — the same discipline `_reviewer_workloads` documents. S6b-2c: the whole
+    list per admin, so a table can judge a bare invitee by its intended role (`staff_fence.intended_role`)
+    with no query per row.
     """
     try:
         from apps.scholarship import public as scholarship_public
         Invitation = scholarship_public.Invitation
         out = {}
         for inv in (Invitation.objects.filter(audience='staff', partner_admin__in=admins)
-                    .order_by('partner_admin_id', '-created_at')):
-            out.setdefault(inv.partner_admin_id, inv)   # newest per admin wins
+                    .order_by('partner_admin_id', '-created_at', '-pk')):
+            out.setdefault(inv.partner_admin_id, []).append(inv)
         return out
     except Exception as exc:   # noqa: BLE001 — the staff table must render without it
         logger.warning('Could not load invitations for the staff list: %s', type(exc).__name__)
         return {}
+
+
+def _invitations_for(admins):
+    """`{partner_admin_id: Invitation}`: the NEWEST invitation per admin, in ONE query (`_invitations_grouped`)."""
+    return {pk: invs[0] for pk, invs in _invitations_grouped(admins).items()}
 
 
 def _invitation_dict(inv):
@@ -212,9 +219,12 @@ def _invitation_dict(inv):
 def _record_invitation(created_admin, role, organisation, *, invited_by, credential_issued):
     """Write the `Invitation` row for a staff invite that has just been provisioned.
 
-    ⚠ **BEST-EFFORT, ALWAYS.** The account exists and the email is about to go; failing the invite
-    because we could not file our own paperwork would be the tail wagging the dog. Returns None on
-    failure, and the callers below tolerate that.
+    ⚠ **TRANSACTIONAL, NOT BEST-EFFORT (S6b-2c).** It used to swallow a failure and return None, leaving an
+    invitee with no invitation: a bare row nobody could classify. It now writes inside its own savepoint and
+    RAISES on failure (the class only is logged, TD-862). The callers run it in the same transaction as the
+    account row it records (`AdminInviteView`) and answer 502 `invite_record_failed` with nothing left behind;
+    the Resend answers the same before any email. A Supabase login made just before stays: it is ours and
+    unused, so the next invite of the address adopts it (`staff_lifecycle.adoptable_login`).
 
     Imported inside the function: `courses` must not import `scholarship` at module scope (the
     dependency runs the other way), which is the same discipline `AdminRoleView` already follows
@@ -222,14 +232,15 @@ def _record_invitation(created_admin, role, organisation, *, invited_by, credent
     """
     try:
         from apps.scholarship import public as scholarship_public
-        return scholarship_public.invitations.create_or_refresh(
-            audience='staff', email=created_admin.email, name=created_admin.name, role=role,
-            organisation=organisation, partner_admin=created_admin,
-            invited_by=invited_by,   # TD-444: the caller's admin; a Resend's refresh keeps the first
-            credential_issued=credential_issued)
+        with transaction.atomic():
+            return scholarship_public.invitations.create_or_refresh(
+                audience='staff', email=created_admin.email, name=created_admin.name, role=role,
+                organisation=organisation, partner_admin=created_admin,
+                invited_by=invited_by,   # TD-444: the caller's admin; a Resend's refresh keeps the first
+                credential_issued=credential_issued)
     except Exception as exc:   # noqa: BLE001
         logger.warning('Could not record the invitation for admin %s: %s', created_admin.pk, type(exc).__name__)
-        return None
+        raise
 
 
 def _record_invitation_send(inv, ok, error='', actor=None):

@@ -56,10 +56,9 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
             self.add_to_mentors(self.lead_again, account, status=400)
             self.link_mentor(account)
         self.assertEqual(self.cancel(self.lead_again, first).status_code, 200)
-        first.refresh_from_db()
-        self.revoked_at = first.revoked_at
+        self.assertFalse(PartnerAdmin.objects.filter(pk=account.pk).exists())   # S6b-2c Q2: Cancel DELETES
         inv, back = self.invite(self.lead_again, email=AGAIN, uid='uid-again-2')
-        self.assertEqual(back.pk, account.pk)          # the same row, restored (M1a)
+        self.assertNotEqual(back.pk, account.pk)       # a brand-new row: nothing of the old one is left
         return first, inv, back
 
     def add_to_mentors(self, lead, account, status=201):
@@ -139,13 +138,11 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
                          self.first_sign_in(new, inv_new, self.lead_new, self.org_new))
         inv_again.refresh_from_db()
         self.assertIsNotNone(inv_again.accepted_at)
-        old.refresh_from_db()
-        self.assertIsNone(old.accepted_at)                      # the cancelled one is never "accepted"
-        self.assertEqual(old.revoked_at, self.revoked_at)       # and its record is untouched
+        self.assertFalse(Invitation.objects.filter(pk=old.pk).exists())   # the cancelled one went with its row
 
-    def test_the_cancelled_invitation_stays_as_the_record_but_on_no_list(self):
+    def test_the_cancelled_invitation_is_gone_and_only_the_new_one_is_listed(self):
         old, inv, again = self.reinvited()
-        self.assertTrue(Invitation.objects.filter(pk=old.pk, revoked_at=self.revoked_at).exists())
+        self.assertFalse(Invitation.objects.filter(pk=old.pk).exists())   # S6b-2c Q2: deleted with its row
         for url in ('/api/v1/admin/invitations/?kind=reviewers',
                     '/api/v1/admin/invitations/?kind=reviewers&all=1'):
             body = authed_client(self.lead_again).get(url).json()
@@ -222,7 +219,7 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         old = self.change(account, self.org_again, self.lead_again)   # a key change before the Cancel
         self.assertEqual(self.cancel(self.lead_again, first).status_code, 200)
         inv, back = self.invite(self.lead_again, email=AGAIN, uid='uid-again-2')
-        self.assertEqual(back.pk, account.pk)
+        self.assertNotEqual(back.pk, account.pk)   # S6b-2c Q2: Cancel deleted the old row
         return old, inv, back
 
     def test_the_changes_list_of_a_re_invited_person_reads_as_a_brand_new_invitees(self):
@@ -234,7 +231,7 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         self.maxDiff = None
         self.assertEqual(got, want)
         self.assertEqual(got['person_page']['history'], [])
-        self.assertTrue(StaffPermissionChange.objects.filter(pk=old.pk, target=again).exists())   # kept
+        self.assertFalse(StaffPermissionChange.objects.filter(pk=old.pk, target=again).exists())   # not theirs
         later = self.change(again, self.org_again, self.lead_again)   # a change after the re-invite shows
         self.assertEqual([h['at'] for h in self.history(self.lead_again, again)],
                          [later.created_at.isoformat().replace('+00:00', 'Z')])
