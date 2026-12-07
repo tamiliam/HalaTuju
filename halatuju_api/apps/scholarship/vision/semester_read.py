@@ -37,7 +37,7 @@ from .schemas import (SEMESTER_CAPTURES, SEMESTER_CUT_OFF, SEMESTER_HINT, SEMEST
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
 #: What this reader asks and stores. Stamped on every read (``semester_reader_version``).
-SEMESTER_READER_VERSION = '1.1.0'
+SEMESTER_READER_VERSION = '1.2.0'
 
 #: Pages shown at most (page 1 in call 1; pages 2 to 4 in call 2).
 MAX_PAGES = 4
@@ -343,6 +343,97 @@ def keeps_wrong_kind(ex: dict) -> bool:
 
 def wrong_document(fields: dict) -> bool:
     """Rule 2 (study 3.4, choice 5a): read as another kind of document AND no CGPA read (a stored
-    value without a CGPA's shape is no CGPA, `cgpa_is_read`)."""
-    return (isinstance(fields, dict) and fields.get('semester_doc_kind') in SEMESTER_WRONG_KINDS
-            and not cgpa_is_read(fields.get('cgpa')))
+    value without a CGPA's shape is no CGPA, `cgpa_is_read`). Or (TD-NEW-SEM320, 1.2.0) a final result
+    from an exam body (`exam_board_result`), whatever kind the AI gave it and whatever CGPA it holds."""
+    return isinstance(fields, dict) and (
+        (fields.get('semester_doc_kind') in SEMESTER_WRONG_KINDS and not cgpa_is_read(fields.get('cgpa')))
+        or bool(exam_board_result(fields)))
+
+
+# ── TD-NEW-SEM320 (owner, 2026-12-06): only a university semester or year result counts ──
+# A final result from another body is the wrong document in the semester slot: an STPM final (Majlis
+# Peperiksaan Malaysia), an SPM slip (Lembaga Peperiksaan) or a Matriculation result. The AI often reads
+# one as a "stage_or_year_result" (it holds a PNGK / CGPA), so the kind alone cannot catch it. Read from
+# the stored fields only (no AI call, no kept text), so a stored read is judged again for free.
+# The body is read off the INSTITUTION (the issuer), using `results_kind`'s fixed markers; a programme
+# counts only when it IS the certificate's full title. A mention of SPM, STPM or Matriculation in a
+# programme or a semester ("DIPLOMA (LEPASAN SPM)") is an entry route, never the issuer.
+# Known limit (review r1): a final read with a school as its institution and no title stays as it is.
+#: The kinds that are a final result from another body (owner rule), in `results_kind.KINDS` words.
+EXAM_BOARD_KINDS = ('stpm', 'spm', 'matric')
+#: A tertiary place named as the institution: its own slip may name an exam as the entry route.
+_TERTIARY = (r'UNIVERSITI|UNIVERSITY|POLITEKNIK|POLYTECHNIC|INSTITUT|INSTITUTE|IPG|AKADEMI|ACADEMY|ASASI'
+             r'|FOUNDATION|UM|UKM|USM|UPM|UTM|UITM|UUM|UTHM|UNIMAS|UMS|UPSI|UMT|UMK|UNISZA|UTEM|UMP|UMPSA'
+             r'|UNIMAP|UPNM|USIM|UIAM|IIUM|UIA|UTP|UTAR|TARUMT|UNITAR|UNITEN|MMU|UCSI')
+#: A college (Kolej Komuniti, a private college) is tertiary too, unless the institution names
+#: Matriculation or Form Six: "Kolej Matrikulasi" and "Kolej Tingkatan Enam" are not.
+_COLLEGE = r'KOLEJ|COLLEGE'
+_FORM_SIX = r'TINGKATAN\s+(?:ENAM|6)|FORM\s+(?:SIX|6)|PRA\W*UNIVERSITI|PRE\W*UNIVERSITY'
+#: A matric NUMBER is no Matriculation body ("MATRICULATION NO 12345", "NO. MATRIK").
+_MATRIC_NUMBER = r'(?:NO|NOMBOR)\W*MATRI[KC]\w*|MATRI[KC]\w*\W*(?:NO|NUMBER|NOMBOR)(?![A-Z])'
+#: The Malaysian boards: MPM (STPM; not on a MUET slip) and the Lembaga Peperiksaan of the Ministry
+#: (SPM; an IPG or any other "Lembaga Peperiksaan" is not it).
+_STPM_BOARD = r'MALAYSIAN\s+EXAMINATIONS\s+COUNCIL'
+_SPM_BOARD = r'LEMBAGA\s+PEPERIKSAAN\s+MALAYSIA'
+_LP, _KPM = r'LEMBAGA\s+PEPERIKSAAN', r'KEMENTERIAN\s+PENDIDIKAN'
+#: An STPM TERM (penggal) slip is not a final: its semester or programme names the term (the words
+#: `stpm_parse._CHECKER` refuses as no final slip) and its label is not the cumulative PNGK. It keeps
+#: today's answer: a Form Six student is asked for a semester result.
+_TERM_WORDS = r'PENGGAL|SEMESTER|TERM'
+
+
+def _word_in(pattern: str, text: str) -> bool:
+    """A whole-word match: a digit is part of the word ("SPM1234" is no SPM)."""
+    return re.search(rf'(?<![A-Z0-9])(?:{pattern})(?![A-Z0-9])', text) is not None
+
+
+#: What may follow a certificate's full title in the programme: its abbreviation and its exam year
+#: (review r2), each at most once, in either order, with spaces or punctuation between.
+_TITLE_TAIL = r'(?:\W*(?:SPM|STPM|(?:19|20)\d\d)){0,2}'
+
+
+def _is_title(programme: str, markers) -> bool:
+    """The programme IS a certificate's full title (the first two `results_kind` markers), with at most
+    its abbreviation and its year after it: "SIJIL PELAJARAN MALAYSIA (SPM)", "SIJIL TINGGI PERSEKOLAHAN
+    MALAYSIA 2024" (review r2). Never a title inside a longer name."""
+    titles = '|'.join(markers[:2])
+    return re.fullmatch(rf'\W*(?:{titles}){_TITLE_TAIL}\W*', programme) is not None
+
+
+def _upper(fields: dict, key: str) -> str:
+    return str(fields.get(key) or '').upper()
+
+
+def exam_board_result(fields) -> str:
+    """The exam body's kind ('stpm', 'spm' or 'matric') when the stored read is a final result from
+    another body (see the block above), else ''. '' when the institution names a tertiary place, when
+    the read points to two of these kinds, and for an STPM term slip.
+
+    Known limits (review r2, left as written): an STPM term slip is told only by a term word in its
+    semester or programme, so a Majlis Peperiksaan slip read with no semester and no CGPA label counts
+    as a final (red); and the tertiary words are matched anywhere in the institution, an address
+    included, so "MAJLIS PEPERIKSAAN MALAYSIA, JALAN UNIVERSITI" is never caught (stays green). A Form Six school's penggal slip with a blank
+    semester, no CGPA label and the programme "SIJIL TINGGI PERSEKOLAHAN MALAYSIA <year>" goes red."""
+    from ..results_kind import _CGPA, _MARKERS, _MPM, _MUET
+    if not isinstance(fields, dict):
+        return ''
+    programme = _upper(fields, 'programme')
+    inst = re.sub(_MATRIC_NUMBER, ' ', _upper(fields, 'institution'))
+    place = re.sub(_FORM_SIX, ' ', inst)
+    named = {k: any(_word_in(p, inst) for p in _MARKERS[k]) for k in EXAM_BOARD_KINDS}
+    college_is_tertiary = not (named['matric'] or place != inst)
+    if _word_in(_TERTIARY, place) or (college_is_tertiary and _word_in(_COLLEGE, place)):
+        return ''
+    seen = {'matric'} if named['matric'] else set()
+    if (named['spm'] or _word_in(_SPM_BOARD, inst) or (_word_in(_LP, inst) and _word_in(_KPM, inst))
+            or _is_title(programme, _MARKERS['spm'])):
+        seen.add('spm')
+    if ((named['stpm'] or _word_in(_MPM, inst) or _word_in(_STPM_BOARD, inst)
+         or _is_title(programme, _MARKERS['stpm'])) and not _word_in(_MUET, f'{inst} | {programme}')):
+        seen.add('stpm')
+    if len(seen) != 1:
+        return ''
+    kind = seen.pop()
+    term_slip = (_word_in(_TERM_WORDS, f"{_upper(fields, 'semester')} | {programme}")
+                 and not _word_in(_CGPA, _upper(fields, 'semester_cgpa_label')))
+    return '' if kind == 'stpm' and term_slip else kind

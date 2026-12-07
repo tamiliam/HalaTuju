@@ -14,8 +14,9 @@ A new read gets, beside the engine's own words:
   and Rule 1 for 'not_printed': 'untied' when the name or the IC is 'not_on_page' (cannot tell where it
   is from or whose it is), else 'not_shown' (an officer note only). '' when the reader gave no state.
 - ``kind_status``: Rule 2, 'not_semester_result' when ``semester_read.wrong_document`` (another kind of
-  document AND no CGPA read); 'match' for a semester result, a stage or year result or a transcript; ''
-  otherwise (another kind WITH a CGPA read: a real result the reader may have mislabelled).
+  document AND no CGPA read; or, TD-NEW-SEM320, an STPM final, SPM or Matriculation result read off
+  the stored fields, ``semester_read.exam_board_result``); 'match' for a semester result, a stage or year
+  result or a transcript; '' otherwise (another kind WITH a CGPA read: a real result the reader may have mislabelled).
 - ``cgpa_status``: 'read', 'not_legible' or 'not_printed' (the reader's state); '' when none was given.
   'check_latest' (amber, officer only) when the CGPA may not be the latest semester's
   (``semester_read.cgpa_may_not_be_latest``): read off page 1 of a file of more than one page, for every
@@ -41,6 +42,19 @@ CHECK_LATEST = 'check_latest'
 def is_new_read(vision_fields) -> bool:
     """True when the stored read was made by the semester reader (it carries the reader's stamp)."""
     return isinstance(vision_fields, dict) and bool(vision_fields.get(STAMP))
+
+
+def stored_verdict(doc_type: str, vision_fields) -> str:
+    """The stored ``student_verdict`` as every reader that asks "did this document read?" must take it.
+    TD-NEW-SEM320 (review r1): a semester reader's read stored as 'ok' that Rule 2 now calls the wrong
+    document (``wrong_document``: an exam-body final) is 'wrong_doc', the same answer as its red Type
+    chip, so the semester ask and the request stay open while the student is asked to upload again.
+    Read at serve time: nothing is written. Every other verdict and document type comes back as stored."""
+    vf = vision_fields if isinstance(vision_fields, dict) else {}
+    sv = vf.get('student_verdict', '') or ''
+    if sv == 'ok' and doc_type == 'semester_result' and is_new_read(vf) and wrong_document(vf.get('fields')):
+        return 'wrong_doc'
+    return sv
 
 
 def reader_state(fields: dict, key: str) -> str:

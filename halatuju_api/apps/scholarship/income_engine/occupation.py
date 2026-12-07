@@ -136,9 +136,13 @@ def _has_read_doc(application, doc_type):
 
     ⚠ TD-282 changed the first argument from the related MANAGER to the APPLICATION, so the read
     can come from the shared snapshot. Both callers already hold the application, and both still
-    ask ``_docs_or_none`` first for the test-double case."""
+    ask ``_docs_or_none`` first for the test-double case.
+
+    TD-NEW-SEM320: the verdict is taken through ``semester_status.stored_verdict``, so a stored 'ok'
+    on an exam-body final in the semester slot does not clear the semester ask."""
+    from ..semester_status import stored_verdict
     for d in live_docs(application, doc_type):
-        if (getattr(d, 'vision_fields', None) or {}).get('student_verdict', '') == 'ok':
+        if stored_verdict(doc_type, getattr(d, 'vision_fields', None)) == 'ok':
             return True
     return False
 
