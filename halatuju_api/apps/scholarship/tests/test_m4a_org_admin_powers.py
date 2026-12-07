@@ -57,10 +57,10 @@ def _fresh(a):
 class TheHelper(TestCase):
     def test_a_migrated_org_admin_holds_it_and_a_null_row_reads_as_holding_it(self):
         org = make_org()
-        lead = make_admin('org_admin', owning_org=org)
+        lead = make_admin('org_admin', owning_org=org, first_seen_at=None)
         self.assertIn(KEY, lead.permissions)                      # 0100's shape
         self.assertTrue(sp.holds_org_admin_powers(lead))
-        null = make_admin('org_admin', owning_org=org, pre_m2b=True)
+        null = make_admin('org_admin', owning_org=org, pre_m2b=True, first_seen_at=None)
         self.assertIsNone(null.permissions)
         self.assertTrue(sp.holds_org_admin_powers(null))          # fail-safe, as `org_admin_v2`
         self.assertIn('manage_team', sp.resolve(null))
@@ -69,7 +69,7 @@ class TheHelper(TestCase):
         org = make_org()
         for role in ('admin', 'finance', 'reviewer', 'qc'):
             with self.subTest(role=role):
-                a = make_admin(role, owning_org=org, permissions=['see_all', KEY])
+                a = make_admin(role, owning_org=org, permissions=['see_all', KEY], first_seen_at=None)
                 self.assertFalse(sp.holds_org_admin_powers(a))
                 self.assertNotIn('manage_team', sp.resolve(a))
                 self.assertNotIn(KEY, v2.effective_v2(a))
@@ -181,7 +181,7 @@ class TheEditor(TestCase):
         cls.lead = make_admin('org_admin', owning_org=cls.org, first_seen_at=timezone.now())
         cls.second = make_admin('org_admin', owning_org=cls.org, first_seen_at=timezone.now())
         cls.boss = make_admin('super', super_admin=True)
-        cls.member = make_admin('admin', owning_org=cls.org)
+        cls.member = make_admin('admin', owning_org=cls.org, first_seen_at=None)
 
     def test_the_card_serves_the_switch_and_its_list(self):
         body = authed_client(self.boss).get(_url(self.lead)).json()
@@ -352,7 +352,7 @@ class AnInviteeIsNotAnOrgAdmin(TestCase):
         from apps.scholarship import invitations
         cls.org = make_org()
         cls.a = make_admin('org_admin', owning_org=cls.org, first_seen_at=timezone.now())
-        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-invitee-b')      # never signed in
+        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-invitee-b', first_seen_at=None)      # never signed in
         cls.boss = make_admin('super', super_admin=True)
         cls.inv = invitations.create_or_refresh(
             audience='staff', email=cls.b.email, role='org_admin', organisation=cls.org, invited_by=cls.boss,
@@ -458,7 +458,7 @@ class AnOrganisationWhoseOnlyOrgAdminIsAnInvitee(TestCase):
     def setUpTestData(cls):
         from apps.scholarship import invitations
         cls.org = make_org()
-        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-only-invitee')   # never signed in
+        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-only-invitee', first_seen_at=None)   # never signed in
         cls.boss = make_admin('super', super_admin=True)
         invitations.create_or_refresh(
             audience='staff', email=cls.b.email, role='org_admin', organisation=cls.org, invited_by=cls.boss,

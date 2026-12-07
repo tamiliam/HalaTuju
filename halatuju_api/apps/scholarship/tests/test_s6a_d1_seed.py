@@ -42,7 +42,7 @@ def make_d1_people(org):
 
     def never(role, **kw):
         with unjoined():   # S6b: an invitee written before S6b holds no membership row (the factory joins)
-            return make_admin(role, owning_org=org, **kw)
+            return make_admin(role, owning_org=org, **{'first_seen_at': None, **kw})
 
     people = {
         'reviewer_null': signed('reviewer'),

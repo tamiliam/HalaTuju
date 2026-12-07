@@ -56,7 +56,7 @@ class TheKeyHoldersKeepTheSameBodyTest(TestCase):
         cls.rv = person('reviewer', 'ZZ Fence Reviewer')
         cls.gone = person('reviewer', 'ZZ Fence Gone', is_active=False)               # inactive: not listed
         cls.pending = make_admin('reviewer', owning_org=cls.org, name='ZZ Fence Pending',
-                                 email=_email('ZZ Fence Pending'))                    # never signed in: not listed
+                                 email=_email('ZZ Fence Pending'), first_seen_at=None)                    # never signed in: not listed
         cls.super = make_working_admin(super_admin=True, name='ZZ Fence Super',     # org-less
                                        email=_email('ZZ Fence Super'))
         cls.case = make_application('assigned', reviewer=cls.rv,
@@ -172,12 +172,12 @@ class EveryoneElseIsRefusedTest(TestCase):
 
     def test_a_never_signed_in_person_is_fenced_by_the_key_not_by_sign_in(self):
         pending_rv = make_admin('reviewer', owning_org=self.org, name='ZZ Shut Pending',
-                                email=_email('ZZ Shut Pending'))
+                                email=_email('ZZ Shut Pending'), first_seen_at=None)
         self.assertIsNone(pending_rv.first_seen_at)
         r = authed_client(pending_rv).get(ASSIGNABLE)
         self.assertEqual((r.status_code, r.json()), (403, ROLE_REFUSAL))
         pending_lead = make_admin('org_admin', owning_org=self.org, name='ZZ Shut Pending Lead',
-                                  email=_email('ZZ Shut Pending Lead'))
+                                  email=_email('ZZ Shut Pending Lead'), first_seen_at=None)
         self.assertIsNone(pending_lead.first_seen_at)
         self.assertEqual(authed_client(pending_lead).get(ASSIGNABLE).status_code, 200)
 

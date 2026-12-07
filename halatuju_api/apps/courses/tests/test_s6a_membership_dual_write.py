@@ -39,7 +39,7 @@ class DerivedRolesTest(_Base):
     def test_nobody_outside_the_team_has_a_role(self):
         self.assertEqual(sm.derived_roles(None), set())
         self.assertEqual(sm.derived_roles(self.super), set())
-        never = make_admin('reviewer', owning_org=self.org)          # an invitee is not a member
+        never = make_admin('reviewer', owning_org=self.org, first_seen_at=None)          # an invitee is not a member
         self.assertEqual(sm.derived_roles(never), set())
         gone = _signed('reviewer', self.org, archived_at=timezone.now())
         self.assertEqual(sm.derived_roles(gone), set())
@@ -149,7 +149,7 @@ class DoorsTest(_Base):
 
     def _bare_invitee(self):
         """S6b: an invite writes a BARE account (`member`, no key, no row); the Invitation holds the role."""
-        t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=self.org, permissions=[])
+        t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=self.org, permissions=[], first_seen_at=None)
         inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
                                             organisation=self.org, invited_by=self.lead, partner_admin=t,
                                             credential_issued=True)
@@ -182,7 +182,7 @@ class DoorsTest(_Base):
 
 def _invited(test):
     """S6b: a bare invitee (`member`, no key, no row) whose open staff Invitation intends Reviewer."""
-    t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=test.org, permissions=[])
+    t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=test.org, permissions=[], first_seen_at=None)
     inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
                                         organisation=test.org, invited_by=test.lead, partner_admin=t,
                                         credential_issued=True)
@@ -258,7 +258,7 @@ class BackfillSeenArrivesTest(_Base):
 
     def test_a_pre_s6b_labelled_row_keeps_its_place(self):
         """Q3: a labelled row from before S6b, never stamped, joins the role its label gave it (D1's rule)."""
-        t = make_admin('reviewer', owning_org=self.org)
+        t = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self._backfill(t)
         self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
 

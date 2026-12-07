@@ -359,7 +359,8 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     ⚠ S4: then 0101 gives "Manage scholar files" (`scholars.approve`) to every team row holding View scholars
     (`0101.plan_row`), as every live stored list holds it after the data step. ``pre_s4=True`` stops after 0100
     (``pre_m4a`` implies it): the row as it stood before 0101, which is ALSO the shape of a team member newly
-    invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off).
+    invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off). S6b A2:
+    the row has SIGNED IN (`first_seen_at` now; only a member holds keys): ``first_seen_at=None`` is an invitee.
 
     ⚠ S6b: the TABLES READ STORED MEMBERSHIP. A labelled team row is made JOINED — the open
     `TeamRoleMembership` rows the D1 seed gives that label and keys (`staff_membership.seat_roles`), as a
@@ -376,14 +377,14 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
         owning_org = owning_org if owning_org is not None else make_org()
         kw['source'] = make_source(organisation=owning_org)
     if role == PartnerAdmin.MENTOR_ROLE and 'mentor' not in kw:
-        kw.setdefault('first_seen_at', timezone.now())   # S7a: its record made, owned by `owning_org`; S6b: a member
-        from apps.scholarship.models import Mentor
+        from apps.scholarship.models import Mentor   # S7a: its record made, owned by `owning_org`
         owning_org = owning_org if owning_org is not None else make_org()
         kw['mentor'] = Mentor.objects.create(organisation=owning_org)
     n = _n()
     kw.setdefault('name', f'Test {role.replace("_", " ").title()} {n}')
     kw.setdefault('email', f'{role}{n}@example.test')
     kw.setdefault('is_active', True)
+    kw.setdefault('first_seen_at', timezone.now())   # S6b A2: a SIGNED-IN member; an invitee passes None
     kw.setdefault('owning_organisation', owning_org)
     # Multi-gift (2026-11-06): ``programme=`` (one gift) or ``gifts=[..]`` become `ReviewerGift`
     # rows through the product's one writer — the old column is never read any more.
@@ -451,9 +452,7 @@ def make_working_admin(role='reviewer', **kw):
     ⚠ Owner rule 2026-12-01: a person who has never signed in (``first_seen_at`` null) is a pending
     invitee — never on a picker and never counted as staff; the Reviewers table and page list them
     labelled "Not signed in yet" (lead ruling B, 2026-12-02) (`staff_lifecycle.has_signed_in` /
-    `staff_permissions.signed_in`). A plain ``make_admin`` row is such an invitee, so a fixture person
-    MEANT to be working staff is made here."""
-    kw.setdefault('first_seen_at', timezone.now())
+    `staff_permissions.signed_in`). S6b A2: ``make_admin`` now defaults to signed in too; this name stays."""
     return make_admin(role, **kw)
 
 

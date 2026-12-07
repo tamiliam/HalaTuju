@@ -184,7 +184,7 @@ class FixA3A4SignInGuardsTest(_Base):
     def _labelled(self, email, *, inv=True, **kw):
         from apps.scholarship.tests.factories import make_admin
         with unjoined():                     # a labelled invitee written before S6b: no row, never signed in
-            acct = make_admin('reviewer', owning_org=self.org, email=email, **kw)
+            acct = make_admin('reviewer', owning_org=self.org, email=email, **{'first_seen_at': None, **kw})
         if inv:
             Invitation.objects.create(audience='staff', email=email, role='reviewer', partner_admin=acct,
                                       organisation=self.org, invited_by=self.lead)
@@ -286,7 +286,7 @@ class FixA5ResendKeepsTheIntendedRoleTest(_Base):
 
     def test_no_recoverable_role_is_refused_409_before_any_reset(self):
         from apps.scholarship.tests.factories import make_admin
-        acct = make_admin('member', owning_org=self.org, email='a5-none@example.com')
+        acct = make_admin('member', owning_org=self.org, email='a5-none@example.com', first_seen_at=None)
         r, reset, sent = self._resend(acct)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'no_intended_role'))
         reset.assert_not_called()

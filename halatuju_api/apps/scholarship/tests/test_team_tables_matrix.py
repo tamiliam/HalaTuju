@@ -377,7 +377,7 @@ class AccessMatrix(TestCase):
         # working staff only (owner, 2026-12-01; the page itself opens for a pending invitee, lead ruling B),
         # so they act on `target_working`, a reviewer who has signed in; otherwise a write would read 404
         # for that reason, not for the fence the matrix measures.
-        cls.target = make_admin('reviewer', owning_org=cls.org)
+        cls.target = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
         cls.target_working = make_admin('reviewer', owning_org=cls.org, first_seen_at=timezone.now())
         cls.target_mentor = Mentor.objects.create(organisation=cls.org)
         cls.people = {}
@@ -400,7 +400,7 @@ class AccessMatrix(TestCase):
                 kw['mentor'] = m
             if spec['role'] == 'partner':
                 kw['org'] = make_org()
-            cls.people[shape] = make_admin(spec['role'], **kw)
+            cls.people[shape] = make_admin(spec['role'], first_seen_at=None, **kw)   # recorded: never signed in
 
     def _fill(self, route):
         """The route with each `<conv:name>` replaced by a real object of organisation A, or MISSING."""
@@ -563,7 +563,7 @@ class T5bQcAlone(AccessMatrix):
         super().setUpTestData()
 
         def person(role, keys):
-            return make_admin(role, owning_org=cls.org, permissions=keys)
+            return make_admin(role, owning_org=cls.org, permissions=keys, first_seen_at=None)
         cls.qc_only = person('qc', ['qc'])
         cls.pairs = ((person('admin', ['qc']), person('admin', ['see_all', 'qc'])),
                      (person('reviewer', ['review', 'qc']), person('reviewer', ['review', 'see_all', 'qc'])))
@@ -599,9 +599,9 @@ class CreditDoors(TestCase):
                                              email='t1-ben@x.test', status='approved')
         SponsorProgrammeMembership.objects.create(sponsor=cls.sponsor, programme=cls.programme,
                                                   status='approved')
-        cls.maker = make_admin('admin', owning_org=cls.org)
+        cls.maker = make_admin('admin', owning_org=cls.org, first_seen_at=None)
         cls.rohini = make_admin('reviewer', owning_org=cls.org,
-                                permissions=['review', 'see_all', 'spending'])
+                                permissions=['review', 'see_all', 'spending'], first_seen_at=None)
 
     def test_she_reads_the_credit_screen_but_records_signs_and_voids_nothing(self):
         client = authed_client(self.rohini)

@@ -42,8 +42,8 @@ class _World(TestCase):
     def setUp(self):
         self.cohort = make_cohort()
         self.org = self.cohort.owning_organisation
-        self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test')
-        self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev@example.test')
+        self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test', first_seen_at=None)
+        self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev@example.test', first_seen_at=None)
         self.app = make_application('assigned', cohort=self.cohort, reviewer=self.reviewer)
         _existed_long_ago(self.oa, self.reviewer)
 
@@ -148,8 +148,8 @@ class TestNoTwinOfALiveRow(_World):
 class TestWhoTheActorIs(_World):
 
     def test_an_ambiguous_email_is_skipped_and_counted(self):
-        _existed_long_ago(make_admin('admin', owning_org=self.org, email='Twin@example.test'),
-                          make_admin('admin', owning_org=self.org, email='twin@example.test'))
+        _existed_long_ago(make_admin('admin', owning_org=self.org, email='Twin@example.test', first_seen_at=None),
+                          make_admin('admin', owning_org=self.org, email='twin@example.test', first_seen_at=None))
         self._event(by_email='twin@example.test')
         report = self.report()
         self.assertFalse(_rebuilt().filter(verb=V.ASSIGNED).exists())
@@ -178,7 +178,7 @@ class TestWhoTheActorIs(_World):
 class TestPurgedSubjects(_World):
 
     def test_a_deleted_staff_subject_still_rebuilds_with_no_subject(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         change = StaffPermissionChange.objects.create(
             target=target, target_email=target.email, organisation=self.org, kind='edit',
             before=['review'], after=['review', 'spending'], changed_by_email='oa@example.test')

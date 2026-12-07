@@ -45,7 +45,7 @@ class _Base(TestCase):
         mail.outbox = []
         self.org = make_org()
         self.other = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org, name='Sampel')
+        self.lead = make_admin('org_admin', owning_org=self.org, name='Sampel', first_seen_at=None)
         self.cohort = make_cohort(owning_organisation=self.org)
 
     def act(self, caller, table, target, action, dry_run=False):
@@ -105,7 +105,7 @@ class AddToAdmins(_Base):
 
     def test_a_pure_mentor_login_becomes_an_admin_holding_see_all_and_scholars_and_keeps_mentoring(self):
         from django.utils import timezone
-        m = make_admin('mentor', owning_org=self.org)
+        m = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=m.pk).update(first_seen_at=timezone.now())
         self.assertIn(m.pk, self.candidates(self.lead, 'admins'))
         r = self.act(self.lead, 'admins', m, 'add')
@@ -146,7 +146,7 @@ class AddToReviewers(_Base):
 
     def test_a_pure_mentor_login_becomes_a_reviewer_on_the_preset(self):
         from django.utils import timezone
-        m = make_admin('mentor', owning_org=self.org)
+        m = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=m.pk).update(first_seen_at=timezone.now())
         self.assertEqual(self.act(self.lead, 'reviewers', m, 'add').status_code, 200)
         m = self.fresh(m)
@@ -156,7 +156,7 @@ class AddToReviewers(_Base):
     def test_the_add_sheet_offers_members_only_never_a_never_signed_in_invitee(self):
         """S6b (owner Q1, reverses 2 Dec "a pending invitee stays addable"): an invitee is not a member, so
         the Add sheet never offers them and the Add refuses them (``not_arrived``); a member is offered."""
-        pending = make_admin('admin', owning_org=self.org)
+        pending = make_admin('admin', owning_org=self.org, first_seen_at=None)
         working = make_working_admin('admin', owning_org=self.org)
         r = authed_client(self.lead).get(CANDIDATES.format('reviewers'))
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -168,24 +168,24 @@ class AddToReviewers(_Base):
 
 class Fences(_Base):
     def test_only_a_super_or_an_org_admin_knocks(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         for role in ('admin', 'finance', 'qc', 'reviewer'):
-            caller = make_admin(role, owning_org=self.org)
+            caller = make_admin(role, owning_org=self.org, first_seen_at=None)
             self.assertEqual(self.act(caller, 'admins', rev, 'add').status_code, 403, role)
             self.assertEqual(authed_client(caller).get(CANDIDATES.format('admins')).status_code, 403, role)
-        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
         self.assertEqual(self.act(rohini, 'admins', rev, 'add').status_code, 403)
         self.assertIsNone(self.fresh(rev).permissions)
 
     def test_another_organisations_people_are_404_and_never_listed(self):
-        theirs = make_admin('reviewer', owning_org=self.other)
+        theirs = make_admin('reviewer', owning_org=self.other, first_seen_at=None)
         self.assertEqual(self.act(self.lead, 'admins', theirs, 'add').status_code, 404)
         self.assertEqual(self.act(self.lead, 'reviewers', theirs, 'remove').status_code, 404)
         self.assertNotIn(theirs.pk, self.candidates(self.lead, 'admins'))
         self.assertIsNone(self.fresh(theirs).permissions)
 
     def test_a_revoked_person_is_not_offered_and_cannot_be_re_added(self):
-        gone = make_admin('reviewer', owning_org=self.org, is_active=False)
+        gone = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         self.assertNotIn(gone.pk, self.candidates(self.lead, 'admins'))
         r = self.act(self.lead, 'admins', gone, 'add')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'not_active'))
@@ -206,7 +206,7 @@ class Fences(_Base):
 
 class Remove(_Base):
     def test_rohini_leaves_admins_keeping_review_only(self):
-        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
         r = self.act(self.lead, 'admins', rohini, 'remove')
         self.assertEqual(r.status_code, 200, r.content[:300])
         rohini = self.fresh(rohini)
@@ -214,7 +214,7 @@ class Remove(_Base):
         self.assertEqual(st.tables(rohini), ('reviewers',))
 
     def test_rohini_leaves_reviewers_and_becomes_an_admin_with_her_admin_keys(self):
-        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
         dry = self.act(self.lead, 'reviewers', rohini, 'remove', dry_run=True).json()
         self.assertTrue(dry['opens_admin_pages'])                 # Q2b: a GAIN, said in plain words first
         self.assertEqual(self.act(self.lead, 'reviewers', rohini, 'remove').status_code, 200)
@@ -225,7 +225,7 @@ class Remove(_Base):
         self.assertTrue(st.may_do_admin_work(rohini))             # one Admin, as an invited Admin
 
     def test_an_admin_with_review_leaves_admins_and_becomes_a_reviewer(self):
-        adm = make_admin('admin', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        adm = make_admin('admin', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
         self.assertEqual(self.act(self.lead, 'admins', adm, 'remove').status_code, 200)
         adm = self.fresh(adm)
         self.assertEqual((adm.role, adm.permissions), ('reviewer', ['review']))
@@ -233,16 +233,16 @@ class Remove(_Base):
 
     def test_an_admin_with_qc_leaves_admins_and_becomes_qc_keeping_see_all_for_qc(self):
         adm = make_admin('admin', owning_org=self.org,
-                         permissions=['see_all', 'qc', 'spending', 'payments_prepare'])
+                         permissions=['see_all', 'qc', 'spending', 'payments_prepare'], first_seen_at=None)
         self.assertEqual(self.act(self.lead, 'admins', adm, 'remove').status_code, 200)
         adm = self.fresh(adm)
         self.assertEqual((adm.role, adm.permissions), ('qc', ['see_all', 'qc']))
 
     def test_the_last_table_is_refused_revoke_instead(self):
-        adm = make_admin('admin', owning_org=self.org)
+        adm = make_admin('admin', owning_org=self.org, first_seen_at=None)
         r = self.act(self.lead, 'admins', adm, 'remove')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'last_table'))
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self.act(self.lead, 'reviewers', rev, 'remove').json()['code'], 'last_table')
 
     def test_only_mentors_left_is_refused_for_one_who_never_signed_in(self):
@@ -250,14 +250,14 @@ class Remove(_Base):
         # staff mentor who has never signed in is still refused. S6b (owner 6 Dec: only members hold roles):
         # such a row does not mentor at all (`mentors_now`), so Admins is its LAST table: `last_table`.
         from apps.scholarship.models import Mentor
-        adm = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+        adm = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
         self.assertIsNone(adm.first_seen_at)
         r = self.act(self.lead, 'admins', adm, 'remove')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'last_table'))
         self.assertFalse(adm.mentors_now)
 
     def test_reviewers_refused_while_open_cases_remain(self):
-        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
         make_application('assigned', reviewer=rohini, cohort=self.cohort)
         r = self.act(self.lead, 'reviewers', rohini, 'remove')
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_open_cases'))
@@ -289,7 +289,7 @@ class Remove(_Base):
 
     def test_td560_a_holder_who_never_signed_in_takes_no_check_away(self):
         # TD-560 (S2 / M4a): they never armed it, so their leaving says nothing about it.
-        never = make_admin('admin', owning_org=self.org, permissions=['review', 'see_all', 'payments_approve'])
+        never = make_admin('admin', owning_org=self.org, permissions=['review', 'see_all', 'payments_approve'], first_seen_at=None)
         self.assertFalse(self.act(self.lead, 'admins', never, 'remove', dry_run=True).json()['finance_check_off'])
 
     def test_td475_with_another_holder_the_credit_check_stays(self):
@@ -300,11 +300,11 @@ class Remove(_Base):
         self.assertFalse(self.act(self.lead, 'admins', fin, 'remove', dry_run=True).json()['finance_check_off'])
 
     def test_the_list_serves_where_remove_is_accepted(self):
-        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
         make_application('assigned', reviewer=rohini, cohort=self.cohort)
         from django.utils import timezone
         adm = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now())
-        never = make_admin('admin', owning_org=self.org)    # TD-606: never signed in
+        never = make_admin('admin', owning_org=self.org, first_seen_at=None)    # TD-606: never signed in
         rows = {a['id']: a for a in authed_client(self.lead).get('/api/v1/admin/admins/').json()['admins']}
         self.assertEqual(rows[rohini.pk]['remove'], {'admins': None, 'reviewers': 'has_open_cases'})
         self.assertEqual(rows[rohini.pk]['admin_keys'], ['see_all', 'spending'])
@@ -355,25 +355,25 @@ class OrgAdminJoinsReviewers(_Base):
         stored = self.fresh(self.lead).permissions        # a body without page keys keeps them (M2b)
         self.assertEqual(stored[:4], ['review', 'see_all', 'scholars', 'qc'])   # scholars.approve implies scholars
         self.assertEqual(set(stored[4:]), set(ORG_ADMIN_MIGRATED) - set(sp.ORG_ADMIN_KEYS))
-        fellow = make_admin('org_admin', owning_org=self.org)
+        fellow = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
         r = authed_client(fellow).patch(f'/api/v1/admin/admins/{self.lead.pk}/permissions/',
                                         {'permissions': ['see_all']}, format='json')
         self.assertEqual(r.status_code, 404)
 
     def test_a_fellow_org_admin_cannot_add_them(self):
-        fellow = make_admin('org_admin', owning_org=self.org)
+        fellow = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self.act(fellow, 'reviewers', self.lead, 'add').status_code, 404)
         self.assertNotIn(self.lead.pk, self.candidates(fellow, 'reviewers'))
         self.assertEqual(self.fresh(self.lead).permissions, list(ORG_ADMIN_MIGRATED))
 
     def test_an_admin_cannot_add_an_org_admin_manage_team_is_no_door(self):
-        adm = make_admin('admin', owning_org=self.org, permissions=['see_all', 'manage_team'])
+        adm = make_admin('admin', owning_org=self.org, permissions=['see_all', 'manage_team'], first_seen_at=None)
         self.assertNotIn('manage_team', sp.resolve(adm))
         self.assertEqual(self.act(adm, 'reviewers', self.lead, 'add').status_code, 403)
         self.assertEqual(self.fresh(self.lead).permissions, list(ORG_ADMIN_MIGRATED))
 
     def test_another_organisation_is_refused(self):
-        theirs = make_admin('org_admin', owning_org=self.other)
+        theirs = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
         self.assertEqual(self.act(self.lead, 'reviewers', theirs, 'add').status_code, 404)
         self.assertEqual(self.act(theirs, 'reviewers', self.lead, 'add').status_code, 404)
 
@@ -407,7 +407,7 @@ class OrgAdminJoinsReviewers(_Base):
         self.assertIn(self.lead.pk, listed())
         # M3b E3 (owner 2026-11-14): nobody gives a case to themselves; the other org admin and a super may.
         self.assertFalse(may_assign_to(self.fresh(self.lead), self.fresh(self.lead)))
-        fellow = make_admin('org_admin', owning_org=self.org)
+        fellow = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
         self.assertTrue(may_assign_to(fellow, self.fresh(self.lead)))
         self.assertTrue(may_assign_to(make_admin('super', super_admin=True), self.fresh(self.lead)))
         for caller, picks in ((self.lead, False), (fellow, True)):
@@ -433,7 +433,7 @@ class OrgAdminJoinsReviewers(_Base):
 class Invitations(TestCase):
     def setUp(self):
         self.org = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org)
+        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
 
     def test_only_admin_and_reviewer_are_invitable_and_old_kinds_stay_cancellable(self):
         r = authed_client(self.lead).get('/api/v1/admin/invitations/?kind=admins')
@@ -467,7 +467,7 @@ class Invitations(TestCase):
 
     def test_an_old_pending_finance_or_qc_invitation_still_accepts_onto_todays_preset(self):
         for role in ('finance', 'qc', 'admin'):
-            account = make_admin(role, owning_org=self.org)     # written when it was sent, before T2
+            account = make_admin(role, owning_org=self.org, first_seen_at=None)     # written when it was sent, before T2
             inv = invitations.create_or_refresh(
                 audience='staff', email=account.email, role=role, organisation=self.org,
                 partner_admin=account, credential_issued=True, ttl_days=7)
@@ -486,7 +486,7 @@ class Invitations(TestCase):
             self.assertEqual(invitations.status_of(inv), 'accepted', role)
 
     def test_an_old_pending_finance_invitation_may_still_be_cancelled_by_the_org_admin(self):
-        account = make_admin('finance', owning_org=self.org)
+        account = make_admin('finance', owning_org=self.org, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=account.pk).update(supabase_user_id=None)
         inv = invitations.create_or_refresh(
             audience='staff', email=account.email, role='finance', organisation=self.org,
@@ -502,16 +502,16 @@ class PaymentChainUnchanged(TestCase):
 
     def test_a_finance_person_is_an_admin_with_approve_and_the_chain_reads_keys(self):
         org = make_org()
-        fin = make_admin('finance', owning_org=org)
+        fin = make_admin('finance', owning_org=org, first_seen_at=None)
         self.assertEqual(st.tables(fin), ('admins',))
         self.assertEqual(sta.table_keys(fin, sta.ADMINS), ['payments_approve'])
         self.assertTrue(fin.has_perm('payments_approve'))
         self.assertFalse(fin.has_perm('payments_prepare'))
-        adm = make_admin('admin', owning_org=org)
+        adm = make_admin('admin', owning_org=org, first_seen_at=None)
         self.assertTrue(adm.has_perm('payments_prepare'))
         self.assertFalse(adm.has_perm('payments_approve'))
         self.assertEqual([a.pk for a in sp.holders(org, 'payments_approve')], [fin.pk])
-        new = make_admin('admin', owning_org=org, permissions=['see_all'])   # an invited Admin
+        new = make_admin('admin', owning_org=org, permissions=['see_all'], first_seen_at=None)   # an invited Admin
         self.assertFalse(any(new.has_perm(k) for k in ('payments_prepare', 'payments_check',
                                                        'payments_approve', 'spending')))
 
@@ -523,7 +523,7 @@ class ChangeRoleUnderT2(TestCase):
 
     def setUp(self):
         self.org = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org)
+        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
 
     def switch(self, target, role, dry_run=False):
         return authed_client(self.lead).patch(f'/api/v1/admin/admins/{target.pk}/role/',
@@ -531,7 +531,7 @@ class ChangeRoleUnderT2(TestCase):
 
     def test_no_switch_into_finance_or_qc(self):
         for start, into in (('admin', 'finance'), ('reviewer', 'qc')):
-            person = make_admin(start, owning_org=self.org)
+            person = make_admin(start, owning_org=self.org, first_seen_at=None)
             stored = person.permissions
             for dry in (True, False):
                 r = self.switch(person, into, dry_run=dry)
@@ -540,7 +540,7 @@ class ChangeRoleUnderT2(TestCase):
             self.assertEqual((person.role, person.permissions), (start, stored))
 
     def test_finance_to_admin_keeps_exactly_payments_approve(self):
-        fin = make_admin('finance', owning_org=self.org)
+        fin = make_admin('finance', owning_org=self.org, first_seen_at=None)
         r = self.switch(fin, 'admin', dry_run=True)
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertFalse(r.json()['permissions_reset'])
@@ -554,7 +554,7 @@ class ChangeRoleUnderT2(TestCase):
         self.assertEqual(sp.resolve(fin), ('payments_approve',))       # no gain (no see_all), no loss
 
     def test_qc_to_reviewer_keeps_see_all_and_qc(self):
-        qc = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'spending'])
+        qc = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'spending'], first_seen_at=None)
         self.assertEqual(self.switch(qc, 'reviewer').status_code, 200)
         qc.refresh_from_db()
         self.assertEqual((qc.role, qc.permissions), ('reviewer', ['see_all', 'qc', 'spending']))
@@ -562,7 +562,7 @@ class ChangeRoleUnderT2(TestCase):
     def test_a_switch_out_equal_to_the_new_preset_is_the_preset_on_both_parts(self):
         # M2b (D7): NULL needs an empty v2 part, so an Admin on its preset stores both parts, not Custom.
         fin = make_admin('finance', owning_org=self.org, pre_s4=True,      # S4: the list as the preset holds it
-                         permissions=['see_all', 'scholars', 'spending', 'payments_prepare'])
+                         permissions=['see_all', 'scholars', 'spending', 'payments_prepare'], first_seen_at=None)
         self.assertEqual(self.switch(fin, 'admin').status_code, 200)
         fin.refresh_from_db()
         self.assertEqual((fin.role, fin.permissions),
@@ -575,7 +575,7 @@ class MayActOnTheLockedRow(_Base):
     of the caller's remit between the view's check and the write is refused."""
 
     def test_a_target_that_left_the_callers_remit_is_refused_under_the_lock(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=rev.pk).update(owning_organisation=self.other)   # moved meanwhile
         with self.assertRaises(sta.Refused) as caught:
             sta.change(rev.pk, sta.ADMINS, 'add', by=self.lead)
@@ -583,7 +583,7 @@ class MayActOnTheLockedRow(_Base):
         self.assertIsNone(self.fresh(rev).permissions)
 
     def test_a_target_promoted_to_org_admin_meanwhile_is_refused(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=rev.pk).update(role='org_admin')
         with self.assertRaises(sta.Refused) as caught:
             sta.change(rev.pk, sta.REVIEWERS, 'add', by=self.lead)

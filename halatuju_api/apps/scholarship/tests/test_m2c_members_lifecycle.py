@@ -165,7 +165,7 @@ class TestDeleteOnlyFromNoGroup(ArchiveCase):
         self.assertEqual(r.status_code, 200, r.content[:200])
 
     def test_someone_who_never_signed_in_keeps_the_narrow_delete(self):
-        waiting = make_admin('reviewer', owning_org=self.org)
+        waiting = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(staff_tables.groups_to_leave(waiting), [])
         self.assertEqual(self.delete(self.lead, waiting).status_code, 200)
 

@@ -124,7 +124,8 @@ class MemberModelShapeTest(TestCase):
         signed in, not archived; and active. No label is read: a mentor login and a staff login alike."""
         for role in ('mentor', 'reviewer'):
             with self.subTest(role=role):
-                never = make_admin(role, owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+                never = make_admin(role, owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org),
+                                   first_seen_at=None)
                 self.assertIsNone(never.first_seen_at)
                 self.assertFalse(never.mentors_now)                    # never signed in: not mentoring
                 _force(never, first_seen_at=timezone.now())

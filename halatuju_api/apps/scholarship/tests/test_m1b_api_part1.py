@@ -37,7 +37,7 @@ class _Base(TestCase):
     def setUp(self):
         self.app = _scholar()
         self.org = self.app.owning_organisation
-        self.lead = make_admin('org_admin', owning_org=self.org)
+        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
 
 
 class TestDeactivateRefusesWhileMentoring(_Base):
@@ -136,15 +136,15 @@ class TestTheRowSaysWhatTheRemoveAnswers(_Base):
         super().setUp()
         self.cohort = make_cohort(owning_organisation=self.org)
         now = timezone.now()
-        self.never_rev = make_admin('reviewer', owning_org=self.org)
-        self.never_adm = make_admin('admin', owning_org=self.org)
-        self.never_busy = make_admin('reviewer', owning_org=self.org)
+        self.never_rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        self.never_adm = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        self.never_busy = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.arrived_rev = make_admin('reviewer', owning_org=self.org, first_seen_at=now)
         self.busy_rev = make_admin('reviewer', owning_org=self.org, first_seen_at=now)
-        self.never_both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'scholars'])
+        self.never_both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'scholars'], first_seen_at=None)
         # M1b part 2: `_plan_remove` asks about unfinished payment runs before the last group, so a
         # never-signed-in admin holding a run reads `run_in_progress`, not `not_arrived`.
-        self.never_runner = make_admin('admin', owning_org=self.org)
+        self.never_runner = make_admin('admin', owning_org=self.org, first_seen_at=None)
         _run(self.org, by=self.never_runner.email)
         for who in (self.never_busy, self.busy_rev):
             make_application('assigned', reviewer=who, cohort=self.cohort)

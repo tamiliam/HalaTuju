@@ -26,7 +26,7 @@ class TestGuardEvidenceKeepsThePerson(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
         cls.cohort = make_cohort(owning_organisation=cls.org)
 
     def _delete(self, target):
@@ -39,8 +39,8 @@ class TestGuardEvidenceKeepsThePerson(TestCase):
             {'decision': 'accept'}, format='json')
 
     def test_a_past_assignment_refuses_the_delete_and_the_guard_still_holds(self):
-        once = make_admin('admin', owning_org=self.org)
-        now = make_admin('reviewer', owning_org=self.org)
+        once = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        now = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         app = make_application('awaiting_qc', outcome='recommend', reviewer=now, cohort=self.cohort)
         # Assigned to `once`, then reassigned away: no current assignment names them.
         AssignmentEvent.objects.create(application=app, from_admin=None, to_admin=once)
@@ -56,7 +56,7 @@ class TestGuardEvidenceKeepsThePerson(TestCase):
         self.assertEqual((r.status_code, r.json().get('code')), (403, 'self_assigned_qc_forbidden'))
 
     def test_a_review_verb_activity_row_refuses_the_delete(self):
-        drafter = make_admin('admin', owning_org=self.org)
+        drafter = make_admin('admin', owning_org=self.org, first_seen_at=None)
         app = make_application('awaiting_qc', outcome='recommend', cohort=self.cohort)
         staff_activity.record(drafter, staff_activity.INTERVIEW_DRAFTED, app)
         r = self._delete(drafter)
@@ -64,7 +64,7 @@ class TestGuardEvidenceKeepsThePerson(TestCase):
         self.assertEqual(r.json()['work']['review_actions'], 1)
 
     def test_a_non_review_activity_row_is_not_review_work(self):
-        clerk = make_admin('admin', owning_org=self.org)
+        clerk = make_admin('admin', owning_org=self.org, first_seen_at=None)
         app = make_application('awaiting_qc', outcome='recommend', cohort=self.cohort)
         row = staff_activity.record(clerk, staff_activity.QUERY_RAISED, app)
         self.assertIsNotNone(row)   # the row IS written; it is simply not review work
@@ -78,7 +78,7 @@ class TestEveryEmailStamp(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.person = make_admin('admin', owning_org=cls.org, email='Stamp.Person@example.org')
+        cls.person = make_admin('admin', owning_org=cls.org, email='Stamp.Person@example.org', first_seen_at=None)
 
     def test_every_listed_stamp_is_a_real_field(self):
         for key, label, model_name, fields in (staff_footprint.EMAIL_STAMPS
@@ -133,7 +133,7 @@ class TestEveryEmailStamp(TestCase):
 
     def test_many_people_cost_one_query(self):
         # ... and for a whole table (the Admins and Mentors lists read every row's at once).
-        others = [make_admin('reviewer', owning_org=self.org) for _ in range(3)]
+        others = [make_admin('reviewer', owning_org=self.org, first_seen_at=None) for _ in range(3)]
         with self.assertNumQueries(1):
             work = staff_footprint.footprints([self.person, *others])
         self.assertEqual(work, {p.pk: {} for p in [self.person, *others]})

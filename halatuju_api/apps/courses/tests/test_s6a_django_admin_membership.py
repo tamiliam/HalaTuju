@@ -62,7 +62,7 @@ class EverySaveKeepsMembershipInStepTest(TestCase):
         """Q3: a stamp here is a first sign-in (`arrive`). S6b fix A3: with NO open invitation a pre-S6b
         labelled row joins nothing (an absent invitation joins nothing, bare or labelled); an Add seats it."""
         with unjoined():
-            t = make_admin('reviewer', owning_org=self.org)
+            t = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(sm.open_roles(t), set())
         after = _site_save(PartnerAdmin.objects.get(pk=t.pk), True, first_seen_at=timezone.now())
         self.assertIsNotNone(after.first_seen_at)
@@ -94,7 +94,7 @@ class EverySaveKeepsMembershipInStepTest(TestCase):
         """Q3: a bare invitee stamped here arrives exactly as at the sign-in screen (`arrive`)."""
         from apps.scholarship import invitations
         lead = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
-        t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=self.org, permissions=[])
+        t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=self.org, permissions=[], first_seen_at=None)
         inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
                                             organisation=self.org, invited_by=lead, partner_admin=t,
                                             credential_issued=True)
@@ -131,7 +131,7 @@ class EverySaveKeepsMembershipInStepTest(TestCase):
 
     def test_a_role_change_before_sign_in_joins_nothing(self):
         """S6b: only a member is in a role; a not-yet-signed-in row joins at its first sign-in."""
-        row = make_admin('reviewer', owning_org=self.org)
+        row = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         sm.close_all(row, None)
         after = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, role='admin')
         self.assertEqual((after.role, sm.open_roles(after)), ('admin', set()))

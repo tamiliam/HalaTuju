@@ -67,7 +67,7 @@ class _Base(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.super = make_admin('super', super_admin=True)
-        cls.lead = make_admin('org_admin', owning_org=cls.org)
+        cls.lead = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
 
     def delete(self, caller, target, body=None, url=None):
         with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted') as gone:
@@ -88,14 +88,14 @@ ArchiveCase, reviewed = _Base, _reviewed
 
 class TestStaffDeleteErasesOrArchives(_Base):
     def test_no_records_is_erased_as_today_even_with_the_flag(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         r = self.delete(self.lead, target, ARCHIVE)
         self.assertEqual(r.status_code, 200, r.content)
         self.assertNotIn('archived', r.json())
         self.assertFalse(PartnerAdmin.objects.filter(pk=target.pk).exists())
 
     def test_records_without_the_flag_keep_today_s_409(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         r = self.delete(self.lead, target)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_work'))
@@ -128,7 +128,7 @@ class TestStaffDeleteErasesOrArchives(_Base):
 
     def test_a_staff_mentor_s_mentor_is_switched_off_and_the_link_kept(self):
         mentor = Mentor.objects.create(organisation=self.org)
-        target = make_admin('reviewer', owning_org=self.org, mentor=mentor)
+        target = make_admin('reviewer', owning_org=self.org, mentor=mentor, first_seen_at=None)
         _reviewed(target)
         self.assertEqual(self.delete(self.lead, target, ARCHIVE).status_code, 200)
         target.refresh_from_db()
@@ -144,7 +144,7 @@ class TestStaffDeleteErasesOrArchives(_Base):
         self.assertTrue(PartnerAdmin.objects.filter(pk=self.lead.pk, archived_at__isnull=True).exists())
 
     def test_only_json_true_asks_for_an_archive(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         for value in ('true', 1, 'yes'):
             with self.subTest(value=value):
@@ -161,7 +161,7 @@ class TestStaffDeleteErasesOrArchives(_Base):
         self.assertIsNone(sole.archived_at)
 
     def test_a_login_that_cannot_be_checked_writes_nothing(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         with patch(PLAN, return_value=('failed', None)):
             r = self.delete(self.lead, target, ARCHIVE)
@@ -184,26 +184,26 @@ class TestUnfinishedWorkRefusesDelete(_Base):
         self.gone.assert_not_called()
 
     def test_an_open_case(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         make_application('assigned', reviewer=target)
         self._refused(target, 'reviewers', 'open_cases')
 
     def test_a_payment_run_in_progress(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         PaymentRun.objects.create(organisation=self.org, payment_date=datetime.date(2026, 9, 1),
                                   reference=unique_suffix('M1A-'), created_by=target.email)
         self._refused(target, 'admins', 'runs_in_progress')
 
     def test_a_scholar_mentored_now(self):
         mentor = Mentor.objects.create(organisation=self.org)
-        target = make_admin('reviewer', owning_org=self.org, mentor=mentor)
+        target = make_admin('reviewer', owning_org=self.org, mentor=mentor, first_seen_at=None)
         MentorAssignment.objects.create(application=make_application('active'), mentor=mentor)
         self._refused(target, 'mentors', 'scholars_now')
 
 
 class TestAnArchivedRowIsOutOfReach(_Base):
     def setUp(self):
-        self.target = make_admin('reviewer', owning_org=self.org)
+        self.target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(self.target)
         self.assertEqual(self.delete(self.lead, self.target, ARCHIVE).status_code, 200)
 
@@ -263,7 +263,7 @@ class TestReinviteRestoresTheSameRow(_Base):
 
     def test_another_organisation_cannot_restore_them(self):
         target, _ = self._archived()
-        other_lead = make_admin('org_admin', owning_org=make_org())
+        other_lead = make_admin('org_admin', owning_org=make_org(), first_seen_at=None)
         r = self.invite(other_lead, target.email)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'not_invitable'))
         target.refresh_from_db()
@@ -345,7 +345,7 @@ class TestMentorDoorArchiveAndRestore(_Base):
         self.assertEqual(MentorAssignment.objects.filter(mentor=mentor).count(), 1)   # history kept
 
     def test_an_archived_staff_member_is_sent_to_the_staff_invite(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         self.assertEqual(self.delete(self.lead, target, ARCHIVE).status_code, 200)
         r = self._mentor_invite(self.lead, target.email)
@@ -356,6 +356,6 @@ class TestMentorDoorArchiveAndRestore(_Base):
     def test_another_organisation_s_archived_mentor_is_already_staff(self):
         login = self._mentor()
         self.assertEqual(self._delete_mentor(login, ARCHIVE).status_code, 200)
-        other_lead = make_admin('org_admin', owning_org=make_org())
+        other_lead = make_admin('org_admin', owning_org=make_org(), first_seen_at=None)
         r = self._mentor_invite(other_lead, login.email)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'already_staff'))

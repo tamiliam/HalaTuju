@@ -216,7 +216,7 @@ class MentorsGroupTest(_Base):
         self.assertEqual((member.role, member.mentor_id, mentor.organisation_id), ('mentor', mentor.pk, self.org.pk))
 
     def test_add_member_refuses_anybody_else(self):
-        for person in (_signed_in('reviewer', self.org), make_admin('member', owning_org=self.org),
+        for person in (_signed_in('reviewer', self.org), make_admin('member', owning_org=self.org, first_seen_at=None),
                        _signed_in('member', self.org, is_active=False)):
             with self.subTest(role=person.role, active=person.is_active):
                 self.assertEqual(staff_mentor.add_member(self.lead, person), (None, 'not_eligible'))

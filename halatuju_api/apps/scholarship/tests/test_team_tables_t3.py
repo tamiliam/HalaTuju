@@ -45,8 +45,8 @@ class _Base(TestCase):
         self.org = make_org()
         self.other = make_org()
         self.cohort = make_cohort(owning_organisation=self.org)
-        self.lead = make_admin('org_admin', owning_org=self.org)
-        self.officer = make_admin('admin', owning_org=self.org)
+        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        self.officer = make_admin('admin', owning_org=self.org, first_seen_at=None)
         self.kavitha = make_admin('mentor', owning_org=self.org, name='Kavitha Raman',
                                   first_seen_at=timezone.now())
         self.mentor = self.kavitha.mentor
@@ -148,21 +148,21 @@ class TheDetailPage(_Base):
         for caller in (self.lead, self.officer, sup):
             self.assertEqual(self.detail(caller).status_code, 200)
         refused = {
-            'reviewer': make_admin('reviewer', owning_org=self.org),
-            'qc': make_admin('qc', owning_org=self.org),
-            'finance': make_admin('finance', owning_org=self.org),
+            'reviewer': make_admin('reviewer', owning_org=self.org, first_seen_at=None),
+            'qc': make_admin('qc', owning_org=self.org, first_seen_at=None),
+            'finance': make_admin('finance', owning_org=self.org, first_seen_at=None),
             'mentor itself': self.kavitha,
             'another mentor': make_admin('mentor', owning_org=self.org, first_seen_at=timezone.now()),
             'reviewer seated at Admins by keys': make_admin('reviewer', owning_org=self.org,
-                                                            permissions=['review', 'see_all', 'spending']),
+                                                            permissions=['review', 'see_all', 'spending'], first_seen_at=None),
             'reviewer who mentors': make_admin('reviewer', owning_org=self.org,
-                                               mentor=Mentor.objects.create(organisation=self.org)),
+                                               mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None),
         }
         for who, caller in refused.items():
             self.assertEqual(self.detail(caller).status_code, 403, who)
 
     def test_another_organisation_never_opens_or_counts_it(self):
-        their_lead = make_admin('org_admin', owning_org=self.other)
+        their_lead = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
         self.assertEqual(self.detail(their_lead).status_code, 404)
         self.assertEqual(authed_client(their_lead).get(MENTORS).json()['mentors'], [])
         # A mentor record with no login (never listed) and an unknown id: 404 too.
@@ -276,7 +276,7 @@ class LeavingTheLastStaffTable(_Base):
             self.assertEqual(st.tables(rev), ('reviewers', 'mentors'))
 
     def test_still_refused_where_the_shape_is_not_safe(self):
-        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
         # S6b (owner 6 Dec: only members hold roles): never signed in, so not mentoring; Admins is the LAST table
         self.assertEqual(self.act('admins', never).json()['code'], 'last_table')         # never signed in
         busy = self.staff_mentor('reviewer')
@@ -306,7 +306,7 @@ class LeavingTheLastStaffTable(_Base):
     def test_the_row_offers_remove_only_where_the_endpoint_accepts(self):
         from apps.scholarship import staff_tables_admin as sta
         ok = self.staff_mentor('admin')
-        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
         fields = sta.row_fields(self.lead, [ok, never])
         self.assertEqual(fields[ok.pk]['remove'], {'admins': None})
         self.assertEqual(fields[never.pk]['remove'], {'admins': 'not_arrived'})   # S6b: not a member, not mentoring
@@ -327,9 +327,9 @@ class ThePermissionsTabKnowsTheTables(_Base):
     GET serves `tables` (read-only; who may read or edit is unchanged)."""
 
     def test_the_get_serves_the_tables(self):
-        rev = make_admin('reviewer', owning_org=self.org)
-        both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
-        qc = make_admin('qc', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
+        qc = make_admin('qc', owning_org=self.org, first_seen_at=None)
         for person, tables in ((rev, ['reviewers']), (both, ['admins', 'reviewers']), (qc, ['reviewers']),
                                (self.officer, ['admins'])):
             r = authed_client(self.lead).get(f'/api/v1/admin/admins/{person.pk}/permissions/')
@@ -337,7 +337,7 @@ class ThePermissionsTabKnowsTheTables(_Base):
             self.assertEqual(r.json()['tables'], tables)
 
     def test_who_may_read_it_is_unchanged(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(authed_client(self.officer).get(
             f'/api/v1/admin/admins/{rev.pk}/permissions/').status_code, 403)
 
@@ -354,7 +354,7 @@ class ScholarDataNeedsTheReadKey(_Base):
 
     def test_a_money_only_admin_sees_the_mentor_but_no_scholar(self):
         for keys in (['payments_approve'], ['spending'], ['see_all']):   # S1: see_all is Applications only
-            money = make_admin('admin', owning_org=self.org, permissions=keys)
+            money = make_admin('admin', owning_org=self.org, permissions=keys, first_seen_at=None)
             r = self.detail(money)
             self.assertEqual(r.status_code, 200, keys)
             body = r.json()
@@ -367,7 +367,7 @@ class ScholarDataNeedsTheReadKey(_Base):
             self.assertEqual([m['concerns_open'] for m in listed['mentors']], [None])
 
     def test_scholars_admin_org_admin_and_super_see_the_scholars(self):
-        for caller in (make_admin('admin', owning_org=self.org, permissions=['scholars']), self.officer,
+        for caller in (make_admin('admin', owning_org=self.org, permissions=['scholars'], first_seen_at=None), self.officer,
                        self.lead, make_admin('super', super_admin=True)):
             body = self.detail(caller).json()
             self.assertTrue(body['sees_scholars'])

@@ -173,7 +173,7 @@ class TestTheFenceHolds(_Base):
         self.assertTrue(account.is_active)
 
     def test_an_org_admin_cannot_cancel_an_org_admin_invitation(self):
-        account = make_admin('org_admin', owning_org=self.org, uid='uid-s1b-oa')
+        account = make_admin('org_admin', owning_org=self.org, uid='uid-s1b-oa', first_seen_at=None)
         inv = invitations.create_or_refresh(
             audience='staff', email=account.email, role='org_admin', organisation=self.org,
             invited_by=self.super, partner_admin=account, credential_issued=True, ttl_days=7)
@@ -186,7 +186,7 @@ class TestTheFenceHolds(_Base):
 
 class TestASourceInvitationIsNotArchived(_Base):
     def test_a_source_invitee_is_switched_off_as_before_never_archived(self):
-        account = make_admin('source_partner', owning_org=self.org, uid='uid-s1b-src')
+        account = make_admin('source_partner', owning_org=self.org, uid='uid-s1b-src', first_seen_at=None)
         inv = invitations.create_or_refresh(
             audience='source_partner', email=account.email, role='source_partner', organisation=self.org,
             invited_by=self.lead, partner_admin=account, credential_issued=True, ttl_days=7)

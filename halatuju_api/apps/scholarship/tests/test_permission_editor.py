@@ -95,13 +95,13 @@ class TestFenceAndRefusals(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org, cls.other = make_org(), make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
-        cls.colleague = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.colleague = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
         cls.super = make_admin('super', super_admin=True)
-        cls.admin = make_admin('admin', owning_org=cls.org)
-        cls.reviewer = make_admin('reviewer', owning_org=cls.org)
-        cls.foreign = make_admin('reviewer', owning_org=cls.other)
-        cls.partner = make_admin('partner')
+        cls.admin = make_admin('admin', owning_org=cls.org, first_seen_at=None)
+        cls.reviewer = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
+        cls.foreign = make_admin('reviewer', owning_org=cls.other, first_seen_at=None)
+        cls.partner = make_admin('partner', first_seen_at=None)
 
     def test_get_serves_the_editor(self):
         r = authed_client(self.org_admin).get(_url(self.reviewer))
@@ -173,7 +173,7 @@ class TestFenceAndRefusals(TestCase):
         # Team tables T5b: `qc` is self-sufficient. Until T5b `['qc']` was 400 `qc_needs_see_all`; it is
         # now accepted and answered as what the person can really do — `see_all` + `qc` — in the dry
         # run, the stored list, the history row and the role payload alike.
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         dry = _patch(self.org_admin, target, ['qc'], dry_run=True)
         self.assertEqual(dry.status_code, 200, dry.content[:300])
         self.assertEqual((dry.json()['added'], dry.json()['removed']), (['see_all', 'qc'], ['review']))
@@ -185,7 +185,7 @@ class TestFenceAndRefusals(TestCase):
         h = StaffPermissionChange.objects.get(target=target)
         self.assertEqual((h.kind, h.before, h.after), ('edit', ['review'], ['see_all', 'qc']))
         # A QC-preset person asked for `qc` alone is ALREADY that: nothing changes, nothing is written.
-        qc = make_admin('qc', owning_org=self.org)
+        qc = make_admin('qc', owning_org=self.org, first_seen_at=None)
         same = _patch(self.org_admin, qc, ['qc'])
         self.assertEqual((same.status_code, same.json()['changed']), (200, False))
         self.assertIsNone(_fresh(qc).permissions)
@@ -194,7 +194,7 @@ class TestFenceAndRefusals(TestCase):
         self.assertEqual(staff_tables.tables(_fresh(target)), ('reviewers',))
 
     def test_a_revoked_person_is_restored_first(self):
-        gone = make_admin('reviewer', owning_org=self.org, is_active=False)
+        gone = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         r = _patch(self.org_admin, gone, ['review', 'spending'])
         self.assertEqual((r.status_code, r.json()['code']), (400, 'not_active'))
 
@@ -204,10 +204,10 @@ class TestSavingAndHistory(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
 
     def test_a_save_writes_the_row_a_history_line_and_an_audit_line(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
             r = _patch(self.org_admin, target, ['review', 'spending'])
         self.assertEqual(r.status_code, 200)
@@ -223,7 +223,7 @@ class TestSavingAndHistory(TestCase):
 
     def test_the_preset_is_stored_as_a_list_and_an_unchanged_save_writes_nothing(self):
         # M2b: NULL is only for the old preset with NO v2 key, so this is an admin row before 0097.
-        target = make_admin('admin', owning_org=self.org, pre_m2b=True)
+        target = make_admin('admin', owning_org=self.org, pre_m2b=True, first_seen_at=None)
         r = _patch(self.org_admin, target, ['payments_prepare', 'see_all', 'scholars', 'spending'])
         self.assertEqual((r.json()['changed'], r.json()['custom']), (False, False))
         self.assertFalse(StaffPermissionChange.objects.exists())
@@ -235,13 +235,13 @@ class TestSavingAndHistory(TestCase):
         self.assertEqual(StaffPermissionChange.objects.count(), 2)
 
     def test_an_empty_set_is_allowed_and_holds_nothing(self):
-        target = make_admin('finance', owning_org=self.org)
+        target = make_admin('finance', owning_org=self.org, first_seen_at=None)
         r = _patch(self.org_admin, target, [])
         self.assertEqual((r.status_code, r.json()['removed']), (200, ['payments_approve']))
         self.assertEqual(sp.resolve(_fresh(target)), ())
 
     def test_revoke_and_restore_keep_the_set(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, target, ['review', 'spending'])
         client = authed_client(self.org_admin)
         for action in ('revoke', 'restore'):
@@ -253,7 +253,7 @@ class TestSavingAndHistory(TestCase):
         self.assertTrue(target.has_perm('spending'))
 
     def test_a_delete_keeps_the_history(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, target, ['see_all'])
         email = target.email
         staff_membership.erase_history(target)   # S6b: a joined Admin; the member FK is PROTECT
@@ -268,12 +268,12 @@ class TestCasesAreNeverStranded(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.cohort = make_cohort(owning_organisation=cls.org)
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
 
     def test_a_reviewer_holding_a_case_may_swap_review_for_qc_but_not_drop_both(self):
         # Sprint LABELS review round: the rule is the holder's (`is_review_target` on the set the edit
         # leaves). `['qc']` is stored as `see_all` + `qc`, so the case stays openable: allowed (was 409).
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         make_application('assigned', reviewer=target, cohort=self.cohort)
         # Neither key: the STRANDING rule refuses (S6b, owner Q5: was 400 would_leave_people; they stay a Reviewer).
         r = _patch(self.org_admin, target, ['spending'])
@@ -286,7 +286,7 @@ class TestCasesAreNeverStranded(TestCase):
 
     def test_taking_both_review_and_see_all_from_somebody_holding_a_case_is_refused(self):
         # The stranding rule itself, on a label People's rule does not catch first.
-        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'])
+        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'], first_seen_at=None)
         before = _fresh(target).permissions
         make_application('assigned', reviewer=target, cohort=self.cohort)
         for dry in (True, False):
@@ -301,7 +301,7 @@ class TestCasesAreNeverStranded(TestCase):
 
     def test_an_admin_dropping_review_but_keeping_see_all_stays_in_reviewers_and_is_allowed(self):
         """S6b (owner Q5, Q8): dropping `review` keeps them in Reviewers (was 409 has_open_cases): not stranded."""
-        target = make_admin('admin', owning_org=self.org, permissions=['see_all', 'review'])
+        target = make_admin('admin', owning_org=self.org, permissions=['see_all', 'review'], first_seen_at=None)
         app = make_application('assigned', reviewer=target, cohort=self.cohort)
         r = _patch(self.org_admin, target, ['see_all'])
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -312,10 +312,10 @@ class TestCasesAreNeverStranded(TestCase):
     def test_an_org_admin_dropping_review_but_keeping_see_all_stays_in_reviewers_and_is_allowed(self):
         """S6b (owner Q5, Q8): as for an Admin; the Reviewers seat is a membership (was 409 has_open_cases)."""
         lead = make_admin('org_admin', owning_org=self.org, uid='strand-lead',
-                          permissions=['see_all', 'review'])
+                          permissions=['see_all', 'review'], first_seen_at=None)
         app = make_application('assigned', reviewer=lead, cohort=self.cohort)
         self.assertTrue(holder_can_review(_fresh(lead)))
-        boss = make_admin('super', uid='strand-boss')
+        boss = make_admin('super', uid='strand-boss', first_seen_at=None)
         r = _patch(boss, lead, ['see_all'])
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertEqual(('review' in _fresh(lead).permissions, staff_tables.in_reviewers(_fresh(lead))), (False, True))
@@ -323,7 +323,7 @@ class TestCasesAreNeverStranded(TestCase):
         self.assertFalse(needs_new_holder(app))
 
     def test_removing_see_all_from_an_admin_holding_a_case_is_refused_unless_review_stays(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         make_application('assigned', reviewer=target, cohort=self.cohort)      # a super's R1 choice
         r = _patch(self.org_admin, target, ['spending', 'payments_prepare'])
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_open_cases'))
@@ -331,7 +331,7 @@ class TestCasesAreNeverStranded(TestCase):
         self.assertEqual(r.status_code, 200, r.content[:300])
 
     def test_a_finished_case_does_not_block(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         make_application('rejected', reviewer=target, cohort=self.cohort)
         self.assertEqual(_patch(self.org_admin, target, ['see_all', 'qc']).status_code, 200)
 
@@ -341,7 +341,7 @@ class TestCasesAreNeverStranded(TestCase):
         # TD-622 (sprint LABELS): the editor keeps a Reviewer-label row on `review` or `qc`, and `qc` brings
         # `see_all`, so it can no longer leave a REVIEWER unable to hold a case. It still can for an Admin
         # label holding `review` (in Reviewers by the key), so the race is driven through the editor there.
-        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'])
+        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'], first_seen_at=None)
         stale = PartnerAdmin.objects.get(pk=target.pk)          # holds `review` in memory
         r = _patch(self.org_admin, target, ['spending'])
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -361,7 +361,7 @@ class TestConsequences(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
         cls.boss = make_admin('super', super_admin=True)
 
     def _says(self, target, keys, by=None):
@@ -390,7 +390,7 @@ class TestConsequences(TestCase):
         self.assertEqual(self._says(target, ['review']), ['check_off'])
 
     def test_someone_who_never_signed_in_changes_nothing_until_they_do(self):
-        target = make_admin('admin', owning_org=self.org)                      # first_seen_at NULL
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)                      # first_seen_at NULL
         # M2d: `scholars` kept, so the stored Engagement pages raise no `scholars_needed` here.
         # TD-560 (S2 / M4a): the credit check, like a run's check, counts only a signed-in holder.
         self.assertEqual(self._says(target, ['see_all', 'scholars', 'payments_approve']), ['not_signed_in'])
@@ -405,7 +405,7 @@ class TestConsequences(TestCase):
         target = make_admin('reviewer', owning_org=self.org, first_seen_at=SEEN)
         self.assertEqual(self._says(target, ['review', 'payments_approve']),
                          ['approver_fallback_off', 'credit_check_on'])
-        other = make_admin('finance', owning_org=self.org)                     # not signed in: no holder
+        other = make_admin('finance', owning_org=self.org, first_seen_at=None)                     # not signed in: no holder
         self.assertEqual(self._says(target, ['review', 'payments_approve']),
                          ['approver_fallback_off', 'credit_check_on'])
         other.first_seen_at = SEEN                                             # signed in: armed already
@@ -423,7 +423,7 @@ class TestConsequences(TestCase):
         """Review fix 3: Finance or a Reviewer given See all reads EVERY student's file."""
         fin = make_admin('finance', owning_org=self.org, first_seen_at=SEEN)
         self.assertEqual(self._says(fin, ['see_all', 'payments_approve']), ['files_widened_all'])
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self._says(rev, ['review', 'see_all']), ['files_widened_all'])
         self.assertEqual(self._says(rev, ['review', 'spending']), [])
 
@@ -463,7 +463,7 @@ class TestChangeRoleResets(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
 
     def _role(self, target, role, **extra):
         return authed_client(self.org_admin).patch(
@@ -472,7 +472,7 @@ class TestChangeRoleResets(TestCase):
     def test_a_switch_out_keeps_a_custom_set_exactly_and_records_nothing(self):
         # Team tables T2 (review 2026-11-03): a switch no longer resets the set — it KEEPS the resolved keys
         # (no gain, no loss), and there is no switch INTO qc any more.
-        target = make_admin('qc', owning_org=self.org)
+        target = make_admin('qc', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, target, ['see_all', 'qc', 'spending'])
         StaffPermissionChange.objects.all().delete()
         dry = self._role(target, 'reviewer', dry_run=True)
@@ -484,7 +484,7 @@ class TestChangeRoleResets(TestCase):
         self.assertFalse(StaffPermissionChange.objects.exists())
 
     def test_a_switch_into_qc_is_refused(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         r = self._role(target, 'qc')
         self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'))
         self.assertFalse(StaffPermissionChange.objects.exists())
@@ -495,14 +495,14 @@ class TestPeopleChipsAndPause(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
         cls.rohini = make_admin('reviewer', owning_org=cls.org, first_seen_at=SEEN,
                                 permissions=['review', 'spending'])
         cls.fin = make_admin('finance', owning_org=cls.org, first_seen_at=SEEN,
                              permissions=['review', 'payments_approve'])
         cls.checker = make_admin('reviewer', owning_org=cls.org, first_seen_at=SEEN,
                                  permissions=['see_all', 'qc'])
-        cls.plain = make_admin('admin', owning_org=cls.org, pre_s4=True)   # S4: the admin preset (Q-E), not 0101's grant
+        cls.plain = make_admin('admin', owning_org=cls.org, pre_s4=True, first_seen_at=None)   # S4: the admin preset (Q-E), not 0101's grant
 
     def test_the_staff_list_serves_the_chips(self):
         rows = {a['id']: a for a in
@@ -547,8 +547,8 @@ class TestReviewFixes(TestCase):
     # 1 (HIGH) — nobody vanishes from People.
     def test_a_reviewer_or_qc_with_every_reviewer_switch_off_stays_a_reviewer(self):
         """S6b (owner Q5): every switch off, they stay a Reviewer until removed (was 400 would_leave_people)."""
-        rev = make_admin('reviewer', owning_org=self.org)
-        qc = make_admin('qc', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        qc = make_admin('qc', owning_org=self.org, first_seen_at=None)
         for target, keys in ((rev, ['spending']), (rev, []), (qc, ['see_all', 'spending'])):
             for dry in (True, False):
                 r = _patch(self.org_admin, target, keys, dry_run=dry)
@@ -558,7 +558,7 @@ class TestReviewFixes(TestCase):
         self.assertEqual(_patch(self.org_admin, rev, ['see_all', 'qc']).status_code, 200)
         self.assertEqual(_patch(self.org_admin, qc, ['review']).status_code, 200)
         # Admin / Finance are listed by ROLE on the Admins tab, so an empty set stays reachable.
-        self.assertEqual(_patch(self.org_admin, make_admin('admin', owning_org=self.org), [])
+        self.assertEqual(_patch(self.org_admin, make_admin('admin', owning_org=self.org, first_seen_at=None), [])
                          .status_code, 200)
 
     # 2 (MEDIUM) — the creator of a run never approves or checks it.
@@ -631,7 +631,7 @@ class TestReviewFixes(TestCase):
     def test_a_reopened_decision_counts_as_a_held_case(self):
         # Sprint LABELS review round: a Reviewer moved to `qc` keeps `see_all` and may still hold the case,
         # so the stranding edit is an Admin label giving up `review`.
-        rev = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'])
+        rev = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'], first_seen_at=None)
         make_application('rejected', reviewer=rev, cohort=self.cohort,
                          decision_reopened_at=timezone.now())
         r = _patch(self.org_admin, rev, ['spending'])
@@ -639,7 +639,7 @@ class TestReviewFixes(TestCase):
 
     # 7 (LOW) — the caller-aware rule, on the locked row.
     def test_an_org_admin_cannot_hand_a_case_to_a_non_review_holder_through_the_service(self):
-        adm = make_admin('admin', owning_org=self.org)          # an R1 target for a super only
+        adm = make_admin('admin', owning_org=self.org, first_seen_at=None)          # an R1 target for a super only
         app = make_application('profile_complete', cohort=self.cohort)
         with self.assertRaises(AssignmentError) as caught:
             assign_reviewer(app, reviewer=adm, by_admin=self.org_admin)
@@ -647,19 +647,19 @@ class TestReviewFixes(TestCase):
 
     # 8 (LOW) — a revoked person's card is not editable.
     def test_a_revoked_person_is_not_editable(self):
-        gone = make_admin('reviewer', owning_org=self.org, is_active=False)
+        gone = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         body = authed_client(self.org_admin).get(_url(gone)).json()
         self.assertEqual((body['editable'], body['is_active']), (False, False))
 
     # 10 (NIT) — only a JSON true is a dry run; a same-set save changes nothing.
     def test_only_a_boolean_true_is_a_dry_run(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         r = _patch(self.org_admin, rev, ['review', 'spending'], dry_run='yes')
         self.assertEqual(r.json()['dry_run'], False)
         self.assertEqual(_fresh(rev).permissions, ['review', 'spending'])
 
     def test_a_reordered_same_set_writes_no_history(self):
-        rev = make_admin('reviewer', owning_org=self.org, permissions=['spending', 'review'])
+        rev = make_admin('reviewer', owning_org=self.org, permissions=['spending', 'review'], first_seen_at=None)
         r = _patch(self.org_admin, rev, ['review', 'spending'])
         self.assertEqual((r.status_code, r.json()['changed']), (200, False))
         self.assertFalse(StaffPermissionChange.objects.exists())
@@ -672,7 +672,7 @@ class TestPersonPageReadsTheHistory(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org, cls.other = make_org(), make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, name='Priya Lead')
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, name='Priya Lead', first_seen_at=None)
         cls.super = make_admin('super', super_admin=True)
         cls.target = make_admin('admin', owning_org=cls.org, first_seen_at=SEEN, pre_s4=True)   # S4: the admin preset (Q-E), not 0101's grant
 
@@ -696,7 +696,7 @@ class TestPersonPageReadsTheHistory(TestCase):
                                                             *v2.ADMIN_PRESET_V2])   # M2b: v2 part kept
 
     def test_the_history_is_capped_and_an_invitee_is_not_signed_in(self):
-        fresh = make_admin('finance', owning_org=self.org)
+        fresh = make_admin('finance', owning_org=self.org, first_seen_at=None)
         for i in range(25):
             StaffPermissionChange.objects.create(target=fresh, organisation=self.org, kind='edit',
                                                  role='finance',
@@ -713,23 +713,23 @@ class TestPersonPageReadsTheHistory(TestCase):
         self.assertTrue(self._get(self.super).json()['history'][0]['by_super'])
 
     def test_another_organisations_admin_is_404_and_admin_or_finance_403(self):
-        stranger = make_admin('org_admin', owning_org=self.other)
+        stranger = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
         self.assertEqual(self._get(stranger).status_code, 404)
         for role in ('admin', 'finance'):
-            self.assertEqual(self._get(make_admin(role, owning_org=self.org)).status_code, 403)
+            self.assertEqual(self._get(make_admin(role, owning_org=self.org, first_seen_at=None)).status_code, 403)
 
     def test_a_person_moved_to_another_organisation_shows_none_of_the_old_ones_history(self):
         # A cancelled invite re-sent into another organisation reuses the row (`bring_back`).
-        moved = make_admin('finance', owning_org=self.org)
+        moved = make_admin('finance', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, moved, ['spending', 'payments_approve'])
         PartnerAdmin.objects.filter(pk=moved.pk).update(owning_organisation=self.other)
-        their_lead = make_admin('org_admin', owning_org=self.other)
+        their_lead = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
         res = self._get(their_lead, moved)
         self.assertEqual(res.json()['history'], [])
         self.assertNotIn(self.org_admin.email, str(res.content))
 
     def test_a_revoked_person_still_shows_their_history(self):
-        gone = make_admin('reviewer', owning_org=self.org)
+        gone = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, gone, ['review', 'spending'])
         PartnerAdmin.objects.filter(pk=gone.pk).update(is_active=False)
         body = self._get(self.org_admin, gone).json()

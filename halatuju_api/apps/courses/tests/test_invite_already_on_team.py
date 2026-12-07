@@ -33,7 +33,7 @@ class AlreadyOnTheTeam(TestCase):
                                                         module_scholarship=True)
         self.org_b = PartnerOrganisation.objects.create(code='team-b', name='Org B',
                                                         module_scholarship=True)
-        self.lead_a = make_admin('org_admin', owning_org=self.org_a, name='Sampel')
+        self.lead_a = make_admin('org_admin', owning_org=self.org_a, name='Sampel', first_seen_at=None)
         self.super = make_admin('super', super_admin=True, name='Owner')
         self.client = APIClient()
 
@@ -46,7 +46,7 @@ class AlreadyOnTheTeam(TestCase):
 
     # ── the caller's own organisation ──────────────────────────────────────────────────────────
     def test_an_active_colleague_is_named_with_their_preset(self):
-        make_admin('reviewer', owning_org=self.org_a, name='Rohini', email='rohini@example.org')
+        make_admin('reviewer', owning_org=self.org_a, name='Rohini', email='rohini@example.org', first_seen_at=None)
         r = self._invite(self.lead_a, 'rohini@example.org')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json(), {
@@ -55,14 +55,14 @@ class AlreadyOnTheTeam(TestCase):
             'code': 'already_on_team', 'name': 'Rohini', 'preset': 'reviewer', 'is_active': True})
 
     def test_the_address_is_matched_whatever_its_case(self):
-        make_admin('reviewer', owning_org=self.org_a, name='Rohini', email='rohini@example.org')
+        make_admin('reviewer', owning_org=self.org_a, name='Rohini', email='rohini@example.org', first_seen_at=None)
         r = self._invite(self.lead_a, ' Rohini@Example.ORG ')
         self.assertEqual(r.json()['code'], 'already_on_team')
 
     def test_a_fellow_org_admin_is_named_but_not_sent_to_people(self):
         # Listed on People, but not manageable (`_staff_target_manageable`): People has nothing
         # for the caller to do, so the sentence points to support instead (review fix 6).
-        make_admin('org_admin', owning_org=self.org_a, name='Kulaly', email='kulaly@example.org')
+        make_admin('org_admin', owning_org=self.org_a, name='Kulaly', email='kulaly@example.org', first_seen_at=None)
         r = self._invite(self.lead_a, 'kulaly@example.org')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()['error'], 'Kulaly is already on your team as Organisation admin. '
@@ -72,7 +72,7 @@ class AlreadyOnTheTeam(TestCase):
     def test_a_mixed_case_stored_address_in_another_organisation_is_still_refused(self):
         # Review fix 5: a row stored before addresses were lowered must still be found, or the
         # invite would create a second account for the same person.
-        make_admin('reviewer', owning_org=self.org_b, name='Bala', email='Bala@Example.org')
+        make_admin('reviewer', owning_org=self.org_b, name='Bala', email='Bala@Example.org', first_seen_at=None)
         r = self._invite(self.lead_a, 'bala@example.org')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json(), {'error': NEUTRAL, 'code': 'not_invitable'})
@@ -82,7 +82,7 @@ class AlreadyOnTheTeam(TestCase):
         # Review round 2 (a): the invite finds the row case-insensitively, but `get_admin` links a
         # first sign-in by EXACT email — so the re-invite writes the address it was given.
         row = make_admin('reviewer', owning_org=self.org_a, name='Gita', email='Gita@Gmail.com',
-                         is_active=False)
+                         is_active=False, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=row.pk).update(supabase_user_id=None)
         r = self._invite(self.lead_a, 'gita@gmail.com', name='Gita')
         self.assertEqual(r.status_code, 201, r.content)
@@ -105,8 +105,8 @@ class AlreadyOnTheTeam(TestCase):
         # Two rows differing only in case: the older one is found (order_by id, stable); writing
         # the exact address onto it would break the unique constraint, so the invite refuses.
         older = make_admin('reviewer', owning_org=self.org_a, name='Twin', email='Twin@example.org',
-                           is_active=False)
-        make_admin('reviewer', owning_org=self.org_a, name='Twin2', email='twin@example.org')
+                           is_active=False, first_seen_at=None)
+        make_admin('reviewer', owning_org=self.org_a, name='Twin2', email='twin@example.org', first_seen_at=None)
         with patch('apps.courses.supabase_admin.read_auth_user', return_value=None):
             r = self._invite(self.lead_a, 'twin@example.org', name='Twin')
         self.assertEqual(r.status_code, 409, r.content)
@@ -118,7 +118,7 @@ class AlreadyOnTheTeam(TestCase):
         # Review fix 1: a switched-off, never-seen row brought back by a re-invite gets the role
         # the inviter chose — its old custom permissions never come back with it.
         row = make_admin('reviewer', owning_org=self.org_a, name='Old', email='old@gmail.com',
-                         is_active=False, permissions=['review', 'spending'])
+                         is_active=False, permissions=['review', 'spending'], first_seen_at=None)
         PartnerAdmin.objects.filter(pk=row.pk).update(supabase_user_id=None)
         # Team tables T2: an org admin invites an Admin or a Reviewer; an Admin starts at `see_all`
         # (sprint S1: and `scholars`).
@@ -143,7 +143,7 @@ class AlreadyOnTheTeam(TestCase):
         self.assertIs(r.json()['is_active'], False)
 
     def test_a_google_address_on_the_team_gets_the_same_answer(self):
-        make_admin('qc', owning_org=self.org_a, name='Gopal', email='gopal@gmail.com')
+        make_admin('qc', owning_org=self.org_a, name='Gopal', email='gopal@gmail.com', first_seen_at=None)
         r = self._invite(self.lead_a, 'gopal@gmail.com')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()['code'], 'already_on_team')
@@ -153,9 +153,9 @@ class AlreadyOnTheTeam(TestCase):
         # `may_reuse` said yes, then `bring_back` found the row taken (a Restore landed first):
         # both branches (Google and password) answer with the same served sentence.
         make_admin('reviewer', owning_org=self.org_a, name='Ravi', email='ravi@example.org',
-                   is_active=False)
+                   is_active=False, first_seen_at=None)
         make_admin('reviewer', owning_org=self.org_a, name='Gita', email='gita@gmail.com',
-                   is_active=False)
+                   is_active=False, first_seen_at=None)
         with patch('apps.courses.staff_reinvite.provision', return_value=(None, False, 'not_reusable')):
             for email, name in (('ravi@example.org', 'Ravi'), ('gita@gmail.com', 'Gita')):
                 with self.subTest(email=email):
@@ -166,7 +166,7 @@ class AlreadyOnTheTeam(TestCase):
 
     # ── anybody else: one neutral answer ───────────────────────────────────────────────────────
     def test_another_organisation_s_staff_get_the_neutral_answer(self):
-        make_admin('reviewer', owning_org=self.org_b, name='Bala', email='bala@example.org')
+        make_admin('reviewer', owning_org=self.org_b, name='Bala', email='bala@example.org', first_seen_at=None)
         r = self._invite(self.lead_a, 'bala@example.org')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json(), {'error': NEUTRAL, 'code': 'not_invitable'})
@@ -175,14 +175,14 @@ class AlreadyOnTheTeam(TestCase):
         """Byte-identical bodies: nothing distinguishes another organisation's active admin, its
         switched-off reviewer, its org_admin, a super, a referral partner, or a Google address."""
         others = [
-            make_admin('admin', owning_org=self.org_b, email='b-admin@example.org'),
-            make_admin('reviewer', owning_org=self.org_b, email='b-off@example.org', is_active=False),
-            make_admin('org_admin', owning_org=self.org_b, email='b-lead@example.org'),
+            make_admin('admin', owning_org=self.org_b, email='b-admin@example.org', first_seen_at=None),
+            make_admin('reviewer', owning_org=self.org_b, email='b-off@example.org', is_active=False, first_seen_at=None),
+            make_admin('org_admin', owning_org=self.org_b, email='b-lead@example.org', first_seen_at=None),
             make_admin('super', super_admin=True, email='another-super@example.org'),
             make_admin('admin', super_admin=True, owning_org=self.org_a,
                        email='super-in-a@example.org'),
-            make_admin('partner', email='partner@example.org'),
-            make_admin('finance', owning_org=self.org_b, email='b-fin@gmail.com'),
+            make_admin('partner', email='partner@example.org', first_seen_at=None),
+            make_admin('finance', owning_org=self.org_b, email='b-fin@gmail.com', first_seen_at=None),
         ]
         bodies = set()
         for other in others:
@@ -197,12 +197,12 @@ class AlreadyOnTheTeam(TestCase):
 
     # ── the platform super sees everyone on People, so is told who it is ───────────────────────
     def test_a_super_is_told_whose_account_it_is(self):
-        make_admin('reviewer', owning_org=self.org_b, name='Bala', email='bala@example.org')
+        make_admin('reviewer', owning_org=self.org_b, name='Bala', email='bala@example.org', first_seen_at=None)
         r = self._invite(self.super, 'bala@example.org')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()['error'], 'Bala already has a staff account (Reviewer, Org B). '
                                             'To change what they can do, open People → Bala.')
-        make_admin('partner', name='Cumig Rep', email='rep@example.org')
+        make_admin('partner', name='Cumig Rep', email='rep@example.org', first_seen_at=None)
         r = self._invite(self.super, 'rep@example.org')
         self.assertEqual(r.json()['error'], 'Cumig Rep already has a staff account (Partner, no '
                                             'organisation). To change what they can do, open '
