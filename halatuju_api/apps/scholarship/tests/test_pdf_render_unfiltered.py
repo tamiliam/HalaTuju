@@ -1,7 +1,7 @@
 """The render pre-filter reads a page whose content stream has no filter (2026-11-21).
 
 pypdf drops /Length from a stream's dictionary, so a content stream with no /Filter is an EMPTY (falsy) dictionary.
-`page_cost` tested it by truthiness and skipped the whole page walk: no image, JPX, JBIG2 or other cap applied (an
+`page_cost` tested it by truthiness and skipped the whole page walk: no image, JPX or other cap applied (an
 adversarial review's probe passed the gate and was killed by the Linux child's 20 s limit). Present since
 c1d93982e7. Synthetic PDFs only: the JPX images are headers built in the test, never encoded.
 """
@@ -10,7 +10,7 @@ from django.test import SimpleTestCase
 from apps.scholarship import pdf_pages, pdf_render_check
 from apps.scholarship.tests.test_ocr_visible_paths import _doc
 from apps.scholarship.tests.test_pdf_render_check import A4, FULL_PAGE, _jpeg
-from apps.scholarship.tests.test_pdf_render_jpx import _codestream, _jbig2, _jpx
+from apps.scholarship.tests.test_pdf_render_jpx import _codestream, _jbig2, _jbig2_data, _jpx
 
 
 def _unfiltered_a4(content, res=b'', objs=None):
@@ -40,9 +40,16 @@ class AnUnfilteredContentStream(SimpleTestCase):
         img = _jpx(1600, 2260, _codestream(4890, 4890, 1, 16, 0), cs=b'/DeviceGray')
         self.assertEqual(_verdict(_drawing(img)), 'OverBudget: past the render jpx_work cap')
 
-    def test_a_jbig2_image_is_refused_by_the_whitelist(self):
-        self.assertEqual(_verdict(_drawing(_jbig2(800, 600))),
-                         "Refused: an image filter outside the whitelist ('/JBIG2Decode')")
+    def test_a_jbig2_image_is_walked_and_charged(self):
+        """Since TD-697 a JBIG2 image in the allowed shape passes, charged by its segment headers; one whose page
+        information claims more than its dictionary is charged the larger, here past the image cap."""
+        pdf = _drawing(_jbig2(800, 600))
+        self.assertIsNone(_verdict(pdf))
+        reader = pdf_pages._open_pdf(pdf)
+        self.assertEqual(pdf_render_check.page_cost(reader.pages[0], reader)['jbig2_work'],
+                         2 * 800 * 600 + 3 * 20_000)
+        self.assertEqual(_verdict(_drawing(_jbig2(10, 10, data=_jbig2_data(9000, 9000)))),
+                         'OverBudget: an image past the render pixel cap')
 
     def test_a_page_past_the_paint_cap_is_refused(self):
         """Not only images: 20,000 full-page fills are charged from an unfiltered stream too."""

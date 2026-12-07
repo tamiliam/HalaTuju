@@ -100,5 +100,10 @@
     "also_ok": [
       {"digest": "45cbb967519942845c544f9b5c1b9b662614fc9ccc20d98f379b428442f54b20", "note": "2026-12-03: offer_exact.ipg_campus_names reads Institution through the apps.courses.public door (a re-export of the same model), not apps.courses.models. Same query, same rows, same answers."}
     ]
+  },
+  "2.10.4": {
+    "digest": "74b63c1ae7fa19ce684d1ec54845b2240d32a8096702a46f7eed0158797e04dc",
+    "note": "TD-697 (2026-12-07). The render pre-filter (pdf_render_check, with the new pdf_jbig2) lets a /JBIG2Decode image or mask through in one narrow shape: JBIG2 as the only filter, a 1-bit image or an image mask, segment types on the whitelist (page information, end of page, end of stripe, end of file, immediate generic region, immediate lossless generic region), every length known and exact, arithmetic coded only (MMR refused), charged by its segment headers with a per-page and a per-call work cap. Before, every JBIG2 image was refused, so a letter with one was stored unreadable; now such a letter can reach the reader, so an answer can change from 'cannot read' to a read. Every other file is judged as before. Also in this digest, with no change to any answer: the four matrix helpers moved from pdf_render_check to the new pdf_matrix (the 600-line standard), and pdf_jbig2._header renamed _segment_header.",
+    "also_ok": []
   }
 }

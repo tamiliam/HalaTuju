@@ -20,7 +20,10 @@ Since fix round 11 also: the size a visible glyph is drawn at, clipping paths (n
 annotation's appearance stream (pdfium draws them with the page). Since TD-692 (2026-11-20) a JPEG2000 (JPX)
 image is allowed anywhere, as an image's last filter, and charged the larger of its dictionary's size and its
 own header's (`pdf_jpx`; a header that cannot be read is refused) and by its decode work, capped per page and per
-call (review 3), and an ASCIIHex content stream is decoded and charged. JBIG2 is still refused (TD-697).
+call (review 3), and an ASCIIHex content stream is decoded and charged. Since TD-697 (2026-12-07) a JBIG2 image
+or mask is allowed in one narrow shape only, as its only filter, and charged by its segment headers (`pdf_jbig2`):
+the larger of its dictionary's size and every page and region size it claims, and its decode work, capped per page
+and per call.
 """
 import math
 import re
@@ -28,8 +31,11 @@ import zlib
 
 from pypdf.generic import StreamObject
 
+from .pdf_jbig2 import JBIG2, MAX_PAGE_JBIG2_WORK, jbig2_charge
+from .pdf_jbig2 import charge_document as jbig2_document
 from .pdf_jpx import JPX, MAX_PAGE_JPX_WORK, charge_document, jpx_charge
 from .pdf_layer_guards import OverBudget, _get
+from .pdf_matrix import _ctm_point, _det, _mul, _stretch
 
 # ── Caps: about 2x the corpus maximum. Each "corpus" figure is the real maximum over the 533 PDFs' pages 1-3 and
 #    last (778 pages), measured 2026-11-19 on pypdf 5.9.0 and 6.21.4 alike.
@@ -58,8 +64,9 @@ MAX_BLEND_PAINTS = 8
 MAX_CELL_PX = 8_000_000
 MAX_TILES = 1_000
 #: Image filters the corpus uses. Anything else (LZW, ...): refused. Since TD-692 JPEG2000 (`JPX`) is
-#: allowed too, as an image's last filter only: genuine scanned letters use it (2 of the 870 fixture PDFs). JBIG2
-#: is refused (TD-697; 1 genuine fixture letter has a JBIG2 mask).
+#: allowed too, as an image's last filter only: genuine scanned letters use it (2 of the 870 fixture PDFs). Since
+#: TD-697 JBIG2 is allowed as an image's ONLY filter, in the shape `pdf_jbig2` walks (1 genuine fixture letter has
+#: a JBIG2 mask).
 IMAGE_FILTERS = frozenset(('/DCTDecode', '/FlateDecode', '/CCITTFaxDecode', '/RunLengthDecode', '/ASCII85Decode'))
 #: Shadings (shading type: function types) the corpus uses: axial, exponential or stitched exponential.
 SHADINGS = frozenset(('2:2', '2:3[2,2,2]'))
@@ -159,27 +166,6 @@ def _content_bytes(stream, cost) -> bytes:
         data = _inflated(stream, cost.content_left)
     cost.content_left -= len(data)
     return data
-
-
-def _mul(a, b):
-    """The matrix product a x b (PDF order: a applied first)."""
-    return (a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2],
-            a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5])
-
-
-def _det(m) -> float:
-    return m[0] * m[3] - m[1] * m[2]
-
-
-def _stretch(m) -> float:
-    """The most the matrix ``m`` stretches any direction (its largest singular value)."""
-    s = m[0] * m[0] + m[1] * m[1] + m[2] * m[2] + m[3] * m[3]
-    d = _det(m)
-    return math.sqrt((s + math.sqrt(max(s * s - 4 * d * d, 0.0))) / 2)
-
-
-def _ctm_point(m, x, y):
-    return m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]
 
 
 #: One content token: white space, a comment, a dictionary bracket, a hex string, an array bracket, a name, a
@@ -283,7 +269,8 @@ class _Cost:
         self.page_px = (page_box[2] - page_box[0]) * (page_box[3] - page_box[1]) * scale * scale
         self.stats = dict.fromkeys(('tokens', 'ops', 'paint_px', 'image_bytes', 'max_image', 'image_px', 'max_image_px',
                                     'cell_px', 'tiles', 'type3', 'glyph_ops', 'glyph_work', 'blend_paints', 'smasks',
-                                    'patterns', 'groups', 'font_pt', 'clips', 'clip_depth', 'annots', 'jpx_work'), 0)
+                                    'patterns', 'groups', 'font_pt', 'clips', 'clip_depth', 'annots', 'jpx_work',
+                                    'jbig2_work'), 0)
         self.stats.update(filters=set(), shadings=set())
 
     def add(self, key, n, cap):
@@ -539,24 +526,33 @@ class _Cost:
             f = f.get_object() if hasattr(f, 'get_object') else f
             self.stats['filters'].add(str(f))
             names.append(f)
-            last = len(names) == len(filters)                # JPX: the last filter only
-            if f not in IMAGE_FILTERS and not (f == JPX and last):
+            last = len(names) == len(filters)                # JPX, JBIG2: the last filter only
+            if f not in IMAGE_FILTERS and not (f in (JPX, JBIG2) and last):
                 raise Refused(f'an image filter outside the whitelist ({str(f)[:40]!r})')
         w, h = _get(img, '/Width'), _get(img, '/Height')
         if not (isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0):
             raise Refused('an image without a size')
         if _get(img, '/ImageMask'):
-            bits = 1
+            bits, one_bit = 1, True
         else:
             bpc = _get(img, '/BitsPerComponent')
+            comps = self.components(_get(img, '/ColorSpace'), res)
+            one_bit = bpc == 1 and comps == 1                # as written: a missing or odd depth is not 1 bit
             bpc = bpc if isinstance(bpc, int) and 0 < bpc <= 16 else 8
-            bits = bpc * self.components(_get(img, '/ColorSpace'), res)
-        px, work = w * h, None
+            bits = bpc * comps
+        px, work, jbig2_work = w * h, None, None
         if names and names[-1] == JPX:
             charge = jpx_charge(img, names[:-1], px, bits)
             if charge is None:
                 raise Refused('a JPEG2000 image whose header was not read')
             px, bits, work = charge
+        elif names and names[-1] == JBIG2:                   # TD-697: charged by its segment headers
+            try:
+                px, bits, jbig2_work = jbig2_charge(img, names[:-1], px, bits, one_bit)
+            except OverBudget:
+                raise
+            except ValueError as e:
+                raise Refused(str(e)) from None
         size = math.ceil(px * bits / 8)
         self.stats['max_image'] = max(self.stats['max_image'], size)
         if self.limits and size > MAX_IMAGE_BYTES:
@@ -570,6 +566,9 @@ class _Cost:
         if work is not None:                             # review 3: a JPX image's decode work, page and call
             self.add('jpx_work', work, MAX_PAGE_JPX_WORK)
             charge_document(self.doc, work, self.limits)
+        if jbig2_work is not None:                       # TD-697: a JBIG2 image's decode work, page and call
+            self.add('jbig2_work', jbig2_work, MAX_PAGE_JBIG2_WORK)
+            jbig2_document(self.doc, jbig2_work, self.limits)
         for key in ('/SMask', '/Mask'):
             sub = _get(img, key)
             if isinstance(sub, StreamObject):
