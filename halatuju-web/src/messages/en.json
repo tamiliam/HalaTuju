@@ -2106,7 +2106,7 @@
       "confirm": "Confirm & update my documents",
       "confirming": "Updating…",
       "error": "Sorry, we couldn't update that. Please try again.",
-      "nobodyWorks": "Your story lists nobody who works. Add that person in Your story first."
+      "nobodyWorks": "{story} lists nobody who works. Add the person who works in {story} first."
     },
     "actionCentre": {
       "title": "Almost there, {name}",
@@ -4757,8 +4757,8 @@
         "reason": "Reason: {reason}",
         "earners": "Household earners",
         "noEarner": "No one named",
-        "tickDisagrees": "Ticked as earning, but the family details say: {status}",
-        "tickNotListed": "{role}: ticked as earning, but not in the family details"
+        "siblingsAway": "Moved out: {n}",
+        "archived": "Archived (not on the family list)"
       },
       "call": {
         "needs": "Shared phone: call parent",

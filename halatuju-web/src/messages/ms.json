@@ -2106,7 +2106,7 @@
       "confirm": "Sahkan & kemas kini dokumen saya",
       "confirming": "Mengemas kini…",
       "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi.",
-      "nobodyWorks": "Kisah anda tidak menyenaraikan sesiapa yang bekerja. Tambah orang itu dalam Kisah anda dahulu."
+      "nobodyWorks": "{story} tidak menyenaraikan sesiapa yang bekerja. Tambah orang yang bekerja dalam {story} dahulu."
     },
     "actionCentre": {
       "title": "Hampir siap, {name}",
@@ -4757,8 +4757,8 @@
         "reason": "Sebab: {reason}",
         "earners": "Pencari nafkah",
         "noEarner": "Tiada yang dinamakan",
-        "tickDisagrees": "Ditanda sebagai berpendapatan, tetapi butiran keluarga menyatakan: {status}",
-        "tickNotListed": "{role}: ditanda sebagai berpendapatan, tetapi tiada dalam butiran keluarga"
+        "siblingsAway": "Sudah berpindah: {n}",
+        "archived": "Diarkibkan (tiada dalam senarai keluarga)"
       },
       "call": {
         "needs": "Telefon dikongsi: hubungi ibu bapa",

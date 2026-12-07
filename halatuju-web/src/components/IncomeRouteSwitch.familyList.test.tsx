@@ -91,7 +91,11 @@ describe('family list P4: the switch sends who works from "Your story"', () => {
     await act(async () => { fireEvent.click(confirmButton()) })
     expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
       7, { income_route: 'salary', income_working_members: [] }, { token: 'test-token' })
+    // Nothing was refused, so neither message is on screen and the switch closed (back to its link).
     expect(screen.queryByText(`${S}.nobodyWorks`)).toBeNull()
+    expect(screen.queryByText(`${S}.error`)).toBeNull()
+    expect(mockApi.switchIncomeRoute).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(`${S}.confirm`)).toBeNull()
   })
 
   it('nobody who works: the api refusal (400 on income_working_members) is shown in plain words', async () => {
@@ -113,6 +117,28 @@ describe('family list P4: the switch sends who works from "Your story"', () => {
     await act(async () => { fireEvent.click(confirmButton()) })
     expect(screen.getByText(`${S}.error`)).toBeTruthy()
     expect(screen.queryByText(`${S}.nobodyWorks`)).toBeNull()
+  })
+
+  it.each([
+    ['a 403', { status: 403 }],
+    ['a 400 on another field', { status: 400, fieldErrors: { income_route: ['Not allowed.'] } }],
+  ])('%s shows the general error, not the nobody-works sentence', async (_n, extra) => {
+    await openSwitch(null, null)
+    mockApi.switchIncomeRoute.mockRejectedValueOnce(Object.assign(new Error('API error'), extra))
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(screen.getByText(`${S}.error`)).toBeTruthy()
+    expect(screen.queryByText(`${S}.nobodyWorks`)).toBeNull()
+  })
+
+  it('choosing the other route clears an error that is showing', async () => {
+    await openSwitch(['father'], EARNERS)
+    mockApi.switchIncomeRoute.mockRejectedValueOnce(Object.assign(new Error('API error: 500'), { status: 500 }))
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(screen.getByText(`${S}.error`)).toBeTruthy()
+    fireEvent.click(screen.getByText(`${S}.route.str`))
+    expect(screen.queryByText(`${S}.error`)).toBeNull()
   })
 
   it('the STR route is unchanged: whose name, then it sends that earner', async () => {

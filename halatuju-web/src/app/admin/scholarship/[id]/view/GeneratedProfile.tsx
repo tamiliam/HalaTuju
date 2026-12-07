@@ -179,7 +179,7 @@ export function StudentOwnWords({
                         <Field label={t('scholarship.nextSteps.story.cardA.siblingsTertiaryFinished')} value={app.siblings_finished_tertiary} />
                       )}
                       {app.siblings_finished_tertiary != null && app.siblings_finished_away != null && (
-                        <Field label={t('scholarship.nextSteps.story.cardA.siblingsFinishedAway')} value={app.siblings_finished_away} />
+                        <p className="text-sm text-ground-800 self-end" data-testid="siblings-away">{t('admin.scholarship.familyAnswers.siblingsAway', { n: String(app.siblings_finished_away) })}</p>
                       )}
                       {showLegacySiblings && (
                         <Field label={t('admin.scholarship.siblingsStudying')} value={`${app.siblings_studying_count} — ${t('admin.scholarship.siblingsLegacyNote')}`} />

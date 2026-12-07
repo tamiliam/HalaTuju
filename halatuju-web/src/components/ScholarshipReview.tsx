@@ -9,6 +9,7 @@ import {
 } from '@/lib/api'
 import { formatNricDisplay } from '@/lib/scholarship'
 import { asksForQuestion } from '@/lib/nextSteps'
+import { storyRoleKey } from '@/lib/familyRoster'
 import { docTypeToStudentGroup, STUDENT_DOC_GROUP_ORDER } from '@/lib/docCategory'
 import { SUBJECT_NAMES } from '@/lib/subjects'
 import type { NextStepKey } from '@/lib/nextSteps'
@@ -147,14 +148,25 @@ export default function ScholarshipReview({
       <Card title={s('section.story')} editStep="story">
         <Field label={s('field.parentsWork')} value={app.parents_occupation} />
         <Field label={s('field.firstInFamily')} value={yn(app.first_in_family)} />
-        <Field label={s('field.siblings')} value={(() => {
-          // Prefer the school/tertiary split the student actually enters now; fall back
-          // to the legacy single count only for old applications that predate the split.
-          const inSchool = app.siblings_in_school
-          const inTertiary = app.siblings_in_tertiary
-          if (inSchool != null || inTertiary != null) return String((inSchool ?? 0) + (inTertiary ?? 0))
-          return app.siblings_studying_count != null ? String(app.siblings_studying_count) : ''
-        })()} />
+        {app.siblings_finished_tertiary != null ? (
+          // Family list P5: the split the student now enters (same labels as the form and the officer view).
+          <>
+            <Field label={t('scholarship.nextSteps.story.cardA.siblingsSchool')} value={String(app.siblings_in_school ?? 0)} />
+            <Field label={t('scholarship.nextSteps.story.cardA.siblingsTertiaryNow')} value={String(app.siblings_in_tertiary ?? 0)} />
+            <Field label={t('scholarship.nextSteps.story.cardA.siblingsTertiaryFinished')} value={String(app.siblings_finished_tertiary)} />
+            {app.siblings_finished_away != null && (
+              <Field label={t('scholarship.nextSteps.story.cardA.siblingsFinishedAway')} value={String(app.siblings_finished_away)} />
+            )}
+          </>
+        ) : (
+          <Field label={s('field.siblings')} value={(() => {
+            // Old applications (split not answered): the school + college-now total, else the legacy single count.
+            const inSchool = app.siblings_in_school
+            const inTertiary = app.siblings_in_tertiary
+            if (inSchool != null || inTertiary != null) return String((inSchool ?? 0) + (inTertiary ?? 0))
+            return app.siblings_studying_count != null ? String(app.siblings_studying_count) : ''
+          })()} />
+        )}
         {app.family_context ? <Field label={s('field.familyContext')} value={app.family_context} /> : null}
         {/* Layer 0 Sprint 4: a question this programme does not ask is not read back either —
             a row reading "—" would imply the student skipped something they were never shown. */}
@@ -195,7 +207,10 @@ export default function ScholarshipReview({
         {app.income_route === 'str'
           ? <Field label={s('field.incomeEarner')} value={app.income_earner ? t(`scholarship.docs.income.wizard.earner.${app.income_earner}`) : ''} />
           : app.income_route === 'salary'
-            ? <Field label={s('field.workingMembers')} value={(app.income_working_members || []).map((m) => t(`scholarship.docs.income.wizard.member.${m}`)).join(', ')} />
+            ? <Field label={s('field.workingMembers')} value={Array.isArray(app.household_earners)
+                // Family list P5: the worked-out list from "Your story" (role and name), as the Documents tab shows it.
+                ? app.household_earners.filter((p) => p.kind === 'work').map((p) => `${t(storyRoleKey(p.role))}${p.name ? ` · ${p.name}` : ''}`).join(', ')
+                : (app.income_working_members || []).map((m) => t(`scholarship.docs.income.wizard.member.${m}`)).join(', ')} />
             : null}
       </Card>
 

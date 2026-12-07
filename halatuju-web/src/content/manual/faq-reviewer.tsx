@@ -134,11 +134,21 @@ export const REVIEWER_FAQ: QA[] = [
     {
       q: <>Where do I see what the student told us about their <strong>family</strong>?</>,
       a: <>In <strong>Family &amp; finances</strong>, under <strong>About your family</strong>: each family member
-        the student listed, their occupation, who earns, any monthly income they declared, and why and since
+        the student listed, their occupation, an <strong>Earns</strong> tag for those who work, any monthly income they declared, and why and since
         when someone is not working. These are the student&rsquo;s own answers, not checked facts. The
         <strong> Parent contact</strong> line above them is only the person we call &mdash; it is not the whole
         family. The small tick beside that name appears only when the name matches a parent&rsquo;s or
         guardian&rsquo;s IC the student uploaded; no tick means it does not match, or no such IC has been read.</>,
+    },
+    {
+      q: <>How is the list of <strong>who works</strong> in the household decided, and what happens after a reopen?</>,
+      a: <>It is read from the student&rsquo;s <strong>Your story</strong> family list; there are no &ldquo;who
+        earns&rdquo; tick boxes. After a reopen, the earner list is the one saved at the first decision. An older
+        case decided before the family list went live, when reopened, follows the new rule: its earner list is worked
+        out from Your story and saved at its next decision. For the first week after go-live, family asks on older
+        cases (submitted before the family list went live) show in the Action Centre and the reminder email only.
+        After that week, every ask sends its own email as usual. Papers of a person who is not on the family list
+        show as <strong>Archived (not on the family list)</strong> in the Documents drawer and do not count.</>,
     },
     {
       q: <>What does the small blue <strong>tick</strong> beside a value mean?</>,

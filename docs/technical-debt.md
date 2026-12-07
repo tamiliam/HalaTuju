@@ -10761,3 +10761,27 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-NEW-EPFa] The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
 
 **Raised 2026-12-06 (EPF reader 1.4.0, review r1; not fixed).** `halatuju_api/apps/scholarship/doc_parse_epf.py` reads an inline employer number only when it ends at a space or at the line end. So `000000000/01` is not read. But `000000000 /01`, with a space before the suffix, still ends at a space, and the reader takes it as `000000000` (no employer). 0 real cases: no statement in the checked set prints the number this way. Fix if one shows up: refuse a nine-digit number that a slash suffix follows, with or without a space, and add a test. *(OCR lane, EPF employer fix; logged at the train join)*
+
+### [TD-930] A stale tab's family edit is dropped silently - low
+
+**Raised 2026-12-07 (family list P5; real number at push time).** A family edit saved from a stale browser tab is dropped without the student being told. Raised with the family list (P5); not fixed.
+
+### [TD-NEW-family-digest] family.py is outside the verdict digest - low
+
+**Raised 2026-12-07 (family list P5; real number at push time).** `halatuju_api/apps/scholarship/family.py` is not part of the verdict digest, so a change to its rules does not flag decided cases. Raised with the family list (P5); not fixed.
+
+### [TD-NEW-cerita-anda] The old Malay key still says "Cerita anda"; the new keys say "Kisah anda" - low
+
+**Raised 2026-12-07 (family list P5; real number at push time).** The older Malay wording for Your story is "Cerita anda"; the family list keys use "Kisah anda". One name should be used throughout. Raised with the family list (P5); not fixed.
+
+### [TD-NEW-first-in-family] A stale first-in-family value - low
+
+**Raised 2026-12-07 (family list P5; real number at push time).** The first-in-family value can go stale when the family list changes. Raised with the family list (P5); not fixed.
+
+### [TD-NEW-D7-sponsor-prompt] Sponsor profile prompt (plan item D7) - low
+
+**Raised 2026-12-07 (family list P5; real number at push time).** The sponsor profile prompt does not yet read the family list (plan item D7 of `family_plan_v2.md`). Not done in P5.
+
+### [TD-929] Route switch Cancel and Confirm are 40 px, minimum is 44 - low
+
+**Raised 2026-12-07 (family list P5; real number at push time).** `halatuju-web/src/components/IncomeRouteSwitch.tsx`: the Cancel and Confirm buttons are 40 px tall; the tap-target minimum is 44 px. Raised in the P4 review; deliberately not changed in P5.

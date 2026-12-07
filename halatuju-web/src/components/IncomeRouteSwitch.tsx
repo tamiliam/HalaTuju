@@ -91,7 +91,9 @@ export default function IncomeRouteSwitch({
       // The api refuses the salary route when nobody in "Your story" works (400 on that field).
       const err = e as { status?: number; fieldErrors?: Record<string, unknown> }
       const nobody = route === 'salary' && err?.status === 400 && !!err.fieldErrors?.income_working_members
-      setError(t(nobody ? 'scholarship.incomeRouteSwitch.nobodyWorks' : 'scholarship.incomeRouteSwitch.error'))
+      setError(nobody
+        ? t('scholarship.incomeRouteSwitch.nobodyWorks').replace(/\{story\}/g, t('scholarship.nextSteps.tab.story'))
+        : t('scholarship.incomeRouteSwitch.error'))
       setBusy(false)
     }
   }
@@ -121,7 +123,7 @@ export default function IncomeRouteSwitch({
           <button
             key={r}
             type="button"
-            onClick={() => setRoute(r)}
+            onClick={() => { setRoute(r); setError(null) }}
             className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left ${
               route === r ? 'border-brand-shape bg-primary-50 ring-1 ring-brand-shape' : 'border-ground-200 hover:border-ground-300'
             }`}
