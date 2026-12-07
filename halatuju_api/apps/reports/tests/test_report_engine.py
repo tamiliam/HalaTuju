@@ -598,8 +598,8 @@ def _real_stpm_signals():
 
 class TestFormatSignalsQuizShapes(TestCase):
     """TD-706: a saved profile can now hold STPM-quiz signals (riasec_seed, field_key, context...).
-    The report prompt and its saved snapshot must carry labels only, never raw keys, and a
-    main-quiz report must read exactly as before."""
+    The report prompt must carry labels only, never raw keys, and a main-quiz report must read
+    exactly as before. (The saved snapshot keeps the raw signals dict, as it always did.)"""
 
     def test_main_quiz_output_is_pinned(self):
         self.assertEqual(_format_signals(_MAIN_QUIZ_SIGNALS, lang='en'), '\n'.join([
