@@ -50,3 +50,42 @@ class TestBackfillAdminSeenLog(TestCase):
             text = self._run()
         self._assert_clean(text)
         self.assertIn('2026-01-02', text)
+
+
+@override_settings(SUPABASE_URL='https://supabase.example.test', SUPABASE_SERVICE_ROLE_KEY='k')
+class TestBackfillAdminSeenS6bA6(TestCase):
+    """S6b fix A6: active rows only (revoked listed apart); the report names the invitation id and the role
+    each row would join (ids and roles only); `seeded` counts only a True arrival."""
+
+    def setUp(self):
+        from apps.scholarship.models import Invitation
+        self.bare = PartnerAdmin.objects.create(supabase_user_id='uid-a6-bare', name=NAME, email=EMAIL,
+                                                role='member', permissions=[], is_active=True)
+        self.inv = Invitation.objects.create(audience='staff', email=EMAIL, role='admin', partner_admin=self.bare)
+        self.revoked = PartnerAdmin.objects.create(supabase_user_id='uid-a6-rev', name='ZZ Other',
+                                                   email='zz.other@example.test', role='member', is_active=False)
+
+    def _run(self, *args):
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = {'last_sign_in_at': '2026-01-02T03:04:05+00:00'}
+        out = StringIO()
+        with mock.patch('requests.get', return_value=resp) as got:
+            call_command('backfill_admin_seen', *args, stdout=out)
+        return out.getvalue(), got
+
+    def test_the_report_names_the_invitation_and_role_and_lists_revoked_apart(self):
+        text, got = self._run()
+        self.assertIn(f'#{self.bare.id}: 2026-01-02T03:04:05+00:00 · invitation {self.inv.id} · joins admin', text)
+        self.assertIn(f'revoked, never stamped (Restore first): #{self.revoked.id}', text)
+        self.assertEqual(got.call_count, 1)                        # the revoked row is never read
+        for secret in (NAME, EMAIL, 'example.test', 'ZZ Other'):
+            self.assertNotIn(secret, text)
+
+    def test_seeded_counts_only_a_true_arrival(self):
+        with mock.patch('apps.courses.staff_activity_hook.arrive', return_value=False):
+            text, _ = self._run('--apply')
+        self.assertIn('seeded 0 ', text)
+        text, _ = self._run('--apply')
+        self.assertIn('seeded 1 ', text)
+        self.revoked.refresh_from_db()
+        self.assertIsNone(self.revoked.first_seen_at)

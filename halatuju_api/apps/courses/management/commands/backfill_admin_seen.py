@@ -28,6 +28,22 @@ from django.db import transaction
 from apps.courses.models import PartnerAdmin
 
 
+def _plan(admin):
+    """``(invitation id or None, roles)`` that `invitations.arrive` would accept and join for ``admin`` now:
+    the newest open staff invitation (an expired one joins nothing), joined as `join_invited` does."""
+    from django.utils import timezone
+
+    from apps.courses import staff_membership, staff_tables
+    inv = admin.invitations.filter(audience='staff', accepted_at__isnull=True, revoked_at__isnull=True,
+                                   ).order_by('-created_at').first()
+    if inv is None or (inv.credential_issued and inv.expires_at and inv.expires_at <= timezone.now()):
+        return None, []
+    if admin.role == staff_tables.BARE_ROLE:
+        role = staff_membership.OF_LABEL.get(inv.role) if staff_tables.joins_at_sign_in(inv.role) else None
+        return inv.pk, [role] if role else []
+    return inv.pk, sorted(staff_membership.seat_roles(staff_tables.seated(admin)))
+
+
 class Command(BaseCommand):
     help = "Seed staff first/last-seen from Supabase's last_sign_in_at (one-off)."
 
@@ -47,8 +63,10 @@ class Command(BaseCommand):
         from apps.courses.staff_activity_hook import arrive   # the first sign-in's one door (S6b)
 
         headers = {'apikey': key, 'Authorization': f'Bearer {key}'}
-        rows = PartnerAdmin.objects.filter(
-            supabase_user_id__isnull=False, first_seen_at__isnull=True, archived_at__isnull=True).order_by('id')
+        waiting = PartnerAdmin.objects.filter(
+            supabase_user_id__isnull=False, first_seen_at__isnull=True, archived_at__isnull=True)
+        rows = waiting.filter(is_active=True).order_by('id')   # S6b fix A6: a revoked row never arrives
+        revoked = list(waiting.filter(is_active=False).order_by('id').values_list('id', flat=True))
 
         seeded = skipped_no_signin = failed = 0
         for a in rows:
@@ -68,28 +86,35 @@ class Command(BaseCommand):
                 # Provisioned but never signed in — genuinely nothing to record.
                 skipped_no_signin += 1
                 continue
-            if o['apply']:
-                # S6b, owner Q3 (any sign of use counts as signed in): the stamp IS a first sign-in, so
-                # it goes through `invitations.arrive` at the stamp, as `AdminRoleView` does: first-seen
-                # (conditional on still being NULL, so a real visit recorded while this ran always wins
-                # over the approximation), the open invitation accepted and its intended role joined
-                # (`staff_membership.join_invited`; a pre-S6b labelled row joins what its label gives,
-                # D1's rule), all in one transaction. A failure writes nothing and is counted unreadable.
-                try:
-                    with transaction.atomic():
-                        if arrive(a, now=stamp):
-                            PartnerAdmin.objects.filter(pk=a.pk).update(last_seen_at=stamp)
-                            a.last_seen_at = stamp
-                except Exception as e:                  # counted unreadable; `arrive` wrote nothing
-                    self.stdout.write(f'  ! partner admin #{a.id}: {type(e).__name__}')
-                    failed += 1
-                    continue
-            seeded += 1
-            self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()}')
+            if not o['apply']:
+                # S6b fix A6: what `arrive` would accept and join (ids and roles only, never a name).
+                inv_id, roles = _plan(a)
+                self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()} · invitation '
+                                  f'{inv_id or "none"} · joins {", ".join(roles) or "nothing"}')
+                seeded += 1
+                continue
+            # S6b, owner Q3 (any sign of use counts as signed in): the stamp IS a first sign-in, so it goes
+            # through `invitations.arrive` at the stamp, as `AdminRoleView` does (first-seen conditional on
+            # still being NULL, the open invitation accepted, its role joined), in one transaction. A failure
+            # writes nothing and is counted unreadable; only a True arrival counts as seeded (fix A6).
+            try:
+                with transaction.atomic():
+                    first = arrive(a, now=stamp)
+                    if first:
+                        PartnerAdmin.objects.filter(pk=a.pk).update(last_seen_at=stamp)
+                        a.last_seen_at = stamp
+            except Exception as e:                      # counted unreadable; `arrive` wrote nothing
+                self.stdout.write(f'  ! partner admin #{a.id}: {type(e).__name__}')
+                failed += 1
+                continue
+            if first:
+                seeded += 1
+                self.stdout.write(f'  partner admin #{a.id}: {stamp.isoformat()}')
 
         never = PartnerAdmin.objects.filter(supabase_user_id__isnull=True).count()
         self.stdout.write('')
         self.stdout.write(f'seeded {seeded} · provisioned but never signed in {skipped_no_signin} '
                           f'· unreadable {failed} · no Supabase account at all {never}')
+        self.stdout.write('revoked, never stamped (Restore first): ' + (', '.join(f'#{i}' for i in revoked) or 'none'))
         if not o['apply']:
             self.stdout.write('Report only — re-run with --apply to write.')
