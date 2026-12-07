@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-NEW-gate-genuine-refusals part 1 - a stamp named with the escape '#23' no longer stops a letter being read (2026-12-07)
+
+The render pre-filter refused 17 genuine fixture letters through four older guards. This part narrows ONE of them, the name guard ("a name the gate and the renderer may decode differently"), which refused 3 genuine offer letters. The other three guards are NOT changed yet (see below).
+
+- The genuine shape: a stamp annotation, inside an object stream, whose /Name value is written '/#23' and then nine plain letters and digits. '#23' is the PDF escape for '#', so the decoded name holds a '#', and the strict R8 rule (any '#' left after decoding refuses) refused the letter.
+- The new rule (`pdf_object_identity.name_disagrees`, now given the raw word pypdf read; `pdf_layer_guards._read_name` takes it with the new `pdf_object_identity.word_read`): a '#' in the decoded name is allowed only when the raw word is a clean word (`_CLEAN_WORD`): every byte printable ASCII (0x21 to 0x7e) and not a delimiter, and every '#' followed by two hex digits. The rest of the R8 rule is unchanged (a decoded character under 0x10 refuses; 0x0b after the word refuses).
+- Why the gate and pdfium agree: a clean word holds no byte that only one reader takes as white space (NUL, 0x80 and 0xff are white space to pdfium only; 0x0b to pypdf only), so both cut the word at the same byte; and every escape is '#' plus two hex digits, which both decode to the same byte (pdfium's '#' plus ANY two bytes and pypdf's int(..., 16) agree only there). So a '#' in the decoded name can come only from '#23', read alike by both.
+- What still refuses: a non-hex escape ('/#2G', '/Encry#7Gt'), a lone or trailing '#' ('/Type#', '/#23AB#4'), '#+4', a word holding 0x80, 0xff, NUL or another control byte, a word followed by 0x0b, and any '#' name judged without its raw word.
+- Tests: new class `EscapedHashNames` in `tests/test_pdf_object_identity.py` (the genuine shape passes, built in the test; nine hostile words just outside the rule refuse; the judge with and without the raw word; a regression test). The thread test there now mocks `name_disagrees` with the third argument (signature only; it still checks the hook holds no state). Every existing NameEscapes test is unchanged and green.
+- Corpus (1,058 fixture PDFs, `test_render_check_corpus.py`): genuine refusals 17 to 14; 3 of the 10 refused offer letters now pass. KNOWN_GAPS drops the name entry; each entry left has a written reason in the test file.
+- Not narrowed yet (no rule yet proven to read alike in both readers): the dictionary guard (6 files), the cross-reference row guard (6) and the trailer root guard (2). 7 of the 14 are offer letters.
+- `offer_parse` PARSER_VERSION 2.10.5 (the gate is part of its model source; a letter once refused can now be read).
+- Debt: TD-926 (the refusal reason is not stored with the document) and TD-927 (JPX document budget) added.
+
 ### fix: TD-783 - a case QC sends back gets reminders on its own clock (2026-12-06)
 
 A case QC reopened sat on the interviewer's My open list but got no reminder and no due-soon or overdue band. `review_sla` now starts that round's clock at `decision_reopened_at` (`clock_start`), the nudge sweep, `in_band` and the Overview read the new `NUDGEABLE` population, and a reopen clears the three reminder stamps. A saved verdict that never reopened (case 513) still gets no reminder. Tests: `test_reopen_clock.py`.

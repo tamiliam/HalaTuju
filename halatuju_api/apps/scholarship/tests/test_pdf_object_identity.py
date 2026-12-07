@@ -466,11 +466,11 @@ class NameEscapes(SimpleTestCase):
 
         inside, done, seen, real = threading.Event(), threading.Event(), [], identity.name_disagrees
 
-        def held(name, after):                                    # the gate thread waits here, mid-check
+        def held(name, after, raw=None):                          # the gate thread waits here, mid-check
             if name == '/Ty#7Ge' and not inside.is_set():
                 inside.set()
                 done.wait(10)
-            return real(name, after)
+            return real(name, after, raw)
 
         def gate():
             try:
@@ -489,3 +489,57 @@ class NameEscapes(SimpleTestCase):
                 t.join(10)
         self.assertEqual(seen, ['a name the gate and the renderer may decode differently'])
         self.assertIn('/Ty#7Ge', plain_keys())
+
+
+class EscapedHashNames(SimpleTestCase):
+    """TD-NEW-gate-genuine-refusals: a genuine offer letter names its stamp annotation '/#23' and nine more name
+    bytes, inside an object stream. '#23' is the escape for '#', so the decoded name holds a '#' and the strict R8
+    rule refused the letter. Now a '#' in the decoded name passes only when the word pypdf read is a clean word:
+    printable bytes other than delimiters and '#', and '#' only as the start of a two hex digit escape. Both readers
+    cut such a word at the same byte and decode each escape alike, so a '#' can come only from '#23'."""
+
+    BAD_NAME = 'OverBudget: a name the gate and the renderer may decode differently'
+
+    @staticmethod
+    def _stamp(word, after=b' '):
+        """A light page with one stamp annotation whose /Name is ``word`` then ``after``."""
+        d = gen.GenDoc()
+        d.obj(1, 0, b'<< /Type /Catalog /Pages 2 0 R >>')
+        d.obj(2, 0, b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+        d.obj(3, 0, b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R'
+                    b' /Annots [6 0 R] >>')
+        d.obj(5, 0, gen.gen_stream(LIGHT))
+        d.obj(6, 0, b'<< /Type /Annot /Subtype /Stamp /Rect [0 0 10 10] /NM (x) /Name ' + word + after + b'>>')
+        return d.table(gen.ents(1, 2, 3, 5, 6)).bytes()
+
+    def test_the_genuine_shape_passes(self):
+        for word in (b'/#23ABC123DEF', b'/#23abc#23', b'/A#23', b'/#23#20x'):
+            with self.subTest(word=word):
+                self.assertEqual(_verdict(self._stamp(word)), (1, None))
+
+    def test_hostile_words_just_outside_the_rule_still_refuse(self):
+        for word, after in ((b'/#2GABC', b' '),            # a non-hex escape: pdfium reads '#2G' as one byte
+                            (b'/#23AB\x80CD', b' '),       # 0x80 cuts the word for pdfium only
+                            (b'/#23AB\xffCD', b' '),
+                            (b'/#23AB\x00CD', b' '),       # NUL: white space to pdfium only
+                            (b'/#23AB', b'\x0b'),          # 0x0b: white space to pypdf only
+                            (b'/#23AB#', b' '),            # a trailing '#'
+                            (b'/#23AB#4', b' '),           # a '#' with one byte after it
+                            (b'/#+4AB', b' '),             # int() reads '+4'; pdfium does not
+                            (b'/#23AB\x01CD', b' ')):      # a control byte in the word
+            with self.subTest(word=word, after=after):
+                self.assertEqual(_verdict(self._stamp(word, after)), (0, self.BAD_NAME))
+
+    def test_the_judge_needs_the_raw_word(self):
+        self.assertFalse(identity.name_disagrees('/#ABC', b' ', b'/#23ABC'))
+        self.assertTrue(identity.name_disagrees('/#ABC', b' '))                  # no raw word: strict, as R8
+        self.assertTrue(identity.name_disagrees('/#GBC', b' ', b'/#GBC'))        # a bare '#' in the raw word
+        self.assertTrue(identity.name_disagrees('/#ABC', b'\x0b', b'/#23ABC'))   # 0x0b after: still refused
+        self.assertTrue(identity.name_disagrees('/#\x07', b' ', b'/#23#07'))     # a control byte decoded
+        self.assertTrue(identity.name_disagrees('/#A', b' ', b'/#23A\x80'))
+
+    def test_regression_the_strict_rule_refused_the_genuine_letter(self):
+        """Before: '/#23...' was refused as a name the readers may decode differently. Now it passes, and the same
+        page with '/#2G...' still refuses."""
+        self.assertEqual(_verdict(self._stamp(b'/#23ABC123DEF')), (1, None))
+        self.assertEqual(_verdict(self._stamp(b'/#2GABC123DEF')), (0, self.BAD_NAME))

@@ -19,14 +19,23 @@ from apps.scholarship.tests.test_pdf_render_jpx import _jpx, _jpx_bytes, _jpx_pa
 
 #: Refusals of genuine (non-empty) fixture letters that are known and left for later, by exact reason. Each is a
 #: real letter stored unreadable: lower the count (or drop the entry) when its fix lands. TD-697 cleared the JBIG2
-#: gap TD-692 left (a JPX image with a /JBIG2Decode mask now passes and is NOT listed here). The 17 below are
-#: refused by older guards (dictionary, name, cross-reference and trailer checks), measured 2026-12-07 on 1,058
-#: fixture PDFs; they are tracked as TD-NEW-gate-genuine-refusals and this list must shrink to empty. The empty
-#: file is refused too but is never counted here.
+#: gap TD-692 left (a JPX image with a /JBIG2Decode mask now passes and is NOT listed here). 17 genuine letters
+#: were refused by older guards, measured 2026-12-07 on 1,058 fixture PDFs (TD-NEW-gate-genuine-refusals). Part 1
+#: cleared the 3 name refusals (a stamp named '/#23...': the escape for '#', now allowed in a clean word). The 14
+#: left, each with its reason, are NOT yet narrowed because no rule was yet proven to read alike in the gate and
+#: pdfium (parts 2 to 4 of that item):
+#: - dictionary (6: 2 offer letters, a birth certificate, an IC, a parent IC, a results slip): a dictionary the
+#:   gate reads by pypdf's rules (first copy of a repeated key) where pdfium keeps the last copy; not yet shown
+#:   which trigger fires or that the two values agree.
+#: - cross-reference row (6: objects 16 and 11 twice in 3 offer letters; 1, 4 and 5 in an STPM slip, a salary slip
+#:   and a school leaving certificate): a row that is not the object's one copy, likely an incremental update
+#:   (a /Prev chain) whose newest copy pdfium also keeps; not yet proven.
+#: - trailer root (2 offer letters): a second trailer names another /Root; pdfium merges trailers on rebuild, the
+#:   last one wins; not yet proven to be the same root pypdf reads.
+#: The empty file is refused too but is never counted here.
 _XREF_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
 KNOWN_GAPS = Counter({
     'OverBudget: a dictionary the gate and the renderer may read differently': 6,
-    'OverBudget: a name the gate and the renderer may decode differently': 3,
     _XREF_ROW.format(1): 1, _XREF_ROW.format(4): 1, _XREF_ROW.format(5): 1, _XREF_ROW.format(11): 2,
     _XREF_ROW.format(16): 1,
     'OverBudget: a trailer names another document root': 2,

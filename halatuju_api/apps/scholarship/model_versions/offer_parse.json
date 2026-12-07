@@ -105,5 +105,10 @@
     "digest": "74b63c1ae7fa19ce684d1ec54845b2240d32a8096702a46f7eed0158797e04dc",
     "note": "TD-697 (2026-12-07). The render pre-filter (pdf_render_check, with the new pdf_jbig2) lets a /JBIG2Decode image or mask through in one narrow shape: JBIG2 as the only filter, a 1-bit image or an image mask, segment types on the whitelist (page information, end of page, end of stripe, end of file, immediate generic region, immediate lossless generic region), every length known and exact, arithmetic coded only (MMR refused), charged by its segment headers with a per-page and a per-call work cap. Before, every JBIG2 image was refused, so a letter with one was stored unreadable; now such a letter can reach the reader, so an answer can change from 'cannot read' to a read. Every other file is judged as before. Also in this digest, with no change to any answer: the four matrix helpers moved from pdf_render_check to the new pdf_matrix (the 600-line standard), and pdf_jbig2._header renamed _segment_header.",
     "also_ok": []
+  },
+  "2.10.5": {
+    "digest": "5241d2f2a7f3d317485187e7de2c89cdc2b2f6c3c51ed38e8c29764e3b758eef",
+    "note": "TD-NEW-gate-genuine-refusals part 1 (2026-12-07): the render gate's name guard is narrowed. A name whose decoded form holds a '#' passes when the raw word pypdf read is clean (printable ASCII, no delimiter, every '#' followed by two hex digits), so the '#' can come only from the escape '#23', which pypdf and pdfium decode alike; every other R8 name refusal is unchanged. Answers change only by letters the gate refused before now being read: 3 genuine offer letters (a stamp named '/#23...'). Refuses less, never more.",
+    "also_ok": []
   }
 }

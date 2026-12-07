@@ -25,7 +25,8 @@ comments, a SUPERSET of every place either reader could find an object:
    from it (raw bytes, `_names`), and in every name pypdf parses from the file or an object stream, as it
    parses it (`name_disagrees`, called by `pdf_layer_guards`: pypdf's lenient parser can drop a name after
    reading it, probe D1). Not in raw stream data otherwise: it is full of such bytes (866 of 870 genuine
-   census files would be refused).
+   census files would be refused). TD-NEW-gate-genuine-refusals: a parsed name whose word is clean
+   (`_CLEAN_WORD`) may hold a '#' decoded from the escape '#23' (a genuine offer letter's stamp name).
 Then each lookup pypdf makes, at open and after, is checked (`check`): its number has at most ONE candidate; a
 row-based object sits exactly on that header (only white space or comments before it, as both read it), of
 the same generation; a packed object is in exactly one stream, at the row's own index, and has no raw header;
@@ -35,6 +36,7 @@ lookup budget (`pdf_layer_guards`). Not checked: what pdfium does with the bytes
 /Length it reads differently (stream extents in general), and filter decoding cost (TD-712).
 """
 import bisect
+import io
 import re
 
 from pypdf.generic import NullObject
@@ -321,14 +323,37 @@ def _unescape(m):
     return bytes.fromhex(m.group(1).decode())
 
 
-def name_disagrees(name: str, after: bytes) -> bool:
+#: TD-NEW-gate-genuine-refusals: a name word both readers cut and decode alike. Every byte printable ASCII (0x21 to
+#: 0x7e: no byte one reader reads as white space and the other as part of the word, so both words are the same
+#: bytes), no delimiter, and every '#' followed by two hex digits (each reader decodes '#hh' as the byte hh, in one
+#: pass: pypdf's ``NameObject.unnumber``, pdfium's PDF_NameDecode, `_pdfium_name`).
+_CLEAN_WORD = re.compile(rb'/(?:[' + re.escape(bytes(c for c in range(0x21, 0x7f) if c not in b'()<>[]{}/%#'))
+                         + rb']|#[0-9A-Fa-f]{2})*')
+
+
+def name_disagrees(name: str, after: bytes, raw: bytes = None) -> bool:
     """R8: may pdfium read the name pypdf just parsed (``name``, decoded; ``after``, the byte after its word)
     differently? True when a '#' or a character under 0x10 is left in it (a '#' not followed by two hex digits:
     pypdf keeps most as they are, and reads '#+4', '#-0' and a lone '#4' as a byte under 0x10, while pdfium
     decodes a '#' and ANY two bytes of its word), or when 0x0b follows it (pypdf's word ends there; pdfium's
-    goes on, '#' escapes and all: '/X#3<0b>' is '/X0' to pdfium, probe D1). Strict: a valid '#23' or '#0A'
-    is refused too."""
-    return '#' in name or min(name, default='/') < '\x10' or after == b'\x0b'
+    goes on, '#' escapes and all: '/X#3<0b>' is '/X0' to pdfium, probe D1). Strict: a valid '#0A' is refused.
+
+    TD-NEW-gate-genuine-refusals: a '#' left in the decoded name is allowed when ``raw`` (the word pypdf read, as
+    bytes) is a `_CLEAN_WORD`. A '#' can then come only from the escape '#23', which both readers decode to '#'
+    (a genuine offer letter's stamp annotation is named '/#23...'). Without ``raw``, or with any other word (a
+    bad escape, a lone or trailing '#', 0x80, 0xff, NUL or another control byte in it), the '#' still refuses."""
+    if '#' in name and not (raw is not None and _CLEAN_WORD.fullmatch(raw)):
+        return True
+    return min(name, default='/') < '\x10' or after == b'\x0b'
+
+
+def word_read(stream, start: int, at: int) -> tuple:
+    """(the byte after it, the raw word) of the name pypdf read from ``stream`` (a BytesIO) between ``start`` and
+    ``at``, for `name_disagrees`. The stream is left at ``at``; the caller charged the bytes."""
+    io.BytesIO.seek(stream, start)
+    raw = io.BytesIO.read(stream, at - start + 1)
+    io.BytesIO.seek(stream, at)
+    return raw[at - start:], raw[:at - start]
 
 
 def _gate_name(word: bytes) -> bytes:
