@@ -86,7 +86,8 @@ def _is_production(environ, settings_module):
 
 def refuse_placeholder_in_production(environ=None, settings_module=None, live_at=None):
     """Review round 2 (fix 3): called from ``ScholarshipConfig.ready()``, so a production process
-    (web, job or migrate) fails to start while ``FAMILY_EARNERS_LIVE_AT`` is still the placeholder.
+    (the web service and the release-decisions job; both run the same image with the production
+    settings module) fails to start while ``FAMILY_EARNERS_LIVE_AT`` is still the placeholder.
     Silent everywhere else. The message names the constant and the doc step; it holds no secret."""
     from django.core.exceptions import ImproperlyConfigured
     environ = os.environ if environ is None else environ

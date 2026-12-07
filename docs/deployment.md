@@ -267,11 +267,16 @@ the `release-decisions` job args override (item 12 above), with `--account <acco
 commands is ids, counts and roles only.
 
 0. **Set `FAMILY_EARNERS_LIVE_AT`** (`halatuju_api/apps/scholarship/family_asks.py`) to the end of the
-   train day, Malaysian time, written in UTC, as a new `datetime(...)` literal. **Production will not
-   start while the placeholder is set**: `ScholarshipConfig.ready()` calls
-   `family_asks.refuse_placeholder_in_production()`, which stops the start-up when the settings module is
-   `halatuju.settings.production` AND a managed database is set (`DATABASE_URL` that is not SQLite, or
-   `DB_HOST`). Tests, local dev, CI and the image build are never stopped by it. If the train slips past
+   train day, Malaysian time, written in UTC, as a new `datetime(...)` literal. The date is a constant
+   in the code, not an environment variable: set it in a commit BEFORE the image build; no Cloud Run
+   setting can change it. **Production will not start while the placeholder is set**:
+   `ScholarshipConfig.ready()` calls `family_asks.refuse_placeholder_in_production()`, which stops the
+   start-up when the settings module is `halatuju.settings.production` AND a managed database is set
+   (`DATABASE_URL` that is not SQLite, or `DB_HOST`). This stops both the `halatuju-api` web service and
+   the `release-decisions` job (same image, same settings module). Tests, local dev, CI and the image
+   build are never stopped by it. The api build moves `release-decisions` to the new image automatically
+   (`halatuju_api/cloudbuild.yaml:134`); after the deploy, check the job image matches the service image,
+   because a failed job update only WARNs and the build goes on. If the train slips past
    the date, move it in the same commit, before the deploy. A case submitted before it gets no email of its
    own for a newly visible family ask (the ask is still raised and still shows in the Action Centre and the
    reminder); any other new ask emails as usual. Old cases are quiet only for 7 days after the date
