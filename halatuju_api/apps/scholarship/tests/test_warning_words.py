@@ -112,10 +112,10 @@ class ServedPayloadTests(TestCase):
         doc.refresh_from_db()
         self.assertEqual(doc.vision_fields['warnings'], self.RAW)
 
-    def test_the_student_payload_is_unchanged(self):
+    def test_the_student_payload_has_no_warnings(self):   # TD-848: the free text is never served to the student
         doc = self.doc()
         data = ApplicantDocumentSerializer(doc).data
-        self.assertEqual(data['vision_fields']['warnings'], self.RAW)
+        self.assertNotIn('warnings', data['vision_fields'])
 
     def test_an_old_water_bill_note_reads_as_words_for_staff(self):
         doc = self.doc('water_bill', {'warnings': ['unpaid_balance is missing'], 'fields': {}}, 'test/bill')
@@ -141,8 +141,8 @@ class ServedPayloadTests(TestCase):
 
     def test_a_document_with_no_warnings_is_served_as_before(self):
         doc = self.doc(vision_fields={'warnings': [], 'fields': {}})
-        self.assertEqual(AdminApplicantDocumentSerializer(doc).data['vision_fields'],
-                         ApplicantDocumentSerializer(doc).data['vision_fields'])
+        student = ApplicantDocumentSerializer(doc).data['vision_fields']
+        self.assertEqual(AdminApplicantDocumentSerializer(doc).data['vision_fields'], {**student, 'warnings': []})   # TD-848
 
     def test_a_salary_slip_keeps_its_topics_and_the_declaration_filter(self):
         raw = ['No employer name is shown', 'gross_income is blank', 'The amount looks altered']

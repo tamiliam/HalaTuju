@@ -56,7 +56,7 @@ export interface ApplicantDocument {
   // unreadable/review_manually. Soft, never blocks.
   vision_fields?: {
     fields?: Record<string, string | string[]>
-    warnings?: string[]
+    // TD-848: no `warnings` here. The model's free text is never served to the student (the officer type has it).
     // H9: set (with doc_seen 'sample_document') when the upload is a stamped SAMPLE, not a real document.
     authenticity?: { status?: string; doc_seen?: string; sample?: boolean }
     student_verdict?: '' | 'ok' | 'name_mismatch' | 'address_mismatch' | 'wrong_doc' | 'unreadable' | 'review_manually'
