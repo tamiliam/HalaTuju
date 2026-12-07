@@ -10818,7 +10818,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 ### [TD-941] A blank-page test fails one subtest under a parallel full run - low
 
-**Raised 2026-12-07.** `test_pdf_blank_guard.py` `GenuineNearBlankPages::test_a_scanned_blank_back_page_with_scanner_noise` failed one subtest in the full API suite under `-n auto` (16:00 train tree 782e3f520, 7 Dec) and passed when run alone. Likely a timing or load-dependent threshold. Find the cause; do not just widen the margin. Log only, no work now. *(Bug Fix lane, item 4)*
+**Raised 2026-12-07.** `test_pdf_blank_guard.py` `GenuineNearBlankPages::test_a_scanned_blank_back_page_with_scanner_noise` failed one subtest in the full API suite under `-n auto` (16:00 train tree 782e3f520, 7 Dec) and passed when run alone. Likely a timing or load-dependent threshold. Find the cause; do not just widen the margin. Log only, no work now. **Second sighting, same day:** the same test failed the subtest `[jpx]` (SUBFAILED) in a full API suite under `-n auto` on a different tree (branch td706-stpm-quiz at 4a110973a, base 595e82b7f). So the fault is not tied to one tree, and the subtest to look at first is `[jpx]`. *(Bug Fix lane, item 4)*
 
 ### [TD-942] The render budget check reads 0x80 / 0xff as ordinary bytes - medium
 
