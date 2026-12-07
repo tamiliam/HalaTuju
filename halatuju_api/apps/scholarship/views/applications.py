@@ -219,9 +219,8 @@ class IncomeRouteSwitchView(APIView):
         d = serializer.validated_data
         switch_income_route(application, route=d['income_route'],
                             earner=d.get('income_earner', ''),
-                            members=d.get('income_working_members', []), by='student')
-        from ..earner_ticks import sync_confirmations   # TD-754: the "yes, they work" answers
-        sync_confirmations(application, d.get('earner_tick_confirmed') or ())
+                            members=d.get('income_working_members', []), by='student',
+                            confirmed=d.get('earner_tick_confirmed') or ())   # TD-754: the "yes" answers
         from ..income_engine import income_requirements
         return Response({'income_route': application.income_route,
                          'requirements': income_requirements(application)})

@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { useT } from '@/lib/i18n'
 import { switchIncomeRoute } from '@/lib/api'
-import type { EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
+import type { EarnerTickConfirmation, EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
 import { useEarnerTickCheck } from '@/components/ScholarshipDocuments/EarnerTickCheck'
 
 const EARNERS = ['father', 'mother', 'guardian'] as const          // STR route: one earner
@@ -55,7 +55,7 @@ export default function IncomeRouteSwitch({
   const [route, setRoute] = useState<'str' | 'salary' | ''>('')
   const [earner, setEarner] = useState('')
   const [members, setMembers] = useState<WorkingMemberRole[]>([])
-  const [confirmed, setConfirmed] = useState<WorkingMemberRole[]>([])   // TD-754: the "yes, they work" answers
+  const [confirmed, setConfirmed] = useState<EarnerTickConfirmation[]>([])   // TD-754: the "yes, they work" answers
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -65,7 +65,7 @@ export default function IncomeRouteSwitch({
 
   const reset = () => { setOpen(false); setRoute(''); setEarner(''); setMembers([]); setConfirmed([]); setError(null) }
   // #84: the local choice is the "save"; a disagreeing tick is asked about first (and a route change drops the question).
-  const tickCheck = useEarnerTickCheck({ conflicts: earnerTickConflicts, members, t, route, saveMembers: (next, yes) => { setMembers(next); if (yes) setConfirmed((c) => (c.includes(yes) ? c : [...c, yes])) },
+  const tickCheck = useEarnerTickCheck({ conflicts: earnerTickConflicts, members, t, route, saveMembers: (next, yes) => { setMembers(next); if (yes) setConfirmed((c) => [...c.filter((x) => x.member !== yes.member), yes]) },
     whoKey: 'scholarship.incomeRouteSwitch.who' })   // the switch's own member labels, sentence case
 
   const confirm = async () => {
@@ -78,7 +78,7 @@ export default function IncomeRouteSwitch({
         route === 'str'
           ? { income_route: 'str', income_earner: earner }
           : { income_route: 'salary', income_working_members: members,
-              earner_tick_confirmed: confirmed.filter((m) => members.includes(m)) },   // only those still ticked
+              earner_tick_confirmed: confirmed.filter((c) => members.includes(c.member)) },   // only those still ticked
         { token },
       )
       reset()

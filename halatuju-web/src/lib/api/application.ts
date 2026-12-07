@@ -184,6 +184,9 @@ export type WorkingMemberRole = 'father' | 'mother' | 'guardian' | 'brother' | '
  *  a role listed twice can say two. Optional for one release: an older api sends `occupation` only. */
 export type EarnerTickConflict = { kind: 'not_working'; occupation: string; occupations?: string[] } | { kind: 'not_listed' }
 export type EarnerTickConflicts = Partial<Record<WorkingMemberRole, EarnerTickConflict>>
+/** TD-754: one "yes, they work" and the disagreement the student was SHOWN for it (`occupations` is
+ *  `[]` for `not_listed`). The api stores it only while that still equals the details' own. */
+export type EarnerTickConfirmation = { member: WorkingMemberRole; kind: EarnerTickConflict['kind']; occupations: string[] }
 
 export async function submitScholarshipApplication(
   payload: Record<string, unknown>,
@@ -299,7 +302,7 @@ export async function updateScholarshipDetails(
  *  route + its requirements. Never re-blocks the submission. */
 export async function switchIncomeRoute(
   id: number,
-  body: { income_route: 'str' | 'salary'; income_earner?: string; income_working_members?: string[]; earner_tick_confirmed?: string[] },
+  body: { income_route: 'str' | 'salary'; income_earner?: string; income_working_members?: string[]; earner_tick_confirmed?: EarnerTickConfirmation[] },
   options?: ApiOptions
 ): Promise<{ income_route: string; requirements: { route: string; members: unknown[]; compulsory: string[]; optional: string[] } }> {
   return apiRequest(`/api/v1/scholarship/applications/${id}/income-route/`, {

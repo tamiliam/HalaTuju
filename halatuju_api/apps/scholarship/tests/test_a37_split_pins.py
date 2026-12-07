@@ -1,15 +1,17 @@
 """Audit A3.7 pins: the serializers and the courses models keep their public face through the split.
 
 Written BEFORE the split and passing on the unsplit code (`serializers.py`, `serializers_admin.py`,
-`courses/models.py`), then left untouched: the same file must pass on the packages. Behaviour is
-kept, so what is pinned is only what a caller can see:
+`courses/models.py`); the same file must pass on the packages. Behaviour is kept, so what is pinned
+is only what a caller can see:
 
 * every name the three modules exposed still resolves from the old import path;
 * every serializer class declares the same fields in the same order (the API contract);
 * a few made-up objects serialise to the same shapes, and bad input gives the same errors;
 * every courses model keeps its label, table, ordering and field order (the migration state).
 
-`a37_pins.json` is the snapshot taken from the unsplit code.
+`a37_pins.json` began as the snapshot taken from the unsplit code. It is NOT frozen: a change that
+adds a serializer field on purpose pins it there in the same commit (e.g. request #84 and TD-754's
+``earner_tick_confirmed``), so the pin keeps catching the fields nobody meant to move.
 """
 import importlib
 import inspect

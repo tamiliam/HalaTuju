@@ -40,9 +40,23 @@ COMMIT;
 `SELECT relrowsecurity FROM pg_class WHERE relname = 'earner_tick_confirmations';` (true) and
 `SELECT policyname, roles FROM pg_policies WHERE tablename = 'earner_tick_confirmations';` (one row, `{service_role}`).
 
-**Order — SQL FIRST, then deploy api + web.** ⚠ The new api image joins this table into EVERY officer case lookup
-(`views_admin/base._get_application`, `select_related`). Deployed before the table exists, every officer case page
-would 500. The old image never reads the table, so applying the SQL first is safe.
+**Order — SQL FIRST, then deploy api + web.** The old image never reads the table, so applying the SQL first is safe.
+⚠ Deployed BEFORE the table exists, the new api image fails (500) on all of these:
+
+- **Every admin door that loads one case through `_AdminBase._get_application`** (it joins this table,
+  `select_related`): the officer case page (detail GET) and its family card; every door behind
+  `_scoped_application`, `_require_app_write` and `_require_qc` (about forty officer and QC actions on a case: notes,
+  verdicts, document reviews, status moves, assignment, the QC hand-off), plus the direct callers in
+  `views_admin/lifecycle.py` (two) and `views_admin/scholars.py`. In short: no officer can open or act on any case.
+- **The student's details PATCH** (`/api/v1/scholarship/applications/<id>/`) whenever it touches the ticks or the route
+  (`income_working_members`, `income_route`) or sends a "yes" (`earner_tick_confirmed`), which is every save of the
+  income step's who-is-working question. It fails AFTER the details are saved (the save is committed, then the
+  confirmation write errors), so the student sees a failed save that in fact saved.
+- **The income-route switch** (`.../income-route/`, the Action Centre panel), every call. It fails AFTER the switch is
+  saved and the resolution queue recomputed, so again the student sees an error for a switch that happened.
+- **The student's consent POST** whenever the silent route reconcile there (`reconcile_income_route`) switches the
+  route: it calls the same writer after the consent is recorded and the new route saved, so the student sees an error
+  for a consent that was in fact given.
 
 **Rollback:** `BEGIN; DROP TABLE earner_tick_confirmations; DELETE FROM django_migrations WHERE app = 'scholarship' AND
 name = '0221_earner_tick_confirmation'; COMMIT;` — only after the api image is rolled back to one without the model

@@ -1,8 +1,10 @@
 """
 Saving the deeper application detail the student edits after shortlisting.
 
-Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
-Moves only: not a line of this body was reworded. See `__init__.py`.
+Moved here verbatim from `apps/scholarship/services.py` at code health H15 (2026-09-20), moves
+only; see `__init__.py`. Changed since: TD-754 (2026-12-06) added the call that keeps the
+student's "yes, they work" answers (`earner_ticks.sync_confirmations`) after a save that touches
+the ticks, the route or sends a "yes".
 """
 from ..models import FundingNeed
 

@@ -21,8 +21,8 @@
  * payload (`family.earner_tick_conflicts`, the one rule). The browser only looks a member up.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
-import { conflictOccupations } from '@/lib/earnerTicks'
+import type { EarnerTickConfirmation, EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
+import { confirmationOf, conflictOccupations } from '@/lib/earnerTicks'
 
 const W = 'scholarship.docs.income.wizard'
 const PROF = 'scholarship.nextSteps.story.cardA.prof'
@@ -65,8 +65,9 @@ function EarnerTickNotes({ conflicts, members, t, whoKey }: {
 export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route, whoKey = WIZARD_WHO }: {
   conflicts: EarnerTickConflicts | null | undefined
   members: WorkingMemberRole[]
-  /** `confirmed` (TD-754): the member the student just said "yes, they work" for, stored on the server. */
-  saveMembers: (next: WorkingMemberRole[], confirmed?: WorkingMemberRole) => void
+  /** `confirmed` (TD-754): the student's "yes, they work", with the disagreement the question showed
+   *  (`confirmationOf`); the server stores it only while that disagreement is still the current one. */
+  saveMembers: (next: WorkingMemberRole[], confirmed?: EarnerTickConfirmation) => void
   t: (key: string) => string
   /** The income route on screen: a change drops an open question (STR and back never revives it). */
   route?: string
@@ -77,6 +78,7 @@ export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route, 
   const served = conflicts || {}
   // A question whose member no longer disagrees (the served answer changed) is dropped, never drawn empty.
   const asking = pending && served[pending] ? pending : null
+  const shown = asking ? served[asking] : undefined   // TD-754: the disagreement the question shows, sent with a "yes"
   const ids = useId()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
@@ -118,7 +120,7 @@ export function useEarnerTickCheck({ conflicts, members, saveMembers, t, route, 
           <p id={`${ids}-ask`} className="font-medium">{said(t, asking, served, 'ask', whoKey)}</p>
           <p id={`${ids}-check`} className="mt-1">{t(`${W}.earnerCheck.askCheck`)}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { saveMembers(members.includes(asking) ? members : [...members, asking], asking); setPending(null) }}
+            <button type="button" onClick={() => { saveMembers(members.includes(asking) ? members : [...members, asking], shown && confirmationOf(asking, shown)); setPending(null) }}
               className="min-h-11 rounded-full border border-primary-600 bg-brand-fill px-4 py-2 text-sm text-brand-fill-ink">
               {t(`${W}.earnerCheck.confirm`)}
             </button>

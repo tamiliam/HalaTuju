@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 
-import type { EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
+import type { EarnerTickConfirmation, EarnerTickConflicts, WorkingMemberRole } from '@/lib/api/application'
 import { useEarnerTickCheck } from './EarnerTickCheck'
 
 const t = (k: string) => k
@@ -18,7 +18,7 @@ const CONFLICTS: EarnerTickConflicts = {
 }
 
 function Harness({ start, onSave, conflicts = CONFLICTS, route = 'salary' }: {
-  start: WorkingMemberRole[]; onSave: (n: WorkingMemberRole[], yes?: WorkingMemberRole) => void; conflicts?: EarnerTickConflicts | null; route?: string
+  start: WorkingMemberRole[]; onSave: (n: WorkingMemberRole[], yes?: EarnerTickConfirmation) => void; conflicts?: EarnerTickConflicts | null; route?: string
 }) {
   const [members, setMembers] = useState(start)
   const check = useEarnerTickCheck({ conflicts, members, t, route, saveMembers: (n, yes) => { if (yes) onSave(n, yes); else onSave(n); setMembers(n) } })
@@ -60,8 +60,8 @@ describe('#84: ask before saving a disagreeing tick', () => {
     fireEvent.click(screen.getByText('tick-guardian'))
     expect(screen.getByRole('alertdialog').textContent).toContain(`${W}.askNotListed`)
     fireEvent.click(screen.getByText(`${W}.confirm`))
-    // TD-754: the "yes" names the member, so the caller stores the confirmation.
-    expect(onSave).toHaveBeenCalledWith(['father', 'guardian'], 'guardian')
+    // TD-754: the "yes" names the member and the disagreement it was shown, so the caller stores it.
+    expect(onSave).toHaveBeenCalledWith(['father', 'guardian'], { member: 'guardian', kind: 'not_listed', occupations: [] })
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.getByTestId('earner-tick-note-guardian').textContent).toContain(`${W}.noteNotListed`)
   })

@@ -1,8 +1,8 @@
 """
 Assigning a reviewer, pausing one, and the income-route switch.
 
-Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
-Moves only: not a line of this body was reworded. See `__init__.py`.
+Moved here verbatim from `apps/scholarship/services.py` at code health H15 (2026-09-20), moves only
+(see `__init__.py`); changed since by later work (TD-754: `switch_income_route` keeps the "yes" answers).
 """
 import logging
 
@@ -531,17 +531,18 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
     return application
 
 
-def switch_income_route(application, *, route, earner='', members=None, by='student'):
-    """Student self-serve income route switch (post-submit, Action Centre). Writes
-    ``income_route`` + the route's identifying fields, audits the change to the
-    structured log, and recomputes the resolution queue so the new route's missing-doc
-    tickets appear and the old route's gap auto-resolves.
+def switch_income_route(application, *, route, earner='', members=None, by='student', confirmed=()):
+    """Student self-serve income route switch (post-submit, Action Centre). Writes ``income_route`` +
+    the route's identifying fields, audits the change to the structured log, and recomputes the
+    resolution queue so the new route's missing-doc tickets appear and the old route's gap
+    auto-resolves. TD-754: then `earner_ticks.sync_confirmations` keeps the "yes, they work" answers
+    (``confirmed``: new ones), so a switch to STR drops them all on every path (the reconcile too).
 
     Deliberately does NOT touch submission status or call ``revert_if_profile_incomplete``:
-    a submitted student is NEVER re-blocked (consent-gate-v2) — the new route's missing
-    documents become Check-2 Action-Centre tickets, not a submission block. (Routing the
-    switch through the broad details PATCH would revert profile_complete → shortlisted the
-    moment the salary route's new docs are unmet — the trap this endpoint avoids.)
+    a submitted student is NEVER re-blocked (consent-gate-v2) — the new route's missing documents
+    become Check-2 Action-Centre tickets, not a submission block. (Routing the switch through the
+    broad details PATCH would revert profile_complete → shortlisted the moment the salary route's
+    new docs are unmet — the trap this endpoint avoids.)
 
       route='str'    → income_earner set, income_working_members cleared.
       route='salary' → income_working_members set, income_earner cleared.
@@ -559,21 +560,20 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
     else:
         raise ValueError(f'switch_income_route: bad route {route!r}')
     application.save(update_fields=['income_route', 'income_earner', 'income_working_members'])
-    # Audit (owner's call: audit-log only, no officer pre-interview flag). Cloud Logging
-    # is the durable trail; no in-app surface + no migration.
+    # Audit (owner's call: audit-log only, no officer pre-interview flag; Cloud Logging is the trail).
     logger.info('income_route_switch app=%s from=%s to=%s earner=%s members=%s by=%s',
                 application.id, from_route or '(none)', route, earner or '-', members or '-', by)
-    from ..resolution import sync_resolution_items
-    sync_resolution_items(application)
+    from .. import earner_ticks, resolution   # local, as before: both import the models
+    resolution.sync_resolution_items(application)
+    earner_ticks.sync_confirmations(application, confirmed)
     return application
 
 
 def reconcile_income_route(application, *, by='auto'):
-    """Silently align ``income_route`` with whichever evidence ACTUALLY cleared the income gate,
-    called at consent (income is established by then, or consent would have been blocked). Fixes
-    the route-vs-evidence mismatch at the source so the officer's verdict reads the correct route
-    — a student who declared STR but documented salary (or vice versa) is relabelled here instead
-    of surfacing a red route-mismatch downstream.
+    """Silently align ``income_route`` with whichever evidence ACTUALLY cleared the income gate, called
+    at consent (income is established by then, or consent would have been blocked). Fixes the
+    route-vs-evidence mismatch at the source so the officer's verdict reads the correct route — a student
+    who declared STR but documented salary (or vice versa) is relabelled here, not flagged downstream.
 
       STR route  + no valid STR + a complete salary cluster → switch to 'salary'.
       salary route + no complete salary cluster + a valid STR → switch to 'str'.

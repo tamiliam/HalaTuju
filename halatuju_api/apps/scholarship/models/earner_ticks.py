@@ -12,10 +12,12 @@ budget (`test_query_budgets.py`) does not move. A row per member would need a pr
 
 WHAT IS CONFIRMED is the member AND the disagreement the student saw (``kind`` + ``occupations``).
 A confirmation counts only while the family details still give that same disagreement
-(`earner_ticks.mark_confirmed`); after a change it reads as unconfirmed. An untick drops the member.
+(`earner_ticks.mark_confirmed`); after a change it reads as unconfirmed (the entry is kept, so details
+that return to exactly that disagreement make it count again). An untick drops the member.
 
 Written ONLY by `apps/scholarship/earner_ticks.sync_confirmations`, behind the student's own two
-income doors (the details PATCH and the income-route switch). A WARNING's wording only: nothing
+income doors (the details PATCH and the income-route switch) and from every route switch
+(`services.assignment.switch_income_route`, the silent one at consent too). A WARNING's wording only: nothing
 that decides what is owed, the blockers or the verdict reads it. Goes with the application (CASCADE).
 """
 from django.db import models

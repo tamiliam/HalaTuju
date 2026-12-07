@@ -172,7 +172,9 @@ languages. Partner, sponsor and student comms each have a platform switch and a 
   PATCH and the income-route switch, `earner_tick_confirmed`, behind their ownership checks). Read only by
   `earner_ticks.mark_confirmed` for the officer's `earner_tick_warnings[].confirmed`, joined into the officer detail
   by `select_related` (no extra query). STALE RULE: a confirmation counts only while the member's served
-  disagreement is the same (`kind` and `occupations`); an untick drops it, the STR route drops all. Nothing owed
+  disagreement is the same (`kind` and `occupations`); a details change does not delete it (details back to what was
+  confirmed make it count again); a "yes" is stored only when what the student was shown is the current disagreement;
+  an untick drops it, every switch to the STR route drops all (`switch_income_route` calls the writer). Nothing owed
   reads it. RLS on, one `service_role` policy (hand SQL: `docs/scholarship/td754-earner-tick-confirmation-cutover-sql.md`).
 
 ## Scheduled work

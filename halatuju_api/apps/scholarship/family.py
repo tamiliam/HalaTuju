@@ -336,8 +336,9 @@ def earner_tick_conflicts(application):
 
 def earner_tick_warnings(application):
     """The SAVED salary-route ticks that ``earner_tick_conflicts`` disagrees with, in the order
-    ticked: ``[{'member', 'kind'[, 'occupation']}]``. ``[]`` off the salary route (the STR route's
-    one earner is whose STR it is, which a non-working parent may well hold)."""
+    ticked: ``[{'member', 'kind'[, 'occupation', 'occupations']}]`` (the two occupation keys as
+    ``earner_tick_conflicts`` gives them, on ``not_working`` only). ``[]`` off the salary route (the
+    STR route's one earner is whose STR it is, which a non-working parent may well hold)."""
     if getattr(application, 'income_route', '') != 'salary':
         return []
     conflicts = earner_tick_conflicts(application)
