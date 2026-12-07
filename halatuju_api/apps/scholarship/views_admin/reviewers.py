@@ -235,6 +235,10 @@ class _ReviewersBase(_AdminBase):
         from .. import surface_gates     # the activity list asks the same rule (S4 review M3)
         if not surface_gates.may_read_team(admin):
             return None, None, self._deny_role()
+        # S6b fix F1: a non-super of NO organisation is 403 here, as TD-851's picker (TD-627): `org_id None`
+        # below means "every organisation", so such a caller would otherwise read and act on all of them.
+        if surface_gates.org_less_non_super(admin):
+            return None, None, self._deny_role()
         org_id = None if self.has_role(admin, 'super') else admin.owning_organisation_id
         return admin, org_id, None
 

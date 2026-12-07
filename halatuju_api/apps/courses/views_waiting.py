@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 from . import staff_tables
 from .models import PartnerAdmin
 from .staff_fence import intended_role, manageable_as_invited
-from .views_admin import PartnerAdminMixin, _invitation_dict, _invitations_grouped
+from .views_admin import PartnerAdminMixin, _invitation_dict, _invitations_grouped, _scholarship_staff_modules
 
 
 class WaitingToReplyView(PartnerAdminMixin, APIView):
@@ -37,15 +37,19 @@ class WaitingToReplyView(PartnerAdminMixin, APIView):
                 rows = rows.none()
         rows = [a for a in rows if not a.is_super]
         grouped = _invitations_grouped(rows)
-        # Q4: a cancelled invitation leaves the list (the latest invitation's status, from the same preload).
-        rows = [a for a in rows if not (grouped.get(a.id) and _invitation_dict(grouped[a.id][0])['status'] == 'revoked')]
+        # Q4 (fix F3): a row leaves only when NONE of its invitations is open (`invitations.is_open`, through the
+        # ONE staff seam, on the same preload): an older open one under a newer cancelled one is what sign-in
+        # joins (`invitations.joinable_invitation`), so the row stays and shows that open invitation.
+        is_open = _scholarship_staff_modules()[4].is_open
+        rows = [a for a in rows if not grouped.get(a.id) or any(is_open(i) for i in grouped[a.id])]
         data = []
         for a in rows:
             invs = grouped.get(a.id, [])
+            shown = next((i for i in invs if is_open(i)), invs[0] if invs else None)
             data.append({
                 'id': a.id, 'name': a.name, 'email': a.email, 'is_active': a.is_active,
                 'intended_role': intended_role(a, invitations=invs),
-                'invitation': _invitation_dict(invs[0] if invs else None),
+                'invitation': _invitation_dict(shown),
                 'owning_org_id': a.owning_organisation_id,
                 'owning_org_name': a.owning_organisation.name if a.owning_organisation else None,
                 'created_at': a.created_at.isoformat(),

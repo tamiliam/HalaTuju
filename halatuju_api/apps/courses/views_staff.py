@@ -453,10 +453,9 @@ class AdminListView(PartnerAdminMixin, APIView):
             # two fellow organisation admins simply vanished from the console. Everyone in the
             # tenant is listed; `manageable` below says who may be acted on, and
             # `_staff_target_manageable` still refuses at every write endpoint.
-            admins = admins.filter(
-                owning_organisation_id=admin.owning_organisation_id,
-                role__in=PROGRAMME_STAFF_ROLES,
-            ).exclude(role='super')
+            org = admin.owning_organisation_id   # S6b F2: an org-less non-super lists nobody, never `IS NULL`
+            admins = (admins.filter(owning_organisation_id=org, role__in=PROGRAMME_STAFF_ROLES).exclude(role='super')
+                      if org is not None else admins.none())
         admins = list(admins)
         grouped = _invitations_grouped(admins)   # ONE query
         invites = {pk: invs[0] for pk, invs in grouped.items()}

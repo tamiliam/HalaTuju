@@ -183,11 +183,11 @@ class TestTheSetGiftsEndpoint(_Base):
         self.assertEqual(r.status_code, 404)
         self.assertEqual(_ids(self.reviewer), [])
 
-    def test_an_org_admin_with_no_organisation_gets_404_and_nothing_changes(self):
+    def test_an_org_admin_with_no_organisation_is_refused_and_nothing_changes(self):
         orphan = make_admin('org_admin', uid='mg-oa-none')
         self.assertIsNone(orphan.owning_organisation_id)
         r = self._set(orphan, self.reviewer, [self.gift_a.id])
-        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.status_code, 403)   # S6b fix F1: `_side` refuses an org-less non-super (as TD-851)
         self.assertEqual(_ids(self.reviewer), [])
 
     def test_a_super_may_tag(self):

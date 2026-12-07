@@ -76,3 +76,69 @@ class TestPeopleIntendedRole(_Base):
             r = client.get(PEOPLE)
         self.assertGreaterEqual(sum(1 for x in r.json()['admins'] if x['intended_role']), 6)
         self.assertEqual(len(many), len(few))
+
+
+class TestWaitingKeepsAnOpenInvitation(_Base):
+    def test_an_older_open_invitation_under_a_newer_cancelled_one_keeps_the_row(self):   # fix F3
+        older, account = self.invite(email='w20@example.test', uid='u-w20')
+        newer = type(older).objects.create(audience='staff', partner_admin=account, email='w20@example.test',
+                                           role='reviewer', organisation=self.org, code='s6bf3newer',
+                                           revoked_at=timezone.now())
+        self.assertGreater(newer.created_at, older.created_at)
+        rows = {r['id']: r for r in authed_client(self.lead).get(WAITING).json()['waiting']}
+        self.assertIn(account.pk, rows)
+        self.assertEqual(rows[account.pk]['invitation']['id'], older.pk)   # the open one, the one sign-in joins
+        self.assertEqual(rows[account.pk]['invitation']['status'], 'invited')
+
+
+class TestOrgLessNonSuperIsRefused(_Base):
+    """Fix F1 / F2: a non-super of NO organisation is never a tenant of "no organisation"."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.loose = make_admin('org_admin', owning_org=None, first_seen_at=timezone.now())
+        cls.loose_peer = make_admin('reviewer', owning_org=None, first_seen_at=timezone.now())
+
+    def test_cancel_is_refused_and_nothing_is_deleted(self):
+        inv, account = self.invite(email='f1a@example.test', uid='u-f1a')
+        r = self.cancel(self.loose, inv)
+        self.assertEqual(r.status_code, 403, r.content[:200])
+        inv.refresh_from_db()
+        self.assertIsNone(inv.revoked_at)
+        self.assertTrue(PartnerAdmin.objects.filter(pk=account.pk).exists())
+        self.gone.assert_not_called()
+        self.killed.assert_not_called()
+
+    def test_the_lists_are_refused(self):
+        self.invite(email='f1b@example.test', uid='u-f1b')
+        client = authed_client(self.loose)
+        for url in ('/api/v1/admin/invitations/', '/api/v1/admin/invitations/?kind=source',
+                    '/api/v1/admin/invitations/?kind=reviewers', '/api/v1/admin/reviewers/'):
+            r = client.get(url)
+            self.assertEqual(r.status_code, 403, (url, r.content[:200]))
+            self.assertNotIn(b'f1b@example.test', r.content)
+
+    def test_an_org_less_super_still_works(self):
+        self.assertIsNone(self.super.owning_organisation_id)
+        inv, account = self.invite(email='f1c@example.test', uid='u-f1c')
+        client = authed_client(self.super)
+        for url in ('/api/v1/admin/invitations/?kind=reviewers', '/api/v1/admin/invitations/?kind=source',
+                    '/api/v1/admin/reviewers/'):
+            self.assertEqual(client.get(url).status_code, 200, url)
+        r = self.cancel(self.super, inv)
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertFalse(PartnerAdmin.objects.filter(pk=account.pk).exists())
+
+    def test_an_org_admin_gets_404_on_another_organisations_invitation(self):
+        inv, account = self.invite(self.foreign_lead, email='f1d@example.test', uid='u-f1d')
+        r = self.cancel(self.lead, inv)
+        self.assertEqual(r.status_code, 404, r.content[:200])
+        self.assertTrue(PartnerAdmin.objects.filter(pk=account.pk).exists())
+        self.gone.assert_not_called()
+
+    def test_the_people_list_is_empty_never_every_org_less_row(self):   # fix F2
+        r = authed_client(self.loose).get(PEOPLE)
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(r.json()['admins'], [])
+        self.assertIn(self.loose_peer.pk, {a['id'] for a in authed_client(self.super).get(PEOPLE).json()['admins']})
