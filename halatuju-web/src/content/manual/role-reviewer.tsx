@@ -206,7 +206,8 @@ export const roleReviewer: ManualChapter = {
         shown after, left out of her progress bar). In <strong>Outstanding</strong> a Useful ask carries a small
         <strong> Useful</strong> tag and can be declined like any other; the tier changes only wording and order, and an
         open bill ask still holds the case.
-        <strong> Who works in the household</strong> is now read from the student&rsquo;s <strong>Your story</strong> family
+        <br /><br />
+        <strong>Who works in the household</strong> is now read from the student&rsquo;s <strong>Your story</strong> family
         list; there are no &ldquo;who earns&rdquo; tick boxes. After a reopen, the earner list is the one saved at the
         first decision. An older case decided before the family list went live, when reopened, follows the new rule:
         its earner list is worked out from Your story and saved at its next decision. For the first week after go-live,

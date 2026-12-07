@@ -141,6 +141,16 @@ describe('family list P4: the switch sends who works from "Your story"', () => {
     expect(screen.queryByText(`${S}.error`)).toBeNull()
   })
 
+  it('clicking the route that is already chosen keeps an error that is showing', async () => {
+    await openSwitch(['father'], EARNERS)
+    mockApi.switchIncomeRoute.mockRejectedValueOnce(Object.assign(new Error('API error: 500'), { status: 500 }))
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(screen.getByText(`${S}.error`)).toBeTruthy()
+    fireEvent.click(screen.getByText(`${S}.route.salary`))
+    expect(screen.getByText(`${S}.error`)).toBeTruthy()
+  })
+
   it('the STR route is unchanged: whose name, then it sends that earner', async () => {
     await openSwitch(['father'], EARNERS)
     fireEvent.click(screen.getByText(`${S}.route.str`))

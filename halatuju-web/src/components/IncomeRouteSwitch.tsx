@@ -123,7 +123,7 @@ export default function IncomeRouteSwitch({
           <button
             key={r}
             type="button"
-            onClick={() => { setRoute(r); setError(null) }}
+            onClick={() => { if (r !== route) { setRoute(r); setError(null) } }}
             className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left ${
               route === r ? 'border-brand-shape bg-primary-50 ring-1 ring-brand-shape' : 'border-ground-200 hover:border-ground-300'
             }`}
