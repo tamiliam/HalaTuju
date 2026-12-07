@@ -90,7 +90,7 @@ class Command(BaseCommand):
     def _run(self, ids):
         from apps.scholarship.family import DECIDED_STATUSES
         from apps.scholarship.family_earners import (
-            archived_earners, derivation_off, derives, display_roles, evidence_roles)
+            EARNER_ROLES, archived_earners, derivation_off, derives, display_roles, evidence_roles)
         from apps.scholarship.models import ResolutionItem, ScholarshipApplication
 
         qs = ScholarshipApplication.objects.exclude(status__in=DECIDED_STATUSES).order_by('id')
@@ -122,8 +122,11 @@ class Command(BaseCommand):
             after = _reading(app)
             with derivation_off():
                 before = _reading(ScholarshipApplication.objects.get(pk=app.pk))
+            # The stored ticks may hold free text (an old row, a hand edit): print roles only, never
+            # a word the student typed (review round 1: counts, ids and roles only).
+            shown = [m for m in stored if m in EARNER_ROLES]
             lines.append(
-                f'id={app.id} buckets={_bracketed(marks)} stored={_bracketed(stored)} derived={_bracketed(derived)} '
+                f'id={app.id} buckets={_bracketed(marks)} stored={_bracketed(shown)} derived={_bracketed(derived)} '
                 f'owed_before={_bracketed(before[0])} owed_after={_bracketed(after[0])} '
                 f'asks_before={_bracketed(before[1])} asks_after={_bracketed(after[1])} '
                 f'income_verdict={before[2]}->{after[2]} archived_papers={len(papers)}')

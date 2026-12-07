@@ -26,6 +26,7 @@ with the user 2026-06-02):
 from django.db import IntegrityError
 from django.utils import timezone
 
+from .family_asks import family_raise_is_silent   # family list P2: an old case's family ask is quiet
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
@@ -197,7 +198,7 @@ def sync_resolution_items(application):
     existing = {r.code: r for r in application.resolution_items.filter(source='system')}
     now = timezone.now()
 
-    raised_student_visible = False
+    raised_student_visible = set()    # the codes of the new student-visible items
     for code, info in wanted.items():
         if code in existing or not may_ask:
             continue
@@ -212,7 +213,7 @@ def sync_resolution_items(application):
             # STUDENT_DOC_REQUEST_CODES (see views.ResolutionItemListView._student_visible) —
             # so only those should trigger a re-notify.
             if code in STUDENT_DOC_REQUEST_CODES:
-                raised_student_visible = True
+                raised_student_visible.add(code)
         except IntegrityError:
             pass  # created concurrently by another request — fine
 
@@ -229,9 +230,10 @@ def sync_resolution_items(application):
             item.resolved_at = now
             item.save(update_fields=['status', 'resolved_by', 'resolved_at'])
 
-    if raised_student_visible:
+    if raised_student_visible and not family_raise_is_silent(application, raised_student_visible):
         # A new student-visible doc-request appeared after the one-time notify → re-announce it
         # (local import: services imports this module, so avoid a circular import at module load).
+        # Family list P2: not when every new ask is a family ask on an old case or in the quiet pass.
         from .services import bump_query_notify_on_new_item
         bump_query_notify_on_new_item(application)
 

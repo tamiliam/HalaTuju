@@ -54,3 +54,16 @@ def _str_year_pinned(request, monkeypatch):
         from apps.scholarship.income_engine import str_route
         monkeypatch.setattr(str_route, 'str_this_year', lambda application=None: STR_TEST_YEAR)
     yield
+
+
+#: Family list P2 (review round 1): `family_asks.FAMILY_EARNERS_LIVE_AT` is set to the end of the train
+#: day, so until that moment passes a case the suite submits "now" (or a few days ago) would read as an
+#: OLD case, and whether a new family ask clears the notify stamp would hang on the clock. Pinned far in
+#: the past for every test, so every case is a new case, exactly as before the change. The tests of the
+#: rule set the constant themselves (`test_family_quiet_asks.py`); none relies on its real value.
+@pytest.fixture(autouse=True)
+def _family_live_at_pinned(monkeypatch):
+    from datetime import datetime, timezone as _tz
+    from apps.scholarship import family_asks
+    monkeypatch.setattr(family_asks, 'FAMILY_EARNERS_LIVE_AT', datetime(2000, 1, 1, tzinfo=_tz.utc))
+    yield

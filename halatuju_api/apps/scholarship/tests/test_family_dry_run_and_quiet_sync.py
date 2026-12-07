@@ -1,15 +1,19 @@
 """Family list P2: the read-only dry run (``family_earners_dry_run``) and the quiet first sync
 (``check2_queries.quiet_sync`` and ``family_quiet_sync``). Invented data only."""
 from io import StringIO
+from unittest import mock
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship.check2_queries import _QUIET, quiet_sync, sync_check2_queries
+from apps.scholarship.check2_specs import _MEMBER_PROOF_CODE
+from apps.scholarship.management.commands import family_earners_dry_run as dry_run_cmd
 from apps.scholarship.models import ResolutionItem, ScholarshipApplication
 from apps.scholarship.tests import test_check2_queries as c2
 from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.test_family_quiet_asks import only_these_asks
 
 
 def _dry_run(*args):
@@ -70,13 +74,35 @@ class TestTheDryRun(TestCase):
             self.assertIn(part, line)
 
     def test_it_writes_nothing(self):
+        """Review round 1: PROVE the rollback. A reader inside the run writes a row (as a reader
+        written by mistake would); after the command the row is as it was."""
         def snapshot():
             return (list(ScholarshipApplication.objects.order_by('id').values()),
                     list(ResolutionItem.objects.order_by('id').values()),
                     list(self.swap.documents.model.objects.order_by('id').values()))
+        real = dry_run_cmd._sibling_on_other
+        wrote = []
+
+        def a_reader_that_writes(app):
+            wrote.append(ScholarshipApplication.objects.filter(pk=self.swap.pk)
+                         .update(father_occupation='zz-changed'))
+            return real(app)
         before = snapshot()
-        _dry_run()
+        with mock.patch.object(dry_run_cmd, '_sibling_on_other', side_effect=a_reader_that_writes):
+            _dry_run()
+        self.assertTrue(wrote and all(n == 1 for n in wrote))           # the write really happened
+        self.assertEqual(ScholarshipApplication.objects.get(pk=self.swap.pk).father_occupation, 'factory')
         self.assertEqual(snapshot(), before)
+
+    def test_the_stored_ticks_print_roles_only(self):
+        """Review round 1: a free-text word in the stored ticks is never printed."""
+        odd = make_application('interviewing', income_route='salary',
+                               income_working_members=['mother', 'Sample Name D'],
+                               father_name='Sample Name A', father_occupation='factory',
+                               mother_name='Sample Name B', mother_occupation='homemaker')
+        text = _dry_run('--ids', str(odd.id))
+        self.assertIn('stored=[mother]', _line(text, f'id={odd.id} '))
+        self.assertNotIn('Sample Name', text)
 
     def test_no_personal_data_is_printed(self):
         text = _dry_run()
@@ -103,28 +129,45 @@ class TestTheDryRun(TestCase):
 
 @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
 class TestTheQuietSync(c2._Base):
-    """The c2 base case has standing device + transport clarify gaps, so a sync raises asks."""
+    """The c2 base case has standing device + transport clarify gaps (NOT family asks), so a plain
+    sync raises non-family asks. Review round 1: the quiet pass quiets FAMILY asks only."""
 
     def _stamp(self):
         self.app.query_raised_notified_at = timezone.now()
         self.app.save(update_fields=['query_raised_notified_at'])
 
-    def test_quiet_sync_raises_the_asks_but_keeps_the_stamp(self):
+    def test_quiet_sync_raises_the_asks_and_a_non_family_ask_still_clears_the_stamp(self):
+        # was: test_quiet_sync_raises_the_asks_but_keeps_the_stamp (the old "quiets everything")
         self._stamp()
         with quiet_sync():
             sync_check2_queries(self.app)
         self.assertFalse(_QUIET.get())
         self.assertTrue(self.app.resolution_items.filter(source='check2', status='open').exists())
         self.app.refresh_from_db()
-        self.assertIsNotNone(self.app.query_raised_notified_at)
+        self.assertIsNone(self.app.query_raised_notified_at)
 
-    def test_the_command_counts_without_apply_and_syncs_quietly_with_it(self):
+    def test_the_command_counts_without_apply_and_quiets_only_family_asks_with_it(self):
+        # was: test_the_command_counts_without_apply_and_syncs_quietly_with_it
         self._stamp()
         out = StringIO()
         call_command('family_quiet_sync', '--ids', str(self.app.id), stdout=out)
         self.assertIn('Would sync 1 applications', out.getvalue())
         self.assertFalse(self.app.resolution_items.filter(source='check2').exists())
-        call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=StringIO())
+        with only_these_asks(family=[_MEMBER_PROOF_CODE['father']]):
+            call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=StringIO())
         self.assertTrue(self.app.resolution_items.filter(source='check2', status='open').exists())
+        self.app.refresh_from_db()
+        self.assertIsNotNone(self.app.query_raised_notified_at)        # a family ask alone: quiet
+        call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=StringIO())
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.query_raised_notified_at)           # device + transport: news
+
+    def test_the_command_skips_a_decided_case(self):
+        self._stamp()
+        ScholarshipApplication.objects.filter(pk=self.app.pk).update(status='awarded')
+        out = StringIO()
+        call_command('family_quiet_sync', '--apply', '--ids', str(self.app.id), stdout=out)
+        self.assertIn('Synced 0 applications', out.getvalue())
+        self.assertFalse(self.app.resolution_items.filter(source='check2').exists())
         self.app.refresh_from_db()
         self.assertIsNotNone(self.app.query_raised_notified_at)

@@ -5,9 +5,11 @@
     python manage.py family_quiet_sync --apply --ids 12,40
 
 Each application goes through the normal ``sync_check2_queries`` inside
-``check2_queries.quiet_sync()``: asks are raised, re-opened and resolved as usual, but the notify
-stamp is never cleared, so the hourly sweep does not email the student about them. (A student who
-was never emailed at all is still emailed once by the sweep, as always.) Prints counts and ids only.
+``family_asks.quiet_sync()``: asks are raised, re-opened and resolved as usual. A sync that raised
+only FAMILY asks (``family_asks.FAMILY_ASK_CODES``) leaves the notify stamp alone, so the hourly
+sweep does not email the student about them; a sync that also raised any other ask clears it as
+always (review round 1: that ask is news). (A student who was never emailed at all is still emailed
+once by the sweep, as always.) A decided application is skipped. Prints counts and ids only.
 Run it only with the owner's yes, after the dry run (``family_earners_dry_run``), through the
 release-decisions job args override (CLAUDE.md, How a change reaches production, item 12).
 """

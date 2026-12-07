@@ -259,6 +259,34 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
 `docs/releases/`, sprint and incident history in `docs/sprint-history.md`, a domain rule in
 `docs/domain-rules.md` — this file keeps current state only.
 
+### Family list go-live (order matters)
+
+Family list P2 (2026-12-07). The steps run in this order; none is skipped. Every command runs through
+the `release-decisions` job args override (item 12 above), with `--account <account> --project <project>
+--no-log-http`; the placeholders are filled in at run time, never copied from here. The output of both
+commands is ids, counts and roles only.
+
+0. **Set `FAMILY_EARNERS_LIVE_AT`** (`halatuju_api/apps/scholarship/family_asks.py`) to the end of the
+   train day, Malaysian time, written in UTC. If the train slips past it, move it in the same commit, before
+   the deploy. A case submitted before it gets no email of its own for a newly visible family ask (the ask
+   is still raised and still shows in the Action Centre and the reminder); any other new ask emails as usual.
+1. **Deploy the API first, never the web first.** Check the new revision serves (it is the one taking
+   traffic and answers on the health route) before step 2.
+2. **Dry run:** `--args=manage.py,family_earners_dry_run` (read-only; it rolls back whatever it touches).
+   Read buckets B to J in the job log. **The owner's yes is needed before step 3.**
+3. **Quiet sync, count first:** `--args=manage.py,family_quiet_sync` prints `Would sync <n> applications`.
+   Then `--args=manage.py,family_quiet_sync,--apply` (a live write: **its own owner yes**) prints
+   `Synced <n> applications`. The two counts must match; if not, stop and ask.
+4. **The empty-stamp count must not go up.** Before step 3 and again after it, count the undecided,
+   submitted cases whose `query_raised_notified_at` is empty (a read-only count, through the lead's usual
+   read route). The second count must not be higher than the first. If it is, stop: the hourly sweep
+   would email those students.
+5. **Deploy the web.**
+6. **After the next hourly sweep**, check the number of query emails sent is not above a normal hour's.
+   If it is, stop and ask before anything else ships.
+
+The three new migrations of Family list P2 run only on the owner's yes at run time.
+
 ### Environment variables (Cloud Run `halatuju-api`)
 
 Defaults live in `halatuju/settings/base.py` and `production.py`; each has a comment saying why.

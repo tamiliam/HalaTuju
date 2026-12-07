@@ -13,7 +13,7 @@ from unittest import mock
 from django.test import TestCase, override_settings
 
 from apps.scholarship import award_revert, reopen
-from apps.scholarship.family_earners import evidence_roles
+from apps.scholarship.family_earners import derives, evidence_roles
 from apps.scholarship.income_engine import (
     effective_working_members, income_requirements, working_members)
 from apps.scholarship.income_engine.household import _income_earning_members
@@ -129,6 +129,23 @@ class TestTheListAndTheStampNeverMoveAgain(_Desk, TestCase):
         self.assertEqual(_frozen_pair(app), before)
         row = _decide(app, 'recommended')
         self.assertEqual(_frozen_pair(row), before)
+
+    def test_an_old_unstamped_decided_row_derives_once_reopened_and_is_stamped_next_time(self):
+        """Review round 1 (quiet, fix 4e): a row decided before P2 has no stamp. Reopened, it is
+        worked out from Your story; at its next decision the list is stamped."""
+        app = self.stamped()
+        ScholarshipApplication.objects.filter(pk=app.pk).update(
+            earners_frozen_at=None, income_working_members=['mother'])
+        app.refresh_from_db()
+        reopen.reopen_decision(app, by_admin=self.super, reason='Made-up reason.')
+        app.refresh_from_db()
+        self.assertEqual(app.status, 'interviewed')
+        self.assertTrue(derives(app))
+        self.assertEqual(evidence_roles(app), ['father'])
+        reopen.close_reopen_with_change(app)
+        row = _decide(app, 'recommended')
+        self.assertIsNotNone(row.earners_frozen_at)
+        self.assertEqual(row.income_working_members, ['father'])
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

@@ -89,6 +89,44 @@ class TestReminderDryRun(_AppBase):
         self.assertClean(text)
 
 
+FAMILY_NAME = 'Sample Name D'
+
+
+class TestFamilyGoLiveCommands(_AppBase):
+    """Family list P2 (review round 1): the two go-live commands print ids, counts and roles only.
+    The family names, and a free-text word in the stored ticks, never reach the job log."""
+
+    def _family_app(self):
+        s = make_student(name=NAME, nric=IC)
+        return make_application(
+            'interviewing', cohort=self.cohort, student=s, notify_email=EMAIL, locale='en',
+            profile_completed_at=timezone.now(), income_route='salary',
+            income_working_members=['mother', FAMILY_NAME],
+            father_name=FAMILY_NAME, father_occupation='factory',
+            mother_name=FAMILY_NAME, mother_occupation='homemaker',
+            other_family_members=[{'role': 'brother', 'name': FAMILY_NAME, 'occupation': 'other'}])
+
+    def test_the_dry_run_prints_ids_and_counts_only(self):
+        app = self._family_app()
+        text = run('family_earners_dry_run')
+        self.assertIn(f'id={app.id} ', text)
+        self.assertIn('stored=[mother]', text)
+        self.assertNotIn(FAMILY_NAME, text)
+        self.assertNotIn('Sample Name', text)
+        self.assertClean(text)
+
+    def test_the_quiet_sync_prints_ids_and_counts_only(self):
+        app = self._family_app()
+        for args in ((), ('--apply',)):
+            with self.subTest(args=' '.join(args)):
+                text = run('family_quiet_sync', *args)
+                self.assertIn('1 applications', text)
+                if args:
+                    self.assertIn(f'ids={app.id}', text)
+                self.assertNotIn('Sample Name', text)
+                self.assertClean(text)
+
+
 class TestBackfillInvitations(_Leak, TestCase):
     def test_report_prints_the_id_not_the_email(self):
         admin = make_admin('reviewer', email=EMAIL, name=NAME)
