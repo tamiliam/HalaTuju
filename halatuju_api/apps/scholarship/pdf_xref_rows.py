@@ -141,7 +141,9 @@ class Walk:
         first row is free (offset 0, generation 65535: object 0's row, labelled 1) and every other row in use, in
         generation 0? A writer that meant 'xref 0 N' made it: each row is labelled one number above its object.
         `pdf_object_identity` shifts the rows (`shift_down`) only when every row in use also sits on the one header
-        of the number below its label."""
+        of the number below its label. Review round 1: generation 65535 is needed (with 0, pypdf reads object 1 as
+        null and pdfium draws it); offset 0 and ONE section keep the rule narrow to the letter's shape (the files a
+        looser rule would pass are read alike by both). Each is pinned in `tests/test_pdf_shifted_rows.py`."""
         if self.sections != [[1]]:
             return False
         head = self.rows.get(1, [])

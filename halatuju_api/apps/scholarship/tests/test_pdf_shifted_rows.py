@@ -5,10 +5,13 @@ object 0's free row comes first, so every row is labelled one number above its o
 ('object 11 has a cross-reference row that is not its one copy'). Probe (pypdf 6.21.4, pypdfium2 4.30), pinned in
 `TheReadersOnThisShape`: pypdf sees the table is not zero-indexed and moves each row down to the number whose
 header sits at its offset; pdfium finds another number's header under its first row in use and rebuilds its
-table from the object headers, keeping the LAST copy of each number. With one copy of every number both read the
-same bytes; with a second copy they part (pdfium the last, pypdf the row's). So the gate files the rows under the
-number below their label ONLY in that exact shape and only when EVERY row in use sits on the ONE header of that
-number (`Walk.one_off_shape`, `Identity._shifted_rows`); anything else is read as written and refused as before.
+table from the object headers, keeping the LAST copy of each number. With one copy of every number, its header
+outside strings and stream data, both read the same bytes; with a second copy they part (pdfium the last, pypdf the
+row's). So the gate files the rows under the number below their label ONLY in that exact shape and only when EVERY
+row in use sits on the ONE header of that number (`Walk.one_off_shape`, `Identity._shifted_rows`); anything else
+is read as written and refused as before. A header inside a string or a stream's data is still one header to the
+gate, so such a file passes the gate while pdfium's rebuild never finds that object: the copy read
+(`pdf_rebuild_text`) is what keeps its text out (`HiddenHeaderTests`, review round 1).
 Every file is built here (`twin`, the letter's structure: CR line ends, one table, no /Prev): rectangles only.
 """
 import io
@@ -19,7 +22,8 @@ import pypdfium2.raw as pdfium_raw
 from django.test import SimpleTestCase
 from pypdf import PdfReader
 
-from apps.scholarship import pdf_layer_guards as guards, pdf_render_check, pdf_xref_rows
+from apps.scholarship import pdf_layer_guards as guards, pdf_object_identity, pdf_render_check, pdf_xref_rows
+from apps.scholarship.tests import test_rebuild_hidden as hidden
 
 LIGHT = b'0 g 72 700 300 1 re f'
 SECOND = b'0 g 72 700 300 1 re f\r0 g 72 600 300 1 re f'      # a second copy of the content: two rectangles
@@ -103,6 +107,24 @@ def update(pdf):
     return bytes(out)
 
 
+def second_section(pdf, new_page=False):
+    """Review round 1: an incremental update whose newer table is ALSO written one off ('xref 1 3': object 0's free
+    row, then object 1's and object 2's rows), its trailer linked to the old 'xref 1 7' by /Prev. ``new_page``: a
+    new copy of object 2 (the page) is written and its row points there (the reviewer's shape); else both rows
+    point at the old headers again (no new copy: a section that only re-lists)."""
+    old = int(pdf[pdf.rindex(b'startxref\r') + 10:pdf.rindex(b'\r%%EOF')])
+    out = bytearray(pdf)
+    one, two = pdf.index(b'\r1 0 obj') + 1, pdf.index(b'\r2 0 obj') + 1
+    if new_page:
+        two = len(out)
+        out += (b'2 0 obj\r<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 1 0 R >>'
+                b'\rendobj\r')
+    at = len(out)
+    out += b'xref\r1 3\r%010d 65535 f \r%010d 00000 n \r%010d 00000 n \r' % (0, one, two)
+    out += b'trailer\r<<\r/Size 7\r/Root 4 0 R\r/Info 6 0 R\r/Prev %d\r>>\rstartxref\r%d\r%%%%EOF\r' % (old, at)
+    return bytes(out)
+
+
 def _row(label, kind=None, at=None, gen=None):
     """A rows hook changing the row LABELLED ``label`` (in the letter's shape, the row for object label - 1)."""
     def change(table, off):
@@ -129,7 +151,25 @@ def _pdfium_rects(pdf):
 
 
 def _pypdf_contents(pdf):
-    return PdfReader(io.BytesIO(pdf)).pages[0].get_contents().get_data()
+    contents = PdfReader(io.BytesIO(pdf)).pages[0].get_contents()
+    return None if contents is None else contents.get_data()
+
+
+class _Meter:
+    """The walk's meter, for direct tests of `Walk` (no budget; a refusal fails the test)."""
+
+    def charge(self, units):
+        pass
+
+    def _refuse(self, why):
+        raise AssertionError(why)
+
+
+def _walk(pdf):
+    """Every row of ``pdf`` as the gate's walk reads it, nothing shifted yet."""
+    walk = pdf_xref_rows.Walk(pdf, _Meter())
+    walk.run(pdf_xref_rows.pdfium_startxref(pdf))
+    return walk
 
 
 class TheReadersOnThisShape(SimpleTestCase):
@@ -153,6 +193,12 @@ class TheReadersOnThisShape(SimpleTestCase):
     def test_a_table_right_as_written_is_followed_by_both(self):
         pdf = as_written()
         self.assertEqual((_pypdf_contents(pdf), _pdfium_rects(pdf)), (LIGHT, 1))
+
+    def test_object_0s_free_row_in_generation_0_parts_them(self):
+        """Review round 1: the first row free but in generation 0. pypdf finds no content (object 1 is null to it);
+        pdfium rebuilds and draws it. Why the rule asks for generation 65535 (`HostileNeighboursStayRefused`)."""
+        pdf = twin(rows=_row(1, gen=0))
+        self.assertEqual((_pypdf_contents(pdf), _pdfium_rects(pdf)), (None, 1))
 
 
 class TheGenuineShapePasses(SimpleTestCase):
@@ -220,3 +266,105 @@ class HostileNeighboursStayRefused(SimpleTestCase):
     def test_rows_in_another_generation(self):
         """The spare object and its row in generation 1. Kills a rule that takes any generation."""
         self.assertEqual(_verdict(twin(spare_gen=1))[0], 0)
+
+    def test_object_0s_free_row_with_an_offset(self):
+        """Review round 1, mutant a: the free first row's offset is object 1's header, not 0. The readers still
+        agree here (pdfium rebuilds either way, both read the light page), so this condition only keeps the rule
+        narrow to the letter's shape; without it this file would pass. Pinned: refused, rows read as written."""
+        self.assertEqual(_verdict(twin(rows=_row(1, at=lambda off: off[1]))), (0, SHIFTED_ROW.format(4)))
+
+    def test_object_0s_free_row_in_generation_0(self):
+        """Review round 1, mutant b: the free first row in generation 0. The readers part (pinned in
+        `TheReadersOnThisShape`). The rule's own refusal (rows read as written, object 4 not on its one copy) is
+        pinned exactly: without the generation condition the file is still refused, but only later and by another
+        guard ('object 1 exists but the gate did not read it'), so this assertion fails under that mutant."""
+        self.assertEqual(_verdict(twin(rows=_row(1, gen=0))), (0, SHIFTED_ROW.format(4)))
+
+    def test_two_sections_both_written_one_off(self):
+        """Review round 1, mutant c: a newer table also written 'xref 1 3', /Prev to the old 'xref 1 7'. The rule
+        asks for ONE section, so the rows are read as written and refused. With a new copy of the page (the
+        reviewer's shape) a rule that judged only the newest (or only the oldest) section is still refused (the page's
+        second copy stops the shift); a section that only re-lists the old headers would pass under such a rule, so that
+        one kills it at the gate."""
+        for new_page in (True, False):
+            with self.subTest(new_page=new_page):
+                self.assertEqual(_verdict(second_section(twin(), new_page)), (0, SHIFTED_ROW.format(4)))
+
+
+class ShapeUnitTests(SimpleTestCase):
+    """Review round 1: each condition of `Walk.one_off_shape` and the one-copy condition of `Identity._on_header`,
+    tested directly (a condition another guard backs up in the whole gate dies here when it is removed)."""
+
+    def test_the_letters_shape(self):
+        self.assertTrue(_walk(twin()).one_off_shape())
+
+    def test_the_free_row_must_be_at_offset_0(self):
+        self.assertFalse(_walk(twin(rows=_row(1, at=lambda off: off[1]))).one_off_shape())
+
+    def test_the_free_row_must_be_in_generation_65535(self):
+        self.assertFalse(_walk(twin(rows=_row(1, gen=0))).one_off_shape())
+
+    def test_one_section_only(self):
+        """Every section is judged, not only the newest or the oldest one."""
+        for new_page in (True, False):
+            with self.subTest(new_page=new_page):
+                walk = _walk(second_section(twin(), new_page))
+                self.assertEqual(walk.sections, [[1], [1]])
+                self.assertFalse(walk.one_off_shape())
+
+    def test_a_row_sits_on_a_header_only_when_that_number_has_one_copy(self):
+        """A backstop in the whole gate (`check` refuses a number with two copies, 'more than one copy', whenever
+        pypdf looks it up), killed here: with two copies of object 1, no row sits on either."""
+        pdf = twin(copy='end')
+        first, last = pdf.index(b'\r1 0 obj') + 1, pdf.rindex(b'\r1 0 obj') + 1
+        identity = pdf_object_identity.Identity(None)
+        identity.data = pdf
+        identity.headers = {1: {first: 0}}
+        self.assertTrue(identity._on_header(1, first, 0))                  # control: one copy
+        identity.headers = {1: {first: 0, last: 0}}
+        self.assertEqual((identity._on_header(1, first, 0), identity._on_header(1, last, 0)), (False, False))
+
+
+def _shifted_doc(wrap, mode):
+    """`test_rebuild_hidden`'s file (object 6 plain, in a string or in another stream's data) with its table
+    written 'xref 1 7': no long tail, so pdfium rebuilds only because the rows are one off."""
+    pdf = hidden._doc(wrap, mode)
+    assert pdf.count(b'xref\n0 7\n') == 1
+    return pdf.replace(b'xref\n0 7\n', b'xref\n1 7\n')
+
+
+class HiddenHeaderTests(SimpleTestCase):
+    """Review round 1: the shifted route's mirror of `test_rebuild_hidden.LongTailHiddenObjectTests`. Object 6's
+    only header sits inside a string or a stream's data. The gate's scan still counts it as object 6's one header, so
+    the rows shift and the gate passes; pypdf reads object 6 (FAKEWORD) and pdfium, rebuilt, never finds it. The copy
+    read (`pdf_rebuild_text`, pdfium's own word that it rebuilt) must keep FAKEWORD out of everything read."""
+
+    def test_hidden_object_is_never_trusted(self):
+        for mode in ('array', 'form'):
+            for wrap in ('string', 'stream'):
+                with self.subTest(mode=mode, wrap=wrap):
+                    pdf = _shifted_doc(wrap, mode)
+                    self.assertIsNotNone(pdf_xref_rows.pdfium_startxref(pdf))      # not the long-tail route
+                    self.assertTrue(_walk(pdf).one_off_shape())
+                    hidden._fresh()
+                    self.assertEqual(_verdict(pdf), (1, None))                     # the gate passes it
+                    text, drawn, layout = hidden._read(pdf)
+                    self.assertNotIn('FAKEWORD', text + layout)
+                    if mode == 'array':          # the copy: pdfium's one stream, what it draws, is read
+                        self.assertEqual(text, 'GENUINE LETTER TEXT HERE')
+                        self.assertTrue(drawn)
+                    else:                        # the copy's page runs a form pdfium never found: hidden
+                        self.assertEqual(text, '')
+                        self.assertFalse(drawn)
+
+    def test_plain_shifted_file_keeps_its_text(self):
+        """Control: object 6 written plainly; pdfium's rebuild finds it, so both words are read."""
+        for mode in ('array', 'form'):
+            with self.subTest(mode=mode):
+                pdf = _shifted_doc(None, mode)
+                hidden._fresh()
+                self.assertEqual(_verdict(pdf), (1, None))
+                text, drawn, _ = hidden._read(pdf)
+                self.assertIn('GENUINE', text)
+                self.assertIn('FAKEWORD', text)
+                self.assertTrue(drawn)

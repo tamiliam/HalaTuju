@@ -220,9 +220,14 @@ class Identity:
         the number below its label down to that number; pdfium checks its first row in use, finds another number's
         header there and rebuilds its table from the object headers (the last copy of each number). So when EVERY
         row in use sits on the ONE header of the number below its label (`_on_header`, which also needs that
-        number to have one copy only), both readers read each object from that one header: the rows are filed
-        under that number (`Walk.shift_down`) and every other check runs as before. Any other row (a row on its
-        own number's header, two numbers away, on a second copy, on no header) leaves the rows as written."""
+        number to have one copy only), the rows are filed under that number (`Walk.shift_down`) and every other
+        check runs as before. Both readers then read each object from that one header ONLY where pdfium's rebuild
+        finds the header, i.e. outside strings and stream data. Review round 1: the raw scan counts a header inside
+        a string or a stream's data too, so such a file passes `render_refusal` while pypdf reads that object and
+        pdfium (rebuilt) never finds it and draws nothing of it; the text read is then kept safe by the copy read
+        (`pdf_rebuild_text`, TD-REBUILD-HIDDEN: pdfium's own word that it rebuilt sends the whole read to its saved
+        copy), pinned in `tests/test_pdf_shifted_rows.HiddenHeaderTests`. Any other row (a row on its own number's
+        header, two numbers away, on a second copy, on no header) leaves the rows as written."""
         walk = self.walk
         if not walk.one_off_shape():
             return
@@ -233,7 +238,10 @@ class Identity:
 
     def _on_header(self, num: int, row: int, gen: int) -> bool:
         """Does a row (offset ``row``, generation ``gen``) sit on ``num``'s ONE clean header (only white space or
-        comments before it, which both readers skip)?"""
+        comments before it, which both readers skip)? Review round 1: the one-copy test is a backstop where
+        `check` runs (it refuses a number with two copies, 'more than one copy', whenever pypdf looks it up), but
+        it is what stops `_shifted_rows` filing a row onto one of two copies; killed by a direct test
+        (`tests/test_pdf_shifted_rows.ShapeUnitTests`)."""
         raw = self.headers.get(num, {})
         if len(raw) != 1:
             return False
