@@ -111,7 +111,7 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
   ],
   upu_status: 'applied',
   field_of_study: 'engineering',
-  other_scholarships: ['yayasan_negeri'],
+  other_scholarships: ['jpa'],
   other_scholarships_text: 'Applied, still waiting.',
   help_university: 'Fees and hostel.',
   help_scholarship: 'Someone to check my UPU choices.',

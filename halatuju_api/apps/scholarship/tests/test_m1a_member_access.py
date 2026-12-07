@@ -186,7 +186,7 @@ class MemberDoorsTest(TestCase):
         user = _member(self.org, link=False)
         target, _ = sta.change(user.pk, sta.REVIEWERS, 'add', by=self.lead)
         target.refresh_from_db()
-        self.assertEqual((target.role, target.permissions), ('reviewer', None))
+        self.assertEqual((target.role, target.permissions), ('reviewer', ['review']))
         self.assertEqual(staff_tables.tables(target), ('reviewers',))
 
     def test_the_add_sheet_offers_a_member(self):

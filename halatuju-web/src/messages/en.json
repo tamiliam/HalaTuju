@@ -4258,7 +4258,6 @@
         "contractual": "contractual",
         "rules_error": "rules error"
       },
-      "bornState": "Born: {state}",
       "reviewActions": "Review & actions",
       "assignTitle": "Assign a reviewer",
       "assignError": "Could not change the assignment.",
@@ -4797,6 +4796,15 @@
       "uncertaintyReasons": "Still-deciding reasons",
       "helpUniversity": "University application",
       "helpScholarship": "Scholarship application",
+      "scholarshipAppliedHold": "Scholarship applied for/hold",
+      "header": {
+        "nric": "NRIC",
+        "born": "Born",
+        "assignedTo": "Assigned reviewer",
+        "contact": "Contact",
+        "editParentPhone": "Edit parent phone",
+        "backShort": "Back"
+      },
       "plans": "Plans",
       "fears": "Worries",
       "dailyLife": "Daily life",

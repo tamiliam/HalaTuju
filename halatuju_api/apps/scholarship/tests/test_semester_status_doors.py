@@ -107,9 +107,9 @@ class SerializerTests(TestCase):
         with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
             student = ApplicantDocumentSerializer(doc).data
             officer = AdminApplicantDocumentSerializer(doc).data
-        # The student door: the officer-only read is gone, and the note is the stored text.
+        # The student door: the officer-only read is gone, and so is the note (TD-848: no free text).
         self.assertNotIn('institution', student['vision_fields']['fields'])
-        self.assertEqual(student['vision_fields']['warnings'], ['candidate_nric is missing'])
+        self.assertNotIn('warnings', student['vision_fields'])
         # The officer door: the read stays, and the note is in plain words.
         self.assertEqual(officer['vision_fields']['fields']['institution'], 'ZZ TEST COLLEGE')
         self.assertEqual(officer['vision_fields']['warnings'], ['IC number is missing'])

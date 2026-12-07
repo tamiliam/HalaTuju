@@ -4258,7 +4258,6 @@
         "contractual": "ஒப்பந்தம்",
         "rules_error": "விதிப் பிழை"
       },
-      "bornState": "பிறந்த மாநிலம்: {state}",
       "reviewActions": "மதிப்பாய்வு & நடவடிக்கைகள்",
       "assignTitle": "ஒரு மதிப்பாய்வாளரை ஒதுக்கவும்",
       "assignError": "ஒதுக்கீட்டை மாற்ற முடியவில்லை.",
@@ -4797,6 +4796,15 @@
       "uncertaintyReasons": "இன்னும் முடிவு செய்யாத காரணங்கள்",
       "helpUniversity": "பல்கலைக்கழக விண்ணப்பம்",
       "helpScholarship": "உதவித்தொகை விண்ணப்பம்",
+      "scholarshipAppliedHold": "விண்ணப்பித்த/பெறும் கல்வியுதவி",
+      "header": {
+        "nric": "NRIC",
+        "born": "பிறப்பிடம்",
+        "assignedTo": "மதிப்பாய்வாளர்",
+        "contact": "தொடர்பு",
+        "editParentPhone": "பெற்றோர் பேசியைத் தொகு",
+        "backShort": "திரும்பு"
+      },
       "plans": "திட்டங்கள்",
       "fears": "கவலைகள்",
       "dailyLife": "அன்றாட வாழ்க்கை",

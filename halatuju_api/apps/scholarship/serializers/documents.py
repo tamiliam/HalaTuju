@@ -49,6 +49,13 @@ def _without_institution(vf):
     return vf
 
 
+def _without_warnings(vf):
+    """TD-848: a copy of ``vision_fields`` without ``warnings``, the model's own free text about the document
+    (it may quote a name, a number or odd wording). The student is served no free text; the officer keeps it.
+    No student chip or check reads it. The stored read is untouched."""
+    return {k: v for k, v in vf.items() if k != 'warnings'} if 'warnings' in vf else vf
+
+
 def _chip_module(audience):
     """The officer's chips (``doc_chips``) or the student's (``doc_chips_student``)."""
     return doc_chips if audience == 'officer' else doc_chips_student
@@ -221,6 +228,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 sv = stored_verdict(instance.doc_type, instance.vision_fields)
                 if sv != 'ok':
                     served = {**served, 'student_verdict': sv}
+            if self.chip_audience == 'student':
+                served = _without_warnings(served)     # TD-848: the model's free text never reaches the student
             if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
                 served = _without_institution(served)     # study 3.5, r6: officer-only reads stripped
             if self.chip_audience == 'officer' and isinstance(served.get('warnings'), list) and served['warnings']:

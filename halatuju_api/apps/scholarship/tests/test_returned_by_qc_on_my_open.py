@@ -5,7 +5,9 @@ The reopen is made by the REAL service (`reopen.reopen_decision`), so the case k
 exactly as production does. Checked on both readers of the rule: the Overview's `mine` section and
 the list the My-open card opens (`?assigned=me&band=open`). The flag needs the reviewer's turn too:
 a reopen left open while the case moved on (resubmitted to QC, or declined) is not "Returned by QC".
-The overdue / due-soon bands and the nudges are untouched: a returned or stuck case is never in them.
+TD-783: a returned case now runs on its OWN clock (from `decision_reopened_at`), so it has a band on
+My open and reads "open", not "overdue", after a reopen; a stuck case (verdict saved, never reopened)
+still has no clock and is in no band.
 """
 import datetime
 
@@ -37,7 +39,8 @@ class ReturnedByQcOnMyOpen(TestCase):
 
         def sent_back(reviewer):
             app = make_application('awaiting_qc', outcome='decline', cohort=cls.cohort, reviewer=reviewer)
-            reopen.reopen_decision(app, by_admin=cls.super, reason='QC sends it back')
+            # QC's own path: `activity=False` (the view writes its `qc_decision` row instead).
+            reopen.reopen_decision(app, by_admin=cls.super, reason='QC sends it back', activity=False)
             # An old assignment: on the `assigned_at` clock this case would read "overdue".
             ScholarshipApplication.objects.filter(pk=app.pk).update(assigned_at=long_ago)
             app.refresh_from_db()
@@ -82,11 +85,13 @@ class ReturnedByQcOnMyOpen(TestCase):
             self.assertNotIn(self.theirs.pk, rows)
         self.assertIn(self.theirs.pk, self._mine(self.rev_other))
 
-    def test_a_returned_or_stuck_case_has_no_clock_on_mine(self):
+    def test_a_returned_case_has_its_own_fresh_clock_and_a_stuck_one_has_none(self):
         mine = self._mine()
-        for app in (self.returned, self.stuck):
-            self.assertIsNone(mine[app.pk]['band'])
-            self.assertIsNone(mine[app.pk]['due_at'])
+        # TD-783: the clock starts at the reopen, so an old assignment does not make it overdue.
+        self.assertEqual(mine[self.returned.pk]['band'], 'open')
+        self.assertIsNotNone(mine[self.returned.pk]['due_at'])
+        self.assertIsNone(mine[self.stuck.pk]['band'])
+        self.assertIsNone(mine[self.stuck.pk]['due_at'])
 
     def test_the_overdue_and_due_soon_bands_stay_untouched(self):
         for band in ('overdue', 'due_soon'):
@@ -109,3 +114,24 @@ class ReturnedByQcOnMyOpen(TestCase):
         ScholarshipApplication.objects.filter(pk=self.returned.pk).update(status='rejected')
         self.assertIs(self._list('', self.super)[self.returned.pk]['returned_by_qc'], False)
         self.assertNotIn(self.returned.pk, self._mine())
+
+    def test_a_super_admin_reopen_of_an_interviewed_case_is_not_returned_by_qc(self):
+        """The super path writes a `decision_reopened` activity row; QC's does not (TD-784)."""
+        app = make_application('awaiting_qc', outcome='decline', cohort=self.cohort, reviewer=self.rev)
+        reopen.reopen_decision(app, by_admin=self.super, reason='Income mis-read.')   # super's way
+        for rows in (self._mine(), self._list('?assigned=me&band=open')):
+            self.assertIn(app.pk, rows)                       # still the reviewer's to finish
+            self.assertIs(rows[app.pk]['returned_by_qc'], False)
+
+    def test_a_backfilled_reopen_row_does_not_strip_the_mark_from_an_old_qc_send_back(self):
+        """The S4 back-fill wrote a `decision_reopened` row for EVERY old reopen, QC's included, at
+        the reopen's own instant; only a LIVE row (`backfilled=False`) proves a super-admin made it."""
+        from apps.scholarship.models import DecisionReopen, StaffActivity
+        app = make_application('awaiting_qc', outcome='decline', cohort=self.cohort, reviewer=self.rev)
+        reopen.reopen_decision(app, by_admin=self.super, reason='QC sends it back', activity=False)
+        row = DecisionReopen.objects.get(application=app, closed_at__isnull=True)
+        StaffActivity.objects.create(
+            actor=self.super, verb='decision_reopened', subject_type='application', subject_id=app.pk,
+            created_at=row.created_at, backfilled=True)
+        for rows in (self._mine(), self._list('?assigned=me&band=open')):
+            self.assertIs(rows[app.pk]['returned_by_qc'], True)

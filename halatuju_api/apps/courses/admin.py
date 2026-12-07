@@ -96,20 +96,40 @@ class PartnerAdminAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         """M3a review (2026-11-14): `role` stays editable here, so a save that CHANGES it also sets
-        `permissions` to NULL and writes one `staff_permission_changes` row (kind 'role_change', as
+        `permissions` to the new role's preset and writes one `staff_permission_changes` row (kind 'role_change', as
         `staff_lifecycle.change_role`). Since M3a an organisation admin STORES its keys; without the reset
-        they would carry over to the new role. NULL is exactly the pre-M3a reading: a demoted organisation
-        admin gets the new role's preset, and a promoted row reads as the full organisation-admin set."""
-        if not (change and 'role' in form.changed_data):
-            return super().save_model(request, obj, form, change)
-        from types import SimpleNamespace
+        they would carry over to the new role. S6a: the keys are always written as a list, never NULL: a team
+        role gets its preset, a promoted organisation admin `ORG_ADMIN_FULL` (`staff_tables.invite_permissions`,
+        what NULL reads as for them), and any other label NULL (it holds no key).
+
+        S6a review F4: EVERY save here (a create too) syncs the stored membership in the same transaction, so
+        an edit of `first_seen_at` or `archived_at` here moves it as the app's writers do. A delete here is
+        refused by the membership's PROTECT (Django admin lists the protected rows; TD in
+        `docs/technical-debt.md`): the erase path is the Team page, never this screen."""
         from django.db import transaction
-        from . import staff_activity_hook
+        from . import staff_membership
         with transaction.atomic():
-            old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk)
-            obj.permissions = None
-            super().save_model(request, obj, form, change)
-            user = request.user
-            by = SimpleNamespace(email=getattr(user, 'email', '') or getattr(user, 'username', ''),
-                                 is_super=False, role='django_admin')
-            staff_activity_hook.record_role_reset(old, obj, by=by)
+            if change and 'role' in form.changed_data:
+                from types import SimpleNamespace
+                from . import staff_activity_hook
+                old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk)
+                obj.permissions = _stored_preset(obj.role)
+                super().save_model(request, obj, form, change)
+                user = request.user
+                by = SimpleNamespace(email=getattr(user, 'email', '') or getattr(user, 'username', ''),
+                                     is_super=False, role='django_admin')
+                staff_activity_hook.record_role_reset(old, obj, by=by)
+            else:
+                if not change and obj.permissions is None:
+                    obj.permissions = _stored_preset(obj.role)   # S6a re-review: a create stores a list too
+                super().save_model(request, obj, form, change)
+            staff_membership.sync(obj)   # S6a: the stored membership follows the row (no staff actor)
+
+
+def _stored_preset(role):
+    """The explicit list a row of ``role`` stores (S6a: never NULL for a team or lead role)."""
+    from . import staff_permissions as sp
+    from . import staff_tables
+    if role == sp.LEAD_ROLE:
+        return staff_tables.invite_permissions(role)
+    return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None

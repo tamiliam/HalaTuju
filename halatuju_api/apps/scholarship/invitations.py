@@ -9,6 +9,7 @@ own record rather than columns on `PartnerAdmin`.
 stay true; when the cron stops, the screen lies — exactly the failure `temp_password_expired` has
 today, sitting in Supabase metadata that nothing reads back.
 """
+import logging
 import secrets
 
 from django.db.models import Exists, OuterRef
@@ -16,6 +17,8 @@ from django.utils import timezone
 
 from . import staff_activity
 from .models import Invitation
+
+logger = logging.getLogger(__name__)
 
 #: How long a staff invitation is good for. ⚠ MUST TRACK THE TEMP-PASSWORD TTL: the login gate
 #: refuses an unchanged temp password past the TTL, so a different number here would let the
@@ -333,21 +336,43 @@ def accept_for_admin(admin, now=None):
 
     Each invitation it closes is an `invitation_accepted` row on the arriving person's own activity
     list (common profile S3) — written here, the one place an invitation is accepted.
+
+    ⚠ THE JOIN RUNS WHATEVER HAPPENS TO THE BOOKKEEPING (S6a review F3): `_touch_seen` has already stamped
+    `first_seen_at` and never fires again, so a join skipped here would leave a signed-in person with no
+    role row. Hence the ``finally``.
     """
+    invitation_id = None
     try:
-        now = now or timezone.now()
-        closing = list(Invitation.objects.filter(
-            audience__in=ACCOUNT_AUDIENCES, partner_admin=admin,
-            accepted_at__isnull=True, revoked_at__isnull=True).values_list('pk', 'organisation_id'))
-        done = Invitation.objects.filter(
-            pk__in=[pk for pk, _ in closing],
-            accepted_at__isnull=True, revoked_at__isnull=True).update(accepted_at=now)
-    except Exception:  # noqa: BLE001 — closing sibling invitations is best-effort; the accept itself stands
-        return 0
-    for pk, org_id in (closing if done else ()):
-        staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
-                              organisation=org_id)
-    return done
+        try:
+            now = now or timezone.now()
+            closing = list(Invitation.objects.filter(
+                audience__in=ACCOUNT_AUDIENCES, partner_admin=admin,
+                accepted_at__isnull=True, revoked_at__isnull=True).values_list('pk', 'organisation_id'))
+            done = Invitation.objects.filter(
+                pk__in=[pk for pk, _ in closing],
+                accepted_at__isnull=True, revoked_at__isnull=True).update(accepted_at=now)
+        except Exception:  # noqa: BLE001 — closing sibling invitations is best-effort; the accept itself stands
+            return 0
+        invitation_id = closing[0][0] if done and closing else None
+        for pk, org_id in (closing if done else ()):
+            staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
+                                  organisation=org_id)
+        return done
+    finally:
+        _join_at_sign_in(admin, invitation_id)
+
+
+def _join_at_sign_in(admin, invitation_id):
+    """S6a: the first sign-in opens the person's role rows (`staff_membership.sync`, ``joined_by`` NULL).
+    BEST-EFFORT for now, in its own savepoint, so a failure here rolls back only itself and never blocks
+    the sign-in; S6b moves the join into one real transaction with the first-seen stamp."""
+    from django.db import DatabaseError, transaction
+    from apps.courses.public import staff_membership
+    try:
+        with transaction.atomic():
+            staff_membership.sync(admin, invitation=invitation_id)
+    except DatabaseError:
+        logger.warning('Could not open the role rows for admin %s at sign-in', getattr(admin, 'pk', None))
 
 
 def revoke(inv, now=None):

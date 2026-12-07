@@ -268,7 +268,8 @@ INVITE_START = {'admin': ('see_all', 'scholars')}
 
 
 def invite_permissions(role):
-    """The `permissions` value a NEW invitation's row is written with: a list, or None (the preset).
+    """The `permissions` value a NEW invitation's row is written with: a list (S6a: a team role's preset
+    too, never NULL), or None for a row that is not a team role (it holds no key).
 
     M3c (D3): a new organisation admin starts with the full set (`ORG_ADMIN_SET`, what migrations 0098
     and 0099 store), never NULL; S2 / M4a: plus Organisation admin powers (`ORG_ADMIN_FULL`, as 0100)."""
@@ -277,5 +278,5 @@ def invite_permissions(role):
         return list(v2.ORG_ADMIN_FULL)
     start = INVITE_START.get(role)
     if start is None:
-        return None
+        return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None
     return [*start, *v2.ADMIN_PRESET_V2] if role == 'admin' else list(start)
