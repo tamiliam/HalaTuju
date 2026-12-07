@@ -91,7 +91,7 @@ class TestTheDeleteMatrix(TestCase):
             for role in self.ROLES:
                 for worked in (False, True):
                     with self.subTest(caller=caller.role, target=role, work=worked):
-                        target = make_admin(role, owning_org=self.org)
+                        target = make_admin(role, owning_org=self.org, first_seen_at=None)   # Delete: never signed in
                         mentor_id = target.mentor_id
                         key = _give_work(target) if worked else None
                         r, gone = self._delete(caller, target)
@@ -149,7 +149,7 @@ class TestTheMentorDoor(TestCase):
         return r, gone
 
     def test_a_delete_takes_the_login_the_record_and_its_invitations_together(self):
-        login = make_admin('mentor', owning_org=self.org)
+        login = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         Invitation.objects.create(audience='mentor', email=login.email, name=login.name,
                                   role='mentor', organisation=self.org, partner_admin=login,
                                   mentor=login.mentor, code=unique_suffix('t2-'))
@@ -166,7 +166,7 @@ class TestTheMentorDoor(TestCase):
         # The footprint refuses BEFORE `PROTECT` would fire — and nothing is half-removed.
         for what in ('ended_assignment', 'session', 'concern'):
             with self.subTest(work=what):
-                login = make_admin('mentor', owning_org=self.org)
+                login = make_admin('mentor', owning_org=self.org, first_seen_at=None)
                 mentor = login.mentor
                 app = make_application('submitted')
                 inv = Invitation.objects.create(
@@ -227,8 +227,8 @@ class TestEveryTableSaysSoFirst(TestCase):
         cls.fresh_rev = make_admin('reviewer', owning_org=cls.org)
         cls.busy_rev = make_admin('reviewer', owning_org=cls.org)
         make_application('assigned', reviewer=cls.busy_rev)
-        cls.fresh_mentor = make_admin('mentor', owning_org=cls.org)
-        cls.busy_mentor = make_admin('mentor', owning_org=cls.org)
+        cls.fresh_mentor = make_admin('mentor', owning_org=cls.org, first_seen_at=None)   # never signed in
+        cls.busy_mentor = make_admin('mentor', owning_org=cls.org, first_seen_at=None)
         MentoringSession.objects.create(application=make_application('submitted'),
                                         mentor=cls.busy_mentor.mentor,
                                         met_on=datetime.date(2026, 10, 1), mode='phone')

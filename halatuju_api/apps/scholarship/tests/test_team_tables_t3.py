@@ -277,7 +277,8 @@ class LeavingTheLastStaffTable(_Base):
 
     def test_still_refused_where_the_shape_is_not_safe(self):
         never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
-        self.assertEqual(self.act('admins', never).json()['code'], 'mentors_only')       # never signed in
+        # S6b (owner 6 Dec: only members hold roles): never signed in, so not mentoring; Admins is the LAST table
+        self.assertEqual(self.act('admins', never).json()['code'], 'last_table')         # never signed in
         busy = self.staff_mentor('reviewer')
         make_application('assigned', reviewer=busy, cohort=self.cohort)
         r = self.act('reviewers', busy)
@@ -308,7 +309,7 @@ class LeavingTheLastStaffTable(_Base):
         never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
         fields = sta.row_fields(self.lead, [ok, never])
         self.assertEqual(fields[ok.pk]['remove'], {'admins': None})
-        self.assertEqual(fields[never.pk]['remove'], {'admins': 'mentors_only'})
+        self.assertEqual(fields[never.pk]['remove'], {'admins': 'not_arrived'})   # S6b: not a member, not mentoring
 
     def test_a_stop_landing_first_wins(self):
         from apps.scholarship import staff_tables_admin as sta

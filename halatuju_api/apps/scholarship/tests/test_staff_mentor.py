@@ -54,10 +54,11 @@ class _Base(TestCase):
         self.org = self.app.owning_organisation
         self.lead = make_admin('org_admin', owning_org=self.org, name='Siti Rahmah')
         self.lead2 = make_admin('org_admin', owning_org=self.org)   # so a revoke is never the last one
-        self.officer = make_admin('admin', owning_org=self.org, name='Encik Faizal')
-        self.reviewer = make_admin('reviewer', owning_org=self.org, name='Ravi Kumar')
-        self.qc = make_admin('qc', owning_org=self.org)
-        self.finance = make_admin('finance', owning_org=self.org)
+        seen = {'first_seen_at': timezone.now()}   # S6b: a staff mentor is a MEMBER (signed in), or mentors nobody
+        self.officer = make_admin('admin', owning_org=self.org, name='Encik Faizal', **seen)
+        self.reviewer = make_admin('reviewer', owning_org=self.org, name='Ravi Kumar', **seen)
+        self.qc = make_admin('qc', owning_org=self.org, **seen)
+        self.finance = make_admin('finance', owning_org=self.org, **seen)
         self.kavitha = make_mentor(self.org)
         mail.outbox.clear()
 
@@ -338,13 +339,15 @@ class TestTheWaysOut(_Base):
     def test_cancelling_a_staff_invitation_is_refused_while_they_mentor(self):
         # S1b (owner, 2026-11-19): Cancel ARCHIVES the invitee, so it takes the archive's refusal (owner O7,
         # "refuse, never end"): 409 `has_unfinished_work` while they mentor anybody, and nothing changes.
-        invitee = make_admin('reviewer', owning_org=self.org)
+        # S6b: only a member (signed in) is assigned, so the assignment is made first and the row then reads
+        # as never signed in — the shape a pre-S6b staff mentor's open assignment can still have.
+        invitee = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
+        mentor = self.added(invitee)
+        self.assign(mentor)
         PartnerAdmin.objects.filter(pk=invitee.pk).update(first_seen_at=None)
         inv = invitations.create_or_refresh(audience='staff', email=invitee.email, name=invitee.name,
                                             role='reviewer', organisation=self.org, partner_admin=invitee,
                                             invited_by=self.lead, credential_issued=False)
-        mentor = self.added(invitee)
-        self.assign(mentor)
         r = authed_client(self.lead).post(f'/api/v1/admin/invitations/{inv.pk}/cancel/', {}, format='json')
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_unfinished_work'), r.content)
         self.assertEqual(r.json()['work']['mentors']['scholars_now'], 1)
@@ -378,6 +381,7 @@ class TestTheWaysOut(_Base):
         mentor = self.added(self.officer)
         self.assign(mentor)
         self.act(mentor, 'stop')
+        PartnerAdmin.objects.filter(pk=self.officer.pk).update(first_seen_at=None)   # S6b: Delete needs never-signed-in
         r = authed_client(self.lead).delete(f'/api/v1/admin/admins/{self.officer.pk}/')
         self.assertEqual((r.status_code, r.json().get('code')), (409, 'has_work'))
         self.assertEqual(r.json()['work'], {'scholars_mentored': 1})
@@ -385,6 +389,7 @@ class TestTheWaysOut(_Base):
 
     def test_a_never_assigned_staff_mentor_may_be_deleted(self):
         mentor = self.added(self.officer)
+        PartnerAdmin.objects.filter(pk=self.officer.pk).update(first_seen_at=None)   # S6b: Delete needs never-signed-in
         r = authed_client(self.lead).delete(f'/api/v1/admin/admins/{self.officer.pk}/')
         self.assertEqual(r.status_code, 200, r.content)
         mentor.refresh_from_db()

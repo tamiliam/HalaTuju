@@ -266,7 +266,7 @@ class TestThePersonBlock(TestCase):
         # A staff member who also mentors is already staff: their own tables are changed elsewhere.
         self.assertEqual(self._get(self.super, self._mentor_url(self.both)).json()['may_add'], [])
         # A mentor who has not signed in yet cannot join a table (the Add's own refusal): no path.
-        new = make_admin('mentor', owning_org=self.org)
+        new = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self._get(self.super, self._mentor_url(new)).json()['may_add'], [])
         self.assertFalse(self._get(self.super, self._mentor_url(new)).json()['person']['signed_in'])
 

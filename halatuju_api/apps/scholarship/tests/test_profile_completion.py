@@ -55,7 +55,7 @@ class TestItemSets(TestCase):
 
     def test_a_staff_member_who_mentors_now_does_too_and_stops_when_they_stop(self):
         mentor = Mentor.objects.create(organisation=self.org)
-        qc = make_admin('qc', owning_org=self.org, mentor=mentor)
+        qc = make_admin('qc', owning_org=self.org, mentor=mentor, first_seen_at=mentor.created_at)   # S6b: a member
         self.assertEqual(_keys(qc), STUDENTS + ['mentoring_area'])
         from django.utils import timezone
         Mentor.objects.filter(pk=mentor.pk).update(deactivated_at=timezone.now())

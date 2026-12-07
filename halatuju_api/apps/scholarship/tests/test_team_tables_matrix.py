@@ -467,8 +467,13 @@ class AccessMatrix(TestCase):
         self.assertEqual(st.tables(self.people['qc_spending']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['reviewer_payments_check']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['finance_custom']), ('admins', 'reviewers'))
-        self.assertEqual(st.tables(self.people['reviewer_mentor']), ('reviewers', 'mentors'))
-        self.assertEqual(st.tables(self.people['admin_mentor']), ('admins', 'mentors'))
+        # S6b (owner 6 Dec: only members hold roles): the recorded shapes never signed in, so they sit at
+        # Mentors only once signed in (`mentors_now`); the fixtures stay as recorded (copies per test).
+        for shape, tables in (('reviewer_mentor', ('reviewers', 'mentors')), ('admin_mentor', ('admins', 'mentors'))):
+            person = self.people[shape]
+            self.assertEqual(st.tables(person), tables[:1], shape)
+            person.first_seen_at = timezone.now()
+            self.assertEqual(st.tables(person), tables, shape)
 
     def measure(self, shape):
         """`{"METHOD route": status}` for one person."""

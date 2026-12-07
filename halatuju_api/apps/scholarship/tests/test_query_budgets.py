@@ -843,7 +843,7 @@ class TestTheProgrammesLandingQueryBudget(TestCase):
         n = int(fixture.split('-')[-2])
         org = make_org()
         gifts = [make_programme(organisation=org) for _ in range(1 if 'mentor' in fixture else n)]
-        mentor = make_admin('mentor', owning_org=org)
+        mentor = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())   # S6b: a member
         for i in range(n if 'mentor' in fixture else len(gifts)):
             cohort = make_cohort(programme=gifts[i % len(gifts)])
             make_application('submitted', cohort=cohort)

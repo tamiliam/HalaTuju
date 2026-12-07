@@ -297,8 +297,12 @@ class PartnerAdmin(models.Model):
         S6b: the Mentor role's membership IS the mentor record — no label is read. A row that may not
         mentor (a Finance switch, "No group") keeps its link only with the mentor DEACTIVATED (their
         writers stop it: `staff_mentor.leave`), and the database check (`MENTOR_LINK_ROLES`) keeps the
-        link off every other kind of account."""
-        if self.mentor_id is None or not self.is_active or self.is_super:
+        link off every other kind of account. Owner (6 Dec): only MEMBERS hold roles and Mentor is one, so the
+        login must be a member too (`staff_membership.may_hold_roles`: signed in, not archived) — a mentor
+        record forced active on a never-signed-in or archived row outside every writer never reads as
+        mentoring. Still no label check."""
+        from .staff_membership import may_hold_roles   # a leaf; inside the call, as the model is in it
+        if self.mentor_id is None or not self.is_active or not may_hold_roles(self):
             return False
         return self.mentor.deactivated_at is None
 

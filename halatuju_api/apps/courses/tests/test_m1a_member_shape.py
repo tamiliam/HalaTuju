@@ -117,3 +117,21 @@ class MemberModelShapeTest(TestCase):
         self.assertTrue(admin.is_member)
         self.assertFalse(admin.is_staff_mentor)
         self.assertIsNone(admin.source_binding_problem())
+
+    def test_only_a_member_mentors_now(self):
+        """S6b (owner 6 Dec: Invite > Sign-in > Membership > Role; only members hold roles): an ACTIVE mentor
+        record is not enough. The login must be a member, the S6b test (`staff_membership.may_hold_roles`):
+        signed in, not archived; and active. No label is read: a mentor login and a staff login alike."""
+        for role in ('mentor', 'reviewer'):
+            with self.subTest(role=role):
+                never = make_admin(role, owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+                self.assertIsNone(never.first_seen_at)
+                self.assertFalse(never.mentors_now)                    # never signed in: not mentoring
+                _force(never, first_seen_at=timezone.now())
+                never.refresh_from_db()
+                self.assertTrue(never.mentors_now)                     # signed in: mentoring
+                for shape in ({'archived_at': timezone.now()}, {'is_active': False}):
+                    _force(never, **shape)
+                    never.refresh_from_db()
+                    self.assertFalse(never.mentors_now, shape)        # archived, or switched off: not
+                    _force(never, archived_at=None, is_active=True)

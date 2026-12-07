@@ -59,10 +59,18 @@ def _actor_id(by):
     return by.pk if isinstance(by, PartnerAdmin) else None
 
 
+def may_hold_roles(admin):
+    """THE MEMBER TEST (owner, 6 Dec: Invite > Sign-in > Membership > Role; only members hold roles): a row
+    that has SIGNED IN (`first_seen_at`), is not archived and is never a super. Whether the row is active is
+    the caller's question (a suspended member is still one: `staff_tables.seated`). Read by the D1 seed
+    (`derived_roles`) and the Mentor role (`PartnerAdmin.mentors_now`)."""
+    return (admin is not None and not admin.is_super and getattr(admin, 'archived_at', None) is None
+            and admin.first_seen_at is not None)
+
+
 def derived_roles(admin):
     """The team roles ``admin`` is in by TODAY'S DERIVED rule, as a set (see the module docstring)."""
-    if (admin is None or admin.is_super or getattr(admin, 'archived_at', None) is not None
-            or admin.first_seen_at is None):
+    if not may_hold_roles(admin):
         return set()
     return seat_roles(staff_tables.seated(admin))
 

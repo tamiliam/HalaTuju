@@ -406,8 +406,8 @@ class LandingContent(TestCase):
         self.assertEqual(set(refused), {'partner'})
         self.assertEqual(set(opened), {s for s, p in self.people.items() if p.is_active} - {'partner'})
         org = make_org()
-        live_mentor = make_admin('mentor', owning_org=org)
-        stopped = make_admin('mentor', owning_org=org)
+        live_mentor = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())   # S6b: a member
+        stopped = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())
         stopped.mentor.deactivated_at = timezone.now()
         stopped.mentor.save()
         stopped.refresh_from_db()

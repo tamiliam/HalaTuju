@@ -83,9 +83,9 @@ class Tables(TestCase):
                                            permissions=['review', 'see_all', 'spending'])), ())
 
     def test_mentors_is_mentors_now(self):
-        mentor = self._a('mentor')
+        mentor = self._a('mentor', first_seen_at=timezone.now())     # S6b: only a member (signed in) mentors
         self.assertEqual(st.tables(mentor), ('mentors',))
-        lead = self._a('org_admin', mentor=Mentor.objects.create(organisation=self.org))
+        lead = self._a('org_admin', mentor=Mentor.objects.create(organisation=self.org), first_seen_at=timezone.now())
         self.assertEqual(st.tables(lead), ('admins', 'mentors'))
         stopped = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
         self.assertEqual(st.tables(self._a('reviewer', mentor=stopped)), ('reviewers',))

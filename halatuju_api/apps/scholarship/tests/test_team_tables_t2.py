@@ -120,7 +120,7 @@ class AddToAdmins(_Base):
     def test_a_mentor_who_has_not_signed_in_is_not_offered_or_added(self):
         """S6b (owner Q1): anyone never signed in is refused with ``not_arrived`` before any other rule
         (was ``not_eligible``, the mentor-login rule): they are not a member yet."""
-        m = make_admin('mentor', owning_org=self.org)
+        m = make_admin('mentor', owning_org=self.org, first_seen_at=None)   # the factory's mentor has signed in
         self.assertNotIn(m.pk, self.candidates(self.lead, 'reviewers'))
         self.assertEqual(self.act(self.lead, 'reviewers', m, 'add').json()['code'], 'not_arrived')
 
@@ -247,12 +247,14 @@ class Remove(_Base):
 
     def test_only_mentors_left_is_refused_for_one_who_never_signed_in(self):
         # T3 lifted T2's refusal only where the mentor-login shape is safe (`test_team_tables_t3.py`); a
-        # staff mentor who has never signed in is still refused.
+        # staff mentor who has never signed in is still refused. S6b (owner 6 Dec: only members hold roles):
+        # such a row does not mentor at all (`mentors_now`), so Admins is its LAST table: `last_table`.
         from apps.scholarship.models import Mentor
         adm = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
         self.assertIsNone(adm.first_seen_at)
         r = self.act(self.lead, 'admins', adm, 'remove')
-        self.assertEqual((r.status_code, r.json()['code']), (400, 'mentors_only'))
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'last_table'))
+        self.assertFalse(adm.mentors_now)
 
     def test_reviewers_refused_while_open_cases_remain(self):
         rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])

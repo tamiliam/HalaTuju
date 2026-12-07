@@ -73,7 +73,7 @@ class _Base(TestCase):
 
     def staff_mentor(self, role='reviewer', **kw):
         """A STAFF member who also mentors this scholar (S7d), without the `scholars` key by default."""
-        person = make_admin(role, owning_org=self.org, **kw)
+        person = make_admin(role, owning_org=self.org, **{'first_seen_at': timezone.now(), **kw})   # S6b: a member
         person.mentor = Mentor.objects.create(organisation=self.org)
         person.save(update_fields=['mentor'])
         mentoring.end(self.lead, self.app)
