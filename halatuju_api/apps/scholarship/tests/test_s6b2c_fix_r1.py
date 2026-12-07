@@ -4,7 +4,8 @@ F1: an empty `first_seen_at` is "not recorded", not "never signed in". Revoke an
 (`staff_tables.BARE_ROLE`) row whose Supabase login the same read shows never signed in; anyone else keeps
 the old revoke / archive. F2: Revoke never deletes a role Delete refuses. F3: a failed login removal after a
 Revoke erase is said. F4: a Resend whose record fails after the password was reissued says the old letter
-is dead. F5: an organisation admin with no organisation sees no invitee on Waiting to reply.
+is dead. (F5, Waiting to reply for an organisation admin with no organisation, went with that route: owner
+decision A, S6b.)
 Supabase is mocked; every test drives the real doors. Addresses use example.test.
 """
 from unittest.mock import patch
@@ -14,8 +15,6 @@ from apps.scholarship import invitations
 from apps.scholarship.models import Invitation
 from apps.scholarship.tests.factories import authed_client, make_admin
 from apps.scholarship.tests.test_s1b_cancel_archives import DELETE, KILL, READ, _Base, _unused
-
-WAITING = '/api/v1/admin/waiting-to-reply/'
 
 
 def _used(uid):
@@ -160,13 +159,3 @@ class TestF4ResendRecordFailureAfterARotation(_Doors):
         self.assertIn('Nothing was sent', r.json()['error'])
         sent.assert_not_called()
 
-
-class TestF5WaitingToReplyNoOrganisation(_Doors):
-    def test_an_org_admin_with_no_organisation_sees_no_org_less_invitee(self):
-        orphan = make_admin('member', owning_org=None, uid='uid-orphan', first_seen_at=None,
-                            email='orphan@example.test')
-        lost_lead = make_admin('org_admin', owning_org=None, email='lost-lead@example.test')
-        r = authed_client(lost_lead).get(WAITING)
-        self.assertEqual(r.status_code, 200, r.content[:300])
-        self.assertEqual(r.json()['waiting'], [])
-        self.assertIn(orphan.pk, {row['id'] for row in authed_client(self.super).get(WAITING).json()['waiting']})

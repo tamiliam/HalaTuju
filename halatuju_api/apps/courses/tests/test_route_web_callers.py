@@ -34,8 +34,6 @@ _WEB_SRC = Path(__file__).resolve().parents[4] / 'halatuju-web' / 'src'
 
 #: route (as Django prints it) -> why it has no web caller.
 NOT_CALLED_FROM_WEB = {
-    'api/v1/admin/waiting-to-reply/':
-        'S6b-2c API only: the Waiting to reply screen is built in the next (web) sprint.',
     # ---- called by something that is not the web bundle ------------------------------------
     'api/v1/internal/cron/<str:job>/':
         'Cloud Scheduler jobs (docs/deployment.md); authenticated by a shared secret, not a user.',
