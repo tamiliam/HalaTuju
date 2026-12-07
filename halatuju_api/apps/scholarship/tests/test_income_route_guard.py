@@ -8,7 +8,9 @@ and every other route saves as before. The Action Centre switch has its own test
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.scholarship.income_route_guard import STR_NOT_ON_FILE, refuses_str_route
+from apps.scholarship.income_route_guard import (
+    STR_NOT_ON_FILE, refuses_str_route, refuses_str_switch,
+)
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import (
     authed_client, make_application, make_cohort, make_student,
@@ -46,9 +48,10 @@ class TestDetailsPatchStrGuard(TestCase):
         self.assertEqual(r.status_code, 400, r.content)
         self.assertEqual(r.json().get('code'), STR_NOT_ON_FILE)
 
-    def test_str_allowed_once_an_str_is_on_file_even_unread(self):
-        # "On file" is the rule, not "accepted": the read comes after the upload.
-        self._str()
+    def test_str_allowed_with_a_live_str_however_it_was_judged(self):
+        # A live STR is one the read promoted; the guard does not ask how good it is (the gate and
+        # the verdict judge that). A staged copy is not counted (see the superseded test above).
+        self._str(vision_fields={'str_status': 'Ditolak'})
         r = self._patch({'income_route': 'str', 'income_earner': 'father'})
         self.assertEqual(r.status_code, 200, r.content)
         self.app.refresh_from_db()
@@ -93,3 +96,10 @@ class TestRefusesStrRoute(TestCase):
             storage_path='p/slip.png')
         self.assertTrue(refuses_str_route(self.app, 'str'))
 
+    def test_the_switch_is_judged_only_before_consent(self):
+        # Before consent the wizard's upload door is open, so the switch refuses like the PATCH.
+        self.assertTrue(refuses_str_switch(self.app, 'str'))
+        # After consent the switch is the only way onto the STR route (its upload task opens there).
+        for status in ('profile_complete', 'interviewing', 'interviewed'):
+            self.app.status = status
+            self.assertFalse(refuses_str_switch(self.app, 'str'), status)

@@ -92,6 +92,67 @@ describe('request #88 Fix 3 — Yes alone never saves the STR route', () => {
   })
 })
 
+const refusal = () => Object.assign(new Error('STR not on file'), { bodyCode: 'str_not_on_file' })
+const note = () => screen.queryByTestId('str-route-note')?.textContent
+
+describe('request #88 — the line under Q1 (S1, N1)', () => {
+  it('Yes with no STR on file shows the upload line; No hides it', async () => {
+    render(el({ income_route: 'salary', receives_str: false }, []))
+    expect(note()).toBeUndefined()
+    await click('yes')
+    expect(note()).toBe('documentsTab.income.strUploadBelow')
+    await click('no')
+    expect(note()).toBeUndefined()
+  })
+
+  it('a family that declared STR but has none on file sees the line on open', async () => {
+    render(el({ income_route: '', income_earner: '', receives_str: true }, []))
+    await act(async () => {})
+    expect(note()).toBe('documentsTab.income.strUploadBelow')
+  })
+
+  it('no line once the route is saved as str', async () => {
+    render(el({ income_route: 'str', receives_str: true }, []))
+    expect(note()).toBeUndefined()
+  })
+
+  it('a server refusal shows the STR line, not "Not saved / Try again", and is not retried', async () => {
+    mockApi.updateScholarshipDetails.mockImplementation(async (_id, patch) => {
+      if ((patch as Record<string, unknown>).income_route === 'str') throw refusal()
+      return {} as never
+    })
+    render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
+    await click('yes')
+    expect(routeSaves()).toEqual(['str'])
+    expect(note()).toBe('documentsTab.income.strNotOnFile')
+    expect(screen.queryByText(`${W}.tryAgain`)).toBeNull()
+    expect(screen.queryByText(`${W}.notSaved`)).toBeNull()
+  })
+
+  it('a refused STR save is tried again once only when a NEW STR shows on file', async () => {
+    mockApi.updateScholarshipDetails.mockImplementation(async (_id, patch) => {
+      if ((patch as Record<string, unknown>).income_route === 'str') throw refusal()
+      return {} as never
+    })
+    const { rerender } = render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
+    await click('yes')
+    await act(async () => { rerender(el({ income_route: 'salary', receives_str: false }, [STR_DOC])) })
+    expect(routeSaves()).toEqual(['str'])                              // same docs: no loop
+    mockApi.updateScholarshipDetails.mockResolvedValue({} as never)
+    await act(async () => { rerender(el({ income_route: 'salary', receives_str: false }, [{ ...STR_DOC, id: 11 }])) })
+    expect(routeSaves()).toEqual(['str', 'str'])
+    expect(note()).toBeUndefined()
+  })
+
+  it('any other failure still shows "Not saved / Try again"', async () => {
+    mockApi.updateScholarshipDetails.mockRejectedValue(new Error('offline'))
+    render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
+    await click('yes')
+    expect(screen.getByText(`${W}.tryAgain`)).toBeTruthy()
+    expect(note()).toBeUndefined()
+  })
+})
+
 describe('strRouteAnswer helpers', () => {
   it('only a str route needs an STR on file', () => {
     expect(strOnFile([])).toBe(false)

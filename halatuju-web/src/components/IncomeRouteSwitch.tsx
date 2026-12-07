@@ -80,9 +80,8 @@ export default function IncomeRouteSwitch({
       )
       reset()
       onDone()
-    } catch (e) {   // request #88: the STR route needs an STR document on file first
-      setError(t((e as { bodyCode?: string }).bodyCode === 'str_not_on_file'
-        ? 'documentsTab.income.strNotOnFile' : 'scholarship.incomeRouteSwitch.error'))
+    } catch {
+      setError(t('scholarship.incomeRouteSwitch.error'))
       setBusy(false)
     }
   }

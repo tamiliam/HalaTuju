@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from .. import gift_sources, request_ip
-from ..income_route_guard import refuses_str_route, str_route_refusal
+from ..income_route_guard import refuses_str_route, refuses_str_switch, str_route_refusal
 from ..models import ScholarshipApplication
 from ..serializers import (
     ApplicationCreateSerializer,
@@ -220,7 +220,7 @@ class IncomeRouteSwitchView(APIView):
         serializer = IncomeRouteSwitchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
-        if refuses_str_route(application, d['income_route']):   # request #88: the same rule as the PATCH
+        if refuses_str_switch(application, d['income_route']):   # request #88: before consent only
             return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
         switch_income_route(application, route=d['income_route'],
                             earner=d.get('income_earner', ''),

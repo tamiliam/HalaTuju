@@ -48,7 +48,7 @@ describe('incomeActionKey', () => {
 
   it('the new words exist in en, ms and ta', () => {
     for (const m of [en, ms, ta] as unknown as { documentsTab: { income: Record<string, string> } }[]) {
-      for (const k of ['notSalarySlip', 'cashPointer', 'strNotOnFile']) {
+      for (const k of ['notSalarySlip', 'cashPointer', 'strNotOnFile', 'strUploadBelow']) {
         expect(m.documentsTab.income[k]?.trim()).toBeTruthy()
       }
     }

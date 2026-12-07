@@ -10521,7 +10521,7 @@
       "close": "Close"
     },
     "lockedNote": "Your interview stage has started, so this document can no longer be changed here. If something is missing, your reviewer will ask you for it.",
-    "income": { "notSalarySlip": "This isn't a salary slip. Upload their payslip, or show their income another way.", "cashPointer": "The document uploaded as their salary slip isn't a salary slip. If they're paid in cash or work informally, tell us here instead.", "strNotOnFile": "Upload your STR document first, then choose this." },
+    "income": { "notSalarySlip": "This isn't a salary slip. Upload their payslip, or show their income another way.", "cashPointer": "The document uploaded as their salary slip isn't a salary slip. If they're paid in cash or work informally, tell us here instead.", "strNotOnFile": "Upload your STR document below. Your answer is saved once it is on file.", "strUploadBelow": "Upload your STR below. No STR? Choose No to show income with payslips." },
     "actionCentre": {
       "takePhoto": "Take a photo",
       "replace": "Replace",

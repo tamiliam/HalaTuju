@@ -4,16 +4,26 @@ document is on file.
 The student's "Do you have an STR document?" Yes used to set ``income_route='str'`` by itself, so a
 family with no STR at all was put on a route whose one document they did not have. Yes now only opens
 the STR upload; the route is saved once an STR is on file. This guard is the server half: the details
-PATCH and the Action Centre route switch refuse a CHANGE to 'str' with no live STR document.
+PATCH and (before consent) the Action Centre route switch refuse a CHANGE to 'str' with no live STR document.
 
-Why "on file" (``document_snapshot.has_live_doc``) and not "``has_valid_str`` accepts it":
-- An STR is read after upload, so an "accepted" test would refuse the route in the seconds (or, in a
-  model outage, the hours) between the upload and the read, and the family would be stuck on a route
-  they did not choose.
-- Whether an STR is good enough is already judged where it counts: the submission gate
-  (``services/blockers.py``), the verdict's STR precedence and the consent-time reconcile
-  (``assignment.reconcile_income_route``) all fall through to the salary evidence when the STR fails.
-  This guard only asks the one question the old Yes skipped: is there an STR at all.
+What "on file" means (``document_snapshot.has_live_doc``): a LIVE STR document. A first STR upload
+is created STAGED (``slot_writes.create_in_slot``, ``staged=True``) and goes live only when
+``upload_read.judge`` promotes it after its read; a copy the read confirms as mismatched or
+unreadable stays staged. So ``has_live_doc('str')`` is False while the read runs and for the whole
+of a model outage: the guard refuses 'str' then and the route waits. The student's documents list
+(live copies only) does not show the STR either, so the wizard does not try to save it before
+then. Staged copies are NOT counted, on purpose.
+
+Why not "``has_valid_str`` accepts it": whether a live STR is good enough (whose it is, which year,
+Lulus or not) is already judged where it counts: the submission gate (``services/blockers.py``),
+the verdict's STR precedence and the consent-time reconcile (``assignment.reconcile_income_route``)
+all fall through to the salary evidence when the STR fails. This guard only asks the one question
+the old Yes skipped: is there an STR at all.
+
+After consent the guard does not apply to the Action Centre switch (``refuses_str_switch``): the
+wizard is locked then, and the only STR upload doors (the ``income_proof_missing`` and
+``str_not_current`` tasks) appear only once the route IS 'str', so refusing the switch would leave
+a family with an STR no way to upload it. Part 2's documents-decide re-check replaces this.
 
 It never touches an application already on 'str' (a PATCH that repeats 'str' is allowed), never moves
 a route, and changes no stored data. Display and eligibility rules are unchanged.
@@ -28,6 +38,14 @@ def refuses_str_route(application, route) -> bool:
     if route != 'str' or (getattr(application, 'income_route', '') or '') == 'str':
         return False
     return not has_live_doc(application, 'str')
+
+
+def refuses_str_switch(application, route) -> bool:
+    """The Action Centre switch: the same rule, but only before consent (status 'shortlisted').
+    After consent, switching to 'str' behaves as before and opens the STR upload task."""
+    if (getattr(application, 'status', '') or '') != 'shortlisted':
+        return False
+    return refuses_str_route(application, route)
 
 
 def str_route_refusal() -> dict:

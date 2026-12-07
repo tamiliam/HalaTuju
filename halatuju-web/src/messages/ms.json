@@ -10521,7 +10521,7 @@
       "close": "Tutup"
     },
     "lockedNote": "Peringkat temu duga anda telah bermula, jadi dokumen ini tidak lagi boleh diubah di sini. Jika ada yang kurang, penyemak anda akan memintanya daripada anda.",
-    "income": { "notSalarySlip": "Ini bukan slip gaji. Muat naik slip gaji mereka, atau tunjukkan pendapatan mereka dengan cara lain.", "cashPointer": "Dokumen yang dimuat naik sebagai slip gaji mereka bukan slip gaji. Jika mereka dibayar tunai atau bekerja secara tidak formal, beritahu kami di sini.", "strNotOnFile": "Muat naik dokumen STR anda dahulu, kemudian pilih ini." },
+    "income": { "notSalarySlip": "Ini bukan slip gaji. Muat naik slip gaji mereka, atau tunjukkan pendapatan mereka dengan cara lain.", "cashPointer": "Dokumen yang dimuat naik sebagai slip gaji mereka bukan slip gaji. Jika mereka dibayar tunai atau bekerja secara tidak formal, beritahu kami di sini.", "strNotOnFile": "Muat naik dokumen STR anda di bawah. Jawapan anda disimpan sebaik sahaja dokumen itu ada dalam rekod kami.", "strUploadBelow": "Muat naik STR anda di bawah. Tiada STR? Pilih Tidak untuk menunjukkan pendapatan dengan slip gaji." },
     "actionCentre": {
       "takePhoto": "Ambil gambar",
       "section": {

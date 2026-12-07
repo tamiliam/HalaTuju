@@ -158,7 +158,7 @@ export default function IncomeWizard({
       onChange?.()
     } catch { saves.settle(ticket, false) }
   }
-  const pickRoute = useStrRouteAnswer({ savedRoute: app.income_route || '', docs, route: ans.income_route, save, setAns })   // request #88: Yes alone opens the STR upload
+  const q1 = useStrRouteAnswer({ appId: app.id, token, savedRoute: app.income_route || '', docs, route: ans.income_route, save, setAns, saves, onChange, t })   // request #88: Yes alone opens the STR upload
 
   // Persist the prefilled route once (so the verdict reflects the declaration), AND — on the
   // salary route — persist the roster-seeded "who works" so it isn't left silently empty when
@@ -396,7 +396,7 @@ export default function IncomeWizard({
       <Question label={iq('q1')}>
         <Pills selected={ans.income_route}
           options={[{ value: 'str', label: iq('yes') }, { value: 'salary', label: iq('no') }]}
-          onPick={pickRoute} />
+          onPick={q1.pick} />{q1.note}
       </Question>
 
       {/* Q2 — STR route: a single earner. Salary route: tick everyone who works. */}
@@ -425,7 +425,7 @@ export default function IncomeWizard({
         </Question>
       )}
 
-      <SaveFailedAlert saves={saves} fields={ANSWER_FIELDS} onRetry={save} iq={iq} />
+      <SaveFailedAlert saves={saves} fields={ANSWER_FIELDS} onRetry={q1.save} iq={iq} />
       {/* Family burden (siblings in school / tertiary) lives on the Story tab's family card, captured once there. */}
 
       {/* Dynamic checklist — appears once the wizard is answered. Compulsory docs carry a
