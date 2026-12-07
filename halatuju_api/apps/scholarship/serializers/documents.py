@@ -49,6 +49,13 @@ def _without_institution(vf):
     return vf
 
 
+def _without_warnings(vf):
+    """TD-848: a copy of ``vision_fields`` without ``warnings``, the model's own free text about the document
+    (it may quote a name, a number or odd wording). The student is served no free text; the officer keeps it.
+    No student chip or check reads it. The stored read is untouched."""
+    return {k: v for k, v in vf.items() if k != 'warnings'} if 'warnings' in vf else vf
+
+
 def _chip_module(audience):
     """The officer's chips (``doc_chips``) or the student's (``doc_chips_student``)."""
     return doc_chips if audience == 'officer' else doc_chips_student
@@ -192,6 +199,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         (``name_mismatch``, ...) would tell an applicant how to retype the roster. And the genuineness read's
         ``authenticity.defect_code`` (OCR-16 fix, `AUTHENTICITY_HIDDEN`): a closed code that says which sign
         read as a fake (``edited_values``, ...) would coach a forger; it is for the eval count only.
+        A semester result's ``student_verdict`` is served through ``semester_status.stored_verdict``
+        (TD-NEW-SEM320): an older 'ok' on an exam-body final is served 'wrong_doc'.
 
         Chip standard (display only): this audience's chips + pill (``chip_audience``), worked out from
         THIS payload (no query of its own), and ``read_at`` = the later of the two read stamps (null if neither).
@@ -211,6 +220,16 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics
                 if kept is not served['warnings']:
                     served = {**served, 'warnings': kept}
+            if instance.doc_type == 'semester_result' and served.get('student_verdict') == 'ok':
+                # TD-NEW-SEM320 (review r2): an older read stored 'ok' on an exam-body final is served as
+                # the wrong document, to every audience, like its red Type chip. Judged on the STORED read
+                # (the student's copy has no institution); nothing is written.
+                from ..semester_status import stored_verdict
+                sv = stored_verdict(instance.doc_type, instance.vision_fields)
+                if sv != 'ok':
+                    served = {**served, 'student_verdict': sv}
+            if self.chip_audience == 'student':
+                served = _without_warnings(served)     # TD-848: the model's free text never reaches the student
             if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
                 served = _without_institution(served)     # study 3.5, r6: officer-only reads stripped
             if self.chip_audience == 'officer' and isinstance(served.get('warnings'), list) and served['warnings']:

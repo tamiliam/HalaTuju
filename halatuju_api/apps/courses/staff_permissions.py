@@ -208,14 +208,18 @@ def holds(admin, key):
 
 
 def is_custom(admin):
-    """True when a team member's set was saved by hand (`permissions IS NOT NULL`). A list equal to
-    the preset is stored as NULL by the editor (Sprint 4), so this is derivable, never stored.
+    """True when a team member's set was saved by hand: a stored list that is not the role's preset.
+    S6a: every writer stores an explicit list, so a list holding exactly the preset (any order) is NOT
+    custom, as NULL (the preset, still read as such) is not. Derivable, never stored.
 
     M2b D7: an `admin` whose OLD keys are the preset and whose stored v2 keys are exactly
     `ADMIN_PRESET_V2` holds the Admin preset (a list only because v2 keys cannot be NULL) — not custom."""
     if not (admin is not None and not admin.is_super and admin.role in PRESETS
             and getattr(admin, 'permissions', None) is not None):
         return False
+    stored, preset = admin.permissions, preset_for(admin.role)
+    if isinstance(stored, (list, tuple)) and len(stored) == len(preset) and set(stored) == set(preset):
+        return False      # S6a: the preset written out as a list
     old, v2_held, v2_preset = _two_parts(admin)
     return not (admin.role == 'admin' and old == preset_for('admin') and v2_held == v2_preset)
 

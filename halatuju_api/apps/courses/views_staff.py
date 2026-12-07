@@ -25,7 +25,7 @@ from django.db import DatabaseError, transaction
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import referral_links, staff_archive, staff_gift, staff_reinvite, staff_tables
+from . import referral_links, staff_archive, staff_gift, staff_membership, staff_reinvite, staff_tables
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
 from .models import PartnerAdmin, PartnerOrganisation
 from .views_admin import (PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES,
@@ -187,6 +187,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
             # S7d: a staff member who also mentors but never had a scholar (one who did has
             # `scholars_mentored` work above) — their mentor record is stamped deactivated first.
             staff_mentor_leaves(target, by=admin.email or '')
+            staff_membership.erase_history(target)   # S6a: an erase takes their role rows (PROTECT)
             target.delete()
         login = staff_lifecycle.retire_login(uid, plan, account)
         logger.info('AUDIT staff_deleted by=%s target=%s email=%s login=%s',

@@ -550,7 +550,9 @@ class NoTopicCodeIsServedTests(_Slips):
         for ser in (ApplicantDocumentSerializer, AdminApplicantDocumentSerializer):
             vf = ser(doc).data['vision_fields']
             self.assertNotIn(wt.KEY, vf, ser.__name__)
-            self.assertEqual(vf['warnings'], [HANDWRITTEN], ser.__name__)     # still hidden by the stored code
+        self.assertNotIn('warnings', ApplicantDocumentSerializer(doc).data['vision_fields'])   # TD-848: no free text
+        self.assertEqual(AdminApplicantDocumentSerializer(doc).data['vision_fields']['warnings'],
+                         [HANDWRITTEN])     # the officer: still hidden by the stored code
         self.assertEqual(doc.vision_fields[wt.KEY], ['employer_missing', 'other'])   # the stored read is untouched
 
 

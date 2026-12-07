@@ -107,7 +107,7 @@ def archive_locked(caller, row):
     ⚠ M1a review ("refuse, never end"): the linked MENTOR row is locked before the scholars are counted
     (a no-op when the door already holds it, as both doors do), so an assignment committed after the
     count cannot be ended by the mentoring leave below — `mentoring.assign` takes the same lock."""
-    from . import staff_tables
+    from . import staff_membership, staff_tables
     staff_lifecycle, invitations, staff_work = _modules()
     if row.mentor_id is not None:
         _mentor_model().objects.select_for_update().filter(pk=row.mentor_id).first()
@@ -130,6 +130,7 @@ def archive_locked(caller, row):
         revoked_at=now, updated_at=now)
     PartnerAdmin.objects.filter(pk=row.pk).update(
         is_active=False, archived_at=now, archived_by_email=by, supabase_user_id=None)
+    staff_membership.close_all(row, caller)   # S6a: an archived person has every role row closed
     logger.info('AUDIT staff_archived by=%s target=%s role=%s', caller.email, row.pk, row.role)
     return Archived(None, None, plan, account, uid)
 
@@ -212,7 +213,7 @@ def restore(existing, *, name, role, org, owning_org, temp_password=None, email=
     (``'create_failed'``). ``temp_password`` None = a Google address: no login is made; it links on the
     first Google sign-in. The archive cleared the UID, so any other address gets a NEW login (`_new_login`
     adopts our own leftover one, and an address with a login of its own keeps it)."""
-    from . import staff_gift, staff_tables
+    from . import staff_gift, staff_membership, staff_tables
     from .staff_reinvite import _new_login
     with transaction.atomic():
         row = PartnerAdmin.objects.select_for_update().filter(pk=existing.pk, archived_at__isnull=False).first()
@@ -242,5 +243,6 @@ def restore(existing, *, name, role, org, owning_org, temp_password=None, email=
                                 'owning_organisation', 'is_active', 'paused_at', 'first_seen_at',
                                 'permissions', 'supabase_user_id', *fields])
         staff_gift.set_gifts(row, gifts)
+        staff_membership.sync(row)   # S6a: never signed in again, so no role row opens until they do
     logger.info('AUDIT staff_restored target=%s role=%s', row.pk, role)
     return row, already, None

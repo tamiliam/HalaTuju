@@ -46,6 +46,11 @@ the lead tier.
 
 ### 2. The presets (`PRESETS`; a NULL `PartnerAdmin.permissions` means "the preset")
 
+**S6a (2026-12-06):** a NULL still READS as the preset, but every writer now stores the explicit list (the preset
+too), and D1 (`seed_role_memberships`) writes the remaining NULL team rows out as the list they read as (an org
+admin NULL as `ORG_ADMIN_FULL`). Nobody's keys change. Role membership is also stored now
+(`team_role_memberships`, a dual write); the tables below are still DERIVED until S6b.
+
 | Role (preset label) | Holds | Note |
 |---|---|---|
 | `reviewer` | `review` | |

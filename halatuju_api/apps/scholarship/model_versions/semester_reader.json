@@ -10,5 +10,10 @@
     "also_ok": [
       {"digest": "94fb97090f1e995b18b17fc500a6fe422e44e8197fcfbf12e56b1a2166550d7d", "note": "2026-12-04: merge of live (S6 item 5). The shared OCR-text read _read_labelled_doc, which _read_semester_result falls back to when there is no file, now asks doc_parse.not_the_bill_read first. That check returns None for every document type but electricity_bill, so a semester_result never takes the new branch. No semester answer can change."}
     ]
+  },
+  "1.2.0": {
+    "digest": "d99fde74e13fafa581e129e5590e238b089ad60b5a8c9ee732cb126e56da5faf",
+    "note": "TD-NEW-SEM320 (2026-12-06, owner; re-pinned after review r1 and r2, before go-live; r2 pins semester_status.stored_verdict, the verdict as served and as the semester ask reads it, and lets the full title carry its exam year): only a university semester or year result counts. What is asked of the AI and what is stored are unchanged. wrong_document (the stored verdict and kind_status) now also treats an STPM final, an SPM slip or a Matriculation result as the wrong document, whatever kind and CGPA were read (exam_board_result). The body is read off the stored institution with the results_kind markers and the Malaysian boards (MPM or Malaysian Examinations Council; Lembaga Peperiksaan Malaysia, or Lembaga Peperiksaan with Kementerian Pendidikan); a programme counts only when it is the full SPM or STPM title. Whole words, digits included. An institution naming a university (or its abbreviation), polytechnic, institute, IPG, academy, Asasi or a college (not a Matriculation or Form Six college) is never caught. An STPM slip whose semester or programme names a penggal, semester or term and whose label is not the cumulative PNGK is unchanged; two bodies at once change nothing.",
+    "also_ok": []
   }
 }
