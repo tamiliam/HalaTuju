@@ -10,14 +10,25 @@ The rule (`first_half`; every condition must hold, else the file is judged whole
 1. the file is A + B, len(A) == len(B), both halves start with '%PDF-' (`_halves`);
 2. A is one classic table and nothing else: 'startxref', 'trailer' and '%%EOF' once each, the table ('xref', one
    subsection '0 N', N rows of exactly 20 bytes: 10 digits, a space, 5 digits, a space, 'n' or 'f', a two-byte
-   end) at A's startxref, then 'trailer', then 'startxref', its number, '%%EOF' and at most one line end to the end
-   of A. Row 0 is free (offset 0, generation 65535), every other row in use, inside A before the table. No /Prev,
-   /XRefStm or /Encrypt in the trailer, and no /XRef, /ObjStm, /Linearized or /Encrypt anywhere in A, written
-   plainly or with '#' escapes (`_one_table`);
+   end) at A's startxref, then 'trailer', then 'startxref', its number (no leading zero: round 1), '%%EOF' and at
+   most one line end to the end of A. Row 0 is free (offset 0, generation 65535), every other row in use, inside
+   A before the table. No /Prev, /XRefStm or /Encrypt in the trailer, and no /XRef, /ObjStm, /Linearized or
+   /Encrypt anywhere in A, written plainly or with '#' escapes (`_one_table`). Review round 1 (same day): (a) from
+   'trailer' to 'startxref' is
+   exactly 'trailer', white space, ONE flat dictionary and white space, nothing else (`_trailer_entries`: plain
+   names, whole numbers, references, hex strings and flat arrays; no literal string, comment, '#' or inner
+   dictionary). A stray '(' after the dictionary ran on into B when pdfium rebuilt the whole file. (b) The
+   trailer's /Size is N, written plainly. (c) Every object header in A (`pdf_object_identity._STRICT`, the
+   superset scan: in strings, streams and comments too) has a number from 1 to N-1, so every object of A has its
+   row in use (all rows 1..N-1 are);
 3. B equals A byte for byte, except each in-use row's 10-digit offset is A's plus len(A) and the startxref number
    is A's plus len(A) in as many digits (`_moved_copy`). The fields are found by parsing A's table from its raw
    bytes, never by a search over the file;
-4. A alone passes the whole gate: `pdf_render_check.render_refusal(A)` is None (`_passes_alone`).
+4. A alone passes the gate on the pages the gate's callers ever render (`_passes_alone`, `_alone_pages`): the
+   first `ALONE_FIRST` and the last, as `pdf_render_check.render_refusal` judges them (the file-wide checks run
+   on opening, whatever the pages). Review round 1: it read EVERY page of A (500 pages took 46 s in the web
+   process). It is a belt, not the only check: once the rule fires the gate judges A with its own page pick, exactly
+   as if A alone had been uploaded. So the rule adds at most one ordinary gate pass on A to any file.
 5. Then the gate's reader (`gate_bytes`, `pdf_layer_guards.GateReader`) and pdfium (`pdfium_bytes`,
    `pdfium_run.ask`) are both handed A, the way a byte-order mark is cut (`pdf_xref_rows.cut_bom`); so is the
    rebuild model (`pdf_rebuild_text.save_op`). Every reader of an upload opens it through those two, so no path
@@ -33,16 +44,28 @@ import re
 import threading
 from collections import OrderedDict
 
+from .pdf_object_identity import _STRICT as _HEADER
 from .pdf_xref_rows import bom_frame, cut_bom
 
 _PDF = b'%PDF-'
 _END = rb'(?:\r\n|\r|\n)'
 _TABLE_HEAD = re.compile(rb'xref(' + _END + rb')0 ([1-9][0-9]{0,5})\1')
 _ROW = re.compile(rb'([0-9]{10}) ([0-9]{5}) ([nf])(?: \r| \n|\r\n)')
-_TAIL = re.compile(rb'startxref' + _END + rb'([0-9]{1,10})' + _END + rb'%%EOF' + _END + rb'?')
+_TAIL = re.compile(rb'startxref' + _END + rb'([1-9][0-9]{0,9})' + _END + rb'%%EOF' + _END + rb'?')   # no leading 0
 #: Words that would make A more than one plain table (anywhere in A) or the trailer more than a plain one.
 _NOT_PLAIN = (b'/XRef', b'/ObjStm', b'/Linearized', b'/Encrypt')
-_NOT_IN_TRAILER = (b'/Prev', b'/XRefStm', b'/Encrypt', b'#')
+_NOT_IN_TRAILER = (b'/Prev', b'/XRefStm', b'/Encrypt')
+#: Condition 2a: the trailer region, and one token inside its dictionary. A name is letters and digits only (no '#'),
+#: a number or 'R' may not run on into a letter or digit ('0R' is one word to a reader), a hex string has hex digits
+#: only. Anything else in the dictionary (a '(', '%', '<<', '>>', '{') matches no token, so the trailer is refused.
+_WS = rb'[\x00\t\n\x0c\r ]'
+_TRAILER = re.compile(rb'trailer' + _WS + rb'+<<(.*?)>>' + _WS + rb'*', re.S)
+_TOKEN = re.compile(rb'(' + _WS + rb'+)|/[A-Za-z][A-Za-z0-9]*|[0-9]+(?![A-Za-z0-9])|R(?![A-Za-z0-9])|[\[\]]'
+                    rb'|<[0-9A-Fa-f]*>')
+#: Condition 4's pages: the first ALONE_FIRST and the last. The gate's callers render at most the first 4 pages
+#: (`vision.semester_read.MAX_PAGES`; the offer reader 3, the Vision route 1) or the first two and the last
+#: (`pdf_pages.pdf_pages_png`).
+ALONE_FIRST = 4
 _ESCAPED_NAME = re.compile(rb'/[^\x00\t\n\x0c\r ()<>\[\]{}/%]*#[^\x00\t\n\x0c\r ()<>\[\]{}/%]*')
 _HEX = re.compile(rb'#([0-9A-Fa-f]{2})')
 _MEMO_SIZE = 16
@@ -149,13 +172,58 @@ def _one_table(a: bytes):
             return None
         else:
             used.append((p + 20 * i, off))
-    rest = p + 20 * count
-    if not a.startswith(b'trailer', rest):
+    trailer = a[p + 20 * count:at]
+    if any(w in trailer for w in _NOT_IN_TRAILER):
         return None
-    trailer = a[rest:at]
-    if any(w in trailer for w in _NOT_IN_TRAILER) or not trailer.rstrip(b'\x00\t\n\x0c\r ').endswith(b'>>'):
+    entries = _trailer_entries(trailer)
+    if entries is None or entries.get(b'/Size') != (b'%d' % count,) or not _headers_in_table(a, count):
         return None
     return used, tail.start(1), tail.group(1)
+
+
+def _trailer_entries(trailer: bytes):
+    """Condition 2a: {key: its value's tokens} when ``trailer`` is exactly 'trailer', white space, ONE flat
+    dictionary and white space; else None. A value is a whole number, a reference 'k g R', a name, a hex string or a
+    flat array of those tokens; a key given twice is refused."""
+    whole = _TRAILER.fullmatch(trailer)
+    if not whole:
+        return None
+    inner, tokens, i = whole.group(1), [], 0
+    while i < len(inner):
+        m = _TOKEN.match(inner, i)
+        if not m:
+            return None
+        if m.group(1) is None:
+            tokens.append(m.group())
+        i = m.end()
+    entries, i = {}, 0
+    while i < len(tokens):
+        key, i = tokens[i], i + 1
+        if not key.startswith(b'/') or key in entries or i == len(tokens):
+            return None
+        if tokens[i] == b'[':
+            end = tokens.index(b']', i) if b']' in tokens[i:] else -1
+            if end < 0 or b'[' in tokens[i + 1:end]:
+                return None
+            width = end + 1 - i
+        elif tokens[i + 2:i + 3] == [b'R'] and tokens[i].isdigit() and tokens[i + 1].isdigit():
+            width = 3
+        elif tokens[i] in (b']', b'R'):
+            return None
+        else:
+            width = 1
+        entries[key], i = tuple(tokens[i:i + width]), i + width
+    return entries
+
+
+def _headers_in_table(a: bytes, count: int) -> bool:
+    """Condition 2c: every object header in A (`_HEADER`, found anywhere: in strings, streams and comments too) has a
+    number from 1 to N-1, so each has its row in use."""
+    for m in _HEADER.finditer(a):
+        num = m.group(1)
+        if len(num) > 7 or not 0 < int(num) < count:
+            return False
+    return True
 
 
 def _escaped_structure(a: bytes) -> bool:
@@ -185,6 +253,11 @@ def _moved_copy(a: bytes, b: bytes, table) -> bool:
 
 
 def _passes_alone(a: bytes) -> bool:
-    """Condition 4: half A alone passes the whole gate, every page."""
+    """Condition 4: half A alone passes the gate on `_alone_pages` (module note: a bounded belt)."""
     from .pdf_render_check import render_refusal
-    return render_refusal(a, lambda n: range(n))[1] is None
+    return render_refusal(a, _alone_pages)[1] is None
+
+
+def _alone_pages(n: int) -> list:
+    """The pages condition 4 judges: the first `ALONE_FIRST` and the last, at most ALONE_FIRST + 1 of any file."""
+    return sorted(set(range(min(n, ALONE_FIRST))) | ({n - 1} if n > 0 else set()))

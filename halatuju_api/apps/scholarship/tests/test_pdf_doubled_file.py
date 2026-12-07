@@ -23,11 +23,16 @@ NOT_ONE_COPY = 'OverBudget: object {} has a cross-reference row that is not its 
 
 
 def half(base=0, word=WORD, pad=1500, extra_obj=b'', extra_trailer=b'', row=ROW, nudge=None, sx_nudge=0, tail=b'\r\n',
-         lead=b'', early=b''):
+         lead=b'', early=b'', rows=7, size=None, after=b'\r\n', head=(b'\r\n', b'\r\n'), ends=(b'\r\n', b'\r\n'),
+         sx=b'%d', free=b'0000000000 65535 f\r\n', pin=None):
     """One whole PDF whose offsets count from ``base`` (the bytes written before it). ``pad`` keeps the startxref
     number at four digits in both halves. ``nudge``: {object: added to its row's offset}; ``sx_nudge``: added to
     the startxref number; ``row``: the in-use row's format; ``lead``: bytes before '%PDF-' (counted); ``early``:
-    bytes written before object 1."""
+    bytes written before object 1. Review round 1: ``rows`` (N), ``size`` (the trailer's /Size, bytes; N when
+    None), ``after`` (between the trailer's '>>' and 'startxref'), ``head`` (the table head's line end), ``ends``
+    (the line ends after 'startxref' and after its number), ``sx`` (the startxref number's format), ``free`` (row
+    0), ``pin`` ({object: its row's offset counted from ``base``}). ``head``: the line ends after 'xref' and after
+    '0 N'."""
     content = b'BT /F1 24 Tf 72 700 Td (%s) Tj ET' % word
     objects = {
         1: b'<< /Length %d >>\r\nstream\r\n' % len(content) + content + b'\r\nendstream',
@@ -44,11 +49,63 @@ def half(base=0, word=WORD, pad=1500, extra_obj=b'', extra_trailer=b'', row=ROW,
         offs[num] = base + len(out)
         out += b'%d 0 obj\r\n' % num + body + b'\r\nendobj\r\n'
     at = base + len(out)
-    out += b'xref\r\n0 7\r\n0000000000 65535 f\r\n'
-    out += b''.join(row % (offs[n] + (nudge or {}).get(n, 0)) for n in range(1, 7))
-    out += b'trailer\r\n<< /Size 7 /Info 6 0 R /Root 3 0 R %s>>\r\nstartxref\r\n%d\r\n%%%%EOF' % (extra_trailer,
-                                                                                               at + sx_nudge)
+    out += b'xref' + head[0] + b'0 %d' % rows + head[1] + free
+    out += b''.join(row % (base + pin[n] if n in (pin or {}) else offs[n] + (nudge or {}).get(n, 0))
+                    for n in range(1, rows))
+    out += b'trailer\r\n<< /Size %s /Info 6 0 R /Root 3 0 R %s>>' % (b'%d' % rows if size is None else size,
+                                                                       extra_trailer)
+    out += after + b'startxref' + ends[0] + sx % (at + sx_nudge) + ends[1] + b'%%EOF'
     return bytes(out + tail)
+
+
+def pages_half(base=0, pages=40, pad=6000):
+    """One whole PDF of ``pages`` pages sharing one content stream (objects 6 on are the pages, N = 6 + pages);
+    ``pad`` keeps the startxref number at five digits in both halves."""
+    content = b'BT /F1 24 Tf 72 700 Td (%s) Tj ET' % WORD
+    objects = {
+        1: b'<< /Length %d >>\r\nstream\r\n' % len(content) + content + b'\r\nendstream',
+        2: b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        3: b'<< /Type /Catalog /Pages 4 0 R >>',
+        4: b'<< /Type /Pages /Kids [%s] /Count %d >>' % (b' '.join(b'%d 0 R' % (6 + i) for i in range(pages)), pages),
+        5: b'<< /Producer (%s) >>' % (b'x' * pad),
+    }
+    for i in range(pages):
+        objects[6 + i] = (b'<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Contents 1 0 R '
+                          b'/Resources << /Font << /F1 2 0 R >> >> >>')
+    out, offs = bytearray(b'%PDF-1.4\r\n%\xe2\xe3\xcf\xd3\r\n'), {}
+    for num, body in sorted(objects.items()):
+        offs[num] = base + len(out)
+        out += b'%d 0 obj\r\n' % num + body + b'\r\nendobj\r\n'
+    n, at = 6 + pages, base + len(out)
+    out += b'xref\r\n0 %d\r\n0000000000 65535 f\r\n' % n + b''.join(ROW % offs[k] for k in range(1, n))
+    out += b'trailer\r\n<< /Size %d /Info 5 0 R /Root 3 0 R >>\r\nstartxref\r\n%d\r\n%%%%EOF\r\n' % (n, at)
+    return bytes(out)
+
+
+def rebuild_recipe(base=0):
+    """The round 1 reviewer's file: A's table holds row 0 only (N = 1), a stray '( << >>' follows the trailer, and
+    object 7's stream data holds ') 9 0 obj ... (Forged) Tj ... endobj'. On the whole file pdfium rebuilt and read
+    the string from A's tail into B, then found object 9 ("Doubled" and "Forged")."""
+    content, forged = b'BT /F1 24 Tf 72 700 Td (%s) Tj ET' % WORD, b'BT /F1 24 Tf 72 600 Td (Forged) Tj ET'
+    hidden = (b'junk ) 9 0 obj\r\n<< /Length %d >>\r\nstream\r\n' % len(forged) + forged
+              + b'\r\nendstream\r\nendobj\r\n')
+    objects = {
+        1: b'<< /Length %d >>\r\nstream\r\n' % len(content) + content + b'\r\nendstream',
+        2: b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        3: b'<< /Type /Catalog /Pages 4 0 R >>',
+        4: b'<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
+        5: b'<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Contents [1 0 R 9 0 R] '
+           b'/Resources << /Font << /F1 2 0 R >> >> >>',
+        6: b'<< /Producer (%s) >>' % (b'x' * 1500),
+        7: b'<< /Length %d >>\r\nstream\r\n' % len(hidden) + hidden + b'\r\nendstream',
+    }
+    out = bytearray(b'%PDF-1.4\r\n%\xe2\xe3\xcf\xd3\r\n')
+    for num, body in sorted(objects.items()):
+        out += b'%d 0 obj\r\n' % num + body + b'\r\nendobj\r\n'
+    at = base + len(out)
+    out += b'xref\r\n0 1\r\n0000000000 65535 f\r\ntrailer\r\n<< /Size 10 /Root 3 0 R >>\r\n( << >>\r\n'
+    out += b'startxref\r\n%d\r\n%%%%EOF\r\n' % at
+    return bytes(out)
 
 
 def doubled(second=None, **kw):
@@ -147,10 +204,22 @@ class GenuineShapeTests(_Clean):
         self.assertEqual({m for _, caps in spawned for m in caps if m is not None}, {pdf_rebuild_text.max_copy(n)})
 
 
-class StillRefusedTests(_Clean):
-    """Any condition broken: first_half is None and the gate's verdict is exactly today's, a refusal."""
+def _pdfium_text(data):
+    doc = pdfium.PdfDocument(data)
+    try:
+        page = doc[0]
+        tp = page.get_textpage()
+        text = tp.get_text_range().strip()
+        tp.close()
+        page.close()
+        return text
+    finally:
+        doc.close()
 
+
+class _AsToday(_Clean):
     def assert_as_today(self, data):
+        """Not read as a first half, and the gate's verdict is exactly today's, a refusal."""
         self.assertIsNone(doubled_file.first_half(data))
         before = _today(data)
         doubled_file.memo_clear()
@@ -161,6 +230,18 @@ class StillRefusedTests(_Clean):
         for name, data in cases:
             with self.subTest(name):
                 self.assert_as_today(data)
+
+    def _not_one_table(self, cases):
+        """Each case: A is not one plain table (`_one_table` is None) and the file is judged as today."""
+        for name, kw in cases:
+            with self.subTest(name):
+                data = doubled(**kw)
+                self.assertIsNone(doubled_file._one_table(data[:len(data) // 2]))
+                self.assert_as_today(data)
+
+
+class StillRefusedTests(_AsToday):
+    """Any condition broken: first_half is None and the gate's verdict is exactly today's, a refusal."""
 
     def test_any_other_byte_differs(self):
         data = doubled()
@@ -247,6 +328,139 @@ class StillRefusedTests(_Clean):
         """The copies differ and table B's row 1 is off its header."""
         self.assert_as_today(doubled(second={'word': b'Doublex', 'nudge': {1: 3}}))
         self.assert_as_today(doubled(second={'nudge': {1: 3}}))
+
+
+class RoundOneTests(_AsToday):
+    """Review round 1: conditions 2a, 2b, 2c, and the checks the round's mutants showed untested."""
+
+    def test_the_reviewers_rebuild_file(self):
+        """A stray '(' after A's trailer ran on into B when pdfium rebuilt the whole file (N = 1, /Size 10)."""
+        a = rebuild_recipe()
+        data = a + rebuild_recipe(len(a))
+        self.assertIsNone(doubled_file._one_table(a))
+        self.assert_as_today(data)
+
+    def test_the_trailer_is_one_flat_dictionary(self):
+        """2a: 'trailer', white space, one dictionary, white space; nothing else up to 'startxref'."""
+        self._not_one_table([
+            ('an unclosed string after the dictionary', {'after': b'\r\n( << >>\r\n'}),
+            ('a closed string after the dictionary', {'after': b'\r\n(x)\r\n'}),
+            ('a comment after the dictionary', {'after': b'\r\n% x\r\n'}),
+            ('a word after the dictionary', {'after': b'\r\nnull\r\n'}),
+            ('a second dictionary', {'after': b'\r\n<< >>\r\n'}),
+            ('a literal string inside', {'extra_trailer': b'/X (s) '}),
+            ('an inner dictionary', {'extra_trailer': b'/X << /Y 1 >> '}),
+            ('a comment inside', {'extra_trailer': b'% x\r\n'}),
+            ('a number run into R', {'extra_trailer': b'/X 6 0R '}),
+            ('a name with a dot', {'extra_trailer': b'/X.Y 1 '}),
+            ('a key with no value', {'extra_trailer': b'/X '}),
+            ('a value with no key', {'extra_trailer': b'1 '}),
+            ('a key given twice', {'extra_trailer': b'/Root 3 0 R '}),
+            ('a nested array', {'extra_trailer': b'/ID [[<00>]] '}),
+            ('an unclosed nested array', {'extra_trailer': b'/ID [[<00>] '}),
+            ('an unclosed array', {'extra_trailer': b'/ID [<00> '}),
+            ('a stray R', {'extra_trailer': b'/X R '}),
+        ])
+
+    def test_a_flat_array_and_hex_strings_pass(self):
+        """The narrowing keeps a plain /ID: the rule still fires."""
+        data = doubled(extra_trailer=b'/ID [<00AB><00ab>] ')
+        self.assertEqual(doubled_file.first_half(data), data[:len(data) // 2])
+        self.assertIsNone(_verdict(data))
+
+    def test_the_size_is_n(self):
+        """2b: the trailer's /Size is N, written plainly."""
+        self._not_one_table([('one more', {'size': b'8'}), ('one less', {'size': b'6'}),
+                             ('a leading zero', {'size': b'07'}), ('a reference', {'size': b'7 0 R'}),
+                             ('given twice', {'size': b'7 /Size 7'})])
+
+    def test_every_object_header_has_its_row(self):
+        """2c: every 'k g obj' in A, anywhere, has 0 < k < N."""
+        self._not_one_table([
+            ('a header past the table', {'early': b'9 0 obj\r\n<< >>\r\nendobj\r\n'}),
+            ('a header for N itself', {'early': b'7 0 obj\r\n<< >>\r\nendobj\r\n'}),
+            ('a header for object 0', {'early': b'0 0 obj\r\n<< >>\r\nendobj\r\n'}),
+            ('a header inside a content string', {'word': b'9 0 obj'}),
+            ('an object with no row (N = 6)', {'rows': 6}),
+        ])
+
+    def test_row_bounds_and_the_free_row(self):
+        """Every row in use points inside A before the table; row 0 is (0, 65535, f)."""
+        end = len(half()) - 10
+        self._not_one_table([
+            ('a row at offset 0', {'pin': {4: 0}}),
+            ('a row past the table', {'pin': {4: end}}),
+            ('row 0 generation 65534', {'free': b'0000000000 65534 f\r\n'}),
+            ('row 0 offset 1', {'free': b'0000000001 65535 f\r\n'}),
+            ('row 0 in use', {'free': b'0000000000 65535 n\r\n'}),
+        ])
+
+    def test_each_structure_word_once(self):
+        """'trailer' and '%%EOF' once each, 'xref' twice (the table and 'startxref'), 'startxref' once."""
+        self._not_one_table([(w, {'extra_obj': b'/K (%s) ' % w}) for w in (b'trailer', b'%%EOF', b'xref',
+                                                                            b'startxref')])
+
+    def test_the_tail_grammar(self):
+        """At most one line end after '%%EOF'; a startxref number with a leading zero changes width when moved."""
+        self._not_one_table([('two line ends', {'tail': b'\r\n\r\n'}), ('a space', {'tail': b' '}),
+                             ('a leading zero', {'sx': b'%05d'}),
+                             ('no line end after startxref',{'ends': (b' ', b'\r\n')})])
+        for name, tail in [('no line end', b''), ('CR', b'\r'), ('LF', b'\n')]:
+            with self.subTest(name):
+                data = doubled(tail=tail)
+                self.assertEqual(doubled_file.first_half(data), data[:len(data) // 2])
+
+    def test_line_ends_in_the_head_and_tail(self):
+        """CR only or LF only throughout: read as A, both readers agree. Mixed in the table head: as today."""
+        for name, kw in [('CR only', {'head': (b'\r', b'\r'), 'ends': (b'\r', b'\r'), 'tail': b'\r'}),
+                         ('LF only', {'head': (b'\n', b'\n'), 'ends': (b'\n', b'\n'), 'tail': b'\n'}),
+                         ('mixed tail', {'ends': (b'\r', b'\n')})]:
+            with self.subTest(name):
+                doubled_file.memo_clear()
+                data = doubled(**kw)
+                a = data[:len(data) // 2]
+                self.assertEqual(doubled_file.first_half(data), a)
+                self.assertEqual(PdfReader(io.BytesIO(data)).pages[0].extract_text().strip(), WORD.decode())
+                self.assertEqual(_pdfium_text(a), WORD.decode())
+        self._not_one_table([('mixed head CR LF, CR', {'head': (b'\r\n', b'\r')}),
+                             ('mixed head CR, LF', {'head': (b'\r', b'\n')}),
+                             ('a space in the head', {'head': (b' ', b'\r\n')})])
+
+
+class BoundedCostTests(_Clean):
+    """The rule's own check of A (condition 4) judges a bounded set of pages, never every page of A."""
+
+    def test_condition_4_judges_at_most_five_pages(self):
+        a = pages_half()
+        data = a + pages_half(len(a))
+        asked, real = [], pdf_render_check.render_refusal
+
+        def spy(raw, pick):
+            asked.append(list(pick(46)))
+            return real(raw, pick)
+
+        with mock.patch.object(pdf_render_check, 'render_refusal', spy), \
+                mock.patch.object(pdf_render_check, 'page_cost', wraps=pdf_render_check.page_cost) as cost:
+            self.assertEqual(doubled_file.first_half(data), a)
+        self.assertEqual(asked, [[0, 1, 2, 3, 45]])
+        self.assertEqual(cost.call_count, 5)
+        self.assertIsNone(_verdict(data))
+
+    def test_the_pages_picked(self):
+        self.assertEqual(doubled_file._alone_pages(0), [])
+        self.assertEqual(doubled_file._alone_pages(1), [0])
+        self.assertEqual(doubled_file._alone_pages(3), [0, 1, 2])
+        self.assertEqual(doubled_file._alone_pages(5), [0, 1, 2, 3, 4])
+        self.assertEqual(doubled_file._alone_pages(500), [0, 1, 2, 3, 499])
+
+    def test_a_file_not_the_shape_pays_nothing(self):
+        """The cheap test first (`_maybe`): B not starting '%PDF-', or an odd length, never reaches `_judge`."""
+        a = half()
+        with mock.patch.object(doubled_file, '_judge', wraps=doubled_file._judge) as judge:
+            self.assertIsNone(doubled_file.first_half(a + bytes(len(a))))
+            self.assertIsNone(doubled_file.first_half(a + half(len(a)) + b'\n'))
+            self.assertIsNone(doubled_file.first_half(a))
+        self.assertEqual(judge.call_count, 0)
 
 
 class MemoTests(_Clean):
