@@ -96,6 +96,14 @@ CREDIT_CALLERS = ('sponsors_editor_a',)
 #: has ONE open assignment (mentor_a's), so the test moves it to them inside a rolled-back block.
 MENTOR_CALLERS = ('mentor_a', 'mentor_unassigned_a', 'mentor_past_a', 'staff_mentor_view_a')
 
+#: S6b-2c' (owner 6 Dec, Invite > Sign-in > Membership > Role): the three callers that prove the order at every
+#: door. Not manifest columns: `test_access_matrix` sweeps them against `member_a`'s answer (the self doors
+#: only: profile, sign-in, role). `invitee_pending` holds an open staff invitation, has never signed in, and
+#: carries the keys an old invite wrote (an invitee holds none: only a member does); `member_no_role` is a
+#: bare signed-in member with no open membership; `reviewer_all_off` is in Reviewers with every switch off
+#: (owner Q5: listed there, yet refused at every Reviewer door).
+PENDING_CALLERS = ('invitee_pending', 'member_no_role', 'reviewer_all_off')
+
 #: Callers that authenticate with a shared secret instead of a JWT. They carry no JWT, so on every
 #: other route they ARE the anonymous caller (only the three internal views read these headers —
 #: `cron.py` X-Cron-Secret, `cron.py` X-Vircle-Secret, `intake.py` X-Twilio-Signature).
@@ -530,6 +538,14 @@ def build_world():
     from apps.courses.models import PartnerAdmin
     PartnerAdmin.objects.update(first_seen_at=now)
 
+    # S6b-2c': the order's three callers, made AFTER the stamp above (the invitee must stay never-signed-in).
+    w.invitee_pending = make_admin('admin', owning_org=w.org_a, first_seen_at=None, joined=False)
+    Invitation.objects.create(
+        audience='staff', email=w.invitee_pending.email, name='Waiting', code=f'am-pending-{w.org_a.pk}',
+        expires_at=now + datetime.timedelta(days=7), partner_admin=w.invitee_pending)
+    w.member_no_role = make_admin('member', owning_org=w.org_a)
+    w.reviewer_all_off = make_admin('reviewer', owning_org=w.org_a, permissions=[])
+
     # ── one client per caller ──
     w.clients = {}
     for role in JWT_ROLES:
@@ -541,6 +557,6 @@ def build_world():
     for role in SECRET_ROLES:
         w.clients[role] = APIClient(raise_request_exception=False)
     for role in ('admin_granted_a', *WRITERS_WITHOUT_A_READ, *PAYMENT_CALLERS, *CREDIT_CALLERS, *SCHOLAR_CALLERS,
-                 *MONEY_CALLERS, *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
+                 *MONEY_CALLERS, *PENDING_CALLERS, *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
         w.clients[role] = authed_client(getattr(w, role), APIClient(raise_request_exception=False))
     return w

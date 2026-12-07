@@ -435,16 +435,20 @@ class AccessMatrix(TestCase):
         return MISSING
 
     def test_the_declared_changes_are_what_staff_tables_says(self):
-        """EXPECTED_CHANGES is not a list typed by hand and trusted: for every shape, a person whose KEYS
-        (not role) seat them at the Admins table gains exactly the organisation READ cells, and nobody
-        else moves; no shape gains an admin-WORK page (ADMIN_WORK_KEYS is empty, ruling B)."""
+        """EXPECTED_CHANGES is not a list typed by hand and trusted. S6b (owner 6 Dec: Invite > Sign-in >
+        Membership > Role): a role's table comes from MEMBERSHIP, so for every shape a person gains exactly the
+        organisation READ cells iff they hold an open `admin` membership row (the D1 seed gave the shapes with
+        an admin key theirs), and nobody else moves; no shape gains an admin-WORK page (ruling B)."""
+        from apps.courses import staff_membership as sm
         from apps.courses import staff_tables as st
         # T5c P1: T1's role lists are restated here (the gate now reads v2 keys, `staff_tables.opens`), and an
         # INACTIVE row opens no door (sign-in refuses it first, so no cell moves — the fixture proves it).
         org_read_roles, admin_work_roles = ('org_admin', 'admin', 'finance'), ('org_admin', 'admin')
         for shape, person in self.people.items():
             by_role = person.is_super or person.role in org_read_roles
+            member_of_admins = sm.ADMIN in sm.open_roles(person)
             gains_read = st.may_read_org(person) and not by_role
+            self.assertEqual(gains_read, member_of_admins and person.is_active and not by_role, shape)
             self.assertEqual(st.may_do_admin_work(person),
                              person.is_super or (person.is_active and person.role in admin_work_roles), shape)
             declared = set(EXPECTED_CHANGES.get(shape, {}))
@@ -475,6 +479,41 @@ class AccessMatrix(TestCase):
             self.assertEqual(st.tables(person), tables[:1], shape)
             person.first_seen_at = timezone.now()
             self.assertEqual(st.tables(person), tables, shape)
+
+    def test_a_role_table_is_membership_and_a_switch_never_seats_or_unseats(self):
+        """S6b, two DECLARED flips against the T1 derivation (owner Q5, Q8).
+
+        Q5: a person with every switch off is still in their table (they were unseated by the last key before).
+        Q8: holding an Admin key alone seats nobody at Admins (a key seated them before); only a join does,
+        and the Admins seat then opens the organisation read pages (the keys alone do not seat)."""
+        from apps.courses import staff_membership as sm
+        from apps.courses import staff_tables as st
+        from apps.scholarship import staff_permissions_admin as spa
+        org = self.org
+        # Q5: in Reviewers / Admins with every switch off, and staying there when the last key is switched off.
+        off_reviewer = make_admin('reviewer', owning_org=org, permissions=[])
+        off_admin = make_admin('admin', owning_org=org, permissions=[], joined=False)
+        sm.join(off_admin, sm.ADMIN)
+        self.assertEqual(st.tables(off_reviewer), ('reviewers',))
+        self.assertEqual(st.tables(off_admin), ('admins',))
+        keyed = make_admin('reviewer', owning_org=org, permissions=['review', 'see_all', 'spending'])
+        self.assertEqual(st.tables(keyed), ('admins', 'reviewers'))
+        spa.change_permissions(keyed.pk, [], by=make_admin('org_admin', owning_org=org))
+        keyed.refresh_from_db()
+        self.assertEqual(st.tables(keyed), ('admins', 'reviewers'))
+        self.assertTrue(st.may_read_org(keyed))         # the Admins seat itself opens the read pages (TABLE_GRANTS)
+        # Q8: the key alone, with no membership row, seats nobody and reaches no organisation read page.
+        for label, keys in (('admin', ['see_all', 'scholars', 'spending']), ('reviewer', ['review', 'see_all', 'spending']),
+                            ('qc', ['see_all', 'qc', 'spending'])):
+            with self.subTest(label=label):
+                holder = make_admin(label, owning_org=org, permissions=keys, joined=False)
+                self.assertNotIn(st.ADMINS, st.tables(holder))
+                self.assertEqual(sm.open_roles(holder), set())
+                self.assertFalse(st.in_admins(holder))
+                sm.join(holder, sm.ADMIN)               # the join is what seats them
+                holder = type(holder).objects.get(pk=holder.pk)
+                self.assertIn(st.ADMINS, st.tables(holder))
+                self.assertTrue(st.may_read_org(holder))
 
     def measure(self, shape):
         """`{"METHOD route": status}` for one person."""

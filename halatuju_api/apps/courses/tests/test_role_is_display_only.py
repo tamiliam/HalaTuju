@@ -590,3 +590,79 @@ def test_scanner_catches_a_lead_tier_gate(tmp_path):
     (tmp_path / 'm.py').write_text(src)
     assert lead_counts(str(tmp_path)) == {'m.py::f': 1, 'm.py::g': 2, 'm.py::h': 1, 'm.py::k': 1,
                                           'm.py::p': 2}
+
+
+# ── S6b-2c' (owner 6 Dec: Invite > Sign-in > Membership > Role): no table is decided by a role LIST ─────────
+#: The tables are stored membership (`staff_tables.in_admins` / `in_reviewers`). The old lists that once
+#: decided one (`REVIEWER_ROLES`, `REVIEWERS_TAB_ROLES`: gone; `TEAM_ROLES`: the preset labels) must read no
+#: table. `TEAM_ROLES` survives as the account KIND: which labels have a preset, which rows an invitation only
+#: intends (`joins_at_sign_in`), who the permission editor may open. Every remaining read is pinned by function
+#: with its EXACT count, so the count only ever falls; a NEW read, or a read inside a table's own rule, fails.
+TABLE_LISTS = {'REVIEWER_ROLES', 'REVIEWERS_TAB_ROLES', 'TEAM_ROLES'}
+#: The functions that DECIDE a table, or read the membership rows: they may name none of the lists.
+TABLE_DECIDERS = ('courses/staff_tables.py::in_admins', 'courses/staff_tables.py::in_reviewers',
+                  'courses/staff_tables.py::in_mentors', 'courses/staff_tables.py::tables',
+                  'courses/staff_tables.py::seated', 'courses/staff_membership.py::')
+
+
+class _ListScan(_LeadScan):
+    def visit_Name(self, node):
+        if node.id in TABLE_LISTS and isinstance(node.ctx, ast.Load):
+            self._hit(node)
+
+    def visit_Attribute(self, node):
+        if node.attr in TABLE_LISTS and isinstance(node.ctx, ast.Load):
+            self._hit(node)
+        self.generic_visit(node)
+
+
+def table_list_counts(root=APPS):
+    out = {}
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d not in ('tests', 'migrations', '__pycache__')]
+        for fn in fns:
+            if not fn.endswith('.py') or fn.startswith('test_'):
+                continue
+            rel = os.path.relpath(os.path.join(dp, fn), root).replace(os.sep, '/')
+            with open(os.path.join(dp, fn), encoding='utf-8') as fh:
+                v = _ListScan(rel)
+                v.visit(ast.parse(fh.read()))
+            for key, _ in v.found:
+                out[key] = out.get(key, 0) + 1
+    return out
+
+
+#: module::function -> exact count. Each is the account KIND or a preset lookup, never a table.
+TABLE_LIST_READS = {
+    'courses/admin.py::_stored_preset': 1,                      # the Django admin's preset for a label
+    'courses/staff_permissions.py::team_holding': 3,            # which labels hold a key (a key query, not a table)
+    'courses/staff_permissions_v2.py::effective_v2_on_record': 1,   # kind: a team preset or the lead tier
+    'courses/staff_tables.py::_team_member': 1,                 # kind; read only by the D1 seed (`seed_admin`)
+    'courses/staff_tables.py::invite_permissions': 1,           # the preset an invitation writes
+    'courses/staff_tables.py::joins_at_sign_in': 1,             # which roles an invitation only INTENDS
+    'scholarship/management/commands/seed_role_memberships.py::null_reads_as': 1,   # the D1 seed (history)
+    'scholarship/staff_permissions_admin.py::_refuse_target': 1,   # who the permission editor may open
+    'scholarship/staff_permissions_admin.py::may_edit': 1,
+    'scholarship/staff_tables_admin.py::_refuse_basic': 1,      # who may sit in a table (eligibility)
+    'scholarship/staff_tables_admin.py::_v2_part': 1,           # the stored list an editor writes
+}
+
+
+def test_no_module_reads_a_role_list_to_decide_a_table():
+    found = table_list_counts()
+    assert not any('REVIEWER' in k for k in found)
+    for key in found:
+        assert not key.startswith(TABLE_DECIDERS), f'{key} reads a role list inside a table rule'
+    for key, n in found.items():
+        assert key in TABLE_LIST_READS, f'a NEW role-list read: {key} x{n} (a table is membership, not a role list)'
+        assert n <= TABLE_LIST_READS[key], f'{key}: {n} reads, pinned at {TABLE_LIST_READS[key]}: counts only fall'
+    assert set(TABLE_LIST_READS) == set(found), 'a pinned read is gone: delete its entry (the pin only falls)'
+
+
+def test_the_table_list_scanner_catches_a_read(tmp_path):
+    (tmp_path / 'm.py').write_text(
+        "TEAM_ROLES = ('admin',)\n"
+        "def f(a):\n    return a.role in sp.TEAM_ROLES\n"
+        "def g(a):\n    return a.role in TEAM_ROLES or a.role in REVIEWER_ROLES\n"
+        "def h(a):\n    return REVIEWERS_TAB_ROLES\n")
+    assert table_list_counts(str(tmp_path)) == {'m.py::f': 1, 'm.py::g': 2, 'm.py::h': 1}

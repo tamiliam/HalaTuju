@@ -607,3 +607,71 @@ def test_money_past_the_award_needs_view_scholars(world):
     assert not (may_act_on_money(who, world.app_a) or may_hold(who, world.app_a) or may_tranche(who, world.app_a))
     codes = _money_codes(world, 'admin_invited_a')
     assert not any(code in HIDE for code in codes.values()), codes
+
+
+# ── S6b-2c': the invite order, at EVERY door ────────────────────────────────────────────────────────
+#: Owner, 6 Dec 2026: Invite > Sign-in > Membership > Role. Three callers (`access_world.PENDING_CALLERS`) are held
+#: to the answer of a bare signed-in member (`member_a`: the manifest's self doors, profile / sign-in / role /
+#: the account's own page, nothing else) on every route and method:
+#: - `invitee_pending` holds an open invitation and the keys an old invite wrote, and has never signed in: only
+#:   a member holds keys, so it opens nothing but the self doors;
+#: - `member_no_role` is signed in with no open membership: the self doors only;
+#: - `reviewer_all_off` is in Reviewers with every switch off (owner Q5): every Reviewer door refuses it (the
+#:   `review` key is what opens them), though the Reviewers table still lists it (`test_team_tables_matrix`).
+SELF_DOORS = 'member_a'
+#: What the three callers still pass beyond the self doors. ``SELF`` is a declared self door (the staff member's
+#: own profile page: owner "profile / sign-in / role"). ``HOLE`` is a door that reads the ROLE LABEL, not
+#: membership or a key, found by this sweep: asserted as it stands (no xfail: `test_code_standards` budget 0), so
+#: closing it fails the case here and the entry goes in the same change. The lead briefs the fix.
+PENDING_EXTRA = {
+    ('api/v1/admin/profile/', 'get', 'invitee_pending'): 'SELF: the staff member\'s own profile',
+    ('api/v1/admin/profile/', 'put', 'invitee_pending'): 'SELF: the staff member\'s own profile',
+    ('api/v1/admin/scholarship/scopes/', 'get', 'invitee_pending'):
+        'HOLE (S6b-2c prime): `AdminScopeListView` admits the admin LABEL of a never-signed-in invitee',
+    ('api/v1/admin/scholarship/staff-notifications/count/', 'get', 'invitee_pending'):
+        'HOLE (S6b-2c prime): the notification count admits the admin LABEL of a never-signed-in invitee',
+    ('api/v1/admin/profile/', 'get', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
+    ('api/v1/admin/profile/', 'put', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
+    ('api/v1/admin/scholarship/scopes/', 'get', 'reviewer_all_off'): 'SELF: a member\'s own organisation and gifts',
+    ('api/v1/admin/scholarship/staff-notifications/count/', 'get', 'reviewer_all_off'):
+        'SELF: a member\'s own notification count',
+    ('api/v1/admin/scholarship/my-pending/', 'get', 'reviewer_all_off'):
+        'HOLE (S6b-2c prime): the Reviewer landing (`lands`) admits a Reviewer with every switch off',
+    ('api/v1/admin/scholarship/my-programmes/', 'get', 'reviewer_all_off'):
+        'HOLE (S6b-2c prime): the Programmes landing admits a Reviewer with every switch off',
+}
+PENDING_PAIRS = [p for p in PAIRS if p[0] not in INTERNAL_ROUTES]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('route,method', PENDING_PAIRS, ids=lambda v: v if isinstance(v, str) else None)
+def test_the_invite_order_opens_only_the_self_doors(world, route, method):
+    entry = ENTRIES[(route, method)]
+    for role in access_world.PENDING_CALLERS:
+        want = SELF_DOORS in entry['allow'] or (route, method, role) in PENDING_EXTRA
+        assert _passes(world, role, route, method) == want, (
+            f'{role} {method.upper()} {route}: the self doors are {"open" if want else "shut"} to it')
+
+
+def test_the_pending_extras_are_still_served():
+    assert {(r, m) for r, m, _ in PENDING_EXTRA} <= set(PAIRS)
+
+
+def test_the_self_doors_are_only_the_account_pages():
+    """The doors an unsigned invitee / member without a role may open are a short, named list."""
+    opened = sorted(f'{m} {r}' for (r, m), e in ENTRIES.items() if SELF_DOORS in e['allow'])
+    assert all(r.startswith(('api/v1/admin/me/', 'api/v1/admin/role/', 'api/v1/admin/set-password/',
+                             'api/v1/profile/', 'api/v1/sponsor/', 'api/v1/scholarship/intake/'))
+               for r in (o.split(' ', 1)[1] for o in opened)), opened
+
+
+@pytest.mark.django_db
+def test_the_three_callers_are_what_they_say(world):
+    """The world's rows have the shape the sweep above claims (a broken fixture would prove nothing)."""
+    from apps.courses import staff_membership as sm
+    from apps.courses.models import PartnerAdmin
+    row = {r: PartnerAdmin.objects.get(pk=getattr(world, r).pk) for r in access_world.PENDING_CALLERS}
+    assert row['invitee_pending'].first_seen_at is None and not sm.open_roles(row['invitee_pending'])
+    assert row['member_no_role'].first_seen_at is not None and not sm.open_roles(row['member_no_role'])
+    assert row['reviewer_all_off'].first_seen_at is not None and row['reviewer_all_off'].permissions == []
+    assert sm.open_roles(row['reviewer_all_off']) == {sm.REVIEWER}
