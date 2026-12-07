@@ -115,5 +115,10 @@
     "digest": "89318b2880be64da9e57c5cdec7b115220afe62364e27e348561e48ea68c2dca",
     "note": "TD-NEW-gate-genuine-refusals part 3 (2026-12-07): the render gate's repeated-key rule (pdf_dict_keys) is narrowed. A key named twice passes only when both values are names whose words are byte-identical as read, or when it is /Info, both values references, in a trailer dictionary (metadata only; neither the gate nor pdfium's drawing reads it). Every other repeated key still refuses, identical numbers, references, arrays and dictionaries included. Answers change only by letters the gate refused before now being read: 6 genuine files (2 offer letters with '/Filter /FlateDecode' twice; 4 with a trailer naming /Info twice). Refuses less, never more.",
     "also_ok": []
+  },
+  "2.10.7": {
+    "digest": "242731697921fa00825fe98a4da74ce6326372f030d03caa90ee71694a55318e",
+    "note": "TD-938 (2026-12-07): the render gate's name guard refuses a name whose raw word holds NUL, 0x80 or 0xff, with or without a '#'. Measured (pypdf 6.21.4, pypdfium2 4.30.0, every byte 0x00-0xff): these three are white space to pdfium only, so '/Contents<80> 7 0 R' was one junk key to the gate and a second /Contents to pdfium, and the gate charged its budget against the wrong content stream. Refuses more, only such names: 0 of 1,018 genuine PDFs hold one in a name the gate reads. Every other name is judged as before.",
+    "also_ok": []
   }
 }

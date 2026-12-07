@@ -12,6 +12,8 @@ import threading
 import zlib
 from unittest import mock
 
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_raw
 from django.test import SimpleTestCase
 from pypdf import PdfReader
 from pypdf.generic import NameObject
@@ -544,3 +546,104 @@ class EscapedHashNames(SimpleTestCase):
         page with '/#2G...' still refuses."""
         self.assertEqual(_verdict(self._stamp(b'/#23ABC123DEF')), (1, None))
         self.assertEqual(_verdict(self._stamp(b'/#2GABC123DEF')), (0, self.BAD_NAME))
+
+
+def _second_contents(word, packed=False):
+    """TD-938: a page whose /Contents is a LIGHT stream, then a second key ``word`` naming a HEAVY one. pypdf reads
+    ``word`` as one junk key; when pdfium cuts it to '/Contents' it keeps the last copy and draws the heavy page."""
+    body = (b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents %d 0 R '
+            % (6 if packed else 5) + word + b'7 0 R >>')
+    if packed:
+        return gen.packed_page([(b'3', body)], idx=0)
+    d = gen.GenDoc()
+    d.obj(1, 0, b'<< /Type /Catalog /Pages 2 0 R >>')
+    d.obj(2, 0, b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+    d.obj(3, 0, body)
+    d.obj(5, 0, gen.gen_stream(LIGHT))
+    d.obj(7, 0, gen.gen_stream(HEAVY))
+    return d.table(gen.ents(1, 2, 3, 5, 7)).bytes()
+
+
+def _annot_keys(entries, keys):
+    """pdfium's answer to 'has the annotation dictionary this key?' for each of ``keys``, the dictionary holding
+    ``entries`` and then '/Zz 4' (None when pdfium did not read /Zz: the entries broke the dictionary)."""
+    d = gen.GenDoc()
+    d.obj(1, 0, b'<< /Type /Catalog /Pages 2 0 R >>')
+    d.obj(2, 0, b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+    d.obj(3, 0, b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R'
+                b' /Annots [6 0 R] >>')
+    d.obj(5, 0, gen.gen_stream(LIGHT))
+    d.obj(6, 0, b'<< /Type /Annot /Subtype /Stamp /Rect [0 0 10 10] ' + entries + b' /Zz 4 >>')
+    doc = pdfium.PdfDocument(d.table(gen.ents(1, 2, 3, 5, 6)).bytes())
+    page = doc[0]
+    annot = pdfium_raw.FPDFPage_GetAnnot(page.raw, 0)
+    try:
+        if not pdfium_raw.FPDFAnnot_HasKey(annot, b'Zz'):
+            return None
+        return [bool(pdfium_raw.FPDFAnnot_HasKey(annot, k)) for k in keys]
+    finally:
+        pdfium_raw.FPDFPage_CloseAnnot(annot)
+        page.close()
+        doc.close()
+
+
+class PdfiumOnlyWhiteSpaceInNames(SimpleTestCase):
+    """TD-938: pdfium reads NUL, 0x80 and 0xff as white space inside a name; pypdf keeps them in the word. So
+    '/Contents<80> 7 0 R' was one junk key to the gate and a second /Contents to pdfium (the last copy wins): the
+    gate charged its budget against the light stream while pdfium drew the heavy one. A name holding 0x80 or 0xff
+    and no '#' passed. Now any name word pypdf parses that holds one of those bytes refuses, '#' or not."""
+
+    BAD_NAME = 'OverBudget: a name the gate and the renderer may decode differently'
+
+    def test_the_byte_set_is_the_one_the_two_readers_disagree_on(self):
+        """Every byte 0x00-0xff inside a name ('/Ab<byte>12 3'), measured against both real readers: the bytes
+        pdfium cuts at and pypdf does not are exactly the guard's set; the one pypdf alone cuts at is 0x0b."""
+        pdfium_only, pypdf_only = set(), set()
+        for b in range(256):
+            c = bytes([b])
+            stream = io.BytesIO(b'/Ab' + c + b'12 3')
+            guards._pypdf_read_name(stream, None)
+            pypdf_cut = stream.tell() == 3
+            whole = b'Ab\x12' if c == b'#' else b'Ab' + c + b'12'          # pdfium decodes '#12' to one byte
+            got = _annot_keys(b'/Ab' + c + b'12 3', [b'Ab'] + ([whole] if b else []))
+            pdfium_cut = got is None or got[0] or not any(got)   # a delimiter breaks the entry: cut too
+            if pdfium_cut and not pypdf_cut:
+                pdfium_only.add(b)
+            if pypdf_cut and not pdfium_cut:
+                pypdf_only.add(b)
+        self.assertEqual(pdfium_only, {0x00, 0x80, 0xff})
+        self.assertEqual(pypdf_only, {0x0b})
+        self.assertEqual({b for b in range(256) if identity._PDFIUM_ONLY_WS.search(bytes([b]))}, pdfium_only)
+
+    def test_a_second_contents_key_cut_by_pdfium_only_refuses(self):
+        for word in (b'/Contents\x80 ', b'/Contents\xff\n', b'/Contents\xff ', b'/Contents\x00 ',
+                     b'/Cont#65nts\x80 ', b'/Contents\x80X '):
+            for packed in (False, True):
+                with self.subTest(word=word, packed=packed):
+                    self.assertEqual(_verdict(_second_contents(word, packed)), (0, self.BAD_NAME))
+
+    def test_the_byte_inside_a_word_refuses(self):
+        for word in (b'/Ab\x80cd', b'/Ab\xffcd', b'/Ab\x80', b'/\xff'):
+            with self.subTest(word=word):
+                self.assertEqual(_verdict(EscapedHashNames._stamp(word)), (0, self.BAD_NAME))
+
+    def test_clean_names_pass_as_before(self):
+        # a plain second '/Contents' is still the repeated-key guard's (OCR-20), as before
+        self.assertEqual(_verdict(_second_contents(b'/Contents ')), (0, 'OverBudget: a dictionary the gate and the'
+                                                                        ' renderer may read differently'))
+        for word in (b'/Abcd', b'/Ab\xc3\xa9cd', b'/Ab\x81cd', b'/Ab\xfecd', b'/A#80', b'/A#FF', b'/#23ABC123DEF'):
+            with self.subTest(word=word):
+                self.assertEqual(_verdict(EscapedHashNames._stamp(word)), (1, None))
+
+    def test_the_judge(self):
+        self.assertTrue(identity.name_disagrees('/Contents\x80', b' ', b'/Contents\x80'))
+        self.assertTrue(identity.name_disagrees('/Ab\xffcd', b' ', b'/Ab\xffcd'))
+        self.assertFalse(identity.name_disagrees('/Ab\x80', b' ', b'/Ab#80'))       # an escape: decoded alike
+        self.assertFalse(identity.name_disagrees('/Abcd', b' ', b'/Abcd'))
+        self.assertFalse(identity.name_disagrees('/Ab\x80cd', b' '))                # no raw word: R8 as before
+
+    def test_regression_a_plain_name_with_0x80_passed(self):
+        """Before: '/Contents<80> 7 0 R' after '/Contents 5 0 R' passed the gate (1, None) while pdfium drew the
+        heavy stream 7 (20,000 page objects), in a page dictionary and in an object stream alike. Now refused."""
+        self.assertEqual(_verdict(_second_contents(b'/Contents\x80 ')), (0, self.BAD_NAME))
+        self.assertEqual(_verdict(_second_contents(b'/Contents\x80 ', packed=True)), (0, self.BAD_NAME))

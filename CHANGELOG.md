@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-938 - the gate refuses a name that pdfium cuts short at NUL, 0x80 or 0xff (2026-12-07)
+
+The render pre-filter could be fooled into charging its budget against the wrong content stream.
+
+- What was wrong: pdfium reads byte 0x80 and byte 0xff as white space inside a name; pypdf (the gate's reader) keeps them in the name. So a page '/Contents 5 0 R /Contents<0x80> 7 0 R' was, for the gate, one /Contents (a light stream) and one junk key; for pdfium it was /Contents twice, and pdfium keeps the last (a heavy stream). The gate passed the page, the render budget was bypassed, and the text read was not the page drawn. The name guard refused these bytes only in a name that also held a '#'.
+- Measured, not assumed (pypdf 6.21.4, pypdfium2 4.30.0, every byte 0x00 to 0xff inside a name and right after one, on small built files): the bytes pdfium alone cuts a name at are NUL, 0x80 and 0xff; the one byte pypdf alone cuts at is 0x0b (already refused, as the byte after a name). 15 bytes are cut by both (white space and the delimiters) and the other 237 by neither.
+- What refuses now (`pdf_object_identity.name_disagrees`, new `_PDFIUM_ONLY_WS`): any name the gate's reader parses, in the file or in an object stream, whose raw word holds NUL, 0x80 or 0xff, with or without a '#'. The proven shapes ('/Contents<0x80> ', '<0xff>' then a newline, '/Cont#65nts<0x80> ', the same in an object stream) all refuse. NUL was already refused (a control byte in the decoded name).
+- What still passes: every other name, exactly as before: plain names, UTF-8 and other high bytes (0x81, 0xfe), the escapes '#80' and '#FF' (both readers decode them alike), and the genuine '/#23...' stamp name. 0 of 1,018 genuine PDFs hold NUL, 0x80 or 0xff in a name the gate reads.
+- Tests: new class `PdfiumOnlyWhiteSpaceInNames` in `tests/test_pdf_object_identity.py` (the byte set measured against both real readers, all 256 bytes; each bypass shape refused, direct and in an object stream; the byte inside a word; clean names pass; the judge; a regression test). No existing test changed.
+- `offer_parse` PARSER_VERSION 2.10.7. Debt: TD-938 logged and marked fixed on this branch.
+
 ### fix: TD-NEW-gate-genuine-refusals part 1 - a stamp named with the escape '#23' no longer stops a letter being read (2026-12-07)
 
 The render pre-filter refused 17 genuine fixture letters through four older guards. This part narrows ONE of them, the name guard ("a name the gate and the renderer may decode differently"), which refused 3 genuine offer letters. The other three guards are NOT changed yet (see below).

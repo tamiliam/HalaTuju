@@ -26,7 +26,8 @@ comments, a SUPERSET of every place either reader could find an object:
    parses it (`name_disagrees`, called by `pdf_layer_guards`: pypdf's lenient parser can drop a name after
    reading it, probe D1). Not in raw stream data otherwise: it is full of such bytes (866 of 870 genuine
    census files would be refused). TD-NEW-gate-genuine-refusals: a parsed name whose word is clean
-   (`_CLEAN_WORD`) may hold a '#' decoded from the escape '#23' (a genuine offer letter's stamp name).
+   (`_CLEAN_WORD`) may hold a '#' decoded from the escape '#23' (a genuine offer letter's stamp name). TD-938: a
+   parsed name whose word holds NUL, 0x80 or 0xff (white space to pdfium only) refuses, with or without a '#'.
 Then each lookup pypdf makes, at open and after, is checked (`check`): its number has at most ONE candidate; a
 row-based object sits exactly on that header (only white space or comments before it, as both read it), of
 the same generation; a packed object is in exactly one stream, at the row's own index, and has no raw header;
@@ -329,6 +330,12 @@ def _unescape(m):
 #: pass: pypdf's ``NameObject.unnumber``, pdfium's PDF_NameDecode, `_pdfium_name`).
 _CLEAN_WORD = re.compile(rb'/(?:[' + re.escape(bytes(c for c in range(0x21, 0x7f) if c not in b'()<>[]{}/%#'))
                          + rb']|#[0-9A-Fa-f]{2})*')
+#: TD-938: the bytes that end a name word for pdfium but not for pypdf, MEASURED (pypdf 6.21.4, pypdfium2 4.30.0,
+#: every byte 0x00-0xff inside a name and right after one): NUL, 0x80 and 0xff. pypdf keeps them in its word;
+#: pdfium cuts there, so '/Contents<80> 7 0 R' is one junk key to pypdf and a second /Contents to pdfium. The one
+#: byte only pypdf cuts at, 0x0b, is never inside pypdf's word: it is the byte after (`name_disagrees`). Every
+#: other byte is cut by both (white space, delimiters) or by neither.
+_PDFIUM_ONLY_WS = re.compile(rb'[\x00\x80\xff]')
 
 
 def name_disagrees(name: str, after: bytes, raw: bytes = None) -> bool:
@@ -341,7 +348,12 @@ def name_disagrees(name: str, after: bytes, raw: bytes = None) -> bool:
     TD-NEW-gate-genuine-refusals: a '#' left in the decoded name is allowed when ``raw`` (the word pypdf read, as
     bytes) is a `_CLEAN_WORD`. A '#' can then come only from the escape '#23', which both readers decode to '#'
     (a genuine offer letter's stamp annotation is named '/#23...'). Without ``raw``, or with any other word (a
-    bad escape, a lone or trailing '#', 0x80, 0xff, NUL or another control byte in it), the '#' still refuses."""
+    bad escape, a lone or trailing '#', 0x80, 0xff, NUL or another control byte in it), the '#' still refuses.
+
+    TD-938: a raw word holding a byte pdfium alone reads as white space (`_PDFIUM_ONLY_WS`) refuses, '#' or no
+    '#': pdfium's word, and so its key, ends there and pypdf's goes on."""
+    if raw is not None and _PDFIUM_ONLY_WS.search(raw):
+        return True
     if '#' in name and not (raw is not None and _CLEAN_WORD.fullmatch(raw)):
         return True
     return min(name, default='/') < '\x10' or after == b'\x0b'
