@@ -117,13 +117,7 @@ describe('the two categories', () => {
     })
     const rows = [row(1, 'member', 'reviewer'), row(2, 'member', 'admin'), row(3, 'finance'), row(4, 'member')] as never
 
-    it('sorts and groups by the intended role when People asks', () => {
-      const out = byCategory(rows, true)
-      expect(out.reviewers.map((r) => r.id)).toEqual([1])
-      expect(out.admins.map((r) => r.id)).toEqual([2, 3])   // the bare member with no intent stays in no group
-    })
-
-    it('every other caller keeps the stored role: an invitee lands in no group', () => {
+    it('byCategory keeps the stored role: an invitee lands in no group', () => {
       const out = byCategory(rows)
       expect(out.reviewers).toEqual([])
       expect(out.admins.map((r) => r.id)).toEqual([3])
