@@ -211,8 +211,9 @@ export const roleReviewer: ManualChapter = {
         list; there are no &ldquo;who earns&rdquo; tick boxes. After a reopen, the earner list is the one saved at the
         first decision. An older case decided before the family list went live, when reopened, follows the new rule:
         its earner list is worked out from Your story and saved at its next decision. For the first week after go-live,
-        family asks on older cases (submitted before the family list went live) show in the Action Centre and the
-        reminder email only. After that week, every ask sends its own email as usual. Papers of a person who is not on
+        a family ask on an older case (submitted before the family list went live) shows in the Action Centre only;
+        it sends no email of its own. After that week, a student whose family ask is still open gets one catch-up
+        email, and every new ask sends its own email as usual. Papers of a person who is not on
         the family list show as <strong>Archived (not on the family list)</strong> and do not count.</>
       ),
       img: '/reviewer-guide/step6-outstanding.png',
