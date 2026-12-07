@@ -7,6 +7,7 @@ the same file WITHOUT the walk desync, which the old design refused): all are re
 hides (T1 a cut number word, T2 a '%' in a string or stream, T3 an object stream no entry names) and the
 generation sites. Every file is built here: filled rectangles only, no personal data.
 """
+import ctypes
 import io
 import threading
 import zlib
@@ -587,6 +588,33 @@ def _annot_keys(entries, keys):
         doc.close()
 
 
+def _annot_value(entries, key):
+    """pdfium's text for the annotation dictionary's value under ``key`` (a name decodes as PDFDocEncoding text,
+    one character a byte), the dictionary holding ``entries`` and then '/Zz 4'; None when pdfium has no such key or
+    did not read /Zz (the entries broke the dictionary)."""
+    d = gen.GenDoc()
+    d.obj(1, 0, b'<< /Type /Catalog /Pages 2 0 R >>')
+    d.obj(2, 0, b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+    d.obj(3, 0, b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R'
+                b' /Annots [6 0 R] >>')
+    d.obj(5, 0, gen.gen_stream(LIGHT))
+    d.obj(6, 0, b'<< /Type /Annot /Subtype /Stamp /Rect [0 0 10 10] ' + entries + b' /Zz 4 >>')
+    doc = pdfium.PdfDocument(d.table(gen.ents(1, 2, 3, 5, 6)).bytes())
+    page = doc[0]
+    annot = pdfium_raw.FPDFPage_GetAnnot(page.raw, 0)
+    try:
+        if not pdfium_raw.FPDFAnnot_HasKey(annot, b'Zz') or not pdfium_raw.FPDFAnnot_HasKey(annot, key):
+            return None
+        n = pdfium_raw.FPDFAnnot_GetStringValue(annot, key, None, 0)
+        buf = (ctypes.c_ushort * (n // 2 + 1))()
+        pdfium_raw.FPDFAnnot_GetStringValue(annot, key, buf, n)
+        return bytes(buf)[:max(n - 2, 0)].decode('utf-16-le', 'replace')
+    finally:
+        pdfium_raw.FPDFPage_CloseAnnot(annot)
+        page.close()
+        doc.close()
+
+
 class PdfiumOnlyWhiteSpaceInNames(SimpleTestCase):
     """TD-938: pdfium reads NUL, 0x80 and 0xff as white space inside a name; pypdf keeps them in the word. So
     '/Contents<80> 7 0 R' was one junk key to the gate and a second /Contents to pdfium (the last copy wins): the
@@ -614,6 +642,29 @@ class PdfiumOnlyWhiteSpaceInNames(SimpleTestCase):
         self.assertEqual(pdfium_only, {0x00, 0x80, 0xff})
         self.assertEqual(pypdf_only, {0x0b})
         self.assertEqual({b for b in range(256) if identity._PDFIUM_ONLY_WS.search(bytes([b]))}, pdfium_only)
+
+    def test_the_byte_set_is_the_same_for_a_name_as_a_value(self):
+        """A name as a dictionary VALUE ('/Xk /Ab<byte>cd', and '/Xk /Abcd<byte>' with the byte right after the
+        name), measured against both real readers (pdfium's text for the value, pypdf's word end): the same sets."""
+        for where, word, cut_at in (('inside', lambda c: b'/Ab' + c + b'cd', 3),
+                                    ('right after', lambda c: b'/Abcd' + c, 5)):
+            pdfium_only, pypdf_only = set(), set()
+            for b in range(256):
+                c = bytes([b])
+                if c == b'#':
+                    continue                                       # an escape, not a byte of the word
+                stream = io.BytesIO(word(c) + b' 3')
+                guards._pypdf_read_name(stream, None)
+                pypdf_cut = stream.tell() == cut_at
+                value = _annot_value(b'/Xk ' + word(c) + b' ', b'Xk')
+                pdfium_cut = value is None or len(value) != 5      # the whole word is 5 characters
+                if pdfium_cut and not pypdf_cut:
+                    pdfium_only.add(b)
+                if pypdf_cut and not pdfium_cut:
+                    pypdf_only.add(b)
+            with self.subTest(where=where):
+                self.assertEqual(pdfium_only, {0x00, 0x80, 0xff})
+                self.assertEqual(pypdf_only, {0x0b})
 
     def test_a_second_contents_key_cut_by_pdfium_only_refuses(self):
         for word in (b'/Contents\x80 ', b'/Contents\xff\n', b'/Contents\xff ', b'/Contents\x00 ',

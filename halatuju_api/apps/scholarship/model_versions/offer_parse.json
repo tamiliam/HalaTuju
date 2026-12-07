@@ -120,5 +120,10 @@
     "digest": "242731697921fa00825fe98a4da74ce6326372f030d03caa90ee71694a55318e",
     "note": "TD-938 (2026-12-07): the render gate's name guard refuses a name whose raw word holds NUL, 0x80 or 0xff, with or without a '#'. Measured (pypdf 6.21.4, pypdfium2 4.30.0, every byte 0x00-0xff): these three are white space to pdfium only, so '/Contents<80> 7 0 R' was one junk key to the gate and a second /Contents to pdfium, and the gate charged its budget against the wrong content stream. Refuses more, only such names: 0 of 1,018 genuine PDFs hold one in a name the gate reads. Every other name is judged as before.",
     "also_ok": []
+  },
+  "2.10.8": {
+    "digest": "5603cad96744bcfdc21a41ff48e3803c2f959d2968902f4bd45c351df8d57cca",
+    "note": "TD-NEW-gate-genuine-refusals part 3, review round 1 (2026-12-07): the render gate's /Info repeat rule (pdf_dict_keys) passes /Info twice only in a real trailer, the dictionary pypdf reads right after its own cross-reference table reader consumed the word 'trailer' from the file. Before, a comment ending in 'trailer' just before any dictionary (a page, the catalogue, a content stream's) let /Info twice through there. Refuses more, only such files, a trailer found only by pypdf's xref rebuild, and an 'xtrailer' row bleed; the genuine trailer shapes pass as before. Also in this digest, comments only: the _dict_entry_read, OCR-12 and pdf_object_identity notes.",
+    "also_ok": []
   }
 }

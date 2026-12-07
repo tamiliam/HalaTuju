@@ -34,15 +34,16 @@ def _stream(head, data, tail=b''):
 
 
 def _doc(page1=b' /Contents 5 0 R', content=GENUINE, *, sticker=STICKER, resources=b'', catalog=b'', trailer=b'',
-         content_head=b'<<', content_tail=b''):
+         content_head=b'<<', content_tail=b'', pre=None):
     """Two pages. Page 1 is ``_head(resources) + page1``; object 5 holds ``content`` (its dictionary
     ``content_head`` /Length n ``content_tail``), 6 a plain /Link, 7 the ``sticker`` form, 8 a /Square sticker
-    with an /AP, 9 a blank stream, 12 an optional-content group; page 2 (10, 11) an ordinary text layer."""
-    out, off = bytearray(b'%PDF-1.4\n'), {}
+    with an /AP, 9 a blank stream, 12 an optional-content group; page 2 (10, 11) an ordinary text layer.
+    ``pre``: {object number: bytes written between its 'obj' line and its body}."""
+    out, off, pre = bytearray(b'%PDF-1.4\n'), {}, pre or {}
 
     def obj(n, body):
         off[n] = len(out)
-        out.extend(b'%d 0 obj\n' % n + body + b'\nendobj\n')
+        out.extend(b'%d 0 obj\n' % n + pre.get(n, b'') + body + b'\nendobj\n')
 
     obj(1, b'<< /Type /Catalog /Pages 2 0 R' + catalog + b' >>')
     obj(2, b'<< /Type /Pages /Kids [3 0 R 10 0 R] /Count 2 >>')
@@ -212,6 +213,80 @@ class ARepeatBothReadersReadAlike(SimpleTestCase):
         self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
         self.assertFalse(any(_texts(PROBES['d3_contents_only'])))       # the next file's repeat still refuses
         self.assertEqual(_texts(_flate_twice()), ['GENUINE', PAGE_TWO])
+
+
+INFO_TWICE = b' /Info 12 0 R /Info 6 0 R'
+
+
+def _packed_after_trailer(page):
+    """Page 3 packed in object stream 9, the bytes 'trailer' and LF between the stream's /First and the page."""
+    from apps.scholarship.tests import _pdf_generations as gen
+    head = b'3 8 '
+    d = gen._base(gen.GenDoc()).obj(6, 0, gen.gen_stream(gen.LIGHT))
+    d.obj(9, 0, gen.gen_stream(head + b'trailer\n' + page + b'\n', b'<< /Type /ObjStm /N 1 /First %d' % len(head)))
+    d.packed[3] = (9, 0)
+    return d.xstm(10, gen.ents(1, 2, 6, 9) + [(3, 'c', 0, None)]).bytes()
+
+
+def _bleed_trailer(spaces):
+    """The genuine trailer shape, but its last table row runs into 'x' then 'trailer' (no line end): pypdf's table
+    reader steps back one byte and reads the word ('t' bleed); ``spaces`` spaces between it and '<<'."""
+    pdf = _doc(trailer=INFO_TWICE)
+    at = pdf.index(b' \ntrailer\n<<')
+    return pdf[:at] + b'xtrailer' + b' ' * spaces + pdf[at + 10:]
+
+
+class InfoTwicePassesOnlyInARealTrailer(SimpleTestCase):
+    """Part 3 review round 1: /Info named twice passes only in the dictionary pypdf reads right after the
+    cross-reference table it read, where its own table reader consumed the word 'trailer'
+    (`pdf_dict_keys._xref_table`). The word alone, as text before a dictionary, vouches for nothing."""
+
+    def test_a_comment_ending_in_trailer_refuses(self):
+        cases = {
+            'P3 a page': _doc(b' /Contents 5 0 R' + INFO_TWICE, pre={3: b'%x trailer\n'}),
+            'P3 a page, CR line end': _doc(b' /Contents 5 0 R' + INFO_TWICE, pre={3: b'%x trailer\r'}),
+            'P3c the catalogue': _doc(catalog=INFO_TWICE, pre={1: b'% trailer\n'}),
+            'P3d a content stream dictionary': _doc(content_tail=INFO_TWICE, pre={5: b'%  trailer \r\n'}),
+        }
+        for name, pdf in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_reason(pdf), _DICT_REFUSAL)
+                self.assertFalse(any(_texts(pdf)))
+        self.assertIsNone(_reason(_doc(pre={3: b'%x trailer\n'})))          # control: the comment alone passes
+
+    def test_the_word_before_a_dictionary_in_an_object_stream_refuses(self):
+        from apps.scholarship.tests._pdf_generations import page
+        self.assertIsNone(_reason(_packed_after_trailer(page(contents=b'6 0 R'))))          # control
+        self.assertEqual(_reason(_packed_after_trailer(page(contents=b'6 0 R', extra=INFO_TWICE))), _DICT_REFUSAL)
+
+    def test_info_direct_first_then_a_reference_refuses_in_a_real_trailer(self):
+        pdf = _doc(trailer=b' /Info << >> /Info 6 0 R')
+        self.assertEqual(_reason(pdf), _DICT_REFUSAL)
+        self.assertFalse(any(_texts(pdf)))
+
+    def test_genuine_trailer_shapes_still_pass(self):
+        base = _doc(trailer=INFO_TWICE)
+        cases = {
+            'CR only': base.replace(b'trailer\n<<', b'trailer\r<<'),
+            'CR LF': base.replace(b'trailer\n<<', b'trailer\r\n<<'),
+            'a space': base.replace(b'trailer\n<<', b'trailer <<'),
+            'a comment line before the word': base.replace(b'trailer\n<<', b'%c\ntrailer\n<<'),
+            'the word on the last row line': base.replace(b' \ntrailer\n<<', b' trailer\n<<'),
+        }
+        for name, pdf in cases.items():
+            with self.subTest(name):
+                self.assertIsNone(_reason(pdf))
+                self.assertEqual(_texts(pdf), ['GENUINE', PAGE_TWO])
+
+    def test_regression_the_word_alone_no_longer_vouches(self):
+        """Before review round 1 these passed (the word 'trailer' and white space before '<<' were enough): a page
+        after a comment ending in 'trailer' with a CR line end, and a real table trailer whose word ran on from
+        'x' with 57 spaces after it, so the 64-byte view began at the word and '\\A' stood in for the byte
+        before. pdfium cannot open the second at all. Both refuse now."""
+        for name, pdf in (('comment, CR', _doc(b' /Contents 5 0 R' + INFO_TWICE, pre={3: b'%x trailer\r'})),
+                          ('xtrailer, 57 spaces', _bleed_trailer(57)), ('xtrailer, 1 space', _bleed_trailer(1))):
+            with self.subTest(name):
+                self.assertEqual(_reason(pdf), _DICT_REFUSAL)
 
 
 class PdfiumJudgesABlankPageToo(SimpleTestCase):

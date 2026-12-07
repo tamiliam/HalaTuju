@@ -68,8 +68,10 @@ _CLEAN_GEN = re.compile(rb'0|[1-9]\d{0,4}')
 _LEAD = re.compile(rb'(?:[' + _WS + rb']|%[^\r\n]*)*')          # what pypdf skips before a header
 #: Only the names the scan acts on (review round 3, finding 2: a Python step per name cost far more than it was
 #: charged): any name with a '#' (it may decode to a watched one), and a watched name spelled plainly. R8: a '#'
-#: name runs to the white space both readers share (`_STRICT_BARE`), so it holds pdfium's word (which goes on
-#: through 0x0b: '/Encry#7<0b>t' is '/Encrypt' to pdfium, probe D1) and pypdf's (on through 0x80 and 0xff).
+#: name runs to `_WS` or a delimiter (`_STRICT_BARE`), so it holds pdfium's word (which goes on through 0x0b:
+#: '/Encry#7<0b>t' is '/Encrypt' to pdfium, probe D1) and pypdf's (on through 0x80 and 0xff). `_WS` is white space
+#: both readers share BETWEEN tokens only: inside a name pypdf reads on through NUL (pdfium cuts there), so this
+#: scan's word stops short of pypdf's at a NUL; such a name is refused as it is parsed (TD-938, `name_disagrees`).
 _NAME = re.compile(rb'/[^' + _WS + _DELIMS + rb'#]*#' + _STRICT_BARE + rb'*'
                    rb'|/(?:ObjStm|Root|Encrypt)(?!' + _BARE + rb')')
 _WATCHED = frozenset((b'/ObjStm', b'/Root', b'/Encrypt'))

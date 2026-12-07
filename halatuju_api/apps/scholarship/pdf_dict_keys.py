@@ -60,14 +60,22 @@ compare found 20 genuine STPM files with a NUL after a number in their content).
 TD-NEW-gate-genuine-refusals part 3 (2026-12-07): two repeated keys are let through, each only where the two
 readers provably end on the same thing (`_repeat_agrees`); every other repeated key still refuses:
   * a key whose second value is a NAME byte-identical, as read, to its first (genuine: a content stream's
-    '/Filter /FlateDecode /Length n /Filter /FlateDecode'). Whichever copy a reader keeps, it is the same word, and
-    each copy's word ends were already checked alike for both readers (the name checks, OCR-12 and part 1).
-    Identical numbers, references, arrays or dictionaries still refuse (no genuine file needs them);
-  * /Info named twice, both values references, in a trailer dictionary (read from the file itself, at the top
-    level, right after the word 'trailer' and pypdf's white space). The two readers DO keep different /Info (pypdf
-    the first, pdfium the last; measured), but /Info is document metadata only: nothing in the gate reads it and
-    pdfium draws a page the same with either (measured on synthetic files). /Root, /Encrypt, /Size and /Info in
-    any other dictionary still refuse.
+    '/Filter /FlateDecode /Length n /Filter /FlateDecode'). Whichever copy a reader keeps, it is the same word.
+    Where the name is read from the file or an object stream, each copy's word ends were already checked alike for
+    both readers (`pdf_layer_guards._read_name`, OCR-12, TD-938). In a content stream that check does not run (it
+    acts only on the file or an object stream): there `pdf_content_bytes` (rule 1) hides the page first when 0x0b,
+    0x80 or 0xff stands outside a string or a comment. Identical numbers, references, arrays or dictionaries
+    still refuse (no genuine file needs them);
+  * /Info named twice, both values references, in a REAL trailer: the dictionary pypdf reads right after the
+    cross-reference table it has just read, where its own table reader consumed the word 'trailer'
+    (`_xref_table` marks that spot; `_read_dict` takes the mark for the next dictionary only), read from the file
+    itself at the top level, with only pypdf's white space between the word and '<<' and a white-space byte
+    before the word. The two readers DO keep different /Info (pypdf the first, pdfium the last; measured), but
+    /Info is document metadata only: nothing in the gate reads it and pdfium draws a page the same with either
+    (measured on synthetic files). /Root, /Encrypt, /Size and /Info in any other dictionary still refuse.
+    Review round 1: the word alone was not enough. A comment inside an ordinary object can end with it
+    ('3 0 obj %x trailer' then the page's '<<'), and pypdf's xref rebuild takes any 'trailer' in the file (in a
+    comment, a string or stream data); neither sets the mark, so /Info twice there refuses.
 An allowed repeat is counted (`_Frame.repeats`) so the one-key-one-value check still balances.
 
 pypdf with no `GateReader` (other readers, the pdfium child's layout op and `page_flags`) is unchanged.
@@ -77,6 +85,7 @@ import re
 import threading
 from contextlib import contextmanager
 
+from pypdf import PdfReader
 from pypdf.generic import (ArrayObject, BooleanObject, DictionaryObject, FloatObject, IndirectObject, NameObject,
                            NullObject, NumberObject)
 from pypdf.generic import _data_structures as _pypdf_dicts
@@ -110,6 +119,9 @@ _REF_TAIL = re.compile(rb'[+-]?\d+(\s+)\d+(\s+)R\Z')
 _CHECKED = (IndirectObject, NumberObject, FloatObject, NullObject, BooleanObject)
 #: Part 3: the bytes before a trailer dictionary pypdf reads ('trailer', then only pypdf's white space).
 _TRAILER_TAIL = re.compile(rb'(?:\A|[\x00\t\n\x0c\r ])trailer[\x00\t\n\x0c\r ]*\Z')
+#: How far back from a trailer dictionary's '<<' the check reads: the word, up to 57 white-space bytes after it,
+#: and the byte before it (review round 1: that byte must be in view, so '\A' alone never vouches for the word).
+_TRAILER_VIEW = 65
 #: How far past a dictionary or a stream's data the keyword checks look (uncharged; first 64 bytes): white
 #: space or comments running past it refuse.
 _PEEK = 4096
@@ -120,19 +132,22 @@ _pypdf_stream_data = DictionaryObject._read_stream_data
 _pypdf_read_object = _pypdf_dicts.read_object
 _pypdf_check_limits = ArrayObject._check_limits
 _pypdf_warning = _pypdf_dicts.logger_warning
+_pypdf_xref_table = PdfReader._read_standard_xref_table
 
 
 class _Frame:
     """One dictionary or array being read: its gate meter (None: not a gate stream) and, for a dictionary, the
     objects pypdf read directly in it and whether it reached its normal end; the stream it is read from. Part 3,
     for a gate dictionary: where it starts, the last key read, each key's first value (its type, and its raw
-    bytes for a name), the (first, second) values of a key just read again, and the repeats let through."""
-    __slots__ = ('meter', 'is_dict', 'reads', 'ended', 'stream', 'start', 'key', 'firsts', 'dup', 'repeats')
+    bytes for a name), the (first, second) values of a key just read again, and the repeats let through; review
+    round 1: where pypdf's table reader ended the word 'trailer' just before, when it did (`_xref_table`)."""
+    __slots__ = ('meter', 'is_dict', 'reads', 'ended', 'stream', 'start', 'key', 'firsts', 'dup', 'repeats',
+                 'trailer_end')
 
     def __init__(self, meter, is_dict: bool, stream=None):
         self.meter, self.is_dict, self.reads, self.ended, self.stream = meter, is_dict, 0, False, stream
         self.start = io.BytesIO.tell(stream) if meter is not None and stream is not None else None
-        self.key, self.firsts, self.dup, self.repeats = None, {}, None, 0
+        self.key, self.firsts, self.dup, self.repeats, self.trailer_end = None, {}, None, 0, None
 
 
 def _frames() -> list:
@@ -177,6 +192,9 @@ def _around(stream, back: int, ahead: int) -> tuple:
 def _read_dict(stream, pdf, forced_encoding=None, **kwargs):
     """pypdf's dictionary read; for a gate stream, refused unless it reached its normal end (`_stream_data`)."""
     frame = _Frame(_meter(stream), True, stream)
+    mark, _HERE.trailer = getattr(_HERE, 'trailer', None), None      # the table reader's mark: this dict only
+    if mark is not None and mark[0] is stream:
+        frame.trailer_end = mark[1]
     frames = _frames()
     frames.append(frame)
     try:
@@ -351,8 +369,12 @@ def _read_object(stream, pdf, forced_encoding=None, **kwargs):
 
 def _dict_entry_read(frame, stream, at: int, result) -> None:
     """Part 3: an object pypdf just read directly in a gate dictionary (a key on odd reads, its value on even
-    ones). Keeps each key's first value (type; raw bytes for a name, at most 127 bytes, read uncharged) and, when
-    a key comes again, the (first, second) pair for `_warning` to judge."""
+    ones). Keeps each key's first value (type; for a name, the raw bytes pypdf's value read consumed, read
+    uncharged: pypdf skips white space before the value, but any comments there and the white space after them
+    are in the raw, so it is the '/', at most 127 name bytes (`_name_check`) and those comments: bounded only by
+    what pypdf read)
+    and, when a key comes again, the (first, second) pair for `_warning` to judge. Two copies with different
+    comments before them therefore differ and refuse."""
     if frame.reads % 2:
         frame.key = result
         return
@@ -371,7 +393,7 @@ def _dict_entry_read(frame, stream, at: int, result) -> None:
 
 def _repeat_agrees(frame, frames: list, key) -> bool:
     """Part 3: may the key pypdf just warned was named twice pass? Only a name value byte-identical to the first,
-    or /Info twice as references in a trailer dictionary (see the module notes). Anything else: no."""
+    or /Info twice as references in a real trailer dictionary (see the module notes). Anything else: no."""
     dup, frame.dup = frame.dup, None
     if dup is None or dup[0] != key or key != frame.key:
         return False
@@ -380,13 +402,25 @@ def _repeat_agrees(frame, frames: list, key) -> bool:
         return raw1 is not None and raw1 == raw2
     if key != '/Info' or kind1 is not IndirectObject or kind2 is not IndirectObject:
         return False
-    if len(frames) != 1 or frame.stream is not frame.meter or frame.start is None:
-        return False                                     # a trailer is read from the file, not inside anything
+    if len(frames) != 1 or frame.stream is not frame.meter or frame.start is None or frame.trailer_end is None:
+        return False            # a trailer is read from the file, not inside anything, right after pypdf's table
     io_at = io.BytesIO.tell(frame.stream)
-    io.BytesIO.seek(frame.stream, max(frame.start - 64, 0))
-    before = io.BytesIO.read(frame.stream, min(frame.start, 64))
+    io.BytesIO.seek(frame.stream, max(frame.start - _TRAILER_VIEW, 0))
+    before = io.BytesIO.read(frame.stream, min(frame.start, _TRAILER_VIEW))
     io.BytesIO.seek(frame.stream, io_at)
-    return _TRAILER_TAIL.search(before) is not None
+    word = before.rstrip(b'\x00\t\n\x0c\r ')             # up to the end of the word 'trailer'
+    return (_TRAILER_TAIL.search(before) is not None and len(word) > 7     # a white-space byte before the word
+            and frame.start - (len(before) - len(word)) == frame.trailer_end)
+
+
+def _xref_table(reader, stream) -> None:
+    """Review round 1 (part 3): pypdf's cross-reference table read. It returns just past the word 'trailer' it
+    consumed (its only normal end; a size it cannot read rebuilds and leaves the stream at its end). On a gate
+    file, that spot is marked for the next dictionary read on this thread (`_read_dict`), the trailer pypdf reads
+    next (`PdfReader._read_xref`): the one place a dictionary is a real trailer to `_repeat_agrees`."""
+    _pypdf_xref_table(reader, stream)
+    if _meter(stream) is stream and _around(stream, 7, 0)[0] == b'trailer':
+        _HERE.trailer = (stream, io.BytesIO.tell(stream))
 
 
 def _name_check(read_name):
@@ -436,6 +470,8 @@ def install() -> None:
         NameObject.read_from_stream = staticmethod(_name_check(NameObject.read_from_stream))
     if _pypdf_dicts.logger_warning is _pypdf_warning:
         _pypdf_dicts.logger_warning = _warning
+    if PdfReader._read_standard_xref_table is _pypdf_xref_table:
+        PdfReader._read_standard_xref_table = _xref_table
 
 
 install()
