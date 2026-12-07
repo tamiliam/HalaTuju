@@ -58,7 +58,7 @@ describe('platform panel lists (per-panel worlds, no all-staff table)', () => {
 })
 
 // ── the owner's two categories (2026-08-03) ──────────────────────────────────
-import { byCategory, categoryOf, PROGRAMME_STAFF_ROLES } from '../adminStaff'
+import { byCategory, categoryOf, peopleRoleOf, PROGRAMME_STAFF_ROLES } from '../adminStaff'
 
 describe('the two categories', () => {
   it('puts QC with the reviewers, because QC is a reviewer too', () => {
@@ -108,5 +108,31 @@ describe('the two categories', () => {
     ] as never)
     expect(out.reviewers.map((r) => r.id)).toEqual([1, 3])
     expect(out.admins.map((r) => r.id)).toEqual([2])
+  })
+
+  describe('S6b: an invitee on People only', () => {
+    const row = (id: number, role: string, intended_role: string | null = null) => ({
+      id, name: `P${id}`, email: `p${id}@example.test`, is_super_admin: false, role, intended_role,
+      is_active: true, org_name: null, created_at: '2026-01-01T00:00:00Z',
+    })
+    const rows = [row(1, 'member', 'reviewer'), row(2, 'member', 'admin'), row(3, 'finance'), row(4, 'member')] as never
+
+    it('sorts and groups by the intended role when People asks', () => {
+      const out = byCategory(rows, true)
+      expect(out.reviewers.map((r) => r.id)).toEqual([1])
+      expect(out.admins.map((r) => r.id)).toEqual([2, 3])   // the bare member with no intent stays in no group
+    })
+
+    it('every other caller keeps the stored role: an invitee lands in no group', () => {
+      const out = byCategory(rows)
+      expect(out.reviewers).toEqual([])
+      expect(out.admins.map((r) => r.id)).toEqual([3])
+    })
+
+    it('peopleRoleOf falls back to the role', () => {
+      expect(peopleRoleOf({ role: 'member', intended_role: 'qc' })).toBe('qc')
+      expect(peopleRoleOf({ role: 'finance', intended_role: null })).toBe('finance')
+      expect(peopleRoleOf({ role: 'finance' })).toBe('finance')
+    })
   })
 })

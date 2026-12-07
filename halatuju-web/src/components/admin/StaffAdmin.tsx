@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/formatDate'
 import PermissionChips from '@/components/admin/PermissionChips'
 import StaffAvatar from '@/components/admin/StaffAvatar'
 import { roleBadgeClass } from '@/lib/roleBadge'
+import { peopleRoleOf } from '@/lib/adminStaff'
 import { switchableTo } from '@/lib/staffRole'
 import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
 import { refusalOf, scholarsRefusal } from '@/lib/staffRefusals'
@@ -126,6 +127,12 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
       <span className="mt-0.5 block text-[11px] text-ground-500">{t('admin.team.leadNote')}</span>
     </span>
   ) : null
+
+  /** S6b: a never-signed-in invitee is not a member, so their badge says what they were invited as; every
+   *  other row reads exactly as before. People screens only (the Team branch never draws this). */
+  const roleWords = (a: AdminItem) => a.intended_role
+    ? t('admin.invitedAs', { role: t(`admin.role.${a.intended_role}`) })
+    : t(`admin.role.${a.role}`)
 
   /** The status a row shows. ⚠ THE RULE ITSELF NOW LIVES IN `lib/staffStatus` (2026-09-09) —
    *  the Reviewers table needed the same one the moment Revoke arrived on it, and this file
@@ -238,8 +245,8 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
                 </span>
               ) : (
               <span className="flex flex-wrap items-center gap-1">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${roleBadge(a.role)}`}>
-                  {t(`admin.role.${a.role}`)}
+                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${roleBadge(peopleRoleOf(a))}`}>
+                  {roleWords(a)}
                 </span>
                 <PermissionChips row={a} />
               </span>
@@ -284,8 +291,8 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
                 <td className="px-4 py-3"><span className="flex flex-col gap-1">{leadCell(a)}<AlsoIn row={a} here="admins" /></span></td>
               </>) : (
               <td className="px-4 py-3">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${roleBadge(a.role)}`}>
-                  {t(`admin.role.${a.role}`)}
+                <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${roleBadge(peopleRoleOf(a))}`}>
+                  {roleWords(a)}
                 </span>
                 {/* #39 S4: what this person's set adds to (or takes from) the role. */}
                 {a.custom && <div className="mt-1"><PermissionChips row={a} /></div>}

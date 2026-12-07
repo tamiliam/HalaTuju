@@ -66,8 +66,13 @@ export interface AdminItem {
   /** M1b (TD-606): their unfinished payment runs, served on the Admins list only; the tip of a Remove greyed
    *  `run_in_progress` names it. */
   runs_in_progress?: number
+  /** S6b: the role a never-signed-in invitee was invited to; null for everyone else. A display word only:
+   *  it grants nothing, and an invitee is not a member (Invite > Sign-in > Membership > Role). */
+  intended_role?: string | null
   /** The invitation behind this person. Null when they predate the record. */
   invitation?: {
+    /** The invitation's own id (null-safe); the Waiting to reply screen will act on it. */
+    id?: number | null
     /** Decided by the server (`invitations.status_of`); never re-derived on this side. */
     status: 'invited' | 'expired' | 'no_reply' | 'accepted' | 'revoked'
     sent_at: string | null

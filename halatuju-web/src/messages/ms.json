@@ -6043,6 +6043,7 @@
     "adminEmail": "Emel pentadbir",
     "roleLabel": "Peranan",
     "roleHeader": "Peranan",
+    "invitedAs": "Dijemput sebagai {role}",
     "role": {
       "super": "Pentadbir utama",
       "reviewer": "Penilai",

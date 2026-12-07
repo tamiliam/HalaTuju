@@ -6043,6 +6043,7 @@
     "adminEmail": "நிர்வாகி மின்னஞ்சல்",
     "roleLabel": "பங்கு",
     "roleHeader": "பங்கு",
+    "invitedAs": "{role} ஆக அழைக்கப்பட்டார்",
     "role": {
       "super": "முதன்மை நிர்வாகி",
       "reviewer": "மதிப்பாய்வாளர்",

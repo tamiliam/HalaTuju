@@ -6043,6 +6043,7 @@
     "adminEmail": "Admin email",
     "roleLabel": "Role",
     "roleHeader": "Role",
+    "invitedAs": "Invited as {role}",
     "role": {
       "super": "Super admin",
       "reviewer": "Reviewer",

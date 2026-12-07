@@ -421,6 +421,26 @@ describe('the Admins tab (2026-09-09)', () => {
     expect(screen.getAllByText('Shanti Subramaniam').length).toBeGreaterThan(0)
   })
 
+  it('S6b: an invitee with an intended role is NOT seated on Admins, with or without served `tables` (the fallback never reads it)', async () => {
+    mockApi.getAdmins.mockResolvedValue({ admins: [
+      { ...ADMINS[0], first_seen_at: '2026-10-01T08:00:00Z' },
+      { ...ADMINS[0], id: 31, name: 'Invitee Admin', email: 'a@example.test', role: 'member', tables: [], intended_role: 'admin' },
+      { ...ADMINS[0], id: 32, name: 'Invitee Legacy', email: 'b@example.test', role: 'member', tables: undefined, intended_role: 'admin' },
+    ] as unknown as api.AdminItem[] })
+    await openAdmins()
+    expect(screen.queryByText('Invitee Admin')).toBeNull()
+    expect(screen.queryByText('Invitee Legacy')).toBeNull()
+    expect(screen.queryByText('admin.invitedAs')).toBeNull()
+  })
+
+  it('S6b: an invitee with an intended role of reviewer is NOT on the Reviewers table either', async () => {
+    mockApi.getAdmins.mockResolvedValue({ admins: [
+      { ...ADMINS[0], id: 33, name: 'Invitee Reviewer', email: 'c@example.test', role: 'member', tables: [], intended_role: 'reviewer' },
+    ] as unknown as api.AdminItem[] })
+    await loaded()
+    expect(screen.queryByText('Invitee Reviewer')).toBeNull()
+  })
+
   it('⚠ M1b (owner O3): offers NO Revoke, Restore or Delete here — they moved to Staff', async () => {
     await openAdmins()
     expect(screen.queryByText('admin.revoke')).toBeNull()
