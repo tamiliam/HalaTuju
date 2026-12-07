@@ -12,8 +12,9 @@ All notable changes to this project will be documented in this file.
 - Narrower on purpose: two test-built trailer shapes that passed before now stop at the rule (a comment line between the last row and 'trailer', and 'trailer' on the last row's line). No genuine file has either. Three test-built files with a bad row (I5) are still refused, now by the rule first.
 - Tests updated for that: tests/test_ocr20_dup_keys.py and tests/test_pdf_object_identity.py (each case still checked with the rule off, so the older checks keep their cover).
 - Version: offer_parse 2.10.11.
-- Tests: new tests/test_pdf_xref_row_grammar.py (21 tests); tests/test_pdf_shifted_rows.py updated (46 tests); 10 mutants, all killed.
+- Tests: new tests/test_pdf_xref_row_grammar.py (22 tests); tests/test_pdf_shifted_rows.py updated (46 tests); 10 mutants, all killed.
 - Review round 1: PASS WITH FIXES, no must-fix; two tests added, no logic change. They pin that a NUL byte between the table's words is refused like a tab or form feed, and that rows written straight after the count are refused by the walk's own table check.
+- Review round 2: PASS, no must-fix, no logic change. 105,014 built files with paired edits in the table: every file that passed the gate had the same text in pdfium. 103 more built cases (which table each reader uses, hybrid files, encrypted files, bytes before the header, doubled and shifted-rows files, free rows): no hole. 11 fresh mutants, all killed. Two notes logged as TD-950 (not built, freeze). The seven replay tests that fail only on Windows are logged as TD-951. The test count of `tests/test_pdf_xref_row_grammar.py` is corrected to 22.
 
 ### fix: TD-NEW-gate-genuine-refusals item 4 batch 3 - a file written twice is read as its first half (2026-12-07)
 
