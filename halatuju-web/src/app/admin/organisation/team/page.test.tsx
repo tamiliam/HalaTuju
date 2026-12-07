@@ -410,10 +410,10 @@ describe('the Admins tab (2026-09-09)', () => {
     expect(screen.queryByText('Kavitha Raman')).toBeNull()
   })
 
-  it('2026-12-01 (owner): an active admin who never signed in is not on the Admins table (Invitations only); a revoked one stays', async () => {
+  it('S6b (owner order): an invitee holds no membership, so the served `tables` seats them nowhere; a revoked row stays', async () => {
     mockApi.getAdmins.mockResolvedValue({ admins: [
       { ...ADMINS[0], first_seen_at: '2026-10-01T08:00:00Z' },
-      { ...ADMINS[0], id: 21, name: 'Pending Admin', role: 'admin', first_seen_at: null },
+      { ...ADMINS[0], id: 21, name: 'Pending Admin', role: 'member', tables: [], first_seen_at: null },
       { ...ADMINS[1], first_seen_at: null },                              // revoked, never in: keeps Restore's row
     ] as unknown as api.AdminItem[] })
     await openAdmins()
@@ -554,21 +554,20 @@ describe('what the reviewers table gained (2026-09-09)', () => {
     expect(ui().queryByText('admin.restore')).toBeNull()
   })
 
-  it('lead ruling B (2026-12-02): a pending invitee is LISTED, labelled "Not signed in yet", never Active', async () => {
+  it('S6b (owner Q5): a reviewer with every switch off stays listed; no "Not signed in yet" pill is drawn here', async () => {
     mockApi.listReviewers.mockResolvedValue({
       reviewers: [
         { ...REVIEWERS[0], signed_in: true },
-        { ...REVIEWERS[0], id: 77, name: 'Pending Person', email: 'pending@example.org', signed_in: false },
+        { ...REVIEWERS[0], id: 77, name: 'Switches Off', email: 'off@example.org', signed_in: true,
+          tables: ['reviewers'] },
       ] as unknown as api.AdminReviewer[],
       programmes: giftChoices,
     })
     render(<AdminReviewersList />)
-    await waitFor(() => expect(screen.getAllByText('Pending Person').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('Switches Off').length).toBeGreaterThan(0))
     for (const where of [ui(), within(cards())]) {
-      expect(where.getByTestId('reviewer-not-signed-in-77').textContent).toBe('admin.team.notSignedIn')
-      expect(where.queryByTestId('reviewer-not-signed-in-5')).toBeNull()
-      // One Active chip only: the signed-in reviewer's. The pending row's label replaced its own.
-      expect(where.getAllByText('admin.reviewers.status.active')).toHaveLength(1)
+      expect(where.queryByTestId('reviewer-not-signed-in-77')).toBeNull()
+      expect(where.getAllByText('admin.reviewers.status.active')).toHaveLength(2)
     }
   })
 
@@ -823,7 +822,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
   it('Add Reviewer lists the server candidates and adds the one picked', async () => {
     mockApi.getTeamCandidates.mockResolvedValue({ table: 'reviewers', candidates: [
       { id: 32, name: 'Sampel T', email: 'sampel@example.org', lead: true, mentor_only: false,
-        signed_in: true, tables: ['admins'], consequences: [] }] })
+        tables: ['admins'], consequences: [] }] })
     mockApi.changeTeamTable.mockResolvedValue({ id: 32, table: 'reviewers', action: 'add', dry_run: true,
       role: 'org_admin', role_changed: false, added: ['review'], removed: [], consequences: [],
       finance_check_off: false, opens_admin_pages: false })
@@ -840,18 +839,14 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
       'reviewers', 32, 'add', false, { token: 'tok' }))
   })
 
-  it('Add sheet: a never-signed-in invitee stays addable but reads "Not signed in yet"; a signed-in one does not (2026-12-02)', async () => {
+  it('Add sheet (owner Q1): members only, so no candidate carries a "Not signed in yet" label', async () => {
     mockApi.getTeamCandidates.mockResolvedValue({ table: 'reviewers', candidates: [
-      { id: 41, name: 'Pending P', email: 'pending@example.org', lead: false, mentor_only: false,
-        signed_in: false, tables: [], consequences: [] },
       { id: 42, name: 'Working W', email: 'working@example.org', lead: false, mentor_only: false,
-        signed_in: true, tables: [], consequences: [] }] })
+        tables: [], consequences: [] }] })
     await loaded()
     fireEvent.click(screen.getByTestId('team-add-reviewers-open'))
-    const pending = await screen.findByTestId('team-candidate-41')
-    expect(within(pending).getByTestId('team-candidate-not-signed-in-41').textContent).toBe('admin.team.notSignedIn')
-    expect((pending as HTMLButtonElement).disabled).toBe(false)
-    const working = screen.getByTestId('team-candidate-42')
+    const working = await screen.findByTestId('team-candidate-42')
+    expect((working as HTMLButtonElement).disabled).toBe(false)
     expect(within(working).queryByTestId('team-candidate-not-signed-in-42')).toBeNull()
   })
 

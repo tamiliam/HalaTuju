@@ -165,7 +165,6 @@ const ALLOWED: Entry[] = [
   ['components/admin/StaffAdmin.tsx', "orgAdmin={a.role === 'org_admin'}", 1, 'TARGET', 'an organisation admin row is labelled as one'],
   ['components/admin/StaffAdmin.tsx', "a.role === 'org_admin' && a.is_active && a.owning_org_id", 1, 'TARGET', 'the sole organisation admin cannot be removed'],
   ['components/admin/StaffAdmin.tsx', "x.role === 'org_admin' && x.is_active", 1, 'TARGET', 'the sole organisation admin cannot be removed'],
-  ['components/admin/PermissionEditor.tsx', "['reviewer', 'qc'].includes(view.role)", 1, 'TARGET', 'the edited person\'s unlisted keys'],
   ['components/admin/person/MentorGroupPage.tsx', "mentor?.mentor.staff_role === 'org_admin'", 1, 'TARGET', 'the mentor shown is an organisation admin'],
   ['components/admin/person/ReviewerGroupPage.tsx', "data.reviewer?.role === 'org_admin'", 1, 'TARGET', 'the reviewer shown is an organisation admin'],
   ['components/mentors/MentorsAdmin.tsx', "m.staff_role !== 'member'", 1, 'TARGET', 'returning mentors are staff, not members'],
@@ -289,8 +288,9 @@ describe('TD-623 / A10 (web): a role name is never a permission gate', () => {
     // About 90% of the 156 hits counted when this floor was set (TD-623 review): a scan that quietly loses a
     // pattern or a directory falls through it. S3 / M4b (23 Nov): 137 hits after the sprint DELETED the four
     // money role reads in `sponsorDetail.ts` (served flags now); the floor follows a deletion, never a lost
-    // read — the next test still pins every kept entry's exact count.
-    expect(HITS.length).toBeGreaterThanOrEqual(137)
+    // read — the next test still pins every kept entry's exact count. S6b: 136 after the PermissionEditor
+    // `unlisted` role read went with the would_leave_people hint (owner Q5).
+    expect(HITS.length).toBeGreaterThanOrEqual(136)
     expect(HITS.some((h) => h.file === 'lib/superRole.ts')).toBe(true)
   })
 

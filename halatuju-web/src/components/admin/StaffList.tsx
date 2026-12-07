@@ -144,7 +144,12 @@ export default function StaffList({ token, canManage, viewerSuper, onChanged }: 
       if (row.kind === 'mentor' && row.mentor_id) {
         await mentorAction(row.mentor_id, going ? 'deactivate' : 'reactivate', { token })
       } else {
-        await revokeAdmin(row.id, going ? 'revoke' : 'restore', { token })
+        const r = await revokeAdmin(row.id, going ? 'revoke' : 'restore', { token })
+        // S6b: Revoke of a never-signed-in invitee deletes them; a sign-in left behind is said, never a silent success.
+        if (r?.login === 'failed') {
+          setMessage({ type: 'warning', text: t('admin.staff.erasedLoginFailed', { name: row.name }) })
+          return
+        }
       }
       setMessage({ type: 'success', text: t(going ? 'admin.staff.suspended' : 'admin.staff.restored', { name: row.name }) })
     } catch (e) { refused(e) } finally { after(row.id) }
@@ -158,8 +163,9 @@ export default function StaffList({ token, canManage, viewerSuper, onChanged }: 
       const r = row.kind === 'mentor' && row.mentor_id
         ? await deleteMentor(row.mentor_id, { token }, archive)
         : await deleteAdmin(row.id, { token }, archive)
-      setMessage({ type: r?.login === 'failed' ? 'warning' : 'success',
-                   text: t(archive ? 'admin.staff.archived' : 'admin.staff.erased', { name: row.name }) })
+      setMessage(r?.login === 'failed'
+        ? { type: 'warning', text: t('admin.staff.erasedLoginFailed', { name: row.name }) }
+        : { type: 'success', text: t(archive ? 'admin.staff.archived' : 'admin.staff.erased', { name: row.name }) })
     } catch (e) { refused(e) } finally { setDeleting(null); after(row.id) }
   }
 

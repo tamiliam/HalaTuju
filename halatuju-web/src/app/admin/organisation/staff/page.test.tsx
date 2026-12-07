@@ -594,6 +594,16 @@ describe('cancelling an invitation sent by mistake (TD-214)', () => {
     await waitFor(() => expect(screen.getByText('admin.invitations.cancelFailed')).toBeTruthy())
   })
 
+  it('S6b: a sign-in that could not be checked says so in plain words (login_cleanup_failed)', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true)
+    mockApi.cancelInvitation.mockRejectedValue(
+      Object.assign(new Error('x'), { status: 502, code: 'login_cleanup_failed' }))
+    await loaded()
+    fireEvent.click(screen.getByText('admin.invitations.cancel'))
+    await waitFor(() => expect(screen.getByText('admin.refusal.login_cleanup_failed')).toBeTruthy())
+    expect(screen.queryByText('admin.invitations.cancelFailed')).toBeNull()
+  })
+
   it('S1b: says in plain words that their cases must be handed on when the server answers has_unfinished_work', async () => {
     jest.spyOn(window, 'confirm').mockReturnValue(true)
     mockApi.cancelInvitation.mockRejectedValue(

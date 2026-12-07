@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n'
 import { effectiveRole } from '@/lib/navigation'
 import { holdsDoor, mayOpen } from '@/lib/pageGuard'
 import { hasPerm } from '@/lib/staffPermissions'
+import { refusalOf } from '@/lib/staffRefusals'
 import { teamTabHref } from '@/lib/teamPaths'
 import {
   cancelInvitation, getInvitations, inviteSponsor,
@@ -226,7 +227,9 @@ export default function OrganisationInvitationsPage() {
         : { type: 'success', text: t('admin.invitations.cancelled') })
     } catch (e) {
       const hasWork = (e as { code?: string } | null)?.code === 'has_unfinished_work'
-      setMessage({ type: 'warning', text: t(hasWork ? 'admin.invitations.cancelHasWork' : 'admin.invitations.cancelFailed') })
+      // S6b: a sign-in that could not be checked (502 `login_cleanup_failed`) has its own words.
+      setMessage({ type: 'warning', text: (hasWork ? null : refusalOf(e, t))
+        ?? t(hasWork ? 'admin.invitations.cancelHasWork' : 'admin.invitations.cancelFailed') })
     } finally {
       setResendingId(null)
       void load()
@@ -260,7 +263,11 @@ export default function OrganisationInvitationsPage() {
     try {
       await inviteSponsor({ email: row.email, name: row.name }, { token })
       setMessage({ type: 'success', text: t('admin.invitations.resent') })
-    } catch {
+    } catch (e) {
+      // S6b: `no_intended_role` / `invite_record_failed` have their own words; a plain 502 (letter
+      // not sent) keeps the row-below wording.
+      const words = refusalOf(e, t)
+      if (words) { setMessage({ type: 'warning', text: words }); return }
       // The endpoint answers 502 when the letter did not go, and records the reason on the row —
       // so the banner says it failed and the reloaded row says why. Both, not one.
       setMessage({ type: 'warning', text: t('admin.invitations.resendFailed') })

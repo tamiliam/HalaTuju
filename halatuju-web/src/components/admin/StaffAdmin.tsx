@@ -20,7 +20,7 @@ import StaffAvatar from '@/components/admin/StaffAvatar'
 import { roleBadgeClass } from '@/lib/roleBadge'
 import { switchableTo } from '@/lib/staffRole'
 import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
-import { scholarsRefusal } from '@/lib/staffRefusals'
+import { refusalOf, scholarsRefusal } from '@/lib/staffRefusals'
 import { AlsoIn, RemoveControl } from '@/components/admin/TeamTables'
 import StaffActions from '@/components/admin/StaffActions'
 
@@ -345,7 +345,7 @@ export function useStaffAdmin(token: string | null | undefined, wantOrgs = false
     // O18 (M1a review): Revoke is refused `has_scholars` while they mentor anyone — said in the reader's language.
     setMessage({ type: code === 'already_on_team' ? 'warning' : 'error', text: code === 'last_org_admin'
       ? t('admin.administration.lastOrgAdmin')
-      : scholarsRefusal(err, t) ?? (err instanceof Error ? err.message : t('admin.actionFailed')) })
+      : scholarsRefusal(err, t) ?? refusalOf(err, t) ?? (err instanceof Error ? err.message : t('admin.actionFailed')) })
   }, [t])
 
   const invite = useCallback(async (data: Parameters<typeof inviteAdmin>[0]) => {
@@ -374,7 +374,11 @@ export function useStaffAdmin(token: string | null | undefined, wantOrgs = false
     if (!window.confirm(t(a.is_active ? 'admin.reviewers.revokeConfirm'
       : 'admin.reviewers.restoreConfirm', { name: a.name }))) return
     setBusyId(a.id)
-    try { await revokeAdmin(a.id, a.is_active ? 'revoke' : 'restore', { token }); load() }
+    try {
+      const r = await revokeAdmin(a.id, a.is_active ? 'revoke' : 'restore', { token })
+      if (r?.login === 'failed') setMessage({ type: 'warning', text: t('admin.staff.erasedLoginFailed', { name: a.name }) })
+      load()
+    }
     catch (err) { onError(err) } finally { setBusyId(null) }
   }, [token, load, onError, t])
 

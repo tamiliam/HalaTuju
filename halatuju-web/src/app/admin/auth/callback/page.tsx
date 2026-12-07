@@ -16,6 +16,10 @@ export default function AdminAuthCallbackPage() {
   const { t } = useT()
   const [error, setError] = useState<string | null>(null)
   const [detail, setDetail] = useState<string>('')
+  // S6b: a `sign_in_retry` answer is a hiccup, not a refusal. The session is kept, and this
+  // counter re-runs the effect when the person presses Try again.
+  const [retryable, setRetryable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   // #86: the remembered `next`, taken (and so cleared) ONCE per mount, before any path can return —
   // an error leaves nothing behind for a later sign-in, and the dev StrictMode second run of the
   // effect reads this ref, not the already-emptied store.
@@ -91,6 +95,11 @@ export default function AdminAuthCallbackPage() {
           }
         )
         const role = await res.json()
+        if (role?.code === 'sign_in_retry') {
+          setRetryable(true)
+          setError(t('errors.signInRetry'))
+          return
+        }
         if (!role.is_admin) {
           // Clear ONLY this admin-scope session. `scope: 'local'` matters: the default
           // (global) revokes EVERY session for this Supabase user — so a person who is
@@ -118,7 +127,7 @@ export default function AdminAuthCallbackPage() {
         return
       }
     })
-  }, [router])
+  }, [router, attempt])
 
   if (error) {
     return (
@@ -127,6 +136,16 @@ export default function AdminAuthCallbackPage() {
           <p className="text-critical-600 mb-4">{error}</p>
           {detail && (
             <p className="mb-4 break-all font-mono text-xs text-ground-400">{detail}</p>
+          )}
+          {retryable && (
+            <button
+              type="button"
+              data-testid="callback-try-again"
+              onClick={() => { setError(null); setDetail(''); setRetryable(false); setAttempt((n) => n + 1) }}
+              className="mb-3 mr-4 inline-flex min-h-11 items-center text-primary-600 hover:underline"
+            >
+              {t('common.retry')}
+            </button>
           )}
           <Link href="/admin/login" className="inline-flex min-h-11 items-center text-primary-600 hover:underline">
             {t('login.backToLogin')}
