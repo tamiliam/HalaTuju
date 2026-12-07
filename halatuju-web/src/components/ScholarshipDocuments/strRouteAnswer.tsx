@@ -11,7 +11,7 @@
  * - If the server still refuses 'str' (400 `str_not_on_file`), that is an answer, not a failed
  *   save: the line under Q1 says to upload the STR (`documentsTab.income.strNotOnFile`), the
  *   general "Not saved / Try again" alert stays away (retrying would only be refused again), and
- *   the rest of the patch is saved without the route.
+ *   the rest of the patch is saved without the route (only fields not saved again since).
  *
  * "On file" is an STR in the student's documents list, which shows LIVE documents only. A first
  * STR upload is created staged and goes live when its read promotes it, so it shows here only
@@ -44,7 +44,11 @@ export function useStrRouteAnswer<A extends Answers>({ appId, token, savedRoute,
   route: string
   save: (patch: Patch) => unknown
   setAns: (f: (a: A) => A) => void
-  saves: { begin: (patch: Patch) => SaveTicket; settle: (ticket: SaveTicket, ok: boolean) => void }
+  saves: {
+    begin: (patch: Patch) => SaveTicket
+    settle: (ticket: SaveTicket, ok: boolean) => void
+    isLatest: (ticket: SaveTicket, k: string) => boolean
+  }
   onChange?: () => void
   t: (key: string) => string
 }): { pick: (v: string) => void; save: (patch: Patch) => unknown; note: ReactNode } {
@@ -70,8 +74,11 @@ export function useStrRouteAnswer<A extends Answers>({ appId, token, savedRoute,
       setRefused(true)
       refusedFor.current = strKey
       persisted.current = false
-      const rest = Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'income_route'))
-      if (Object.keys(rest).length) save(rest)   // the whole PATCH was refused; keep the other answers
+      // The whole PATCH was refused; keep the other answers, but only those not changed since (a
+      // newer save of a field speaks for it, so the old value must not overwrite it).
+      const rest = Object.fromEntries(Object.entries(patch)
+        .filter(([k]) => k !== 'income_route' && saves.isLatest(ticket, k)))
+      if (Object.keys(rest).length) save(rest)
     }
   }
 

@@ -144,6 +144,42 @@ describe('request #88 — the line under Q1 (S1, N1)', () => {
     expect(note()).toBeUndefined()
   })
 
+  it('a refused retry does not re-save an answer the student changed while it was in flight', async () => {
+    let refuse: (e: Error) => void = () => {}
+    const replies: Array<() => Promise<never>> = [
+      async () => { throw new Error('offline') },                      // Yes: the route fails
+      async () => { throw new Error('offline') },                      // Mother: the earner fails
+      () => new Promise<never>((_r, rej) => { refuse = rej }),         // Try again: held in flight
+    ]
+    mockApi.updateScholarshipDetails.mockImplementation(async () => (replies.shift() ?? (async () => ({} as never)))())
+    render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
+    await click('yes')
+    await click('earner.mother')
+    await click('tryAgain')
+    expect(patches().at(-1)).toEqual({ income_route: 'str', income_earner: 'mother' })
+    await click('earner.guardian')                                     // a newer answer, saved
+    await act(async () => { refuse(refusal()) })
+    const earners = patches().filter((p) => 'income_earner' in p).map((p) => p.income_earner)
+    expect(earners.at(-1)).toBe('guardian')                            // the old 'mother' is not re-sent
+    expect(note()).toBe('documentsTab.income.strNotOnFile')
+  })
+
+  it('a refused retry still keeps an answer nothing newer replaced', async () => {
+    let refuse: (e: Error) => void = () => {}
+    const replies: Array<() => Promise<never>> = [
+      async () => { throw new Error('offline') },
+      async () => { throw new Error('offline') },
+      () => new Promise<never>((_r, rej) => { refuse = rej }),
+    ]
+    mockApi.updateScholarshipDetails.mockImplementation(async () => (replies.shift() ?? (async () => ({} as never)))())
+    render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
+    await click('yes')
+    await click('earner.mother')
+    await click('tryAgain')
+    await act(async () => { refuse(refusal()) })
+    expect(patches().at(-1)).toEqual({ income_earner: 'mother' })
+  })
+
   it('any other failure still shows "Not saved / Try again"', async () => {
     mockApi.updateScholarshipDetails.mockRejectedValue(new Error('offline'))
     render(el({ income_route: 'salary', receives_str: false }, [STR_DOC]))
