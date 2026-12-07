@@ -38,8 +38,8 @@ class TestReviewerAssignment(TestCase):
             first_seen_at=timezone.now(), supabase_user_id='rev2-uid', role='reviewer', is_active=True,
             name='Reviewer Two', email='rev2@example.com',
         )
-        cls.viewer = PartnerAdmin.objects.create(
-            supabase_user_id='view-uid', role='admin', is_active=True,
+        cls.viewer = PartnerAdmin.objects.create(   # signed in: refused as not a reviewer (S6b A2)
+            first_seen_at=timezone.now(), supabase_user_id='view-uid', role='admin', is_active=True,
             name='Viewer', email='view@example.com',
         )
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
@@ -241,8 +241,8 @@ class TestReviewerAssignment(TestCase):
 
     def test_cannot_assign_a_partner(self):
         # A partner (org rep) has no review role and cannot be assigned work.
-        partner = PartnerAdmin.objects.create(
-            supabase_user_id='partner-assign-uid', role='partner', is_active=True,
+        partner = PartnerAdmin.objects.create(   # signed in: the point is the role, not the sign-in
+            first_seen_at=timezone.now(), supabase_user_id='partner-assign-uid', role='partner', is_active=True,
             name='Partner', email='partner-assign@example.com')
         self._auth('super-uid')
         r = self._assign(partner.id)

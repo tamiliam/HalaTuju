@@ -115,6 +115,7 @@ class TestL2AQcRejectIsOneRow(_Backfill):
         if self.app.assigned_to_id:
             _created(self.app.assigned_to, timezone.now() + timedelta(hours=1))
             PartnerAdmin.objects.filter(pk=self.app.assigned_to_id).update(first_seen_at=None)   # as recorded
+        PartnerAdmin.objects.filter(pk__in=(self.qc.pk, self.oa.pk)).update(first_seen_at=None)   # as recorded
         reopen = DecisionReopen.objects.create(application=self.app, reopened_by='qc@example.test',
                                                reason='x')
         DecisionReopen.objects.filter(pk=reopen.pk).update(created_at=LONG_AGO)

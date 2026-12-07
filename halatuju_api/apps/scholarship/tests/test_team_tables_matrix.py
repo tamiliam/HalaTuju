@@ -400,7 +400,7 @@ class AccessMatrix(TestCase):
                 kw['mentor'] = m
             if spec['role'] == 'partner':
                 kw['org'] = make_org()
-            cls.people[shape] = make_admin(spec['role'], first_seen_at=None, **kw)   # recorded: never signed in
+            cls.people[shape] = make_admin(spec['role'], **kw)   # signed in: acting staff (S6b A2)
 
     def _fill(self, route):
         """The route with each `<conv:name>` replaced by a real object of organisation A, or MISSING."""
@@ -467,10 +467,11 @@ class AccessMatrix(TestCase):
         self.assertEqual(st.tables(self.people['qc_spending']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['reviewer_payments_check']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['finance_custom']), ('admins', 'reviewers'))
-        # S6b (owner 6 Dec: only members hold roles): the recorded shapes never signed in, so they sit at
-        # Mentors only once signed in (`mentors_now`); the fixtures stay as recorded (copies per test).
+        # S6b (owner 6 Dec: only members hold roles): a shape that never signed in sits at Mentors only once
+        # signed in (`mentors_now`); S6b A2 signs the shapes in, so the row is read unsigned first (copies per test).
         for shape, tables in (('reviewer_mentor', ('reviewers', 'mentors')), ('admin_mentor', ('admins', 'mentors'))):
             person = self.people[shape]
+            person.first_seen_at = None
             self.assertEqual(st.tables(person), tables[:1], shape)
             person.first_seen_at = timezone.now()
             self.assertEqual(st.tables(person), tables, shape)
@@ -601,7 +602,7 @@ class CreditDoors(TestCase):
                                                   status='approved')
         cls.maker = make_admin('admin', owning_org=cls.org)
         cls.rohini = make_admin('reviewer', owning_org=cls.org,
-                                permissions=['review', 'see_all', 'spending'], first_seen_at=None)
+                                permissions=['review', 'see_all', 'spending'])
 
     def test_she_reads_the_credit_screen_but_records_signs_and_voids_nothing(self):
         client = authed_client(self.rohini)

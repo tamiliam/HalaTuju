@@ -132,6 +132,7 @@ class TestNoTwinOfALiveRow(_World):
         self.assertEqual(report['skipped'][(str(V.ASSIGNED), backfill.AFTER_LIVE)], 1)
 
     def test_with_no_live_row_the_cutoff_is_the_moment_it_started(self):
+        PartnerAdmin.objects.filter(pk=self.oa.pk).update(first_seen_at=None)   # as recorded: no sign-in to rebuild
         start = timezone.now()
         self._event(when=start + timedelta(seconds=30))     # "during the run"
         report = self.report(now=start)

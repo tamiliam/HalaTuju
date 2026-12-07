@@ -214,7 +214,7 @@ class Remove(_Base):
         self.assertEqual(st.tables(rohini), ('reviewers',))
 
     def test_rohini_leaves_reviewers_and_becomes_an_admin_with_her_admin_keys(self):
-        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
+        rohini = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
         dry = self.act(self.lead, 'reviewers', rohini, 'remove', dry_run=True).json()
         self.assertTrue(dry['opens_admin_pages'])                 # Q2b: a GAIN, said in plain words first
         self.assertEqual(self.act(self.lead, 'reviewers', rohini, 'remove').status_code, 200)
@@ -355,13 +355,13 @@ class OrgAdminJoinsReviewers(_Base):
         stored = self.fresh(self.lead).permissions        # a body without page keys keeps them (M2b)
         self.assertEqual(stored[:4], ['review', 'see_all', 'scholars', 'qc'])   # scholars.approve implies scholars
         self.assertEqual(set(stored[4:]), set(ORG_ADMIN_MIGRATED) - set(sp.ORG_ADMIN_KEYS))
-        fellow = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        fellow = make_admin('org_admin', owning_org=self.org)
         r = authed_client(fellow).patch(f'/api/v1/admin/admins/{self.lead.pk}/permissions/',
                                         {'permissions': ['see_all']}, format='json')
         self.assertEqual(r.status_code, 404)
 
     def test_a_fellow_org_admin_cannot_add_them(self):
-        fellow = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        fellow = make_admin('org_admin', owning_org=self.org)
         self.assertEqual(self.act(fellow, 'reviewers', self.lead, 'add').status_code, 404)
         self.assertNotIn(self.lead.pk, self.candidates(fellow, 'reviewers'))
         self.assertEqual(self.fresh(self.lead).permissions, list(ORG_ADMIN_MIGRATED))
@@ -373,7 +373,7 @@ class OrgAdminJoinsReviewers(_Base):
         self.assertEqual(self.fresh(self.lead).permissions, list(ORG_ADMIN_MIGRATED))
 
     def test_another_organisation_is_refused(self):
-        theirs = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
+        theirs = make_admin('org_admin', owning_org=self.other)
         self.assertEqual(self.act(self.lead, 'reviewers', theirs, 'add').status_code, 404)
         self.assertEqual(self.act(theirs, 'reviewers', self.lead, 'add').status_code, 404)
 
@@ -407,7 +407,7 @@ class OrgAdminJoinsReviewers(_Base):
         self.assertIn(self.lead.pk, listed())
         # M3b E3 (owner 2026-11-14): nobody gives a case to themselves; the other org admin and a super may.
         self.assertFalse(may_assign_to(self.fresh(self.lead), self.fresh(self.lead)))
-        fellow = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        fellow = make_admin('org_admin', owning_org=self.org)
         self.assertTrue(may_assign_to(fellow, self.fresh(self.lead)))
         self.assertTrue(may_assign_to(make_admin('super', super_admin=True), self.fresh(self.lead)))
         for caller, picks in ((self.lead, False), (fellow, True)):
@@ -502,12 +502,12 @@ class PaymentChainUnchanged(TestCase):
 
     def test_a_finance_person_is_an_admin_with_approve_and_the_chain_reads_keys(self):
         org = make_org()
-        fin = make_admin('finance', owning_org=org, first_seen_at=None)
+        fin = make_admin('finance', owning_org=org)
         self.assertEqual(st.tables(fin), ('admins',))
         self.assertEqual(sta.table_keys(fin, sta.ADMINS), ['payments_approve'])
         self.assertTrue(fin.has_perm('payments_approve'))
         self.assertFalse(fin.has_perm('payments_prepare'))
-        adm = make_admin('admin', owning_org=org, first_seen_at=None)
+        adm = make_admin('admin', owning_org=org)
         self.assertTrue(adm.has_perm('payments_prepare'))
         self.assertFalse(adm.has_perm('payments_approve'))
         self.assertEqual([a.pk for a in sp.holders(org, 'payments_approve')], [fin.pk])
@@ -540,7 +540,7 @@ class ChangeRoleUnderT2(TestCase):
             self.assertEqual((person.role, person.permissions), (start, stored))
 
     def test_finance_to_admin_keeps_exactly_payments_approve(self):
-        fin = make_admin('finance', owning_org=self.org, first_seen_at=None)
+        fin = make_admin('finance', owning_org=self.org)
         r = self.switch(fin, 'admin', dry_run=True)
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertFalse(r.json()['permissions_reset'])

@@ -241,7 +241,7 @@ class TestSavingAndHistory(TestCase):
         self.assertEqual(sp.resolve(_fresh(target)), ())
 
     def test_revoke_and_restore_keep_the_set(self):
-        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        target = make_admin('reviewer', owning_org=self.org)
         _patch(self.org_admin, target, ['review', 'spending'])
         client = authed_client(self.org_admin)
         for action in ('revoke', 'restore'):
@@ -273,7 +273,7 @@ class TestCasesAreNeverStranded(TestCase):
     def test_a_reviewer_holding_a_case_may_swap_review_for_qc_but_not_drop_both(self):
         # Sprint LABELS review round: the rule is the holder's (`is_review_target` on the set the edit
         # leaves). `['qc']` is stored as `see_all` + `qc`, so the case stays openable: allowed (was 409).
-        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        target = make_admin('reviewer', owning_org=self.org)
         make_application('assigned', reviewer=target, cohort=self.cohort)
         # Neither key: the STRANDING rule refuses (S6b, owner Q5: was 400 would_leave_people; they stay a Reviewer).
         r = _patch(self.org_admin, target, ['spending'])
@@ -286,7 +286,7 @@ class TestCasesAreNeverStranded(TestCase):
 
     def test_taking_both_review_and_see_all_from_somebody_holding_a_case_is_refused(self):
         # The stranding rule itself, on a label People's rule does not catch first.
-        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'], first_seen_at=None)
+        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'])
         before = _fresh(target).permissions
         make_application('assigned', reviewer=target, cohort=self.cohort)
         for dry in (True, False):
@@ -301,7 +301,7 @@ class TestCasesAreNeverStranded(TestCase):
 
     def test_an_admin_dropping_review_but_keeping_see_all_stays_in_reviewers_and_is_allowed(self):
         """S6b (owner Q5, Q8): dropping `review` keeps them in Reviewers (was 409 has_open_cases): not stranded."""
-        target = make_admin('admin', owning_org=self.org, permissions=['see_all', 'review'], first_seen_at=None)
+        target = make_admin('admin', owning_org=self.org, permissions=['see_all', 'review'])
         app = make_application('assigned', reviewer=target, cohort=self.cohort)
         r = _patch(self.org_admin, target, ['see_all'])
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -312,7 +312,7 @@ class TestCasesAreNeverStranded(TestCase):
     def test_an_org_admin_dropping_review_but_keeping_see_all_stays_in_reviewers_and_is_allowed(self):
         """S6b (owner Q5, Q8): as for an Admin; the Reviewers seat is a membership (was 409 has_open_cases)."""
         lead = make_admin('org_admin', owning_org=self.org, uid='strand-lead',
-                          permissions=['see_all', 'review'], first_seen_at=None)
+                          permissions=['see_all', 'review'])
         app = make_application('assigned', reviewer=lead, cohort=self.cohort)
         self.assertTrue(holder_can_review(_fresh(lead)))
         boss = make_admin('super', uid='strand-boss', first_seen_at=None)
@@ -323,7 +323,7 @@ class TestCasesAreNeverStranded(TestCase):
         self.assertFalse(needs_new_holder(app))
 
     def test_removing_see_all_from_an_admin_holding_a_case_is_refused_unless_review_stays(self):
-        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        target = make_admin('admin', owning_org=self.org)
         make_application('assigned', reviewer=target, cohort=self.cohort)      # a super's R1 choice
         r = _patch(self.org_admin, target, ['spending', 'payments_prepare'])
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_open_cases'))
@@ -341,7 +341,7 @@ class TestCasesAreNeverStranded(TestCase):
         # TD-622 (sprint LABELS): the editor keeps a Reviewer-label row on `review` or `qc`, and `qc` brings
         # `see_all`, so it can no longer leave a REVIEWER unable to hold a case. It still can for an Admin
         # label holding `review` (in Reviewers by the key), so the race is driven through the editor there.
-        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'], first_seen_at=None)
+        target = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'])
         stale = PartnerAdmin.objects.get(pk=target.pk)          # holds `review` in memory
         r = _patch(self.org_admin, target, ['spending'])
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -631,7 +631,7 @@ class TestReviewFixes(TestCase):
     def test_a_reopened_decision_counts_as_a_held_case(self):
         # Sprint LABELS review round: a Reviewer moved to `qc` keeps `see_all` and may still hold the case,
         # so the stranding edit is an Admin label giving up `review`.
-        rev = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'], first_seen_at=None)
+        rev = make_admin('admin', owning_org=self.org, permissions=['review', 'spending'])
         make_application('rejected', reviewer=rev, cohort=self.cohort,
                          decision_reopened_at=timezone.now())
         r = _patch(self.org_admin, rev, ['spending'])
@@ -639,7 +639,7 @@ class TestReviewFixes(TestCase):
 
     # 7 (LOW) — the caller-aware rule, on the locked row.
     def test_an_org_admin_cannot_hand_a_case_to_a_non_review_holder_through_the_service(self):
-        adm = make_admin('admin', owning_org=self.org, first_seen_at=None)          # an R1 target for a super only
+        adm = make_admin('admin', owning_org=self.org)          # an R1 target for a super only
         app = make_application('profile_complete', cohort=self.cohort)
         with self.assertRaises(AssignmentError) as caught:
             assign_reviewer(app, reviewer=adm, by_admin=self.org_admin)
@@ -713,17 +713,17 @@ class TestPersonPageReadsTheHistory(TestCase):
         self.assertTrue(self._get(self.super).json()['history'][0]['by_super'])
 
     def test_another_organisations_admin_is_404_and_admin_or_finance_403(self):
-        stranger = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
+        stranger = make_admin('org_admin', owning_org=self.other)
         self.assertEqual(self._get(stranger).status_code, 404)
         for role in ('admin', 'finance'):
-            self.assertEqual(self._get(make_admin(role, owning_org=self.org, first_seen_at=None)).status_code, 403)
+            self.assertEqual(self._get(make_admin(role, owning_org=self.org)).status_code, 403)
 
     def test_a_person_moved_to_another_organisation_shows_none_of_the_old_ones_history(self):
         # A cancelled invite re-sent into another organisation reuses the row (`bring_back`).
         moved = make_admin('finance', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, moved, ['spending', 'payments_approve'])
         PartnerAdmin.objects.filter(pk=moved.pk).update(owning_organisation=self.other)
-        their_lead = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
+        their_lead = make_admin('org_admin', owning_org=self.other)
         res = self._get(their_lead, moved)
         self.assertEqual(res.json()['history'], [])
         self.assertNotIn(self.org_admin.email, str(res.content))

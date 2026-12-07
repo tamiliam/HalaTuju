@@ -148,21 +148,21 @@ class TheDetailPage(_Base):
         for caller in (self.lead, self.officer, sup):
             self.assertEqual(self.detail(caller).status_code, 200)
         refused = {
-            'reviewer': make_admin('reviewer', owning_org=self.org, first_seen_at=None),
-            'qc': make_admin('qc', owning_org=self.org, first_seen_at=None),
-            'finance': make_admin('finance', owning_org=self.org, first_seen_at=None),
+            'reviewer': make_admin('reviewer', owning_org=self.org),
+            'qc': make_admin('qc', owning_org=self.org),
+            'finance': make_admin('finance', owning_org=self.org),
             'mentor itself': self.kavitha,
             'another mentor': make_admin('mentor', owning_org=self.org, first_seen_at=timezone.now()),
             'reviewer seated at Admins by keys': make_admin('reviewer', owning_org=self.org,
-                                                            permissions=['review', 'see_all', 'spending'], first_seen_at=None),
+                                                            permissions=['review', 'see_all', 'spending']),
             'reviewer who mentors': make_admin('reviewer', owning_org=self.org,
-                                               mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None),
+                                               mentor=Mentor.objects.create(organisation=self.org)),
         }
         for who, caller in refused.items():
             self.assertEqual(self.detail(caller).status_code, 403, who)
 
     def test_another_organisation_never_opens_or_counts_it(self):
-        their_lead = make_admin('org_admin', owning_org=self.other, first_seen_at=None)
+        their_lead = make_admin('org_admin', owning_org=self.other)
         self.assertEqual(self.detail(their_lead).status_code, 404)
         self.assertEqual(authed_client(their_lead).get(MENTORS).json()['mentors'], [])
         # A mentor record with no login (never listed) and an unknown id: 404 too.
@@ -354,7 +354,7 @@ class ScholarDataNeedsTheReadKey(_Base):
 
     def test_a_money_only_admin_sees_the_mentor_but_no_scholar(self):
         for keys in (['payments_approve'], ['spending'], ['see_all']):   # S1: see_all is Applications only
-            money = make_admin('admin', owning_org=self.org, permissions=keys, first_seen_at=None)
+            money = make_admin('admin', owning_org=self.org, permissions=keys)
             r = self.detail(money)
             self.assertEqual(r.status_code, 200, keys)
             body = r.json()
@@ -367,7 +367,7 @@ class ScholarDataNeedsTheReadKey(_Base):
             self.assertEqual([m['concerns_open'] for m in listed['mentors']], [None])
 
     def test_scholars_admin_org_admin_and_super_see_the_scholars(self):
-        for caller in (make_admin('admin', owning_org=self.org, permissions=['scholars'], first_seen_at=None), self.officer,
+        for caller in (make_admin('admin', owning_org=self.org, permissions=['scholars']), self.officer,
                        self.lead, make_admin('super', super_admin=True)):
             body = self.detail(caller).json()
             self.assertTrue(body['sees_scholars'])
