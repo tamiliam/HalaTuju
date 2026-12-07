@@ -375,11 +375,15 @@ def plan_login_retirement(admin):
 
 
 def login_plan_and_use(admin):
-    """`plan_login_retirement`'s ``(word, account)`` plus ``used``: True when the SAME Supabase read shows a
-    sign-in (``last_sign_in_at`` set), False when there is no login or it never signed in, and None when the
-    login was not read (shared with a student, alias or sponsor). S6b-2c fix F1: an empty `first_seen_at` is
-    "not recorded", not "never signed in", so `staff_invitee.erase_locked` deletes only when ``used`` is
-    False. One read, no extra network call."""
+    """`plan_login_retirement`'s ``(word, account)`` plus ``used``, from the SAME Supabase read (no extra call).
+
+    ``used`` is False ONLY with positive proof that the login never signed in: no UID at all ('none': no
+    login ever existed; `get_admin` links the UID on the first sign-in), or a successful read of an existing
+    account with an empty ``last_sign_in_at``. True when that read shows a sign-in. None (unknown) when the
+    login was not read (shared with a student, alias or sponsor) or the read gave `FAILED` (Supabase down or
+    erroring), `GONE` (404, no such account) or `INERT` (no Supabase settings). S6b-2c fix F1 / round 2 G1:
+    an empty `first_seen_at` is "not recorded", not "never signed in", so `staff_invitee.erase_locked`
+    deletes only when ``used`` is False."""
     from apps.courses import public as courses_public
     uid = admin.supabase_user_id
     if not uid:
@@ -387,8 +391,8 @@ def login_plan_and_use(admin):
     if login_used_elsewhere(uid):
         return 'kept', None, None
     account = courses_public.supabase_admin.read_auth_user(uid)
-    if not isinstance(account, dict):
-        return account, None, False
+    if not isinstance(account, dict):   # FAILED / GONE / INERT: unknown, never proof of "unused" (G1)
+        return account, None, None
     used = bool(account.get('last_sign_in_at'))
     if (account.get('email') or '').strip().lower() != (admin.email or '').strip().lower():
         return 'kept', None, used

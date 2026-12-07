@@ -17,8 +17,11 @@ does what it did before (archive / revoke): a person who has signed in keeps tod
 ⚠ DELETION IS THE NARROW EXCEPTION (S6b-2c fix F1). An empty `first_seen_at` means "not recorded", NOT "never
 signed in" (`models_staff`; the backfill was best-effort and skipped revoked rows): a review revoked a
 labelled `admin` with a used login and erased them. So only a BARE row (`staff_tables.BARE_ROLE`, what an
-S6b invite makes) is ever deleted, and only when the same Supabase read shows the login never signed in
-(`staff_lifecycle.login_plan_and_use`; a login it could not read counts as used). This also keeps Revoke off
+S6b invite makes) is ever deleted, and only with positive proof its login was never used
+(`staff_lifecycle.login_plan_and_use` gives ``used`` False): the row has no UID at all, or the same Supabase
+read found the account with an empty `last_sign_in_at`. A read that FAILED (Supabase down), found it GONE
+(removed by hand) or was INERT (no settings) proves nothing (round 2, G1): the caller suspends (Revoke) or
+archives (Cancel) as before S6b-2c, and Cancel's archive still refuses on FAILED. This also keeps Revoke off
 the roles Delete refuses (`staff_fence._DELETABLE_ROLES`, fix F2).
 """
 import logging
@@ -48,11 +51,12 @@ def erase_locked(caller, row):
     if staff_footprint.footprint(row) or staff_tables.groups_to_leave(row):
         return None
     plan, account, used = staff_lifecycle.login_plan_and_use(row)   # the one Supabase read
-    if plan == 'failed':
-        return Archived('login_cleanup_failed', None, None, None, None)
-    if used is not False:   # fix F1b: the login has signed in (or could not be read): never delete
-        row.planned_login = (plan, account)   # the fallback archive reuses this read (`archive_locked`)
+    if used is not False:   # F1b / G1: signed in, or unknown (FAILED / GONE / INERT / not read): never delete
+        # COUPLING: `staff_archive.archive_locked` reads `planned_login` (Cancel's fallback reuses this read)
+        row.planned_login = (plan, account)
         return None
+    if plan == 'failed':   # unreachable while FAILED gives used None; kept as the guard before any delete
+        return Archived('login_cleanup_failed', None, None, None, None)
     uid, pk, role = row.supabase_user_id, row.pk, row.role
     staff_mentor_leaves(row, by=(getattr(caller, 'email', '') or '')[:254])
     staff_membership.erase_history(row)

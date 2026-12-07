@@ -167,9 +167,6 @@ class TestF5WaitingToReplyNoOrganisation(_Doors):
                             email='orphan@example.test')
         lost_lead = make_admin('org_admin', owning_org=None, email='lost-lead@example.test')
         r = authed_client(lost_lead).get(WAITING)
-        if r.status_code == 200:
-            self.assertNotIn(orphan.pk, {row['id'] for row in r.json()['waiting']})
-            self.assertEqual(r.json()['waiting'], [])
-        else:
-            self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(r.json()['waiting'], [])
         self.assertIn(orphan.pk, {row['id'] for row in authed_client(self.super).get(WAITING).json()['waiting']})

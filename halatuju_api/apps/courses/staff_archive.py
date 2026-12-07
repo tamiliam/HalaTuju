@@ -117,7 +117,8 @@ def archive_locked(caller, row):
     work = staff_work.unfinished(row)
     if staff_work.any_work(work):
         return Archived('has_unfinished_work', work, None, None, None)
-    # S6b-2c fix F1: Cancel's `staff_invitee.erase_locked` may have read this login already (one read, not two)
+    # S6b-2c fix F1: Cancel's `staff_invitee.erase_locked` may have read this login already (one read, not two).
+    # COUPLING: `planned_login` is set only by `staff_invitee.erase_locked`, on the same locked row
     plan, account = getattr(row, 'planned_login', None) or staff_lifecycle.plan_login_retirement(row)
     if plan == 'failed':
         return Archived('login_cleanup_failed', None, None, None, None)
