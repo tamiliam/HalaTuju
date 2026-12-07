@@ -16,6 +16,8 @@ Review round 2: the gate's row models read a row's offset from its first 10 byte
 at byte 10 moved pdfium's offset, so pdfium kept the table as written while the gate shifted it. The shape now asks
 for a PLAIN table byte for byte (`PlainTableTests`), and a shifted file pdfium does not rebuild has every judged
 page hidden (`PdfiumKeptTheTableTests`).
+TD-948: every classic table on every route now meets one row grammar (`pdf_xref_rows.Walk._grammar`), which refuses
+the odd rows below before the shape is weighed; the round 2 checks are shown with it off (`_grammar_off`).
 Every file is built here (`twin`, the letter's structure: CR line ends, one table, no /Prev): rectangles only.
 """
 import io
@@ -35,6 +37,7 @@ LIGHT = b'0 g 72 700 300 1 re f'
 SECOND = b'0 g 72 700 300 1 re f\r0 g 72 600 300 1 re f'      # a second copy of the content: two rectangles
 SPARE = 5                                                       # an object nothing refers to
 SHIFTED_ROW = 'OverBudget: object {} has a cross-reference row that is not its one copy'
+ODD_ROW = 'OverBudget: ' + pdf_xref_rows.ODD_ROW                # TD-948
 
 
 def _stream(data):
@@ -436,9 +439,17 @@ def _head(pdf, n):
 
 
 def _checks_off():
-    """The round 2 checks switched off (the hole reopened): every table plain, no row ever skipped."""
+    """The round 2 checks switched off (the hole reopened): every table plain, no row ever skipped; the TD-948 row
+    grammar off too (it would refuse these rows first)."""
     never = property(lambda walk: False, lambda walk, value: None)
-    return mock.patch.multiple(pdf_xref_rows.Walk, create=True, _plain_table=lambda walk: True, skipped=never)
+    return mock.patch.multiple(pdf_xref_rows.Walk, create=True, _plain_table=lambda walk: True, skipped=never,
+                               _grammar=lambda walk, row, num: None, _gap=lambda walk, start, end, needed: None)
+
+
+def _grammar_off():
+    """TD-948's row grammar switched off, the round 2 checks left on: what they still refuse on their own."""
+    return mock.patch.multiple(pdf_xref_rows.Walk, _grammar=lambda walk, row, num: None,
+                               _gap=lambda walk, start, end, needed: None)
 
 
 def _pdfium_kept_the_table(pdf):
@@ -460,13 +471,15 @@ class PlainTableTests(SimpleTestCase):
             with self.subTest(eol=eol):
                 pdf = digit_at_10(eol)
                 self.assertTrue(_pdfium_kept_the_table(pdf))
-                walk = _walk(pdf)
-                self.assertEqual((walk.one_off_shape(), walk._plain_table(), walk.skipped), (False, False, True))
-                walk.skipped = False
-                self.assertFalse(walk.one_off_shape())
+                self.assertEqual(_verdict(pdf), (0, ODD_ROW))           # TD-948: the row grammar refuses it first
+                with _grammar_off():
+                    walk = _walk(pdf)
+                    self.assertEqual((walk.one_off_shape(), walk._plain_table(), walk.skipped), (False, False, True))
+                    walk.skipped = False
+                    self.assertFalse(walk.one_off_shape())
+                    self.assertEqual(_verdict(pdf)[0], 0)
                 with _checks_off():
                     self.assertTrue(_walk(pdf).one_off_shape())
-                self.assertEqual(_verdict(pdf)[0], 0)
 
     def test_control_the_same_file_with_plain_rows_passes(self):
         """No row tricked: pdfium rebuilds, both read every object (FAKEWORD is a plain second stream here)."""
@@ -475,12 +488,15 @@ class PlainTableTests(SimpleTestCase):
         self.assertTrue(_walk(pdf).one_off_shape())
         self.assertEqual(_verdict(pdf), (1, None))
 
-    def _refused(self, pdf):
-        """Not plain (pinned on its own: most such rows are also ones pypdf's model skips), not the shape, and the
-        rows read as written are refused."""
-        walk = _walk(pdf)
-        self.assertEqual((walk._plain_table(), walk.one_off_shape()), (False, False))
-        self.assertEqual(_verdict(pdf), (0, SHIFTED_ROW.format(4)))
+    def _refused(self, pdf, first=ODD_ROW):
+        """Refused for ``first`` (TD-948: most of these rows are outside the row grammar). With the grammar off: not
+        plain (pinned on its own: most such rows are also ones pypdf's model skips), not the shape, and the rows read
+        as written are refused."""
+        self.assertEqual(_verdict(pdf), (0, first))
+        with _grammar_off():
+            walk = _walk(pdf)
+            self.assertEqual((walk._plain_table(), walk.one_off_shape()), (False, False))
+            self.assertEqual(_verdict(pdf), (0, SHIFTED_ROW.format(4)))
 
     def test_byte_10_must_be_a_space(self):
         """A tab, a digit (11 digits, the 5-digit generation cut to 4) and a NUL at byte 10 of the row for object 4."""
@@ -517,9 +533,11 @@ class PlainTableTests(SimpleTestCase):
         kind byte not 'n' or 'f', is not the shape."""
         pdf = twin()
         at = _head(pdf, 4)
-        for row in (b'%010d 00000 n \n' % at, b'%010d 00000 n\r\n' % at, b'%010d 00000 N \r' % at):
+        unknown = 'OverBudget: object 5 has a cross-reference row of an unknown type'      # TD-948, at the walk
+        for row, first in ((b'%010d 00000 n \n' % at, SHIFTED_ROW.format(4)),
+                           (b'%010d 00000 n\r\n' % at, SHIFTED_ROW.format(4)), (b'%010d 00000 N \r' % at, unknown)):
             with self.subTest(row=row):
-                self._refused(_swap_row(pdf, 5, row))
+                self._refused(_swap_row(pdf, 5, row), first)
 
     def test_the_header_lines_are_plain(self):
         pdf = twin()
@@ -539,7 +557,7 @@ class PlainTableTests(SimpleTestCase):
 
     def test_trailer_right_after_the_last_row(self):
         pdf = twin()
-        self._refused(pdf.replace(b'trailer\r', b' \rtrailer\r'))
+        self._refused(pdf.replace(b'trailer\r', b' \rtrailer\r'), SHIFTED_ROW.format(4))
 
     def test_the_genuine_line_ends_are_plain(self):
         """CR throughout (the genuine files, `twin`) and LF throughout (the PDF standard's other one-byte end)."""
@@ -549,7 +567,8 @@ class PlainTableTests(SimpleTestCase):
     def test_a_row_pypdfs_model_cannot_split_is_not_the_shape(self):
         """The walk marks it (`skipped`); the shape then fails on that alone (a direct test: in a plain table no row
         is skipped, so the plain-table check would refuse first)."""
-        walk = _walk(_swap_row(twin(), 5, b'%010d\t00000 n \r' % _head(twin(), 4)))
+        with _grammar_off():                                            # TD-948 refuses this row first
+            walk = _walk(_swap_row(twin(), 5, b'%010d\t00000 n \r' % _head(twin(), 4)))
         self.assertTrue(walk.skipped)
         walk = _walk(twin())
         self.assertFalse(walk.skipped)

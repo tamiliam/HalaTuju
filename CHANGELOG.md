@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
+
+- The hole: a cross-reference row with a digit where the space after the offset belongs, then a tab, was read one way by the renderer (pdfium) and another by the gate (pypdf). The gate's checks skipped such rows, so a page could be drawn from bytes the gate never read. Five built test files of this kind passed the gate.
+- The rule now: every row of every classic table (main table, each earlier table behind /Prev, the classic part of a hybrid file, every subsection) must be 10 digits, a space, 5 digits, a space, n or f, then space + LF, space + CR or CR + LF. Only spaces and line ends may stand between the table's words. Anything else is refused with a clear reason.
+- Genuine files: the corpus count before the build found none outside the rule; none newly refused after it.
+- Narrower on purpose: two test-built trailer shapes that passed before now stop at the rule (a comment line between the last row and 'trailer', and 'trailer' on the last row's line). No genuine file has either. Three test-built files with a bad row (I5) are still refused, now by the rule first.
+- Tests updated for that: tests/test_ocr20_dup_keys.py and tests/test_pdf_object_identity.py (each case still checked with the rule off, so the older checks keep their cover).
+- Version: offer_parse 2.10.11.
+- Tests: new tests/test_pdf_xref_row_grammar.py (21 tests); tests/test_pdf_shifted_rows.py updated (46 tests); 10 mutants, all killed.
+
 ### fix: TD-NEW-gate-genuine-refusals item 4 batch 3 - a file written twice is read as its first half (2026-12-07)
 
 Batch 3 (cross-reference row guard, the file written twice): its 1 genuine refusal now passes (a salary slip).

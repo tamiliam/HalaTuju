@@ -42,6 +42,18 @@ _STREAM_HEAD = re.compile(rb'(\d{1,10})[\x00\t\n\x0c\r ]+(\d{1,5})[\x00\t\n\x0c\
 #: LF (the PDF standard's other one-byte end).
 _PLAIN_HEAD = re.compile(rb'xref([\r\n])1 ([1-9][0-9]{0,9})\1')
 _PLAIN_ROW = re.compile(rb'[0-9]{10} [0-9]{5} [nf] ')
+#: TD-948: the one row grammar of EVERY classic table, on every route (`Walk._table`). 10 digits, a space, 5 digits,
+#: a space, then the kind byte ('n' or 'f'), then one of the three standard two-byte ends. Read at pdfium's place
+#: (20 bytes a row from the subsection start). In such a row pypdf reads the same 20 bytes (it starts on a digit, so
+#: it does not realign, and the row ends in CR or LF, so it does not step back), splits bytes 0-15 at the one space
+#: into the same two numbers pdfium's atoi reads (each stops at that space), and reads the same kind byte.
+_ROW_BODY = re.compile(rb'[0-9]{10} [0-9]{5} ')
+_ROW_ENDS = (b' \n', b' \r', b'\r\n')
+#: The bytes allowed between the table's words: after 'xref' (one at least), after a subsection's count (one at
+#: least) and after the last row (none or more). Both readers skip them alike; no comment, no other white space.
+_TABLE_GAP = frozenset(b' \r\n')
+ODD_ROW = 'a cross-reference row the gate and the renderer may read differently'
+ODD_TABLE = 'a cross-reference table the gate and the renderer may read differently'
 #: A row: (section rank, kind, a, b). Kind 'n' in use (a offset, b generation), 'f' free, 'p' packed (a stream,
 #: b index, generation 0), '?' a type neither reader agrees on. Rank 0 is the newest section; a hybrid file's
 #: /XRefStm ranks just newer than its own table (both readers let its rows win there).
@@ -199,14 +211,35 @@ class Walk:
         self.meter.charge(end - q)
         return end
 
+    def _gap(self, start, end, needed):
+        """TD-948: the bytes between two words of a table are spaces, CRs and LFs only (one at least where
+        ``needed``), or the table is refused."""
+        gap = self.data[start:end]
+        if (needed and not gap) or any(c not in _TABLE_GAP for c in gap):
+            self.meter._refuse(ODD_TABLE)
+
+    def _grammar(self, row, num):
+        """TD-948: one row, as pdfium reads it, in the row grammar (`_ROW_BODY`, `_ROW_ENDS`) or the file is refused.
+        The hole it closes: '%010d' of G, the digit '0' at byte 10, then a tab. The gate's models read offset G (the
+        first 10 bytes; pypdf's model skipped the row it could not split), pdfium reads digits on to 10*G (atoi64),
+        and pypdf, unable to split it, found the object by its own header search: the readers drew different
+        objects while the gate passed the file. Any row outside the grammar is refused, never skipped."""
+        if not (_ROW_BODY.match(row) and row[18:20] in _ROW_ENDS):
+            self.meter._refuse(ODD_ROW)
+        if row[17:18] not in (b'n', b'f'):
+            self.meter._refuse('object %d has a cross-reference row of an unknown type' % num)
+
     def _table(self, q, rank):
         data = self.data
         start_q = q
         firsts = []
         self.sections.append(firsts)
         self.tables.append(q - 4)                     # `_section` hands the bytes just past 'xref'
+        needed = True                                 # at least one byte between 'xref' and the first word
         while True:
-            q = self._skip(q)
+            gap_at, q = q, self._skip(q)
+            self._gap(gap_at, q, needed)              # TD-948: after 'xref', and after the last row of a subsection
+            needed = False
             if data.startswith(b'trailer', q):
                 self.meter.charge(q - start_q)
                 self._bio.seek(self._skip(q + 7))
@@ -219,10 +252,13 @@ class Walk:
             first, count = int(m.group(1)), int(m.group(2))
             firsts.append(first)
             q = self._skip(m.end())
+            self._gap(m.end(), q, True)               # TD-948: between the count and the first row
             if q + 20 * count > len(data) + 20:
                 return None
             for i in range(count):                    # pdfium: 20 bytes a row from the subsection start
-                self._classic(rank, first + i, data[q + 20 * i:q + 20 * i + 20], pdfium=True)
+                row = data[q + 20 * i:q + 20 * i + 20]
+                self._grammar(row, first + i)         # TD-948: in the grammar, so pypdf's reading below agrees
+                self._classic(rank, first + i, row, pdfium=True)
             p = q
             for i in range(count):                    # pypdf: realigned at a CR or LF, 19 bytes after a digit
                 line = data[p:p + 20]
