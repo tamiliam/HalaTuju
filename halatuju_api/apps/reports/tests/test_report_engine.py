@@ -147,11 +147,17 @@ class TestFormatHelpers(TestCase):
         result = _format_signals(signals, lang='bm')
         self.assertIn('Tiada kecenderungan dominan', result)
 
-    def test_format_signals_unknown_key_falls_back(self):
-        """Unknown signal keys use the raw key as label."""
-        signals = {'misc': {'unknown_signal': 2}}
+    def test_format_signals_unknown_key_is_skipped(self):
+        """TD-706: an unknown signal key is skipped, never echoed raw into the prompt."""
+        signals = {'misc': {'unknown_signal': 2}, 'work_style': {'hands_on': 2}}
         result = _format_signals(signals, lang='bm')
-        self.assertIn('unknown_signal', result)
+        self.assertNotIn('unknown_signal', result)
+        self.assertIn('- Kerja Amali (kuat)', result)
+
+    def test_format_signals_only_unknown_keys_is_no_dominant(self):
+        """TD-706: with nothing labelled left, it reads as no dominant inclination."""
+        result = _format_signals({'misc': {'unknown_signal': 2}}, lang='en')
+        self.assertEqual(result, 'No dominant inclinations detected.')
 
     def test_format_signals_strength_threshold(self):
         """Score >= 2 is kuat/strong, score 1 is sederhana/moderate."""
@@ -569,3 +575,103 @@ class TestTheThirdRouteAcademicContext(TestCase):
         prompt = mock_client.models.generate_content.call_args[1]['contents']
         self.assertIn('Asasi (STPM-equivalent)', prompt)
         self.assertNotIn('Tiada maklumat gred STPM', prompt)
+
+
+# A full main-quiz (SPM-leaver) result: all six categories, as `quiz_engine` saves it.
+_MAIN_QUIZ_SIGNALS = {
+    'field_interest': {'field_mechanical': 4, 'field_digital': 1, 'field_oil_gas': 0},
+    'work_preference_signals': {'hands_on': 3, 'people_helping': 1},
+    'learning_tolerance_signals': {'learning_by_doing': 2},
+    'environment_signals': {'workshop_environment': 2},
+    'value_tradeoff_signals': {'stability_priority': 1},
+    'energy_sensitivity_signals': {'high_stamina': 1},
+}
+
+
+def _real_stpm_signals():
+    """A real STPM-quiz result: the STPM engine run on the API tests' science submission."""
+    from apps.courses.stpm_quiz_engine import process_stpm_quiz
+    from apps.courses.tests.test_stpm_quiz_api import _valid_submit_payload
+    p = _valid_submit_payload()
+    return process_stpm_quiz(p['answers'], p['subjects'], p['grades'], 'en')['student_signals']
+
+
+class TestFormatSignalsQuizShapes(TestCase):
+    """TD-706: a saved profile can now hold STPM-quiz signals (riasec_seed, field_key, context...).
+    The report prompt and its saved snapshot must carry labels only, never raw keys, and a
+    main-quiz report must read exactly as before."""
+
+    def test_main_quiz_output_is_pinned(self):
+        self.assertEqual(_format_signals(_MAIN_QUIZ_SIGNALS, lang='en'), '\n'.join([
+            'Student inclinations:',
+            '- Mechanical & Automotive (strong)',
+            '- Digital Technology (moderate)',
+            '- Hands-on Work (strong)',
+            '- Helping People (moderate)',
+            '- Learning by Doing (strong)',
+            '- Workshop Environment (strong)',
+            '- Stability Priority (moderate)',
+            '- High Stamina (moderate)',
+        ]))
+        self.assertEqual(_format_signals(_MAIN_QUIZ_SIGNALS, lang='bm'), '\n'.join([
+            'Kecenderungan pelajar:',
+            '- Mekanikal & Automotif (kuat)',
+            '- Teknologi Digital (sederhana)',
+            '- Kerja Amali (kuat)',
+            '- Bantu Orang (sederhana)',
+            '- Belajar Sambil Buat (kuat)',
+            '- Persekitaran Bengkel (kuat)',
+            '- Keutamaan Kestabilan (sederhana)',
+            '- Stamina Tinggi (sederhana)',
+        ]))
+
+    def test_every_main_quiz_signal_has_a_label(self):
+        """So skipping unlabelled keys can never drop a main-quiz line."""
+        from apps.courses.quiz_engine import SIGNAL_TAXONOMY
+        for signals in SIGNAL_TAXONOMY.values():
+            for sig in signals:
+                self.assertIn(sig, SIGNAL_LABELS, sig)
+
+    def test_real_stpm_result_gives_labels_only(self):
+        signals = _real_stpm_signals()
+        self.assertIn('riasec_seed', signals)   # the real STPM shape
+        self.assertIn('crystallisation_high', signals['context'])
+        en = _format_signals(signals, lang='en')
+        bm = _format_signals(signals, lang='bm')
+        self.assertEqual(en, 'Student inclinations:\n- Engineering (strong)')
+        self.assertEqual(bm, 'Kecenderungan pelajar:\n- Kejuruteraan (kuat)')
+        for raw in ('riasec_', 'field_', 'crystallisation', 'efficacy', 'resilience',
+                    'motivation', 'goal_', 'family_influence'):
+            self.assertNotIn(raw, en)
+            self.assertNotIn(raw, bm)
+
+    def test_every_stpm_field_signal_has_both_labels(self):
+        from apps.courses.stpm_quiz_data import STPM_SIGNAL_TAXONOMY
+        for sig in STPM_SIGNAL_TAXONOMY['field_interest']:
+            for lang in ('en', 'bm'):
+                out = _format_signals({'field_interest': {sig: 2}}, lang=lang)
+                self.assertNotIn(sig, out)
+                self.assertNotIn('dominan', out)
+                self.assertNotIn('dominant', out)
+
+    def test_stpm_keys_without_a_label_are_skipped(self):
+        signals = {'riasec_seed': {'riasec_R': 3}, 'field_key': {'field_key_law': 2},
+                   'context': {'crystallisation_high': 2}}
+        self.assertEqual(_format_signals(signals, lang='en'), 'No dominant inclinations detected.')
+
+    @patch('google.genai.Client')
+    @patch('apps.reports.report_engine.settings')
+    def test_stpm_prompt_carries_no_raw_keys(self, mock_settings, mock_client_cls):
+        mock_settings.GEMINI_API_KEY = 'test-key'
+        mock_response = MagicMock()
+        mock_response.text = 'ok'
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_response
+        mock_client_cls.return_value = mock_client
+        generate_report(grades={}, eligible_courses=SAMPLE_COURSES, insights=SAMPLE_INSIGHTS,
+                        student_signals=_real_stpm_signals(), lang='en', exam_type='stpm',
+                        stpm_grades={'PHYSICS': 'A'})
+        prompt = mock_client.models.generate_content.call_args[1]['contents']
+        self.assertIn('- Engineering (strong)', prompt)
+        for raw in ('riasec_R', 'field_engineering', 'crystallisation_high', 'field_key_'):
+            self.assertNotIn(raw, prompt)

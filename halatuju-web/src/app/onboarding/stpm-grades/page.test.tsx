@@ -289,6 +289,50 @@ describe('the required SPM block prefills from the SPM grades on file', () => {
   })
 })
 
+// ── TD-706 review round 1, follow-up (a): back to the STPM quiz, and on to the form ─────────────
+// The STPM quiz sends a student with no grades here as ?return=application. Continue still goes to
+// the profile step (it saves the grades to the server); the onboarding return marker then sends the
+// student to the quiz with return=application. Only that literal value is honoured.
+describe('TD-706 — the way back to the STPM quiz', () => {
+  const MARKER = 'halatuju_onboarding_return_to'
+  const ready = () => {
+    localStorage.setItem(KEY_STPM_STREAM, 'science')
+    localStorage.setItem(KEY_STPM_GRADES, JSON.stringify({ PA: 'A', MATH_T: 'A', PHYSICS: 'A', CHEMISTRY: 'B' }))
+    localStorage.setItem(KEY_MUET_BAND, '4')
+    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(CORE))
+    localStorage.setItem(KEY_KOKO_SCORE, '8')
+  }
+  const continueAt = async (search: string) => {
+    window.history.pushState({}, '', `/onboarding/stpm-grades${search}`)
+    ready()
+    render(<StpmGradesPage />)
+    const button = screen.getByText('common.continue').closest('button') as HTMLButtonElement
+    await waitFor(() => expect(button.disabled).toBe(false))
+    fireEvent.click(button)
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/onboarding/profile'))
+  }
+  beforeEach(() => { sessionStorage.clear() })
+  afterEach(() => { window.history.pushState({}, '', '/') })
+
+  it('return=application: through the profile step, then back to the quiz with it', async () => {
+    await continueAt('?return=application')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(sessionStorage.getItem(MARKER)).toBe('/stpm/quiz?return=application')
+  })
+
+  it('no return value: no marker, exactly as before', async () => {
+    await continueAt('')
+    expect(sessionStorage.getItem(MARKER)).toBeNull()
+  })
+
+  it.each(['https://evil.example', '/admin', 'dashboard', 'Application', 'application/../admin'])(
+    'any other return value is dropped (%s)', async (value) => {
+      await continueAt(`?return=${encodeURIComponent(value)}`)
+      expect(sessionStorage.getItem(MARKER)).toBeNull()
+      expect(push).toHaveBeenCalledTimes(1)
+    })
+})
+
 // ── STPM CGPA sprint C2 (owner 2026-10-28; mock approved): the CGPA is worked out, the merit apart ──
 describe('C2 — the CGPA (PNGK) worked out from the grades, the merit shown separately', () => {
   const ready = (grades: Record<string, string>, koko: string | null = '8') => {

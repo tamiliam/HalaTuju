@@ -152,6 +152,24 @@ describe('outside the return trip nothing changes', () => {
   })
 })
 
+// TD-706 review round 1, follow-up (a): the STPM grades step, reached from the STPM quiz on its way
+// back to the scholarship form, leaves the quiz as the onboarding return. This page saves first, then
+// goes there (and the quiz returns to the form).
+describe('the STPM quiz return marker', () => {
+  it('saves, then sends the student back to the STPM quiz with return=application', async () => {
+    sessionStorage.setItem('halatuju_onboarding_return_to', '/stpm/quiz?return=application')
+    await mount()
+    expect(screen.getByText('onboarding.saveAndReturn')).toBeTruthy()   // an existing label
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /onboarding\.saveAndReturn/ }))
+    })
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(syncMock).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith('/stpm/quiz?return=application')
+    expect(sessionStorage.getItem('halatuju_onboarding_return_to')).toBeNull()   // used once
+  })
+})
+
 // Bumi coverage Sprint B (owner ruling 2026-10-28): the Bumiputera answer — course guide only.
 describe('the Bumiputera question', () => {
   const bumiBlock = () => screen.queryByTestId('onboarding-bumiputera')

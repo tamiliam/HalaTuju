@@ -283,4 +283,66 @@ describe('STPM quiz: saved to the profile, and back to the application (TD-706)'
     expect(mockRouter.push).toHaveBeenCalledWith('/dashboard')
     expect(mockRouter.push).not.toHaveBeenCalledWith(value)
   })
+
+  // Review round 1 (should-fix): the server now holds the STPM set, so a main-quiz copy in this
+  // browser is stale; the sign-in sync would send it back up over the STPM set.
+  it('a successful submit drops the stale main-quiz browser copy', async () => {
+    localStorage.setItem('halatuju_quiz_signals', JSON.stringify({ field_interest: { field_mechanical: 3 } }))
+    await answerAll()
+    fireEvent.click(screen.getByText('quiz.seeResults'))
+    await flush()
+    expect(localStorage.getItem('halatuju_quiz_signals')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('halatuju_stpm_quiz_signals') as string)).toEqual({ riasec_seed: {} })
+  })
+
+  it('a failed submit leaves the main-quiz browser copy alone', async () => {
+    const saved = JSON.stringify({ field_interest: { field_mechanical: 3 } })
+    localStorage.setItem('halatuju_quiz_signals', saved)
+    mockApi.submitStpmQuiz.mockRejectedValue(new Error('down'))
+    await answerAll()
+    fireEvent.click(screen.getByText('quiz.seeResults'))
+    await flush()
+    expect(localStorage.getItem('halatuju_quiz_signals')).toBe(saved)
+    expect(mockRouter.push).not.toHaveBeenCalled()
+  })
+})
+
+// Review round 1, follow-up (a): with no STPM grades in this browser the quiz sends the student to the
+// grades step first. The way back to the form must survive that detour, through a fixed path only.
+describe('STPM quiz: the grades detour keeps the way back to the application (TD-706)', () => {
+  afterEach(() => { mockParams.delete('return') })
+
+  it('no grades + return=application: the grades step is told to come back', async () => {
+    localStorage.removeItem('halatuju_stpm_grades')
+    mockParams.set('return', 'application')
+    render(<StpmQuizPage />)
+    await act(async () => { await Promise.resolve() })
+    expect(mockRouter.push).toHaveBeenCalledWith('/onboarding/stpm-grades?return=application')
+    expect(mockApi.getStpmQuizQuestions).not.toHaveBeenCalled()
+  })
+
+  it('too few subjects + return=application: the same', async () => {
+    localStorage.setItem('halatuju_stpm_grades', JSON.stringify({ PHYSICS: 'A' }))
+    mockParams.set('return', 'application')
+    render(<StpmQuizPage />)
+    await act(async () => { await Promise.resolve() })
+    expect(mockRouter.push).toHaveBeenCalledWith('/onboarding/stpm-grades?return=application')
+  })
+
+  it('no grades and no return: the plain grades step, as before', async () => {
+    localStorage.removeItem('halatuju_stpm_grades')
+    render(<StpmQuizPage />)
+    await act(async () => { await Promise.resolve() })
+    expect(mockRouter.push).toHaveBeenCalledWith('/onboarding/stpm-grades')
+  })
+
+  it.each(['https://evil.example', '/admin', 'dashboard', 'application/../admin'])(
+    'drops any other return value on the detour (%s)', async (value) => {
+      localStorage.removeItem('halatuju_stpm_grades')
+      mockParams.set('return', value)
+      render(<StpmQuizPage />)
+      await act(async () => { await Promise.resolve() })
+      expect(mockRouter.push).toHaveBeenCalledTimes(1)
+      expect(mockRouter.push).toHaveBeenCalledWith('/onboarding/stpm-grades')
+    })
 })

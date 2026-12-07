@@ -258,6 +258,17 @@ def _quiz_interests(application):
     return ', '.join(labels) if labels else 'not provided'
 
 
+def _quiz_work_style(application):
+    """TD-706: the ' + work style' part of the prompts' quiz line. The STPM quiz's saved shape
+    (it always carries riasec_seed) has no work_preference_signals, so for it the line names
+    interests only. Any other shape, or no quiz, keeps the words as they were (byte-identical)."""
+    profile = application.profile
+    signals = getattr(profile, 'student_signals', None) if profile else None
+    if isinstance(signals, dict) and 'riasec_seed' in signals:
+        return ''
+    return ' + work style'
+
+
 def _render_qa(application):
     """The student's answers to clarifying questions — the answered Check-2 + reviewer
     resolution items (those carrying a typed response). Question = the officer-written

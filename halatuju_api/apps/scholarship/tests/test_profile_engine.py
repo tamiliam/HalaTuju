@@ -586,3 +586,44 @@ class TestQuizInterestsShapes(TestCase):
     def test_no_signals_is_not_provided(self):
         self.assertEqual(_quiz_interests(_app_with_signals({})), 'not provided')
         self.assertEqual(_quiz_interests(SimpleNamespace(profile=None)), 'not provided')
+
+
+class TestQuizLineWorkStyle(TestCase):
+    """TD-706 review round 1: the STPM quiz saves no work-style signals, so for an STPM-shaped
+    result the prompts' quiz line names interests only. Any other shape keeps its words exactly."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.cohort = make_cohort(code='td706w', name='B40', year=2026)
+
+    def _app(self, uid, signals, exam_type):
+        profile = make_student(supabase_user_id=uid, exam_type=exam_type, student_signals=signals)
+        return make_application('shortlisted', cohort=self.cohort, student=profile)
+
+    def test_main_quiz_line_is_unchanged(self):
+        from apps.scholarship.gap_engine import _build_gap_prompt
+        app = self._app('td706-w1', _MAIN_QUIZ_SIGNALS, 'SPM')
+        self.assertIn("Interest-quiz signals (the student's strongest interests + work style): "
+                      'building & fixing, technology & digital, health & care, '
+                      'hands-on work, problem-solving, helping people', _build_prompt(app))
+        self.assertIn('Interest-quiz signals (strongest interests + work style): building & fixing',
+                      _build_gap_prompt(app))
+
+    def test_no_quiz_line_is_unchanged(self):
+        from apps.scholarship.gap_engine import _build_gap_prompt
+        app = self._app('td706-w2', {}, 'SPM')
+        self.assertIn("Interest-quiz signals (the student's strongest interests + work style): "
+                      'not provided', _build_prompt(app))
+        self.assertIn('Interest-quiz signals (strongest interests + work style): not provided',
+                      _build_gap_prompt(app))
+
+    def test_stpm_quiz_line_drops_work_style(self):
+        from apps.scholarship.gap_engine import _build_gap_prompt
+        app = self._app('td706-w3', _STPM_QUIZ_SIGNALS, 'STPM')
+        prompt, gap = _build_prompt(app), _build_gap_prompt(app)
+        self.assertIn("Interest-quiz signals (the student's strongest interests): "
+                      'engineering, technology & computing', prompt)
+        self.assertIn('Interest-quiz signals (strongest interests): engineering, technology & computing',
+                      gap)
+        self.assertNotIn('work style', prompt)
+        self.assertNotIn('work style', gap)
