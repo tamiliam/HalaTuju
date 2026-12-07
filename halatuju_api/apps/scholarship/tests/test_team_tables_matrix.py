@@ -599,7 +599,7 @@ class CreditDoors(TestCase):
                                              email='t1-ben@x.test', status='approved')
         SponsorProgrammeMembership.objects.create(sponsor=cls.sponsor, programme=cls.programme,
                                                   status='approved')
-        cls.maker = make_admin('admin', owning_org=cls.org, first_seen_at=None)
+        cls.maker = make_admin('admin', owning_org=cls.org)
         cls.rohini = make_admin('reviewer', owning_org=cls.org,
                                 permissions=['review', 'see_all', 'spending'], first_seen_at=None)
 

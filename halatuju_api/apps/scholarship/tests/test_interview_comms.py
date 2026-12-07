@@ -32,7 +32,7 @@ class _Base(TestCase):
     def setUpTestData(cls):
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            name='Rohini', email='rohini@example.com')
+            name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
             supabase_user_id='stud', nric='030303-14-1234', name='Priya')

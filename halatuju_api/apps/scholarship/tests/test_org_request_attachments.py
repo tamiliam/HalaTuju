@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship.models import OrgRequest, OrgRequestAttachment
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/requests/'
@@ -32,10 +33,10 @@ class _Base(TestCase):
         cls.org_b = PartnerOrganisation.objects.create(code='att-b', name='Org B')
         cls.oa_a = PartnerAdmin.objects.create(
             supabase_user_id='att-oa-a', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OrgAdmin A', email='aoaa@x.com')
+            owning_organisation=cls.org_a, name='OrgAdmin A', email='aoaa@x.com', first_seen_at=timezone.now())
         cls.oa_b = PartnerAdmin.objects.create(
             supabase_user_id='att-oa-b', role='org_admin', is_active=True,
-            owning_organisation=cls.org_b, name='OrgAdmin B', email='aoab@x.com')
+            owning_organisation=cls.org_b, name='OrgAdmin B', email='aoab@x.com', first_seen_at=timezone.now())
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='att-sup', role='super', is_active=True,
             name='Super', email='asup@x.com')
@@ -297,7 +298,7 @@ class TestFlagOffDark(TestCase):
         self.org = PartnerOrganisation.objects.create(code='dk', name='D')
         self.oa = PartnerAdmin.objects.create(
             supabase_user_id='dk-oa', role='org_admin', is_active=True,
-            owning_organisation=self.org, name='oa', email='dkoa@x.com')
+            owning_organisation=self.org, name='oa', email='dkoa@x.com', first_seen_at=timezone.now())
         self.req = OrgRequest.objects.create(
             organisation=self.org, submitted_by=self.oa, kind='bug', title='t', description='d')
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("dk-oa")}')

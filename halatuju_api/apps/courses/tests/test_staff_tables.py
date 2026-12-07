@@ -110,7 +110,8 @@ class PageGate(TestCase):
         # more; M3a: an organisation admin's powers are stored keys).
         for role in ('admin', 'finance', 'qc', 'reviewer', 'org_admin'):
             for keys in _subsets(('review', 'see_all', 'qc', 'spending', 'payments_approve')):
-                a = PartnerAdmin(role=role, permissions=list(keys), is_active=True)
+                a = PartnerAdmin(role=role, permissions=list(keys), is_active=True,
+                                 first_seen_at=timezone.now())   # S6b A2: a member
                 plan = _M0097.plan_row(None, role, True, list(keys), row_id=None)  # M2b: the rows 0097 left
                 a.permissions = plan[1] if plan else a.permissions
                 plan = _M0098.plan_row(role, a.permissions)                         # M3a: the rows 0098 left

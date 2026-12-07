@@ -41,8 +41,8 @@ class _Backfill(TestCase):
     def setUp(self):
         self.cohort = make_cohort()
         self.org = self.cohort.owning_organisation
-        self.qc = make_admin('qc', owning_org=self.org, email='qc@example.test', first_seen_at=None)
-        self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test', first_seen_at=None)
+        self.qc = make_admin('qc', owning_org=self.org, email='qc@example.test')
+        self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test')
         for who in (self.qc, self.oa):
             _created(who, EARLIER)          # they existed when the old events happened
         self.app = make_application('awaiting_qc', outcome='recommend', cohort=self.cohort)
@@ -156,7 +156,7 @@ class TestM3ADemotedViewerLosesTheNames(TestCase):
     def setUp(self):
         self.cohort = make_cohort()
         self.org = self.cohort.owning_organisation
-        self.me = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        self.me = make_admin('org_admin', owning_org=self.org)
         sponsor = Sponsor.objects.create(supabase_user_id='m3', name='Benefactor Name',
                                          email='b@x.test', status='approved')
         SponsorProgrammeMembership.objects.create(sponsor=sponsor, programme=self.cohort.programme,
@@ -212,7 +212,7 @@ class TestL4NoOpClicks(TestCase):
     def setUp(self):
         self.cohort = make_cohort()
         self.org = self.cohort.owning_organisation
-        self.oa = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        self.oa = make_admin('org_admin', owning_org=self.org)
 
     def test_a_membership_set_to_what_it_already_is_writes_nothing(self):
         sponsor = Sponsor.objects.create(supabase_user_id='l4', name='Ben', email='b@x.test',

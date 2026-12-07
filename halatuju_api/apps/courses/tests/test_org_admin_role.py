@@ -40,15 +40,15 @@ class _Base(TestCase):
             name='Super', email='super@x.com')
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='oa-uid', role='org_admin', is_active=True,
-            owning_organisation=cls.bp, name='Sampel', email='oa@x.com')
+            owning_organisation=cls.bp, name='Sampel', email='oa@x.com', first_seen_at=timezone.now())
         cls.admin = PartnerAdmin.objects.create(
             supabase_user_id='admin-uid', role='admin', is_active=True,
             owning_organisation=cls.bp, name='Admin', email='admin@x.com',
             # M2b (D10): the shape migration 0097 leaves an admin in (preset materialised + ADMIN_PRESET_V2).
-            permissions=['see_all', 'scholars', 'spending', 'payments_prepare', *v2.ADMIN_PRESET_V2])
+            permissions=['see_all', 'scholars', 'spending', 'payments_prepare', *v2.ADMIN_PRESET_V2], first_seen_at=timezone.now())
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='qc-uid', role='qc', is_active=True,
-            owning_organisation=cls.bp, name='QC', email='qc@x.com')
+            owning_organisation=cls.bp, name='QC', email='qc@x.com', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
             org=cls.referral, name='Partner', email='partner@x.com')
@@ -121,7 +121,7 @@ class TestOrgAdminInvite(_Base):
 
     def test_org_admin_without_owning_org_400(self):
         PartnerAdmin.objects.create(supabase_user_id='oa2', role='org_admin', is_active=True,
-                                    owning_organisation=None, name='Loose', email='oa2@x.com')
+                                    owning_organisation=None, name='Loose', email='oa2@x.com', first_seen_at=timezone.now())
         r = self._invite('oa2', {'email': 'x@x.com', 'name': 'X', 'role': 'reviewer'})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json().get('code'), 'no_owning_org')
@@ -163,10 +163,10 @@ class TestOrgAdminStaffManagement(_Base):
         super().setUpTestData()
         cls.own_rev = PartnerAdmin.objects.create(
             supabase_user_id='own-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.bp, name='Own Rev', email='ownrev@x.com')
+            owning_organisation=cls.bp, name='Own Rev', email='ownrev@x.com', first_seen_at=timezone.now())
         cls.other_rev = PartnerAdmin.objects.create(
             supabase_user_id='other-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.other, name='Other Rev', email='otherrev@x.com')
+            owning_organisation=cls.other, name='Other Rev', email='otherrev@x.com', first_seen_at=timezone.now())
 
     def test_list_scoped_to_own_org_non_super(self):
         self._auth('oa-uid')
@@ -332,7 +332,7 @@ class TestFinanceRoleInvites(_Base):
     def test_a_finance_admin_cannot_invite_anyone(self):
         PartnerAdmin.objects.create(
             supabase_user_id='fin-uid', role='finance', is_active=True,
-            owning_organisation=self.bp, name='Fin', email='fin@x.com')
+            owning_organisation=self.bp, name='Fin', email='fin@x.com', first_seen_at=timezone.now())
         r = self._invite('fin-uid', {'email': 'nope@x.com', 'name': 'Nope', 'role': 'reviewer'})
         self.assertEqual(r.status_code, 403)
         self.assertFalse(PartnerAdmin.objects.filter(email='nope@x.com').exists())
@@ -340,7 +340,7 @@ class TestFinanceRoleInvites(_Base):
     def test_reviewer_and_partner_cannot_invite_finance(self):
         PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            owning_organisation=self.bp, name='Rev', email='rev@x.com')
+            owning_organisation=self.bp, name='Rev', email='rev@x.com', first_seen_at=timezone.now())
         for uid in ('rev-uid', 'partner-uid'):
             email = f'fin-by-{uid}@x.com'
             r = self._invite(uid, {'email': email, 'name': 'X', 'role': 'finance'})
@@ -350,7 +350,7 @@ class TestFinanceRoleInvites(_Base):
     def test_org_admin_may_revoke_a_finance_admin_in_its_own_org(self):
         fin = PartnerAdmin.objects.create(
             supabase_user_id='fin-rv', role='finance', is_active=True,
-            owning_organisation=self.bp, name='Fin Rv', email='finrv@x.com')
+            owning_organisation=self.bp, name='Fin Rv', email='finrv@x.com', first_seen_at=timezone.now())
         self._auth('oa-uid')
         r = self.client.patch(f'/api/v1/admin/admins/{fin.id}/revoke/',
                               {'action': 'revoke'}, format='json')
@@ -361,7 +361,7 @@ class TestFinanceRoleInvites(_Base):
     def test_org_admin_cannot_revoke_another_orgs_finance_admin(self):
         fin_other = PartnerAdmin.objects.create(
             supabase_user_id='fin-other', role='finance', is_active=True,
-            owning_organisation=self.other, name='Fin Other', email='finother@x.com')
+            owning_organisation=self.other, name='Fin Other', email='finother@x.com', first_seen_at=timezone.now())
         self._auth('oa-uid')
         r = self.client.patch(f'/api/v1/admin/admins/{fin_other.id}/revoke/',
                               {'action': 'revoke'}, format='json')
@@ -385,13 +385,13 @@ class TestSeeingIsNotManaging(_Base):
         super().setUpTestData()
         cls.peer = PartnerAdmin.objects.create(
             supabase_user_id='peer-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.bp, name='Peer Lead', email='peer@x.com')
+            owning_organisation=cls.bp, name='Peer Lead', email='peer@x.com', first_seen_at=timezone.now())
         cls.own_rev = PartnerAdmin.objects.create(
             supabase_user_id='see-own-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.bp, name='Own Rev', email='ownrev@x.com')
+            owning_organisation=cls.bp, name='Own Rev', email='ownrev@x.com', first_seen_at=timezone.now())
         cls.other_rev = PartnerAdmin.objects.create(
             supabase_user_id='see-other-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.other, name='Other Rev', email='otherrev@x.com')
+            owning_organisation=cls.other, name='Other Rev', email='otherrev@x.com', first_seen_at=timezone.now())
 
     def _rows(self):
         self._auth('oa-uid')

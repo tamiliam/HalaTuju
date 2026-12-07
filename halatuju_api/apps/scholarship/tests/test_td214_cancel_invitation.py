@@ -31,10 +31,10 @@ class TestCancelAnInvitation(TestCase):
         cls.org = make_org()
         cls.other = make_org()
         cls.gift = make_programme(organisation=cls.org, code='td214-gift')
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
         cls.super = make_admin('super', super_admin=True)
-        cls.plain_admin = make_admin('admin', owning_org=cls.org, first_seen_at=None)
-        cls.foreign_admin = make_admin('org_admin', owning_org=cls.other, first_seen_at=None)
+        cls.plain_admin = make_admin('admin', owning_org=cls.org)
+        cls.foreign_admin = make_admin('org_admin', owning_org=cls.other)
 
     def _sponsor_inv(self, email='donor@example.org', org=None):
         return invitations.create_or_refresh(

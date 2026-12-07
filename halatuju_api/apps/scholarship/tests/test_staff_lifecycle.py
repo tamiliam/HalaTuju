@@ -52,9 +52,9 @@ class TestChangeRole(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.other = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
         cls.super = make_admin('super', super_admin=True)
-        cls.foreign_admin = make_admin('org_admin', owning_org=cls.other, first_seen_at=None)
+        cls.foreign_admin = make_admin('org_admin', owning_org=cls.other)
 
     def test_no_switch_into_finance_or_qc_any_more(self):
         # Team tables T2 (lead ruling, review 2026-11-03): "Finance" and "QC" are permissions on Team now.
@@ -190,7 +190,7 @@ class TestChangeRole(TestCase):
         # The reviewer recorded the verdict; the case was then handed to someone else (so the
         # assignment no longer names them); they are given Quality check on Team (T2: no switch to QC).
         # The recorder guard holds.
-        recorder = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        recorder = make_admin('reviewer', owning_org=self.org)
         app = make_application('awaiting_qc', outcome='recommend', reviewer=recorder,
                                cohort=make_cohort(owning_organisation=self.org))
         type(app).objects.filter(pk=app.pk).update(
@@ -220,7 +220,7 @@ class TestCancelKillsThePassword(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def _staff_inv(self, role='reviewer', **kw):
         account = make_admin(role, owning_org=self.org, **{'first_seen_at': None, **kw})
@@ -345,7 +345,7 @@ class TestInviteAgainAfterCancel(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.other = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def setUp(self):
         mail.outbox = []
@@ -484,7 +484,7 @@ class TestResendAndSignIn(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def test_resend_is_refused_for_a_switched_off_account(self):
         target = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
@@ -537,7 +537,7 @@ class TestDeleteRemovesTheLogin(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def setUp(self):
         mail.outbox = []

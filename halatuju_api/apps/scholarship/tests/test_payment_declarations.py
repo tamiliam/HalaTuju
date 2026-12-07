@@ -26,6 +26,7 @@ from apps.scholarship import invoicing, payment_declarations
 from apps.scholarship.models import InvoicePaymentDeclaration
 from apps.scholarship.tests.test_invoicing import SEPT_15
 from apps.scholarship.tests.test_invoice_endpoints import _Doors, _walk_for_floats
+from django.utils import timezone
 
 #: ⚠ SPELT OUT HERE rather than imported from `test_invoice_endpoints`, which also defines it.
 #: `test_endpoint_exercise.py` proves every wired route is driven by reading test modules with
@@ -490,7 +491,7 @@ class TestTheDoors(_World):
         PartnerAdmin.objects.create(
             supabase_user_id='m-billview', role='admin', is_active=True,
             owning_organisation=self.org, name='Member', email='member@x.com',
-            permissions=['billing.view'])
+            permissions=['billing.view'], first_seen_at=timezone.now())
         inv = self.sent()
         member = self.client_for('m-billview')
         # The read stays theirs...

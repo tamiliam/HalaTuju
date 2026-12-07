@@ -95,10 +95,10 @@ class TestFenceAndRefusals(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org, cls.other = make_org(), make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
-        cls.colleague = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
+        cls.colleague = make_admin('org_admin', owning_org=cls.org)
         cls.super = make_admin('super', super_admin=True)
-        cls.admin = make_admin('admin', owning_org=cls.org, first_seen_at=None)
+        cls.admin = make_admin('admin', owning_org=cls.org)
         cls.reviewer = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
         cls.foreign = make_admin('reviewer', owning_org=cls.other, first_seen_at=None)
         cls.partner = make_admin('partner', first_seen_at=None)
@@ -204,7 +204,7 @@ class TestSavingAndHistory(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def test_a_save_writes_the_row_a_history_line_and_an_audit_line(self):
         target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
@@ -268,7 +268,7 @@ class TestCasesAreNeverStranded(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.cohort = make_cohort(owning_organisation=cls.org)
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def test_a_reviewer_holding_a_case_may_swap_review_for_qc_but_not_drop_both(self):
         # Sprint LABELS review round: the rule is the holder's (`is_review_target` on the set the edit
@@ -361,7 +361,7 @@ class TestConsequences(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
         cls.boss = make_admin('super', super_admin=True)
 
     def _says(self, target, keys, by=None):
@@ -463,7 +463,7 @@ class TestChangeRoleResets(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def _role(self, target, role, **extra):
         return authed_client(self.org_admin).patch(
@@ -495,7 +495,7 @@ class TestPeopleChipsAndPause(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
         cls.rohini = make_admin('reviewer', owning_org=cls.org, first_seen_at=SEEN,
                                 permissions=['review', 'spending'])
         cls.fin = make_admin('finance', owning_org=cls.org, first_seen_at=SEEN,
@@ -672,7 +672,7 @@ class TestPersonPageReadsTheHistory(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org, cls.other = make_org(), make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, name='Priya Lead', first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org, name='Priya Lead')
         cls.super = make_admin('super', super_admin=True)
         cls.target = make_admin('admin', owning_org=cls.org, first_seen_at=SEEN, pre_s4=True)   # S4: the admin preset (Q-E), not 0101's grant
 

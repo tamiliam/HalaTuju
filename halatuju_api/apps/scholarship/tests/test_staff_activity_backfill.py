@@ -42,7 +42,7 @@ class _World(TestCase):
     def setUp(self):
         self.cohort = make_cohort()
         self.org = self.cohort.owning_organisation
-        self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test', first_seen_at=None)
+        self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test')
         self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev@example.test', first_seen_at=None)
         self.app = make_application('assigned', cohort=self.cohort, reviewer=self.reviewer)
         _existed_long_ago(self.oa, self.reviewer)

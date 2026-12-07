@@ -33,7 +33,7 @@ class AlreadyOnTheTeam(TestCase):
                                                         module_scholarship=True)
         self.org_b = PartnerOrganisation.objects.create(code='team-b', name='Org B',
                                                         module_scholarship=True)
-        self.lead_a = make_admin('org_admin', owning_org=self.org_a, name='Sampel', first_seen_at=None)
+        self.lead_a = make_admin('org_admin', owning_org=self.org_a, name='Sampel')
         self.super = make_admin('super', super_admin=True, name='Owner')
         self.client = APIClient()
 

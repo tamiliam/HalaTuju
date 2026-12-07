@@ -440,13 +440,13 @@ class TestSignOff(TestCase):
         cls.cohort = _make_cohort(cls.org)
         cls.maker = PartnerAdmin.objects.create(
             supabase_user_id='mk', role='admin', is_active=True, owning_organisation=cls.org,
-            name='Poongulali Veeran', email='maker@x.com')
+            name='Poongulali Veeran', email='maker@x.com', first_seen_at=timezone.now())
         cls.approver = PartnerAdmin.objects.create(
             supabase_user_id='ap', role='org_admin', is_active=True, owning_organisation=cls.org,
-            name='Sampel Contoh', email='approver@x.com')
+            name='Sampel Contoh', email='approver@x.com', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rv', role='reviewer', is_active=True, owning_organisation=cls.org,
-            name='Rev Iewer', email='rev@x.com')
+            name='Rev Iewer', email='rev@x.com', first_seen_at=timezone.now())
         cls.superadmin = PartnerAdmin.objects.create(
             supabase_user_id='su', role='super', is_active=True, name='Super One', email='super@x.com')
 
@@ -564,10 +564,10 @@ class TestComplete(TestCase):
         cls.cohort = _make_cohort(cls.org)
         cls.maker = PartnerAdmin.objects.create(
             supabase_user_id='mk', role='admin', is_active=True, owning_organisation=cls.org,
-            name='Maker One', email='maker@x.com')
+            name='Maker One', email='maker@x.com', first_seen_at=timezone.now())
         cls.approver = PartnerAdmin.objects.create(
             supabase_user_id='ap', role='org_admin', is_active=True, owning_organisation=cls.org,
-            name='Approver One', email='approver@x.com')
+            name='Approver One', email='approver@x.com', first_seen_at=timezone.now())
 
     def _complete_run(self):
         with mock.patch('apps.scholarship.payments.timezone.localdate', return_value=date(2026, 7, 20)):
@@ -882,14 +882,14 @@ class TestFinanceCheck(TestCase):
         cls.cohort = _make_cohort(cls.org, code='fin-c')
         cls.maker = PartnerAdmin.objects.create(
             supabase_user_id='fin-mk', role='admin', is_active=True, owning_organisation=cls.org,
-            name='Maker One', email='maker@x.com')
+            name='Maker One', email='maker@x.com', first_seen_at=timezone.now())
         cls.finance = PartnerAdmin.objects.create(
             supabase_user_id='fin-fi', role='finance', is_active=True, owning_organisation=cls.org,
             name='Finance One', email='finance@x.com', permissions=['payments_check'],
             first_seen_at=timezone.now())
         cls.approver = PartnerAdmin.objects.create(
             supabase_user_id='fin-ap', role='org_admin', is_active=True, owning_organisation=cls.org,
-            name='Approver One', email='approver@x.com')
+            name='Approver One', email='approver@x.com', first_seen_at=timezone.now())
         cls.superadmin = PartnerAdmin.objects.create(
             supabase_user_id='fin-su', role='super', is_active=True,
             name='Super One', email='super@x.com')
@@ -1072,7 +1072,7 @@ class TestFinanceCheck(TestCase):
     def test_finance_may_not_also_be_the_approver(self):
         fin_appr = PartnerAdmin.objects.create(
             supabase_user_id='fin-fa', role='org_admin', is_active=True,
-            owning_organisation=self.org, name='Finance One', email='Finance@X.com')
+            owning_organisation=self.org, name='Finance One', email='Finance@X.com', first_seen_at=timezone.now())
         run = self._run()
         payments.sign(run, self.maker, 'Maker One')
         payments.sign(run, self.finance, 'Finance One')
@@ -1083,7 +1083,7 @@ class TestFinanceCheck(TestCase):
     def test_maker_may_not_also_be_the_approver_in_the_three_step_chain(self):
         maker_appr = PartnerAdmin.objects.create(
             supabase_user_id='fin-ma', role='org_admin', is_active=True,
-            owning_organisation=self.org, name='Maker One', email='Maker@X.com')
+            owning_organisation=self.org, name='Maker One', email='Maker@X.com', first_seen_at=timezone.now())
         run = self._run()
         payments.sign(run, self.maker, 'Maker One')
         payments.sign(run, self.finance, 'Finance One')

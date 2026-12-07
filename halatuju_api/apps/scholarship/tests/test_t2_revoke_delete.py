@@ -74,7 +74,7 @@ class TestTheDeleteMatrix(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.super = make_admin('super', super_admin=True)
-        cls.lead = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def _delete(self, caller, target):
         with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted') as gone:
@@ -141,7 +141,7 @@ class TestTheMentorDoor(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.lead = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def _delete(self, mentor_id):
         with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted') as gone:
@@ -222,8 +222,8 @@ class TestEveryTableSaysSoFirst(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.super = make_admin('super', super_admin=True)
-        cls.lead = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
-        cls.fellow = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.lead = make_admin('org_admin', owning_org=cls.org)
+        cls.fellow = make_admin('org_admin', owning_org=cls.org)
         cls.fresh_rev = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
         cls.busy_rev = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
         make_application('assigned', reviewer=cls.busy_rev)
@@ -280,6 +280,6 @@ class TestEveryTableSaysSoFirst(TestCase):
         self.assertEqual((page['deletable'], page['work']), (False, {'assigned_applications': 1}))
 
     def test_a_read_only_admin_is_offered_no_delete(self):
-        viewer = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        viewer = make_admin('admin', owning_org=self.org)
         rows = self._rows(viewer, '/api/v1/admin/mentors/', 'mentors')
         self.assertFalse(any(r['deletable'] for r in rows.values()))

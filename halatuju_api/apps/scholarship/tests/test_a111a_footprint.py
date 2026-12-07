@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from django.apps import apps
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import staff_activity, staff_footprint
@@ -26,7 +27,7 @@ class TestGuardEvidenceKeepsThePerson(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.org = make_org()
-        cls.org_admin = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.org_admin = make_admin('org_admin', owning_org=cls.org)
         cls.cohort = make_cohort(owning_organisation=cls.org)
 
     def _delete(self, target):
@@ -50,8 +51,10 @@ class TestGuardEvidenceKeepsThePerson(TestCase):
         r = self._delete(once)
         self.assertEqual((r.status_code, r.json().get('code')), (409, 'has_work'), r.content[:300])
         self.assertEqual(r.json()['work']['cases_held_before'], 2)
-        # They stay the same row, so "re-invited" they still carry the history: QC is refused.
-        PartnerAdmin.objects.filter(pk=once.pk).update(permissions=['review', 'see_all', 'qc'])
+        # They stay the same row, so "re-invited" (and signed in: S6b A2) they still carry the history:
+        # QC is refused.
+        PartnerAdmin.objects.filter(pk=once.pk).update(permissions=['review', 'see_all', 'qc'],
+                                                       first_seen_at=timezone.now())
         r = self._qc(PartnerAdmin.objects.get(pk=once.pk), app)
         self.assertEqual((r.status_code, r.json().get('code')), (403, 'self_assigned_qc_forbidden'))
 

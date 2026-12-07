@@ -187,10 +187,10 @@ class TestOrganisationConfigurationEndpoint(TestCase):
 
         cls.oa_a = PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OrgAdmin A', email='oaa@x.com')
+            owning_organisation=cls.org_a, name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
         cls.oa_b = PartnerAdmin.objects.create(
             supabase_user_id='oa-b', role='org_admin', is_active=True,
-            owning_organisation=cls.org_b, name='OrgAdmin B', email='oab@x.com')
+            owning_organisation=cls.org_b, name='OrgAdmin B', email='oab@x.com', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             first_seen_at=timezone.now(), supabase_user_id='rev-a', role='reviewer', is_active=True,
             owning_organisation=cls.org_a, name='Reviewer A', email='reva@x.com')
@@ -734,7 +734,7 @@ class TestPerOrgStaffClocks(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='sc-org', name='Staff Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='sc-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OrgAdmin SC', email='sc-oa@x.com')
+            owning_organisation=cls.org, name='OrgAdmin SC', email='sc-oa@x.com', first_seen_at=timezone.now())
         cls.rev = PartnerAdmin.objects.create(
             first_seen_at=timezone.now(), supabase_user_id='sc-rev', role='reviewer', is_active=True,
             owning_organisation=cls.org, name='Reviewer SC', email='sc-rev@x.com')

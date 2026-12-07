@@ -37,7 +37,7 @@ class _Base(TestCase):
     def setUp(self):
         self.app = _scholar()
         self.org = self.app.owning_organisation
-        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        self.lead = make_admin('org_admin', owning_org=self.org)
 
 
 class TestDeactivateRefusesWhileMentoring(_Base):

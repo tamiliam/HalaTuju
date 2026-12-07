@@ -45,8 +45,8 @@ class _Base(TestCase):
         self.org = make_org()
         self.other = make_org()
         self.cohort = make_cohort(owning_organisation=self.org)
-        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
-        self.officer = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        self.lead = make_admin('org_admin', owning_org=self.org)
+        self.officer = make_admin('admin', owning_org=self.org)
         self.kavitha = make_admin('mentor', owning_org=self.org, name='Kavitha Raman',
                                   first_seen_at=timezone.now())
         self.mentor = self.kavitha.mentor

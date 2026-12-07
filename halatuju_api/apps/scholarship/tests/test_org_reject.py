@@ -12,9 +12,12 @@ Three things make this action different from every other decline, and each is pi
 Plus the invariant that motivated the feature: the moment the reject lands, the student can no
 longer add a document or advance their own status.
 """
+from functools import partial
+
 import jwt
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, PartnerOrganisation, StudentProfile
@@ -36,7 +39,7 @@ class TestOrgAdminRejectService(TestCase):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40 Programme', year=2026)
         cls.admin = PartnerAdmin.objects.create(
             supabase_user_id='svc-oa', role='org_admin', is_active=True,
-            name='Org Admin', email='oa@x.com')
+            name='Org Admin', email='oa@x.com', first_seen_at=timezone.now())
 
     def _app(self, status='shortlisted'):
         p = StudentProfile.objects.create(
@@ -124,7 +127,7 @@ class TestOrgAdminRejectEndpoint(TestCase):
         cls.other = PartnerOrganisation.objects.create(name='Other Org', code='oo')
         cls.cohort = ScholarshipCohort.objects.create(
             code='c', name='B40 Programme', year=2026, owning_organisation=cls.org)
-        mk = PartnerAdmin.objects.create
+        mk = partial(PartnerAdmin.objects.create, first_seen_at=timezone.now())   # S6b A2: members, signed in
         mk(supabase_user_id=ORG_ADMIN, role='org_admin', is_active=True, name='OA',
            email='oa@x.com', owning_organisation=cls.org)
         mk(supabase_user_id=SUPER, role='super', is_active=True,

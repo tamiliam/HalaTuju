@@ -76,7 +76,7 @@ class TestWritingOne(TestCase):
         self.org = PartnerOrganisation.objects.create(code='inv', name='Invite Org')
         self.admin = PartnerAdmin.objects.create(
             supabase_user_id='inv-1', role='reviewer', is_active=True,
-            name='Newcomer', email='newcomer@example.org', owning_organisation=self.org)
+            name='Newcomer', email='newcomer@example.org', owning_organisation=self.org, first_seen_at=timezone.now())
 
     def test_it_records_who_was_asked_and_as_what(self):
         inv = invitations.create_or_refresh(
@@ -131,7 +131,7 @@ class TestAccepting(TestCase):
     def setUp(self):
         self.admin = PartnerAdmin.objects.create(
             supabase_user_id='acc-1', role='reviewer', is_active=True,
-            name='Arriving', email='arriving@example.org')
+            name='Arriving', email='arriving@example.org', first_seen_at=timezone.now())
         self.inv = invitations.create_or_refresh(
             audience='staff', email='arriving@example.org', partner_admin=self.admin)
 
@@ -208,7 +208,7 @@ class TestTheFourKinds(TestCase):
         cls.other = PartnerOrganisation.objects.create(code='k2', name='Other Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='k-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@k.test')
+            owning_organisation=cls.org, name='Dina', email='dina@k.test', first_seen_at=timezone.now())
 
         def staff(email, role):
             pa = PartnerAdmin.objects.create(
@@ -308,7 +308,7 @@ class TestTheFourKinds(TestCase):
     def test_a_reviewer_may_not_read_it(self):
         rev = PartnerAdmin.objects.create(
             supabase_user_id='k-rv', role='reviewer', is_active=True,
-            owning_organisation=self.org, name='Rev', email='plainrev@k.test')
+            owning_organisation=self.org, name='Rev', email='plainrev@k.test', first_seen_at=timezone.now())
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("k-rv")}')
         self.assertEqual(self.client.get(URL).status_code, 403)
         self.assertTrue(rev.pk)
@@ -328,7 +328,7 @@ class TestItListsTheWaitingOnesOnly(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='w1', name='Waiting Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='w-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@w.test')
+            owning_organisation=cls.org, name='Dina', email='dina@w.test', first_seen_at=timezone.now())
 
         def staff(email, role):
             pa = PartnerAdmin.objects.create(
@@ -391,7 +391,7 @@ class TestInvitingASponsor(TestCase):
         self.org = PartnerOrganisation.objects.create(code='sp', name='Sponsor Org')
         self.oa = PartnerAdmin.objects.create(
             supabase_user_id='sp-oa', role='org_admin', is_active=True,
-            owning_organisation=self.org, name='Dina', email='dina@sp.test')
+            owning_organisation=self.org, name='Dina', email='dina@sp.test', first_seen_at=timezone.now())
         self.client = APIClient()
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("sp-oa")}')
 
@@ -467,7 +467,7 @@ class TestInvitingASponsor(TestCase):
     def test_a_plain_admin_may_not_invite_a_sponsor(self):
         PartnerAdmin.objects.create(
             supabase_user_id='sp-ad', role='admin', is_active=True,
-            owning_organisation=self.org, name='Ravi', email='ravi@sp.test')
+            owning_organisation=self.org, name='Ravi', email='ravi@sp.test', first_seen_at=timezone.now())
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("sp-ad")}')
         self.assertEqual(self._invite().status_code, 403)
 

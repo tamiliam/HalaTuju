@@ -45,7 +45,7 @@ class _Base(TestCase):
         mail.outbox = []
         self.org = make_org()
         self.other = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org, name='Sampel', first_seen_at=None)
+        self.lead = make_admin('org_admin', owning_org=self.org, name='Sampel')
         self.cohort = make_cohort(owning_organisation=self.org)
 
     def act(self, caller, table, target, action, dry_run=False):
@@ -433,7 +433,7 @@ class OrgAdminJoinsReviewers(_Base):
 class Invitations(TestCase):
     def setUp(self):
         self.org = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        self.lead = make_admin('org_admin', owning_org=self.org)
 
     def test_only_admin_and_reviewer_are_invitable_and_old_kinds_stay_cancellable(self):
         r = authed_client(self.lead).get('/api/v1/admin/invitations/?kind=admins')
@@ -523,7 +523,7 @@ class ChangeRoleUnderT2(TestCase):
 
     def setUp(self):
         self.org = make_org()
-        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
+        self.lead = make_admin('org_admin', owning_org=self.org)
 
     def switch(self, target, role, dry_run=False):
         return authed_client(self.lead).patch(f'/api/v1/admin/admins/{target.pk}/role/',

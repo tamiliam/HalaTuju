@@ -127,7 +127,7 @@ class TestOrgFenceProof(TestCase):
             GraduationMessage.objects.create(application=app, raw_text='thank you', status='pending')
             admin = PartnerAdmin.objects.create(
                 supabase_user_id=f'{uid_ns}-admin', role='admin', is_active=True,
-                owning_organisation=org, name=f'Admin {code}', email=f'adm{uid_ns}@x.com')
+                owning_organisation=org, name=f'Admin {code}', email=f'adm{uid_ns}@x.com', first_seen_at=timezone.now())
             return dict(org=org, app=app, admin=admin)
 
         cls.a = tenant('A', 'a')
@@ -140,17 +140,17 @@ class TestOrgFenceProof(TestCase):
         # gate, so a plain 'admin' would 403 on role before reaching the org 404).
         cls.qc_a = PartnerAdmin.objects.create(
             supabase_user_id='a-qc', role='qc', is_active=True,
-            owning_organisation=cls.a['org'], name='QC A', email='qca@x.com')
+            owning_organisation=cls.a['org'], name='QC A', email='qca@x.com', first_seen_at=timezone.now())
         cls.reviewer_a = PartnerAdmin.objects.create(
             supabase_user_id='a-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.a['org'], name='Reviewer A', email='reva@x.com')
+            owning_organisation=cls.a['org'], name='Reviewer A', email='reva@x.com', first_seen_at=timezone.now())
         # org_admin per tenant — org-wide read + QC, own org only (Administration panel).
         cls.org_admin_a = PartnerAdmin.objects.create(
             supabase_user_id='a-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.a['org'], name='OrgAdmin A', email='oaa@x.com')
+            owning_organisation=cls.a['org'], name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
         cls.org_admin_b = PartnerAdmin.objects.create(
             supabase_user_id='b-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.b['org'], name='OrgAdmin B', email='oab@x.com')
+            owning_organisation=cls.b['org'], name='OrgAdmin B', email='oab@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

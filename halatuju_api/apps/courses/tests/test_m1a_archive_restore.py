@@ -67,7 +67,7 @@ class _Base(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.super = make_admin('super', super_admin=True)
-        cls.lead = make_admin('org_admin', owning_org=cls.org, first_seen_at=None)
+        cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def delete(self, caller, target, body=None, url=None):
         with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted') as gone:
@@ -263,7 +263,7 @@ class TestReinviteRestoresTheSameRow(_Base):
 
     def test_another_organisation_cannot_restore_them(self):
         target, _ = self._archived()
-        other_lead = make_admin('org_admin', owning_org=make_org(), first_seen_at=None)
+        other_lead = make_admin('org_admin', owning_org=make_org())
         r = self.invite(other_lead, target.email)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'not_invitable'))
         target.refresh_from_db()
@@ -356,6 +356,6 @@ class TestMentorDoorArchiveAndRestore(_Base):
     def test_another_organisation_s_archived_mentor_is_already_staff(self):
         login = self._mentor()
         self.assertEqual(self._delete_mentor(login, ARCHIVE).status_code, 200)
-        other_lead = make_admin('org_admin', owning_org=make_org(), first_seen_at=None)
+        other_lead = make_admin('org_admin', owning_org=make_org())
         r = self._mentor_invite(other_lead, login.email)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'already_staff'))

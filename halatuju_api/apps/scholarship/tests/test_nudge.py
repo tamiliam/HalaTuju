@@ -7,6 +7,7 @@ Pins the behaviour the owner asked for (2026-07-24):
     cooldown, and refused for a reviewer/qc that _require_app_write would otherwise admit.
 """
 from datetime import timedelta
+from functools import partial
 from unittest import mock
 
 import jwt
@@ -150,7 +151,7 @@ class TestNudgeEndpoint(TestCase):
         cls.other = PartnerOrganisation.objects.create(name='Other Org', code='oo')
         cls.cohort = ScholarshipCohort.objects.create(
             code='c', name='B40 Programme', year=2026, owning_organisation=cls.org)
-        mk = PartnerAdmin.objects.create
+        mk = partial(PartnerAdmin.objects.create, first_seen_at=timezone.now())   # S6b A2: members, signed in
         mk(supabase_user_id=ORG_ADMIN, role='org_admin', is_active=True, name='OA',
            email='oa@x.com', owning_organisation=cls.org)
         mk(supabase_user_id=SUPER, role='super', is_active=True,
