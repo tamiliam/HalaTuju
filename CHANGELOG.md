@@ -36,6 +36,7 @@ All notable changes to this project will be documented in this file.
   - Not in this round: TD-956 (the same shape with no re-save, in the main identity check), TD-957, TD-958.
   - Files: pdf_object_identity.py, model_versions/offer_parse.json, model_versions/results_doc.json, model_versions/offer_reader.json, tests/test_td952_resaved_render.py.
 - TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
+- Review round 4 (final, Opus): PASS WITH FIXES, LOW only, both fixed. The same TD-952 also_ok note row now sits under the current version of semester_reader 1.2.0, ic 1.2.0, supporting_doc 1.2.0 and sample_stamp 1.1.0 (no file of those models changed; no bump), as on results_doc and offer_reader. The `pdf_page_render.py` docstring now says only public names are re-exported for `patch()`: patch a private helper or a raster constant on `pdf_page_render`, not on `pdf_pages`. Docstrings are outside the digest, so offer_parse 2.10.12 is unchanged.
 
 ### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
 

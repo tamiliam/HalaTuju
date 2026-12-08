@@ -1,7 +1,8 @@
 """Rendering a PDF upload's pages to PNG (pypdfium2, in a child process: `pdfium_run`) and the raster bounds.
 
 Moved out of ``pdf_pages.py`` on 2026-12-08 (TD-958: that file passed the 600-line limit); ``pdf_pages`` re-exports
-every name here, so every import and ``patch()`` target through it is unchanged.
+every name here, so every import through it is unchanged. A ``patch()`` must target THIS module: patching a private
+helper or a raster constant on ``pdf_pages`` no longer changes a render (public names called through it are fine).
 
 ⚠ THE PIXEL BUDGET (2026-10-02). Page 1 used to be rendered at 200 DPI with no bound on the
 page's size. One 2 MB scan-to-PDF salary slip carries a page box so large that the render asked
