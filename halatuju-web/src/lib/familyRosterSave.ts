@@ -2,20 +2,22 @@
 // purpose: that module carries the profession lists and the Story-only helpers, and importing it
 // from the profile page's first load cost the page about a kilobyte of its budget. `familyRoster.ts`
 // re-exports these, so every other caller is unchanged.
-import type { OtherMember } from '@/lib/familyRoster'
+// It imports nothing from `familyRoster.ts` (not even a type: that would be an import loop), so the
+// helpers take any member that may carry a `name`; `OtherMember` fits.
+type Named = { name?: string }
 
 /** Longest name the API keeps (family.clean_other_members caps it at 200). */
 export const MEMBER_NAME_MAX = 200
 
 /** A member the student added (or emptied) with the name left blank: the form holds `name: ''`.
  *  An old entry saved before names were asked has NO `name` key and is never flagged. */
-export function memberNameMissing(m: OtherMember): boolean {
+export function memberNameMissing(m: Named): boolean {
   return typeof m.name === 'string' && m.name.trim() === ''
 }
 
 /** Every member with a `name` key (empty string when blank) — for the profile save, which sends the
  *  list as it is. The Story save goes through `cleanOtherMembers`, which does the same. */
-export function withMemberNames(members: OtherMember[]): OtherMember[] {
+export function withMemberNames<T extends Named>(members: T[]): T[] {
   return members.map((m) => ({ ...m, name: String(m.name ?? '').trim().slice(0, MEMBER_NAME_MAX) }))
 }
 
