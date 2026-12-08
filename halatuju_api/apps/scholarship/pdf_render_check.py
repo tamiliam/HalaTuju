@@ -24,11 +24,13 @@ call (review 3), and an ASCIIHex content stream is decoded and charged. Since TD
 or mask is allowed in one narrow shape only, as its only filter, and charged by its segment headers (`pdf_jbig2`):
 the larger of its dictionary's size and every page and region size it claims, and its decode work, capped per page
 and per call.
+
+TD-958 (2026-12-08): the caps and whitelists live in `pdf_render_caps` and the TD-952 copy route in
+`pdf_render_copy`; both are re-exported here, so every import is unchanged.
 """
 import math
 import re
 import zlib
-from collections import namedtuple
 
 from pypdf.generic import StreamObject
 
@@ -37,176 +39,16 @@ from .pdf_jbig2 import charge_document as jbig2_document
 from .pdf_jpx import JPX, MAX_PAGE_JPX_WORK, charge_document, jpx_charge
 from .pdf_layer_guards import OverBudget, _get
 from .pdf_matrix import _ctm_point, _det, _mul, _stretch
-from .pdf_object_identity import RESAVED_WHY, recording
-
-# ── Caps: about 2x the corpus maximum. Each "corpus" figure is the real maximum over the 533 PDFs' pages 1-3 and
-#    last (778 pages), measured 2026-11-19 on pypdf 5.9.0 and 6.21.4 alike.
-#: One image, decoded (width x height x components x bits / 8). corpus: 107,298,900 (a phone photo).
-MAX_IMAGE_BYTES = 215_000_000
-#: Decoded image bytes summed over every image DRAW on one page. corpus: 107,298,900.
-MAX_PAGE_IMAGE_BYTES = 215_000_000
-#: The same in pixels, one image and summed over a page's draws (a 1-bit scan is small in bytes, not in
-#: pixels). corpus: 35,766,300 (the same phone photo).
-MAX_IMAGE_PX = 72_000_000
-MAX_PAGE_IMAGE_PX = 72_000_000
-#: Device pixels painted on one page (an A4 page at 200 DPI is 3.87 million). corpus: 66,684,674.
-MAX_PAGE_PAINT_PX = 135_000_000
-#: Content operations walked on one page, a form's on each call. corpus: 52,913.
-MAX_PAGE_OPS = 110_000
-#: Content tokens (operands + operators) read on one page. corpus: 257,493.
-MAX_PAGE_TOKENS = 520_000
-#: Type 3 glyph operations on one page: each glyph shown x the most operations in one glyph of its font.
-#: corpus: 198,009.
-MAX_PAGE_GLYPH_OPS = 400_000
-#: Objects painted under a blend mode other than Normal on one page (corpus: 0; pdfium's cost grows with the
-#: square: 16 full-page fills took 4.7 s, 32 took 20 s).
-MAX_BLEND_PAINTS = 8
-#: One tiling cell in device pixels (corpus: 3,866,977), and the tiles one page draws (corpus: 1; the cap
-#: leaves room for a real background pattern, still well under a second of rendering).
-MAX_CELL_PX = 8_000_000
-MAX_TILES = 1_000
-#: Image filters the corpus uses. Anything else (LZW, ...): refused. Since TD-692 JPEG2000 (`JPX`) is
-#: allowed too, as an image's last filter only: genuine scanned letters use it (2 of the 870 fixture PDFs). Since
-#: TD-697 JBIG2 is allowed as an image's ONLY filter, in the shape `pdf_jbig2` walks (1 genuine fixture letter has
-#: a JBIG2 mask).
-IMAGE_FILTERS = frozenset(('/DCTDecode', '/FlateDecode', '/CCITTFaxDecode', '/RunLengthDecode', '/ASCII85Decode'))
-#: Shadings (shading type: function types) the corpus uses: axial, exponential or stitched exponential.
-SHADINGS = frozenset(('2:2', '2:3[2,2,2]'))
-#: A Type 3 font's glyph procedures (corpus: at most 68 in a font, 9,040 bytes and 189 operations in one,
-#: a path only).
-MAX_TYPE3_GLYPHS = 256
-MAX_GLYPH_BYTES = 20_000
-#: The round 6 load whitelist (pdf_pdfium_load.GLYPH_OPS) without q Q cm, so a glyph box is its path box.
-_GLYPH_OPS = frozenset(b'd0 d1 m l c v y h re f* f n W* W'.split())
-# ── Fix round 11 (2026-11-20): three shapes that kept pdfium busy for seconds were refused only by the child's
-#    time limit, so the answer depended on the machine's speed (a faster build machine rendered one in time).
-#    Each is now refused here, the same on every machine; the time limit stays the backstop. Caps far above the
-#    corpus maxima. CORRECTED by TD-692: the round's "0 of 832 fixture PDFs (1,205 pages) refused" came from a
-#    `page_cost(limits=False)` probe, which skips the whitelists. Through the real gate, `render_refusal(data,
-#    lambda n: range(min(n, 30)))` over every fixture PDF (870 by then, `eval/render_check_corpus.py`), this
-#    module as of round 11 refused 4: 1 empty file, 2 genuine letters with a JPEG2000 image ("an image filter
-#    outside the whitelist") and 1 whose CFF font program is ASCIIHex-encoded (`pdf_pdfium_load`: "a stream
-#    filter outside the whitelist"). None was refused by a round 11 cap. After TD-692: 1 (the empty file).
-#: The largest a visible glyph is drawn: its font size times the text and graphics matrices' stretch, in points
-#: (an A4 page is 842 pt tall). corpus: 60. A 3000 pt glyph shown 18,000 times kept pdfium busy for seconds.
-MAX_FONT_PT = 1_500
-#: Clipping paths in effect at once (nested, each limiting the next: pdfium intersects them for every later
-#: paint; corpus: 6), and clipping paths set on one page in all (corpus: 374). 2,000 nested triangle clips took
-#: seconds; 10,500 side by side, 2 s.
-MAX_CLIP_DEPTH = 64
-MAX_PAGE_CLIPS = 5_000
-#: Annotations on one page (corpus: 5; 225 PDFs carry some). Their normal appearance streams are walked like a
-#: form and charged to the page's caps (an appearance stream filling the page 40,000 times took seconds).
-MAX_PAGE_ANNOTS = 500
-_SHOWS = frozenset((b'Tj', b'TJ', b"'", b'"'))
-_COMPONENTS = {'/DeviceGray': 1, '/CalGray': 1, '/Indexed': 1, '/Separation': 1, '/DeviceRGB': 3, '/CalRGB': 3,
-               '/Lab': 3, '/DeviceCMYK': 4}
-_PAINT = frozenset((b'f', b'F', b'f*', b'B', b'B*', b'b', b'b*', b'S', b's'))
-_STROKE = frozenset((b'B', b'B*', b'b', b'b*', b'S', b's'))
-_MAX_DEPTH = 8
-_MAX_CONTENT_BYTES = 8_000_000
+from .pdf_render_caps import (IMAGE_FILTERS, MAX_BLEND_PAINTS, MAX_CELL_PX, MAX_CLIP_DEPTH, MAX_FONT_PT,
+                              MAX_GLYPH_BYTES, MAX_IMAGE_BYTES, MAX_IMAGE_PX, MAX_PAGE_ANNOTS, MAX_PAGE_CLIPS,
+                              MAX_PAGE_GLYPH_OPS, MAX_PAGE_IMAGE_BYTES, MAX_PAGE_IMAGE_PX, MAX_PAGE_OPS,
+                              MAX_PAGE_PAINT_PX, MAX_PAGE_TOKENS, MAX_TILES, MAX_TYPE3_GLYPHS, SHADINGS, _COMPONENTS,
+                              _GLYPH_OPS, _MAX_CONTENT_BYTES, _MAX_DEPTH, _PAINT, _SHOWS, _STROKE)
+from .pdf_render_copy import AS_IS, COPY, REFUSED, RESAVED, Route, _recorded_gate, pdfium_copy, render_route, resaved
 
 
 class Refused(ValueError):
     """The page's render is refused (outside the whitelist or past a cap)."""
-
-
-# ── TD-952 (owner decision 8 Dec 2026, option A): a file refused ONLY because it was saved again is rendered from
-#    pdfium's own copy, never refused for that alone. The gate has two jobs. Job 1 (kept): refuse a file whose text
-#    layer can differ from what is drawn, and every crash and cost guard. Job 2 (replaced): the refusals below,
-#    which a genuine re-save, incremental update or joined file produces (an object rewritten by a later save, a
-#    later trailer naming the new catalogue). For those the gate cannot prove pypdf and pdfium keep the same copy
-#    of each object, so the TEXT is still never read (`pdf_pages._layer_read` refuses at the open, as before), but
-#    the pages are drawn: pdfium saves the document as IT holds it (`FPDF_SaveAsCopy`, in the child, under its time,
-#    memory and CPU limits and the upload's one budget), the WHOLE gate (this module's walk, `pdf_pdfium_load`, the
-#    identity and row checks) runs again on that copy, and only a copy that passes is rendered. pdfium renders the
-#    copy's objects, the very ones the walk charged, so a hostile page that only pdfium would draw is refused there
-#    by the same caps. A closed list: any other refusal stays a refusal.
-#    Fix round 1 (review: the AI and the officer could see different text). A Job 2 reason alone does not make a
-#    file a genuine re-save: a forged file can give one too (two copies of a number where pdfium, rebuilding, keeps
-#    the last; a header whose gaps only pdfium reads as white space; a decoy '%/Root' comment met before a forgery
-#    refusal). So the upload's gate runs RECORDING the Job 2 reasons (`pdf_object_identity.recording`), not stopping
-#    at the first, and the copy is taken only when no other reason fires anywhere AND the file has the shape of a
-#    genuine incremental save (`pdf_object_identity.Identity.resave_shape`: pdfium does not rebuild, every header is
-#    plain, each number written twice has its newest row on a plain copy that pypdf read too), AND pdfium says it
-#    did not rebuild the file. Every other case keeps the old refusal.
-#    Fix round 2 (review: a viewer in REPAIR mode, pdf.js, takes the last copy of a number and the first trailer's
-#    /Root, not the newest row). `resave_shape` also needs that newest row's copy to be the number's LAST header in
-#    the file, and no known pdf.js repair trigger anywhere (an object 0 row in use, a row of unknown type, a newest
-#    trailer with no /Root). So every viewer follows the rows, and the copy they name is the one drawn.
-#: The Job 2 refusals (``render_refusal``'s reason, whole). Anything else is Job 1 and stays refused.
-RESAVED = tuple(re.compile('OverBudget: ' + p.pattern) for p in RESAVED_WHY)
-AS_IS, COPY, REFUSED = 'as_is', 'copy', 'refused'
-
-
-#: How a PDF's pages may be rendered: ``kind`` AS_IS (``source`` is the upload), COPY (``source`` is pdfium's copy,
-#: ``account`` the upload whose pdfium budget pays) or REFUSED (``source`` None); ``count`` pypdf's page count of
-#: ``source`` (0 when refused); ``reason`` the upload's own refusal (None when AS_IS).
-Route = namedtuple('Route', 'kind count source account reason')
-
-
-def resaved(reason) -> bool:
-    """True for a Job 2 refusal (`RESAVED`): the file was saved again, nothing else is known against it."""
-    return bool(reason) and any(p.fullmatch(reason) for p in RESAVED)
-
-
-def pdfium_copy(data: bytes) -> tuple:
-    """(pdfium's own copy of ``data``, whether pdfium REBUILT the upload): the copy by `pdf_rebuild_text.op_letters`
-    with ``save`` (``FPDF_SaveAsCopy``, a full save under one fresh cross-reference table), b'' when none came (the
-    child failed, the save failed, past `pdf_rebuild_text.max_copy`); the flag pdfium's own word (``own``:
-    ``FPDF_DocumentHasValidCrossReferenceTable`` false), True when no answer came. Asked on the bytes pdfium is
-    handed (`pdf_doubled_file.frame`)."""
-    from . import pdfium_run
-    from .pdf_doubled_file import frame
-    from .pdf_rebuild_text import copy_of, max_copy
-    got = pdfium_run.ask(data, [{'op': 'letters', 'rebuilt': True, 'save': True,
-                                 'max_copy': max_copy(len(frame(data)))}])
-    if not got or not isinstance(got[0], dict):
-        return b'', True
-    return copy_of(got[0]) or b'', bool(got[0].get('own'))
-
-
-def _recorded_gate(data: bytes, pick) -> tuple:
-    """(count, a reason other than Job 2, the first Job 2 reason, why the file is not a genuine re-save): the upload's
-    gate run RECORDING the Job 2 reasons (`pdf_object_identity.recording`). Never raises."""
-    from .pdf_doubled_file import frame
-    from .pdf_xref_rows import pdfium_startxref
-    with recording() as saves:
-        n, why = render_refusal(data, pick)
-    if why is not None or not saves.reasons:
-        return n, why, None, None
-    first = f'OverBudget: {saves.reasons[0]}'[:200]
-    try:
-        shape = saves.identity.resave_shape(saves.numbers) if saves.identity is not None else 'no identity check'
-    except Exception as e:      # past the lookup budget: not shown to be a re-save
-        shape = f'{type(e).__name__}: {e}'
-    if shape is None and pdfium_startxref(frame(data)) is None:
-        shape = 'the renderer rebuilds its table'
-    return n, None, first, shape
-
-
-def render_route(data: bytes, pick) -> Route:
-    """The route of ``data``'s pages ``pick(count)`` to pdfium (TD-952). AS_IS when `render_refusal` passes them.
-    COPY when the upload's gate, recording the Job 2 reasons (`resaved`), met at least one and nothing else, the file
-    has the shape of a genuine re-save (`pdf_object_identity.Identity.resave_shape`, fix round 1), pdfium says it did
-    not rebuild it, and pdfium's copy passes `render_refusal` for ``pick`` of ITS count. Else REFUSED (the upload's
-    first reason, and why it was not copied). Never raises."""
-    n, why, first, shape = _recorded_gate(data, pick)
-    if why is not None:
-        return Route(REFUSED, 0, None, None, why)
-    if first is None:
-        return Route(AS_IS, n, data, None, None)
-    if shape is not None:
-        return Route(REFUSED, 0, None, None, f'{first} (not a plain re-save: {shape})'[:200])
-    copy, rebuilt = pdfium_copy(data)
-    if not copy:
-        return Route(REFUSED, 0, None, None, f'{first} (no pdfium copy)'[:200])
-    if rebuilt:
-        return Route(REFUSED, 0, None, None, f'{first} (not a plain re-save: the renderer rebuilt it)'[:200])
-    m, copy_why = render_refusal(copy, pick)
-    if copy_why is not None:
-        return Route(REFUSED, 0, None, None, f'{first} (pdfium copy: {copy_why})'[:200])
-    return Route(COPY, m, copy, data, first)
 
 
 def render_refusal(data: bytes, pick) -> tuple:

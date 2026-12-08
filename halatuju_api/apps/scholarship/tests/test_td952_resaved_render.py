@@ -19,7 +19,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from apps.scholarship import offer_exact, pdf_ink, pdf_object_identity, pdf_pages, pdf_render_check
-from apps.scholarship import pdf_rules_pages, pdfium_run
+from apps.scholarship import pdf_render_copy, pdf_rules_pages, pdfium_run
 from apps.scholarship import spm_cert_parse
 from apps.scholarship.eval import render_check_corpus
 from apps.scholarship.pdf_render_check import AS_IS, COPY, REFUSED, render_route, resaved
@@ -126,7 +126,7 @@ class AResavedFileIsDrawn(SimpleTestCase):
 
     def test_no_copy_is_refused(self):
         pdf = gen.incremental()
-        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=(b'', False)):
+        with mock.patch.object(pdf_render_copy, 'pdfium_copy', return_value=(b'', False)):
             route = render_route(pdf, ALL)
             self.assertEqual(route.kind, REFUSED)
             self.assertTrue(route.reason.endswith('(no pdfium copy)'))
@@ -140,7 +140,7 @@ class AResavedFileIsDrawn(SimpleTestCase):
         copy, own = pdf_render_check.pdfium_copy(pdf)
         self.assertTrue(copy)
         self.assertFalse(own)                                  # a genuine save: pdfium read its own table
-        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=(copy, True)):
+        with mock.patch.object(pdf_render_copy, 'pdfium_copy', return_value=(copy, True)):
             route = render_route(pdf, ALL)
         self.assertEqual(route.kind, REFUSED)
         self.assertTrue(route.reason.endswith('(not a plain re-save: the renderer rebuilt it)'))
@@ -181,7 +181,7 @@ class TheCrashGuardsHold(SimpleTestCase):
         pdf = gen.incremental()
         heavy = gen._base(gen.GenDoc(), gen.page()).obj(5, 0, gen.gen_stream(gen.HEAVY)).table(
             gen.ents(1, 2, 3, 5)).bytes()
-        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=(heavy, False)):
+        with mock.patch.object(pdf_render_copy, 'pdfium_copy', return_value=(heavy, False)):
             route = render_route(pdf, ALL)
         self.assertEqual(route.kind, REFUSED)
         self.assertIn('(pdfium copy: OverBudget: past the render paint_px cap)', route.reason)

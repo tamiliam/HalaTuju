@@ -10892,7 +10892,9 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-08 (TD-952 review round 3; reasoned, not proven; pre-existing, not built).** A cross-reference stream whose /W array has more than 3 entries: pdf.js and pypdf ignore the extra width, while pdfium and our own walk (`pdf_xref_rows`) handle it differently. The rows can then point at different objects in different readers. Fix idea: refuse a cross-reference stream whose /W is not exactly 3 non-negative integers, with a pin test; check the corpus first (expect 0 hits).
 
-### [TD-958] `pdf_render_check.py` is about 690 lines, over the 600-line standard - low
+### [TD-958] `pdf_render_check.py` is about 690 lines, over the 600-line standard - low - **FIXED on branch td952-render (not live)**
 
 **Raised 2026-12-08 (TD-952 build and fix rounds; not built).** TD-952 grew `halatuju_api/apps/scholarship/pdf_render_check.py` from 654 to about 690 lines; it was already over the 600-line standard. Fix idea: move the pdfium copy route (`render_route`, the copy call and its checks) into its own module, with no behaviour change and the existing tests unchanged.
+
+**Fixed 2026-12-08 (branch td952-render, not live; pure move, no behaviour change).** `pdf_render_check.py` 690 -> 532 lines: its caps and whitelists moved to `pdf_render_caps.py`, the TD-952 copy route (`RESAVED`, `Route`, `resaved`, `pdfium_copy`, `_recorded_gate`, `render_route`) to `pdf_render_copy.py`; `pdf_pages.py` (also over) 606 -> 500 lines: the page renders and raster bounds (`raster_scale`, `pdf_first_page_png`, `pdf_page_pngs`, `pdf_page_count`, `pdf_pages_png`) moved to `pdf_page_render.py`. Every name is re-exported from its old module; offer_parse 2.10.12 digest refreshed, no version bump.
 

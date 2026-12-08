@@ -35,6 +35,7 @@ All notable changes to this project will be documented in this file.
   - Fixtures root: 3754 (both copies), 7650 and 2803 still COPY, 1069 AS_IS; corpus 1058 PDFs, 0 refused, 4 copied (unchanged). offer_parse 2.10.12 digest and note refreshed. results_doc and offer_reader not bumped; each gets a register note (an also_ok row under its current version, same digest) that its pictures of re-saved PDFs are now drawn from pdfium's copy.
   - Not in this round: TD-956 (the same shape with no re-save, in the main identity check), TD-957, TD-958.
   - Files: pdf_object_identity.py, model_versions/offer_parse.json, model_versions/results_doc.json, model_versions/offer_reader.json, tests/test_td952_resaved_render.py.
+- TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
 
 ### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
 
