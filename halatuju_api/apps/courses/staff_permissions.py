@@ -76,15 +76,29 @@ def with_implied(keys):
 #: org-admin power). A stored list naming one is read without it.
 LEAD_TIER_ONLY = frozenset({'manage_team'})
 
-#: The roles that are team members — whose `permissions` may one day be edited.
-TEAM_ROLES = ('admin', 'finance', 'qc', 'reviewer')
+#: The roles that are team members — whose `permissions` may be edited. S6c (TD-663): `finance` and `qc`
+#: are retired; a money checker or approver is an Admin with the Payments switches, a QC person a Reviewer
+#: with "Quality check".
+TEAM_ROLES = ('admin', 'reviewer')
+
+#: S6c: a row still carrying a RETIRED label (before the D3 data step relabels it, `retire_legacy_labels`)
+#: is read as the role it became: its STORED keys, never more (a NULL list reads nothing, `on_record`), so
+#: deploying before D3 is never a lock-out and never a gain. The ONE home of the two old spellings.
+LEGACY_LABELS = {'finance': 'admin', 'qc': 'reviewer'}
+#: What a leftover row with NO stored list (NULL) held by its retired label, frozen: read as held, so the
+#: window before D3 neither gains nor loses a key. Production held none (S6 brief, count 5); D3 refuses one.
+LEGACY_PRESETS = {'finance': ('payments_approve',), 'qc': ('see_all', 'qc')}
+
+
+def label_of(role):
+    """The team role ``role`` is read as: a retired label's successor (`LEGACY_LABELS`), else itself."""
+    return LEGACY_LABELS.get(role, role)
+
 
 #: Each team role's preset: exactly what that role can do TODAY (proven by the golden table).
 PRESETS = {
     'reviewer': ('review',),
-    'qc': ('see_all', 'qc'),
     'admin': ('see_all', 'scholars', 'spending', 'payments_prepare'),   # S1: + scholars
-    'finance': ('payments_approve',),    # Sprint 2 (owner, 2026-10-19): was payments_check
 }
 
 #: The organisation lead's bundle: what an organisation admin held before M3a, and what `preset_for`
@@ -152,8 +166,13 @@ def preset_for(role):
 
 
 def is_lead_tier(admin):
-    """The organisation lead (never a super, who is platform-level)."""
-    return admin is not None and not admin.is_super and admin.role == LEAD_ROLE
+    """The organisation lead (never a super, who is platform-level): a person holding an OPEN Organisation
+    admin membership (S6c, TD-632: the stored `TeamRoleMembership` row, never the label). Costs no query on a
+    row read through `staff_membership.annotate` / `prefetch` (the request's own admin is), else one."""
+    if admin is None or admin.is_super:
+        return False
+    from . import staff_membership      # the leaf imports this module: read lazily, no cycle
+    return staff_membership.ORG_ADMIN in staff_membership.roles_of(admin)
 
 
 #: Sprint S2 / M4a (owner Q1, 19 Nov): "Organisation admin powers", ONE key stored on every org admin row
@@ -223,11 +242,12 @@ def on_record(admin):
         stored = getattr(admin, 'permissions', None)
         held = clean(stored) if isinstance(stored, (list, tuple)) else ORG_ADMIN_KEYS
         return _ordered((*held, *LEAD_BY_ROLE) if org_admin_powers_on_record(admin) else held)
-    if admin.role not in PRESETS:
+    if label_of(admin.role) not in PRESETS:
         return ()
     stored = getattr(admin, 'permissions', None)
     if stored is None:
-        return preset_for(admin.role)
+        # S6c: a retired label with no stored list reads what that label held (its successor's preset could gain)
+        return _ordered(LEGACY_PRESETS[admin.role]) if admin.role in LEGACY_LABELS else preset_for(admin.role)
     return clean(stored)
 
 
@@ -246,20 +266,20 @@ def is_custom(admin):
 
     M2b D7: an `admin` whose OLD keys are the preset and whose stored v2 keys are exactly
     `ADMIN_PRESET_V2` holds the Admin preset (a list only because v2 keys cannot be NULL) — not custom."""
-    if not (admin is not None and not admin.is_super and admin.role in PRESETS
+    if not (admin is not None and not admin.is_super and label_of(admin.role) in PRESETS
             and getattr(admin, 'permissions', None) is not None):
         return False
-    stored, preset = admin.permissions, preset_for(admin.role)
+    stored, preset = admin.permissions, preset_for(label_of(admin.role))
     if isinstance(stored, (list, tuple)) and len(stored) == len(preset) and set(stored) == set(preset):
         return False      # S6a: the preset written out as a list
     old, v2_held, v2_preset = _two_parts(admin)
-    return not (admin.role == 'admin' and old == preset_for('admin') and v2_held == v2_preset)
+    return not (label_of(admin.role) == 'admin' and old == preset_for('admin') and v2_held == v2_preset)
 
 
 def _two_parts(admin):
     """``(old keys, stored v2 keys, the role's v2 preset)`` — M2b compares each part to its own preset."""
     from . import staff_permissions_v2 as v2      # v2 imports this leaf: read lazily, no cycle
-    return on_record(admin), v2.stored_v2(admin), v2.V2_PRESETS.get(admin.role, ())
+    return on_record(admin), v2.stored_v2(admin), v2.V2_PRESETS.get(label_of(admin.role), ())
 
 
 def preset_diff(admin):
@@ -270,7 +290,7 @@ def preset_diff(admin):
     if not is_custom(admin):
         return [], []
     held, v2_held, v2_preset = _two_parts(admin)
-    preset = preset_for(admin.role)
+    preset = preset_for(label_of(admin.role))
     return ([k for k in held if k not in preset] + [k for k in v2_held if k not in v2_preset],
             [k for k in preset if k not in held] + [k for k in v2_preset if k not in v2_held])
 
@@ -352,7 +372,8 @@ def team_holding(keys, *, with_lead=False):
     preset_roles = [r for r in TEAM_ROLES if wanted & set(preset_for(r))]
     # Team tables T2: ``with_lead`` also answers the ORGANISATION ADMINS who joined the Reviewers table
     # (`lead_reviews`) when `review` is asked — read in the SAME query (the Reviewers list's budget).
-    roles = (*TEAM_ROLES, LEAD_ROLE) if with_lead and LEAD_MAY_ADD in wanted else TEAM_ROLES
+    team = (*TEAM_ROLES, *LEGACY_LABELS)   # S6c: a leftover retired label is read by its stored list
+    roles = (*team, LEAD_ROLE) if with_lead and LEAD_MAY_ADD in wanted else team
     custom = (PartnerAdmin.objects.filter(role__in=roles, permissions__isnull=False)
               .only('id', 'role', 'permissions'))
     custom_ids = [a.pk for a in custom

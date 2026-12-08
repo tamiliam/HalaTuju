@@ -6,8 +6,8 @@ and tables from membership"). One `TeamRoleMembership` row per person per team r
 
 S6b: THE READERS ASK THIS TABLE. `staff_tables.in_admins` / `in_reviewers` (so the tables, the chips, the
 Add sheet, plan add / remove, `groups_to_leave`) read the OPEN rows (`roles_of`); a switch never places
-anyone in a role (owner Q8) and every switch off never takes anyone out of one (owner Q5). The lead tier
-(`is_lead_tier`) still reads the label until S6c.
+anyone in a role (owner Q8) and every switch off never takes anyone out of one (owner Q5). S6c (TD-632): the
+lead tier (`is_lead_tier`) reads the open `org_admin` row too, never the label.
 
   roles_of       the roles ``admin`` holds an open row for: from `annotate` (no query), `prefetch` (one
                  query for a list) or, failing both, one query.
@@ -41,8 +41,13 @@ ROLES = (ADMIN, REVIEWER, ORG_ADMIN)
 OF_TABLE = {staff_tables.ADMINS: ADMIN, staff_tables.REVIEWERS: REVIEWER}
 #: The membership role an account LABEL meant, for the two writers that still switch a label
 #: (`staff_lifecycle.change_role`, the Django admin's save): they leave the old role and join the new one.
-#: `finance` / `qc` are legacy labels of Admin / Reviewer (owner 18 Nov; retired in S6c).
-OF_LABEL = {'admin': ADMIN, 'finance': ADMIN, 'reviewer': REVIEWER, 'qc': REVIEWER, sp.LEAD_ROLE: ORG_ADMIN}
+#: A leftover retired label (`staff_permissions.LEGACY_LABELS`, before D3) is read as its successor (`of_label`).
+OF_LABEL = {'admin': ADMIN, 'reviewer': REVIEWER, sp.LEAD_ROLE: ORG_ADMIN}
+
+
+def of_label(label):
+    """The membership role an account ``label`` means (`OF_LABEL`, a retired label read as its successor)."""
+    return OF_LABEL.get(sp.label_of(label))
 _FLAG = {ADMIN: '_m_admin', REVIEWER: '_m_reviewer', ORG_ADMIN: '_m_org_admin'}
 _CACHE = '_open_roles'
 
@@ -75,13 +80,19 @@ def seat_roles(seat):
     """`derived_roles` without its member gate: the roles the pre-S6b rule gives this row as it reads
     (the test factory's D1 shape for a fixture person; never a reader)."""
     roles = set()
-    if sp.is_lead_tier(seat):
+    if _derived_lead(seat):
         roles.add(ORG_ADMIN)
     elif _derived_admin(seat):
         roles.add(ADMIN)
     if _derived_reviewer(seat):
         roles.add(REVIEWER)
     return roles
+
+
+def _derived_lead(admin):
+    """The PRE-S6c lead rule (the `org_admin` label, never a super): the D1 seed and the test oracle only.
+    Every reader asks `staff_permissions.is_lead_tier`, which reads the open row (TD-632)."""
+    return admin is not None and not admin.is_super and admin.role == sp.LEAD_ROLE
 
 
 def _derived_admin(admin):
@@ -97,7 +108,7 @@ def _derived_reviewer(admin):
         return True
     if not staff_tables.team_member(admin):
         return False
-    return (admin.role in ('reviewer', 'qc')   # the seed's reading of the pre-S6b label, nowhere else
+    return (sp.label_of(admin.role) == REVIEWER   # the seed's reading of the pre-S6b label, nowhere else
             or bool(set(staff_tables.REVIEWER_KEYS) & set(sp.on_record(admin))))
 
 
@@ -207,7 +218,7 @@ def switch_label(admin, old_label, new_label, *, by=None):
     """A LABEL switch (`change_role`, the Django admin's save): leave the old label's role and join the
     new one's (`OF_LABEL`). A switch inside one role (Reviewer <-> QC) moves nothing; a label that is no
     team role (a mentor login, "No group") joins or leaves nothing on its side. Returns ``(joined, left)``."""
-    old, new = OF_LABEL.get(old_label), OF_LABEL.get(new_label)
+    old, new = of_label(old_label), of_label(new_label)
     if old == new:
         return [], []
     left = [old] if old is not None and leave(admin, old, by=by) else []
@@ -253,12 +264,12 @@ def join_invited(admin, invitation):
     ``(joined, left)``."""
     if invitation is None or not admin.is_active or admin.archived_at is not None:
         return [], []
-    role = getattr(invitation, 'role', '') or ''
+    role = sp.label_of(getattr(invitation, 'role', '') or '')   # S6c: an old finance / qc invitation joins its successor
     if not (admin.role == staff_tables.BARE_ROLE and staff_tables.joins_at_sign_in(role)):
         return sync(admin, by=getattr(invitation, 'invited_by', None), invitation=invitation)
     admin.role, admin.permissions = role, staff_tables.invite_permissions(role)
     admin.save(update_fields=['role', 'permissions'])
-    joined = OF_LABEL[role]
+    joined = of_label(role)
     opened = join(admin, joined, by=getattr(invitation, 'invited_by', None), invitation=invitation)
     return ([joined] if opened else []), []
 

@@ -145,6 +145,8 @@ ALLOWLIST = {
         "the writer opens a row by its OWN role column (Add / first sign-in), not PartnerAdmin.role"),
     'courses/staff_membership.py::leave': ('DISPLAY', 'S6b membership',
         "the writer closes a row by its OWN role column (Remove), not PartnerAdmin.role"),
+    'courses/staff_membership.py::_derived_lead': ('DISPLAY', 'S6c lead tier',
+        'the pre-S6c lead rule (the org_admin label), read ONLY by the D1 seed and the test oracle (TD-632)'),
     'courses/staff_membership.py::_derived_reviewer': ('DISPLAY', 'S6a membership',
         'the pre-S6b Reviewers rule, read ONLY by the D1 seed and the test oracle; no reader asks it (Q5)'),
     'courses/staff_tables.py::_holds': ('DISPLAY', 'S6b membership',
@@ -469,7 +471,6 @@ def lead_counts(root=APPS):
 
 #: module::function -> (exact count, class, owner, one-line reason)
 LEAD_READS = {
-    'courses/staff_permissions.py::is_lead_tier': (1, 'DEFINITION', 'O15', 'defines the lead tier'),
     'courses/staff_permissions.py::lead_reviews': (1, 'DEFINITION', 'T2 Q1',
         'the organisation admin joins Reviewers by a stored `review`'),
     'courses/staff_permissions.py::org_admin_powers_on_record': (1, 'DEFINITION', 'M4a / S6b A2',
@@ -492,8 +493,8 @@ LEAD_READS = {
         'an organisation admin invitation is written bare and joined at sign-in (a write, not a gate)'),
     'courses/staff_membership.py::<module>': (1, 'DISPLAY', 'S6b membership',
         'OF_LABEL: a label switch to the lead tier joins the org_admin row (a write, not a gate)'),
-    'courses/staff_membership.py::seat_roles': (1, 'DISPLAY', 'S6a membership',
-        'the D1 seed / test oracle records the lead tier as the org_admin row (never a reader)'),
+    'courses/staff_membership.py::_derived_lead': (1, 'DISPLAY', 'S6c lead tier',
+        'the pre-S6c lead rule: the D1 seed / test oracle records it as the org_admin row (never a reader)'),
     'courses/staff_membership.py::_derived_reviewer': (1, 'DISPLAY', 'S6a membership',
         'the pre-S6b rule (an organisation admin who joined Reviewers): the D1 seed / test oracle only'),
     'courses/admin.py::_stored_preset': (1, 'DISPLAY', 'S6a membership',

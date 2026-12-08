@@ -141,12 +141,12 @@ def table_presets(target):
     from . import staff_permissions_admin as spa
     v2 = spa._v2()
     shown = {ADMINS: ADMIN_TABLE_KEYS, REVIEWERS: REVIEWER_TABLE_KEYS}
-    preset = sp.preset_for(target.role)
+    preset = sp.preset_for(sp.label_of(target.role))   # S6c: a leftover retired label reads as its successor
     out = {}
     for table, keys in shown.items():
         mine = [k for k in preset if k in keys]
         out[table] = mine or [k for k in ADD_KEYS[table] if k in keys]
-    out[ADMINS] += list(v2.V2_PRESETS.get(target.role, v2.ADMIN_PRESET_V2))
+    out[ADMINS] += list(v2.V2_PRESETS.get(sp.label_of(target.role), v2.ADMIN_PRESET_V2))
     return out
 
 
@@ -172,7 +172,7 @@ def _refuse_basic(target, remove=False):
     """``remove`` (M2c, owner R3): a suspended person may still be REMOVED from a group, under the same work
     checks; an Add (and the permission editor's own `_refuse_target`) still refuses `not_active`."""
     from apps.courses import staff_permissions as sp
-    if target.is_super or not (target.role in sp.TEAM_ROLES or target.role == sp.LEAD_ROLE
+    if target.is_super or not (sp.label_of(target.role) in sp.TEAM_ROLES or target.role == sp.LEAD_ROLE
                                or target.is_mentor or target.is_member):   # M1a: "No group" joins one
         raise Refused('not_eligible', 400, 'Only a member of this organisation’s team can sit in a table.')
     if not target.is_active and not remove:
@@ -275,13 +275,12 @@ def _plan_remove(target, table, open_n, to_no_group=False):
                 'stored': spa._v2().org_admin_list(target, review=False), 'lead': True}
     if table == REVIEWERS:
         after = table_keys(target, ADMINS)        # exactly the Admins table's keys
-        role = 'admin' if target.role in ('reviewer', 'qc') else target.role
+        role = 'admin' if sp.label_of(target.role) == 'reviewer' else sp.label_of(target.role)
     else:
         gone = set(table_keys(target, ADMINS))
         after = [k for k in before if k not in gone]
-        role = target.role
-        if target.role in ('admin', 'finance'):
-            role = 'qc' if 'qc' in after else 'reviewer'
+        # S6c (TD-663): never a retired label written; a QC person is a Reviewer holding `qc`
+        role = 'reviewer' if sp.label_of(target.role) == 'admin' else sp.label_of(target.role)
     after = list(sp._ordered(after))
     return {'role': role, 'before': before, 'after': after, 'stored': _stored_set(role, after)}
 

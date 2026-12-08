@@ -28,6 +28,7 @@ from rest_framework.views import APIView
 from . import referral_links, staff_archive, staff_gift, staff_invitee, staff_membership, staff_reinvite, staff_tables
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
 from .staff_fence import intended_role, manageable_as_invited
+from .staff_permissions import label_of
 from .models import PartnerAdmin, PartnerOrganisation
 from .views_admin import (PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES,
                           PartnerAdminMixin, _invitation_dict, _invitations_grouped, _record_invitation,
@@ -89,9 +90,8 @@ def already_exists_answer(caller, existing):
     if existing is None or existing.is_archived or not _listed_on_people(caller, existing):   # M1a
         return Response({'error': NOT_INVITABLE, 'code': 'not_invitable'}, status=409)
     role = 'super' if existing.is_super else existing.role
-    # Team tables T2: "Finance" and "QC" are no longer labels (owner rulings 4 and 8) — they read as the
-    # table they sit at, Admin and Reviewer.
-    label = dict(PartnerAdmin.ROLE_CHOICES).get({'finance': 'admin', 'qc': 'reviewer'}.get(role, role), role)
+    # S6c (TD-663): a leftover retired label reads as its successor, Admin or Reviewer.
+    label = dict(PartnerAdmin.ROLE_CHOICES).get(label_of(role), role)
     name = existing.name
     if caller.is_super:
         org = existing.owning_organisation.name if existing.owning_organisation_id else 'no organisation'
@@ -227,10 +227,10 @@ class AdminInviteView(PartnerAdminMixin, APIView):
         # ORGANISATION admin (add-tenant); an org_admin may add only programme staff to
         # their own org (never partner/super/org_admin — no privilege escalation).
         if caller_super:
-            invitable = {'admin', 'partner', 'reviewer', 'qc', 'org_admin', 'finance'}
+            invitable = {'admin', 'partner', 'reviewer', 'org_admin'}   # S6c: never a retired label
         else:
-            # Team tables T2: an org admin invites an Admin or a Reviewer — never "Finance" or "QC"
-            # (owner rulings 4 and 8). It still MANAGES all four (`_ORG_ADMIN_MANAGEABLE_ROLES`).
+            # Team tables T2: an org admin invites an Admin or a Reviewer (owner rulings 4 and 8; S6c:
+            # the retired labels are gone, `_ORG_ADMIN_MANAGEABLE_ROLES`).
             invitable = ORG_ADMIN_INVITABLE_ROLES
         role = request.data.get('role', 'reviewer')
         if role not in invitable:

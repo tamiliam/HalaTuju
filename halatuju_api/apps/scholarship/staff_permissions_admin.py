@@ -204,7 +204,7 @@ def v2_editor(target, by=None):
             # S2 / M4a (owner Q1): an org admin card's Organisation admin powers switch and its plain list.
             'org_admin_powers': ({'held': sp.org_admin_powers_on_record(target),
                                   'powers': [code for code, _gates in v2.ORG_ADMIN_POWERS]} if lead else None),
-            'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(target.role, ())),
+            'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(sp.label_of(target.role), ())),
             # M3c (A12): today's keys the viewer cannot give (the v2 ones carry 'not_held').
             'keys_not_held': not_held(editable_keys(), by),
             # M2d D7: the pages short of Scholars for the person as held, for the tab's note at rest.
@@ -238,7 +238,7 @@ def may_edit(target, by):
         return False
     if target.is_super or not target.is_active:
         return False
-    return target.role in sp.TEAM_ROLES or (sp.is_lead_tier(target) and by is not None and by.is_super)
+    return sp.label_of(target.role) in sp.TEAM_ROLES or (sp.is_lead_tier(target) and by is not None and by.is_super)
 
 
 def _refuse_target(target, by):
@@ -247,7 +247,7 @@ def _refuse_target(target, by):
         raise PermissionChangeRefused(
             'own_permissions', 403, 'You cannot change your own permissions.')
     lead_by_super = sp.is_lead_tier(target) and by is not None and by.is_super
-    if target.is_super or (target.role not in sp.TEAM_ROLES and not lead_by_super):
+    if target.is_super or (sp.label_of(target.role) not in sp.TEAM_ROLES and not lead_by_super):
         raise PermissionChangeRefused(
             'not_editable', 400, "An organisation admin's, a super's or a referral partner's "
                                  'permissions are fixed and cannot be edited here.')

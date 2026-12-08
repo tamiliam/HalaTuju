@@ -57,7 +57,7 @@ BARE_ROLE = 'member'   # S6b: an invitee's account (`invite_account`); `models_s
 def _team_member(admin):
     """A live team member: an active row whose role is a team preset (never a super, never the lead)."""
     return (admin is not None and getattr(admin, 'is_active', True) and not admin.is_super
-            and admin.role in sp.TEAM_ROLES)
+            and sp.label_of(admin.role) in sp.TEAM_ROLES)   # S6c: a leftover retired label reads as its successor
 
 
 #: Public name for the kind-of-account read (the Overview's personal pages are a team member's, TD-621).
@@ -281,10 +281,10 @@ INVITE_START = {'admin': ('see_all', 'scholars')}
 
 def joins_at_sign_in(role):
     """S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): True for a TEAM role (`admin`,
-    `finance`, `qc`, `reviewer`) or the lead tier, the roles an invitation only INTENDS. Their account is
+    `reviewer`; S6c: an old open invitation's retired label too, read as its successor) or the lead tier, the roles an invitation only INTENDS. Their account is
     written BARE (`invite_account`) and the role is joined at the first sign-in
     (`staff_membership.join_invited`). A mentor or source invite is the account KIND: unchanged."""
-    return role == sp.LEAD_ROLE or role in sp.TEAM_ROLES
+    return role == sp.LEAD_ROLE or sp.label_of(role) in sp.TEAM_ROLES
 
 
 def invite_account(role):
