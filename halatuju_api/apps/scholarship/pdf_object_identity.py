@@ -361,7 +361,8 @@ class Identity:
         that very header. Fix round 2: (d) no viewer reads the file in repair mode (`_repair_trigger`), and (e) that
         header is the LAST header of the number in the file (`owners`, every header, not `headers`, which stops at
         MAX_CANDIDATES): a viewer that repairs takes the last copy, so a newest row naming an earlier copy would let
-        the AI and the officer see different objects. Charged to the reader's lookup budget."""
+        the AI and the officer see different objects. Fix round 3: (f) no number in the chain has a newer row with a
+        lower generation than an older row of it (`_lower_generation`). Charged to the reader's lookup budget."""
         walk, reader = self.walk, self.reader
         if walk is None or self.packed is None:
             return 'no cross-reference walk'
@@ -369,9 +370,9 @@ class Identity:
             return 'the renderer rebuilds its table'
         if self.odd:
             return 'an object header not in the plain form'
-        repair = self._repair_trigger()
-        if repair is not None:
-            return repair
+        why = self._repair_trigger() or self._lower_generation()
+        if why is not None:
+            return why
         twice = {n for n in set(self.headers) | set(self.packed)
                  if len(self.headers.get(n, {})) + len(self.packed.get(n, [])) > 1}
         asked = {}
@@ -408,6 +409,20 @@ class Identity:
         newest = walk.newest
         if newest is None or '/Root' not in newest:
             return 'the newest trailer names no document root'
+        return None
+
+    def _lower_generation(self):
+        """TD-952 fix round 3: why some number in the chain (any, not only one written twice or met by a Job 2 reason)
+        is read two ways, or None: its newest row is in use in generation g (packed: 0) and an OLDER in-use or free
+        row of it has a higher one (an older packed row's last field is an index: never counted). pdfium keeps the
+        higher generation, or reads the newer object as null; pypdf and pdf.js read the newer row. Charged too."""
+        walk = self.walk
+        self.reader._counted.charge(_PAIR_WORK + walk.count)
+        for num, rows in sorted(walk.rows.items()):
+            top = min(r[0] for r in rows)
+            gens = [b if kind == 'n' else 0 for rank, kind, _, b in rows if rank == top and kind in 'np']
+            if gens and any(rank > top and kind in 'nf' and b > min(gens) for rank, kind, _, b in rows):
+                return 'object %d has a newer row with a lower generation' % num
         return None
 
     def _newest_plain(self, num: int, gens):

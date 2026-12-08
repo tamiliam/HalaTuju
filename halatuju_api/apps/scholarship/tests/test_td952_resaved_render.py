@@ -7,7 +7,8 @@ update rewrote something the text walk reads, so no rules lane can lock a value 
 picture's soft mask keeps its text). Fix round 1: COPY only for the shape of a genuine re-save (no rebuild, plain
 headers, each rewritten number's newest row on one plain copy, no other refusal behind a Job 2 one). Fix round 2:
 that copy is the number's last header in the file, and no pdf.js repair trigger (an object 0 row in use, a row of
-unknown type, a newest trailer with no /Root), so a repairing viewer draws what pdfium draws. Synthetic files only (filled rectangles and one invented line of text); the four real re-saved cases are
+unknown type, a newest trailer with no /Root), so a repairing viewer draws what pdfium draws. Fix round 3: no number
+whose newest row is in use in a lower generation than an older row of it (pdfium keeps the higher). Synthetic files only (filled rectangles and one invented line of text); the four real re-saved cases are
 read in place from $HALATUJU_FIXTURES_ROOT when it is set (unset: nothing is measured), and only ids, counts and
 yes/no answers are ever asserted, never a document's text.
 """
@@ -300,6 +301,39 @@ def _new_catalogue(form: str = 'plain') -> bytes:
     return _repair_form(d.table(gen.ents(7, 8, 9, 10), root=7).bytes(), form)
 
 
+def _section(d, older: str, num: int, rows):
+    """A section of ``rows``: a classic table ('table') or a cross-reference stream ('stream', object ``num``)."""
+    return d.xstm(num, rows) if older == 'stream' else d.table(rows)
+
+
+def _lower_generation(older: str, newer: str, high: int = 1) -> bytes:
+    """Fix round 3, H1: object 5 'RM 900' in generation ``high`` in the older section; the newer section lists
+    'RM 100', written last, in generation ``high`` - 1, which the page refers to. pdfium keeps the higher
+    generation (RM 900, what the copy shows); pypdf and pdf.js read the newer row (RM 100)."""
+    low = high - 1
+    d = gen._base(gen.GenDoc(), gen.page(b'/Font << /F1 4 0 R >>', b'5 %d R' % low)).obj(4, 0, FONT)
+    d.obj(5, high, _amount(b'900'))
+    _section(d, older, 20, gen.ents(1, 2, 3, 4) + [(5, 'n', high, (5, high))])
+    d.obj(5, low, _amount(b'100'))
+    return _section(d, newer, 21, [(5, 'n', low, (5, low))]).bytes()
+
+
+#: Fix round 3, H2: a font /Encoding that draws every '1' as a '9' (invented, no personal data).
+NINE = b'<< /Type /Encoding /Differences [49 /nine] >>'
+
+
+def _freed_then_used(older: str, free_gen: int = 1, reuse_gen: int = 0) -> bytes:
+    """Fix round 3, H2: the older section frees object 6 in generation ``free_gen``; a newer classic table brings
+    6 back in use in generation ``reuse_gen`` (one header): the font's /Encoding, '1' drawn as '9'. The page's
+    contents ('RM 100') are saved again unchanged (the Job 2 reason). Where ``reuse_gen`` is below ``free_gen``,
+    pdfium reads 6 as null (RM 100) and pypdf reads it (RM 900); a reuse in the freed generation is genuine."""
+    font = b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding 6 %d R >>' % reuse_gen
+    d = gen._base(gen.GenDoc(), FONT_PAGE).obj(4, 0, font).obj(5, 0, _amount(b'100'))
+    _section(d, older, 20, gen.ents(1, 2, 3, 4, 5) + [(6, 'f', free_gen, None)])
+    d.obj(5, 0, _amount(b'100')).obj(6, reuse_gen, NINE)
+    return d.table([(5, 'n', 0, (5, 0)), (6, 'n', reuse_gen, (6, reuse_gen))]).bytes()
+
+
 class NotAPlainResave(SimpleTestCase):
     """Fix round 1: COPY only for the shape of a genuine re-save, where the AI and the officer see the same thing.
     Each crafted file carries ordinary text; each is refused, and pdfium is never asked for a copy. Fix round 2:
@@ -378,6 +412,39 @@ class NotAPlainResave(SimpleTestCase):
         route = render_route(pdf, ALL)
         self.assertEqual((route.kind, route.count, route.account), (COPY, 1, pdf))
         self.assertTrue(pdf_pages.pdf_first_page_png(pdf).startswith(PNG))
+
+    def test_a_newer_row_with_a_lower_generation(self):
+        """Fix round 3, H1: a newer row drops object 5's generation (1 to 0, 2 to 1); pdfium keeps the older,
+        higher one. Before round 3 every form went to COPY (on 'object 5 is in use in more than one generation')."""
+        for older, newer, high in _H1:
+            with self.subTest(older=older, newer=newer, high=high):
+                self._refused_without_copy(_lower_generation(older, newer, high),
+                                           'object 5 has a newer row with a lower generation')
+
+    def test_a_newer_row_brings_back_a_number_freed_in_a_higher_generation(self):
+        """Fix round 3, H2: object 6 (the font's /Encoding) freed in generation 1 or 65535, brought back in
+        generation 0 by a newer table; pdfium reads it as null. Before round 3 each form went to COPY (on the
+        page contents' 'more than one copy'), as object 6 has one header and no Job 2 reason."""
+        for older, free_gen in _H2:
+            with self.subTest(older=older, free_gen=free_gen):
+                self._refused_without_copy(_freed_then_used(older, free_gen),
+                                           'object 6 has a newer row with a lower generation')
+
+    def test_a_reuse_in_the_freed_generation_is_still_drawn(self):
+        """The genuine shape of H2's: a number freed in generation 1 and reused in generation 1. With the plain
+        re-saves of `test_each_resaved_shape_is_drawn` (generation kept at 0, or raised to 1), still COPY."""
+        for older in ('table', 'stream'):
+            with self.subTest(older=older):
+                pdf = _freed_then_used(older, 1, 1)
+                self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))
+                route = render_route(pdf, ALL)
+                self.assertEqual((route.kind, route.count, route.account), (COPY, 1, pdf))
+                self.assertTrue(pdf_pages.pdf_first_page_png(pdf).startswith(PNG))
+
+
+#: Fix round 3: the H1 and H2 forms (older section, newer section, generation) that went to COPY before the fix.
+_H1 = [(o, n, h) for o in ('table', 'stream') for n in ('table', 'stream') for h in (1, 2)]
+_H2 = [(o, g) for o in ('table', 'stream') for g in (1, 65535)]
 
 
 class NoTextLayerIsTrusted(SimpleTestCase):
