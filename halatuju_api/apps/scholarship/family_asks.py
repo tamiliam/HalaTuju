@@ -105,8 +105,9 @@ def refuse_placeholder_in_production(environ=None, settings_module=None, live_at
     (the web service; the release-decisions job only when it carries the same two settings, which
     deployment.md step 0 has the operator check by name) fails to start while either date is still
     its placeholder: ``FAMILY_EARNERS_LIVE_AT`` or (owner ruling "old b", 8 Dec 2026)
-    ``FAMILY_TICKS_KEPT_BEFORE``. Silent everywhere else. The message names the constant and the doc
-    step; it holds no secret."""
+    ``FAMILY_TICKS_KEPT_BEFORE``, or while the cut-off is later than the go-live date (review round 2
+    of "old b": ``FAMILY_TICKS_KEPT_BEFORE <= FAMILY_EARNERS_LIVE_AT``). Silent everywhere else. The
+    message names the constant and the doc step; it holds no secret."""
     from django.core.exceptions import ImproperlyConfigured
     environ = os.environ if environ is None else environ
     if settings_module is None:
@@ -125,3 +126,8 @@ def refuse_placeholder_in_production(environ=None, settings_module=None, live_at
             'family_asks.FAMILY_TICKS_KEPT_BEFORE is still the placeholder date. Set it to the moment '
             'the release is cut, before the API goes live (never the end of the day): see '
             'docs/deployment.md, "Family list go-live", step 0.')
+    if kept_before > live_at:
+        raise ImproperlyConfigured(
+            'family_asks.FAMILY_TICKS_KEPT_BEFORE is later than family_asks.FAMILY_EARNERS_LIVE_AT. '
+            'The cut-off must be on or before the go-live date: see docs/deployment.md, '
+            '"Family list go-live", step 0.')

@@ -549,3 +549,20 @@ class TestTheRegisterCannotGoStale(SimpleTestCase):
             '_NOT_A_MODEL_VERSION WITH A REASON:\n  ' + '\n  '.join(unknown)))
         self.assertEqual(sorted(set(_NOT_A_MODEL_VERSION) - found), [],
                          'these _NOT_A_MODEL_VERSION entries name nothing now; delete them')
+
+
+class TestTheTicksCutOffGapStaysADate(SimpleTestCase):
+    """Owner ruling "old b", review round 2: the known gap for FAMILY_TICKS_KEPT_BEFORE excuses ONE
+    deploy date, read by ONE listed file. If family_earners starts reading any other name from
+    family_asks, that name must be listed, pinned or given its own reason, not ride on this one."""
+    _KEY = 'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py'
+
+    def test_the_gap_is_recorded_with_its_reason(self):
+        self.assertEqual(_KNOWN_GAPS['verdict_engine'].get(self._KEY), _TICKS_CUT_OFF)
+        self.assertIn('apps/scholarship/family_earners.py', _registered_files('verdict_engine'))
+        self.assertNotIn('apps/scholarship/family_asks.py', _registered_files('verdict_engine'))
+
+    def test_family_earners_reads_only_the_date_from_family_asks(self):
+        names = {name for target, name in registry.model_imports(API_ROOT, 'apps/scholarship/family_earners.py')
+                 if target == 'apps/scholarship/family_asks.py'}
+        self.assertEqual(names, {'FAMILY_TICKS_KEPT_BEFORE'})

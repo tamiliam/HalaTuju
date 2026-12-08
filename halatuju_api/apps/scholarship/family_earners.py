@@ -70,11 +70,10 @@ def earners_frozen(app):
     return getattr(app, 'earners_frozen_at', None) is not None
 
 
-def derives(app, route=None):
-    """True when the earner list is worked out from the roster: the case is not decided, not
-    stamped (``earners_frozen``: a reopened stamped case reads its stored list), the income route
-    is salary (or ``route``, for a switch about to happen) and a structured roster is filled in. A
-    row without a status (a test stand-in) reads its stored ticks."""
+def _derives_on_roster(app, route=None):
+    """``derives`` without the old-case empty-ticks exception (``reads_as_live``): the case is not
+    decided, not stamped, the route is salary (or ``route``) and a structured roster is filled in.
+    The route switch asks this, so a switch is judged on the family details."""
     from .family import DECIDED_STATUSES
     if _DERIVATION_OFF.get() or earners_frozen(app):
         return False
@@ -82,6 +81,16 @@ def derives(app, route=None):
     if not isinstance(status, str) or not status or status in DECIDED_STATUSES:
         return False
     return _salary_with_roster(app, route)
+
+
+def derives(app, route=None):
+    """True when the earner list is worked out from the roster: the case is not decided, not
+    stamped (``earners_frozen``: a reopened stamped case reads its stored list), the income route
+    is salary (or ``route``, for a switch about to happen) and a structured roster is filled in. A
+    row without a status (a test stand-in) reads its stored ticks. An old case with a retired or
+    unable member and NO stored ticks on the salary route reads exactly as live (``reads_as_live``,
+    review round 2 of owner ruling "old b")."""
+    return _derives_on_roster(app, route) and not reads_as_live(app)
 
 
 def stamped(app):
@@ -138,7 +147,7 @@ def _stripped(value):
     return value.strip() if isinstance(value, str) else ''
 
 
-def _people(app):
+def _people(app, kept=None):
     """Every person on the roster who earns, as ``(role, name, kind)`` in the income step's order.
     A brother or sister on "other" whose own words say they study is left out
     (``gaps.check2_entries``), and so is one on "other" when the student said a sibling studies
@@ -146,10 +155,16 @@ def _people(app):
     not ask a student for a payslip. Only an entry on "other" is left out that way: a retired or
     unable member never is, and neither is a worker with a payslip or EPF tagged to their role
     (``_has_pay_paper``, review round 1). On a case submitted before the cut-off, a retired or
-    unable member that live does not name is left out (``kept_as_live``, owner ruling "old b")."""
+    unable member that live does not name is left out (``kept_as_live``, owner ruling "old b"),
+    and every role live names stays on (``_old_reading``: a ticked homemaker too, as on live).
+    ``kept`` overrides the kept-off roles (``switch_roles`` passes every retired or unable role
+    to read the workers alone); it also skips the live-named roles."""
     from .family import BENEFIT_OCC
     from .income_engine.gaps import _entry_code, _studying_sibling_on_other, check2_entries
-    kept = kept_as_live(app)
+    if kept is None:
+        kept, named = _old_reading(app)
+    else:
+        named = set()
     out = []
     for role in ('father', 'mother'):
         code = _stripped(getattr(app, f'{role}_occupation', ''))
@@ -166,7 +181,12 @@ def _people(app):
                 continue
             if kind and not (code in BENEFIT_OCC and role in kept):
                 out.append((role, _stripped(entry.get('name')), kind))
-    return out
+    listed = {role for role, _name, _kind in out}
+    added = [(role, _role_name(app, role), 'work') for role in EARNER_ROLES
+             if role in named and role not in listed]
+    if not added:
+        return out
+    return sorted(out + added, key=lambda person: EARNER_ROLES.index(person[0]))
 
 
 def _benefit_roles(app):
@@ -210,11 +230,21 @@ def kept_as_live(app):
     earner list (``_people``), and his tagged papers are not archived and count where live counts
     them (``paper_roles``, ``archived_earners``), before and after the decision. Role-level, like
     the ticks. Workers, drafts and new cases are never touched (the 37a8ee990 rule)."""
-    if not submitted_before_cut_off(app):
-        return set()
-    benefit = _benefit_roles(app)
-    if not benefit:
-        return set()
+    return _old_reading(app)[0]
+
+
+def _old_case_with_benefit(app):
+    """True on an old case (``submitted_before_cut_off``) with a retired or unable member."""
+    return submitted_before_cut_off(app) and bool(_benefit_roles(app))
+
+
+def _old_reading(app):
+    """``(kept, named)`` for owner ruling "old b": ``named`` the earner roles live names on this
+    row, ``kept`` the retired or unable roles live does not name (``kept_as_live``). Both empty
+    unless the case is old and has a retired or unable member. "Live" is the frozen list on a
+    stamped row, else ``effective_working_members`` with the derivation off."""
+    if not _old_case_with_benefit(app):
+        return set(), set()
     if earners_frozen(app):
         stored = getattr(app, 'income_working_members', None)
         named = set(stored) if isinstance(stored, (list, tuple)) else set()
@@ -222,7 +252,20 @@ def kept_as_live(app):
         from .income_engine.relationships import effective_working_members
         with derivation_off():
             named = set(effective_working_members(app))
-    return benefit - named
+    named = {role for role in named if role in EARNER_ROLES}
+    return _benefit_roles(app) - named, named
+
+
+def reads_as_live(app):
+    """True on an unstamped old case with a retired or unable member whose stored ticks name no
+    one (review round 2, owner ruling "old b"). Live reads such a case through its own empty-ticks
+    path (``relationships.working_members`` gives ``[]``), so every reader (submit blockers, the
+    income shown, the STR roster, the per-capita figure) must read it the same way: ``derives`` is
+    False here and the decision does not freeze it (``freeze_earners_on_save``)."""
+    if earners_frozen(app) or not _old_case_with_benefit(app):
+        return False
+    stored = getattr(app, 'income_working_members', None)
+    return not (isinstance(stored, (list, tuple)) and any(m in EARNER_ROLES for m in stored))
 
 
 def _has_pay_paper(app, role):
@@ -304,12 +347,38 @@ def hashed_earners(app, stored):
     return stored if same_set(stored, derived) else derived
 
 
+def switch_is_worked_out(app):
+    """True when a switch to the salary route is judged on the family details (the case is
+    undecided, unstamped and has a structured roster): ``derives`` for the salary route, without
+    the old-case empty-ticks exception (``reads_as_live``)."""
+    return _derives_on_roster(app, route='salary')
+
+
+def switch_roles(app, members):
+    """The earner list a switch to the salary route gives (review round 2, Fix A of owner ruling
+    "old b"). A new case: the worked-out list (``evidence_roles``); the browser's ticks are not
+    read. An old case with a retired or unable member: everyone the family details show working,
+    plus the ticks the student sends now, limited to roles that are retired or unable in the
+    family details. A tick for any other role adds no one."""
+    if not _old_case_with_benefit(app):
+        return evidence_roles(app)
+    benefit = _benefit_roles(app)
+    workers = {role for role, _name, _kind in _people(app, kept=benefit)}
+    ticked = {m for m in members or [] if isinstance(m, str)} & benefit
+    return [role for role in EARNER_ROLES if role in workers | ticked]
+
+
 def switch_members(app, route, members):
     """The value the route switch writes to ``income_working_members``. A stamped row keeps its
     stored list on either route (review round 1: the browser's ticks are ignored). Else the STR
-    route clears it, a worked-out salary case keeps the stored value, and any other salary case
-    takes the browser's ticks."""
-    if earners_frozen(app) or (route == 'salary' and derives(app)):
+    route clears it. A worked-out salary case keeps the stored value, except an old case with a
+    retired or unable member, which stores ``switch_roles`` (the ticks it keeps, review round 2).
+    Any other salary case takes the browser's ticks."""
+    if earners_frozen(app):
+        return app.income_working_members
+    if route == 'salary' and switch_is_worked_out(app):
+        if _old_case_with_benefit(app):
+            return switch_roles(app, members)
         return app.income_working_members
     return list(members) if route == 'salary' else []
 
@@ -331,7 +400,7 @@ def freeze_earners_on_save(app, save_kwargs):
     fields = save_kwargs.get('update_fields')
     if fields is not None and 'status' not in fields:
         return
-    if not _salary_with_roster(app):
+    if not _salary_with_roster(app) or reads_as_live(app):
         return
     old = type(app).objects.filter(pk=app.pk).values_list('status', flat=True).first()
     if old is None or old in DECIDED_STATUSES:

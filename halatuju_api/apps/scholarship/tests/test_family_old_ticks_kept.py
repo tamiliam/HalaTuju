@@ -25,7 +25,7 @@ far in the past, ``conftest._family_live_at_pinned``). Invented names and number
 from datetime import datetime, timedelta, timezone as _tz
 from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.scholarship import family_asks, services, verdict_engine
 from apps.scholarship.check2_queries import _gap_sets
@@ -39,8 +39,8 @@ from apps.scholarship.models import Consent, FundingNeed, ScholarshipApplication
 from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.tests.factories import (
-    APPROVED_INFORMAL_FIELDS, create_document, make_application, make_shortlistable_student,
-    make_student)
+    APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, authed_client, create_document, make_application,
+    make_shortlistable_student, make_student)
 
 CUT = datetime(2026, 12, 8, 4, 0, 0, tzinfo=_tz.utc)
 OLD = CUT - timedelta(days=3)
@@ -397,3 +397,200 @@ class TestACompleteCaseIsNotSentBack(_CutOff):
                 row = _fresh(app)
                 self.assertEqual(row.status, 'profile_complete')
                 self.assertEqual(row.profile_completed_at, when)
+
+
+# --- Review round 2 of "old b" -----------------------------------------------------------------
+
+def _readers(app):
+    """Every reader of ``working_members`` the review names, on a fresh row: the submit blockers
+    (blockers.py, both places), the income shown, the STR roster and the per-capita figure."""
+    from apps.scholarship.income_shown import student_income_members
+    from apps.scholarship.income_str_ownership import str_roster
+    from apps.scholarship.services.blockers import (
+        document_red_blockers, document_unreadable_blockers, income_doc_blockers)
+    row = _fresh(app)
+    return {
+        'working_members': working_members(row),
+        'income_doc_blockers': income_doc_blockers(row),
+        'document_red_blockers': document_red_blockers(row),
+        'document_unreadable_blockers': document_unreadable_blockers(row),
+        'student_income_members': student_income_members(row),
+        'str_roster': str_roster(row),
+        'per_capita': income_per_capita(row, working_members(row)),
+    }
+
+
+def _live_readers(app):
+    with derivation_off():
+        return _readers(app)
+
+
+class TestEmptyTicksOnAnOldCaseReadAsLiveEverywhere(_CutOff):
+    """SHOULD-FIX 1: an old case with a retired member and NO stored ticks. Live reads it through its
+    own empty-ticks path (``working_members`` gives ``[]``); every reader must too
+    (``family_earners.reads_as_live``)."""
+
+    def _empty(self, when, stage='profile_complete'):
+        app = _case(when, ticks=[], stage=stage, others=[('brother', 'factory')])
+        return _worker(app, 'brother')
+
+    def assertEveryReaderAsLive(self, app):
+        from apps.scholarship.family_earners import reads_as_live
+        row = _fresh(app)
+        self.assertTrue(reads_as_live(row))
+        self.assertFalse(derives(row))
+        self.assertIsNone(household_earners(row))
+        self.assertEqual(archived_earners(row), [])
+        self.assertEqual(_readers(row), _live_readers(row))
+        self.assertEqual(_read(row), _live(row))
+        self.assertEqual(working_members(row), [])
+
+    def test_an_old_submitted_case(self):
+        self.assertEveryReaderAsLive(self._empty(OLD))
+
+    def test_an_old_interviewing_case_and_a_legacy_row(self):
+        for label, when in (('stamped before the cut-off', OLD), ('legacy, no stamp', None)):
+            with self.subTest(case=label):
+                self.assertEveryReaderAsLive(self._empty(when, stage='interviewing'))
+
+    def test_the_decision_does_not_stamp_it(self):
+        app = self._empty(OLD, stage='awaiting_qc')
+        self.assertEveryReaderAsLive(app)
+        before = _live_readers(app)
+        app.status = 'recommended'
+        app.save(update_fields=['status'])
+        row = _fresh(app)
+        self.assertIsNone(row.earners_frozen_at)
+        self.assertEqual(row.income_working_members, [])
+        self.assertEqual(_readers(row), _live_readers(row))
+        self.assertEqual(_readers(row)['working_members'], before['working_members'])
+
+    def test_the_unstamped_shortlisted_case_is_a_draft_so_the_new_rule_applies(self):
+        from apps.scholarship.family_earners import reads_as_live
+        app = self._empty(None, stage='shortlisted')
+        self.assertEqual(app.status, 'shortlisted')
+        self.assertFalse(submitted_before_cut_off(app))
+        self.assertFalse(reads_as_live(app))
+        self.assertTrue(derives(app))
+        self.assertEqual(evidence_roles(app), ['father', 'brother'])
+        self.assertEqual(working_members(app), ['father', 'brother'])
+
+    def test_a_new_case_with_empty_ticks_keeps_the_new_rule(self):
+        from apps.scholarship.family_earners import reads_as_live
+        app = self._empty(NEW)
+        self.assertFalse(reads_as_live(app))
+        self.assertTrue(derives(app))
+        self.assertEqual(working_members(app), ['father', 'brother'])
+
+    def test_an_old_case_without_a_retired_member_keeps_the_new_rule(self):
+        from apps.scholarship.family_earners import reads_as_live
+        app = _worker(_case(OLD, ticks=[], father='driver'), 'father')
+        self.assertFalse(reads_as_live(app))
+        self.assertTrue(derives(app))
+        self.assertEqual(evidence_roles(app), ['father'])
+
+
+class TestMoreOldCaseShapesReadAsLive(_CutOff):
+    """SHOULD-FIX 3 and the mixed case (item 7)."""
+
+    def test_two_retired_members_one_ticked(self):
+        app = _worker(_case(OLD, ticks=['father'], father='retired', mother='retired'), 'father')
+        self.assertTrue(derives(app))
+        self.assertEqual(kept_as_live(app), {'mother'})
+        self.assertEqual(self.assertReadsAsLive(app)['members'], ['father'])
+
+    def test_an_unable_member_with_papers_tagged_to_him(self):
+        app = _worker(_case(OLD, ticks=['brother'], father='unable', others=[('brother', 'factory')]),
+                      'brother')
+        _paper(app, 'parent_ic', 'father')
+        _paper(app, 'salary_slip', 'father')
+        app = _fresh(app)
+        self.assertEqual(kept_as_live(app), {'father'})
+        self.assertEqual(archived_earners(app), [])
+        self.assertIn('father', paper_roles(app))
+        self.assertEqual(self.assertReadsAsLive(app)['members'], ['brother'])
+
+    def test_one_role_both_retired_and_at_work(self):
+        app = _worker(_case(OLD, ticks=['father', 'brother'], father='driver',
+                            others=[('brother', 'factory'), ('brother', 'retired')]), 'brother')
+        app = _worker(app, 'father')
+        self.assertEqual(kept_as_live(app), set())
+        got, want = _read(app), _live(app)
+        self.assertEqual(got, want)
+        self.assertEqual(evidence_roles(app), ['father', 'brother'])
+        self.assertEqual([p['role'] for p in household_earners(app)], ['father', 'brother', 'brother'])
+
+    def test_the_mixed_case_a_ticked_homemaker_and_an_unticked_retired_father(self):
+        app = _worker(_case(OLD, ticks=['mother'], father='retired', mother='homemaker'), 'mother')
+        self.assertTrue(derives(app))
+        self.assertEqual(kept_as_live(app), {'father'})
+        self.assertEqual(evidence_roles(app), ['mother'])
+        got, want = _read(app), _live(app)
+        self.assertEqual(got, want)            # her own asks (a birth certificate) are live's too
+        self.assertEqual(want['members'], ['mother'])
+        self.assertEqual([p['role'] for p in household_earners(app)], ['mother'])
+
+    def test_the_mixed_shape_on_a_new_case_keeps_the_new_rule(self):
+        app = _worker(_case(NEW, ticks=['mother'], father='retired', mother='homemaker'), 'mother')
+        self.assertEqual(evidence_roles(app), ['father'])
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestTheRouteSwitchOnAnOldCase(_CutOff):
+    """MUST-FIX (Fix A): an old case on the STR route with no stored ticks, the father retired or
+    unable and the mother keeping house, switches to salary and ticks the father. The switch is
+    checked against the family details' workers plus the ticks for retired or unable roles, and
+    those ticks are stored."""
+
+    def _str_case(self, when, father='retired', others=()):
+        return _case(when, ticks=[], stage='interviewing', father=father, others=others,
+                     income_route='str', income_earner='father')
+
+    def _post(self, app, ticks):
+        return authed_client(app.profile).post(
+            f'/api/v1/scholarship/applications/{app.id}/income-route/',
+            {'income_route': 'salary', 'income_working_members': ticks}, format='json')
+
+    def test_the_ticked_father_is_stored_and_reads_as_live(self):
+        for father in ('retired', 'unable'):
+            with self.subTest(father=father):
+                app = self._str_case(OLD, father=father)
+                r = self._post(app, ['father'])
+                self.assertEqual(r.status_code, 200, r.content[:300])
+                row = _fresh(app)
+                self.assertEqual(row.income_route, 'salary')
+                self.assertEqual(row.income_working_members, ['father'])
+                self.assertTrue(derives(row))
+                self.assertEqual(evidence_roles(row), ['father'])
+                self.assertEqual(_read(row), _live(row))
+
+    def test_workers_join_and_only_retired_or_unable_ticks_count(self):
+        app = self._str_case(OLD, others=[('brother', 'factory')])
+        r = self._post(app, ['father', 'mother'])
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(_fresh(app).income_working_members, ['father', 'brother'])
+
+    def test_an_unticked_retired_father_stays_off(self):
+        app = self._str_case(OLD, others=[('brother', 'factory')])
+        r = self._post(app, ['brother'])
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        row = _fresh(app)
+        self.assertEqual(row.income_working_members, ['brother'])
+        self.assertEqual(kept_as_live(row), {'father'})
+
+    def test_a_tick_for_a_role_with_no_evidence_is_refused(self):
+        app = self._str_case(OLD)
+        r = self._post(app, ['mother'])
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('Your family details list no one who works', r.content.decode())
+        row = _fresh(app)
+        self.assertEqual(row.income_route, 'str')
+        self.assertEqual(row.income_working_members, [])
+
+    def test_a_new_case_is_unchanged(self):
+        app = self._str_case(NEW)
+        r = self._post(app, ['mother'])
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        row = _fresh(app)
+        self.assertEqual(row.income_working_members, [])       # the stored value is kept
+        self.assertEqual(evidence_roles(row), ['father'])

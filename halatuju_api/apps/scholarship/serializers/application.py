@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 from ..family import PROFESSION_CODES, form_guardians_shape
-from ..family_earners import derives, evidence_roles
+from ..family_earners import switch_is_worked_out, switch_roles
 from ..models import FundingNeed, ScholarshipApplication
 
 
@@ -126,9 +126,11 @@ class IncomeRouteSwitchSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {'income_earner': 'Choose whose income the STR is in (father / mother / guardian).'})
         application = self.context.get('application')
-        if route == 'salary' and application is not None and derives(application, route='salary'):
-            # Family list P2: the list comes from Your story; the browser's ticks are ignored.
-            if not evidence_roles(application):
+        if route == 'salary' and application is not None and switch_is_worked_out(application):
+            # Family list P2: the list comes from Your story; the browser's ticks are ignored,
+            # except on an old case, where a tick for a retired or unable member counts
+            # (switch_roles, owner ruling "old b", review round 2).
+            if not switch_roles(application, data.get('income_working_members') or []):
                 raise serializers.ValidationError({'income_working_members': (
                     'Your family details list no one who works. Add them in Your story first.')})
         elif route == 'salary':

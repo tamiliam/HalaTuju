@@ -20,8 +20,8 @@ verdict's unresolved ticketable codes in ``resolution.STUDENT_DOC_REQUEST_CODES`
 Owner ruling "old b" (8 Dec 2026): bucket L counts the cases submitted before
 ``family_asks.FAMILY_TICKS_KEPT_BEFORE`` whose retired or unable member is kept as on live
 (``family_earners.kept_as_live``), and M those of them whose kept member has a tagged income paper.
-Bucket N counts the ``profile_complete`` cases that would get a NEW student ticket that is not a
-family ask; an ``N id=.. new_tickets=[..]`` line names its codes. Bucket O counts the drafts
+Bucket N counts the ``profile_complete``, ``interviewing`` and ``interviewed`` cases that would get
+a NEW student ticket that is not a family ask; an ``N id=.. new_tickets=[..]`` line names its codes. Bucket O counts the drafts
 (no ``profile_completed_at``, status in ``str_route._PRE_SUBMIT_STATUSES``) whose earner list
 (``effective_working_members``) changes against the derivation switched off; an ``O id=..`` line
 gives the earners and the submit blocker codes (``services.blockers.income_doc_blockers``) before
@@ -49,12 +49,15 @@ BUCKETS = (
     ('L', 'of B: case submitted before the cut-off with a retired or unable member kept as on live '
           '(owner ruling old b)'),
     ('M', 'of L: the kept member has a tagged income paper (payslip, EPF or income support paper)'),
-    ('N', 'of B: profile_complete cases with a NEW student ticket that is not a family ask'),
+    ('N', 'of B: profile_complete, interviewing or interviewed cases with a NEW student ticket '
+          'that is not a family ask'),
     ('O', 'of B: drafts (not submitted) whose earner list changes'),
     ('P', 'of O: drafts that gain at least one new submit blocker code'),
 )
 _INCOME_PAPERS = ('salary_slip', 'epf', 'income_support_doc')
 _PAY_PAPERS = ('salary_slip', 'epf')
+#: Bucket N: the submitted, undecided statuses whose student can be sent a new ticket (review round 2).
+_SUBMITTED_STATUSES = ('profile_complete', 'interviewing', 'interviewed')
 
 
 def _dry_run_ids(raw):
@@ -180,7 +183,7 @@ class Command(BaseCommand):
             with derivation_off():
                 before = _reading(ScholarshipApplication.objects.get(pk=app.pk))
             fresh = sorted(set(after[3]) - set(before[3]) - FAMILY_ASK_CODES)
-            if app.status == 'profile_complete' and fresh:
+            if app.status in _SUBMITTED_STATUSES and fresh:
                 found['N'].append(app.id)
                 new_tickets.append(f'N id={app.id} new_tickets={_bracketed(fresh)}')
             change = _draft_change(app)

@@ -214,6 +214,28 @@ class TestTheDryRunForOldB(TestCase):
         self.assertNotIn(_FAMILY_ASK, line)
         self.assertIn('earner_ic_missing', _line(text, f'id={self.new.id} ').split('tickets_after=')[1])
 
+    def test_n_counts_interviewing_and_interviewed_cases_too(self):
+        """Review round 2 (SHOULD-FIX 2): an old case at interview or awaiting QC whose working
+        father (not ticked, no papers) joins the list gets a new ticket, and N counts it."""
+        old = _CUT - timedelta(days=2)
+        apps = []
+        for stage, extra in (('interviewing', {}), ('awaiting_qc', {'outcome': 'recommend'})):
+            app = make_application(stage, income_route='salary', income_working_members=['mother'],
+                                   father_name='Sample Name A', father_occupation='driver',
+                                   mother_name='Sample Name B', mother_occupation='clerk', **extra)
+            ScholarshipApplication.objects.filter(pk=app.pk).update(profile_completed_at=old)
+            for doc_type in ('parent_ic', 'salary_slip'):
+                create_document(app, doc_type, storage_path=f'n/{doc_type}/{app.id}',
+                                household_member='mother', vision_name='Sample Name B', vision_run_at=_CUT)
+            apps.append(ScholarshipApplication.objects.get(pk=app.pk))
+        self.assertEqual(sorted(a.status for a in apps), ['interviewed', 'interviewing'])
+        with mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', _CUT):
+            text = _dry_run('--ids', self._ids(*apps))
+        self.assertIn(f'N n=2 ids=[{self._ids(*apps)}]', text)
+        for app in apps:
+            self.assertIn('earner_ic_missing', _line(text, f'N id={app.id} '))
+        self.assertIn('interviewing or interviewed', _line(text, 'N n='))
+
     def test_the_drafts_submit_blockers_before_and_after(self):
         text = self._text(linked=True)
         self.assertIn(f'O n=2 ids=[{self._ids(self.draft, self.draft_ok)}]', text)

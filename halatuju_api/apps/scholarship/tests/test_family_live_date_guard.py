@@ -8,6 +8,7 @@ SQLite URL are not production. No real secrets: the values below are made up."""
 import ast
 import inspect
 from datetime import datetime, timezone as _tz
+from unittest import mock
 
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
@@ -135,3 +136,47 @@ class TestTheOldTicksCutOffGuard(SimpleTestCase):
         cut-off is never after the go-live moment; nor are the placeholders."""
         self.assertLessEqual(FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER, FAMILY_EARNERS_LIVE_AT_PLACEHOLDER)
         self.assertLessEqual(_as_written('FAMILY_TICKS_KEPT_BEFORE'), _as_written('FAMILY_EARNERS_LIVE_AT'))
+
+
+class TestTheGuardWithItsDefaults(SimpleTestCase):
+    """Review round 2 of "old b" (SHOULD-FIX 4): the guard as production calls it, with no dates
+    passed in, reads the module values. The suite pins those (conftest), so the test sets them back
+    to the values the source assigns."""
+
+    def _as_in_the_source(self):
+        return (mock.patch.object(family_asks, 'FAMILY_EARNERS_LIVE_AT', _as_written('FAMILY_EARNERS_LIVE_AT')),
+                mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', _as_written('FAMILY_TICKS_KEPT_BEFORE')))
+
+    def test_the_default_path_reads_the_source_values(self):
+        live, kept = self._as_in_the_source()
+        with live, kept:
+            placeholders = (family_asks.FAMILY_EARNERS_LIVE_AT is FAMILY_EARNERS_LIVE_AT_PLACEHOLDER
+                            or family_asks.FAMILY_TICKS_KEPT_BEFORE is FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER)
+            if placeholders:            # today: the source still holds a placeholder
+                with self.assertRaises(ImproperlyConfigured) as caught:
+                    refuse_placeholder_in_production(environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_PROD)
+                self.assertIn('placeholder date', str(caught.exception))
+            else:                       # after deploy step 0: real dates, in order
+                self.assertIsNone(refuse_placeholder_in_production(
+                    environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_PROD))
+            self.assertIsNone(refuse_placeholder_in_production(
+                environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_DEV))
+
+    def test_a_cut_off_later_than_go_live_refuses_to_start(self):
+        live = datetime(2026, 12, 9, 15, 59, 59, tzinfo=_tz.utc)
+        for label, kept in (('a second later', datetime(2026, 12, 9, 16, 0, 0, tzinfo=_tz.utc)),
+                            ('a day later', datetime(2026, 12, 10, 3, 0, 0, tzinfo=_tz.utc))):
+            with self.subTest(cut_off=label):
+                with self.assertRaises(ImproperlyConfigured) as caught:
+                    refuse_placeholder_in_production(environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_PROD,
+                                                     live_at=live, kept_before=kept)
+                text = str(caught.exception)
+                for part in ('FAMILY_TICKS_KEPT_BEFORE', 'FAMILY_EARNERS_LIVE_AT', 'docs/deployment.md', 'step 0'):
+                    self.assertIn(part, text)
+        self.assertIsNone(refuse_placeholder_in_production(
+            environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_PROD, live_at=live, kept_before=live))
+
+    def test_the_order_check_is_silent_outside_production(self):
+        self.assertIsNone(refuse_placeholder_in_production(
+            environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_DEV,
+            live_at=datetime(2026, 12, 9, tzinfo=_tz.utc), kept_before=datetime(2026, 12, 10, tzinfo=_tz.utc)))
