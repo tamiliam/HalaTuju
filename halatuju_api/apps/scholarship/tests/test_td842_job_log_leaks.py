@@ -9,7 +9,7 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship import sponsor_terms
@@ -115,7 +115,10 @@ class TestFamilyGoLiveCommands(_AppBase):
         self.assertNotIn('Sample Name', text)
         self.assertClean(text)
 
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
     def test_the_quiet_sync_prints_ids_and_counts_only(self):
+        # The switch reads ON, as on the go-live run: a plain --apply with it OFF is refused
+        # (review round 5; pinned in test_family_catch_up.py).
         app = self._family_app()
         for args in ((), ('--apply',)):
             with self.subTest(args=' '.join(args)):

@@ -187,6 +187,7 @@ class TestTheShortCircuits(DeclaredGapsBase):
     def test_a_valid_str_accepts_every_declared_amount_at_once(self):
         app = self._app(declared={'father': 1200, 'mother': 800}, members=('father', 'mother'),
                         mother_occupation='private')
+        self.assertEqual(self.gaps(app), [{'member': 'father'}, {'member': 'mother'}])  # both read
         self._str(app)
         self.assertIs(income_engine.has_valid_str(app), True)
         self.assertEqual(self.gaps(app), [])

@@ -39,11 +39,11 @@ def _run(*args):
 
 def _split(new=(), old=()):
     """The dry run's two go-live lines (review round 4, S1), ids only."""
-    return (f'Of these, {len(new)} have a family ask first raised on or after go-live (no email of its '
-            f'own yet); ids={",".join(map(str, new))}\n'
-            f'and {len(old)} have only family asks first raised before go-live (most likely emailed the '
-            'normal way then; the code cannot prove it, so they are emailed again unless --ids leaves '
-            f'them out); ids={",".join(map(str, old))}\n')
+    return (f'Of these, {len(new)} have a family ask first raised on or after go-live (most likely no '
+            f'email of its own yet); ids={",".join(map(str, new))}\n'
+            f'and {len(old)} have only family asks first raised before go-live (emailed the normal way '
+            'then, OR re-opened silently in the quiet days with no email; the code cannot tell these '
+            f'apart, so leaving them out with --ids can miss an email); ids={",".join(map(str, old))}\n')
 
 
 @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
@@ -151,6 +151,18 @@ class TestTheCatchUp(_Base):
             self.assertIn('Would catch up 0 applications', _run())
             _run('--apply')
         self.assertEqual(self._row(old), (self.now, stamp))
+
+    def test_a_caught_up_case_with_an_old_notify_stamp_is_never_selected_again(self):
+        """Review round 5: rule (d) on its own. Everything else says "candidate" (old case, open family
+        ask, notify stamp before the line); only ``family_catch_up_at`` keeps her out."""
+        old = self._case('A')
+        earlier = self.now - timedelta(hours=3)
+        ScholarshipApplication.objects.filter(pk=old.pk).update(family_catch_up_at=earlier)
+        with self._after_the_line():
+            self.assertEqual(family_catch_up.catch_up_candidates(), (None, []))
+            self.assertIn('Would catch up 0 applications', _run())
+            self.assertIn('Caught up 0 applications', _run('--apply'))
+        self.assertEqual(self._row(old), (self.told, earlier))
 
     def test_an_answered_ask_is_not_selected(self):
         for n, status in (('A', 'resolved'), ('B', 'waived')):
@@ -283,17 +295,36 @@ class TestTheSwitchLine(_Base):
 
     @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=False)
     def test_the_sync_with_the_switch_off_says_stop_and_its_apply_warns(self):
+        """With ``--switch-off-ok`` (the service itself reads OFF) the apply runs and warns."""
         from apps.scholarship.management.commands import family_quiet_sync as cmd
         case = self._case('A', ask=None)
         dry = self._sync('--ids', str(case.id))
         self.assertEqual(dry, OFF + cmd.SWITCH_STOP + '\nWould sync 1 applications quietly '
                                                        '(no --apply: nothing written).\n')
-        applied = self._sync('--apply', '--ids', str(case.id))
+        applied = self._sync('--apply', '--switch-off-ok', '--ids', str(case.id))
         self.assertTrue(applied.startswith(OFF + cmd.SWITCH_STOP + '\n'))
+        self.assertIn(f'Synced 1 applications quietly; ids={case.id}\n', applied)
         self.assertTrue(applied.endswith(cmd.SYNC_OFF_WARNING + '\n'))
         for text in (dry, applied):
             self.assertIn('CHECK2_STUDENT_QUERIES_ENABLED=<service value>', text)
             self.assertNotIn('normal', text)
+
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=False)
+    def test_the_sync_apply_with_the_switch_off_is_refused_before_it_syncs_anything(self):
+        """Review round 5: with the switch OFF a non-family ask is raised without clearing its notify
+        stamp, and a second run cannot repair it. So a plain ``--apply`` stops before the first sync."""
+        from apps.scholarship.management.commands import family_quiet_sync as cmd
+        case = self._case('A', ask=None)
+        out = StringIO()
+        with mock.patch('apps.scholarship.check2_queries.sync_check2_queries') as sync:
+            with self.assertRaises(CommandError) as refused:
+                call_command('family_quiet_sync', '--apply', '--ids', str(case.id), stdout=out)
+        sync.assert_not_called()
+        self.assertEqual(str(refused.exception), cmd.SYNC_OFF_REFUSED)
+        self.assertEqual(out.getvalue(), OFF + cmd.SWITCH_STOP + '\n')
+        self.assertNotIn('normal', cmd.SYNC_OFF_REFUSED)
+        self.assertFalse(case.resolution_items.exists())
+        self.assertEqual(self._row(case), (self.told, None))
 
     @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=False)
     def test_the_catch_up_with_the_switch_off_says_stop_and_its_apply_warns_and_writes_nothing(self):
@@ -326,8 +357,10 @@ class TestRoundFourGuards(_Base):
     def test_a_row_changed_between_the_read_and_the_write_is_not_overwritten_or_counted(self):
         """Review round 4, S3: the write is conditional. A row another run already caught up (and the
         sweep then stamped again) keeps its stamps; a row whose notify stamp was cleared meanwhile
-        is not stamped; only the row really written is counted."""
-        again, cleared, fine = self._case('A'), self._case('B'), self._case('C')
+        is not stamped; only the row really written is counted. Review round 5: a row the hourly
+        sweep stamped AGAIN meanwhile (a stamp at or after the day-7 line, not yet caught up) is not
+        cleared either, so she gets no second email."""
+        again, cleared, fine, swept = self._case('A'), self._case('B'), self._case('C'), self._case('D')
         earlier = self.now - timedelta(hours=2)
         real = family_catch_up.catch_up_candidates
 
@@ -336,6 +369,7 @@ class TestRoundFourGuards(_Base):
             ScholarshipApplication.objects.filter(pk=again.pk).update(
                 family_catch_up_at=earlier, query_raised_notified_at=self.now)
             ScholarshipApplication.objects.filter(pk=cleared.pk).update(query_raised_notified_at=None)
+            ScholarshipApplication.objects.filter(pk=swept.pk).update(query_raised_notified_at=self.now)
             return found
         with self._after_the_line(), mock.patch.object(family_catch_up, 'catch_up_candidates',
                                                        side_effect=racing):
@@ -344,6 +378,7 @@ class TestRoundFourGuards(_Base):
                                     f'ids={fine.id}\n')
         self.assertEqual(self._row(again), (self.now, earlier))
         self.assertEqual(self._row(cleared), (None, None))
+        self.assertEqual(self._row(swept), (self.now, None))
         notified, stamp = self._row(fine)
         self.assertIsNone(notified)
         self.assertIsNotNone(stamp)

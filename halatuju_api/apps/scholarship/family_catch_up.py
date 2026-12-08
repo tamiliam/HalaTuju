@@ -29,8 +29,11 @@ ask is re-opened, and a re-open clears ``resolved_at`` (``resolution.py``,
 ``views_admin/resolution.py``). So the code cannot prove that a student was already emailed after
 the ask's last raise, and (f) does not compare the stamp with the raise: when unclear, the email
 goes. That includes a case whose family ask was raised and emailed the normal way before go-live.
-The dry run says how many of those there are (``by_go_live``), with their ids, so the owner can
-narrow the apply with ``--ids``.
+The dry run counts the candidates in two groups (``by_go_live``), with their ids. The group "only
+before go-live" is NOT a list of students who already had their email (review round 5): go-live
+itself re-opens old family asks silently in the quiet days, and such a re-open keeps its old
+``created_at``, so those students sit in that group too and had NO email. Leaving that group out
+with ``--ids`` can therefore miss an email; the default is to catch up both groups.
 """
 from django.utils import timezone
 
@@ -88,9 +91,10 @@ def catch_up_candidates(ids=(), now=None):
 def by_go_live(apps):
     """``(new_ids, old_ids)`` (review round 4, S1, the count-only fallback): a case is NEW when one
     of its open family asks was created on or after ``FAMILY_EARNERS_LIVE_AT`` (first raised in the
-    quiet, so no email of its own went), else OLD (every open family ask was first created before
-    go-live, so it was most likely emailed the normal way then; a re-open in the quiet cannot be
-    told apart). Reads only; ids only."""
+    quiet or later, so most likely no email of its own went), else OLD (every open family ask was
+    first created before go-live: EITHER it was emailed the normal way then, OR it was answered and
+    then re-opened silently in the quiet, with no email; the two cannot be told apart, review
+    round 5). Reads only; ids only."""
     from .models import ResolutionItem
     ids = [app.id for app in apps]
     new = set(ResolutionItem.objects.filter(
@@ -102,8 +106,10 @@ def by_go_live(apps):
 def apply_catch_up(ids=(), now=None):
     """Select as ``catch_up_candidates`` and, for each, clear ``query_raised_notified_at`` and set
     ``family_catch_up_at`` in ONE conditional update (review round 4, S3): only a row that is still
-    stamped and not yet caught up is written, so a sweep or a second run between the read and the
-    write is never overwritten. Returns ``(reason, ids really written)``. Sends nothing."""
+    stamped BEFORE the day-7 line and not yet caught up is written, so a sweep or a second run
+    between the read and the write is never overwritten (review round 5: a sweep that stamps the row
+    again in that gap stamps it at or after the line, so the row no longer matches and she gets no
+    second email). Returns ``(reason, ids really written)``. Sends nothing."""
     from django.db import transaction
     from .models import ScholarshipApplication
     now = now or timezone.now()
@@ -113,6 +119,7 @@ def apply_catch_up(ids=(), now=None):
         for app in apps:
             if ScholarshipApplication.objects.filter(
                     pk=app.pk, query_raised_notified_at__isnull=False,
+                    query_raised_notified_at__lt=day_seven_line(),
                     family_catch_up_at__isnull=True).update(
                     query_raised_notified_at=None, family_catch_up_at=now):
                 done.append(app.id)

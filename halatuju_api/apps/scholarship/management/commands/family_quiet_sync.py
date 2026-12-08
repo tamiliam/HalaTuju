@@ -20,12 +20,18 @@ after the day-7 line (``family_catch_up.py`` holds the rule) and, with ``--apply
 notify stamp and stamps ``family_catch_up_at``, so the next hourly sweep sends the normal email once.
 Before the day-7 line it selects nobody and writes nothing. It sends no mail itself. Its dry run
 also splits the cases by go-live (review round 4, S1): asks first raised on or after go-live versus
-only before it (those were most likely emailed the normal way then; the code cannot prove it).
+only before it. The second group is NOT "already emailed" (review round 5): it also holds asks that
+go-live re-opened silently in the quiet days, so leaving it out with ``--ids`` can miss an email.
 
 Every run first prints what ``CHECK2_STUDENT_QUERIES_ENABLED`` reads in THIS process, ON or OFF
 (review round 4, M1). The release-decisions job does not carry the service's value, so go-live
-steps 4 and 8 set it on the execution. OFF prints a STOP line; ``--apply`` with OFF also prints a
-WARNING after the counts (the sync then raised non-family asks without clearing a notify stamp).
+steps 4 and 8 set it on the execution. OFF prints a STOP line. The sync's ``--apply`` with OFF is
+REFUSED before it writes anything (review round 5: with OFF a non-family ask is raised without
+clearing its notify stamp, and a second run cannot repair that, because the ask then exists).
+``--switch-off-ok`` lets it run, only when the SERVICE itself reads OFF; it then prints a WARNING
+after the counts.
+
+    python manage.py family_quiet_sync --apply --switch-off-ok   # only when the service reads OFF
 
 Run each only with the owner's yes, after its dry run, through the release-decisions job args
 override (CLAUDE.md, How a change reaches production, item 12), with the switch override of
@@ -37,6 +43,9 @@ SWITCH_LINE = 'Student query switch CHECK2_STUDENT_QUERIES_ENABLED reads {} in t
 SWITCH_STOP = ('STOP: the switch is OFF here. If the halatuju-api service reads ON, this job execution '
                'is missing the override (docs/deployment.md, Family list go-live, steps 4 and 8): run it '
                'again with --update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>.')
+SYNC_OFF_REFUSED = ('REFUSED: --apply does not run with the switch OFF. Nothing was synced and nothing was '
+                    'written. Run it again with the override. Only if the halatuju-api service itself reads '
+                    'OFF, add --switch-off-ok.')
 SYNC_OFF_WARNING = ('WARNING: --apply ran with the switch OFF. A non-family ask this run raised did NOT '
                     'clear its notify stamp, so the hourly sweep will not email that student about it, and the '
                     'cleared count above is not a real count. Stop and ask before anything else.')
@@ -59,6 +68,9 @@ class Command(BaseCommand):
         parser.add_argument('--apply', action='store_true', help='Really sync (else: count only).')
         parser.add_argument('--catch-up', action='store_true',
                             help='Run only the day-7 catch-up (no sync); with --apply it writes.')
+        parser.add_argument('--switch-off-ok', action='store_true',
+                            help='Let the sync --apply run with the student-query switch OFF '
+                                 '(only when the service itself reads OFF).')
 
     def _say_switch(self):
         """Review round 4, M1: what the switch reads here, and a STOP line when it is OFF."""
@@ -86,6 +98,10 @@ class Command(BaseCommand):
         if not options['apply']:
             self.stdout.write(f'Would sync {len(found)} applications quietly (no --apply: nothing written).')
             return
+        if not on and not options['switch_off_ok']:
+            # Review round 5: refuse BEFORE the first write. With the switch OFF a non-family ask is
+            # raised without clearing its notify stamp; a re-run cannot repair it (the ask exists).
+            raise CommandError(SYNC_OFF_REFUSED)
         synced, cleared = [], []
         with quiet_sync():
             for app in qs.iterator():
@@ -124,9 +140,10 @@ class Command(BaseCommand):
                               f'ids={",".join(map(str, done))}')
             new, old = cu.by_go_live(apps)
             self.stdout.write(f'Of these, {len(new)} have a family ask first raised on or after go-live '
-                              f'(no email of its own yet); ids={",".join(map(str, new))}')
-            self.stdout.write(f'and {len(old)} have only family asks first raised before go-live (most '
-                              'likely emailed the normal way then; the code cannot prove it, so they are '
-                              f'emailed again unless --ids leaves them out); ids={",".join(map(str, old))}')
+                              f'(most likely no email of its own yet); ids={",".join(map(str, new))}')
+            self.stdout.write(f'and {len(old)} have only family asks first raised before go-live (emailed '
+                              'the normal way then, OR re-opened silently in the quiet days with no email; '
+                              'the code cannot tell these apart, so leaving them out with --ids can miss an '
+                              f'email); ids={",".join(map(str, old))}')
         if apply and not on:
             self.stdout.write(CATCH_UP_OFF_WARNING)
