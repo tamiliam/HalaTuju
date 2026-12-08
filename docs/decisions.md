@@ -2,7 +2,7 @@
 
 ## 2026-12-08 — Staff invite, resend and cancel stay with manage_team for now; later Invitations actions go to Invitations, Team actions to Team (owner, S6b, TD-964)
 
-- **Owner, 8 Dec 2026.** S6b, 8 Dec 2026, owner: staff invite, resend and cancel stay with `manage_team` (org admin) until the Team permission has View and Change. Then (TD-964): every action done on the Invitations page (invite, re-send, cancel, for team and sponsor invitations alike) answers to the Invitations permission, and every action done on the Team page (adding, removing, suspending, deleting members) answers to the Team permission. Sponsor invitations stay on Invitations Change.
+- **Owner, 8 Dec 2026.** S6b, 8 Dec 2026, owner: staff invite, resend and cancel stay with `manage_team` (org admin) until the Team permission has View and Change. Then (TD-964): every action done on the Invitations page (invite, re-send, cancel) answers to the Invitations permission for all five kinds of invitation (Admin, Reviewer and Mentor, the team members; Source and Sponsor). Mentor, Source and Sponsor already do; Admin and Reviewer move, and every action done on the Team page (adding, removing, suspending, deleting members) answers to the Team permission. Sponsor invitations stay on Invitations Change.
 - **Why.** "We can change this once we build View and Change for Team as well. Then, it'll be comprehensive." Cancelling a staff invitation that has an account therefore needs `manage_team` plus the same-organisation fence, as staff Invite (`views_staff.py`) and staff Resend do. The full control set is TD-965.
 
 ## 2026-12-08 — TD-946 round 2: each partner edits only its own contact (owner option 1; lead rulings, S6b)
