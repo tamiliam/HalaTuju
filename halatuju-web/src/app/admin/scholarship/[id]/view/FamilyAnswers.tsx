@@ -49,7 +49,8 @@ export function familyMembers(app: AdminScholarshipDetail): Member[] {
 }
 
 /** Who the income wizard names as earning: the STR route's one earner, or the salary route's
- *  working members. `null` when the student has not answered it yet (no line is shown). */
+ *  working members. `null` when the student has not answered it yet. An empty list = the student
+ *  answered and nobody earns: the only case that shows the "Household earners" line (TD-962). */
 export function householdEarners(app: AdminScholarshipDetail): string[] | null {
   if (app.income_route === 'str') return app.income_earner ? [app.income_earner] : []
   if (app.income_route === 'salary') return Array.isArray(app.income_working_members) ? app.income_working_members : []
@@ -116,10 +117,12 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
           ⚠ {t(`${FA}.tickNotListed`, { role: roleLabel(w.member) })}
         </p>
       ))}
-      {earners && (
-        <p className="mt-2 text-sm text-ground-800">
+      {/* TD-962: this line shows ONLY when the student answered and nobody earns. When somebody
+          earns, the "Earns" tags and the tick warnings above already say who. */}
+      {earners && earners.length === 0 && (
+        <p className="mt-2 text-sm text-ground-800" data-testid="no-earner-line">
           <span className="text-xs text-ground-400 uppercase tracking-wider">{t(`${FA}.earners`)}: </span>
-          {earners.length ? earners.map(roleLabel).join(', ') : t(`${FA}.noEarner`)}
+          {t(`${FA}.noEarner`)}
         </p>
       )}
     </div>

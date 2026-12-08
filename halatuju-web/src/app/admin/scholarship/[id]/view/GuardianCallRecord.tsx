@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * The "Record call" phone icon beside the parent/guardian phone in the Contact box (request #26, the owner's consent framing of
- * 2026-10-05): reasonable, RECORDED steps that the parent is on board — not fraud prevention.
+ * The "Record call" phone icon beside the parent/guardian phone on the Family & finances card (request #26, the
+ * owner's consent framing of 2026-10-05): reasonable, RECORDED steps that the parent is on board — not fraud prevention.
  *
  * Super + org_admin only (the caller decides who sees it; `AdminGuardianCallView` refuses everyone
  * else, with the correction's organisation fence). Two rules keep the record TRUE (second review):

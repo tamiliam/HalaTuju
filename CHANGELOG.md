@@ -38,6 +38,19 @@ All notable changes to this project will be documented in this file.
 - TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
 - Review round 4 (final, Opus): PASS WITH FIXES, LOW only, both fixed. The same TD-952 also_ok note row now sits under the current version of semester_reader 1.2.0, ic 1.2.0, supporting_doc 1.2.0 and sample_stamp 1.1.0 (no file of those models changed; no bump), as on results_doc and offer_reader. The `pdf_page_render.py` docstring now says only public names are re-exported for `patch()`: patch a private helper or a raster constant on `pdf_page_render`, not on `pdf_pages`. Docstrings are outside the digest, so offer_parse 2.10.12 is unchanged.
 
+### fix: TD-962 - case page: About cards as before, Contact box removed (2026-12-08)
+
+The new case header had moved the email, the parent phone and the Support required card into a Contact box under the header. The owner wants the About cards unchanged (option B, picture approved 8 Dec). Web only.
+
+- The Contact box is removed. The email is back on the About card.
+- The parent phone is back on the Family & finances card, with its pencil icon (edit) and phone icon (record a call) for a super or org admin, and the needs-call note.
+- The Support required card is back as the last card of the right column, under Academic.
+- Words: the line in the Support required card now reads "Scholarship(s) applied for/awarded" (ms "Biasiswa dipohon/dianugerahkan", ta "விண்ணப்பித்த/வழங்கப்பட்ட கல்வியுதவிகள்"). The data is the same. The word key `admin.scholarship.header.contact` is removed in the three languages.
+- Family answers: the "Household earners" line shows only when the student answered and nobody earns. When somebody earns, the "Earns" tags already say who. The tick warnings are unchanged.
+- Guide and FAQ: the parent phone icons are described in Family & finances again; the Contact box sentence is removed.
+- Tests: `view.aboutCards.test.tsx` replaces `ContactBox.test.tsx` and `view.contactBox.test.tsx` (the role checks for the two icon buttons are kept). Four new tests for the "Household earners" line.
+- Debt register: TD-962 (resolved), TD-961 (closed, not needed).
+
 ### fix: TD-960 - case page: Back and Previous / Next sit above the header card (2026-12-08)
 
 On a desktop the Back link and the Previous / position / Next steps were inside the white header card. They now sit in their own row above the card, as in mockup v4. On a phone nothing moves (the header is not a card there). No words changed. One regression test. Debt register: TD-960 (resolved).

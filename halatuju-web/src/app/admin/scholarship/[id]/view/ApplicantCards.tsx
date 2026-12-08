@@ -22,24 +22,12 @@ import type { AdminScholarshipDetail } from '@/lib/admin-api'
 
 import { Card, DiffMarker, Field, Grades, joinOr, resultsChangeKey, yn, NON_PARENT_RELATIONSHIPS, type T, type Vtip } from './shared'
 import { FamilyAnswers } from './FamilyAnswers'
+import { GuardianCorrect } from './GuardianCorrect'
+import { GuardianCallRecord } from './GuardianCallRecord'
+import { SupportCard } from './SupportCard'
 
 const V = 'admin.scholarship.verified'
 const rm = (n: number) => `RM ${Number(n).toLocaleString('en-US')}`
-
-/**
- * #5: name the relationship precisely. The minor-consent record carries the real relationship; a
- * non-parent guardian (legal_guardian/grandparent/sibling/relative) is a "Guardian", father/mother
- * (or an adult self-consent) a "Parent".
- */
-export function nonParentGuardian(app: AdminScholarshipDetail): boolean {
-  const activeConsent = (app.consents || []).find((c) => c.is_active) || null
-  return activeConsent?.granted_by === 'guardian'
-    && NON_PARENT_RELATIONSHIPS.has(activeConsent?.guardian_relationship || '')
-}
-
-/** "Parent" or "Guardian", for the Contact box's "{role} phone". */
-export const guardianPersonLabel = (app: AdminScholarshipDetail, t: T) =>
-  (nonParentGuardian(app) ? t('admin.scholarship.guardianLabel') : t('admin.scholarship.parentLabel'))
 
 /**
  * The household income / size / per-capita fields (from the server's `household_check`). Request
@@ -84,7 +72,7 @@ export function householdFigures(app: AdminScholarshipDetail, t: T) {
 
 export function ApplicantCards({
   app, t, vtip, incomeValue, incomeTip, incomeNote,
-  sizeValue, sizeTip, sizeNote, sizeNoteTone, perCapita,
+  sizeValue, sizeTip, sizeNote, sizeNoteTone, perCapita, canCorrectGuardian, onGuardianCorrected,
 }: {
   app: AdminScholarshipDetail
   t: T
@@ -97,6 +85,9 @@ export function ApplicantCards({
   sizeNote: string | undefined
   sizeNoteTone: 'amber' | 'muted'
   perCapita: number | null
+  /** Request #26: super / org_admin may correct the parent/guardian contact (the server re-gates). */
+  canCorrectGuardian?: boolean
+  onGuardianCorrected?: () => void | Promise<void>
 }) {
   return (<>
 
@@ -203,9 +194,18 @@ export function ApplicantCards({
           app.preferred_state,
         ])
         const guardian = (app.guardians && app.guardians[0]) || null
+        // #5: name the relationship precisely. The minor-consent record carries the
+        // real relationship; a non-parent guardian (legal_guardian/grandparent/sibling/
+        // relative) → "Guardian", father/mother (or an adult self-consent) → "Parent".
+        const activeConsent = (app.consents || []).find((c) => c.is_active) || null
+        const isNonParentGuardian = activeConsent?.granted_by === 'guardian'
+          && NON_PARENT_RELATIONSHIPS.has(activeConsent?.guardian_relationship || '')
+        const personLabel = isNonParentGuardian
+          ? t('admin.scholarship.guardianLabel')
+          : t('admin.scholarship.parentLabel')
         // Request #45: the name line is the parent CONTACT, not the family — the student's own
-        // family answers are listed below it (FamilyAnswers). The phone is in the Contact box.
-        const contactLabel = nonParentGuardian(app)
+        // family answers are listed below it (FamilyAnswers). The phone keeps "Parent phone".
+        const contactLabel = isNonParentGuardian
           ? t('admin.scholarship.guardianContactLabel')
           : t('admin.scholarship.parentContactLabel')
         return (
@@ -220,8 +220,13 @@ export function ApplicantCards({
               {/* About — contact details (NRIC is in the header above) */}
               <Card title={t('admin.scholarship.sec.contact')}>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                  {/* The verified email moved to the Contact box under the header (case header P3). */}
                   <Field label={t('admin.scholarship.phone')} value={app.contact_phone ? formatPhone(app.contact_phone) : null} />
+                  {/* Email takes the old Call-language slot (call language hidden — owner 2026-07-15).
+                      Verified email only: shown once the student verifies it, else the verified
+                      Google login email. */}
+                  <Field label={t('admin.scholarship.email')} value={app.verified_email
+                    ? <a href={`mailto:${app.verified_email}`} className="text-primary-600 hover:underline max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center max-md:max-w-full max-md:[overflow-wrap:anywhere]">{app.verified_email}</a>
+                    : null} />
                   <div className="col-span-2"><Field label={t('admin.scholarship.address')} value={addr} verifiedLabel={vtip('address')} /></div>
                 </dl>
               </Card>
@@ -234,6 +239,16 @@ export function ApplicantCards({
                   <Field label="STR" value={yn(app.receives_str)} verifiedLabel={vtip('str')} />
                   <Field label={t('admin.scholarship.perCapita')} value={perCapita != null ? `RM ${Number(perCapita).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : null} />
                   <Field label={contactLabel} value={guardian?.name} verifiedLabel={vtip('parentName')} />
+                  {/* TD-962: the phone is back on this card, as before the case header work. The two
+                      controls stay icon buttons (pencil = edit, phone = record a call); an open
+                      dialog takes its own full line under the number. */}
+                  <Field label={t('admin.scholarship.guardianPhone', { role: personLabel })} value={
+                    <div data-testid="parent-phone" className="flex flex-wrap items-center gap-x-2">
+                      <span>{guardian?.phone ? formatPhone(guardian.phone) : '—'}</span>
+                      {canCorrectGuardian && <GuardianCorrect appId={app.id} name={guardian?.name || ''} phone={guardian?.phone || ''} t={t} onDone={onGuardianCorrected} />}
+                      {canCorrectGuardian && <GuardianCallRecord appId={app.id} phone={guardian?.phone || ''} t={t} onDone={onGuardianCorrected} />}
+                    </div>
+                  } note={app.guardian_needs_call ? t('admin.scholarship.call.needs') : undefined} />
                 </dl>
                 <FamilyAnswers app={app} t={t} />
               </Card>
@@ -409,7 +424,8 @@ export function ApplicantCards({
                   </div>
               </Card>
 
-              {/* Support required now sits beside the Contact box (SupportCard). */}
+              {/* Support required — the last card of the right column, under Academic (TD-962). */}
+              <SupportCard app={app} t={t} />
               </div>
             </div>
 

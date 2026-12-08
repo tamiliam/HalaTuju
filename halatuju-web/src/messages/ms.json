@@ -4796,12 +4796,11 @@
       "uncertaintyReasons": "Sebab masih memutuskan",
       "helpUniversity": "Permohonan universiti",
       "helpScholarship": "Permohonan biasiswa",
-      "scholarshipAppliedHold": "Biasiswa dipohon/dipegang",
+      "scholarshipAppliedHold": "Biasiswa dipohon/dianugerahkan",
       "header": {
         "nric": "NRIC",
         "born": "Tempat lahir",
         "assignedTo": "Penilai ditugaskan",
-        "contact": "Butiran hubungan",
         "editParentPhone": "Edit telefon ibu bapa",
         "backShort": "Kembali"
       },

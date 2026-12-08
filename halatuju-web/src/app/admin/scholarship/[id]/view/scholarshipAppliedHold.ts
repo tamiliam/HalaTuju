@@ -1,5 +1,5 @@
 /**
- * The "Scholarship applied for/hold" line of the Support Required card: what the student ticked
+ * The "Scholarship(s) applied for/awarded" line of the Support Required card: what the student ticked
  * and typed under "other scholarships" in the application. Display only, plain text.
  *
  * Ticked keys are shown by the apply form's own words (`scholarship.apply.scholarship.<key>`); a key

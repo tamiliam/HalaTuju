@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  *
  * The Support Required card: its title and two old lines are unchanged, and one new line,
- * "Scholarship applied for/hold", shows what the student ticked and typed under other scholarships.
+ * "Scholarship(s) applied for/awarded", shows what the student ticked and typed under other scholarships.
  * Plain text only. Every value below is invented.
  */
 import { render, screen } from '@testing-library/react'

@@ -346,10 +346,11 @@ const RULE15_SWEPT_PARTS = [
   'src/app/admin/scholarship/[id]/view/AssignAndWitness.tsx',
   'src/app/admin/scholarship/[id]/view/BlockersPanel.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionBar.tsx',
-  // Case header P3: the header, its facts line and banners, the Contact box and its two icon buttons.
+  // Case header P3: the header, its facts line and banners, the Support card and the two icon buttons
+  // beside the parent phone.
   'src/app/admin/scholarship/[id]/view/CaseHeader.tsx', 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx',
   'src/app/admin/scholarship/[id]/view/HeaderBanners.tsx', 'src/app/admin/scholarship/[id]/view/IconFact.tsx',
-  'src/app/admin/scholarship/[id]/view/ContactBox.tsx', 'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
+  'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
   'src/app/admin/scholarship/[id]/view/GuardianCorrect.tsx',
   'src/app/admin/scholarship/[id]/view/GuardianCallRecord.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionCard.tsx',

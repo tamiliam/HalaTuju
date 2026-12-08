@@ -49,11 +49,7 @@ import { LazyDocViewer } from './view/LazyDocViewer'
 import { GroupLabel } from './view/shared'
 import { HeaderBanners } from './view/HeaderBanners'
 import { CaseHeader } from './view/CaseHeader'
-import { ContactBox } from './view/ContactBox'
-import { SupportCard } from './view/SupportCard'
-import { GuardianCorrect } from './view/GuardianCorrect'
-import { GuardianCallRecord } from './view/GuardianCallRecord'
-import { ApplicantCards, householdFigures, guardianPersonLabel } from './view/ApplicantCards'
+import { ApplicantCards, householdFigures } from './view/ApplicantCards'
 import { VerificationVerdict } from './view/VerificationVerdict'
 import { GeneratedProfile, StudentOwnWords } from './view/GeneratedProfile'
 import { OutstandingPanel } from './view/OutstandingPanel'
@@ -254,7 +250,6 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   const { vtip, decisionReopened, decisionLocked, decisionRecorded } = d
   // Household income + size (request #54: the declared figures, ticked on a document match).
   const household = householdFigures(app, t)
-  const guardian = app.guardians?.[0]
   const q = actions.ask ? askCopy(actions.ask, nudgeButton(app.nudge, true).label) : null
   const {
     verdictReason, setVerdictReason, verdictMsg, verdictMsgTone, reopenOpen, setReopenOpen,
@@ -304,18 +299,8 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         doCancelDecline={doCancelDecline} doHoldAward={doHoldAward}
       />
       <CaseHeader app={app} t={t} vtip={vtip} canWrite={canWrite} />
-      {/* Request #26: super / org_admin (students.edit) may correct the parent contact and record a
-          call; everyone who can open the case sees the email and the phone. The server re-gates. */}
-      <div className="grid items-start md:grid-cols-2 md:gap-4">
-        <ContactBox
-          app={app} t={t} personLabel={guardianPersonLabel(app, t)}
-          editControl={canAssign && <GuardianCorrect appId={app.id} name={guardian?.name || ''} phone={guardian?.phone || ''} t={t} onDone={refreshApp} />}
-          callControl={canAssign && <GuardianCallRecord appId={app.id} phone={guardian?.phone || ''} t={t} onDone={refreshApp} />}
-        />
-        <SupportCard app={app} t={t} />
-      </div>
 
-      <ApplicantCards app={app} t={t} vtip={vtip} {...household} />
+      <ApplicantCards app={app} t={t} vtip={vtip} {...household} canCorrectGuardian={canAssign} onGuardianCorrected={refreshApp} />
 
 
       {/* Review & actions — interactive panels. Hidden only for PRE-shortlist

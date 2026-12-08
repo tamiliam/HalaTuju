@@ -229,7 +229,7 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>An applicant shows <strong>&ldquo;Shared phone: call parent&rdquo;</strong>. What do I do?</>,
       a: <>The parent phone they gave is also their own number. That is often a genuine family phone, so it is
         not refused &mdash; but we want a parent to know about the bursary and agree. Call the number, then press
-        the <strong>phone icon</strong> beside <strong>Parent phone</strong> in the Contact box and choose what happened.
+        the <strong>phone icon</strong> beside the parent phone in <strong>Family &amp; finances</strong> and choose what happened.
         The pencil icon beside it edits the parent contact. If the parent confirmed and agreed, the
         flag clears. If they gave you a different number, choose <strong>Corrected</strong>
         and type it: it is saved as the parent phone in the same step. Until a call clears the flag, the
@@ -239,7 +239,7 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>A student says their <strong>parent&rsquo;s phone number</strong> is wrong. Can I fix it?</>,
-      a: <>Yes. On the applicant&rsquo;s page, in the <strong>Contact</strong> box under the header, press
+      a: <>Yes. On the applicant&rsquo;s page, in <strong>Family &amp; finances</strong>, press
         the <strong>pencil icon</strong> beside the parent or guardian phone, enter the right name and number, and save.
         You can do this at any time, even while the student is signing their bursary agreement (when they cannot
         change it themselves) &mdash; unless that agreement is with another organisation, when the platform team

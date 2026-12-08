@@ -1,12 +1,13 @@
 'use client'
 
 /**
- * The pencil icon beside the parent/guardian phone in the Contact box (request #26, owner ruling R3).
+ * The pencil icon beside the parent/guardian phone on the Family & finances card (request #26, owner
+ * ruling R3).
  *
  * A super or org_admin may correct the contact of the student behind this application AT ANY
  * TIME — including while the student is locked out of it because bursary signing is possible —
  * and the server records every real change with the admin's email. The CALLER decides who sees
- * the button (the page's `canAssign`, from the cockpit's own role reading); the server gate
+ * the button (`ApplicantCards`' `canCorrectGuardian`, which the page sets from its `canAssign`); the server gate
  * (`AdminGuardianContactView`) is what actually refuses everyone else.
  *
  * At MODULE scope deliberately (lessons.md): a component declared inside a page body is a new type
@@ -20,7 +21,7 @@ import { HeaderIcon } from './HeaderIcons'
 import type { T } from './shared'
 
 /**
- * The two Contact-box icon buttons (this and Record call): 44 px to tap on a phone (Mobile M8). Named by
+ * The two icon buttons beside the parent phone (this and Record call): 44 px to tap on a phone (Mobile M8). Named by
  * aria-label only: mobile rule 4 allows no `title=` on an icon-only control (a phone has no hover).
  */
 export const ICON_BUTTON = 'inline-flex items-center justify-center rounded p-1 text-ground-500 hover:bg-ground-100 hover:text-ground-700 max-md:min-h-11 max-md:min-w-11'
