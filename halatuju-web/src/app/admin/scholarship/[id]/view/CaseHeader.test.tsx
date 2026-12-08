@@ -96,6 +96,22 @@ describe('CaseHeader', () => {
     expect(screen.getByTestId('cockpit-position')).toBeTruthy()
   })
 
+  it('the nav row sits above the header card, not inside it (TD-960)', () => {
+    // Regression: Back and Previous / Next were drawn inside the white header card; mockup v4 has them above it.
+    writeListNav('scholarship', { ids: [5, 7], backHref: '/admin/scholarship', labelKey: 'x' })
+    const { container } = render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    const card = container.querySelector('header')!
+    const row = screen.getByTestId('case-nav-row')
+    const back = screen.getAllByRole('link').find((a) => a.getAttribute('href') === '/admin/scholarship')!
+    expect(row.contains(back)).toBe(true)
+    expect(row.contains(screen.getByTestId('cockpit-prev-next'))).toBe(true)
+    expect(card.contains(row)).toBe(false)
+    expect(row.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The name line and the Record button stay inside the card
+    expect(card.contains(screen.getByRole('heading', { level: 1 }))).toBe(true)
+    expect(card.contains(screen.getByRole('button', { name: /recordVerdict/ }))).toBe(true)
+  })
+
   it('shows no steps for a case that is not in the record', () => {
     writeListNav('scholarship', { ids: [1, 2], backHref: '/admin/scholarship', labelKey: 'x' })
     render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)

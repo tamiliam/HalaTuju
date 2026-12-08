@@ -38,6 +38,10 @@ All notable changes to this project will be documented in this file.
 - TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
 - Review round 4 (final, Opus): PASS WITH FIXES, LOW only, both fixed. The same TD-952 also_ok note row now sits under the current version of semester_reader 1.2.0, ic 1.2.0, supporting_doc 1.2.0 and sample_stamp 1.1.0 (no file of those models changed; no bump), as on results_doc and offer_reader. The `pdf_page_render.py` docstring now says only public names are re-exported for `patch()`: patch a private helper or a raster constant on `pdf_page_render`, not on `pdf_pages`. Docstrings are outside the digest, so offer_parse 2.10.12 is unchanged.
 
+### fix: TD-960 - case page: Back and Previous / Next sit above the header card (2026-12-08)
+
+On a desktop the Back link and the Previous / position / Next steps were inside the white header card. They now sit in their own row above the card, as in mockup v4. On a phone nothing moves (the header is not a card there). No words changed. One regression test. Debt register: TD-960 (resolved).
+
 ### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
 
 - The hole: a cross-reference row with a digit where the space after the offset belongs, then a tab, was read one way by the renderer (pdfium) and another by the gate (pypdf). The gate's checks skipped such rows, so a page could be drawn from bytes the gate never read. Five built test files of this kind passed the gate.
