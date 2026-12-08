@@ -45,7 +45,7 @@ def record_role_reset(old, new, *, by):
 
 
 #: `apps.scholarship.invitations.arrive`, set by `ScholarshipConfig.ready` (S6a/S6b merge, 2026-12-07): the
-#: Django admin screen and `backfill_admin_seen` write a first sign-in through the sign-in's own door, and
+#: Django admin screen writes a first sign-in through the sign-in's own door, and
 #: the `courses -> scholarship` import budget is full. None = not registered.
 ARRIVER = None
 
@@ -60,8 +60,8 @@ def arrive(admin, *, now):
 
 
 #: `apps.scholarship.invitations.joinable_invitation`, set by `ScholarshipConfig.ready` (S6b review R2): the
-#: invitation `arrive` would join at a given ``now``, so `backfill_admin_seen`'s report judges expiry at the
-#: stamp exactly as its --apply does. None = not registered.
+#: invitation `arrive` would join at a given ``now`` (its only reader, the `backfill_admin_seen` report, was
+#: removed 8 Dec 2026). None = not registered.
 JOINABLE = None
 
 

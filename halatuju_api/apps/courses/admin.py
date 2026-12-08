@@ -107,8 +107,8 @@ class PartnerAdminAdmin(admin.ModelAdmin):
           - a role change by a MEMBER (signed in, not archived) leaves the old role and joins the new one
             (`switch_label`, as `change_role`); a not-yet-member joins nothing (they join at sign-in);
           - a first-seen stamp written here (on a new or never-signed-in, unarchived row) IS a first sign-in
-            (owner Q3): it goes through `invitations.arrive`, exactly as `AdminRoleView` and
-            `backfill_admin_seen` do (stamp, accept, join the intended role) — all or nothing;
+            (owner Q3): it goes through `invitations.arrive`, exactly as `AdminRoleView` does
+            (stamp, accept, join the intended role) — all or nothing;
           - an archive here closes every open row (as `staff_archive`); a first-seen stamp cleared here
             closes them too (a never-signed-in person holds no role);
           - an un-archive here joins nothing (as Restore): an org admin Adds them back.

@@ -7,7 +7,6 @@ membership (owner Q8), the first sign-in joins the invited role. `derived_roles`
 seed only. An archive closes every row, an erase deletes them (the member FK is PROTECT), and a revoke
 (suspend) closes nothing.
 """
-import datetime
 from unittest.mock import patch
 
 from django.db.models import ProtectedError
@@ -224,52 +223,3 @@ class BookkeepingFailsTheWholeArrivalTest(_Base):
         t, inv = _invited(self)
         self._refused_then_joined(
             t, inv, patch.object(invitations.staff_activity, 'record', side_effect=RuntimeError('activity down')))
-
-
-@override_settings(SUPABASE_URL='https://supabase.example.test', SUPABASE_SERVICE_ROLE_KEY='k')
-class BackfillSeenArrivesTest(_Base):
-    """S6a review F3 had `backfill_admin_seen` open the rows with its stamp (`sync`). S6b, owner Q3 (any
-    sign of use counts as signed in): its stamp IS a first sign-in, so it goes through `invitations.arrive`
-    at the stamp, like `AdminRoleView`: stamp, accept, join the intended role, in one transaction."""
-
-    def _backfill(self, t, fail=None):
-        from io import StringIO
-
-        from django.core.management import call_command
-        made = datetime.datetime(2025, 12, 1, tzinfo=datetime.timezone.utc)   # A-fix: before the stamp
-        PartnerAdmin.objects.filter(pk=t.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000f3',
-                                                    created_at=made)
-        t.invitations.update(created_at=made)
-        resp = patch('requests.get').start()
-        self.addCleanup(patch.stopall)
-        resp.return_value.status_code = 200
-        resp.return_value.json.return_value = {'last_sign_in_at': '2026-01-02T03:04:05+00:00'}
-        out = StringIO()
-        if fail is not None:
-            patch('apps.courses.staff_membership.join', side_effect=fail).start()
-        call_command('backfill_admin_seen', '--apply', stdout=out)
-        return out.getvalue(), PartnerAdmin.objects.get(pk=t.pk)
-
-    def test_a_bare_invitee_joins_the_invited_role_at_the_stamp(self):
-        t, inv = _invited(self)
-        _, fresh = self._backfill(t)
-        self.assertEqual((fresh.role, fresh.first_seen_at.isoformat(), fresh.last_seen_at.isoformat()),
-                         ('reviewer', '2026-01-02T03:04:05+00:00', '2026-01-02T03:04:05+00:00'))
-        row = _rows(t).get()
-        self.assertEqual((row.role, row.joined_by_id, row.invitation_id), (sm.REVIEWER, self.lead.pk, inv.pk))
-        inv.refresh_from_db()
-        self.assertIsNotNone(inv.accepted_at)
-
-    def test_a_pre_s6b_labelled_row_keeps_its_place(self):
-        """Q3: a labelled row from before S6b, never stamped, joins the role its label gave it (D1's rule)."""
-        t = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
-        self._backfill(t)
-        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
-
-    def test_a_failed_join_writes_nothing_and_is_counted_unreadable(self):
-        from django.db import DatabaseError
-        t, inv = _invited(self)
-        out, fresh = self._backfill(t, fail=DatabaseError('down'))
-        self.assertEqual((fresh.first_seen_at, fresh.last_seen_at, fresh.role), (None, None, PartnerAdmin.MEMBER_ROLE))
-        self.assertEqual(sm.open_roles(t), set())
-        self.assertIn('unreadable 1', out)

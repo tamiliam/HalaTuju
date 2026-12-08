@@ -43,7 +43,6 @@ NO_DOOR = {}
 
 # Documented-route commands: name -> why the release-decisions job route is enough.
 DOCUMENTED_ROUTE = {
-    'backfill_admin_seen': 'one-off; reach it through the release-decisions job args override (CLAUDE.md, How a change reaches production, item 12).',
     'backfill_higher_results_kind': ('Matric/Diploma M1 (2026-10-29) — hand-run through the release-decisions '
                                      'job args override (CLAUDE.md, How a change reaches production, item 12): '
                                      'report, then --apply. Lead-gated.'),

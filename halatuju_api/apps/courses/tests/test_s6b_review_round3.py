@@ -4,27 +4,18 @@ R1  An S6b invitee is a bare `member` row, so the staff fence alone let an org a
     invitee (revoke, delete, re-send, re-invite as a reviewer). Each door now asks `staff_fence.
     manageable_as_invited`, which judges the bare row by its open (else latest) invitation's role, the way the
     Invitations Cancel always judged it (`staff_fence.intended_role`, one home).
-R2  `backfill_admin_seen`'s report judges the invitation at the STAMP, as its --apply does (`arrive`'s own
-    `joinable_invitation`), so the two never disagree.
 R4  A never-signed-in org_admin invitee sits in no table: `staff_tables.in_admins`' lead arm asks
     `may_hold_roles`, so the Overview landing (`my-programmes`) lists none of the organisation's gifts.
-A-fix (owner, 8 Dec 2026) `backfill_admin_seen` skips a row whose Supabase sign-in is older than the row or its
-    newest open staff invitation (the login pool is shared with students and sponsors): nothing stamped,
-    accepted or joined; the live first staff sign-in joins later as normal.
 R6  The Staff list counts its sole org admins from the rows it loaded (`sole_org_admin_ids(whole=True)`),
     sound only while it loads every counted org admin of each organisation it lists: pinned here.
 """
-import datetime
-from io import StringIO
 from unittest.mock import patch
 
-from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.courses import staff_fence, staff_membership as sm, staff_reinvite, staff_tables
+from apps.courses import staff_fence, staff_reinvite, staff_tables
 from apps.courses.models import PartnerAdmin
-from apps.courses.models_staff import TeamRoleMembership
 from apps.courses.tests.test_m1a_archive_restore import ARCHIVE, SUPABASE, _Base
 from apps.scholarship import invitations
 from apps.scholarship.models import Invitation
@@ -118,45 +109,6 @@ class R1AnOrgAdminCannotManageASupersOrgAdminInviteeTest(_Base):
         self.assertTrue(staff_fence.manageable_as_invited(self.lead, self.own))
 
 
-@override_settings(**SUPABASE)
-class R2BackfillReportAgreesWithApplyTest(_Base):
-    STAMP = '2026-01-02T03:04:05+00:00'
-
-    def _run(self, *args):
-        resp = patch('requests.get').start()
-        self.addCleanup(patch.stopall)
-        resp.return_value.status_code = 200
-        resp.return_value.json.return_value = {'last_sign_in_at': self.STAMP}
-        out = StringIO()
-        call_command('backfill_admin_seen', *args, stdout=out)
-        return out.getvalue()
-
-    def _invitee(self, expires_at, email):
-        row, inv = _bare_invitee(self.org, 'reviewer', self.lead, email)
-        made = datetime.datetime(2025, 12, 1, tzinfo=datetime.timezone.utc)   # A-fix: before the stamp
-        PartnerAdmin.objects.filter(pk=row.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000a2',
-                                                      created_at=made)
-        Invitation.objects.filter(pk=inv.pk).update(expires_at=expires_at, created_at=made)
-        return row, inv
-
-    def test_an_invitation_expiring_between_the_stamp_and_now_joins_in_both(self):
-        row, inv = self._invitee(timezone.now() - datetime.timedelta(days=1), 'r2.late@example.test')
-        report = self._run()
-        self.assertIn(f'partner admin #{row.pk}: {self.STAMP} · invitation {inv.pk} · joins reviewer', report)
-        self._run('--apply')
-        self.assertEqual(sm.open_roles(row), {sm.REVIEWER})
-        inv.refresh_from_db()
-        self.assertIsNotNone(inv.accepted_at)
-
-    def test_an_invitation_expired_before_the_stamp_joins_nothing_in_both(self):
-        row, _inv = self._invitee(datetime.datetime(2025, 12, 31, tzinfo=datetime.timezone.utc), 'r2.old@example.test')
-        report = self._run()
-        self.assertIn(f'partner admin #{row.pk}: {self.STAMP} · invitation none · joins nothing', report)
-        self._run('--apply')
-        self.assertEqual(sm.open_roles(row), set())
-        self.assertIsNotNone(PartnerAdmin.objects.get(pk=row.pk).first_seen_at)
-
-
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class R4AnOrgAdminInviteeSitsNowhereTest(TestCase):
     LANDING = '/api/v1/admin/scholarship/my-programmes/'
@@ -228,117 +180,3 @@ class R6TheStaffListLoadsWholeOrganisationsTest(TestCase):
                 for row in rows:
                     if row['lead']:
                         self.assertTrue(row['revocable'], row)
-
-
-_UTC = datetime.timezone.utc
-_BEFORE_STAMP = datetime.datetime(2025, 12, 1, tzinfo=_UTC)
-_AFTER_STAMP = datetime.datetime(2026, 2, 1, tzinfo=_UTC)
-_SKIPPED = 'sign-in before invitation'
-
-
-class AFixTheRuleIsPureTest(SimpleTestCase):
-    """S6b A-fix: `signed_in_before_invitation` judges the stamp against the row's own `created_at` and its
-    newest open staff invitation's, and reads nothing else."""
-
-    def test_the_rule(self):
-        from types import SimpleNamespace as NS
-
-        from apps.courses.management.commands.backfill_admin_seen import signed_in_before_invitation as rule
-        stamp = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=_UTC)
-        row, inv = NS(created_at=_BEFORE_STAMP), NS(created_at=_AFTER_STAMP)
-        self.assertTrue(rule(NS(created_at=_AFTER_STAMP), stamp, None))        # before the row itself
-        self.assertTrue(rule(row, stamp, inv))                                  # before the invitation
-        self.assertFalse(rule(row, stamp, NS(created_at=_BEFORE_STAMP)))        # after both: a sign-in
-        self.assertFalse(rule(row, stamp, None))                                # no invitation, after the row
-        self.assertFalse(rule(row, _AFTER_STAMP, inv))                          # the same instant is not before
-        self.assertTrue(rule(row, stamp.replace(tzinfo=None), inv))             # a naive stamp reads as UTC
-
-
-@override_settings(**SUPABASE)
-class AFixASignInBeforeTheInvitationJoinsNothingTest(_Base):
-    """S6b A-fix (owner, 8 Dec 2026): one Supabase login pool is shared with students and sponsors, so a
-    `last_sign_in_at` earlier than the row or its invitation is another app's. The backfill skips the row
-    (report and --apply alike): it stays an invitee and joins on its own first staff sign-in."""
-    STAMP = R2BackfillReportAgreesWithApplyTest.STAMP
-    _run = R2BackfillReportAgreesWithApplyTest._run
-
-    def _made(self, row, inv=None, *, row_at=_BEFORE_STAMP, inv_at=_AFTER_STAMP, expires_at=None):
-        PartnerAdmin.objects.filter(pk=row.pk).update(supabase_user_id=f'00000000-0000-0000-0000-{row.pk:012d}',
-                                                      created_at=row_at)
-        if inv is not None:
-            Invitation.objects.filter(pk=inv.pk).update(
-                created_at=inv_at, **({'expires_at': expires_at} if expires_at else {}))
-        return PartnerAdmin.objects.get(pk=row.pk)
-
-    def _skipped_ids(self, text):
-        return sorted(int(line.split('#')[1].split(':')[0]) for line in text.splitlines() if line.endswith(_SKIPPED))
-
-    def _nothing_written(self, row, inv=None):
-        fresh = PartnerAdmin.objects.get(pk=row.pk)
-        self.assertEqual((fresh.first_seen_at, fresh.last_seen_at, fresh.role, fresh.permissions),
-                         (None, None, PartnerAdmin.MEMBER_ROLE, []))
-        self.assertFalse(TeamRoleMembership.objects.filter(partner_admin_id=row.pk).exists())    # no membership row
-        if inv is not None:
-            inv.refresh_from_db()
-            self.assertEqual((inv.accepted_at, inv.revoked_at), (None, None))
-
-    def _both(self, *rows):
-        report, applied = self._run(), self._run('--apply')
-        ids = sorted(r.pk for r in rows)
-        self.assertEqual(self._skipped_ids(report), ids)
-        self.assertEqual(self._skipped_ids(applied), ids)                  # report and --apply agree
-        for text in (report, applied):
-            self.assertIn(f'{_SKIPPED}: {len(ids)} ', text)
-        return report, applied
-
-    def _role(self, row):
-        r = authed_client(PartnerAdmin.objects.get(pk=row.pk)).get('/api/v1/admin/role/')
-        self.assertEqual(r.status_code, 200, r.content[:300])
-        return PartnerAdmin.objects.get(pk=row.pk)
-
-    def test_an_open_invitation_made_after_the_last_sign_in_is_left_open_then_joins_live(self):
-        row, inv = _bare_invitee(self.org, 'reviewer', self.lead, 'afix.open@example.test')
-        row = self._made(row, inv)
-        report, _ = self._both(row)
-        self.assertNotIn(f'#{row.pk}: {self.STAMP}', report)                # no stamp printed for it
-        self._nothing_written(row, inv)
-        fresh = self._role(row)                                            # the real first staff sign-in, now
-        self.assertGreater(fresh.first_seen_at, _AFTER_STAMP)
-        self.assertEqual(sm.open_roles(row), {sm.REVIEWER})
-        inv.refresh_from_db()
-        self.assertIsNotNone(inv.accepted_at)
-
-    def test_pin_an_expired_invitation_and_an_older_login_join_nothing(self):
-        row, inv = _bare_invitee(self.org, 'reviewer', self.lead, 'afix.expired@example.test')
-        row = self._made(row, inv, expires_at=timezone.now() - datetime.timedelta(days=1))
-        self._both(row)
-        self._nothing_written(row, inv)
-        fresh = self._role(row)                                            # live: run out at the real moment
-        self.assertIsNotNone(fresh.first_seen_at)                          # signed in, as a bare member
-        self.assertEqual((fresh.role, sm.open_roles(row)), (PartnerAdmin.MEMBER_ROLE, set()))   # joins nothing
-
-    def test_a_stamp_before_the_rows_own_creation_is_skipped(self):
-        row = make_admin('reviewer', owning_org=self.org, first_seen_at=None, joined=False,
-                         email='afix.legacy@example.test', name='ZZ Legacy')
-        row = self._made(row, row_at=_AFTER_STAMP)
-        self._both(row)
-        fresh = PartnerAdmin.objects.get(pk=row.pk)
-        self.assertEqual((fresh.first_seen_at, fresh.last_seen_at), (None, None))
-        self.assertEqual(sm.open_roles(row), set())
-
-    def test_a_sign_in_after_the_invitation_and_before_it_ran_out_still_joins(self):
-        skipped, skipped_inv = _bare_invitee(self.org, 'reviewer', self.lead, 'afix.mixed@example.test')
-        skipped = self._made(skipped, skipped_inv)
-        row, inv = _bare_invitee(self.org, 'reviewer', self.lead, 'afix.normal@example.test')
-        row = self._made(row, inv, inv_at=_BEFORE_STAMP)
-        report, applied = self._both(skipped)                              # only the other row is skipped
-        self.assertIn(f'partner admin #{row.pk}: {self.STAMP} · invitation {inv.pk} · joins reviewer', report)
-        self.assertIn(f'partner admin #{row.pk}: {self.STAMP}', applied)
-        fresh = PartnerAdmin.objects.get(pk=row.pk)
-        self.assertEqual(fresh.first_seen_at.isoformat(), self.STAMP)
-        self.assertEqual(sm.open_roles(row), {sm.REVIEWER})
-        inv.refresh_from_db()
-        self.assertIsNotNone(inv.accepted_at)
-        self._nothing_written(skipped, skipped_inv)
-        for secret in ('example.test', 'ZZ Invitee'):
-            self.assertNotIn(secret, report + applied)
