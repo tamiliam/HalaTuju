@@ -3,15 +3,15 @@
 // from the profile page's first load cost the page about a kilobyte of its budget. `familyRoster.ts`
 // re-exports these, so every other caller is unchanged.
 // It imports nothing from `familyRoster.ts` (not even a type: that would be an import loop), so the
-// helpers take any member that may carry a `name`; `OtherMember` fits.
-type Named = { name?: string }
+// helpers take a member shaped like `OtherMember` with plain strings; `OtherMember` fits.
+type Named = { name?: string; role?: string; occupation?: string; occupation_other?: string }
 
 /** Longest name the API keeps (family.clean_other_members caps it at 200). */
 export const MEMBER_NAME_MAX = 200
 
 /** A member the student added (or emptied) with the name left blank: the form holds `name: ''`.
  *  An old entry saved before names were asked has NO `name` key and is never flagged. */
-export function memberNameMissing(m: Named): boolean {
+export function memberNameMissing<T extends Named>(m: T): boolean {
   return typeof m.name === 'string' && m.name.trim() === ''
 }
 
