@@ -31,9 +31,16 @@ only, from a scratchpad script. Never `set_session(readonly=True)` through the p
    `docs/deployment.md`). It lists, by id only, each row it would stamp, the invitation `arrive` would
    accept and the role it would join, and the revoked rows it leaves alone. The report judges each
    invitation at the stamp, exactly as `--apply` does (review R2). The lead reads it.
+   **A-fix (owner, 8 Dec 2026):** the login pool is shared with students and sponsors, so a Supabase sign-in
+   older than the staff row or its newest open staff invitation is another app's, not a staff sign-in. The
+   report lists those rows by id (`partner admin #<id>: sign-in before invitation`) and counts them
+   (`sign-in before invitation: N`). They are NOT stamped and join nothing: they stay invitees and join on
+   their own first staff sign-in (expiry judged at that real moment). The owner reads this count before
+   saying yes to step 3.
 3. **`backfill_admin_seen --apply`, on the owner's yes,** on the same job image. Each stamp goes through
    `invitations.arrive` (one transaction per row; a failure writes nothing and is counted unreadable).
-   Re-runnable.
+   It skips exactly the rows the report listed as "sign-in before invitation" (the same rule), and prints
+   the same count. Re-runnable.
 4. **The two read-only probes below.**
    - (a) The count split BY ROLE must be 0 for every role, or exactly the known open invitees that the
      backfill leaves alone (provisioned but never signed in, or no Supabase account at all: genuine

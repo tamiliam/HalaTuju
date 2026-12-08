@@ -1,5 +1,6 @@
 """TD-842 step 1: backfill_admin_seen runs as a Cloud Run job; its log holds ids, counts and
 exception class names only. Fake data throughout."""
+import datetime
 from io import StringIO
 from unittest import mock
 
@@ -11,6 +12,7 @@ from apps.courses.models import PartnerAdmin
 NAME = 'ZZ Test Person'
 EMAIL = 'zz.person@example.test'
 IC = '000000-00-0000'
+MADE = datetime.datetime(2025, 12, 1, tzinfo=datetime.timezone.utc)   # before every stamp below
 
 
 @override_settings(SUPABASE_URL='https://supabase.example.test', SUPABASE_SERVICE_ROLE_KEY='k')
@@ -19,6 +21,7 @@ class TestBackfillAdminSeenLog(TestCase):
         self.admin = PartnerAdmin.objects.create(
             supabase_user_id='00000000-0000-0000-0000-000000000042', name=NAME, email=EMAIL,
             role='reviewer', is_active=True)
+        PartnerAdmin.objects.filter(pk=self.admin.pk).update(created_at=MADE)   # S6b A-fix: before the stamp
 
     def _run(self):
         out, err = StringIO(), StringIO()
@@ -62,6 +65,8 @@ class TestBackfillAdminSeenS6bA6(TestCase):
         self.bare = PartnerAdmin.objects.create(supabase_user_id='uid-a6-bare', name=NAME, email=EMAIL,
                                                 role='member', permissions=[], is_active=True)
         self.inv = Invitation.objects.create(audience='staff', email=EMAIL, role='admin', partner_admin=self.bare)
+        PartnerAdmin.objects.filter(pk=self.bare.pk).update(created_at=MADE)    # S6b A-fix: before the stamp
+        Invitation.objects.filter(pk=self.inv.pk).update(created_at=MADE)
         self.revoked = PartnerAdmin.objects.create(supabase_user_id='uid-a6-rev', name='ZZ Other',
                                                    email='zz.other@example.test', role='member', is_active=False)
 

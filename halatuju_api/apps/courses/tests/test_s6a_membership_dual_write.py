@@ -7,6 +7,7 @@ membership (owner Q8), the first sign-in joins the invited role. `derived_roles`
 seed only. An archive closes every row, an erase deletes them (the member FK is PROTECT), and a revoke
 (suspend) closes nothing.
 """
+import datetime
 from unittest.mock import patch
 
 from django.db.models import ProtectedError
@@ -235,7 +236,10 @@ class BackfillSeenArrivesTest(_Base):
         from io import StringIO
 
         from django.core.management import call_command
-        PartnerAdmin.objects.filter(pk=t.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000f3')
+        made = datetime.datetime(2025, 12, 1, tzinfo=datetime.timezone.utc)   # A-fix: before the stamp
+        PartnerAdmin.objects.filter(pk=t.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000f3',
+                                                    created_at=made)
+        t.invitations.update(created_at=made)
         resp = patch('requests.get').start()
         self.addCleanup(patch.stopall)
         resp.return_value.status_code = 200
