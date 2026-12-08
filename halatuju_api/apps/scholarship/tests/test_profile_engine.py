@@ -4,6 +4,7 @@ These exercise the *pure* prompt construction + language resolution — the Gemi
 call itself is never made here. The key regression: `_build_prompt` must run
 against the CURRENT (profile-canonical) data model without `AttributeError`.
 """
+from types import SimpleNamespace
 from unittest import mock
 
 from django.test import TestCase
@@ -15,6 +16,7 @@ from apps.scholarship.profile_engine import (
     _DO_NOT_CLAIM, _build_prompt, _grades_summary, _income_above_line, _income_context,
     _resolve_language, generate_sponsor_profile, refine_sponsor_profile,
 )
+from apps.scholarship.profile_inputs import _quiz_interests
 
 
 class TestProfilePrompt(TestCase):
@@ -520,3 +522,108 @@ class TestAssistanceNatureGuardrail(TestCase):
         self.assertIn(_ASSISTANCE_NATURE, prompt)
         self.assertIn('WHAT THE ASSISTANCE IS', prompt)
         self.assertIn('never as funding a specific purchase in full', prompt)
+
+
+def _app_with_signals(signals):
+    """`_quiz_interests` reads only `application.profile.student_signals` — a stand-in will do."""
+    return SimpleNamespace(profile=SimpleNamespace(student_signals=signals))
+
+
+# A full main-quiz (SPM-leaver) result: all six categories, as `quiz_engine` saves it.
+_MAIN_QUIZ_SIGNALS = {
+    'field_interest': {'field_mechanical': 4, 'field_digital': 2, 'field_health': 2,
+                       'field_business': 1, 'field_oil_gas': 0},
+    'work_preference_signals': {'hands_on': 3, 'problem_solving': 2, 'people_helping': 1,
+                                'creative': 1},
+    'learning_tolerance_signals': {'learning_by_doing': 2},
+    'environment_signals': {'workshop_environment': 2},
+    'value_tradeoff_signals': {'stability_priority': 1},
+    'energy_sensitivity_signals': {'high_stamina': 1},
+}
+
+# A full STPM-quiz result: all nine categories, as `stpm_quiz_engine` saves it (TD-706).
+_STPM_QUIZ_SIGNALS = {
+    'riasec_seed': {'riasec_I': 3, 'riasec_R': 2},
+    'field_interest': {'field_engineering': 3, 'field_tech': 1},
+    'field_key': {'field_key_mekanikal': 3},
+    'cross_domain': {'cross_I': 1},
+    'efficacy': {'efficacy_confident': 1},
+    'resilience': {'resilience_high': 1},
+    'motivation': {'motivation_career': 1},
+    'career_goal': {'goal_professional': 1},
+    'context': {'family_influence_moderate': 1},
+}
+
+
+class TestQuizInterestsShapes(TestCase):
+    """TD-706 (option A): `_quiz_interests` reads both saved quiz shapes. The main-quiz output is
+    PINNED to what it was before the STPM labels were added — it must not move."""
+
+    def test_main_quiz_output_is_pinned(self):
+        self.assertEqual(
+            _quiz_interests(_app_with_signals(_MAIN_QUIZ_SIGNALS)),
+            'building & fixing, technology & digital, health & care, '
+            'hands-on work, problem-solving, helping people')
+
+    def test_stpm_quiz_gives_its_field_labels(self):
+        """Before TD-706 these keys had no label, so an STPM student read 'not provided'."""
+        self.assertEqual(_quiz_interests(_app_with_signals(_STPM_QUIZ_SIGNALS)),
+                         'engineering, technology & computing')
+
+    def test_every_stpm_field_signal_has_a_label(self):
+        from apps.courses.stpm_quiz_data import STPM_SIGNAL_TAXONOMY
+        for sig in STPM_SIGNAL_TAXONOMY['field_interest']:
+            out = _quiz_interests(_app_with_signals({'field_interest': {sig: 3}}))
+            self.assertNotEqual(out, 'not provided', sig)
+
+    def test_stpm_interests_reach_the_profile_prompt(self):
+        cohort = make_cohort(code='td706', name='B40', year=2026)
+        profile = make_student(supabase_user_id='td706-1', nric='030303-14-0706',
+                               exam_type='STPM', student_signals=_STPM_QUIZ_SIGNALS)
+        app = make_application('shortlisted', cohort=cohort, student=profile)
+        self.assertIn('engineering, technology & computing', _build_prompt(app))
+
+    def test_no_signals_is_not_provided(self):
+        self.assertEqual(_quiz_interests(_app_with_signals({})), 'not provided')
+        self.assertEqual(_quiz_interests(SimpleNamespace(profile=None)), 'not provided')
+
+
+class TestQuizLineWorkStyle(TestCase):
+    """TD-706 review round 1: the STPM quiz saves no work-style signals, so for an STPM-shaped
+    result the prompts' quiz line names interests only. Any other shape keeps its words exactly."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.cohort = make_cohort(code='td706w', name='B40', year=2026)
+
+    def _app(self, uid, signals, exam_type):
+        profile = make_student(supabase_user_id=uid, exam_type=exam_type, student_signals=signals)
+        return make_application('shortlisted', cohort=self.cohort, student=profile)
+
+    def test_main_quiz_line_is_unchanged(self):
+        from apps.scholarship.gap_engine import _build_gap_prompt
+        app = self._app('td706-w1', _MAIN_QUIZ_SIGNALS, 'SPM')
+        self.assertIn("Interest-quiz signals (the student's strongest interests + work style): "
+                      'building & fixing, technology & digital, health & care, '
+                      'hands-on work, problem-solving, helping people', _build_prompt(app))
+        self.assertIn('Interest-quiz signals (strongest interests + work style): building & fixing',
+                      _build_gap_prompt(app))
+
+    def test_no_quiz_line_is_unchanged(self):
+        from apps.scholarship.gap_engine import _build_gap_prompt
+        app = self._app('td706-w2', {}, 'SPM')
+        self.assertIn("Interest-quiz signals (the student's strongest interests + work style): "
+                      'not provided', _build_prompt(app))
+        self.assertIn('Interest-quiz signals (strongest interests + work style): not provided',
+                      _build_gap_prompt(app))
+
+    def test_stpm_quiz_line_drops_work_style(self):
+        from apps.scholarship.gap_engine import _build_gap_prompt
+        app = self._app('td706-w3', _STPM_QUIZ_SIGNALS, 'STPM')
+        prompt, gap = _build_prompt(app), _build_gap_prompt(app)
+        self.assertIn("Interest-quiz signals (the student's strongest interests): "
+                      'engineering, technology & computing', prompt)
+        self.assertIn('Interest-quiz signals (strongest interests): engineering, technology & computing',
+                      gap)
+        self.assertNotIn('work style', prompt)
+        self.assertNotIn('work style', gap)

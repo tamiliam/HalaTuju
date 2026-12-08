@@ -34,8 +34,8 @@ from pypdf.errors import LimitReachedError
 from pypdf.generic import IndirectObject, NameObject, NullObject
 
 from .pdf_metered_io import _PARSE_CALL_WORK, _PARSING, _bytes_io, _MeteredData
-from .pdf_object_identity import NAME_READ_WORK, Identity, name_disagrees
-from .pdf_xref_rows import bom_frame
+from .pdf_object_identity import NAME_READ_WORK, Identity, name_disagrees, word_read
+from .pdf_doubled_file import gate_bytes
 
 #: Fixed operand counts (ISO 32000 operator summary), for EVERY such operator — not one of the 533 corpus
 #: PDFs breaks one. ``sc``/``scn`` (variable) and inline images are not here.
@@ -199,15 +199,15 @@ _pypdf_read_name = NameObject.read_from_stream
 def _read_name(stream, pdf):
     """OCR-12 R8: pypdf's name read; a name a `GateReader` parses from its file or an object stream that pdfium may
     decode differently (`pdf_object_identity.name_disagrees`) refuses the file, as it is read (pypdf's lenient
-    dictionary parser can drop it afterwards). Charged a counted read. Other pypdf readers: unchanged."""
-    name = _pypdf_read_name(stream, pdf)
+    dictionary parser can drop it afterwards). Charged a counted read and the raw word, judged too ('/#23',
+    TD-NEW-gate-genuine-refusals). Other pypdf readers: unchanged."""
     meter = stream if isinstance(stream, _CountedBytes) else getattr(stream, 'meter', None)
+    start = io.BytesIO.tell(stream) if isinstance(meter, _CountedBytes) else 0
+    name = _pypdf_read_name(stream, pdf)
     if isinstance(meter, _CountedBytes):
-        meter.charge(NAME_READ_WORK + len(name))
         at = io.BytesIO.tell(stream)
-        after = io.BytesIO.read(stream, 1)
-        io.BytesIO.seek(stream, at)
-        if name_disagrees(name, after):
+        meter.charge(NAME_READ_WORK + len(name) + (at - start))
+        if name_disagrees(name, *word_read(stream, start, at)):
             meter._refuse('a name the gate and the renderer may decode differently')
     return name
 
@@ -259,7 +259,7 @@ class GateReader(PdfReader):
         install()                                   # OCR-20 r1: a dictionary key named twice refuses the file
         self._headers = self._identity = None
         self._objstm_done = set()
-        data, self.pdfium_rebuilds = bom_frame(data)   # TD-827: pypdf's frame of a byte-order-mark file (r2)
+        data, self.pdfium_rebuilds = gate_bytes(data)   # TD-827 r2 mark frame; item 4 b3: a file written twice
         self._counted = _CountedBytes(data)
         outer = getattr(_PARSING, 'meter', None)
         _PARSING.meter = self._counted              # gap 2: pypdf's open-time BytesIO copies are metered too

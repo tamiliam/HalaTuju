@@ -290,19 +290,19 @@ def _income_ic_status(doc, c, cap):
 def _income_proof(doc, gf, cap):
     """Sprint 3 (owner 2026-11-28): Type (the genuineness chip), Name, IC No, then the salary slip's
     Date; then the amount (slip) / contribution (EPF) and the EPF statement date as plain values. A
-    wrong type caps Name and IC No red and drops the plain values (read off the wrong document); the
-    Date keeps its own colour, because the owner rule is that a Date is never red. The EPF date is not
-    aged: the engine never checks it (Known gaps)."""
+    wrong type drops the plain values (read off the wrong document); Name, IC No and Date keep their
+    own colour (request #88: the Type chip alone carries the problem; the Date is never red). The EPF
+    date is not aged: the engine never checks it (Known gaps). Display only."""
     dt = _get(doc, 'doc_type')
     tc = None if gf is None else dict(gf, key='type')
     c = _check_obj(doc, 'income_proof_check')
     if c is None:
         return [tc] if tc else []
     ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
-    chips = ([tc] if tc else []) + [_fc('name', cap, gf, fact_status(ns), ns)]
+    chips = ([tc] if tc else []) + [_chip('name', fact_status(ns), ns)]
     ic = _income_ic_status(doc, c, cap)
     if ic is not None:
-        chips.append(_fc('ic_no', cap, gf, *ic))
+        chips.append(_chip('ic_no', *ic))
     if dt == 'salary_slip':
         chips.append(_chip('date', *_slip_date_status(_income_point(c, 'period'),
                                                       _get(doc, 'uploaded_at'))))   # never red

@@ -102,8 +102,11 @@ def op_letters(raw, pdf, req, blobs) -> dict:
 
 def save_op(data: bytes) -> dict:
     """The ``letters`` op asked with an upload's paint check: pdfium's copy when pdfium or the long-tail model says
-    the file was rebuilt. The same dict for the same bytes, so a later ask (`copy_source`) is the child memo's."""
+    the file was rebuilt. The same dict for the same bytes, so a later ask (`copy_source`) is the child memo's.
+    Item 4 batch 3: modelled on the bytes pdfium is handed (a file written twice: its first half, `pdf_doubled_file`)."""
+    from .pdf_doubled_file import frame
     from .pdf_xref_rows import pdfium_startxref
+    data = frame(data)
     return {'op': 'letters', 'rebuilt': pdfium_startxref(data) is None, 'save': True, 'max_copy': max_copy(len(data))}
 
 

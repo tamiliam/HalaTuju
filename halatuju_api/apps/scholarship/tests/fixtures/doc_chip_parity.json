@@ -2016,7 +2016,7 @@
    "pill": "check"
   },
   {
-   "name": "pay slip wrong type caps",
+   "name": "pay slip wrong type: only Type is red (request #88)",
    "doc": {
     "id": 51,
     "doc_type": "salary_slip",
@@ -2049,8 +2049,8 @@
     },
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
+     "status": "verified",
+     "state": "green",
      "kind": "fact"
     },
     {
@@ -4172,7 +4172,7 @@
    "pill": "verified"
   },
   {
-   "name": "S3 epf wrong type caps and drops values",
+   "name": "S3 epf wrong type drops values, Name and IC No keep their colour",
    "doc": {
     "id": 111,
     "doc_type": "epf",
@@ -4206,14 +4206,14 @@
     },
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
+     "status": "verified",
+     "state": "green",
      "kind": "fact"
     },
     {
      "key": "ic_no",
-     "status": "not",
-     "state": "red",
+     "status": "verified",
+     "state": "green",
      "kind": "fact"
     }
    ],
@@ -12853,7 +12853,7 @@
    ]
   },
   {
-   "name": "student S3 slip wrong type caps",
+   "name": "student S3 slip wrong type: only Type is red (request #88)",
    "doc": {
     "id": 9068,
     "doc_type": "salary_slip",
@@ -12886,17 +12886,17 @@
     },
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
-     "student_action": "reupload",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.incomeProofCheck.name"
     },
     {
      "key": "icNo",
-     "status": "not",
-     "state": "red",
-     "student_action": "reupload",
+     "status": "verified",
+     "state": "green",
+     "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.incomeProofCheck.icNo"
     },

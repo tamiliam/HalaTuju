@@ -15,6 +15,7 @@ import { keepOneHigherLocally } from '@/lib/resultsLocal'
 import { KEY_STPM_STREAM, KEY_STPM_GRADES, KEY_MUET_BAND, KEY_KOKO_SCORE, KEY_STPM_KOKO_CONFIRMED, KEY_STPM_CGPA, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE } from '@/lib/storage'
 import { forgetSpmSwitch } from '@/lib/resultsSwitch'
 import { markTertiaryCompleted } from '@/lib/heldResultsLocal'
+import { setOnboardingReturn } from '@/lib/scholarship'
 
 type Stream = 'science' | 'arts'
 
@@ -158,6 +159,13 @@ export default function StpmGradesPage() {
     forgetSpmSwitch(sessionStorage)   // pre-U sprint: completing STPM cancels a pending switch to SPM
     // One higher qualification at a time (S3a, D11/D13): the server clears the third route's too.
     keepOneHigherLocally('stpm', localStorage)
+    // TD-706 review round 1: sent here by the STPM quiz on its way back to the scholarship form.
+    // The profile step still runs (it saves the grades to the server), then its return marker sends
+    // the student back to the quiz, which returns to the form. Only the literal 'application' is
+    // honoured, mapped to a fixed path; the query value is never used as a URL.
+    if (new URLSearchParams(window.location.search).get('return') === 'application') {
+      setOnboardingReturn('/stpm/quiz?return=application')
+    }
     router.push('/onboarding/profile')
   }
 

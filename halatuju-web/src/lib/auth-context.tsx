@@ -17,7 +17,7 @@ import { browserMovesUp } from '@/lib/qualification'
 import { dropLocalHeldResults, serverHoldsSpmOnly } from '@/lib/heldResultsLocal'
 import type { StudentProfile } from '@/lib/api'
 import type { Session } from '@supabase/supabase-js'
-import { KEY_GRADES, KEY_PROFILE, KEY_QUIZ_SIGNALS, KEY_STPM_GRADES, KEY_STPM_CGPA, KEY_KOKO_SCORE, KEY_MUET_BAND, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE, KEY_RESULTS_COMPLETED_AT, KEY_PENDING_AUTH_ACTION, isStalePendingAction, KEY_ALIRAN, KEY_ELEKTIF, KEY_SPM_PREREQ, KEY_SPM_ELEKTIF, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_HIGHER_CGPA, KEY_HIGHER_KOKO, KEY_HIGHER_INSTITUTION, KEY_OWNER, rememberBursaryFile, clearStudentTab, claimStudentData } from '@/lib/storage'
+import { KEY_GRADES, KEY_PROFILE, KEY_QUIZ_SIGNALS, KEY_STPM_QUIZ_SIGNALS, KEY_STPM_GRADES, KEY_STPM_CGPA, KEY_KOKO_SCORE, KEY_MUET_BAND, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE, KEY_RESULTS_COMPLETED_AT, KEY_PENDING_AUTH_ACTION, isStalePendingAction, KEY_ALIRAN, KEY_ELEKTIF, KEY_SPM_PREREQ, KEY_SPM_ELEKTIF, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_HIGHER_CGPA, KEY_HIGHER_KOKO, KEY_HIGHER_INSTITUTION, KEY_OWNER, rememberBursaryFile, clearStudentTab, claimStudentData } from '@/lib/storage'
 
 /** TD-458: the real (non-anonymous) user id of a session, else null. */
 const realUserId = (s: Session | null) => (s && !s.user?.is_anonymous && s.user?.id) || null
@@ -299,7 +299,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // #81: `{}` (no quiz yet) is truthy; cached, the next sign-in sync sent it back over a saved quiz.
     if (profile.student_signals && Object.keys(profile.student_signals).length > 0) {
-      localStorage.setItem(KEY_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
+      // TD-706: an STPM-quiz result (it always carries riasec_seed) goes to the STPM key, and the
+      // main key is cleared so the sign-in sync cannot send a stale SPM-leaver result back over it.
+      if ('riasec_seed' in profile.student_signals) {
+        localStorage.setItem(KEY_STPM_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
+        localStorage.removeItem(KEY_QUIZ_SIGNALS)
+      } else {
+        localStorage.setItem(KEY_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
+      }
     }
     // STPM data (and the exam, the completion, the third route) — left alone on a pending move up
     if (pendingUp) return

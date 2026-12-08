@@ -345,7 +345,13 @@ const RULE15_SWEPT_PARTS = [
   'src/app/admin/scholarship/[id]/view.tsx', 'src/app/admin/scholarship/[id]/view/ApplicantCards.tsx',
   'src/app/admin/scholarship/[id]/view/AssignAndWitness.tsx',
   'src/app/admin/scholarship/[id]/view/BlockersPanel.tsx',
-  'src/app/admin/scholarship/[id]/view/CockpitHeader.tsx', 'src/app/admin/scholarship/[id]/view/DecisionBar.tsx',
+  'src/app/admin/scholarship/[id]/view/DecisionBar.tsx',
+  // Case header P3: the header, its facts line and banners, the Contact box and its two icon buttons.
+  'src/app/admin/scholarship/[id]/view/CaseHeader.tsx', 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx',
+  'src/app/admin/scholarship/[id]/view/HeaderBanners.tsx', 'src/app/admin/scholarship/[id]/view/IconFact.tsx',
+  'src/app/admin/scholarship/[id]/view/ContactBox.tsx', 'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
+  'src/app/admin/scholarship/[id]/view/GuardianCorrect.tsx',
+  'src/app/admin/scholarship/[id]/view/GuardianCallRecord.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionCard.tsx',
   'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx',
   'src/app/admin/scholarship/[id]/view/GeneratedProfile.tsx',
@@ -1349,10 +1355,9 @@ const PILL_SITES: Record<string, number> = {
   'src/components/search/SearchFilterSheet.tsx': 1, 'src/app/search/page.tsx': 1,
   'src/components/admin/PanelTabs.tsx': 3, 'src/components/action-centre/StatusCards.tsx': 3, 'src/components/action-centre/ActionCard.tsx': 1,
   'src/components/RequirementsCard.tsx': 4, 'src/components/CourseCard.tsx': 1,
-  // Owner 2026-11-23: the list gains the rejection chip (+1); the header loses the birth-state banner (-1).
+  // Owner 2026-11-23: the list gains the rejection chip (+1).
   // Owner 2026-11-25: the list shows the status only, the chip is gone again (-1).
-  // Editor fixes (27 Nov): the case page sweep adds the bucket count badge to the header (+1).
-  'src/app/admin/scholarship/page.tsx': 3, 'src/app/admin/scholarship/[id]/view/CockpitHeader.tsx': 5,
+  'src/app/admin/scholarship/page.tsx': 3,
   // TD-844 (2 Dec): the reviewer card gains the "not signed in yet" label, in the place of the status pill (+1).
   'src/app/admin/organisation/team/page.tsx': 1, 'src/app/sponsor/(portal)/page.tsx': 2,
   'src/app/sponsor/(portal)/my-students/[id]/page.tsx': 2, 'src/app/sponsor/(portal)/students/page.tsx': 2,
@@ -1362,6 +1367,9 @@ const PILL_SITES: Record<string, number> = {
   'src/app/admin/scholarship/[id]/view/RateAndEstimate.tsx': 4, 'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx': 4,
   'src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx': 1, 'src/app/admin/scholarship/[id]/view/PostAwardPanels.tsx': 6,
   'src/app/admin/scholarship/[id]/view/WithdrawAwardCard.tsx': 1, 'src/components/source/shared.tsx': 1,
+  // Case header rebuild (P2, mounted in P3 in place of the old header): the status and rejection chips;
+  // the partner chip. The old header's bucket and qualification chips are not carried over.
+  'src/app/admin/scholarship/[id]/view/CaseHeader.tsx': 2, 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx': 1,
 }
 describe('rule 17 — pills on a phone use the shared pill style', () => {
   const lib = readWeb('src/lib/phonePill.ts', 'the one home of rule 17')

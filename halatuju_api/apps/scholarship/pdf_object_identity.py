@@ -18,14 +18,18 @@ comments, a SUPERSET of every place either reader could find an object:
    pdfium (`_odd_header`): '3.', '+3', '0003', a 256-byte number pdfium cuts short, '3 0 %x<EOL>obj'. One
    anywhere refuses the file: no one can say which number pdfium gives it.
 3. An /ObjStm stream the cross-reference does not name (pdfium parses it; pypdf never looks) refuses the file.
-4. Every cross-reference row in every section (`pdf_xref_rows`), the rows pypdf ignores or overrides too.
+4. Every cross-reference row in every section (`pdf_xref_rows`), the rows pypdf ignores or overrides too. Item 4
+   batch 2: one table 'xref 1 N' written for 'xref 0 N' (object 0's free row first) has its rows filed one number
+   down, only when every row in use sits on the one header of that number (`_shifted_rows`).
 5. Every /Root and /Encrypt in the raw file names what pypdf's trailer names (`_trailer_key`, round 3).
 6. R8: a '#' not followed by two hex digits in a name (pdfium decodes a '#' and ANY two bytes, a non-hex byte
    as 0: '/Encry#7Gt' is '/Encrypt' to pdfium only) refuses the file wherever any reader may read a watched name
    from it (raw bytes, `_names`), and in every name pypdf parses from the file or an object stream, as it
    parses it (`name_disagrees`, called by `pdf_layer_guards`: pypdf's lenient parser can drop a name after
    reading it, probe D1). Not in raw stream data otherwise: it is full of such bytes (866 of 870 genuine
-   census files would be refused).
+   census files would be refused). TD-NEW-gate-genuine-refusals: a parsed name whose word is clean
+   (`_CLEAN_WORD`) may hold a '#' decoded from the escape '#23' (a genuine offer letter's stamp name). TD-938: a
+   parsed name whose word holds NUL, 0x80 or 0xff (white space to pdfium only) refuses, with or without a '#'.
 Then each lookup pypdf makes, at open and after, is checked (`check`): its number has at most ONE candidate; a
 row-based object sits exactly on that header (only white space or comments before it, as both read it), of
 the same generation; a packed object is in exactly one stream, at the row's own index, and has no raw header;
@@ -35,6 +39,7 @@ lookup budget (`pdf_layer_guards`). Not checked: what pdfium does with the bytes
 /Length it reads differently (stream extents in general), and filter decoding cost (TD-712).
 """
 import bisect
+import io
 import re
 
 from pypdf.generic import NullObject
@@ -65,8 +70,10 @@ _CLEAN_GEN = re.compile(rb'0|[1-9]\d{0,4}')
 _LEAD = re.compile(rb'(?:[' + _WS + rb']|%[^\r\n]*)*')          # what pypdf skips before a header
 #: Only the names the scan acts on (review round 3, finding 2: a Python step per name cost far more than it was
 #: charged): any name with a '#' (it may decode to a watched one), and a watched name spelled plainly. R8: a '#'
-#: name runs to the white space both readers share (`_STRICT_BARE`), so it holds pdfium's word (which goes on
-#: through 0x0b: '/Encry#7<0b>t' is '/Encrypt' to pdfium, probe D1) and pypdf's (on through 0x80 and 0xff).
+#: name runs to `_WS` or a delimiter (`_STRICT_BARE`), so it holds pdfium's word (which goes on through 0x0b:
+#: '/Encry#7<0b>t' is '/Encrypt' to pdfium, probe D1) and pypdf's (on through 0x80 and 0xff). `_WS` is white space
+#: both readers share BETWEEN tokens only: inside a name pypdf reads on through NUL (pdfium cuts there), so this
+#: scan's word stops short of pypdf's at a NUL; such a name is refused as it is parsed (TD-938, `name_disagrees`).
 _NAME = re.compile(rb'/[^' + _WS + _DELIMS + rb'#]*#' + _STRICT_BARE + rb'*'
                    rb'|/(?:ObjStm|Root|Encrypt)(?!' + _BARE + rb')')
 _WATCHED = frozenset((b'/ObjStm', b'/Root', b'/Encrypt'))
@@ -183,6 +190,7 @@ class Identity:
         self.packed = {}
         self.walk = Walk(self.data, meter, getattr(reader, 'pdfium_rebuilds', False))   # TD-827 r2
         self.walk.run(reader._startxref)           # the whole chain, from the start both readers take, or refused
+        self._shifted_rows()
         streams = {stm for stm, _ in reader.xref_objStm.values()}
         starts = [at for at, _ in self.owners]
         for at, end, name in self._names():
@@ -205,9 +213,39 @@ class Identity:
             for i in range(n):
                 self.packed.setdefault(int(words[2 * i]), []).append((stm, i))
 
+    def _shifted_rows(self) -> None:
+        """Item 4 batch 2: a table written 'xref 1 N' where 'xref 0 N' was meant (`Walk.one_off_shape`: one section,
+        one subsection, object 0's free row first, every other row in use in generation 0, and since review round 2
+        the table PLAIN byte for byte, `Walk._plain_table`). Probe (pypdf 6.21.4, pypdfium2 4.30): pypdf sees the
+        table is not zero-indexed and moves each row whose offset holds the header of the number below its label down
+        to that number. pdfium checks its first row in use; in a plain table it reads the gate's offset, so where that
+        row sits on the header below, it finds another number's header there and rebuilds its table from the object
+        headers (the last copy of each number). Review round 2: a row that is not plain (a digit at byte 10) is read
+        at another offset by pdfium, which then kept the table as written; such a table is not the shape. If pdfium
+        ever keeps a shifted table, `pdf_pdfium_check.judge_pages` hides every judged page (`Walk.shifted`). So
+        when EVERY row in use sits on the ONE header of the number below its label (`_on_header`, which also needs
+        that number to have one copy only), the rows are filed under that number (`Walk.shift_down`) and every other
+        check runs as before. Both readers then read each object from that one header ONLY where pdfium's rebuild
+        finds the header, i.e. outside strings and stream data. Review round 1: the raw scan counts a header inside
+        a string or a stream's data too, so such a file passes `render_refusal` while pypdf reads that object and
+        pdfium (rebuilt) never finds it and draws nothing of it; the text read is then kept safe by the copy read
+        (`pdf_rebuild_text`, TD-REBUILD-HIDDEN: pdfium's own word that it rebuilt sends the whole read to its saved
+        copy), pinned in `tests/test_pdf_shifted_rows.HiddenHeaderTests`. Any other row (a row on its own number's
+        header, two numbers away, on a second copy, on no header) leaves the rows as written."""
+        walk = self.walk
+        if not walk.one_off_shape():
+            return
+        used = [(num, a, b) for num, rows in walk.rows.items() if num != 1 for _, _, a, b in rows]
+        self.reader._counted.charge(_PAIR_WORK * (len(used) + 1))
+        if all(self._on_header(num - 1, a, b) for num, a, b in used):
+            walk.shift_down()
+
     def _on_header(self, num: int, row: int, gen: int) -> bool:
         """Does a row (offset ``row``, generation ``gen``) sit on ``num``'s ONE clean header (only white space or
-        comments before it, which both readers skip)?"""
+        comments before it, which both readers skip)? Review round 1: the one-copy test is a backstop where
+        `check` runs (it refuses a number with two copies, 'more than one copy', whenever pypdf looks it up), but
+        it is what stops `_shifted_rows` filing a row onto one of two copies; killed by a direct test
+        (`tests/test_pdf_shifted_rows.ShapeUnitTests`)."""
         raw = self.headers.get(num, {})
         if len(raw) != 1:
             return False
@@ -321,14 +359,48 @@ def _unescape(m):
     return bytes.fromhex(m.group(1).decode())
 
 
-def name_disagrees(name: str, after: bytes) -> bool:
+#: TD-NEW-gate-genuine-refusals: a name word both readers cut and decode alike. Every byte printable ASCII (0x21 to
+#: 0x7e: no byte one reader reads as white space and the other as part of the word, so both words are the same
+#: bytes), no delimiter, and every '#' followed by two hex digits (each reader decodes '#hh' as the byte hh, in one
+#: pass: pypdf's ``NameObject.unnumber``, pdfium's PDF_NameDecode, `_pdfium_name`).
+_CLEAN_WORD = re.compile(rb'/(?:[' + re.escape(bytes(c for c in range(0x21, 0x7f) if c not in b'()<>[]{}/%#'))
+                         + rb']|#[0-9A-Fa-f]{2})*')
+#: TD-938: the bytes that end a name word for pdfium but not for pypdf, MEASURED (pypdf 6.21.4, pypdfium2 4.30.0,
+#: every byte 0x00-0xff inside a name and right after one): NUL, 0x80 and 0xff. pypdf keeps them in its word;
+#: pdfium cuts there, so '/Contents<80> 7 0 R' is one junk key to pypdf and a second /Contents to pdfium. The one
+#: byte only pypdf cuts at, 0x0b, is never inside pypdf's word: it is the byte after (`name_disagrees`). Every
+#: other byte is cut by both (white space, delimiters) or by neither.
+_PDFIUM_ONLY_WS = re.compile(rb'[\x00\x80\xff]')
+
+
+def name_disagrees(name: str, after: bytes, raw: bytes = None) -> bool:
     """R8: may pdfium read the name pypdf just parsed (``name``, decoded; ``after``, the byte after its word)
     differently? True when a '#' or a character under 0x10 is left in it (a '#' not followed by two hex digits:
     pypdf keeps most as they are, and reads '#+4', '#-0' and a lone '#4' as a byte under 0x10, while pdfium
     decodes a '#' and ANY two bytes of its word), or when 0x0b follows it (pypdf's word ends there; pdfium's
-    goes on, '#' escapes and all: '/X#3<0b>' is '/X0' to pdfium, probe D1). Strict: a valid '#23' or '#0A'
-    is refused too."""
-    return '#' in name or min(name, default='/') < '\x10' or after == b'\x0b'
+    goes on, '#' escapes and all: '/X#3<0b>' is '/X0' to pdfium, probe D1). Strict: a valid '#0A' is refused.
+
+    TD-NEW-gate-genuine-refusals: a '#' left in the decoded name is allowed when ``raw`` (the word pypdf read, as
+    bytes) is a `_CLEAN_WORD`. A '#' can then come only from the escape '#23', which both readers decode to '#'
+    (a genuine offer letter's stamp annotation is named '/#23...'). Without ``raw``, or with any other word (a
+    bad escape, a lone or trailing '#', 0x80, 0xff, NUL or another control byte in it), the '#' still refuses.
+
+    TD-938: a raw word holding a byte pdfium alone reads as white space (`_PDFIUM_ONLY_WS`) refuses, '#' or no
+    '#': pdfium's word, and so its key, ends there and pypdf's goes on."""
+    if raw is not None and _PDFIUM_ONLY_WS.search(raw):
+        return True
+    if '#' in name and not (raw is not None and _CLEAN_WORD.fullmatch(raw)):
+        return True
+    return min(name, default='/') < '\x10' or after == b'\x0b'
+
+
+def word_read(stream, start: int, at: int) -> tuple:
+    """(the byte after it, the raw word) of the name pypdf read from ``stream`` (a BytesIO) between ``start`` and
+    ``at``, for `name_disagrees`. The stream is left at ``at``; the caller charged the bytes."""
+    io.BytesIO.seek(stream, start)
+    raw = io.BytesIO.read(stream, at - start + 1)
+    io.BytesIO.seek(stream, at)
+    return raw[at - start:], raw[:at - start]
 
 
 def _gate_name(word: bytes) -> bytes:
