@@ -31,9 +31,9 @@ MOTHER_IC = '000101-14-5556'
 FAR_IC = '030303-08-1234'          # a different person's number: many digits out
 FAR_NAME = 'LATHA A/P GOPAL'
 FATHER = 'RAMAN A/L MUNIANDY'
-FATHER_IC = '700101-14-5677'
+FATHER_IC = '000101-14-5677'
 WRONG_CARD = 'VELU A/L SAMY'          # another man's card in the father's slot (the #9 chain case)
-WRONG_CARD_IC = '690909-10-1111'
+WRONG_CARD_IC = '000101-10-1111'
 NEW_CODE = 'str_verified_bc_eye_check'
 
 
