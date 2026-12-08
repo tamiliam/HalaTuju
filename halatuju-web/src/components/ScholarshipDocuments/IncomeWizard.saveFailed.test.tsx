@@ -15,7 +15,7 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import IncomeWizard from './IncomeWizard'
-import type { ScholarshipApplication } from '@/lib/api'
+import type { ApplicantDocument, ScholarshipApplication } from '@/lib/api'
 import { sandboxApplication } from '@/sandbox/fixtures/scholarship'
 import * as api from '@/lib/api'
 
@@ -36,16 +36,18 @@ beforeEach(() => {
   mockApi.updateScholarshipDetails.mockResolvedValue({} as never)
 })
 
-const wizard = (extra: Record<string, unknown>) => render(
+const wizard = (extra: Record<string, unknown>, docs: ApplicantDocument[] = []) => render(
   <IncomeWizard
     app={{ ...sandboxApplication, ...extra } as unknown as ScholarshipApplication}
     token="sandbox-token"
     t={(k: string) => k}
     renderCard={() => null}
-    docs={[]}
+    docs={docs}
     lang="en"
   />,
 )
+// Request #88 Part 1: "Yes" saves the STR route only with an STR document on file.
+const STR_DOC = { id: 9, doc_type: 'str', household_member: '' } as unknown as ApplicantDocument
 const strApp = { income_route: 'str', income_earner: 'father', income_working_members: ['father'] }
 const salaryApp = { income_route: 'salary', income_earner: 'father', income_working_members: ['father'],
                     income_declared: { father: 300 } }
@@ -68,9 +70,11 @@ describe('TD-460(b) — the income wizard shows a failed save', () => {
 
   // Family list P4: the salary route's member ticks are gone (the earner list comes from "Your
   // story"), so L1 now pins the same promise on the salary route's remaining answer, the route:
-  // Try again re-sends the exact failed value and the answer stays shown.
+  // Try again re-sends the exact failed value and the answer stays shown. The sample has an STR on
+  // file: with none, "Yes" saves nothing and only opens the STR upload (request #88 Part 1, pinned
+  // in IncomeWizard.strRoute.test.tsx), so there would be no save to fail.
   it('L1: a failed route answer on the salary route + Try again re-sends that exact value', async () => {
-    wizard(salaryApp)
+    wizard(salaryApp, [STR_DOC])
     offline()
     await click('yes')
     expect(lastPatch()).toEqual({ income_route: 'str' })
