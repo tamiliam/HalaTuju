@@ -40,8 +40,9 @@ class TestTheDryRun(TestCase):
         # B, C, D, F: nobody works in Your story.
         cls.empty = make_application('interviewing', income_working_members=['father'],
                                      father_occupation='unemployed', mother_occupation='homemaker', **base)
-        # B, G: a retired father is shown; the ticks already match the working mother.
-        cls.retired = make_application('interviewing', income_working_members=['mother'],
+        # B, G: a retired father is on the list like any earner (owner ruling 8 Dec 2026); the
+        # ticks already match the retired father and the working mother.
+        cls.retired = make_application('interviewing', income_working_members=['father', 'mother'],
                                        father_occupation='retired', mother_occupation='clerk', **base)
         # A only: the STR route; and H: a brother on "other".
         cls.str_case = make_application(

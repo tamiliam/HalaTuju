@@ -1,7 +1,7 @@
 """Family list P2: the plan's test list (section 5) items that ``test_family_earners.py`` and
 ``test_family_earners_freeze.py`` do not already cover. Invented names only.
 
-* a retired member never reaches the salary blocks (what is asked for);
+* a retired member reaches the salary blocks like any earner (owner ruling 8 Dec 2026);
 * the STR route reads exactly as before, end to end;
 * archive and re-list: a person taken off Your story has their papers archived; put back, the
   papers count again;
@@ -11,7 +11,7 @@
 from django.test import TestCase, override_settings
 
 from apps.scholarship.check2_queries import _gap_sets
-from apps.scholarship.family_earners import archived_earners, derivation_off, display_roles
+from apps.scholarship.family_earners import archived_earners, derivation_off, evidence_roles
 from apps.scholarship.income_engine import income_requirements
 from apps.scholarship.income_engine.household import _income_earning_members
 from apps.scholarship.tests.factories import (
@@ -42,11 +42,12 @@ def _hash(app):
                                 intake_values(app), app.status)
 
 
-class TestRetiredNeverReachesTheSalaryBlocks(TestCase):
-    def test_a_retired_parent_is_shown_but_owes_no_payslip(self):
+class TestRetiredReachesTheSalaryBlocksLikeAnyEarner(TestCase):
+    def test_a_retired_parent_is_asked_like_any_earner(self):
+        # owner ruling 8 Dec 2026: a retired parent has the normal earner card and slots
         app = _case(father_occupation='retired', mother_occupation='clerk')
-        self.assertEqual(display_roles(app), ['father', 'mother'])
-        self.assertEqual(_owed(app), ['mother'])
+        self.assertEqual(evidence_roles(app), ['father', 'mother'])
+        self.assertEqual(_owed(app), ['father', 'mother'])
 
 
 class TestTheStrRouteIsUntouched(TestCase):

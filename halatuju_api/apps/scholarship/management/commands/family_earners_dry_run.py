@@ -31,7 +31,7 @@ BUCKETS = (
     ('D', 'of B: someone ticked today leaves the list (their pay stops counting)'),
     ('E', 'of B: someone not ticked today joins the list (new upload slots)'),
     ('F', 'of B: the worked-out list is empty (income_incomplete at submit)'),
-    ('G', 'of B: a retired person is shown but owes no payslip'),
+    ('G', 'of B: a retired or unable person is on the list (an earner like any other)'),
     ('H', 'of A: a brother or sister on "other"'),
     ('I', 'of B: papers that would be archived (n counts papers)'),
     ('J', 'of I: payslips and EPF, which move the income sum (n counts papers)'),
@@ -66,6 +66,16 @@ def _reading(app):
     return owed, sorted(gaps | proof), verdict
 
 
+def _benefit_earner(app):
+    """True when a retired or unable member (``family.BENEFIT_OCC``) is on the roster. Every such
+    member is on the earner list (owner ruling 8 Dec 2026)."""
+    from apps.scholarship.family import BENEFIT_OCC
+    codes = [app.father_occupation, app.mother_occupation] + [
+        m.get('occupation') for m in (app.other_family_members or [])
+        if isinstance(m, dict) and m.get('role') in ('guardian', 'brother', 'sister')]
+    return any(isinstance(c, str) and c.strip() in BENEFIT_OCC for c in codes)
+
+
 def _sibling_on_other(app):
     return any(isinstance(m, dict) and m.get('role') in ('brother', 'sister')
                and (m.get('occupation') or '') == 'other'
@@ -90,7 +100,7 @@ class Command(BaseCommand):
     def _run(self, ids):
         from apps.scholarship.family import DECIDED_STATUSES
         from apps.scholarship.family_earners import (
-            EARNER_ROLES, archived_earners, derivation_off, derives, display_roles, evidence_roles)
+            EARNER_ROLES, archived_earners, derivation_off, derives, evidence_roles)
         from apps.scholarship.models import ResolutionItem, ScholarshipApplication
 
         qs = ScholarshipApplication.objects.exclude(status__in=DECIDED_STATUSES).order_by('id')
@@ -109,7 +119,7 @@ class Command(BaseCommand):
             marks = []
             for key, hit in (('C', set(stored) != set(derived)), ('D', set(stored) - set(derived)),
                              ('E', set(derived) - set(stored)), ('F', not derived),
-                             ('G', set(display_roles(app)) - set(derived))):
+                             ('G', _benefit_earner(app))):
                 if hit:
                     found[key].append(app.id)
                     marks.append(key)

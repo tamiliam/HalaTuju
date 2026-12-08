@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase, TestCase
 
 from apps.scholarship.family_earners import (
-    archived_earners, derivation_off, derives, display_roles, evidence_roles, hashed_earners,
+    archived_earners, derivation_off, derives, evidence_roles, hashed_earners,
     household_earners, same_set)
 from apps.scholarship.income_engine import effective_working_members, working_members
 from apps.scholarship.income_engine.household import _income_earning_members
@@ -70,23 +70,23 @@ class TestDerives(SimpleTestCase):
         self.assertTrue(derives(row, route='salary'))
 
 
-class TestTheTwoLists(SimpleTestCase):
-    def test_a_retired_member_is_shown_but_never_on_the_salary_list(self):
+class TestTheList(SimpleTestCase):
+    def test_a_retired_member_is_an_earner_like_any_other(self):
+        # owner ruling 8 Dec 2026: a retired member is on the one earner list; 'pension' is a label
         row = stand_in(mother_occupation='retired')
-        self.assertEqual(evidence_roles(row), ['father'])
-        self.assertEqual(display_roles(row), ['father', 'mother'])
-        self.assertEqual(working_members(row), ['father'])
-        self.assertEqual(effective_working_members(row), ['father'])
+        self.assertEqual(evidence_roles(row), ['father', 'mother'])
+        self.assertEqual(working_members(row), ['father', 'mother'])
+        self.assertEqual(effective_working_members(row), ['father', 'mother'])
         self.assertEqual(household_earners(row), [
             {'role': 'father', 'name': 'Sample Name A', 'kind': 'work'},
             {'role': 'mother', 'name': 'Sample Name B', 'kind': 'pension'}])
 
     def test_non_earning_codes_are_skipped(self):
-        for code in ('homemaker', 'unemployed', 'unable', 'deceased', 'no_contact', ''):
+        # 'unable' left this list on the owner ruling of 8 Dec 2026: it is an earner now
+        for code in ('homemaker', 'unemployed', 'deceased', 'no_contact', ''):
             with self.subTest(code=code):
                 row = stand_in(father_occupation=code)
                 self.assertEqual(evidence_roles(row), [])
-                self.assertEqual(display_roles(row), [])
 
     def test_ticks_are_not_read_on_a_derived_row(self):
         row = stand_in(income_working_members=['mother', 'brother'])
@@ -173,13 +173,13 @@ class TestDatabaseReaders(TestCase):
             {'role': 'mother', 'name': 'Sample Name B', 'document_ids': sorted([slip.id, ic.id])}])
         self.assertEqual(_income_earning_members(app), ['father'])
 
-    def test_a_retired_members_paper_is_not_archived_and_does_not_count(self):
-        # review round 1, engine: a worked-out case counts the papers of WORKERS only, as the
-        # frozen list does after the decision; the pensioner's paper is kept, not archived
+    def test_a_retired_members_paper_is_not_archived_and_counts(self):
+        # owner ruling 8 Dec 2026: a retired member is an earner like any other, so her paper
+        # counts on the worked-out case, as it would on a ticked one; it is not archived
         app = self.make(mother_occupation='retired')
         create_document(app, 'epf', storage_path='p/1', household_member='mother')
         self.assertEqual(archived_earners(app), [])
-        self.assertEqual(_income_earning_members(app), ['father'])
+        self.assertEqual(_income_earning_members(app), ['father', 'mother'])
 
     def test_a_superseded_paper_is_not_archived(self):
         from django.utils import timezone

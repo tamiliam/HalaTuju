@@ -121,6 +121,15 @@ The roster (father/mother + `other_family_members` professions) is the future si
 an earning profession auto-flags an earner; the income wizard would then collect only IC/salary **proof**, dropping
 its own "who works" multi-select. Larger change to a recently-shipped flow — deferred.
 
+## Who earns (owner ruling 8 Dec 2026)
+- **Rule:** a retired or unable member is an earner like any other. On a worked-out case they are on the earner
+  list with the same card, slots and rules as anyone else (a pension statement in the payslip slot, an EPF
+  statement, or a typed amount plus a read letter counts). The `kind` label (`pension` / `work`) is for display only.
+- **EDGE A:** the family answers decide who earns (owner rule 8 Dec). The saved ticks are not read on a
+  worked-out case; a homemaker, unemployed, deceased or no-contact member is never on the list. A family with no
+  earner and no STR still cannot submit.
+- **Dropped:** the separate pension track (pension-only rules, a pension card or slot) was dropped by the owner.
+
 ## Sizing
 ~15-18 files, one additive migration, FE + backend. One focused sprint (or split: S1 backend model+migration+engines+
 serializers; S2 form rebuild + cockpit display). UI already Stitch-approved.

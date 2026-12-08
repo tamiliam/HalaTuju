@@ -4,8 +4,9 @@ The decision stamps the list (``earners_frozen_at``). From then on neither the l
 moves: not on a reopen, a cancelled reopen, an award revert or a second decision. A stamped row back
 at an undecided status (a reopen) reads its stored list, never the roster, with no fall-back to
 tagged papers, and no student door changes it (the details PATCH, the route switch either way, the
-profile PUT). Also here: a worked-out case counts the papers of WORKERS only, so a pensioner's paper
-counts neither before nor after the decision (fix 2), and a working sibling on "other" with a
+profile PUT). Also here: a worked-out case counts the papers of the people on its list, and a
+retired member is on it like any earner (owner ruling 8 Dec 2026), so her paper counts before and
+after the decision alike (fix 2, as amended), and a working sibling on "other" with a
 payslip or EPF tagged to them stays on the list when a sibling studies (fix 3).
 Invented names only."""
 from unittest import mock
@@ -230,17 +231,19 @@ class TestNoStudentDoorMovesAStampedList(_Desk, TestCase):
         self.assertEqual(effective_working_members(row), ['father'])
 
 
-class TestAPensionersPaperNeverCounts(TestCase):
+class TestARetiredMembersPaperCounts(TestCase):
     def test_the_figure_and_its_people_hold_across_the_decision(self):
+        # owner ruling 8 Dec 2026: a retired member is an earner like any other, so her pension
+        # statement (in the payslip slot) counts before the decision and after it
         app = _stamp_case(mother_occupation='retired')
         _slip_with_pay(app, 'father', 'RM 1,800.00')
-        _slip_with_pay(app, 'mother', 'RM 900.00')                     # a pension, not a wage
-        self.assertEqual(_income_earning_members(app), ['father'])
+        _slip_with_pay(app, 'mother', 'RM 900.00')                     # a pension statement
+        self.assertEqual(_income_earning_members(app), ['father', 'mother'])
         before = _need_picture(app)
-        self.assertEqual(before['household']['read_total'], 1800.0)
+        self.assertEqual(before['household']['read_total'], 2700.0)
         row = _decide(app)
-        self.assertEqual(row.income_working_members, ['father'])
-        self.assertEqual(_income_earning_members(row), ['father'])
+        self.assertEqual(row.income_working_members, ['father', 'mother'])
+        self.assertEqual(_income_earning_members(row), ['father', 'mother'])
         self.assertEqual(_need_picture(row), before)
 
 

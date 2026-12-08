@@ -13,15 +13,14 @@ list count, an archived paper never counts again, and an empty frozen list never
 tagged papers. So the household income and the need band do not move at the decision. A decided
 row WITHOUT the stamp (decided before the stamp existed) reads exactly as before.
 
-Two lists come out of the roster:
+ONE list comes out of the roster (``evidence_roles``): everyone who earns. Owner ruling 8 Dec 2026:
+a retired member, or one unable to work (``family.BENEFIT_OCC``), is an earner like any other: the
+same card, the same slots and the same rules as a worker, exactly as when a student ticks them on
+the live income step. There is no separate pension track. The list is shown to the student, decides
+which papers count and which are archived, and feeds the payslip asks and the salary figures.
 
-* the EVIDENCE list (``evidence_roles``): people who work. Only these are asked for a payslip and
-  only these feed the salary figures.
-* the DISPLAY list (``display_roles``): the evidence list plus anyone retired (a pension). It is
-  shown to the student and decides which papers are archived. It never reaches the payslip asks.
-
-A paper tagged to someone NOT on the display list is "archived" (``archived_earners``): kept, never
-deleted, but not used.
+A paper tagged to someone NOT on the list is "archived" (``archived_earners``): kept, never deleted,
+but not used.
 
 Nothing here is imported at module level from the rest of the app, so the model can import this
 file without a loop.
@@ -31,9 +30,10 @@ from contextvars import ContextVar
 
 #: The five roles the income step uses, in its own order.
 EARNER_ROLES = ('father', 'mother', 'guardian', 'brother', 'sister')
-#: The papers that can be archived when their person leaves the display list.
+#: The papers that can be archived when their person leaves the earner list.
 ARCHIVE_PAPER_TYPES = ('salary_slip', 'epf', 'income_support_doc', 'parent_ic')
-#: The one occupation that earns a pension rather than a wage.
+#: The one occupation served with the display label 'pension' (the web shows "(Retired)"). A label
+#: only: a retired member is an earner like any other (owner ruling 8 Dec 2026).
 PENSION_OCCUPATION = 'retired'
 
 _DERIVATION_OFF = ContextVar('family_earners_derivation_off', default=False)
@@ -106,8 +106,8 @@ def no_paper_fallback(app):
 
 def paper_roles(app):
     """The roles whose tagged papers may count, or None when the old rule applies (every tagged
-    paper counts). A worked-out case: the evidence list (workers only, review round 1: a
-    pensioner's paper counts neither before nor after the decision). A stamped case: its frozen
+    paper counts). A worked-out case: the earner list (``evidence_roles``), the same people the
+    decision freezes, so a paper counts the same before and after the decision. A stamped case: its frozen
     ``income_working_members`` list, read as stored, never worked out again; off the salary route
     (``frozen_off_salary``) nobody's papers."""
     if derives(app):
@@ -121,11 +121,13 @@ def paper_roles(app):
 
 
 def _earner_kind(code):
-    """'work', 'pension' or '' (does not earn) for one occupation code."""
-    from .family import NON_EARNING
+    """'work', 'pension' or '' (not an earner) for one occupation code. Retired and unable
+    (``family.BENEFIT_OCC``) earn like anyone else (owner ruling 8 Dec 2026). The kind is a
+    display label only: 'pension' for retired (the web shows "(Retired)"), 'work' for the rest."""
+    from .family import BENEFIT_OCC, NON_EARNING
     if code == PENSION_OCCUPATION:
         return 'pension'
-    if code and code not in NON_EARNING:
+    if code and (code not in NON_EARNING or code in BENEFIT_OCC):
         return 'work'
     return ''
 
@@ -139,8 +141,9 @@ def _people(app):
     A brother or sister on "other" whose own words say they study is left out
     (``gaps.check2_entries``), and so is one on "other" when the student said a sibling studies
     and the role has no real job code (``gaps._studying_sibling_on_other``, request #864): we do
-    not ask a student for a payslip. A pensioner is never left out that way, and neither is a
-    worker with a payslip or EPF tagged to their role (``_has_pay_paper``, review round 1)."""
+    not ask a student for a payslip. Only an entry on "other" is left out that way: a retired or
+    unable member never is, and neither is a worker with a payslip or EPF tagged to their role
+    (``_has_pay_paper``, review round 1)."""
     from .income_engine.gaps import _entry_code, _studying_sibling_on_other, check2_entries
     out = []
     for role in ('father', 'mother'):
@@ -153,7 +156,7 @@ def _people(app):
         studies = _studying_sibling_on_other(app, role, codes)
         for entry, code in zip(entries, codes):
             kind = _earner_kind(code)
-            if kind == 'work' and studies and not _has_pay_paper(app, role):
+            if code == 'other' and studies and not _has_pay_paper(app, role):
                 continue
             if kind:
                 out.append((role, _stripped(entry.get('name')), kind))
@@ -170,24 +173,17 @@ def _has_pay_paper(app, role):
         return False
 
 
-def _roles(app, kinds):
-    found = {role for role, _name, kind in _people(app) if kind in kinds}
+def evidence_roles(app):
+    """The roles of everyone who earns (``_people``), in the income step's order. A retired or
+    unable member is here like any worker (owner ruling 8 Dec 2026)."""
+    found = {role for role, _name, _kind in _people(app)}
     return [role for role in EARNER_ROLES if role in found]
 
 
-def evidence_roles(app):
-    """The roles who WORK, in the income step's order. Retired people are not here."""
-    return _roles(app, ('work',))
-
-
-def display_roles(app):
-    """The evidence roles plus anyone retired, in the income step's order."""
-    return _roles(app, ('work', 'pension'))
-
-
 def household_earners(app):
-    """``[{'role', 'name', 'kind'}]`` per person (kind 'work' or 'pension'; name '' when not
-    given), or None when the list is not worked out for this case (``derives``)."""
+    """``[{'role', 'name', 'kind'}]`` per person (name '' when not given), or None when the list is
+    not worked out for this case (``derives``). ``kind`` is a display label only ('pension' for a
+    retired member, 'work' for everyone else); every person here is an earner on the same rules."""
     if not derives(app):
         return None
     return [{'role': role, 'name': name, 'kind': kind} for role, name, kind in _people(app)]
@@ -208,7 +204,7 @@ def _role_name(app, role):
 
 def archived_earners(app, documents=None):
     """``[{'role', 'name', 'document_ids'}]``: the live (not superseded) income papers and parent
-    ICs tagged to a role that is NOT on the display list. ``name`` is '' when unknown. Only on a
+    ICs tagged to a role that is NOT on the earner list. ``name`` is '' when unknown. Only on a
     case whose list is worked out (``derives``); else ``[]``. ``documents`` may carry rows already
     loaded (dicts or objects), so the officer payload costs no extra query."""
     if not derives(app):
@@ -216,7 +212,7 @@ def archived_earners(app, documents=None):
     if documents is None:
         from .document_snapshot import live_docs
         documents = live_docs(app, doc_types=ARCHIVE_PAPER_TYPES)
-    shown = set(display_roles(app))
+    shown = set(evidence_roles(app))
     found = {}
     for row in documents:
         role = _field(row, 'household_member') or ''

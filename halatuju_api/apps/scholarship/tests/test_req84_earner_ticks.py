@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from apps.scholarship.family import NON_EARNING
+from apps.scholarship.family import BENEFIT_OCC, NON_EARNING
 from apps.scholarship.family_earners import (
-    derivation_off, derives, display_roles, evidence_roles, household_earners)
+    derivation_off, derives, evidence_roles, household_earners)
 from apps.scholarship.income_engine import working_members
 from apps.scholarship.serializers.application_read import ApplicationReadSerializer
 from apps.scholarship.tests.factories import (
@@ -55,15 +55,15 @@ class TestTheNewRule(SimpleTestCase):
         self.assertEqual(working_members(app), ['father'])
 
     def test_every_non_earning_code_owes_no_payslip(self):
-        """Replaces ``test_every_non_earning_code_disagrees``. Retired is shown, never asked."""
+        """Replaces ``test_every_non_earning_code_disagrees``. Owner ruling 8 Dec 2026: retired and
+        unable (``BENEFIT_OCC``) are earners like any other, so they are on the list and asked."""
         for code in sorted(NON_EARNING):
             with self.subTest(code=code):
                 app = _roster(father_name='Sample Name A', father_occupation=code,
                               mother_name='Sample Name B', mother_occupation='factory',
                               income_working_members=['father', 'mother'])
-                self.assertEqual(evidence_roles(app), ['mother'])
-                shown = ['father', 'mother'] if code == 'retired' else ['mother']
-                self.assertEqual(display_roles(app), shown)
+                owed = ['father', 'mother'] if code in BENEFIT_OCC else ['mother']
+                self.assertEqual(evidence_roles(app), owed)
 
     def test_earning_and_other_codes_owe_proof_and_a_blank_owes_none(self):
         """Replaces ``test_earning_other_and_blank_occupations_agree``."""
