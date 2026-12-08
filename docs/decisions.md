@@ -1,5 +1,10 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-08 — A page's Change covers every change on it; invitation wording becomes each organisation's own (owner, TD-966)
+
+- **Owner, 8 Dec 2026, standing rule:** "Change permission should cover all changes. If there are maker, checker, approver type of functionalities within the page, then that's extra toggle likely." Asked first about the Invitations page's Emails tab: "Those with the change permission should be able to edit the wordings as well."
+- **Invitation wording (TD-966).** Today it is one platform-wide row per kind and answers to Sources. Owner's choice: each organisation gets its own copy (falling back to the platform default until it edits one), and the edit answers to Invitations View and Change. Ships after the S6b release, on branch `access-td966`.
+
 ## 2026-12-08 — Staff invite, resend and cancel stay with manage_team for now; later Invitations actions go to Invitations, Team actions to Team (owner, S6b, TD-964)
 
 - **Owner, 8 Dec 2026.** S6b, 8 Dec 2026, owner: staff invite, resend and cancel stay with `manage_team` (org admin) until the Team permission has View and Change. Then (TD-964): every action done on the Invitations page (invite, re-send, cancel) answers to the Invitations permission for all five kinds of invitation (Admin, Reviewer and Mentor, the team members; Source and Sponsor). Mentor, Source and Sponsor already do; Admin and Reviewer move, and every action done on the Team page (adding, removing, suspending, deleting members) answers to the Team permission. Sponsor invitations stay on Invitations Change.
