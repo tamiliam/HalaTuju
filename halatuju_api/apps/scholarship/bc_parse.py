@@ -84,6 +84,14 @@ def _bc_row(ws):
 # mixed-case wording ("Salinan", "Disahkan bahawa ...", "Certified") is not a stamp. And a box
 # that cuts THROUGH a run of name words (some inside, some outside) gives no child name at all
 # (the read defers): a truncated name must never pass as a firm read.
+# Known limits (review r2; a guard, not a guarantee):
+# - an OCR misread of the anchor word (one not in _STAMP_ANCHORS) makes no box, so the officer's
+#   name can still read as the child, as before #90;
+# - an officer line further below the header than _STAMP_LINES_DOWN is outside the box;
+# - an ALL-CAPS 'SALINAN' title elsewhere in the child band also makes a box, which can empty or
+#   cut the name: the read then defers to Gemini (never a wrong name, but a Gemini call);
+# - the Gemini fallback's prompt is unchanged, so a deferred read has no stamp guard of its own;
+# - only the child band is guarded: a stamp over the father / mother band is read as before.
 _STAMP_ANCHORS = {'DISAHKAN', 'DISALKAN', 'SALINAN', 'DIAKUI', 'CERTIFIED'}
 _STAMP_WORDS = _STAMP_ANCHORS | {'YANG', 'BENAR', 'BEHAR', 'SEBENAR', 'SAH', 'TRUE', 'COPY'}
 _STAMP_LINES_DOWN = 8        # header + signature + officer name + post + date, in text heights

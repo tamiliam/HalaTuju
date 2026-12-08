@@ -286,6 +286,32 @@ class TestBlueAndAmberDoNotBlockSubmit(_Base):
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertTrue(self._blocks(app))
 
+    def test_r2_a_grey_child_row_beside_a_green_mother_row_still_blocks(self):
+        # Review r2: the child row read nothing, the mother's name + number are exact. The link is
+        # AMBER (a grey row with its reference in), but the certificate is partly unread: it blocked
+        # before #90 and still does.
+        app, bc = self._case(child='', child_nric='')
+        self.assertEqual(student_bc_check(bc)['link'], 'amber')
+        self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
+        self.assertTrue(self._blocks(app))
+
+    def test_r2_a_grey_mother_row_beside_a_green_child_row_still_blocks(self):
+        app, bc = self._case(mother='', mother_nric='')
+        self.assertEqual(student_bc_check(bc)['link'], 'amber')
+        self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
+        self.assertTrue(self._blocks(app))
+
+    def test_r2_blue_beside_green_still_does_not_block(self):
+        # Unchanged #90 behaviour: no grey row, so the blue row is the reviewer's eye-check.
+        app, _ = self._case(child=FAR_NAME)
+        from apps.scholarship.income_engine.advice import _decision_link_rows
+        from apps.scholarship.income_engine.identity_checks import _member_ic_doc, student_income_ic_check
+        ic = _member_ic_doc(app, 'mother')
+        rows = _decision_link_rows(app, 'mother', ic, student_income_ic_check(ic))
+        self.assertEqual({rows['child']['band'], rows['parent']['band']}, {'blue', 'green'})
+        self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
+        self.assertFalse(self._blocks(app))
+
     def test_a_wrong_type_document_still_blocks_as_today(self):
         # A 'pending' link on a document the genuineness check calls not a birth certificate kept
         # the code before #90 and keeps it now.

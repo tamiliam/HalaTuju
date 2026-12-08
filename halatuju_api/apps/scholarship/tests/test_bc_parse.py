@@ -340,6 +340,29 @@ class TestStampZoneEdges(SimpleTestCase):
                 self.assertEqual(ex['capture'], 'ai')
                 self.assertEqual(ex['fields'].get('_bc_reader_version'), want)
 
+    def test_r2_a_blank_fallback_read_stays_wrong_doc_despite_the_stamp(self):
+        # Review r2 blocker: a blank Gemini BC answer (its dict has keys, every value blank) is not
+        # stamped, so the stored verdict stays 'wrong_doc' as before #90 — never 'ok' on the stamp.
+        from types import SimpleNamespace
+        from unittest import mock
+        from apps.scholarship.vision.field_extraction import _read_birth_certificate
+        from apps.scholarship.vision.judge import doc_student_verdict
+        blank = {k: '' for k in ('bc_child_name', 'bc_child_nric', 'bc_child_dob', 'bc_father_name',
+                                 'bc_father_nric', 'bc_mother_name', 'bc_mother_nric', 'bc_number')}
+        self.assertEqual(doc_student_verdict('birth_certificate', dict(blank), names=['X']), 'wrong_doc')
+        doc = SimpleNamespace(doc_type='birth_certificate', content_type='image/jpeg')
+        with mock.patch('apps.scholarship.vision.extract_document_fields',
+                        return_value={'fields': dict(blank), 'warnings': [], 'error': ''}):
+            ex = _read_birth_certificate(doc, None, lambda: b'not an image', [])
+        self.assertNotIn('_bc_reader_version', ex['fields'])
+        self.assertEqual(ex['fields'], blank)
+        self.assertEqual(doc_student_verdict('birth_certificate', ex['fields'], names=['X']), 'wrong_doc')
+        # One real field: stamped, and the stamp is then beside a real value.
+        with mock.patch('apps.scholarship.vision.extract_document_fields',
+                        return_value={'fields': {**blank, 'bc_mother_name': 'SITI'}, 'warnings': [], 'error': ''}):
+            ex = _read_birth_certificate(doc, None, lambda: b'not an image', [])
+        self.assertIn('_bc_reader_version', ex['fields'])
+
     def test_the_same_name_without_the_stamp_reads_whole(self):
         r = parse_bc(_mono_with(_at(640, 100, 'Nama') + _at(720, 100, 'AISYAH BINTI RAHMAN SALLEH')))
         self.assertEqual(r['bc_child_name'], 'AISYAH BINTI RAHMAN SALLEH')

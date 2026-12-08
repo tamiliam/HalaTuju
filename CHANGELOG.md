@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
   - Reader: only an ALL-CAPS header starts a stamp box; a box cutting through a name gives no child name (defer). The Gemini fallback's fields carry `_bc_reader_version` too (prompt unchanged). `_row` renamed `_bc_row`.
   - Malay string says "secara visual"; Tamil string checked against the style guide (no change).
   - Tests: TestFatherThroughTheChain, TestEyeCheckReadsTheDecisionsOwnRows and new cases in tests/test_req90_bc_link_honest.py; TestStampZoneEdges in tests/test_bc_parse.py.
+- Review fix round 2 (same day, versions kept, unshipped): the Gemini fallback read is stamped with `_bc_reader_version` only when a real field is filled, so a blank fallback read stays 'wrong_doc' (the stamp alone made it 'ok'; `judge.BOOKKEEPING_FIELDS` left as is, no other model moves); the submit gate also blocks a partly read certificate (a GREY row, not waiting, among the decision's own link rows, `advice._decision_link_rows`) as it did before #90; known limits of the stamp guard written down in `bc_parse.py`; verdict engine 2026-12-08.1 digest refreshed (advice.py changed). Tests: new cases in tests/test_req90_bc_link_honest.py and tests/test_bc_parse.py; tests/test_ocr11_empty_read.py pins the new key.
 
 ### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
 
