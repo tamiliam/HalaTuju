@@ -2,9 +2,13 @@
 
 ⚠ THE WIPE THIS STOPS. The web caches the server's `student_signals` in the browser on every
 profile load, and the sign-in sync sends that cache back up. A profile with no quiz yet is `{}`,
-and `{}` is truthy in JavaScript, so a browser that signed in BEFORE the quiz cached `"{}"`. The
-STPM quiz then saved its answers to the server but cached them under its OWN key, leaving `"{}"`
-in place; the next sign-in on that browser sent `student_signals: {}` and the server stored it.
+and `{}` is truthy in JavaScript, so a browser that signed in BEFORE the quiz cached `"{}"`. When
+a quiz was then saved to the server while that browser still held `"{}"` (for example a quiz taken
+on another device), the next sign-in on that browser sent `student_signals: {}` and the server
+stored it. (Corrected by TD-706, 7 Dec 2026: this text used to say the STPM quiz saved its answers
+to the server and cached them under its own key. It did not save: its page sent no sign-in token,
+and 0 profiles held STPM-shaped signals on 7 Dec. Since TD-706 it does save, and on submit it
+clears the main-quiz browser key so a stale copy cannot be sent back over it.)
 The scholarship completeness gate reads `bool(profile.student_signals)`, so a submitted case
 (case 513) read "quiz not done" and Approve could no longer send it to QC.
 

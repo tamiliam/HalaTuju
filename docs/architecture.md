@@ -138,6 +138,13 @@ languages. Partner, sponsor and student comms each have a platform switch and a 
   Unfinished work per group: `apps/scholarship/staff_work.py`. The Staff list: `GET admin/staff/`
   (`apps/courses/views_staff_list.py`, rows in `apps/scholarship/staff_list.py`). Read fence for the person page:
   `apps/courses/staff_fence.staff_target_readable`.
+- Stored role membership (ACCESS-BY-SWITCHES S6a, 2026-12-06; courses 0103): `team_role_memberships` — `partner_admin`
+  (PROTECT), `role` (`admin` | `reviewer` | `org_admin`, CHECK), `joined_at` (db default now), `joined_by` /
+  `left_by` (SET_NULL; NULL for a sign-in or the D1 seed), `left_at` (NULL while in the role), `invitation`
+  (SET_NULL). History is kept: a Leave stamps `left_at`, never deletes; at most one open row per person and role
+  (partial unique index). In S6a a DUAL WRITE only: written by `apps/courses/staff_membership.sync` beside the derived
+  tables, read by nothing yet (S6b turns the readers); seeded by `seed_role_memberships` (D1). The Mentor role stays
+  on the mentor record. RLS on, one `service_role` policy.
 - Notes for the reviewer (request #55, 2026-11-07; scholarship 0205): `reviewer_notes` — `application`
   (CASCADE), `body` (varchar 2000, CHECK not empty), `author` (SET_NULL) + `author_email` (counted by
   `staff_footprint`), `created_at`; oldest first. Append-only (no edit or delete endpoint; `save()` refuses an

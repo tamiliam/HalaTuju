@@ -12,7 +12,8 @@ import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test
 installCockpitConsoleGuard()
 
 const loaded = () => cockpitLoaded()
-const correct = () => screen.queryByRole('button', { name: 'profile.edit' })
+// Case header P3: the pencil icon in the Contact box, named "Edit parent phone" (its title stays "Edit").
+const correct = () => screen.queryByRole('button', { name: 'admin.scholarship.header.editParentPhone' })
 
 describe('the Correct action on the parent/guardian phone', () => {
   it.each(['super', 'org_admin'] as const)('%s is offered it', async (role) => {

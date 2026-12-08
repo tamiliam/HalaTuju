@@ -32,9 +32,11 @@
  * questions — "is there still a way in?" and "is this earner done?" — and one of them was
  * deliberately left alone by F2.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { ApplicantDocument } from '@/lib/api'
 import { clampDeclared, type MemberBlock, type WorkingMember } from '@/lib/incomeWizard'
 import { answerFor, type IncomeShownMap } from '@/lib/incomeShown'
+import { hasWrongSalarySlip } from '@/lib/wrongSalarySlip'
 
 /** ⚠ `ServesIncomeShown` USED TO BE DECLARED HERE AND IS GONE (TD-271, code health H14). The
  *  served `income_shown` field now sits on `ScholarshipApplication` in `src/lib/api/application.ts`
@@ -80,6 +82,7 @@ export default function MemberIncomeGroup({
   clusterDocKeyOf,
   salaryAnchor,
   coach,
+  docs,
 }: {
   block: MemberBlock
   t: (key: string) => string
@@ -104,10 +107,16 @@ export default function MemberIncomeGroup({
   clusterDocKeyOf: (docType: string, member: string) => string
   salaryAnchor: string
   coach: ReactNode
+  /** The student's live documents, read only for a served wrong-type salary slip (request #88). */
+  docs?: readonly ApplicantDocument[]
 }) {
   // Seeded open for a returning family who already typed a figure, so their own answer is never
   // hidden behind a tap they have to remember making.
   const [open, setOpen] = useState(declared > 0)
+  // Request #88 Part 1: a salary slip the server read as NOT a salary slip opens the cash card and says
+  // why, so a family paid in cash is shown the way that fits them, not only "upload the full document".
+  const wrongSlip = hasWrongSalarySlip(docs, block.member)
+  useEffect(() => { if (wrongSlip) setOpen(true) }, [wrongSlip])
   // The box shows what was SAVED, not what was typed: `onDeclare` floors at zero and rounds to
   // the ringgit, and an uncontrolled field went on displaying `-500` for an entry it had just
   // cleared. Seeded from the prop and re-normalised on the way out, through the wizard's own
@@ -153,6 +162,8 @@ export default function MemberIncomeGroup({
           three read as three ways of answering one question, not two answers and an excuse. */}
       {!doorClosed && (
         <>
+          {wrongSlip && <p role="note" className="text-xs text-caution-700" data-testid="wrong-slip-cash-pointer">
+            {t('documentsTab.income.cashPointer')}</p>}
           <div className="border rounded-lg p-3">
             <button
               type="button"

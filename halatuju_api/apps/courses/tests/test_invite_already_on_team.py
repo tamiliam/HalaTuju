@@ -221,4 +221,4 @@ class AlreadyOnTheTeam(TestCase):
         row = PartnerAdmin.objects.get(email='student@example.org')
         self.assertEqual((row.role, row.owning_organisation_id, row.supabase_user_id),
                          ('reviewer', self.org_a.id, None))
-        self.assertIsNone(row.permissions)          # an invitee gets the preset: NULL, no backfill
+        self.assertEqual(row.permissions, ['review'])   # S6a: an invitee gets the preset, as a list

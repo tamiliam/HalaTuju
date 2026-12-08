@@ -7,9 +7,12 @@ import type { DocChipData } from '@/lib/docChips'
 
 const I = 'scholarship.docs.incomeProofCheck.'
 
-/** The i18n key for a student action line on an income chip. */
+/** The i18n key for a student action line on an income chip. Request #88 Part 1: a red Type chip whose
+ *  served reason is `not_salary_slip` says WHY in plain words (any route); the salary route's income box
+ *  also points to the cash card (`MemberIncomeGroup`). */
 export function incomeActionKey(c: DocChipData): string {
   const a = c.student_action
+  if (c.key === 'type' && c.reason === 'not_salary_slip') return 'documentsTab.income.notSalarySlip'
   if (a === 'fix_entry') return `${I}action.${c.key === 'icNo' ? 'fixIc' : 'fixName'}`
   return `${I}action.${a === 'add_doc' ? 'addDoc' : a === 'we_check' ? 'weCheck' : 'reupload'}`
 }

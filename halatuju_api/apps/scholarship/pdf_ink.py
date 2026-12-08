@@ -96,10 +96,13 @@ def ink_op(count: int) -> dict:
 
 
 def ink_ops(data: bytes) -> list:
-    """[the ink op] for a PDF whose page 1 passes `pdf_render_check` (the render pre-filter), else []."""
-    from .pdf_pages import _checked
-    n = _checked(data, lambda n: [0])
-    return [ink_op(n)] if n > 0 else []
+    """[the ink op] for a PDF whose page 1 passes `pdf_render_check` (the render pre-filter) AS IT IS, else [].
+    TD-952: a file refused only for being saved again is drawn from pdfium's copy for the AI's picture, but its
+    ink is never read: the ink only ever serves a rules lane's lock on the text layer, and that file has none. So
+    the strict gate (`render_refusal`) decides here, and no pdfium copy is asked for."""
+    from .pdf_render_check import render_refusal
+    n, why = render_refusal(data, lambda n: [0])
+    return [ink_op(n)] if why is None and n > 0 else []
 
 
 def page1_ink(data: bytes, account=None):

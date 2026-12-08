@@ -12,6 +12,8 @@ Django's registry — because a module imported from the foot of `models.py` mus
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Now
+from django.utils import timezone
 
 from . import staff_permissions
 
@@ -385,3 +387,51 @@ class ReviewerGift(models.Model):
 
     def __str__(self):
         return f'{self.partner_admin_id} covers gift {self.programme_id}'
+
+
+class TeamRoleMembership(models.Model):
+    """ONE PERSON'S PLACE IN ONE TEAM ROLE (ACCESS-BY-SWITCHES S6a, owner rulings 6 Dec 2026).
+
+    The owner: a person is in a role because they JOINED it, and leaves it only by LEAVING (Invite >
+    Sign-in > Membership > Role). One row per person per role joined, kept as HISTORY: `left_at` NULL
+    while they are in the role; a Leave stamps `left_at` / `left_by` and never deletes the row. At most
+    ONE open row per (person, role) (the partial unique below). An archived person has every row closed.
+
+    ⚠ S6a IS A DUAL WRITE: nothing READS these rows yet. The tables are still DERIVED
+    (`courses/staff_tables.py`); every writer that can move a derived table writes the row beside it
+    (`courses/staff_membership.sync`), and `test_s6_membership_drift` holds stored == derived for every
+    row. S6b turns the readers to this table. The Mentor role stays on the mentor record (`mentors_now`).
+
+    Columns nullable or with `db_default`, so the old image keeps running between migrate and deploy
+    (it never touches this table). PROTECT on the member: an erase (a person with no records) deletes
+    their rows on purpose first (`staff_membership.erase_history`); nothing else may.
+    """
+    ADMIN = 'admin'
+    REVIEWER = 'reviewer'
+    ORG_ADMIN = 'org_admin'
+    ROLE_CHOICES = [(ADMIN, 'Admin'), (REVIEWER, 'Reviewer'), (ORG_ADMIN, 'Organisation admin')]
+
+    partner_admin = models.ForeignKey(PartnerAdmin, on_delete=models.PROTECT, related_name='role_memberships')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    joined_at = models.DateTimeField(default=timezone.now, db_default=Now())
+    joined_by = models.ForeignKey(PartnerAdmin, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+', help_text='Who added them. NULL for a sign-in or the D1 seed.')
+    left_at = models.DateTimeField(null=True, blank=True, help_text='NULL while they are in the role.')
+    left_by = models.ForeignKey(PartnerAdmin, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+')
+    # A string reference: no `courses -> scholarship` import (the `mentor` / `source` precedent).
+    invitation = models.ForeignKey('scholarship.Invitation', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+', help_text='The invitation that brought them in, if one did.')
+
+    class Meta:
+        db_table = 'team_role_memberships'
+        constraints = [
+            models.UniqueConstraint(fields=['partner_admin', 'role'], condition=Q(left_at__isnull=True),
+                                    name='team_role_membership_one_open_per_role'),
+            models.CheckConstraint(condition=Q(role__in=('admin', 'reviewer', 'org_admin')),
+                                   name='team_role_membership_role_known'),
+        ]
+
+    def __str__(self):
+        state = 'open' if self.left_at is None else 'left'
+        return f'{self.partner_admin_id} {self.role} ({state})'

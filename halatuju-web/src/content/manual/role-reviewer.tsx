@@ -86,8 +86,10 @@ export const roleReviewer: ManualChapter = {
         too, and only the final transcript counts: a semester result slip, a polytechnic student-portal screenshot or a
         transcript showing the programme still in progress reads as not yet on file (Academic at most Probable, the final
         transcript asked for); a transcript whose status line cannot be read stays not checked; and a Matriculation offer
-        letter is flagged as not a results document. Beside the NRIC, the header shows where her IC says she was
-        <strong> born</strong>.</>
+        letter is flagged as not a results document. The facts line under her name shows icons: NRIC, <strong>place of
+        birth</strong> (a map-pin icon, then the state her IC says she was born in), partner, Submitted, Applied and
+        Assigned reviewer. Hover or tap an icon to read its name. Her verified email and the parent phone are in the
+        <strong> Contact</strong> box under the header.</>
       ),
       img: '/reviewer-guide/step1-list.png',
       alt: 'The Applications list showing your assigned applicants',

@@ -1,13 +1,13 @@
 'use client'
 
 /**
- * "Correct" beside the parent/guardian phone on the applicant summary (request #26, owner ruling R3).
+ * The pencil icon beside the parent/guardian phone in the Contact box (request #26, owner ruling R3).
  *
  * A super or org_admin may correct the contact of the student behind this application AT ANY
  * TIME — including while the student is locked out of it because bursary signing is possible —
  * and the server records every real change with the admin's email. The CALLER decides who sees
- * the button (`ApplicantCards`' `canCorrectGuardian`, from the cockpit's own role reading); the
- * server gate (`AdminGuardianContactView`) is what actually refuses everyone else.
+ * the button (the page's `canAssign`, from the cockpit's own role reading); the server gate
+ * (`AdminGuardianContactView`) is what actually refuses everyone else.
  *
  * At MODULE scope deliberately (lessons.md): a component declared inside a page body is a new type
  * on every render, remounts, and steals focus mid-typing.
@@ -16,7 +16,14 @@ import { useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { correctGuardianContact } from '@/lib/admin-api'
 import { isValidMobile, toLocalPhone } from '@/lib/guardianPhone'
+import { HeaderIcon } from './HeaderIcons'
 import type { T } from './shared'
+
+/**
+ * The two Contact-box icon buttons (this and Record call): 44 px to tap on a phone (Mobile M8). Named by
+ * aria-label only: mobile rule 4 allows no `title=` on an icon-only control (a phone has no hover).
+ */
+export const ICON_BUTTON = 'inline-flex items-center justify-center rounded p-1 text-ground-500 hover:bg-ground-100 hover:text-ground-700 max-md:min-h-11 max-md:min-w-11'
 
 /** Review F6: the server's refusal codes, in words (shared with Record call). Reuses the apply
  *  form's phone sentence. */
@@ -57,14 +64,14 @@ export function GuardianCorrect({ appId, name, phone, t, onDone }: {
 
   if (!open) {
     return (
-      <button type="button" onClick={begin} className="ml-2 text-xs font-medium text-primary-600 hover:underline max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center">
-        {t('profile.edit')}
+      <button type="button" onClick={begin} aria-label={t('admin.scholarship.header.editParentPhone')} className={ICON_BUTTON}>
+        <HeaderIcon name="pencil" />
       </button>
     )
   }
   const field = 'w-full rounded-md border border-ground-300 px-2 py-1.5 text-sm'
   return (
-    <div role="dialog" aria-label={t('profile.edit')} className="mt-2 space-y-2 rounded-lg border border-ground-200 bg-ground-50 p-3">
+    <div role="dialog" aria-label={t('profile.edit')} className="mt-2 basis-full space-y-2 rounded-lg border border-ground-200 bg-ground-50 p-3">
       <input aria-label={t('scholarship.apply.field.parentName')} value={draftName} onChange={e => setDraftName(e.target.value)} maxLength={255} className={field} />
       <input aria-label={t('scholarship.apply.field.parentPhone')} value={draftPhone} onChange={e => setDraftPhone(toLocalPhone(e.target.value))} inputMode="tel" className={field} />
       {draftPhone.trim() !== '' && !isValidMobile(draftPhone) && <p className="text-xs text-critical-600">{t('scholarship.apply.error.phone')}</p>}

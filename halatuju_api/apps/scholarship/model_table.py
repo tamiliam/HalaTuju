@@ -119,10 +119,13 @@ MODELS = {
                  (f'{_APP}/vision/field_extraction.py', '_read_semester_result'),  # file or text (review r4)
                  (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'),                      # the error an empty read stores
                  (f'{_APP}/vision/judge.py', 'doc_student_verdict'),              # the stored verdict
+                 (f'{_APP}/semester_status.py', 'stored_verdict'),  # TD-NEW-SEM320 r2: the verdict as served and asked
                  (f'{_APP}/vision/judge.py', '_any_field_filled'),                # what counts as filled
                  (f'{_APP}/vision/schemas.py', '_NAME_FIELD'),
                  (f'{_APP}/name_order.py', 'patronymic_reversed'),
                  (f'{_APP}/pdf_pages.py', 'usable_text_layer')]                   # the text in the prompt
+        # TD-NEW-SEM320 (1.2.0): the exam-body final rule reads the kind markers (pins follow their imports)
+        + [(f'{_APP}/results_kind.py', name) for name in ('_CGPA', '_MARKERS', '_MPM', '_MUET')]
         + [(f'{_APP}/vision/names.py', name) for name in (   # what the verdict's name check reaches
             'name_match', '_split_glued_markers', 'canonical_name_tokens')]
         + [(f'{_APP}/vision/schemas.py', name) for name in (

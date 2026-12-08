@@ -57,7 +57,7 @@ const ACTION_KEYS: Record<string, string[]> = {
     'scholarship.docs.strCheck.action.reupload', 'scholarship.docs.strCheck.action.uploadStr',
     'scholarship.docs.relCheck.action.reupload', 'scholarship.docs.relCheck.action.reuploadBc',
     'scholarship.docs.offerCheck.action.reupload', 'scholarship.docs.icCheck.action.reupload',
-    'scholarship.docs.icCheck.action.reuploadTheirs'],
+    'scholarship.docs.icCheck.action.reuploadTheirs', 'documentsTab.income.notSalarySlip'],
   add_doc: ['scholarship.docs.utilityCheck.action.addDoc', 'scholarship.docs.incomeProofCheck.action.addDoc',
     'scholarship.docs.strCheck.action.salary', 'scholarship.docs.strCheck.action.thisYear',
     'documentsTab.slip.action.addDoc', 'scholarship.docs.offerCheck.action.addDoc'],

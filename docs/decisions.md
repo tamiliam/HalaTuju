@@ -1,5 +1,13 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-06 — Role membership is stored; Invite > Sign-in > Membership > Role (owner rulings, S6a)
+
+- **The order (owner, 6 Dec, direct).** Invite > Sign-in > Membership > Role. An invitee is NOT a member. A person becomes a team member only by signing in, and only a member can hold a role (Admin, Reviewer, Mentor, Org admin). A role is added after membership, never before.
+- **Q1 to Q8 (owner, 6 Dec, direct; brief `docs/plans/2026-12-06-s6-membership-brief.md`).** Q1 yes: someone invited but not signed in comes off the Add list and joins their invited role at first sign-in. **Q2: delete, do not archive** people who were invited, switched off and never signed in: "Someone who has never signed in would never become a member; so there is nothing to archive." Q3 to Q8 yes, as recommended: Q3, an older account with any record of use counts as signed in; Q4, "Waiting to reply" lists everyone invited who has not signed in, with the invited role and the invitation's state; Q5, a reviewer may have every switch off and stays a Reviewer until removed; Q6, mentors get the Mentor role's own reading plus two switches, both on (after S5); Q7, the Finance and QC labels become plain Admins and Reviewers with exactly the switches they hold; Q8, holding an Admin switch no longer puts someone on Admins: only joining does, and everyone on Admins today is recorded as joined.
+- **D2 deletes exactly 2 rows** (owner, 6 Dec): the one inactive, never-signed-in row with no open invitation, and the one archived never-signed-in row (archived by Cancel under S1b), with their unused logins and invitations. D2 is S6b work.
+- **The NULL design (lead, 6 Dec).** In S6a NULL still READS as the role's preset, but every writer stores an explicit list, and D1 writes the existing NULL team rows out as exactly the list they read as (an org admin NULL as `ORG_ADMIN_FULL`), each with a 'migration' audit row. Only after a read-only check finds 0 team NULLs does a later step (the S6a-flip, TD-NEW-S6-flip) make NULL mean no switches, behind a check constraint. The org admin NULL fail-safe stays until then (TD-NEW-S6-orgadmin-null).
+- **Landing on separate trains (owner, 6 Dec).** S6a (the table and the dual write; nobody sees a change) goes live first. Then D1 on the owner's yes (dry run first, count 8 read against count 1), then the 0-NULL check, then S6b (readers turn to the stored membership, the invite order, D2). Each data step gets its own yes.
+
 ## 2026-12-05 — One AI door for many providers; OpenRouter tested first on text jobs (owner)
 
 - **Decision (owner, option A, 5 Dec 2026).** Build ONE provider-neutral AI door that can call Gemini directly or any model through OpenRouter. Test OpenRouter models first on the text jobs that carry no personal data (STPM headlines, course-to-career mapping, apply-page copy). A document-reading job moves only when a model beats Gemini on a paid test with our own documents.
@@ -21920,3 +21928,11 @@ Owner ruling, 28 Nov 2026 ("1"). Case 513 (submitted, at interviewing, its quiz 
 **Rationale:** One rule, one parity fixture, both screens. A read-only dry run on live data (3 Dec, 1241 applications) found 0 ticks changing, so the switch was safe. The owner chose the switch on 4 Dec.
 **Trade-offs:** A payload with no chips shows no tick (accepted, pinned by tests). `documentFacts` stays alive for `parentName` (TD-908 shrinks it).
 **Revisit if:** the owner wants `parentName` on the chips (then delete the web fact layer), or an old cached payload without chips is seen in practice.
+
+## 2026-12-07 - The income route needs no consent to switch; it follows the documents at every stage (owner, request #88)
+**Decision:** owner's words, 7 Dec 2026: "There is no need for a consent to switch, which is an internal arrangement. The consent is for sharing information."
+- **The route follows the documents at every stage**: before consent, after consent, with a reviewer, and on a reopened case. Consent status never gates a route switch.
+- **When a valid STR and complete salary documents both hold, the route is STR** (the stronger case wins, STR preferred; see the 2026-12-07 request #88 design: documents decide the route, a tap never sets it).
+- **An automatic switch is internal: it sends the student no email about the switch.** Whether asks the switch raises send their usual email is still open (owner question 3c in the #88 Part 2 spec).
+**Status:** #88 Part 1 (land/req88-part1, `apps/scholarship/income_route_guard.py`) refuses an STR switch with no STR on file only while the case is shortlisted; that limit is a stopgap. #88 Part 2 (held: freeze, then the household-earners work landing) builds the re-check on every income document read or delete under this ruling. On a reopened case with a frozen earner list, the salary set is judged against that frozen list whatever the current route.
+**Revisit if:** the owner rules that a switch on a case with a reviewer must be shown to the reviewer first.

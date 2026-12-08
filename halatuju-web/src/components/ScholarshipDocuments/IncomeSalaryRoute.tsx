@@ -81,6 +81,7 @@ export default function IncomeSalaryRoute({
                 clusterDocKeyOf={clusterDocKey}
                 salaryAnchor={salAnchor}
                 coach={coach}
+                docs={docs}
               />
             </div>
           )})}

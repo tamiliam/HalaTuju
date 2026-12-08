@@ -181,26 +181,27 @@ _INCOME_ACTION = {
 }
 
 
-def _income_action(key, state, reason, capped):
+def _income_action(key, state, reason):
     if state not in ('amber', 'red'):
         return 'none'
-    if key == 'type' or capped:
+    if key == 'type':
         return 'reupload'                  # upload the right, whole document
     if key == 'date':                      # TD-806: a future period: we check it
         return {'unknown': 'reupload', 'future': 'we_check'}.get(reason, 'add_doc')   # else a recent slip
     return _INCOME_ACTION.get((key, state), 'we_check')
 
 
-def _income_chip(key, status, reason, capped=False):
+def _income_chip(key, status, reason):
     chip = _chip(key, status, reason, _I + key)
-    chip['student_action'] = _income_action(key, chip['state'], chip['reason'], capped)
+    chip['student_action'] = _income_action(key, chip['state'], chip['reason'])
     return chip
 
 
 def _income_proof_checklist(doc, c):
     """Sprint 3: the officer's rules (``doc_chips._income_proof``) on the student screen. Type, Name, IC
     No, the slip's Date (each the field name only), then every other point the document read as a plain
-    value. A wrong type caps Name and IC No red and drops the values; the Date is never red. The officer-only
+    value. A wrong type drops the values; Name, IC No and Date keep their own colour (request #88: the Type
+    chip alone carries the problem). The officer-only
     ``figure_refused`` is never on this payload, so the amount is always a plain value here."""
     gf = _genuineness_chip(doc)
     cap = gf is not None and gf['status'] == 'not'
@@ -214,9 +215,7 @@ def _income_proof_checklist(doc, c):
     if slip:
         rows.append(('date', _slip_date_status(_income_point(c, 'period'), _get(doc, 'uploaded_at'))))
     for key, (status, reason) in rows:
-        if cap and key != 'date':
-            status, reason = 'not', gf['reason']
-        chips.append(_income_chip(key, status, reason, capped=cap))
+        chips.append(_income_chip(key, status, reason))
     if cap:
         return chips
     points = _get(c, 'points')

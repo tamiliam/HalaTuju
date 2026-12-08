@@ -126,6 +126,10 @@ def reopen_decision(app, *, by_admin, reason, activity=True):
                                    'realtime_notified_at', 'updated_at'])
         app.decision_reopened_at = timezone.now()
         fields = ['decision_reopened_at']
+        # TD-783: the returned round is a fresh verdict clock, so clear the reminder stamps the
+        # first round left (assign_reviewer clears the same three on a reassignment).
+        app.review_nudged_soon_at = app.review_nudged_overdue_at = app.review_escalated_at = None
+        fields += ['review_nudged_soon_at', 'review_nudged_overdue_at', 'review_escalated_at']
         # Reopening returns the case one step toward the reviewer so it can be re-decided.
         # QC (2026-07) two-step mapping (kept invertible by cancel_reopen — the current status
         # uniquely identifies where it came from):

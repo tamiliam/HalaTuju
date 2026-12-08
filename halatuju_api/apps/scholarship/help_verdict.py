@@ -195,8 +195,9 @@ def _help_other_document(doc):
     """Every other document: the doc-assist verdict, else the soft full-text checks."""
     # Other supporting docs — the Gemini doc-assist verdict takes precedence (it is the
     # chip the frontend shows); fall back to the older soft full-text checks when it never ran.
-    fields = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
-    sv = fields.get('student_verdict')
+    # TD-NEW-SEM320: a stored 'ok' on an exam-body final in the semester slot coaches as 'wrong_doc'.
+    from .semester_status import stored_verdict
+    sv = stored_verdict(getattr(doc, 'doc_type', ''), doc.vision_fields)
     if sv:
         return '' if sv == 'ok' else (sv if sv in VERDICT_GUIDANCE else '')
     if doc.vision_name_match == 'not_found':

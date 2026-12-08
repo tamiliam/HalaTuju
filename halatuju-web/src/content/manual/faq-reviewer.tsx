@@ -176,8 +176,9 @@ export const REVIEWER_FAQ: QA[] = [
         under the father that reads the mother&rsquo;s name): check whose document it is.</>,
     },
     {
-      q: <>What is the <strong>place-of-birth</strong> line beside the NRIC?</>,
-      a: <>The state the student was born in (for example <em>Born: Perak</em>), read from the place-of-birth
+      q: <>What is the <strong>place-of-birth</strong> icon on the case header?</>,
+      a: <>The state the student was born in (for example <em>Perak</em>). It shows as a map-pin icon on the
+        facts line under her name; hover or tap the icon to read its name. It is read from the place-of-birth
         code in her IC number (the two digits in the middle). A gift can accept only students born in certain
         states; one born elsewhere, born outside Malaysia, with &ldquo;place of birth unknown&rdquo; (code 82), or
         whose IC number cannot be read does not pass that rule. The rule is checked again every time the case

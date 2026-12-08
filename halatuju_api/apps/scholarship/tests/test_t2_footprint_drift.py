@@ -23,6 +23,11 @@ from apps.scholarship.models import Mentor
 NOT_WORK = {
     'courses.PartnerAdmin.mentor': "the login's own link to its mentor record (MENTOR_TRACES read it)",
     'courses.ReviewerGift.partner_admin': 'a programme seat the person holds: configuration, not an act',
+    # S6a: role membership is a seat, not work; an erase deletes it first (`staff_membership.erase_history`),
+    # so a person with no records keeps their Delete button.
+    'courses.TeamRoleMembership.partner_admin': 'the role seat the person holds (S6a), not an act',
+    'courses.TeamRoleMembership.joined_by': 'who added them to a role: a seat change, SET_NULL on erase',
+    'courses.TeamRoleMembership.left_by': 'who removed them from a role: a seat change, SET_NULL on erase',
     'scholarship.MentorGift.mentor': 'a gift the mentor mentors in (I4): configuration, not an act; '
                                      'CASCADE, so delete_mentor leaves no orphan',
     'scholarship.ReviewerProfile.partner_admin': "the person's own profile",

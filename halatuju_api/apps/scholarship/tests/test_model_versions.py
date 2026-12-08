@@ -129,6 +129,12 @@ _RESULTS_FILING = (
     'rule). These are its document-FILING helpers (which slot an upload lands in, which copy is kept): '
     'second-level, as they were while the whole file was a known gap. A change can move a filed slot '
     'without a bump.')
+_SEMESTER_ASK_ONLY = (
+    "TD-NEW-SEM320. Pinned on the semester_reader model (review r2), so a change to it moves that model's "
+    'digest. occupation._has_read_doc reads a stored semester verdict through it. It changes only a '
+    'semester_result answer, which only epf_evidence.semester_result_gap asks for, and only check2_queries '
+    '(the semester ask) calls that; no verdict_* file does. For every other document type it returns the '
+    "stored verdict unchanged, so this model's version does not move with it.")
 _COURSE_TABLE = (
     'The courses app table class (what is stored). The one query on it, destination(), is in '
     'results_route, a listed file; the rows themselves are data that changes without a deploy.')
@@ -153,6 +159,8 @@ _KNOWN_GAPS = {
         'apps/scholarship/model_registry.py:MODELS via apps/scholarship/verdict_context.py': _REGISTER_ITSELF,
         'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py':
             _TICKS_CUT_OFF,
+        'apps/scholarship/semester_status.py:stored_verdict via apps/scholarship/income_engine/occupation.py':
+            _SEMESTER_ASK_ONLY,
         'apps/courses/public.py:*': _COURSES,
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,

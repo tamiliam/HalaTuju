@@ -1391,6 +1391,7 @@
     "table": "partner_admins",
     "fields": [
      "gift_rows",
+     "role_memberships",
      "assigned_applications",
      "interviews_conducted",
      "proposed_interview_slots",
@@ -1459,6 +1460,21 @@
     ],
     "ordering": [],
     "label": "courses.CourseTag"
+   },
+   "TeamRoleMembership": {
+    "table": "team_role_memberships",
+    "fields": [
+     "id",
+     "partner_admin",
+     "role",
+     "joined_at",
+     "joined_by",
+     "left_at",
+     "left_by",
+     "invitation"
+    ],
+    "ordering": [],
+    "label": "courses.TeamRoleMembership"
    }
   }
  }

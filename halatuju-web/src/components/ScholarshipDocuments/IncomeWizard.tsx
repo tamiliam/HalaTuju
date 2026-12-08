@@ -45,6 +45,7 @@ import HouseholdEarners from './HouseholdEarners'
 import { Pills, Question, type RenderCard } from './incomeWizardParts'
 import IncomeStrRoute from './IncomeStrRoute'
 import IncomeSalaryRoute from './IncomeSalaryRoute'
+import { useStrRouteAnswer } from './strRouteAnswer'
 
 // ── Income wizard (Check-1 item 3) ────────────────────────────────────────
 // A few questions → the dynamic document checklist (compulsory + optional), drift-test: halatuju-web/src/lib/__tests__/incomeWizardDrift.test.ts
@@ -114,6 +115,7 @@ export default function IncomeWizard({
       onChange?.()
     } catch { saves.settle(ticket, false) }
   }
+  const q1 = useStrRouteAnswer({ appId: app.id, token, savedRoute: app.income_route || '', docs, route: ans.income_route, save, setAns, saves, onChange, t })   // request #88: Yes alone opens the STR upload
 
   // Persist the prefilled route once (so the verdict reflects the declaration). Family list P4: the
   // roster-seeded "who works" is NO LONGER written here; the api works the list out from "Your
@@ -122,7 +124,7 @@ export default function IncomeWizard({
   useEffect(() => {
     if (!token) return
     const patch: Record<string, unknown> = {}
-    if (!app.income_route) patch.income_route = prefillRoute
+    if (!app.income_route && prefillRoute !== 'str') patch.income_route = prefillRoute   // request #88: 'str' saves once an STR is on file (strRouteAnswer)
     // STR route: persist the defaulted earner so the backend agrees with the pre-selected pill.
     if ((app.income_route || prefillRoute) === 'str' && !app.income_earner) patch.income_earner = defaultEarner
     if (Object.keys(patch).length) {
@@ -344,7 +346,7 @@ export default function IncomeWizard({
       <Question label={iq('q1')}>
         <Pills selected={ans.income_route}
           options={[{ value: 'str', label: iq('yes') }, { value: 'salary', label: iq('no') }]}
-          onPick={(v) => save({ income_route: v })} />
+          onPick={q1.pick} />{q1.note}
       </Question>
 
       {/* Q2 — STR route: a single earner. Salary route: the earner list from "Your story" (family
@@ -359,7 +361,7 @@ export default function IncomeWizard({
         <HouseholdEarners earners={app.household_earners} fallbackRoles={members} t={t} onEditStory={onEditStory} />
       )}
 
-      <SaveFailedAlert saves={saves} fields={ANSWER_FIELDS} onRetry={save} iq={iq} />
+      <SaveFailedAlert saves={saves} fields={ANSWER_FIELDS} onRetry={q1.save} iq={iq} />
       {/* Family burden (siblings in school / tertiary) lives on the Story tab's family card, captured once there. */}
 
       {/* Dynamic checklist — appears once the wizard is answered. Compulsory docs carry a

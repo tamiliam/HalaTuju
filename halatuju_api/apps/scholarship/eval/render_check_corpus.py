@@ -3,7 +3,8 @@
 A HAND-RUN measurement (and the body of `tests/test_render_check_corpus.py`): every *.pdf / *.PDF under the
 fixtures root, recursively, goes through `pdf_render_check.render_refusal(data, lambda n: range(min(n, 30)))`,
 the same call `pdf_pages` makes before pdfium renders, so the image-filter and content-filter whitelists count
-(a `page_cost(limits=False)` probe does not see them). It prints counts and refusal reasons only, NEVER a file
+(a `page_cost(limits=False)` probe does not see them). Since TD-952 the call is `render_route` (the same gate,
+then pdfium's copy for a file refused only for being saved again). It prints counts and reasons only, NEVER a file
 name, a letter's text or any other personal data. The real letters are gitignored (README.md).
 
     python -I apps/scholarship/eval/render_check_corpus.py [fixtures root]
@@ -39,21 +40,27 @@ def pdf_paths(root: str) -> list:
 
 
 def census(root: str) -> dict:
-    """{'files', 'empty', 'pages', 'refused': Counter(reason), 'refused_not_empty': Counter(reason)}.
-    ``refused_not_empty`` counts refusals of files that are not already known unreadable (an empty file)."""
-    from apps.scholarship.pdf_render_check import render_refusal
-    out = {'files': 0, 'empty': 0, 'pages': 0, 'refused': Counter(), 'refused_not_empty': Counter()}
+    """{'files', 'empty', 'pages', 'refused': Counter(reason), 'refused_not_empty': Counter(reason), 'copied':
+    Counter(reason)}. Since TD-952 each file goes through `pdf_render_check.render_route`, the route `pdf_pages`
+    takes: ``copied`` counts the files refused only for being saved again (by the upload's own reason) that are
+    drawn from pdfium's copy instead (it passed the whole gate; pdfium only, never an AI call). ``refused`` is what
+    is still refused; ``refused_not_empty`` leaves out the files already known unreadable (an empty file)."""
+    from apps.scholarship.pdf_render_check import COPY, REFUSED, render_route
+    out = {'files': 0, 'empty': 0, 'pages': 0, 'refused': Counter(), 'refused_not_empty': Counter(),
+           'copied': Counter()}
     for path in pdf_paths(root):
         with open(path, 'rb') as f:
             data = f.read()
         out['files'] += 1
         out['empty'] += not data
-        n, reason = render_refusal(data, lambda n: range(min(n, MAX_PAGES)))
-        out['pages'] += min(n, MAX_PAGES)
-        if reason is not None:
-            out['refused'][reason] += 1
+        route = render_route(data, lambda n: range(min(n, MAX_PAGES)))
+        out['pages'] += min(route.count, MAX_PAGES)
+        if route.kind == COPY:
+            out['copied'][route.reason] += 1
+        elif route.kind == REFUSED:
+            out['refused'][route.reason] += 1
             if data:
-                out['refused_not_empty'][reason] += 1
+                out['refused_not_empty'][route.reason] += 1
     return out
 
 
@@ -62,9 +69,12 @@ def main(argv) -> int:
     logging.getLogger('pypdf').setLevel(logging.CRITICAL)     # its repair notes name nothing, but are noise
     c = census(root)
     print(f"{c['files']} PDFs ({c['empty']} empty), {c['pages']} pages cleared, "
-          f"{sum(c['refused'].values())} refused, {sum(c['refused_not_empty'].values())} of them not empty")
+          f"{sum(c['refused'].values())} refused, {sum(c['refused_not_empty'].values())} of them not empty, "
+          f"{sum(c['copied'].values())} saved again and drawn from pdfium's copy (TD-952)")
     for reason, k in c['refused'].most_common():
         print(f'  {k:4d}  {reason}')
+    for reason, k in c['copied'].most_common():
+        print(f'  {k:4d}  copy: {reason}')
     return 0
 
 

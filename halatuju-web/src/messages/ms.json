@@ -1855,9 +1855,9 @@
         "parent_ic_person_mismatch": "IC ibu bapa atau penjaga anda tidak sepadan dengan dokumen pendapatan anda (ditunjukkan merah dalam langkah Dokumen) — sila semak dan muat naik semula.",
         "parent_link_mismatch": "Sijil kelahiran (atau surat penjagaan) anda tidak mengaitkan anda dengan ibu bapa atau penjaga ini — nama atau nombor IC padanya tidak sepadan dengan maklumat anda atau mereka (ditunjukkan merah dalam langkah Dokumen). Sila pastikan ia sijil anda sendiri dan IC orang yang betul, dan muat naik semula yang salah.",
         "parent_name_link_mismatch": "Nama pada IC bapa atau adik-beradik anda tidak sepadan dengan nama bapa anda seperti yang tertera dalam nama anda sendiri (selepas A/L, A/P, bin atau binti) atau pada sijil kelahiran anda (ditunjukkan merah dalam langkah Dokumen) — sila semak sama ada anda memuat naik IC orang yang betul.",
-        "results_slip_unreadable": "Kami tidak dapat membaca slip keputusan anda — sila muat naik semula salinan yang lebih jelas dan lurus dalam langkah Dokumen.",
-        "offer_letter_unreadable": "Kami tidak dapat membaca surat tawaran anda — sila muat naik semula salinan yang lebih jelas dalam langkah Dokumen.",
-        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen.",
+        "results_slip_unreadable": "Kami tidak dapat membaca slip keputusan anda — sila muat naik semula salinan yang lebih jelas dan lurus dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
+        "offer_letter_unreadable": "Kami tidak dapat membaca surat tawaran anda — sila muat naik semula salinan yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.",
+        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
         "parent_ic_missing": "Muat naik IC ibu bapa atau penjaga anda dalam langkah Dokumen.",
         "income_proof_missing": "Muat naik dokumen STR (Sumbangan Tunai Rahmah) anda dalam langkah Dokumen.",
         "income_incomplete": "Lengkapkan bahagian Pendapatan isi rumah dalam langkah Dokumen.",
@@ -1886,7 +1886,7 @@
         "no_application": "Kami tidak dapat menemui permohonan anda.",
         "higher_results_missing": "Muat naik keputusan STPM, Matrikulasi, Asasi atau Diploma anda dalam langkah Dokumen.",
         "higher_results_name_mismatch": "Nama pada keputusan anda tidak sepadan dengan nama anda — sila muat naik semula keputusan anda sendiri dalam langkah Dokumen.",
-        "higher_results_unreadable": "Kami tidak dapat membaca keputusan anda — sila muat naik salinan yang lebih jelas dalam langkah Dokumen.",
+        "higher_results_unreadable": "Kami tidak dapat membaca keputusan anda — sila muat naik salinan yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.",
         "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."
       },
       "given": "Persetujuan diberikan. Terima kasih.",
@@ -2168,7 +2168,7 @@
         },
         "results_slip_unreadable": {
           "title": "Muat naik semula slip keputusan yang lebih jelas",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "results_slip_name_mismatch": {
           "title": "Semak nama pada slip keputusan",
@@ -2192,7 +2192,7 @@
         },
         "income_proof_missing": {
           "title": "Muat naik dokumen STR anda",
-          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Inilah bukti pendapatan yang kami perlukan — slip gaji atau penyata KWSP tidak boleh menggantikannya."
+          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Jika anda tiada STR, dokumen pendapatan pencari nafkah (slip gaji terkini atau penyata KWSP) juga diterima."
         },
         "income_earner_undeclared": {
           "title": "Beritahu kami tentang pendapatan keluarga anda",
@@ -2248,7 +2248,7 @@
         },
         "offer_unreadable": {
           "title": "Surat tawaran sukar dibaca",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "offer_no_identity": {
           "title": "Muat naik surat tawaran peribadi anda",
@@ -2520,7 +2520,7 @@
         },
         "higher_results_unreadable": {
           "title": "Muat naik semula salinan keputusan yang lebih jelas",
-          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "higher_results_name_mismatch": {
           "title": "Semak nama pada keputusan anda",
@@ -4269,7 +4269,6 @@
         "contractual": "kontrak",
         "rules_error": "ralat syarat"
       },
-      "bornState": "Lahir: {state}",
       "reviewActions": "Semakan & tindakan",
       "assignTitle": "Tugaskan penyemak",
       "assignError": "Tidak dapat menukar tugasan.",
@@ -4808,6 +4807,15 @@
       "uncertaintyReasons": "Sebab masih memutuskan",
       "helpUniversity": "Permohonan universiti",
       "helpScholarship": "Permohonan biasiswa",
+      "scholarshipAppliedHold": "Biasiswa dipohon/dipegang",
+      "header": {
+        "nric": "NRIC",
+        "born": "Tempat lahir",
+        "assignedTo": "Penilai ditugaskan",
+        "contact": "Butiran hubungan",
+        "editParentPhone": "Edit telefon ibu bapa",
+        "backShort": "Kembali"
+      },
       "plans": "Rancangan",
       "fears": "Kebimbangan",
       "dailyLife": "Kehidupan harian",
@@ -4919,7 +4927,7 @@
           "results_slip_unreadable": "Slip keputusan tidak dapat dibaca — minta salinan yang lebih jelas.",
           "grades_unverified": "Gred belum disemak automatik dengan slip — sahkan secara visual.",
           "str_present_unverified": "Dokumen STR ada tetapi belum dipadankan dengan isi rumah — sahkan.",
-          "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR (slip gaji atau KWSP tidak boleh menggantikannya).",
+          "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR, atau dokumen pendapatan pencari nafkah sebagai ganti (slip gaji terkini atau penyata KWSP juga diterima).",
           "income_earner_undeclared": "Pelajar belum memberitahu pendapatan siapa yang ditunjukkan (wizard pendapatan belum lengkap) — kami tidak dapat menyemak dokumen sehingga itu.",
           "earner_ic_missing": "Tiada KP dimuat naik untuk: {members} — kami tidak dapat mengesahkan dokumen pendapatan milik keluarga. Minta KP itu.",
           "earner_ic_unreadable": "KP untuk {members} tidak dapat dibaca — minta gambar yang lebih jelas.",
@@ -10439,7 +10447,7 @@
       "slipSays": "slip menyatakan",
       "uncertainNote": "Kami akan semak semula secara manual",
       "cgpaNotOnSlip": "Tiada pada slip ini",
-      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
+      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
     },
     "pathwayCheck": {
       "startYearOne": "Pemberian ini untuk pelajar yang kursusnya bermula pada {year}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan.",
@@ -10532,6 +10540,7 @@
       "close": "Tutup"
     },
     "lockedNote": "Peringkat temu duga anda telah bermula, jadi dokumen ini tidak lagi boleh diubah di sini. Jika ada yang kurang, penyemak anda akan memintanya daripada anda.",
+    "income": { "notSalarySlip": "Ini bukan slip gaji. Muat naik slip gaji mereka, atau tunjukkan pendapatan mereka dengan cara lain.", "cashPointer": "Dokumen yang dimuat naik sebagai slip gaji mereka bukan slip gaji. Jika mereka dibayar tunai atau bekerja secara tidak formal, beritahu kami di sini.", "strNotOnFile": "Kami belum menemui STR anda dalam rekod. Muat naik di bawah; jawapan anda disimpan sebaik sahaja STR itu ada dalam rekod kami.", "strUploadBelow": "Muat naik STR anda di bawah. Tiada STR? Pilih Tidak untuk menunjukkan pendapatan dengan slip gaji." },
     "actionCentre": {
       "takePhoto": "Ambil gambar",
       "section": {

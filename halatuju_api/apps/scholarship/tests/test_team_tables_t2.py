@@ -142,7 +142,7 @@ class AddToReviewers(_Base):
         PartnerAdmin.objects.filter(pk=m.pk).update(first_seen_at=timezone.now())
         self.assertEqual(self.act(self.lead, 'reviewers', m, 'add').status_code, 200)
         m = self.fresh(m)
-        self.assertEqual((m.role, m.permissions), ('reviewer', None))
+        self.assertEqual((m.role, m.permissions), ('reviewer', ['review']))
         self.assertEqual(st.tables(m), ('reviewers', 'mentors'))
 
     def test_the_add_sheet_flags_a_never_signed_in_invitee_and_still_offers_them(self):
@@ -201,7 +201,7 @@ class Remove(_Base):
         r = self.act(self.lead, 'admins', rohini, 'remove')
         self.assertEqual(r.status_code, 200, r.content[:300])
         rohini = self.fresh(rohini)
-        self.assertEqual((rohini.role, rohini.permissions), ('reviewer', None))   # back on the preset
+        self.assertEqual((rohini.role, rohini.permissions), ('reviewer', ['review']))   # back on the preset
         self.assertEqual(st.tables(rohini), ('reviewers',))
 
     def test_rohini_leaves_reviewers_and_becomes_an_admin_with_her_admin_keys(self):
@@ -219,7 +219,7 @@ class Remove(_Base):
         adm = make_admin('admin', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
         self.assertEqual(self.act(self.lead, 'admins', adm, 'remove').status_code, 200)
         adm = self.fresh(adm)
-        self.assertEqual((adm.role, adm.permissions), ('reviewer', None))
+        self.assertEqual((adm.role, adm.permissions), ('reviewer', ['review']))
         self.assertFalse(st.may_do_admin_work(adm))
 
     def test_an_admin_with_qc_leaves_admins_and_becomes_qc_keeping_see_all_for_qc(self):
@@ -227,7 +227,7 @@ class Remove(_Base):
                          permissions=['see_all', 'qc', 'spending', 'payments_prepare'])
         self.assertEqual(self.act(self.lead, 'admins', adm, 'remove').status_code, 200)
         adm = self.fresh(adm)
-        self.assertEqual((adm.role, adm.permissions), ('qc', None))
+        self.assertEqual((adm.role, adm.permissions), ('qc', ['see_all', 'qc']))
 
     def test_the_last_table_is_refused_revoke_instead(self):
         adm = make_admin('admin', owning_org=self.org)
@@ -264,7 +264,7 @@ class Remove(_Base):
         self.assertTrue(dry['finance_check_off'])
         self.assertEqual(self.act(self.lead, 'admins', fin, 'remove').status_code, 200)
         fin = self.fresh(fin)
-        self.assertEqual((fin.role, fin.permissions), ('reviewer', None))
+        self.assertEqual((fin.role, fin.permissions), ('reviewer', ['review']))
         self.assertFalse(fin.has_perm('payments_approve'))
 
     def test_td475_an_admin_holding_approve_leaving_admins_says_the_credit_check_goes(self):
@@ -443,12 +443,12 @@ class Invitations(TestCase):
         self.assertEqual(st.tables(row), ('admins',))
         rev, _, _ = staff_reinvite.provision(None, email='new.rev@x.test', name='N', role='reviewer',
                                              org=None, owning_org=self.org)
-        self.assertIsNone(rev.permissions)
+        self.assertEqual(rev.permissions, ['review'])                  # S6a: the preset as a list
 
     def test_only_an_admin_starts_below_its_preset(self):
         self.assertEqual(st.invite_permissions('admin'), ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
-        self.assertIsNone(st.invite_permissions('reviewer'))
-        self.assertIsNone(st.invite_permissions('finance'))
+        self.assertEqual(st.invite_permissions('reviewer'), ['review'])   # S6a: the preset as a list
+        self.assertEqual(st.invite_permissions('finance'), ['payments_approve'])
 
     def test_an_old_pending_finance_or_qc_invitation_still_accepts_onto_todays_preset(self):
         for role in ('finance', 'qc', 'admin'):

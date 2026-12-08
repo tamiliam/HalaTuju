@@ -51,6 +51,8 @@
   "1.39.0": {
     "digest": "4113b9f210842f90dd1f12514972f6cf9617027c1a0457b2c398d4a4b4bfa3c7",
     "note": "Semester method Phase 1 (2026-12-01): vision/judge.py only. The ten semester_* keys the new semester reader stores (how each detail was read, the kind of page, the capture, the cut-off, the CGPA's label and term) join judge.BOOKKEEPING_FIELDS, so they never make a read count as filled; doc_student_verdict gains a semester_result branch (another kind of page AND no CGPA read is wrong_doc). A results slip, offer letter or any other read carries none of these keys, so no answer this model gives can move.",
-    "also_ok": []
+    "also_ok": [
+      {"digest": "4113b9f210842f90dd1f12514972f6cf9617027c1a0457b2c398d4a4b4bfa3c7", "note": "TD-952 (2026-12-08, branch td952-render, unshipped): no file of this model changed, so the digest and version stay. A picture this model is shown of a PDF saved again (an incremental update, refused before as edited) is now drawn from pdfium's own saved copy, after the whole render gate passes on that copy (pdf_render_check.render_route, offer_parse 2.10.12); its text layer stays empty where the update rewrote what the text walk reads."}
+    ]
   }
 }

@@ -168,7 +168,7 @@ Top course choices (student's ranking): {top_choices}
 While still deciding (student's words): {deliberation}
 Other scholarships applied for / held: {other_scholarships}
 Help the student asked us for: {help_wanted}
-Interest-quiz signals (the student's strongest interests + work style): {quiz_interests}
+Interest-quiz signals (the student's strongest interests{quiz_work_style}): {quiz_interests}
 
 Aspirations (student's words): {aspirations}
 Plan to get there (student's words): {plans}

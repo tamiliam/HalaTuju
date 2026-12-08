@@ -61,7 +61,8 @@ def judge_pages(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool,
     own copy of it (b'' when none came back), which the caller reads instead (`pdf_rebuild_text`); a caller that
     cannot must hide every judged page then. The one production caller is the S-visible read
     (`pdf_pages._layer_read`). ``copy_of``: the upload ``data`` is pdfium's copy of; its letters are then compared
-    per page and its child charged to the upload's budget."""
+    per page and its child charged to the upload's budget. Item 4 batch 2, review round 2: when ``reader`` filed the
+    rows one number down (`_shifted`) and pdfium says it kept the table as written, every judged page is hidden."""
     from . import pdfium_run
     hidden, state = set(), {}
     for i in list(judged) if reader is not None else ():
@@ -84,6 +85,16 @@ def judge_pages(data: bytes, page_count: int, judged: dict, oc_may_be_off: bool,
     if answer is None:                      # the child failed or was killed: undecidable is hidden
         return hidden | set(wanted), None
     hidden |= set(answer[1]['hidden']) & set(wanted)
+    if copy_of is None and _shifted(reader) and not (isinstance(answer[0], dict) and answer[0].get('own')):
+        # item 4 batch 2, review round 2: the gate filed the rows one number down because pdfium rebuilds such a
+        # table, but pdfium says it kept the table as written: the two read other objects, so nothing is trusted
+        return hidden | set(wanted), None
     if copy_of is not None:                 # the copy: pdfium's letters must be pypdf's, page by page
         return hidden | (pdf_rebuild_text.hidden(answer[0], {i: judged[i] for i in wanted}) & set(wanted)), None
     return hidden, pdf_rebuild_text.copy_of(answer[0])
+
+
+def _shifted(reader) -> bool:
+    """Did the gate's reader file the cross-reference rows one number down (`pdf_xref_rows.Walk.shifted`)?"""
+    walk = getattr(getattr(reader, '_identity', None), 'walk', None)
+    return bool(getattr(walk, 'shifted', False))
