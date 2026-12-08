@@ -282,6 +282,7 @@ class Work(SimpleTestCase):
         one = identity.Identity.__new__(identity.Identity)
         one.reader = guards.GateReader(gen.many_headers(1))
         one.headers, one.owners, one.breaks, one.reader._counted.refused = {}, [], None, None
+        one.odd = False                                        # TD-952 fix round 1: build() marks a non-plain header
         one.reader._counted.getvalue = lambda: body
         one.build()
         self.assertEqual(len(one.headers[7]), identity.MAX_CANDIDATES)

@@ -37,6 +37,7 @@ from .pdf_jbig2 import charge_document as jbig2_document
 from .pdf_jpx import JPX, MAX_PAGE_JPX_WORK, charge_document, jpx_charge
 from .pdf_layer_guards import OverBudget, _get
 from .pdf_matrix import _ctm_point, _det, _mul, _stretch
+from .pdf_object_identity import RESAVED_WHY, recording
 
 # ── Caps: about 2x the corpus maximum. Each "corpus" figure is the real maximum over the 533 PDFs' pages 1-3 and
 #    last (778 pages), measured 2026-11-19 on pypdf 5.9.0 and 6.21.4 alike.
@@ -121,14 +122,16 @@ class Refused(ValueError):
 #    identity and row checks) runs again on that copy, and only a copy that passes is rendered. pdfium renders the
 #    copy's objects, the very ones the walk charged, so a hostile page that only pdfium would draw is refused there
 #    by the same caps. A closed list: any other refusal stays a refusal.
+#    Fix round 1 (review: the AI and the officer could see different text). A Job 2 reason alone does not make a
+#    file a genuine re-save: a forged file can give one too (two copies of a number where pdfium, rebuilding, keeps
+#    the last; a header whose gaps only pdfium reads as white space; a decoy '%/Root' comment met before a forgery
+#    refusal). So the upload's gate runs RECORDING the Job 2 reasons (`pdf_object_identity.recording`), not stopping
+#    at the first, and the copy is taken only when no other reason fires anywhere AND the file has the shape of a
+#    genuine incremental save (`pdf_object_identity.Identity.resave_shape`: pdfium does not rebuild, every header is
+#    plain, each number written twice has its newest row on a plain copy that pypdf read too), AND pdfium says it
+#    did not rebuild the file. Every other case keeps the old refusal.
 #: The Job 2 refusals (``render_refusal``'s reason, whole). Anything else is Job 1 and stays refused.
-RESAVED = tuple(re.compile(p) for p in (
-    r'OverBudget: object \d+ has a cross-reference row that is not its one copy',
-    r'OverBudget: object \d+ has more than one copy',
-    r'OverBudget: object \d+ is in use in more than one generation',
-    r'OverBudget: object \d+ is free in a newer cross-reference row',
-    r'OverBudget: a trailer names another document root',
-))
+RESAVED = tuple(re.compile('OverBudget: ' + p.pattern) for p in RESAVED_WHY)
 AS_IS, COPY, REFUSED = 'as_is', 'copy', 'refused'
 
 
@@ -143,34 +146,63 @@ def resaved(reason) -> bool:
     return bool(reason) and any(p.fullmatch(reason) for p in RESAVED)
 
 
-def pdfium_copy(data: bytes) -> bytes:
-    """pdfium's own copy of ``data`` (`pdf_rebuild_text.op_letters` with ``save``: ``FPDF_SaveAsCopy``, a full
-    save under one fresh cross-reference table), b'' when none came (the child failed, the save failed, past
-    `pdf_rebuild_text.max_copy`). Asked on the bytes pdfium is handed (`pdf_doubled_file.frame`)."""
+def pdfium_copy(data: bytes) -> tuple:
+    """(pdfium's own copy of ``data``, whether pdfium REBUILT the upload): the copy by `pdf_rebuild_text.op_letters`
+    with ``save`` (``FPDF_SaveAsCopy``, a full save under one fresh cross-reference table), b'' when none came (the
+    child failed, the save failed, past `pdf_rebuild_text.max_copy`); the flag pdfium's own word (``own``:
+    ``FPDF_DocumentHasValidCrossReferenceTable`` false), True when no answer came. Asked on the bytes pdfium is
+    handed (`pdf_doubled_file.frame`)."""
     from . import pdfium_run
     from .pdf_doubled_file import frame
     from .pdf_rebuild_text import copy_of, max_copy
     got = pdfium_run.ask(data, [{'op': 'letters', 'rebuilt': True, 'save': True,
                                  'max_copy': max_copy(len(frame(data)))}])
-    return (copy_of(got[0]) or b'') if got else b''
+    if not got or not isinstance(got[0], dict):
+        return b'', True
+    return copy_of(got[0]) or b'', bool(got[0].get('own'))
+
+
+def _recorded_gate(data: bytes, pick) -> tuple:
+    """(count, a reason other than Job 2, the first Job 2 reason, why the file is not a genuine re-save): the upload's
+    gate run RECORDING the Job 2 reasons (`pdf_object_identity.recording`). Never raises."""
+    from .pdf_doubled_file import frame
+    from .pdf_xref_rows import pdfium_startxref
+    with recording() as saves:
+        n, why = render_refusal(data, pick)
+    if why is not None or not saves.reasons:
+        return n, why, None, None
+    first = f'OverBudget: {saves.reasons[0]}'[:200]
+    try:
+        shape = saves.identity.resave_shape(saves.numbers) if saves.identity is not None else 'no identity check'
+    except Exception as e:      # past the lookup budget: not shown to be a re-save
+        shape = f'{type(e).__name__}: {e}'
+    if shape is None and pdfium_startxref(frame(data)) is None:
+        shape = 'the renderer rebuilds its table'
+    return n, None, first, shape
 
 
 def render_route(data: bytes, pick) -> Route:
-    """The route of ``data``'s pages ``pick(count)`` to pdfium (TD-952). AS_IS when `render_refusal` passes them;
-    for a Job 2 refusal (`resaved`) COPY when pdfium's copy passes `render_refusal` for ``pick`` of ITS count, else
-    REFUSED (the upload's reason, and why the copy failed); REFUSED for any other refusal. Never raises."""
-    n, why = render_refusal(data, pick)
-    if why is None:
-        return Route(AS_IS, n, data, None, None)
-    if not resaved(why):
+    """The route of ``data``'s pages ``pick(count)`` to pdfium (TD-952). AS_IS when `render_refusal` passes them.
+    COPY when the upload's gate, recording the Job 2 reasons (`resaved`), met at least one and nothing else, the file
+    has the shape of a genuine re-save (`pdf_object_identity.Identity.resave_shape`, fix round 1), pdfium says it did
+    not rebuild it, and pdfium's copy passes `render_refusal` for ``pick`` of ITS count. Else REFUSED (the upload's
+    first reason, and why it was not copied). Never raises."""
+    n, why, first, shape = _recorded_gate(data, pick)
+    if why is not None:
         return Route(REFUSED, 0, None, None, why)
-    copy = pdfium_copy(data)
+    if first is None:
+        return Route(AS_IS, n, data, None, None)
+    if shape is not None:
+        return Route(REFUSED, 0, None, None, f'{first} (not a plain re-save: {shape})'[:200])
+    copy, rebuilt = pdfium_copy(data)
     if not copy:
-        return Route(REFUSED, 0, None, None, f'{why} (no pdfium copy)'[:200])
+        return Route(REFUSED, 0, None, None, f'{first} (no pdfium copy)'[:200])
+    if rebuilt:
+        return Route(REFUSED, 0, None, None, f'{first} (not a plain re-save: the renderer rebuilt it)'[:200])
     m, copy_why = render_refusal(copy, pick)
     if copy_why is not None:
-        return Route(REFUSED, 0, None, None, f'{why} (pdfium copy: {copy_why})'[:200])
-    return Route(COPY, m, copy, data, why)
+        return Route(REFUSED, 0, None, None, f'{first} (pdfium copy: {copy_why})'[:200])
+    return Route(COPY, m, copy, data, first)
 
 
 def render_refusal(data: bytes, pick) -> tuple:

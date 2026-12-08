@@ -2,8 +2,10 @@
 
 The render gate keeps Job 1 (a text layer that can differ from what is drawn; every crash and cost guard). Job 2
 (refusing a re-saved, incrementally updated or joined file) is replaced: such a file is drawn from pdfium's own
-copy, which passes the whole gate first, and its text layer is never read, so no rules lane can lock a value
-from it. Synthetic files only (filled rectangles and one invented line of text); the four real re-saved cases are
+copy, which passes the whole gate first. Its text layer goes through the strict gate as before: hidden when the
+update rewrote something the text walk reads, so no rules lane can lock a value from it (an update of only a
+picture's soft mask keeps its text). Fix round 1: COPY only for the shape of a genuine re-save (no rebuild, plain
+headers, each rewritten number's newest row on one plain copy, no other refusal behind a Job 2 one). Synthetic files only (filled rectangles and one invented line of text); the four real re-saved cases are
 read in place from $HALATUJU_FIXTURES_ROOT when it is set (unset: nothing is measured), and only ids, counts and
 yes/no answers are ever asserted, never a document's text.
 """
@@ -120,7 +122,7 @@ class AResavedFileIsDrawn(SimpleTestCase):
 
     def test_no_copy_is_refused(self):
         pdf = gen.incremental()
-        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=b''):
+        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=(b'', False)):
             route = render_route(pdf, ALL)
             self.assertEqual(route.kind, REFUSED)
             self.assertTrue(route.reason.endswith('(no pdfium copy)'))
@@ -128,32 +130,57 @@ class AResavedFileIsDrawn(SimpleTestCase):
         with mock.patch.object(pdfium_run, 'ask', return_value=None):      # the child failed or ran out of time
             self.assertEqual(render_route(pdf, ALL).kind, REFUSED)
 
+    def test_a_copy_pdfium_rebuilt_is_refused(self):
+        """Fix round 1 (a): pdfium's own word that it rebuilt the upload (the last copy of a number won) refuses."""
+        pdf = gen.incremental()
+        copy, own = pdf_render_check.pdfium_copy(pdf)
+        self.assertTrue(copy)
+        self.assertFalse(own)                                  # a genuine save: pdfium read its own table
+        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=(copy, True)):
+            route = render_route(pdf, ALL)
+        self.assertEqual(route.kind, REFUSED)
+        self.assertTrue(route.reason.endswith('(not a plain re-save: the renderer rebuilt it)'))
+
 
 class TheCrashGuardsHold(SimpleTestCase):
     """Question 2: a Job 2 file cannot dodge a crash or cost guard. The whole gate runs on pdfium's copy, the very
     objects pdfium renders; a page only pdfium would draw is walked there and refused by the same caps."""
 
-    def test_a_heavy_update_is_refused_on_the_copy(self):
+    def test_a_heavy_update_is_refused(self):
+        """The recording gate (fix round 1) walks on past the Job 2 reason, into the update's heavy page: the cap
+        refuses the upload itself, before any copy."""
         pdf = _heavy_update()
         self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))
-        route = render_route(pdf, ALL)
-        self.assertEqual(route.kind, REFUSED)
-        self.assertIn('(pdfium copy: ', route.reason)
+        with mock.patch.object(pdfium_run, 'ask', wraps=pdfium_run.ask) as ask:
+            route = render_route(pdf, ALL)
+        self.assertEqual((route.kind, route.reason), (REFUSED, 'OverBudget: past the render paint_px cap'))
+        self.assertFalse([c for c in ask.call_args_list if c.args[1][0]['op'] == 'letters'])
         self.assertIsNone(pdf_pages.pdf_first_page_png(pdf))
         self.assertEqual(pdf_pages.pdf_page_pngs(pdf, 3), [])
         self.assertIsNone(pdf_pages.pdf_pages_png(pdf))
 
-    def test_a_page_only_pdfium_draws_is_walked_on_the_copy(self):
-        """Review round 3's hides: pypdf (the gate's own reader) reads a LIGHT page, pdfium a HEAVY one. The upload
-        is refused for a Job 2 reason, but the copy holds pdfium's heavy page, so the copy is refused by a cap."""
+    def test_a_page_only_pdfium_draws_is_refused_before_any_copy(self):
+        """Review round 3's hides: pypdf (the gate's own reader) reads a LIGHT page, pdfium a HEAVY one, after a
+        rebuild. Fix round 1: not the shape of a genuine re-save, so refused with no copy asked for."""
         for name, pdf in (('second page header', gen.high_byte_header()),
                           ('second trailer root', gen.high_byte_trailer(b'/Root'))):
-            with self.subTest(name=name):
+            with self.subTest(name=name), mock.patch.object(pdfium_run, 'ask', wraps=pdfium_run.ask) as ask:
                 self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))
                 route = render_route(pdf, ALL)
                 self.assertEqual(route.kind, REFUSED)
-                self.assertIn('(pdfium copy: ', route.reason)
+                self.assertIn('(not a plain re-save: ', route.reason)
+                self.assertFalse([c for c in ask.call_args_list if c.args[1][0]['op'] == 'letters'])
                 self.assertIsNone(pdf_pages.pdf_first_page_png(pdf))
+
+    def test_a_heavy_copy_is_refused_on_the_copy(self):
+        """Should a copy ever hold what the upload's gate did not walk, the whole gate on the copy still refuses."""
+        pdf = gen.incremental()
+        heavy = gen._base(gen.GenDoc(), gen.page()).obj(5, 0, gen.gen_stream(gen.HEAVY)).table(
+            gen.ents(1, 2, 3, 5)).bytes()
+        with mock.patch.object(pdf_render_check, 'pdfium_copy', return_value=(heavy, False)):
+            route = render_route(pdf, ALL)
+        self.assertEqual(route.kind, REFUSED)
+        self.assertIn('(pdfium copy: OverBudget: past the render paint_px cap)', route.reason)
 
     def test_the_copy_runs_the_whole_gate(self):
         pdf, seen = gen.incremental(), []
@@ -167,9 +194,97 @@ class TheCrashGuardsHold(SimpleTestCase):
         self.assertEqual(seen, [pdf, route.source])
 
 
+def _amount(rm: bytes) -> bytes:
+    """An invented amount line in the standard font (no personal data)."""
+    return gen.gen_stream(b'BT /F1 18 Tf 72 700 Td (JUMLAH BIASISWA RM ' + rm + b') Tj ET')
+
+
+def _two_copies_rebuilt() -> bytes:
+    """Attack A: the table names object 5 'RM 100'; after %%EOF an UNNAMED copy says 'RM 900', then more than
+    4 KB of junk, so pdfium finds no startxref, rebuilds, and the last copy wins."""
+    d = gen._base(gen.GenDoc(), FONT_PAGE).obj(4, 0, FONT).obj(5, 0, _amount(b'100')).table(gen.ents(1, 2, 3, 4, 5))
+    return d.bytes() + b'5 0 obj\n' + _amount(b'900') + b'\nendobj\n' + gen.LONG_TAIL
+
+
+def _odd_header_named(sep: bytes, clean_copy: bool = True) -> bytes:
+    """Attack B: the table names a '5<sep>0<sep>obj' header saying 'RM 900'; with ``clean_copy`` a plain
+    '5 0 obj' saying 'RM 100' follows it, unnamed. pdfium does not rebuild."""
+    d = gen._base(gen.GenDoc(), FONT_PAGE).obj(4, 0, FONT)
+    d.off[(5, 0)] = len(d.out)
+    d.out += b'5' + sep + b'0' + sep + b'obj\n' + _amount(b'900') + b'\nendobj\n'
+    if clean_copy:
+        d.out += b'5 0 obj\n' + _amount(b'100') + b'\nendobj\n'
+    return d.table(gen.ents(1, 2, 3, 4, 5)).bytes()
+
+
+def _decoy_over_orphan() -> bytes:
+    """A forgery (an object stream no row names packs a second page 3, which pdfium's rebuild reads) behind a
+    decoy: a comment '%/Root 99 0 R' before it, which meets the Job 2 trailer reason first (`gen.orphan_object_stream`
+    with the decoy in front)."""
+    packed = b'3 0 ' + gen.page(contents=b'7 0 R')
+    stm = gen.gen_stream(packed, b'<< /Type /ObjStm /N 1 /First 4')
+    return gen._one_table([('c', b'%/Root 99 0 R\n'), ('p', gen._o(3, gen.page(contents=b'6 0 R'))),
+                           ('l', gen._o(6, gen.gen_stream(gen.LIGHT))), ('h', gen._o(7, gen.gen_stream(gen.HEAVY))),
+                           ('s', gen._o(9, stm))], [(3, 'p'), (6, 'l')])
+
+
+def _smask_update() -> bytes:
+    """A page of ``TEXT`` and a 1x1 picture whose soft mask (object 7) an incremental update rewrites; nothing the
+    text layer reads is written twice."""
+    res = b'/Font << /F1 4 0 R >> /XObject << /Im1 6 0 R >>'
+    img = b'<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 ' \
+          b'/SMask 7 0 R'
+    mask = b'<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8'
+    d = gen._base(gen.GenDoc(), gen.page(res)).obj(4, 0, FONT)
+    d.obj(5, 0, gen.gen_stream(TEXT + b'\nq 50 0 0 50 72 500 cm /Im1 Do Q'))
+    d.obj(6, 0, gen.gen_stream(b'\x00\x00\x00', img)).obj(7, 0, gen.gen_stream(b'\x00', mask))
+    d.table(gen.ents(1, 2, 3, 4, 5, 6, 7))
+    return d.obj(7, 0, gen.gen_stream(b'\xff', mask)).table([(7, 'n', 0, (7, 0))]).bytes()
+
+
+class NotAPlainResave(SimpleTestCase):
+    """Fix round 1: COPY only for the shape of a genuine re-save, where the AI and the officer see the same thing.
+    Each crafted file carries ordinary text; each is refused, and pdfium is never asked for a copy."""
+
+    def _refused_without_copy(self, pdf):
+        self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))    # before round 1: on to a copy
+        with mock.patch.object(pdfium_run, 'ask', wraps=pdfium_run.ask) as ask:
+            route = render_route(pdf, ALL)
+        self.assertEqual((route.kind, route.source, route.account), (REFUSED, None, None))
+        self.assertFalse([c for c in ask.call_args_list if c.args[1][0]['op'] == 'letters'])
+        self.assertIsNone(pdf_pages.pdf_first_page_png(pdf))
+        return route
+
+    def test_attack_a_two_copies_and_a_rebuild(self):
+        route = self._refused_without_copy(_two_copies_rebuilt())
+        self.assertIn('(not a plain re-save: the renderer rebuilds its table)', route.reason)
+
+    def test_attack_b_the_row_names_an_odd_header(self):
+        for sep in (b'\x80', b'\xff'):
+            with self.subTest(sep=sep):
+                self._refused_without_copy(_odd_header_named(sep))
+
+    def test_a_single_odd_header(self):
+        self._refused_without_copy(_odd_header_named(b'\x80', clean_copy=False))
+
+    def test_a_decoy_cannot_hide_a_forgery(self):
+        route = self._refused_without_copy(_decoy_over_orphan())      # the strict gate meets the decoy first
+        self.assertEqual(route.reason, 'OverBudget: an object stream the cross-reference does not name')
+
+    def test_a_genuine_plain_save_is_still_drawn(self):
+        pdf = _text_file(True, second=b'BT /F1 18 Tf 72 700 Td (JUMLAH BIASISWA RM 100) Tj ET')
+        self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))
+        route = render_route(pdf, ALL)
+        self.assertEqual((route.kind, route.count, route.account), (COPY, 1, pdf))
+        self.assertTrue(pdf_pages.pdf_first_page_png(pdf).startswith(PNG))
+
+
 class NoTextLayerIsTrusted(SimpleTestCase):
-    """Question 3: on the new path every page is hidden; only the picture goes on (the Vision / AI read). No rules
-    lane locks from text: no page texts, no layout, no ink, no words."""
+    """Question 3: the picture goes on (the Vision / AI read). A re-saved file's text layer is read only through the
+    strict gate: when the update rewrites something the text walk reads (the page's contents), every page is hidden
+    and no rules lane locks from text (no page texts, no layout, no ink, no words). Fix round 1: this is NOT 'a
+    re-saved file has no text layer'. An update that rewrites only a picture's soft mask leaves the text objects
+    written once, and their text still reads (the same text pdfium draws)."""
 
     def test_the_control_file_has_a_text_layer(self):
         pdf = _text_file(False)
@@ -177,7 +292,14 @@ class NoTextLayerIsTrusted(SimpleTestCase):
         self.assertIn('CONTOH', pdf_pages.pdf_text_layer(pdf))
         self.assertTrue(pdf_pages.first_page_drawn(pdf))
 
-    def test_a_resaved_file_has_none(self):
+    def test_an_update_of_only_a_soft_mask_keeps_its_text(self):
+        pdf = _smask_update()
+        self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))
+        self.assertEqual(render_route(pdf, ALL).kind, COPY)
+        self.assertIn('CONTOH', pdf_pages.pdf_text_layer(pdf))
+        self.assertTrue(pdf_pages.first_page_drawn(pdf))
+
+    def test_an_update_of_the_page_contents_has_none(self):
         for name, pdf in (('text update', _text_file(True)), ('incremental', gen.incremental())):
             with self.subTest(name=name):
                 self.assertEqual(render_route(pdf, ALL).kind, COPY)
