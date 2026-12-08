@@ -218,7 +218,7 @@ class TestTheRulesStillHold(_Base):
         self.assertEqual(self.assign(self.new, app, self.lead.pk).status_code, 403)   # no assign door
         not_reviewer = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now())
         self.assertEqual(self.assign(self.lead, app, not_reviewer.pk).json()['code'], 'bad_assignee')
-        never_in = make_admin('reviewer', owning_org=self.org)
+        never_in = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self.assign(self.lead, app, never_in.pk).json()['code'], 'not_signed_in')
 
     def test_qc_separation_is_unchanged(self):

@@ -57,7 +57,8 @@ class MyProgrammes(TestCase):
         ended.ended_at = timezone.now()
         ended.save(update_fields=['ended_at'])                                  # not current: g4 stays out
 
-        cls.both = make_admin('reviewer', owning_org=cls.org, mentor=Mentor.objects.create(organisation=cls.org))
+        cls.both = make_admin('reviewer', owning_org=cls.org, mentor=Mentor.objects.create(organisation=cls.org),
+                              first_seen_at=timezone.now())   # S6b: a member
         make_application('assigned', cohort=c1, reviewer=cls.both)
         MentorAssignment.objects.create(application=_scholar(c2), mentor=cls.both.mentor)
 

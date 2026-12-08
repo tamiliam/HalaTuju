@@ -92,7 +92,8 @@ class _Credits(TestCase):
         SponsorProgrammeMembership.objects.create(sponsor=cls.sponsor, programme=cls.gift, status='approved')
         cls.maker = make_admin('admin', owning_org=cls.org)
         cls.lead = make_admin('org_admin', owning_org=cls.org)
-        # Payments Approve, NOT signed in: it approves, and arms no check (TD-560).
+        # Payments Approve, NOT signed in: it arms no check (TD-560) and, since S6b A2, holds no key at all
+        # (an invitee is not a member), so it never signs. The one-step approver below is `lead`.
         cls.payer = _exact(make_admin('finance', owning_org=cls.org), ['payments_approve'], signed_in=False)
 
     def _record(self, admin=None):
@@ -129,15 +130,18 @@ class TestQAMaker(_Credits):
 
 
 class TestQCApprover(_Credits):
-    def test_never_signed_in_edge_payments_approve_countersigns_and_the_money_email_waits_for_the_commit(self):
-        # THE NEVER-SIGNED-IN EDGE (review SF5): `payer` has never signed in, so it arms no check (TD-560)
-        # and the credit goes straight to approval. The reachable path, two signed-in holders, is
-        # `TestTwoSignedInHolders` below.
+    def test_never_signed_in_edge_is_closed_and_the_money_email_waits_for_the_commit(self):
+        # THE NEVER-SIGNED-IN EDGE (review SF5), closed by S6b A2: `payer` has never signed in, so it arms
+        # no check (TD-560) AND holds no key, so it cannot countersign. The organisation admin, who arms
+        # nothing either, does. The path with two signed-in holders is `TestTwoSignedInHolders` below.
         credit = self._record()
         self._sign(credit, self.maker)
+        self.assertEqual(self._refusal(self._sign, credit, self.payer), 'wrong_role')
+        credit.refresh_from_db()
+        self.assertEqual(credit.status, Donation.STATUS_ADMIN_SIGNED)
         with mock.patch('apps.scholarship.sponsor_notify.send_credit_confirmed') as sent:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                self._sign(credit, self.payer)
+                self._sign(credit, self.lead)
             sent.assert_not_called()               # TD-561: never while the row lock is held
             for cb in callbacks:
                 cb()
@@ -176,7 +180,7 @@ class TestTD561Lock(_Credits):
         stale = Donation.objects.get(pk=credit.pk)
         self._sign(credit, self.maker)
         with self.captureOnCommitCallbacks(execute=True):
-            self._sign(credit, self.payer)
+            self._sign(credit, self.lead)
         self.assertEqual(self._refusal(svc.cancel_admin_credit, stale, self.maker), 'bad_state')
         credit.refresh_from_db()
         self.assertEqual(credit.status, Donation.STATUS_CONFIRMED)
@@ -199,13 +203,14 @@ class TestServedFlags(_Credits):
 
         def flags(detail):
             return {k: detail['credits'][0][k] for k in ('can_sign', 'blocked', 'can_void')}
-        maker, lead, payer = self._detail(self.maker), self._detail(self.lead), self._detail(self.payer)
+        maker, lead = self._detail(self.maker), self._detail(self.lead)
         self.assertEqual((maker['can_record_credit'], flags(maker)),
                          (True, {'can_sign': True, 'blocked': None, 'can_void': True}))
         self.assertEqual((lead['can_record_credit'], flags(lead)),
                          (False, {'can_sign': False, 'blocked': None, 'can_void': True}))
-        self.assertEqual((payer['can_record_credit'], flags(payer)),
-                         (False, {'can_sign': False, 'blocked': None, 'can_void': False}))
+        # S6b A2: the never-signed-in payer holds no key, so the page itself is shut to them.
+        self.assertEqual(authed_client(self.payer).get(f'/api/v1/admin/sponsors/{self.sponsor.pk}/').status_code,
+                         403)
 
     def test_the_approver_is_told_the_check_comes_first(self):
         _exact(make_admin('finance', owning_org=self.org), ['payments_approve'])               # arms
@@ -216,7 +221,7 @@ class TestServedFlags(_Credits):
     def test_the_maker_is_not_offered_a_second_signature(self):
         self._sign(self._record(), self.maker)
         self.assertFalse(self._detail(self.maker)['credits'][0]['can_sign'])
-        self.assertTrue(self._detail(self.payer)['credits'][0]['can_sign'])
+        self.assertTrue(self._detail(self.lead)['credits'][0]['can_sign'])
 
 
 @HTTP
@@ -228,11 +233,11 @@ class TestTD503Card(_Credits):
     def test_each_seat_counts_the_credits_waiting_for_it(self):
         credit = self._record()
         self.assertEqual(self._card(self.maker), {'count': 1})
-        self.assertEqual(self._card(self.payer), {'count': 0})
+        self.assertEqual(self._card(self.lead), {'count': 0})
         self._sign(credit, self.maker)
         self.assertEqual(self._card(self.maker), {'count': 0})
-        self.assertEqual(self._card(self.payer), {'count': 1})
         self.assertEqual(self._card(self.lead), {'count': 1})
+        self.assertIsNone(self._card(self.payer))   # S6b A2: never signed in, so no seat and no card
         self.assertIsNone(self._card(make_admin('reviewer', owning_org=self.org)))
 
 
@@ -359,11 +364,14 @@ class TestAPersonInReviewersAndAdmins(_Credits):
         self.assertEqual((_seats(keyed)['record'], _seats(keyed)['cancel']), (True, True))
         self.assertEqual((_seats(plain)['record'], _seats(plain)['cancel']), (False, False))
 
-    def test_holding_an_admins_switch_seats_the_person_in_admins(self):
+    def test_holding_an_admins_switch_never_seats_the_person_in_admins(self):
+        """S6b, owner Q8: a key alone never seats anyone (before S6b the Sponsors switch seated them at
+        Admins). The switch still works its seat (`test_the_stored_key_decides_not_the_label`)."""
         from apps.courses import staff_tables
         keyed = _exact(make_admin('reviewer', owning_org=self.org), ['review', 'sponsors.view', 'sponsors.edit'])
         plain = make_admin('reviewer', owning_org=self.org)
-        self.assertEqual((staff_tables.in_admins(keyed), staff_tables.in_reviewers(keyed)), (True, True))
+        self.assertEqual((staff_tables.in_admins(keyed), staff_tables.in_reviewers(keyed)), (False, True))
+        self.assertTrue(_seats(keyed)['record'])
         self.assertEqual((staff_tables.in_admins(plain), staff_tables.in_reviewers(plain)), (False, True))
 
 
@@ -428,7 +436,7 @@ class TestAdversarialRound(_Credits):
         self._sign(credit, self.maker)
         with mock.patch('apps.scholarship.sponsor_notify.send_credit_confirmed', side_effect=RuntimeError):
             with self.captureOnCommitCallbacks(execute=True) as callbacks:
-                self._sign(credit, self.payer)
+                self._sign(credit, self.lead)
         self.assertEqual(len(callbacks), 1)
         credit.refresh_from_db()
         self.assertEqual(credit.status, Donation.STATUS_CONFIRMED)

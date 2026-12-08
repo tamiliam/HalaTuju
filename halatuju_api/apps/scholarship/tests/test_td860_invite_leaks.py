@@ -40,17 +40,17 @@ def _assert_clean_log(test, cm, *, pk):
 
 class StaffInvitationLogTest(TestCase):
     def test_record_invitation_failure_logs_the_id_and_class(self):
-        admin = make_admin('reviewer', email=EMAIL)
+        admin = make_admin('reviewer', email=EMAIL, first_seen_at=None)
         with mock.patch('apps.scholarship.invitations.create_or_refresh', _boom), \
                 self.assertLogs(LOGGER, level='WARNING') as cm:
-            out = views_admin._record_invitation(
-                admin, 'reviewer', None, invited_by=None, credential_issued=False)
-        self.assertIsNone(out)
+            with self.assertRaises(BoomError):   # S6b-2c: transactional, no longer swallowed
+                views_admin._record_invitation(
+                    admin, 'reviewer', None, invited_by=None, credential_issued=False)
         _assert_clean_log(self, cm, pk=admin.pk)
         self.assertIn('Could not record the invitation', '\n'.join(cm.output))
 
     def test_loading_invitations_failure_logs_the_class_only(self):
-        admin = make_admin('reviewer', email=EMAIL)
+        admin = make_admin('reviewer', email=EMAIL, first_seen_at=None)
         with mock.patch('apps.scholarship.models.Invitation.objects') as objs, \
                 self.assertLogs(LOGGER, level='WARNING') as cm:
             objs.filter.side_effect = _boom
@@ -61,14 +61,14 @@ class StaffInvitationLogTest(TestCase):
 
     @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
     def test_closing_the_invitation_failure_logs_the_id_and_class(self):
-        admin = make_admin('reviewer', email=EMAIL)
+        admin = make_admin('reviewer', email=EMAIL, first_seen_at=None)
         self.assertIsNone(admin.first_seen_at)
         with mock.patch('apps.scholarship.invitations.accept_for_admin', _boom), \
                 self.assertLogs(LOGGER, level='WARNING') as cm:
             resp = authed_client(admin).get('/api/v1/admin/role/')
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 503)   # S6b: the first sign-in is refused whole, retryable
         _assert_clean_log(self, cm, pk=admin.pk)
-        self.assertIn('Could not close the invitation', '\n'.join(cm.output))
+        self.assertIn('First sign-in refused', '\n'.join(cm.output))
 
 
 class SendErrorTextTest(TestCase):

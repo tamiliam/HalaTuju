@@ -53,22 +53,22 @@ class OrgFenceMixin:
             name='Super', email='super@x.com')
         cls.admin_a = PartnerAdmin.objects.create(
             supabase_user_id='admin-a', role='admin', is_active=True, owning_organisation=cls.org_a,
-            name='Admin A', email='admina@x.com')
+            name='Admin A', email='admina@x.com', first_seen_at=timezone.now())
         cls.admin_b = PartnerAdmin.objects.create(
             supabase_user_id='admin-b', role='admin', is_active=True, owning_organisation=cls.org_b,
-            name='Admin B', email='adminb@x.com')
+            name='Admin B', email='adminb@x.com', first_seen_at=timezone.now())
         cls.qc_a = PartnerAdmin.objects.create(
             supabase_user_id='qc-a', role='qc', is_active=True, owning_organisation=cls.org_a,
-            name='QC A', email='qca@x.com')
+            name='QC A', email='qca@x.com', first_seen_at=timezone.now())
         cls.reviewer_a = PartnerAdmin.objects.create(
             supabase_user_id='rev-a', role='reviewer', is_active=True, owning_organisation=cls.org_a,
-            name='Reviewer A', email='reva@x.com')
+            name='Reviewer A', email='reva@x.com', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
             name='Partner', email='partner@x.com')
         cls.org_admin_a = PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True, owning_organisation=cls.org_a,
-            name='OrgAdmin A', email='oaa@x.com')
+            name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

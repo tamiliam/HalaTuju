@@ -241,12 +241,12 @@ it('drops the old preview the moment a new dry run starts, so Save cannot act on
   expect(save.disabled).toBe(false)
 })
 
-it('warns that a Reviewer holding neither Review nor Quality check would leave People (fix 1)', async () => {
+it('S6b (owner Q5): a Reviewer with every switch off draws no warning; they stay listed until Removed', async () => {
   mockApi.saveStaffPermissions.mockResolvedValue(plan({}))
   await open()
-  expect(screen.queryByTestId('unlisted-hint')).toBeNull()
   fireEvent.click(toggle('review'))
-  expect(screen.getByTestId('unlisted-hint').textContent).toBe('admin.permEditor.unlistedHint')
+  expect(screen.queryByTestId('unlisted-hint')).toBeNull()
+  expect(screen.queryByText('admin.permEditor.unlistedHint')).toBeNull()
 })
 
 it('tells a revoked person\'s admin to restore them first, with no switches (fix 8)', async () => {

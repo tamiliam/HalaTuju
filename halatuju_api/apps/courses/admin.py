@@ -98,21 +98,32 @@ class PartnerAdminAdmin(admin.ModelAdmin):
         """M3a review (2026-11-14): `role` stays editable here, so a save that CHANGES it also sets
         `permissions` to the new role's preset and writes one `staff_permission_changes` row (kind 'role_change', as
         `staff_lifecycle.change_role`). Since M3a an organisation admin STORES its keys; without the reset
-        they would carry over to the new role. S6a: the keys are always written as a list, never NULL: a team
-        role gets its preset, a promoted organisation admin `ORG_ADMIN_FULL` (`staff_tables.invite_permissions`,
-        what NULL reads as for them), and any other label NULL (it holds no key).
+        they would carry over to the new role. S6a: the keys are always written as a list (`_stored_preset`):
+        a team role gets its preset, a promoted organisation admin `ORG_ADMIN_FULL`, a create its role's
+        preset too, a bare account `[]`.
 
-        S6a review F4: EVERY save here (a create too) syncs the stored membership in the same transaction, so
-        an edit of `first_seen_at` or `archived_at` here moves it as the app's writers do. A delete here is
-        refused by the membership's PROTECT (Django admin lists the protected rows; TD in
+        S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): the membership moves by EXPLICIT join /
+        leave, never `sync` (D1 only), in the same transaction (`_membership_follows`):
+          - a role change by a MEMBER (signed in, not archived) leaves the old role and joins the new one
+            (`switch_label`, as `change_role`); a not-yet-member joins nothing (they join at sign-in);
+          - a first-seen stamp written here (on a new or never-signed-in, unarchived row) IS a first sign-in
+            (owner Q3): it goes through `invitations.arrive`, exactly as `AdminRoleView` does
+            (stamp, accept, join the intended role) — all or nothing;
+          - an archive here closes every open row (as `staff_archive`); a first-seen stamp cleared here
+            closes them too (a never-signed-in person holds no role);
+          - an un-archive here joins nothing (as Restore): an org admin Adds them back.
+        A delete here is refused by the membership's PROTECT (S6a review F4, TD in
         `docs/technical-debt.md`): the erase path is the Team page, never this screen."""
         from django.db import transaction
-        from . import staff_membership
         with transaction.atomic():
+            old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk) if change else None
+            stamp = None
+            if (obj.first_seen_at is not None and obj.archived_at is None
+                    and (old is None or old.first_seen_at is None)):
+                stamp, obj.first_seen_at = obj.first_seen_at, None   # Q3: `arrive` writes it below
             if change and 'role' in form.changed_data:
                 from types import SimpleNamespace
                 from . import staff_activity_hook
-                old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk)
                 obj.permissions = _stored_preset(obj.role)
                 super().save_model(request, obj, form, change)
                 user = request.user
@@ -123,13 +134,39 @@ class PartnerAdminAdmin(admin.ModelAdmin):
                 if not change and obj.permissions is None:
                     obj.permissions = _stored_preset(obj.role)   # S6a re-review: a create stores a list too
                 super().save_model(request, obj, form, change)
-            staff_membership.sync(obj)   # S6a: the stored membership follows the row (no staff actor)
+            _membership_follows(old, obj, role_changed=change and 'role' in form.changed_data)
+            if stamp is not None:
+                from . import staff_activity_hook
+                staff_activity_hook.arrive(obj, now=stamp)   # `invitations.arrive`, registered (app boundary)
+
+
+def _member(row):
+    """Signed in and not archived: a team MEMBER (S6b; revoke never ends membership, R3)."""
+    return row is not None and row.first_seen_at is not None and row.archived_at is None
+
+
+def _membership_follows(old, obj, *, role_changed):
+    """S6b: the Django admin's save moves the stored membership by explicit join / leave (no staff actor),
+    never `sync`. See `PartnerAdminAdmin.save_model`. A first sign-in here is `arrive`'s, not this."""
+    from . import staff_membership, staff_tables
+    if _member(old) and not _member(obj):
+        staff_membership.close_all(obj, None)   # archived, or the first-seen stamp cleared
+    elif role_changed and _member(old) and obj.role == staff_tables.BARE_ROLE:
+        # Back to a bare account: no role at all, mentoring included (`mentors_now` reads no label now).
+        staff_membership.close_all(obj, None)
+        from .views_admin import staff_mentor_leaves
+        staff_mentor_leaves(obj, by='')
+    elif role_changed and _member(old):
+        staff_membership.switch_label(obj, old.role, obj.role)   # leave the old role, join the new one
 
 
 def _stored_preset(role):
-    """The explicit list a row of ``role`` stores (S6a: never NULL for a team or lead role)."""
+    """The explicit list a row of ``role`` stores (S6a: never NULL for a team or lead role; S6b: a bare
+    account `[]`, as `staff_tables.invite_account` writes it)."""
     from . import staff_permissions as sp
     from . import staff_tables
     if role == sp.LEAD_ROLE:
         return staff_tables.invite_permissions(role)
+    if role == staff_tables.BARE_ROLE:
+        return []
     return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None

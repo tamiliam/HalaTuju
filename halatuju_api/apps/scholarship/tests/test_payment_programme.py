@@ -21,6 +21,7 @@ from apps.scholarship import payments
 from apps.scholarship.models import (
     PaymentRun, Programme, ScholarshipApplication, ScholarshipCohort,
 )
+from django.utils import timezone
 
 D = Decimal
 _PREFIX = '8000400175'
@@ -228,7 +229,7 @@ class TestTheRunLISTNarrowsByGift(_Base):
         super().setUpTestData()
         cls.reader = PartnerAdmin.objects.create(
             supabase_user_id='p2b-rd', role='admin', is_active=True,
-            owning_organisation=cls.org, name='Reader', email='rd@x.com')
+            owning_organisation=cls.org, name='Reader', email='rd@x.com', first_seen_at=timezone.now())
         cls.run_flag = PaymentRun.objects.create(
             organisation=cls.org, programme=cls.flagship, reference='PR-FLAG-01',
             payment_date=date(2026, 8, 1), period_month=date(2026, 8, 1))
@@ -294,7 +295,7 @@ class TestCreateEndpointChoosesTheGift(_Base):
         super().setUpTestData()
         cls.maker = PartnerAdmin.objects.create(
             supabase_user_id='p2b-mk', role='admin', is_active=True,
-            owning_organisation=cls.org, name='Maker One', email='mk@x.com')
+            owning_organisation=cls.org, name='Maker One', email='mk@x.com', first_seen_at=timezone.now())
 
     def _client(self):
         import jwt

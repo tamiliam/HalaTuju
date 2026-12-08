@@ -1,9 +1,11 @@
-"""ACCESS-BY-SWITCHES S6a-2 (6 Dec 2026): the stored role membership is written BESIDE the derived tables.
+"""ACCESS-BY-SWITCHES S6a-2, rewritten for S6b (6 Dec 2026): the stored role membership and its writers.
 
-Brief `docs/plans/2026-12-06-s6-membership-brief.md` (S6a). `staff_membership.derived_roles` is today's
-derived rule; every writer that can move a derived table calls `sync` inside its own transaction, so the
-open `TeamRoleMembership` rows say what the rule says. An archive closes every row, an erase deletes them
-(the member FK is PROTECT), and a revoke (suspend) closes nothing. Nothing READS these rows yet.
+Brief `docs/plans/2026-12-06-s6-membership-brief.md`. S6a wrote the rows BESIDE the derived tables (every
+writer called `sync`). S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role) makes the tables READ them,
+so the writers JOIN and LEAVE explicitly: Add joins, Remove leaves, the permission editor moves no
+membership (owner Q8), the first sign-in joins the invited role. `derived_roles` / `sync` stay for the D1
+seed only. An archive closes every row, an erase deletes them (the member FK is PROTECT), and a revoke
+(suspend) closes nothing.
 """
 from unittest.mock import patch
 
@@ -16,7 +18,7 @@ from apps.courses.models import PartnerAdmin
 from apps.courses.models_staff import TeamRoleMembership
 from apps.courses.tests.test_m1a_archive_restore import ARCHIVE, SUPABASE, _Base, _reviewed, no_group
 from apps.scholarship import invitations, staff_permissions_admin, staff_tables_admin
-from apps.scholarship.tests.factories import authed_client, make_admin
+from apps.scholarship.tests.factories import authed_client, make_admin, unjoined
 
 
 def _signed(role, org, **kw):
@@ -27,11 +29,17 @@ def _rows(admin):
     return TeamRoleMembership.objects.filter(partner_admin=admin)
 
 
+def _unseeded(role, org, **kw):
+    """A signed-in row with NO membership yet: the shape the D1 seed (`sync`) starts from."""
+    with unjoined():
+        return _signed(role, org, **kw)
+
+
 class DerivedRolesTest(_Base):
     def test_nobody_outside_the_team_has_a_role(self):
         self.assertEqual(sm.derived_roles(None), set())
         self.assertEqual(sm.derived_roles(self.super), set())
-        never = make_admin('reviewer', owning_org=self.org)          # an invitee is not a member
+        never = make_admin('reviewer', owning_org=self.org, first_seen_at=None)          # an invitee is not a member
         self.assertEqual(sm.derived_roles(never), set())
         gone = _signed('reviewer', self.org, archived_at=timezone.now())
         self.assertEqual(sm.derived_roles(gone), set())
@@ -49,8 +57,10 @@ class DerivedRolesTest(_Base):
 
 
 class SyncTest(_Base):
+    """`sync` is the D1 seed's writer since S6b (no product writer calls it)."""
+
     def test_sync_opens_then_closes_with_who(self):
-        t = _signed('reviewer', self.org)
+        t = _unseeded('reviewer', self.org)
         self.assertEqual(sm.sync(t, by=self.lead), ([sm.REVIEWER], []))
         row = _rows(t).get()
         self.assertEqual((row.role, row.joined_by_id, row.left_at), (sm.REVIEWER, self.lead.pk, None))
@@ -64,12 +74,12 @@ class SyncTest(_Base):
         self.assertEqual(sm.open_roles(t), set())
 
     def test_a_stand_in_actor_is_stored_as_nobody(self):
-        t = _signed('admin', self.org)
+        t = _unseeded('admin', self.org)
         sm.sync(t, by=object())
         self.assertIsNone(_rows(t).get().joined_by_id)
 
     def test_close_all_and_erase_history(self):
-        t = _signed('reviewer', self.org)
+        t = _unseeded('reviewer', self.org)
         sm.sync(t)
         self.assertEqual(sm.close_all(t, self.lead), 1)
         self.assertEqual(_rows(t).get().left_by_id, self.lead.pk)
@@ -79,34 +89,36 @@ class SyncTest(_Base):
         PartnerAdmin.objects.get(pk=t.pk).delete()
 
 
-class WritersSyncTest(_Base):
-    """Each writer leaves stored == derived."""
+class WritersJoinLeaveTest(_Base):
+    """S6b: each writer JOINS or LEAVES explicitly (was: each writer synced stored to derived)."""
 
-    def assertInStep(self, t):
-        t.refresh_from_db()
-        self.assertEqual(sm.open_roles(t), sm.derived_roles(t))
-
-    def test_add_to_admins_opens_the_admin_row(self):
+    def test_add_joins_and_remove_leaves_with_who(self):
         t = _signed('reviewer', self.org)
-        sm.sync(t)
+        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
         staff_tables_admin.change(t.pk, 'admins', 'add', by=self.lead)
-        self.assertInStep(t)
+        self.assertEqual(sm.open_roles(t), {sm.ADMIN, sm.REVIEWER})
         self.assertEqual(_rows(t).get(role=sm.ADMIN).joined_by_id, self.lead.pk)
+        staff_tables_admin.change(t.pk, 'reviewers', 'remove', by=self.lead)
+        self.assertEqual(sm.open_roles(t), {sm.ADMIN})
+        left = _rows(t).get(role=sm.REVIEWER)                         # kept as history
+        self.assertEqual((left.left_by_id, left.left_at is not None), (self.lead.pk, True))
 
-    def test_the_permission_editor_opens_the_reviewer_row(self):
+    def test_the_permission_editor_moves_no_membership(self):
+        """S6b (owner Q8): a switch never places anyone in a role (was: giving `review` opened the
+        Reviewer row). To make an Admin a Reviewer, someone adds them to Reviewers."""
         t = _signed('admin', self.org)
-        sm.sync(t)
         keys = [*staff_permissions_admin.held_set(t), 'review']
         staff_permissions_admin.change_permissions(t.pk, keys, by=self.lead)
-        self.assertInStep(t)
-        self.assertIn(sm.REVIEWER, sm.open_roles(t))
+        t.refresh_from_db()
+        self.assertIn('review', t.permissions)
+        self.assertEqual(sm.open_roles(t), {sm.ADMIN})
+        self.assertEqual(_rows(t).count(), 1)
 
 
 @override_settings(**SUPABASE)
 class DoorsTest(_Base):
     def test_revoke_and_restore_close_nothing(self):
         t = _signed('reviewer', self.org)
-        sm.sync(t)
         client = authed_client(self.lead)
         for action in ('revoke', 'restore'):
             r = client.patch(f'/api/v1/admin/admins/{t.pk}/revoke/', {'action': action}, format='json')
@@ -114,81 +126,100 @@ class DoorsTest(_Base):
             self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
 
     def test_an_archive_closes_every_row(self):
-        t = _signed('reviewer', self.org)
-        sm.sync(t)
-        _reviewed(no_group(t))                         # a direct update, so the row is still open here
-        self.assertEqual(self.delete(self.lead, t, ARCHIVE).status_code, 200)
+        """S6b: Delete is allowed only from "No group", so the rows an archive still finds open are the ones
+        no Remove can close: an organisation admin's own (their Admins seat is theirs by role)."""
+        _signed('org_admin', self.org)                 # another counted org admin (`is_sole_org_admin`)
+        t = _signed('org_admin', self.org)
+        self.assertEqual(sm.open_roles(t), {sm.ORG_ADMIN})
+        _reviewed(t)
+        r = self.delete(self.super, t, ARCHIVE)
+        self.assertEqual(r.status_code, 200, r.content[:200])
         row = _rows(t).get()
         self.assertIsNotNone(row.left_at)
-        self.assertEqual(row.left_by_id, self.lead.pk)
+        self.assertEqual(row.left_by_id, self.super.pk)
 
     def test_an_erase_takes_the_rows_and_the_person(self):
         t = _signed('reviewer', self.org)
-        sm.sync(t)
-        no_group(t)
+        no_group(t)                                    # S6b: the Removes LEAVE; the closed row is history
+        self.assertTrue(_rows(t).exists())
         r = self.delete(self.lead, t)
         self.assertEqual(r.status_code, 200, r.content[:200])
         self.assertFalse(PartnerAdmin.objects.filter(pk=t.pk).exists())
         self.assertFalse(_rows(t).exists())
 
-    def test_the_first_sign_in_opens_the_rows(self):
-        t = make_admin('reviewer', owning_org=self.org)
+    def _bare_invitee(self):
+        """S6b: an invite writes a BARE account (`member`, no key, no row); the Invitation holds the role."""
+        t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=self.org, permissions=[], first_seen_at=None)
         inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
                                             organisation=self.org, invited_by=self.lead, partner_admin=t,
                                             credential_issued=True)
         self.assertEqual(sm.open_roles(t), set())
+        return t, inv
+
+    def test_the_first_sign_in_opens_the_rows(self):
+        t, inv = self._bare_invitee()
         r = authed_client(t).get('/api/v1/admin/role/')
         self.assertEqual(r.status_code, 200, r.content[:200])
         row = _rows(t).get()
-        self.assertEqual((row.role, row.joined_by_id, row.invitation_id), (sm.REVIEWER, None, inv.pk))
+        # S6b: the join names the inviter and the invitation (`staff_membership.join_invited`)
+        self.assertEqual((row.role, row.joined_by_id, row.invitation_id), (sm.REVIEWER, self.lead.pk, inv.pk))
+        self.assertEqual(PartnerAdmin.objects.get(pk=t.pk).role, 'reviewer')
 
-    def test_a_failed_join_never_blocks_the_sign_in(self):
-        t = make_admin('reviewer', owning_org=self.org)
+    def test_a_failed_join_refuses_the_sign_in_and_writes_nothing(self):
+        """S6b reverses S6a's best-effort join: a failure is a retryable 503 (`sign_in_retry`); the
+        first-seen stamp, the acceptance and the role label roll back with it."""
+        t, inv = self._bare_invitee()
         from django.db import DatabaseError
-        with patch('apps.courses.staff_membership.sync', side_effect=DatabaseError('down')):
+        with patch('apps.courses.staff_membership.join', side_effect=DatabaseError('down')):
             r = authed_client(t).get('/api/v1/admin/role/')
-        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual((r.status_code, r.json()['code']), (503, 'sign_in_retry'))
         self.assertEqual(sm.open_roles(t), set())
+        fresh = PartnerAdmin.objects.get(pk=t.pk)
+        self.assertEqual((fresh.first_seen_at, fresh.role), (None, PartnerAdmin.MEMBER_ROLE))
+        inv.refresh_from_db()
+        self.assertIsNone(inv.accepted_at)
 
 
-class JoinWhateverTheBookkeepingTest(_Base):
-    """S6a review F3: `_touch_seen` stamps `first_seen_at` once in a row's life, so the join must run even
-    when the invitation bookkeeping fails; else a signed-in person is left with no role row."""
+def _invited(test):
+    """S6b: a bare invitee (`member`, no key, no row) whose open staff Invitation intends Reviewer."""
+    t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=test.org, permissions=[], first_seen_at=None)
+    inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
+                                        organisation=test.org, invited_by=test.lead, partner_admin=t,
+                                        credential_issued=True)
+    return t, inv
 
-    def _invited(self):
-        t = make_admin('reviewer', owning_org=self.org)
-        invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
-                                      organisation=self.org, invited_by=self.lead, partner_admin=t,
-                                      credential_issued=True)
-        return t
 
-    def test_closing_the_invitation_fails_yet_the_row_opens(self):
-        t = self._invited()
-        broken = patch.object(invitations, 'Invitation')
-        with broken as inv_model:
-            inv_model.objects.filter.side_effect = RuntimeError('bookkeeping down')
+class BookkeepingFailsTheWholeArrivalTest(_Base):
+    """S6a review F3 (a failure in the invitation bookkeeping must never leave a signed-in person with no
+    role row), rewritten for S6b: S6a answered it with a ``finally`` around the join; S6b's `arrive` runs
+    the first-seen stamp, the acceptance (``strict``) and the join in ONE transaction, so the failure rolls
+    the stamp back too, the sign-in is refused with a retryable 503 and the next try joins."""
+
+    def _refused_then_joined(self, t, inv, fault):
+        with fault:
             r = authed_client(t).get('/api/v1/admin/role/')
+        self.assertEqual((r.status_code, r.json()['code']), (503, 'sign_in_retry'))
+        fresh = PartnerAdmin.objects.get(pk=t.pk)
+        self.assertEqual((fresh.first_seen_at, fresh.role, sm.open_roles(t)), (None, PartnerAdmin.MEMBER_ROLE, set()))
+        r = authed_client(t).get('/api/v1/admin/role/')   # the retry
         self.assertEqual(r.status_code, 200, r.content[:200])
         self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+        inv.refresh_from_db()
+        self.assertIsNotNone(inv.accepted_at)
 
-    def test_the_activity_record_raises_yet_the_row_opens(self):
-        t = self._invited()
-        with patch.object(invitations.staff_activity, 'record', side_effect=RuntimeError('activity down')):
-            r = authed_client(t).get('/api/v1/admin/role/')
-        self.assertEqual(r.status_code, 200, r.content[:200])
-        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+    def test_closing_the_invitation_fails_so_nothing_is_written_and_the_retry_joins(self):
+        t, inv = _invited(self)
+        real = invitations.Invitation.objects.filter
+        calls = {'n': 0}
 
-    @override_settings(SUPABASE_URL='https://supabase.example.test', SUPABASE_SERVICE_ROLE_KEY='k')
-    def test_backfill_admin_seen_opens_the_row_with_the_stamp(self):
-        from io import StringIO
+        def flaky(*a, **kw):
+            if kw.get('audience__in') is not None and not calls['n']:
+                calls['n'] += 1
+                raise RuntimeError('bookkeeping down')
+            return real(*a, **kw)
+        self._refused_then_joined(t, inv, patch.object(invitations.Invitation.objects, 'filter', side_effect=flaky))
 
-        from django.core.management import call_command
-        t = make_admin('reviewer', owning_org=self.org)
-        PartnerAdmin.objects.filter(pk=t.pk).update(supabase_user_id='00000000-0000-0000-0000-0000000000f3')
-        resp = patch('requests.get').start()
-        self.addCleanup(patch.stopall)
-        resp.return_value.status_code = 200
-        resp.return_value.json.return_value = {'last_sign_in_at': '2026-01-02T03:04:05+00:00'}
-        call_command('backfill_admin_seen', '--apply', stdout=StringIO())
-        self.assertIsNotNone(PartnerAdmin.objects.get(pk=t.pk).first_seen_at)
-        self.assertEqual(sm.open_roles(t), {sm.REVIEWER})
+    def test_the_activity_record_raises_so_nothing_is_written_and_the_retry_joins(self):
+        t, inv = _invited(self)
+        self._refused_then_joined(
+            t, inv, patch.object(invitations.staff_activity, 'record', side_effect=RuntimeError('activity down')))

@@ -221,9 +221,9 @@ LEAD_BY_ROLE_V2 = NEVER_GRANTABLE
 #: (owner Q-C, 23 Nov: each also opens to the Payments Approve switch).
 #: (A3's money carry-over by role, `LEAD_MONEY_UNTIL_M4`, is gone: TD-620.)
 ORG_ADMIN_POWERS = (
-    ('manage_team', ('courses/staff_permissions.py::resolve',)),
-    ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2',)),
-    ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2',)),
+    ('manage_team', ('courses/staff_permissions.py::on_record',)),   # the door is `resolve` (S6b A2)
+    ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),   # door: `effective_v2`
+    ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),
     ('payment_runs', ('scholarship/payments_chain.py::may_read', 'scholarship/payments_chain.py::may_prepare')),
     ('payment_fallback', ('scholarship/payments_chain.py::_fallback_may',)),
     ('platform_sponsors', ('scholarship/surface_gates.py::may_approve_platform_sponsors',)),
@@ -326,10 +326,23 @@ def effective_v2(admin):
                           the run's steps read the old keys and the helper, `payments_chain`)
       team member      -> as above
       anyone else      -> nothing (a referral partner, a source user, a mentor login)
+      not a member     -> nothing (S6b A2: never signed in, or archived: `sp.may_hold_roles`)
 
     ⚠ A GATE SINCE T5c (P1): `staff_tables.opens` reads it for the page doors. So it must NEVER ask a
     door (`staff_tables.may_*`) — it reads the tables and keys those doors were built from. It does NOT
     drop a key whose ruling-7 dependency is missing (`dependency_gaps` reports that; T5d decides)."""
+    if admin is None:
+        return ()
+    if admin.is_super:
+        return V2_KEYS
+    return effective_v2_on_record(admin) if sp.may_hold_roles(admin) else ()
+
+
+def effective_v2_on_record(admin):
+    """THE RECORD, never a door (S6b A2, as `sp.on_record` is to `resolve`): the v2 keys `effective_v2`
+    answers, computed here alone, before the member gate, whatever the row's sign-in. For readers that
+    SHOW a target's switches (the Permissions tab's ``held``), so an invitee's stored set shows as stored
+    and a save never wipes it. What anyone may DO or SEE is `effective_v2`."""
     if admin is None:
         return ()
     if admin.is_super:
@@ -339,12 +352,12 @@ def effective_v2(admin):
     lead = sp.is_lead_tier(admin)
     if not lead and admin.role not in sp.TEAM_ROLES:
         return ()
-    held = set(through_aliases(sp.resolve(admin)))
+    held = set(through_aliases(sp.on_record(admin)))
     if staff_tables.in_admins(admin):     # the one table that grants page keys (no mentor query)
         held.update(TABLE_GRANTS[staff_tables.ADMINS])
     if lead:
         held.update(org_admin_v2(admin))
-        if sp.holds_org_admin_powers(admin):
+        if sp.org_admin_powers_on_record(admin):
             held.update((ORG_ADMIN_KEY, *LEAD_BY_ROLE_V2, PAYMENTS_VIEW))
     else:
         held.update(stored_v2(admin))

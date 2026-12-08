@@ -9,6 +9,7 @@ required).
 from importlib import import_module
 
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
@@ -77,7 +78,7 @@ class Refusals(TestCase):
 
 class StoredV2(TestCase):
     def _row(self, role, permissions):
-        return PartnerAdmin(role=role, permissions=permissions, is_active=True)
+        return PartnerAdmin(role=role, permissions=permissions, is_active=True, first_seen_at=timezone.now())
 
     def test_null_and_non_list_store_none(self):
         self.assertEqual(v2.stored_v2(self._row('admin', None)), ())
@@ -123,7 +124,8 @@ class OrgAdminVocabulary(TestCase):
         self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view'), tuple(v2.ORG_ADMIN_V2))
 
     def test_stored_v2_reads_nothing_for_an_org_admin(self):
-        row = PartnerAdmin(role='org_admin', permissions=list(v2.ORG_ADMIN_SET), is_active=True)
+        row = PartnerAdmin(role='org_admin', permissions=list(v2.ORG_ADMIN_SET), is_active=True,
+                           first_seen_at=timezone.now())   # S6b A2: a member
         self.assertEqual(v2.stored_v2(row), ())
         self.assertTrue(set(v2.ORG_ADMIN_V2) <= set(v2.effective_v2(row)))
 
@@ -185,7 +187,9 @@ class TheLabelSeatsNobody(TestCase):
         before, after = _M0097.plan_row(a.pk, a.role, a.is_active, a.permissions, row_id=None)
         PartnerAdmin.objects.filter(pk=a.pk).update(permissions=after)
         a.refresh_from_db()
-        self.assertEqual(st.tables(a), ('admins', 'reviewers'))
+        # S6b, owner Q8: the keys open the pages but seat nobody; the D1 seed (run after 0097) records the
+        # row JOINED to Admins. Before S6b the stored keys seated it here.
+        self.assertEqual(st.tables(a), ('reviewers',))
         self.assertTrue(st.may_read_org(a) and st.may_do_admin_work(a))
 
     def test_a_stored_v2_key_seats_at_admins_and_an_unstorable_one_does_not(self):

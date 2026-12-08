@@ -42,7 +42,7 @@ class TestCancelAnInvitation(TestCase):
             programme=self.gift, ttl_days=60)
 
     def _staff_inv(self, role='reviewer'):
-        account = make_admin(role, owning_org=self.org)
+        account = make_admin(role, owning_org=self.org, first_seen_at=None)
         inv = invitations.create_or_refresh(
             audience='staff', email=account.email, role=role, organisation=self.org,
             invited_by=self.org_admin, partner_admin=account, credential_issued=True, ttl_days=7)

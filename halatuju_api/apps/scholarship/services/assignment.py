@@ -19,7 +19,6 @@ from .queries_sla import is_ready_for_assignment
 logger = logging.getLogger('apps.scholarship.services')
 
 
-
 # WHO MAY HOLD A CASE (and therefore act on it — record a verdict, propose interview times, etc.).
 # ONE predicate, `is_review_target`: scheduling._can_review reads it too, so the interview surface can
 # never drift out of step with the rest of the review surface again (a stale copy silently blocked a
@@ -90,11 +89,12 @@ def may_hand_to(caller, target):
 
     M3b E3 (owner 2026-11-14): NOBODY hands a case to themselves, a super included; another person
     still may (a super or the other org admin can give one to an org admin in Reviewers).
-    M3b G5: the org admin's arm reads `students.edit` (the `assign` door), no longer the role."""
-    from .. import surface_gates
+    M3b G5: the org admin's arm reads `students.edit`. S6b A2: an invitee holds no key or seat, so those
+    are asked of a SIGNED-IN target only; the service refuses an invitee `not_signed_in` first."""
+    from .. import staff_lifecycle, surface_gates
     if caller.pk == target.pk:
         return False
-    if not (_in_reviewers(target) and is_review_target(target)):
+    if staff_lifecycle.has_signed_in(target) and not (_in_reviewers(target) and is_review_target(target)):
         return False
     if caller.is_super:
         return True
@@ -153,7 +153,6 @@ def _can_review(admin):
     if getattr(admin, 'paused_at', None) is not None:
         return False
     return is_review_target(admin)
-
 
 
 
@@ -336,15 +335,16 @@ def _refuse_stage(application, current, reviewer, now):
         raise AssignmentError('not_ready')
 
 
-def _locked(reviewer):
-    """``reviewer`` (or its pk) re-read with its row locked (the permissions editor's lock). A row that
-    has vanished keeps the stale object (None for a pk), which `_can_review` then judges as before.
-    ⚠ NO KEY (#75 re-check 3): a reassign's deferred `from_admin` FK check takes KEY SHARE on the old
-    holder at COMMIT; plain FOR UPDATE here blocked it and deadlocked against a racing unassign. NO KEY
-    UPDATE never blocks KEY SHARE, yet still conflicts with the editors' FOR UPDATE and other assigns."""
-    from apps.courses.models import PartnerAdmin
-    row = PartnerAdmin.objects.select_for_update(no_key=True).filter(pk=getattr(reviewer, 'pk', reviewer)).first()
-    return row or (None if isinstance(reviewer, int) else reviewer)
+def _locked(reviewer, *, seat=False):
+    """``reviewer`` (or its pk) re-read with its row locked (the editors' lock); a vanished row keeps the
+    stale object (None for a pk). ⚠ NO KEY (#75 re-check 3): a reassign's deferred FK check takes KEY SHARE
+    on the old holder at COMMIT, which FOR UPDATE blocked (a deadlock with an unassign); NO KEY UPDATE still
+    conflicts with the editors' FOR UPDATE and other assigns. S6b ``seat``: the SAME query locks the open
+    Reviewers row too and reads their roles (`test_s6b_assign_seat_lock` has the race and lock-order proof)."""
+    from apps.courses.public import PartnerAdmin, staff_membership as sm
+    qs = PartnerAdmin.objects.select_for_update(no_key=True).filter(pk=getattr(reviewer, 'pk', reviewer))
+    row = seat and sm.annotate(qs.filter(role_memberships__role=sm.REVIEWER, role_memberships__left_at=None)).first()
+    return row or qs.first() or (None if isinstance(reviewer, int) else reviewer)   # no open row: read alone
 
 
 def _record_assignment(by_admin, application, current, reviewer):
@@ -409,6 +409,7 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
     """`assign_reviewer`'s body: one attempt, in one transaction. ``relock`` re-reads the case under
     its row lock first (the unassign, and the second try of an attempt whose row moved)."""
     from ..models import AssignmentEvent
+    from ..staff_lifecycle import has_signed_in
 
     # ⚠ THE TARGET IS RE-READ UNDER ITS ROW LOCK (#39 Sprint 4, the TD-382 class). The editor's
     # permissions PATCH locks the same row to count the person's open cases before it removes
@@ -419,7 +420,7 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
     with transaction.atomic():
         held, holder = application.assigned_to_id, None
         if reviewer is not None:
-            reviewer = _locked(reviewer)
+            reviewer = _locked(reviewer, seat=True)
         elif held is not None:
             # #75 re-check: an UNASSIGN locks the outgoing holder first, the assign's order (reviewer,
             # then case), so it never holds the case while a stale assign of that holder waits on it.
@@ -453,17 +454,16 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
             # (2026-08-03); the dropdown disables a paused option, so this is reached from a page that
             # loaded BEFORE somebody was paused, which is precisely when a wrong reason misleads most.
             # Revoked is checked first: a revoked account is a bigger fact than a pause on top of it.
-            raise AssignmentError(
-                'not_reviewer' if not getattr(reviewer, 'is_active', False)
-                else 'reviewer_paused' if getattr(reviewer, 'paused_at', None) is not None
-                else 'not_reviewer')
+            code = ('not_reviewer' if not getattr(reviewer, 'is_active', False)
+                    else 'reviewer_paused' if getattr(reviewer, 'paused_at', None) is not None
+                    else 'not_reviewer' if has_signed_in(reviewer) else None)   # S6b A2: see below
+            if code:
+                raise AssignmentError(code)
         # M2d A1 (owner 2026-11-13): a NEW case only goes to somebody who has signed in — asked after
-        # revoked and paused (the bigger facts), before the gift. Re-picking the current holder is
-        # still the no-op below (T1-d): a case they already hold is never taken away by this.
-        if reviewer is not None and reviewer.pk != application.assigned_to_id:
-            from ..staff_lifecycle import has_signed_in
-            if not has_signed_in(reviewer):
-                raise AssignmentError('not_signed_in')
+        # revoked and paused (the bigger facts), before the keys (S6b A2: an invitee holds none) and the
+        # gift. Re-picking the current holder is still the no-op below (T1-d), never refused by either.
+        if reviewer is not None and reviewer.pk != application.assigned_to_id and not has_signed_in(reviewer):
+            raise AssignmentError('not_signed_in')
 
         current = application.assigned_to
         if (current.id if current else None) == (reviewer.id if reviewer else None):

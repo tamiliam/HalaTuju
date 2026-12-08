@@ -123,11 +123,12 @@ class AdminReviewerNotesView(_AdminBase):
 class AdminStaffNotificationCountView(_AdminBase):
     """`GET admin/scholarship/staff-notifications/count/` → `{from_reviewer, from_org_admin}`: how many
     students have a note from the other side the caller has not seen. One query; the shell fetches it
-    after it draws, so it never holds the page up. Anyone signed in to the admin may ask (it counts only
-    their own rows)."""
+    after it draws, so it never holds the page up. Any MEMBER may ask (it counts only their own rows); a
+    never-signed-in invitee is refused 403 like every other staff door (S6b-2c'): the shell swallows a
+    refusal and shows zero (`useNewNoteCount`), so a 403 costs the bell nothing."""
 
     def get(self, request):
         admin = self.get_admin(request)
-        if not admin:
+        if not admin or not self._member(admin):
             return self._deny()
         return Response(staff_notifications.unseen_counts(admin))

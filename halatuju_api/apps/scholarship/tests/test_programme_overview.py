@@ -99,7 +99,7 @@ class _Base(TestCase):
         def staff(uid, role, org=cls.org, **kw):
             return PartnerAdmin.objects.create(
                 supabase_user_id=uid, role=role, is_active=True, owning_organisation=org,
-                name=uid, email=f'{uid}@ov.test', **kw)
+                name=uid, email=f'{uid}@ov.test', **{'first_seen_at': timezone.now(), **kw})
 
         cls.su = PartnerAdmin.objects.create(
             supabase_user_id='ov-su', role='super', is_active=True,
@@ -114,7 +114,7 @@ class _Base(TestCase):
         cls.other_oa = staff('ov-other-oa', 'org_admin', org=cls.other_org)
         cls.homeless_oa = PartnerAdmin.objects.create(
             supabase_user_id='ov-homeless', role='org_admin', is_active=True,
-            name='Homeless', email='homeless@ov.test')
+            name='Homeless', email='homeless@ov.test', first_seen_at=timezone.now())
 
         now = timezone.now()
         cls.now = now

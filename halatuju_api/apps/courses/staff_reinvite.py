@@ -51,13 +51,17 @@ def may_reuse(caller, existing):
     new role and name — skipping Restore, the role pairs and the Finance refusals. So the row must
     also carry NO footprint (assigned cases, slots, runs, verdicts…: a never-signed-in invitee can
     hold assigned cases, since a cancel unassigns nothing), and `bring_back` refuses a login that
-    has been used with its own password, and a Google row that already has a login."""
-    from .views_admin import _staff_target_manageable, scholarship_staff
+    has been used with its own password, and a Google row that already has a login.
+
+    ⚠ S6b review R1: manageable as INVITED (`staff_fence.manageable_as_invited`), so an org admin's re-invite
+    never rewrites a super's org_admin invitation through the invitee's bare `member` row."""
+    from .staff_fence import manageable_as_invited
+    from .views_admin import scholarship_staff
     if existing is not None and existing.is_archived:   # M1a: an archived row comes back by `restore`
         from .staff_archive import may_restore
         return may_restore(caller, existing)
     if not (existing is not None and not existing.is_active and existing.first_seen_at is None
-            and not existing.is_super and _staff_target_manageable(caller, existing)):
+            and not existing.is_super and manageable_as_invited(caller, existing)):
         return False
     staff_footprint, _ = scholarship_staff()
     return not staff_footprint.has_footprint(existing)
@@ -247,10 +251,10 @@ def provision(reuse, *, email, name, role, org, owning_org, temp_password=None, 
         if err:
             return None, False, err
     from . import staff_gift, staff_tables
+    account_role, keys = staff_tables.invite_account(role)   # S6b: a team invitee is a BARE account
     created = PartnerAdmin.objects.create(
-        email=email, name=name, org=org, role=role, owning_organisation=owning_org,
-        supabase_user_id=uid, source=source, mentor=mentor,
-        permissions=staff_tables.invite_permissions(role))   # T2: an invited Admin starts at `see_all`
+        email=email, name=name, org=org, role=account_role, owning_organisation=owning_org,
+        supabase_user_id=uid, source=source, mentor=mentor, permissions=keys)
     staff_gift.set_gifts(created, gifts)       # multi-gift: exactly the gifts the invite chose
     return created, already, None
 
@@ -304,14 +308,13 @@ def bring_back(existing, *, name, role, org, owning_org, temp_password=None, ema
             from .views_admin import staff_mentor_leaves
             staff_mentor_leaves(row, by='')
             row.mentor = None
-        row.name, row.role, row.org, row.owning_organisation = name, role, org, owning_org
+        # ⚠ S6b: a BARE account again (`staff_tables.invite_account`): an old role or custom set of
+        # permissions never comes back; the intended role is the invitation's, joined at sign-in.
+        from . import staff_tables
+        row.name, row.org, row.owning_organisation = name, org, owning_org
+        row.role, row.permissions = staff_tables.invite_account(role)
         row.email = email
         row.is_active, row.paused_at = True, None
-        # ⚠ BACK TO THE PRESET (request #39): the inviter chose a role, and an old custom set of
-        # permissions must never come back with it (roadmap Sprint 4 door list ruling).
-        # Team tables T2: an Admin starts at `see_all` (`staff_tables.invite_permissions`), as a new row.
-        from . import staff_tables
-        row.permissions = staff_tables.invite_permissions(role)
         # ⚠ Written even when None: a login that was removed at Supabase and could not be
         # re-created (the address now belongs to another account) must not leave a dead UID on the
         # row, or `get_admin`'s email backfill — which links only a row with NO UID — never fires.
@@ -320,6 +323,7 @@ def bring_back(existing, *, name, role, org, owning_org, temp_password=None, ema
                                 'is_active', 'paused_at', 'permissions',
                                 'supabase_user_id', *fields])
         # TD-501 (A1.3) + multi-gift: exactly the gifts THIS invite chose, never an old row's.
-        from . import staff_gift
+        from . import staff_gift, staff_membership
         staff_gift.set_gifts(row, gifts)
+        staff_membership.close_all(row, None)   # S6b guard: a stray open row never rides a bring-back; joins nothing
     return row, already, None

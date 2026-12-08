@@ -246,6 +246,21 @@ def may_cancel_held_decline(admin, app):
 class _AdminBase(courses_public.PartnerAdminMixin, APIView):
     """Shared 403-if-not-admin guard + own-application lookup."""
 
+    def get_admin(self, request):
+        """The caller, read ONCE per request (S6b: the assign budget). A view and its prologue
+        (`_scoped_application`, `_require_app_write`, ...) each asked, so the same row was read twice.
+        Staleness, said honestly: a second ask in the SAME request gets the first read's instance (its own
+        in-memory writes included), never a fresh row; no view here re-reads the caller to see a write."""
+        if '_halatuju_admin' not in request.__dict__:   # None (no caller) is remembered too
+            request._halatuju_admin = super().get_admin(request)
+        return request._halatuju_admin
+
+    @staticmethod
+    def _member(admin):
+        """A super, or a MEMBER (`staff_permissions.may_hold_roles`: signed in, not archived). A never-signed-in
+        invitee is neither (owner: Invite > Sign-in > Membership > Role) and opens no staff door (S6b-2c')."""
+        return admin.is_super or courses_public.staff_permissions.may_hold_roles(admin)
+
     def _deny(self):
         return Response({'error': 'Admin access required'}, status=status.HTTP_403_FORBIDDEN)
 
@@ -260,9 +275,11 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         # (sources Sprint C: the cockpit's `source` key; an applicant WITH a source is measured).
         # org-fence: the shared lookup; every caller re-gates via _org_allows /
         # _scoped_application / _require_app_write / _require_qc before use.
-        return ScholarshipApplication.objects.select_related(
+        qs = ScholarshipApplication.objects.select_related(
             'profile', 'cohort', 'programme', 'source', 'assigned_to',
-            'owning_organisation').filter(pk=pk).first()
+            'owning_organisation').filter(pk=pk)
+        app = courses_public.staff_membership.annotate_holder(qs).first()   # S6b: the holder's roles, same query
+        return courses_public.staff_membership.adopt_holder(app) if app is not None else None   # S6b
 
     def _b40_scope(self, admin):
         """The B40 read scope — `b40_scope` (module level, so a non-view rule such as

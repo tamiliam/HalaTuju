@@ -291,13 +291,18 @@ class PartnerAdmin(models.Model):
 
     @property
     def mentors_now(self):
-        """S7d: does this login mentor students NOW? A mentor record that is not deactivated, on a role
-        that may mentor (a mentor login, or `STAFF_MENTOR_ROLES` — never finance, never a super) and
-        an active login. THE rule for the mentor's desk, the menu's My students and the profile's
-        Mentoring card (`scholarship.mentor_desk.mentor_of`, `staff_contact.works_with_students`)."""
-        if self.mentor_id is None or not self.is_active or self.is_super:
-            return False
-        if self.role != MENTOR_ROLE and self.role not in STAFF_MENTOR_ROLES:
+        """S7d: does this login mentor students NOW? A mentor record that is not deactivated, on an active
+        login, never a super. THE rule for the mentor's desk, the menu's My students and the profile's
+        Mentoring card (`scholarship.mentor_desk.mentor_of`, `staff_contact.works_with_students`).
+        S6b: the Mentor role's membership IS the mentor record — no label is read. A row that may not
+        mentor (a Finance switch, "No group") keeps its link only with the mentor DEACTIVATED (their
+        writers stop it: `staff_mentor.leave`), and the database check (`MENTOR_LINK_ROLES`) keeps the
+        link off every other kind of account. Owner (6 Dec): only MEMBERS hold roles and Mentor is one, so the
+        login must be a member too (`staff_membership.may_hold_roles`: signed in, not archived) — a mentor
+        record forced active on a never-signed-in or archived row outside every writer never reads as
+        mentoring. Still no label check."""
+        from .staff_membership import may_hold_roles   # a leaf; inside the call, as the model is in it
+        if self.mentor_id is None or not self.is_active or not may_hold_roles(self):
             return False
         return self.mentor.deactivated_at is None
 

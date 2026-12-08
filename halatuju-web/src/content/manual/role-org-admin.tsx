@@ -119,9 +119,9 @@ export const roleOrgAdmin: ManualChapter = {
           <strong> Admins</strong>, <strong>Reviewers</strong> and <strong>Mentors</strong> &mdash; and one person can
           sit in more than one. &ldquo;Also in&rdquo; names the person&rsquo;s other tables; their permissions are
           on their own page (click the name).</span>
-          <span className="mt-2 block">A reviewer who has been invited but has not signed in yet is listed on
-          Reviewers with <strong>Not signed in yet</strong> instead of Active. They cannot be given a case until
-          they sign in.</span>
+          <span className="mt-2 block">Someone who has been invited but has not signed in yet is not on Team at
+          all: they wait on <strong>Invitations</strong> until they sign in, and only then appear on Team. They
+          cannot be given a case until they have joined.</span>
           <span className="mt-2 block"><strong>Add Admin</strong> and <strong>Add Reviewer</strong> (top right of
           the table) add somebody who is <em>already</em> in your team: added to Admins they get <em>See all
           students</em>, added to Reviewers they get <em>Review assigned students</em>. Nothing they had is taken

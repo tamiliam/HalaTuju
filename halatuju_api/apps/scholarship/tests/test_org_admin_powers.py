@@ -67,22 +67,22 @@ class _Base(TestCase):
             name='Super', email='psuper@x.com')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='pow-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OA', email='poa@x.com')
+            owning_organisation=cls.org_a, name='OA', email='poa@x.com', first_seen_at=timezone.now())
         cls.oa2 = PartnerAdmin.objects.create(
             supabase_user_id='pow-oa2', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OA2', email='poa2@x.com')
+            owning_organisation=cls.org_a, name='OA2', email='poa2@x.com', first_seen_at=timezone.now())
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='pow-qc', role='qc', is_active=True,
-            owning_organisation=cls.org_a, name='QC', email='pqc@x.com')
+            owning_organisation=cls.org_a, name='QC', email='pqc@x.com', first_seen_at=timezone.now())
         cls.rev2 = PartnerAdmin.objects.create(
             first_seen_at=timezone.now(), supabase_user_id='pow-rev2', role='reviewer', is_active=True,
             owning_organisation=cls.org_a, name='Rev2', email='prev2@x.com')
         cls.admin = PartnerAdmin.objects.create(
             supabase_user_id='pow-admin', role='admin', is_active=True,
-            owning_organisation=cls.org_a, name='Adm', email='padm@x.com')
+            owning_organisation=cls.org_a, name='Adm', email='padm@x.com', first_seen_at=timezone.now())
         cls.oa_b = PartnerAdmin.objects.create(
             supabase_user_id='pow-oa-b', role='org_admin', is_active=True,
-            owning_organisation=cls.org_b, name='OAB', email='poab@x.com')
+            owning_organisation=cls.org_b, name='OAB', email='poab@x.com', first_seen_at=timezone.now())
         cls.rev_b = PartnerAdmin.objects.create(
             first_seen_at=timezone.now(), supabase_user_id='pow-rev-b', role='reviewer', is_active=True,
             owning_organisation=cls.org_b, name='RevB', email='prevb@x.com')

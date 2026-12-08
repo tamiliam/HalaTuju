@@ -9,6 +9,7 @@ from apps.courses.models import PartnerAdmin, StudentProfile
 from apps.scholarship import gap_engine
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
 from apps.scholarship.tests.factories import make_application, make_student
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 REVIEWER, VIEWER, STUDENT = 'gap-reviewer', 'gap-viewer', 'gap-student'
@@ -167,11 +168,11 @@ class TestSuggestGapsEndpoint(TestCase):
         cls.profile = StudentProfile.objects.create(supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya')
         cls.app = ScholarshipApplication.objects.create(cohort=cls.cohort, profile=cls.profile, status='shortlisted')
         cls.reviewer = PartnerAdmin.objects.create(supabase_user_id=REVIEWER, role='reviewer', is_active=True,
-                                                   name='Rev', email='r@x.com')
+                                                   name='Rev', email='r@x.com', first_seen_at=timezone.now())
         cls.app.assigned_to = cls.reviewer
         cls.app.save(update_fields=['assigned_to'])
         PartnerAdmin.objects.create(supabase_user_id=VIEWER, role='admin', is_active=True,
-                                    name='Vie', email='v@x.com')
+                                    name='Vie', email='v@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

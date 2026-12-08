@@ -55,10 +55,10 @@ class _Base(TestCase):
         cls.other = PartnerOrganisation.objects.create(code='an2', name='Other Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='an-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@an.test')
+            owning_organisation=cls.org, name='Dina', email='dina@an.test', first_seen_at=timezone.now())
         cls.other_oa = PartnerAdmin.objects.create(
             supabase_user_id='an-oa-x', role='org_admin', is_active=True,
-            owning_organisation=cls.other, name='Intruder', email='x@an2.test')
+            owning_organisation=cls.other, name='Intruder', email='x@an2.test', first_seen_at=timezone.now())
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='an-su', role='super', is_active=True,
             name='Super', email='su@an.test')

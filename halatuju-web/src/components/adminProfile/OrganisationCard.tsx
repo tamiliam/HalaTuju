@@ -2,15 +2,16 @@
 
 import { useEffect } from 'react'
 import { formatPhone, isValidPhone } from '@/lib/scholarship'
-import { CardFrame, inputCls, labelCls, PhoneField, Req, type CardProps, type SourceForm } from './shared'
+import { CardFrame, inputCls, labelCls, PhoneField, readOnlyCls, Req, type CardProps, type SourceForm } from './shared'
 
 const S = 'admin.sourceConsole.profile'
 
 /**
  * "Organisation" — role `partner` or `source_partner`, two shapes of one card:
  *
- *  - a referral PARTNER edits its organisation's contact person and phone (`admin/profile/` PUT,
- *    as before);
+ *  - a referral PARTNER edits its organisation's contact person and phone (`admin/profile/` PUT), only
+ *    when the server says it may (`may_edit_org_contact`, TD-946 round 2: the referral partner itself or
+ *    a super); otherwise the same two fields, read-only;
  *  - a SOURCE user edits its source's name, contact person, email for updates and phone
  *    (`admin/source/profile/` PATCH, as before) — which are the source's OWN once it has signed in
  *    (the Sources page locks them, 409 `managed_by_source`). The code and the organisation stay
@@ -21,7 +22,7 @@ export default function OrganisationCard({ state }: CardProps) {
 }
 
 function PartnerOrganisation({ state }: CardProps) {
-  const { t, draft, set, orgName } = state
+  const { t, draft, set, orgName, mayEditOrgContact: editable } = state
   if (!orgName) {
     return (
       <CardFrame title={t('admin.myProfile.organisation')} testId="organisation">
@@ -34,12 +35,14 @@ function PartnerOrganisation({ state }: CardProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="profile-org-contact" className={labelCls}>{t('admin.contactPersonLabel')}</label>
-          <input id="profile-org-contact" type="text" value={draft.orgContact}
-            onChange={(e) => set({ orgContact: e.target.value })} className={inputCls} />
+          <input id="profile-org-contact" type="text" value={draft.orgContact} disabled={!editable}
+            readOnly={!editable} onChange={(e) => set({ orgContact: e.target.value })}
+            className={editable ? inputCls : readOnlyCls} />
         </div>
         <div>
           <label htmlFor="profile-org-phone" className={labelCls}>{t('admin.orgPhone')}</label>
-          <PhoneField id="profile-org-phone" value={draft.orgPhone} onChange={(v) => set({ orgPhone: v })} />
+          <PhoneField id="profile-org-phone" value={draft.orgPhone} onChange={(v) => set({ orgPhone: v })}
+            readOnly={!editable} />
         </div>
       </div>
     </CardFrame>

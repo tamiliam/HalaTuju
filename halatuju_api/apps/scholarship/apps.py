@@ -30,3 +30,7 @@ class ScholarshipConfig(AppConfig):
         # through the editor's own writer, registered here for the same app-boundary reason.
         from .staff_permissions_admin import record_role_reset
         public.staff_activity_hook.PERMISSION_RECORDER = record_role_reset
+        # S6a/S6b merge (2026-12-07): the Django admin screen writes a first
+        # sign-in through `invitations.arrive`, registered here for the same app-boundary reason.
+        from .invitations import arrive
+        public.staff_activity_hook.ARRIVER = arrive

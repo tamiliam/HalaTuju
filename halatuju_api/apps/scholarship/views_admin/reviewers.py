@@ -235,6 +235,10 @@ class _ReviewersBase(_AdminBase):
         from .. import surface_gates     # the activity list asks the same rule (S4 review M3)
         if not surface_gates.may_read_team(admin):
             return None, None, self._deny_role()
+        # S6b fix F1: a non-super of NO organisation is 403 here, as TD-851's picker (TD-627): `org_id None`
+        # below means "every organisation", so such a caller would otherwise read and act on all of them.
+        if surface_gates.org_less_non_super(admin):
+            return None, None, self._deny_role()
         org_id = None if self.has_role(admin, 'super') else admin.owning_organisation_id
         return admin, org_id, None
 
@@ -254,21 +258,18 @@ class _ReviewersBase(_AdminBase):
         """
         from apps.courses import public as courses_public, staff_permissions
         # org-fence: narrowed by owning_organisation for a non-super (org_id set by `_side`).
-        # ⚠ #39 Sprint 3: the TEAM MEMBERS who hold `review` or `qc` (was the roles reviewer, qc —
-        # exactly the presets holding either). The organisation admin's lead tier holds `qc` but
-        # stays OFF this tab by its tier (owner, 2026-10-19: "yes"), which `team_holding` guarantees —
-        # until Team -> Reviewers -> Add gives them `review` (Team tables T2, owner ruling 5).
-        # ⚠ NO SUPERS (owner, 2026-11-07: "I am listed as a reviewer. I am not really."). This read
-        # `Q(role='super') | ...` from the first reviewers surface onwards, so a super saw themselves
-        # on Team -> Reviewers; the table's own rule (`staff_tables.in_reviewers`) never counted them.
-        qs = (PartnerAdmin.objects
-              .filter(staff_permissions.team_holding(('review', 'qc'), with_lead=True))
-              .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
-              .select_related('reviewer_profile', 'mentor')
-              .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
-        # ⚠ A PENDING INVITEE (never signed in) IS LISTED on the table and page, labelled by `signed_in`
-        # (lead ruling B, 2026-12-02, keeping the owner's 23 Nov ruling); never pickable. The ACTIONABLE
-        # read (Pause, gifts) is working staff only, as the page's `pausable` says.
+        # ⚠ S6b (owner 6 Dec, Q5): the MEMBERS of the Reviewers role — an open `reviewer` membership row
+        # (`staff_membership.in_role`), never a switch: a Reviewer with every switch off stays listed until
+        # Remove. An organisation admin is here only once Team -> Reviewers -> Add joined them (T2 ruling 5).
+        # An INVITEE (never signed in) holds no row, so is on no table (Invite > Sign-in > Membership > Role;
+        # reverses lead ruling B, 2 Dec). ⚠ NO SUPERS (owner, 2026-11-07).
+        qs = courses_public.staff_membership.annotate(
+            PartnerAdmin.objects
+            .filter(courses_public.staff_membership.in_role('reviewer'))
+            .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
+            .select_related('reviewer_profile', 'mentor')
+            .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
+        # The ACTIONABLE read (Pause, gifts) is working staff only, as the page's `pausable` says.
         if not include_revoked:
             qs = staff_permissions.signed_in(qs.filter(is_active=True))
         if org_id is not None:
@@ -451,12 +452,8 @@ class AdminReviewerProgrammeView(_ReviewersBase):
             return err
         if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
             return self._deny_role()
-        # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving.
-        # ⚠ A non-super with NO organisation makes `_side` return org_id None, which `_reviewers` reads
-        # as "no narrowing" (every organisation). Fail closed here: 404, never every org's people
-        # (TD-541 logs the same gap on the other reviewer endpoints).
-        if org_id is None and not admin.is_super:
-            return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
+        # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
+        # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
         target = self._reviewers(org_id).filter(pk=pk).first()
         if target is None:
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)

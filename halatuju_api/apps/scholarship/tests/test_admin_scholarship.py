@@ -115,9 +115,9 @@ class TestAdminScholarship(TestCase):
         # Request #50: A→Z by the reviewer's name, ignoring case; unassigned at the bottom in
         # BOTH directions (it is not a name that sorts before "A" or after "Z").
         zara = PartnerAdmin.objects.create(
-            supabase_user_id='rev-z', is_active=True, role='reviewer', name='Zara', email='z@example.com')
+            supabase_user_id='rev-z', is_active=True, role='reviewer', name='Zara', email='z@example.com', first_seen_at=timezone.now())
         bala = PartnerAdmin.objects.create(
-            supabase_user_id='rev-b', is_active=True, role='reviewer', name='bala', email='b@example.com')
+            supabase_user_id='rev-b', is_active=True, role='reviewer', name='bala', email='b@example.com', first_seen_at=timezone.now())
         ScholarshipApplication.objects.filter(id=self.app.id).update(assigned_to=zara)   # PRIYA
         for uid, nric, name, reviewer in (('studB', '030303-14-4444', 'Bina', bala),
                                           ('studU', '030303-14-5555', 'Umar', None)):
@@ -839,7 +839,7 @@ class TestAdminScholarship(TestCase):
             # this read-only admin sits in the NULL bucket and the case 404s before the ROLE
             # refusal this test is about is ever reached.
             owning_organisation=self.cohort.owning_organisation,
-            name='ReadOnly', email='ro@example.com')
+            name='ReadOnly', email='ro@example.com', first_seen_at=timezone.now())
         ic = ApplicantDocument.objects.create(application=self.app, doc_type='ic', storage_path='ic/ro')
         self._auth('ro-admin-uid')
         r = self.client.post(self._rerun_vision_url(ic.id))
@@ -878,7 +878,7 @@ class TestTheInterviewIsCreditedThroughTheENDPOINT(TestCase):
             name='The Owner', email='owner@example.com')
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='td216-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.org, name='The Reviewer', email='rev@example.com')
+            owning_organisation=cls.org, name='The Reviewer', email='rev@example.com', first_seen_at=timezone.now())
         cls.cohort = make_cohort(
             code='td216-c', name='B40', year=2026, owning_organisation=cls.org)
         cls.profile = make_student(

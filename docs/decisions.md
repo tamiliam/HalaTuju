@@ -1,5 +1,23 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-08 — A page's Change covers every change on it; invitation wording becomes each organisation's own (owner, TD-966)
+
+- **Owner, 8 Dec 2026, standing rule:** "Change permission should cover all changes. If there are maker, checker, approver type of functionalities within the page, then that's extra toggle likely." Asked first about the Invitations page's Emails tab: "Those with the change permission should be able to edit the wordings as well."
+- **Invitation wording (TD-966).** Today it is one platform-wide row per kind and answers to Sources. Owner's choice: each organisation gets its own copy (falling back to the platform default until it edits one), and the edit answers to Invitations View and Change. Not built alone: owner, "These changes that I proposed are to done on their own -- when we fix the no access|view|view & change work across the board. This will be a dedicated work." TD-964, TD-965, TD-966 and TD-967 go together in that dedicated work, from its own roadmap. **When (owner, 8 Dec 2026): after the monthly audit and the release**; not started before then.
+
+## 2026-12-08 — Staff invite, resend and cancel stay with manage_team for now; later Invitations actions go to Invitations, Team actions to Team (owner, S6b, TD-964)
+
+- **Owner, 8 Dec 2026.** S6b, 8 Dec 2026, owner: staff invite, resend and cancel stay with `manage_team` (org admin) until the Team permission has View and Change. Then (TD-964): every action done on the Invitations page (invite, re-send, cancel) answers to the Invitations permission for all five kinds of invitation (Admin, Reviewer and Mentor, the team members; Source and Sponsor). Mentor, Source and Sponsor already do; Admin and Reviewer move, and every action done on the Team page (adding, removing, suspending, deleting members) answers to the Team permission. Sponsor invitations stay on Invitations Change.
+- **Why.** "We can change this once we build View and Change for Team as well. Then, it'll be comprehensive." Cancelling a staff invitation that has an account therefore needs `manage_team` plus the same-organisation fence, as staff Invite (`views_staff.py`) and staff Resend do. The full control set is TD-965.
+
+## 2026-12-08 — TD-946 round 2: each partner edits only its own contact (owner option 1; lead rulings, S6b)
+
+- **Partners are not team members (owner, 8 Dec, option 1).** Referral partners and source partners are not organisation team members, so Membership > Role > Permission does not apply to them: no role, permission or switch decides who edits a partner's contact.
+- **The referral contact (lead ruling, 8 Dec).** On `admin/profile/` a super may change any referral organisation's contact; a referral partner login (`role` `partner`) may change its OWN referral organisation's contact; nobody else may. Round 1's arm "an organisation admin member of the owning organisation" is dropped. The served `may_edit_org_contact` decides whether the web card is editable.
+- **The one narrow exception to "referral fields are never access control" (lead ruling, 8 Dec, on the owner's option 1).** `PartnerAdmin.org` is the only link between a referral partner login and its organisation, so it is used for exactly ONE thing: letting that login change that one referral organisation's own contact fields (contact person, phone), and only while the organisation is an active platform referral partner (`referral_links.referral_partners`, never a tenant). It opens nothing else; every other door still treats `org` as attribution only. The request names no organisation: the endpoint only ever writes the caller's own `org`.
+- **The source contact (lead ruling, 8 Dec).** A source user keeps editing only its own source on `admin/source/profile/` (`source_access.source_of`); a super keeps editing source contacts on the Sources page (`sources.edit`), unchanged, and is still refused on the source console.
+- **Signed in first, on both doors (lead ruling, 8 Dec).** `admin/profile/` and `admin/source/profile/` refuse a never-signed-in invitee of any kind, by the one sign-in test (`staff_permissions.may_hold_roles`); the login page's `admin/role/` stamps the sign-in before either profile loads.
+
 ## 2026-12-06 — Role membership is stored; Invite > Sign-in > Membership > Role (owner rulings, S6a)
 
 - **The order (owner, 6 Dec, direct).** Invite > Sign-in > Membership > Role. An invitee is NOT a member. A person becomes a team member only by signing in, and only a member can hold a role (Admin, Reviewer, Mentor, Org admin). A role is added after membership, never before.

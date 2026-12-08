@@ -25,6 +25,7 @@ from apps.scholarship.models import (
     Invitation, Programme, Sponsor, SponsorProgrammeMembership,
 )
 from apps.scholarship.tests.test_api import TEST_JWT_SECRET, _make_token
+from django.utils import timezone
 
 
 def _org(code):
@@ -34,7 +35,7 @@ def _org(code):
 def _admin(uid, org=None, role='org_admin', super_=False):
     return PartnerAdmin.objects.create(
         supabase_user_id=uid, email=f'{uid}@example.com', name=uid,
-        role='super' if super_ else role, is_active=True, owning_organisation=org)
+        role='super' if super_ else role, is_active=True, owning_organisation=org, first_seen_at=timezone.now())
 
 
 def _sponsor(email='giver@example.com', status='approved'):

@@ -265,7 +265,7 @@ class AdminScopeListView(_AdminBase):
 
     def get(self, request):
         admin = self.get_admin(request)
-        if not admin:
+        if not admin or not self._member(admin):   # S6b-2c': a never-signed-in invitee is no member
             return self._deny()
 
         lang = (request.query_params.get('lang') or 'en').lower()

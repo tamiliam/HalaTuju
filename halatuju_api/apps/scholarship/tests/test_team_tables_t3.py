@@ -16,6 +16,8 @@ Roadmap `docs/plans/2026-11-01-team-tables-roadmap.md` (ruling 6, T3); decisions
 import datetime
 import json
 
+import pytest
+
 from django.core import mail
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -274,8 +276,9 @@ class LeavingTheLastStaffTable(_Base):
             self.assertEqual(st.tables(rev), ('reviewers', 'mentors'))
 
     def test_still_refused_where_the_shape_is_not_safe(self):
-        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
-        self.assertEqual(self.act('admins', never).json()['code'], 'mentors_only')       # never signed in
+        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
+        # S6b (owner 6 Dec: only members hold roles): never signed in, so not mentoring; Admins is the LAST table
+        self.assertEqual(self.act('admins', never).json()['code'], 'last_table')         # never signed in
         busy = self.staff_mentor('reviewer')
         make_application('assigned', reviewer=busy, cohort=self.cohort)
         r = self.act('reviewers', busy)
@@ -284,9 +287,13 @@ class LeavingTheLastStaffTable(_Base):
         stopped = self.staff_mentor('admin')
         Mentor.objects.filter(pk=stopped.mentor_id).update(deactivated_at=timezone.now())
         self.assertEqual(self.act('admins', stopped).json()['code'], 'last_table')     # not mentoring now
+        # S6b ("no stored label decides membership"; Q7: Finance is an Admin): the Mentor role IS the
+        # active mentor record, so a Finance label with one sits in Mentors (was `last_table`, "finance
+        # never mentors", a label rule). Only Mentors would be left, and a Finance label is no safe
+        # mentor-login shape: `mentors_only`.
         fin = make_admin('finance', owning_org=self.org, first_seen_at=timezone.now(),
                          mentor=Mentor.objects.create(organisation=self.org))
-        self.assertEqual(self.act('admins', fin).json()['code'], 'last_table')         # finance never mentors
+        self.assertEqual(self.act('admins', fin).json()['code'], 'mentors_only')
 
     def test_the_lead_still_never_leaves_admins(self):
         Mentor.objects.create(organisation=self.org)
@@ -299,10 +306,10 @@ class LeavingTheLastStaffTable(_Base):
     def test_the_row_offers_remove_only_where_the_endpoint_accepts(self):
         from apps.scholarship import staff_tables_admin as sta
         ok = self.staff_mentor('admin')
-        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org))
+        never = make_admin('admin', owning_org=self.org, mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
         fields = sta.row_fields(self.lead, [ok, never])
         self.assertEqual(fields[ok.pk]['remove'], {'admins': None})
-        self.assertEqual(fields[never.pk]['remove'], {'admins': 'mentors_only'})
+        self.assertEqual(fields[never.pk]['remove'], {'admins': 'not_arrived'})   # S6b: not a member, not mentoring
 
     def test_a_stop_landing_first_wins(self):
         from apps.scholarship import staff_tables_admin as sta
@@ -320,9 +327,9 @@ class ThePermissionsTabKnowsTheTables(_Base):
     GET serves `tables` (read-only; who may read or edit is unchanged)."""
 
     def test_the_get_serves_the_tables(self):
-        rev = make_admin('reviewer', owning_org=self.org)
-        both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
-        qc = make_admin('qc', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'], first_seen_at=None)
+        qc = make_admin('qc', owning_org=self.org, first_seen_at=None)
         for person, tables in ((rev, ['reviewers']), (both, ['admins', 'reviewers']), (qc, ['reviewers']),
                                (self.officer, ['admins'])):
             r = authed_client(self.lead).get(f'/api/v1/admin/admins/{person.pk}/permissions/')
@@ -330,7 +337,7 @@ class ThePermissionsTabKnowsTheTables(_Base):
             self.assertEqual(r.json()['tables'], tables)
 
     def test_who_may_read_it_is_unchanged(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(authed_client(self.officer).get(
             f'/api/v1/admin/admins/{rev.pk}/permissions/').status_code, 403)
 

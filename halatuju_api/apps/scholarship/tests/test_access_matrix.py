@@ -607,3 +607,93 @@ def test_money_past_the_award_needs_view_scholars(world):
     assert not (may_act_on_money(who, world.app_a) or may_hold(who, world.app_a) or may_tranche(who, world.app_a))
     codes = _money_codes(world, 'admin_invited_a')
     assert not any(code in HIDE for code in codes.values()), codes
+
+
+# ── S6b-2c': the invite order, at EVERY door ────────────────────────────────────────────────────────
+#: Owner, 6 Dec 2026: Invite > Sign-in > Membership > Role. Three callers (`access_world.PENDING_CALLERS`) are held
+#: to the answer of a bare signed-in member (`member_a`: the manifest's self doors, profile / sign-in / role /
+#: the account's own page, nothing else) on every route and method:
+#: - `invitee_pending` holds an open invitation and the keys an old invite wrote, and has never signed in: only
+#:   a member holds keys, so it opens nothing but the self doors;
+#: - `member_no_role` is signed in with no open membership: the self doors only;
+#: - `reviewer_all_off` is in Reviewers with every switch off (owner Q5): every Reviewer door refuses it (the
+#:   `review` key is what opens them), though the Reviewers table still lists it (`test_team_tables_matrix`).
+SELF_DOORS = 'member_a'
+#: What the three callers still pass beyond the self doors. ``SELF`` is a declared self door (the staff member's
+#: own profile page: owner "profile / sign-in / role"). A ``HOLE`` (a door reading the ROLE LABEL, not membership
+#: or a key) is asserted as it stands (no xfail: `test_code_standards` budget 0), so closing it fails the case here
+#: and the entry goes in the same change. S6b-2c' closed the four this sweep found (scopes/ and the note count for
+#: an invitee, my-pending/ and my-programmes/ for `reviewer_all_off`): none is open. TD-946 (S6b) shut admin/profile/
+#: to an invitee of any label (it read the label, not membership): only signed-in rows keep it.
+PENDING_EXTRA = {
+    ('api/v1/admin/profile/', 'get', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
+    ('api/v1/admin/profile/', 'put', 'reviewer_all_off'): 'SELF: the staff member\'s own profile',
+    ('api/v1/admin/scholarship/scopes/', 'get', 'reviewer_all_off'): 'SELF: a member\'s own organisation and gifts',
+    ('api/v1/admin/scholarship/staff-notifications/count/', 'get', 'reviewer_all_off'):
+        'SELF: a member\'s own notification count',
+}
+PENDING_PAIRS = [p for p in PAIRS if p[0] not in INTERNAL_ROUTES]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('route,method', PENDING_PAIRS, ids=lambda v: v if isinstance(v, str) else None)
+def test_the_invite_order_opens_only_the_self_doors(world, route, method):
+    entry = ENTRIES[(route, method)]
+    for role in access_world.PENDING_CALLERS:
+        want = SELF_DOORS in entry['allow'] or (route, method, role) in PENDING_EXTRA
+        assert _passes(world, role, route, method) == want, (
+            f'{role} {method.upper()} {route}: the self doors are {"open" if want else "shut"} to it')
+
+
+def test_the_pending_extras_are_still_served():
+    assert {(r, m) for r, m, _ in PENDING_EXTRA} <= set(PAIRS)
+
+
+def test_the_self_doors_are_only_the_account_pages():
+    """The doors an unsigned invitee / member without a role may open are a short, named list."""
+    opened = sorted(f'{m} {r}' for (r, m), e in ENTRIES.items() if SELF_DOORS in e['allow'])
+    assert all(r.startswith(('api/v1/admin/me/', 'api/v1/admin/role/', 'api/v1/admin/set-password/',
+                             'api/v1/profile/', 'api/v1/sponsor/', 'api/v1/scholarship/intake/'))
+               for r in (o.split(' ', 1)[1] for o in opened)), opened
+
+
+@pytest.mark.django_db
+def test_the_three_callers_are_what_they_say(world):
+    """The world's rows have the shape the sweep above claims (a broken fixture would prove nothing)."""
+    from apps.courses import staff_membership as sm
+    from apps.courses.models import PartnerAdmin
+    row = {r: PartnerAdmin.objects.get(pk=getattr(world, r).pk) for r in access_world.PENDING_CALLERS}
+    assert row['invitee_pending'].first_seen_at is None and not sm.open_roles(row['invitee_pending'])
+    assert row['member_no_role'].first_seen_at is not None and not sm.open_roles(row['member_no_role'])
+    assert row['reviewer_all_off'].first_seen_at is not None and row['reviewer_all_off'].permissions == []
+    assert sm.open_roles(row['reviewer_all_off']) == {sm.REVIEWER}
+    from apps.scholarship.models import Invitation
+    d2 = row['invitee_d2']   # S6b-2d: D2 bucket 1's shape
+    assert (d2.role, d2.permissions, d2.first_seen_at) == ('member', [], None) and not sm.open_roles(d2)
+    assert Invitation.objects.filter(partner_admin=d2, accepted_at=None, revoked_at=None, role='reviewer').exists()
+
+
+# ── TD-947: a signed-in row holding the `review` key with NO membership ────────────────────────────────────────
+#: `keys_no_join` (owner Q8: a key alone seats nobody). Recorded AS IT STANDS, not fixed here (S6b-2d brief): the
+#: doors it passes beyond `member_a`'s self doors. Each one reads the key without asking for a membership. When
+#: TD-947 shuts one, this set shrinks in the same change. No xfail, no allowlist growth.
+KEYS_NO_JOIN_OPENS = {
+    # the self doors `reviewer_all_off` also passes (PENDING_EXTRA: a signed-in staff row's own pages)
+    ('api/v1/admin/profile/', 'get'), ('api/v1/admin/profile/', 'put'),
+    ('api/v1/admin/scholarship/scopes/', 'get'), ('api/v1/admin/scholarship/staff-notifications/count/', 'get'),
+    # TD-947: Reviewer doors that read the `review` key and never ask for the Reviewers membership
+    ('api/v1/admin/reviewer-profile/', 'get'), ('api/v1/admin/reviewer-profile/', 'patch'),
+    ('api/v1/admin/scholarship/applications/', 'get'), ('api/v1/admin/scholarship/programme-overview/', 'get'),
+    ('api/v1/admin/scholarship/source-names/', 'get'),
+}
+
+
+@pytest.mark.django_db
+def test_td947_keys_without_membership_opens_only_what_is_recorded(world):
+    from apps.courses import staff_membership as sm
+    who = world.keys_no_join
+    assert who.first_seen_at is not None and not sm.open_roles(who) and 'review' in (who.permissions or [])
+    opened = {(route, method) for route, method in PENDING_PAIRS
+              if SELF_DOORS not in ENTRIES[(route, method)]['allow']
+              and _passes(world, access_world.KEYS_NO_JOIN, route, method)}
+    assert opened == KEYS_NO_JOIN_OPENS, sorted(opened)

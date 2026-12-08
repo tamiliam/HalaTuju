@@ -17,6 +17,7 @@ from django.apps import apps as live_apps
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
@@ -184,6 +185,9 @@ class ForwardAndBack(TestCase):
         def row(role, keys, **kw):
             a = make_admin(role, owning_org=org, **kw)
             PartnerAdmin.objects.filter(pk=a.pk).update(permissions=keys)
+            a.refresh_from_db()   # S6b (Q8): a key alone seats nobody; the row joins as the D1 seed joined it
+            for r in sorted(staff_membership.seat_roles(st.seated(a))):
+                staff_membership.join(a, r)
             return a
         cls.admin = row('admin', list(PRESET))
         cls.admin_revoked = row('admin', list(PRESET), is_active=False)

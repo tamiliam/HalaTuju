@@ -163,6 +163,14 @@ describe('Suspend / Restore (O3, O18)', () => {
     expect(mockApi.revokeAdmin).not.toHaveBeenCalled()
   })
 
+  it('S6b: a Revoke that left the sign-in behind warns "tell support", never plain success', async () => {
+    mockApi.revokeAdmin.mockResolvedValue({ deleted: true, login: 'failed' })
+    await draw()
+    fireEvent.click(screen.getByTestId('staff-toggle-1'))
+    expect(await screen.findByText('admin.staff.erasedLoginFailed {"name":"Aruna Example"}')).toBeTruthy()
+    expect(screen.queryByText('admin.staff.suspended {"name":"Aruna Example"}')).toBeNull()
+  })
+
   it('a refusal reads in the reader\'s words, not the server\'s sentence', async () => {
     mockApi.revokeAdmin.mockRejectedValue(Object.assign(new Error('Server sentence in English.'),
       { status: 409, code: 'has_scholars', body: { code: 'has_scholars', scholars_now: 1 } }))
@@ -183,6 +191,16 @@ describe('Suspend / Restore (O3, O18)', () => {
 })
 
 describe('Delete (O3, O7, O17)', () => {
+  it('S6b: a Delete that left the sign-in behind warns "tell support"', async () => {
+    mockApi.deleteAdmin.mockResolvedValue({ message: 'ok', login: 'failed' })
+    await draw()
+    fireEvent.click(line(1).getByTestId('staff-delete'))
+    fireEvent.change(document.getElementById('typed-confirm')!, { target: { value: 'Aruna Example' } })
+    fireEvent.click(screen.getByTestId('typed-confirm-go'))
+    expect(await screen.findByText('admin.staff.erasedLoginFailed {"name":"Aruna Example"}')).toBeTruthy()
+    expect(screen.queryByText('admin.staff.erased {"name":"Aruna Example"}')).toBeNull()
+  })
+
   it('names the outcome — Erase — and sends no archive flag', async () => {
     mockApi.deleteAdmin.mockResolvedValue({ message: 'ok' })
     await draw()

@@ -251,9 +251,9 @@ def plan_role_change(target, new_role):
             # T2: the keys are KEPT across a switch out (materialised; NULL only when equal to the new
             # preset), so nothing is reset and the key consequences are none.
             'permissions_reset': False,
-            'keeps': list(staff_permissions.resolve(target)),
+            'keeps': list(staff_permissions.on_record(target)),
             'consequences': staff_permissions_admin.consequences(
-                target, staff_permissions.resolve(target), staff_permissions.resolve(target))}
+                target, staff_permissions.on_record(target), staff_permissions.on_record(target))}
 
 
 def change_role(target_id, new_role, *, dry_run=False, by=None):
@@ -282,7 +282,7 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         plan = plan_role_change(target, new_role)
         if dry_run:
             return target, plan
-        before = staff_permissions.resolve(target)
+        before = staff_permissions.on_record(target)
         # T2 (review 2026-11-03): the person's resolved keys are KEPT exactly (S6a: always as a list, never
         # NULL). A switch never gives or takes a key.
         # M2b: the stored v2 keys are kept too, and a switch TO `admin` stores `ADMIN_PRESET_V2` — the
@@ -302,13 +302,15 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         for k, v in fields.items():
             setattr(target, k, v)
         from apps.courses.public import staff_membership
-        staff_membership.sync(target, by=by)       # S6a: the stored membership follows the switch
+        # S6b: leave the old label's role, join the new one's (finance -> admin and qc -> reviewer stay
+        # inside one role, so nothing moves); never a sync from the derived tables (circular now).
+        staff_membership.switch_label(target, plan['from'], new_role, by=by)
         if target.is_staff_mentor and new_role not in PartnerAdmin.STAFF_MENTOR_ROLES:
             from . import staff_mentor
             staff_mentor.leave(target, by=getattr(by, 'email', '') or '')
         if plan['permissions_reset'] or v2_after != v2_before:
             staff_permissions_admin.record(target, [*before, *v2_before],
-                                           [*staff_permissions.resolve(target), *v2_after],
+                                           [*staff_permissions.on_record(target), *v2_after],
                                            by=by, kind='role_change')
     return target, plan
 
@@ -369,24 +371,37 @@ def plan_login_retirement(admin):
     'kept', 'none' (no login linked), or `GONE` / `INERT` / `FAILED` from the read. Only `FAILED`
     should stop the delete. Read-only: the caller acts AFTER the row is gone (`retire_login`), so a
     failure deleting the row can never leave it pointing at a removed login (review M2)."""
+    return login_plan_and_use(admin)[:2]
+
+
+def login_plan_and_use(admin):
+    """`plan_login_retirement`'s ``(word, account)`` plus ``used``, from the SAME Supabase read (no extra call).
+
+    ``used`` is False ONLY with positive proof that the login never signed in: no UID at all ('none': no
+    login ever existed; `get_admin` links the UID on the first sign-in), or a successful read of an existing
+    account with an empty ``last_sign_in_at``. True when that read shows a sign-in. None (unknown) when the
+    login was not read (shared with a student, alias or sponsor) or the read gave `FAILED` (Supabase down or
+    erroring), `GONE` (404, no such account) or `INERT` (no Supabase settings). S6b-2c fix F1 / round 2 G1:
+    an empty `first_seen_at` is "not recorded", not "never signed in", so `staff_invitee.erase_locked`
+    deletes only when ``used`` is False."""
     from apps.courses import public as courses_public
     uid = admin.supabase_user_id
     if not uid:
-        return 'none', None
+        return 'none', None, False
     if login_used_elsewhere(uid):
-        return 'kept', None
+        return 'kept', None, None
     account = courses_public.supabase_admin.read_auth_user(uid)
-    if not isinstance(account, dict):
-        return account, None
+    if not isinstance(account, dict):   # FAILED / GONE / INERT: unknown, never proof of "unused" (G1)
+        return account, None, None
+    used = bool(account.get('last_sign_in_at'))
     if (account.get('email') or '').strip().lower() != (admin.email or '').strip().lower():
-        return 'kept', None
+        return 'kept', None, used
     owes = courses_public.password_change_flag.rotation_state(account)[0] is not None
-    never_signed_in = not account.get('last_sign_in_at')
-    if _identity_providers(account) <= {'email'} and (never_signed_in or owes):
-        return 'delete', account
+    if _identity_providers(account) <= {'email'} and (not used or owes):
+        return 'delete', account, used
     if owes:
-        return 'kill', account
-    return 'kept', None
+        return 'kill', account, used
+    return 'kept', None, used
 
 
 def retire_login(uid, plan, account):

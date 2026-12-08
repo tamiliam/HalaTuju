@@ -25,12 +25,13 @@ from django.db import DatabaseError, transaction
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import referral_links, staff_archive, staff_gift, staff_membership, staff_reinvite, staff_tables
+from . import referral_links, staff_archive, staff_gift, staff_invitee, staff_membership, staff_reinvite, staff_tables
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
+from .staff_fence import intended_role, manageable_as_invited
 from .models import PartnerAdmin, PartnerOrganisation
 from .views_admin import (PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES,
-                          PartnerAdminMixin, _invitation_dict, _invitations_for,
-                          _record_invitation, _record_invitation_send, _staff_target_manageable,
+                          PartnerAdminMixin, _invitation_dict, _invitations_grouped, _record_invitation,
+                          _record_invitation_send, _staff_target_manageable,
                           scholarship_staff, send_partner_welcome_email, staff_mentor_leaves)
 
 logger = logging.getLogger('apps.courses.views_admin')
@@ -163,7 +164,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
         with transaction.atomic():
             lock_org_admins_of(admin_id)   # T2 review: two supers, one org's two org admins, at once
             target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()
-            if target is None or not _staff_target_manageable(admin, target):
+            if target is None or not manageable_as_invited(admin, target):
                 return Response({'error': 'Admin not found'}, status=404)
             if target.is_super:
                 return Response({'error': 'Cannot delete a super admin', 'code': 'not_deletable'},
@@ -315,27 +316,18 @@ class AdminInviteView(PartnerAdminMixin, APIView):
             return Response({'error': 'Supabase service role key not configured'}, status=500)
 
         # The THREE account branches (Google / a fresh temp password / already registered) live in
-        # `staff_reinvite.provision_for_invite`, shared with the source invite (source sign-in S2).
-        # Option 1 (owner 2026-07-14): a Google address is never issued a password — only the row is
-        # written, and it links by verified email on the first Google sign-in. Otherwise we create
-        # the Supabase account OURSELVES (see `_create_supabase_user` for why); the temp password
-        # never leaves this request except in the welcome email, and expires after the TTL. The
-        # row (new, or the cancelled one brought back — TD-335) is written by `provision`.
-        made = staff_reinvite.provision_for_invite(
-            reuse, email=email, name=name, role=role, org=org, owning_org=owning_org,
-            gifts=gifts)
+        # `staff_reinvite.provision_for_invite`; row + invitation record are ONE transaction (`staff_invitee`).
+        made, inv, record_failed = staff_invitee.provision_and_record(
+            _record_invitation, reuse, admin, email=email, name=name, role=role, org=org,
+            owning_org=owning_org, gifts=gifts)   # ONE transaction; credential_issued rules live there
         if made.error == 'not_reusable':
             return exists
         if made.error:
             return Response({'error': 'Failed to create the partner account'}, status=502)
+        if record_failed:
+            return Response({'error': 'Could not record the invitation. Nothing was created.',
+                             'code': 'invite_record_failed'}, status=502)
         google, already_registered = made.google, made.already_registered
-
-        # ⚠ `credential_issued` is FALSE for a Google invitee and on the already-registered branch —
-        # neither is given a password, so they can go unanswered but nothing of theirs can EXPIRE.
-        # The screen must say "no reply", not "expired", or an org_admin goes hunting for a
-        # password that never existed. This is the one moment we know which branch was taken.
-        inv = _record_invitation(made.account, role, owning_org or org, invited_by=admin,
-                                 credential_issued=made.temp_password is not None)
 
         # The email is the ONLY carrier of the temp password, so a failed send strands the
         # invitee — report it instead of swallowing it, and the UI tells the owner to Resend.
@@ -379,28 +371,22 @@ class AdminResendView(PartnerAdminMixin, APIView):
     """
 
     def post(self, request, admin_id):
-        admin = self.get_admin(request)
-        if not admin or not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
-            return Response({'error': 'Super admin access required'}, status=403)
-
-        target = PartnerAdmin.objects.filter(id=admin_id).first()
-        if target is None or not _staff_target_manageable(admin, target):
-            # Not found OR not manageable by this caller (cross-org / super target) — 404,
-            # so an org_admin can't probe for the existence of other orgs' or platform staff.
-            return Response({'error': 'Admin not found'}, status=404)
-        # Switched off = cannot sign in, so a Resend would email a password that lets nobody in.
-        if not target.is_active:
-            return Response({'error': f'{target.name} cannot sign in — restore them first.',
-                             'code': 'not_active'}, status=400)
-        # Signed in = their password is their own (TD-440): the page offers Resend only on a waiting
-        # invitation, and a direct call is refused the same way, as the source and mentor Resends are.
-        if target.first_seen_at is not None:
-            return Response({'error': f'{target.name} has already signed in.',
-                             'code': 'already_joined'}, status=400)
+        admin = self.get_admin(request)   # M3b G1: `manage_team` (a super holds every key), then the fence
+        target = PartnerAdmin.objects.filter(id=admin_id).first() if admin and admin.has_perm('manage_team') else None
+        # S6b: ONE fence (`staff_invitee.resend_refusal`), served by the Invitations list as `may_resend`: 403 no
+        # key; 404 not found or not manageable (no existence probe); 400 switched off; 400 signed in (TD-440); 409
+        # no OPEN staff invitation (fix A5 + review R5: a revoked or accepted one is never reissued).
+        refused = staff_invitee.resend_refusal(admin, target)
+        if refused:
+            return staff_invitee.resend_refused(refused, target)
         # A login we did not make (no UID; or a UID `get_admin` linked from the person's own
         # Google or existing login — TD-440) is never reset: `reissue_credential` answers no
         # password and the "sign in as you always do" note is re-sent. Otherwise a fresh temp
         # password AND a fresh TTL clock (shared with the source and mentor Resends).
+        # A bare invitee's role is its OPEN invitation's (a refresh keeps it); one withdrawn since the fence: 409.
+        role = intended_role(target, open_only=True)
+        if not role:
+            return staff_invitee.resend_refused('no_intended_role', target)
         temp_password, err = staff_reinvite.reissue_credential(target)
         if err == 'not_configured':
             return Response({'error': 'Supabase service role key not configured'}, status=500)
@@ -412,11 +398,13 @@ class AdminResendView(PartnerAdminMixin, APIView):
         # above. Two clocks would let this screen say "still valid" about a password the login gate
         # already refuses. `credential_issued` reflects what THIS send did: a target with no UID is
         # sent no password, so it stays false and the screen says "no reply" rather than "expired".
-        inv = _record_invitation(target, target.role, target.owning_organisation, invited_by=admin,
-                                 credential_issued=bool(temp_password))
-
+        try:   # S6b-2c: a failed record is a 502 before any email
+            inv = _record_invitation(target, role, target.owning_organisation,
+                                     invited_by=admin, credential_issued=bool(temp_password))
+        except staff_invitee.RECORD_ERRORS:   # logged; fix F4: a reissued password is already dead, say so
+            return staff_invitee.resend_record_failed(temp_password)
         emailed = send_partner_welcome_email(
-            target.email, target.name, target.role, temp_password=temp_password,
+            target.email, target.name, role, temp_password=temp_password,
             ref=(f'invitation {inv.pk}' if inv else None),
         )
         _record_invitation_send(inv, emailed, 'send failed', actor=admin)
@@ -442,7 +430,7 @@ class AdminListView(PartnerAdminMixin, APIView):
 
         # ⚠ A SOURCE USER IS NOT STAFF (source sign-in S1, C3), so not even a super's roster lists one;
         # the org list below already narrows to PROGRAMME_STAFF_ROLES. S2 gives sources their own list.
-        admins = (PartnerAdmin.objects.select_related('org', 'owning_organisation', 'mentor').filter(archived_at=None)
+        admins = (staff_membership.annotate(PartnerAdmin.objects).select_related('org', 'owning_organisation', 'mentor').filter(archived_at=None)
                   .exclude(role__in=PartnerAdmin.NOT_STAFF_ROLES).order_by('-created_at'))   # + mentors (S7a)
         if not admin.is_super:
             # ⚠ **SEEING IS NOT MANAGING (2026-09-09).** This used to filter the LIST by
@@ -453,12 +441,12 @@ class AdminListView(PartnerAdminMixin, APIView):
             # two fellow organisation admins simply vanished from the console. Everyone in the
             # tenant is listed; `manageable` below says who may be acted on, and
             # `_staff_target_manageable` still refuses at every write endpoint.
-            admins = admins.filter(
-                owning_organisation_id=admin.owning_organisation_id,
-                role__in=PROGRAMME_STAFF_ROLES,
-            ).exclude(role='super')
+            org = admin.owning_organisation_id   # S6b F2: an org-less non-super lists nobody, never `IS NULL`
+            admins = (admins.filter(owning_organisation_id=org, role__in=PROGRAMME_STAFF_ROLES).exclude(role='super')
+                      if org is not None else admins.none())
         admins = list(admins)
-        invites = _invitations_for(admins)
+        grouped = _invitations_grouped(admins)   # ONE query
+        invites = {pk: invs[0] for pk, invs in grouped.items()}
         # Dormancy threshold per ROW, not per page (Org Config Sprint C): a super's list spans
         # organisations, and each person reads as dormant by THEIR org's `admin_dormant_days`.
         # The FE (`invitations.standingOf`) uses the served number; its constant is only the
@@ -509,14 +497,14 @@ class AdminListView(PartnerAdminMixin, APIView):
                 # ⚠ MAY THIS CALLER ACT ON THIS ROW? Everyone in the tenant is LISTED; only some
                 # may be revoked. Computed by the same `_staff_target_manageable` the write
                 # endpoints enforce, so the screen cannot offer a button the server will refuse.
-                'manageable': _staff_target_manageable(admin, a),
+                'manageable': manageable_as_invited(admin, a, grouped.get(a.id, [])),
                 # ⚠ AND MAY THEY BE DELETED? A staff row is deletable only when it belongs to an
                 # admin-shaped role AND has never done any recorded work — see
                 # `staff_footprint`, and `AdminDeleteView` for why a footprint rather than the
                 # database's own protections. `work` says what stops it, so the screen can name
                 # the reason instead of hiding a button for no visible cause. T2 review: `delete_never`
                 # (no Delete drawn) and `revocable` (the toggle) by the same rules (`staff_delete_rules`).
-                **delete_fields(admin, a, work=works.get(a.id, {}), sole=sole),
+                **delete_fields(admin, a, work=works.get(a.id, {}), sole=sole, invitations=grouped.get(a.id, [])),
                 # Request #39 Sprint 4: People's permission chips. `custom` = a set saved on the
                 # editor; the two lists are what differs from the preset (both empty on it).
                 **_permission_chips(a),
@@ -524,6 +512,7 @@ class AdminListView(PartnerAdminMixin, APIView):
                 # the screen renders a word rather than re-deriving the rule — the same split
                 # `_reviewer_dict` / `reviewerTable.ts` uses.
                 'invitation': _invitation_dict(invites.get(a.id)),
+                'intended_role': intended_role(a, open_only=True, invitations=grouped.get(a.id, [])) if a.first_seen_at is None else None,
                 **seats[a.id],
                 'photo_url': cards[a.id]['photo_url'], **({'phone': cards[a.id]['phone']} if phones else {}),
             })
@@ -547,10 +536,14 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
             staff_archive.lock_mentor_of(admin_id)   # O18: the Mentor first (the lock order); the count is final
             lock_org_admins_of(admin_id)   # T2 review: the org's org admins first, in id order
             target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()
-            return self._revoke_locked(request, admin, target)
+            erased = []
+            response = self._revoke_locked(request, admin, target, erased)
+        if erased:   # S6b-2c: an erased invitee's login goes after the commit; a failure is said, as Delete says it
+            staff_invitee.retire_after_erase(response, *erased[0])
+        return response
 
-    def _revoke_locked(self, request, admin, target):
-        if target is None or not _staff_target_manageable(admin, target):
+    def _revoke_locked(self, request, admin, target, erased):
+        if target is None or not manageable_as_invited(admin, target):
             # 404 for a missing row OR a target outside this caller's remit (cross-org / super).
             return Response({'error': 'Admin not found'}, status=404)
 
@@ -564,6 +557,12 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
         # caller a same-tier org_admin target.) Restore is unaffected.
         if action == 'revoke' and is_sole_org_admin(target, lock=True):   # Delete refuses it too (N4)
             return Response({'error': 'last_org_admin', 'code': 'last_org_admin'}, status=400)
+        if action == 'revoke' and (done := staff_invitee.erase_locked(admin, target)) is not None:
+            if done.error:   # S6b-2c (owner Q2): a never-signed-in invitee is DELETED; None = anyone else
+                transaction.set_rollback(True)
+                return staff_archive.refusal(target.name, done)
+            erased.append((done.uid, done.plan, done.account))
+            return Response({'message': f'{target.name} access revoked', 'deleted': True})
         if action == 'revoke':
             refused = staff_archive.has_scholars_refusal(target)   # O18 (owner): refuse, never end
             if refused:

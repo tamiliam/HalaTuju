@@ -14,6 +14,9 @@ export interface AdminProfile {
   org_name: string | null
   org_contact_person: string | null
   org_phone: string | null
+  /** TD-946 round 2: may this person change the organisation contact (a super, or the referral partner
+   *  itself)? Served, never derived: the card is editable only when true. */
+  may_edit_org_contact: boolean
 }
 
 export async function getAdminProfile(options?: ApiOptions) {
@@ -33,7 +36,8 @@ export async function updateAdminProfile(
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.error || `Update failed: ${res.status}`)
+    // The refusal's code rides along (TD-946 round 2), so the page can say it in words.
+    throw Object.assign(new Error(body.error || `Update failed: ${res.status}`), { code: body.code })
   }
   return res.json()
 }

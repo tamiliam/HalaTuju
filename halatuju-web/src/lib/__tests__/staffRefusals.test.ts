@@ -35,6 +35,8 @@ describe('M1b: refusalWords / refusalOf', () => {
   it('words a plain code by its key', () => {
     expect(refusalWords('last_table', t)).toBe('admin.refusal.last_table')
     expect(refusalWords('sole_org_admin', t)).toBe('admin.refusal.sole_org_admin')
+    for (const c of ['no_intended_role', 'invite_record_failed', 'login_cleanup_failed'])
+      expect(refusalWords(c, t)).toBe(`admin.refusal.${c}`)
   })
 
   it('words a counted code as one, many, or some when no count came', () => {
@@ -59,7 +61,8 @@ describe('M1b: refusalWords / refusalOf', () => {
     for (const msgs of [en, ms, ta]) {
       const r = (msgs as { admin: { refusal: Record<string, unknown> } }).admin.refusal
       for (const c of ['last_table', 'mentors_only', 'lead_fixed', 'qc_sees_all', 'not_arrived', 'not_arrived_revoked', 'self',
-        'last_org_admin', 'sole_org_admin', 'has_unfinished_work', 'staff_mentor', 'has_work']) expect(typeof r[c]).toBe('string')
+        'last_org_admin', 'sole_org_admin', 'has_unfinished_work', 'staff_mentor', 'has_work',
+        'no_intended_role', 'invite_record_failed', 'login_cleanup_failed']) expect(typeof r[c]).toBe('string')
       for (const c of ['has_open_cases', 'run_in_progress', 'has_scholars']) {
         const v = r[c] as Record<string, string>
         for (const f of ['one', 'many', 'some']) expect(typeof v[f]).toBe('string')

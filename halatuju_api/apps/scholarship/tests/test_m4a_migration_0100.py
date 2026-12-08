@@ -194,11 +194,15 @@ class ForwardAndBack(TestCase):
         self.assertEqual(row.target_email, self.lead_reviewing.email or '')
 
     def test_after_it_every_organisation_admin_holds_the_powers_and_nobody_else_does(self):
-        before = {a.pk: sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)) for a in self.leads}
+        # S6b A2: the migration writes the RECORD (`org_admin_powers_on_record`); the door adds the member test.
+        before = {a.pk: sp.org_admin_powers_on_record(PartnerAdmin.objects.get(pk=a.pk)) for a in self.leads}
         self.assertEqual(set(before.values()), {False})              # a list without the key: no powers
         M.store_org_admin_powers(live_apps, None)
         for a in (*self.leads, self.lead_null, self.lead_dict, self.lead_done):
-            self.assertTrue(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)), a.pk)
+            self.assertTrue(sp.org_admin_powers_on_record(PartnerAdmin.objects.get(pk=a.pk)), a.pk)
+        self.assertTrue(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=self.lead_full.pk)))
+        for a in (self.lead_archived, self.lead_pending):              # stored, yet no member: the door is shut
+            self.assertFalse(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)), a.pk)
         for a in (self.admin, self.finance, self.reviewer, self.super):
             self.assertFalse(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)), a.role)
 

@@ -135,8 +135,10 @@ NOT_GATES = {
     'courses/staff_delete_rules.py::sole_org_admin_ids',
     'scholarship/staff_permissions_admin.py::change_permissions',
     'scholarship/payments_chain.py::_org_admin_powers',
+    # S6b A2: the door itself (the member gate on top of the record); its callers are the gates.
+    'courses/staff_permissions.py::holds_org_admin_powers',
 }
-READERS = {'holds_org_admin_powers', '_org_admin_powers'}
+READERS = {'holds_org_admin_powers', '_org_admin_powers', 'org_admin_powers_on_record'}
 
 
 def _callers(names, root=APPS):
@@ -352,14 +354,15 @@ class AnInviteeIsNotAnOrgAdmin(TestCase):
         from apps.scholarship import invitations
         cls.org = make_org()
         cls.a = make_admin('org_admin', owning_org=cls.org, first_seen_at=timezone.now())
-        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-invitee-b')      # never signed in
+        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-invitee-b', first_seen_at=None)      # never signed in
         cls.boss = make_admin('super', super_admin=True)
         cls.inv = invitations.create_or_refresh(
             audience='staff', email=cls.b.email, role='org_admin', organisation=cls.org, invited_by=cls.boss,
             partner_admin=cls.b, credential_issued=True, ttl_days=7)
 
     def setUp(self):
-        self.assertTrue(sp.holds_org_admin_powers(_fresh(self.b)))   # the invite pre-granted the powers
+        self.assertTrue(sp.org_admin_powers_on_record(_fresh(self.b)))   # the invite pre-granted the powers
+        self.assertFalse(sp.holds_org_admin_powers(_fresh(self.b)))   # S6b A2: but no door opens before sign-in
 
     def _delete(self, target, body=None):
         with patch(READ, side_effect=_unused), patch(DELETE, return_value='deleted'):
@@ -430,7 +433,8 @@ class AnInviteeIsNotAnOrgAdmin(TestCase):
 
     def test_an_invitee_with_null_permissions_still_does_not_count(self):
         PartnerAdmin.objects.filter(pk=self.b.pk).update(permissions=None)   # NULL reads as holding the powers
-        self.assertTrue(sp.holds_org_admin_powers(_fresh(self.b)))
+        self.assertTrue(sp.org_admin_powers_on_record(_fresh(self.b)))
+        self.assertFalse(sp.holds_org_admin_powers(_fresh(self.b)))   # S6b A2: no door before sign-in
         self._refused(self._revoke(self.a))
 
     def test_a_signed_in_holder_with_null_permissions_still_counts(self):
@@ -458,7 +462,7 @@ class AnOrganisationWhoseOnlyOrgAdminIsAnInvitee(TestCase):
     def setUpTestData(cls):
         from apps.scholarship import invitations
         cls.org = make_org()
-        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-only-invitee')   # never signed in
+        cls.b = make_admin('org_admin', owning_org=cls.org, uid='uid-only-invitee', first_seen_at=None)   # never signed in
         cls.boss = make_admin('super', super_admin=True)
         invitations.create_or_refresh(
             audience='staff', email=cls.b.email, role='org_admin', organisation=cls.org, invited_by=cls.boss,
@@ -467,7 +471,8 @@ class AnOrganisationWhoseOnlyOrgAdminIsAnInvitee(TestCase):
     def setUp(self):
         b = _fresh(self.b)
         self.assertIsNone(b.first_seen_at)
-        self.assertTrue(sp.holds_org_admin_powers(b))   # the invite pre-granted the powers
+        self.assertTrue(sp.org_admin_powers_on_record(b))   # the invite pre-granted the powers
+        self.assertFalse(sp.holds_org_admin_powers(b))   # S6b A2: but no door opens before sign-in
 
     def test_revoke_of_the_invitee_is_allowed(self):
         r = authed_client(self.boss).patch(f'/api/v1/admin/admins/{self.b.pk}/revoke/', {'action': 'revoke'},

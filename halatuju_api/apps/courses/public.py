@@ -60,14 +60,14 @@ from .staff_archive import archive_asked, in_a_group_refusal
 from .staff_delete_rules import delete_fields, lock_org_admins_of, powers_holder_ids, sole_org_admin_ids
 from .staff_fence import _deletable_now as deletable_now
 from .staff_fence import _staff_target_manageable as staff_target_manageable
-from .staff_fence import staff_target_readable
+from .staff_fence import intended_role, staff_target_readable
 from .staff_gift import _as_id as gift_as_id
 from .staff_gift import _gift_refusal as gift_refusal
 from .staff_gift import _not_found as gift_not_found
 from .staff_gift import resolve_gifts
 from . import (
-    org_config, password_change_flag, staff_activity_hook, staff_archive, staff_gift, staff_membership,
-    staff_permissions, staff_reinvite, staff_tables, supabase_admin, theme_tokens, theme_versions,
+    org_config, password_change_flag, staff_activity_hook, staff_archive, staff_gift, staff_invitee,
+    staff_membership, staff_permissions, staff_reinvite, staff_tables, supabase_admin, theme_tokens, theme_versions,
 )
 from .tvet_families import family_of
 from .tvet_institutions import HELD
@@ -90,12 +90,12 @@ __all__ = [
     'register_stpm_document_witness',
     'PartnerAdminMixin', 'is_google_email', 'fetch_auth_data', 'invitation_dict',
     'MARA_DIVISION', 'SPM_PATHWAYS',
-    'deletable_now', 'staff_target_manageable', 'staff_target_readable',
+    'deletable_now', 'staff_target_manageable', 'staff_target_readable', 'intended_role',
     'delete_fields', 'lock_org_admins_of', 'powers_holder_ids', 'sole_org_admin_ids', 'archive_asked', 'in_a_group_refusal',
     'gift_as_id', 'gift_refusal', 'gift_not_found', 'resolve_gifts',
     'contrast',
     # Module doors (F2b stage 2): the object IS the home module, so patches on it keep working.
-    'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_membership',
+    'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_invitee', 'staff_membership',
     'staff_permissions', 'staff_reinvite', 'staff_tables', 'supabase_admin',
     'theme_tokens', 'theme_versions',
     # H3b: the organisation tunables door, for new scholarship callers (older ones still import it

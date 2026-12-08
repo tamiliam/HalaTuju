@@ -138,7 +138,7 @@ class TheActivityFlagIsTheActivityDoor(TestCase):
         self.assertEqual(self.door(login), 201)
 
     def test_a_staff_mentor_without_the_key(self):
-        person = make_admin('reviewer', owning_org=self.org)
+        person = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())   # S6b: a member
         person.mentor = Mentor.objects.create(organisation=self.org)
         person.save(update_fields=['mentor'])
         mentoring.assign(self.lead, self.app, person.mentor, email_student=False)

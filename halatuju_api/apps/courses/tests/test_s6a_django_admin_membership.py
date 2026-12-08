@@ -1,7 +1,13 @@
-"""S6a review F4: the Django admin screen for staff rows (`apps/courses/admin.py` `PartnerAdminAdmin`) keeps the
-stored role membership in step on EVERY save (a create too), writes a promoted organisation admin's keys as an
-explicit list, and a delete there is refused by the membership's PROTECT with Django's own "protected objects"
-page, never a 500. The erase path is the Team page (`staff_membership.erase_history`), never this screen."""
+"""S6a review F4, ruled again for S6b: the Django admin screen for staff rows (`apps/courses/admin.py`
+`PartnerAdminAdmin`) keeps the stored role membership in step on every save (a create too), writes a promoted
+organisation admin's keys as an explicit list, and a delete there is refused by the membership's PROTECT with
+Django's own "protected objects" page, never a 500. The erase path is the Team page
+(`staff_membership.erase_history`), never this screen.
+
+S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): S6a's "sync on every save" becomes explicit join /
+leave: a first-seen stamp written here is a first sign-in (owner Q3, `invitations.arrive`); an archive or a
+cleared stamp closes every row (as `staff_archive`); an un-archive joins nothing (as Restore); a role change
+moves a MEMBER's row (`switch_label`) and nobody else's."""
 from datetime import datetime
 
 from django.contrib import admin as django_admin
@@ -14,7 +20,7 @@ from apps.courses import staff_membership as sm
 from apps.courses.admin import PartnerAdminAdmin
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.courses.models_staff import TeamRoleMembership
-from apps.scholarship.tests.factories import make_admin, make_org
+from apps.scholarship.tests.factories import make_admin, make_org, unjoined
 
 
 def _superuser():
@@ -48,18 +54,21 @@ def _site_save(row, change, **fields):
     return PartnerAdmin.objects.get(pk=obj.pk)
 
 
-class EverySaveSyncsTest(TestCase):
+class EverySaveKeepsMembershipInStepTest(TestCase):
     def setUp(self):
         self.org = make_org()
 
-    def test_an_edit_that_keeps_the_role_still_syncs(self):
-        t = make_admin('reviewer', owning_org=self.org)
+    def test_a_first_seen_stamp_here_is_a_first_sign_in(self):
+        """Q3: a stamp here is a first sign-in (`arrive`). S6b fix A3: with NO open invitation a pre-S6b
+        labelled row joins nothing (an absent invitation joins nothing, bare or labelled); an Add seats it."""
+        with unjoined():
+            t = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(sm.open_roles(t), set())
         after = _site_save(PartnerAdmin.objects.get(pk=t.pk), True, first_seen_at=timezone.now())
         self.assertIsNotNone(after.first_seen_at)
-        self.assertEqual(sm.open_roles(after), {sm.REVIEWER})
+        self.assertEqual(sm.open_roles(after), set())
 
-    def test_a_create_syncs(self):
+    def test_a_create_already_signed_in_joins_its_role(self):
         template = PartnerAdmin(name='ZZ New Person', email='zz.new@example.test', role='reviewer',
                                 owning_organisation=self.org, is_active=True, first_seen_at=timezone.now())
         made = _site_save(template, False)
@@ -79,6 +88,61 @@ class EverySaveSyncsTest(TestCase):
         after = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, role='org_admin')
         self.assertEqual(after.permissions, list(v2.ORG_ADMIN_FULL))
         self.assertEqual(sm.open_roles(after), {sm.ORG_ADMIN})
+
+
+    def test_a_stamp_here_accepts_the_invitation_and_joins_the_intended_role(self):
+        """Q3: a bare invitee stamped here arrives exactly as at the sign-in screen (`arrive`)."""
+        from apps.scholarship import invitations
+        lead = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
+        t = make_admin(PartnerAdmin.MEMBER_ROLE, owning_org=self.org, permissions=[], first_seen_at=None)
+        inv = invitations.create_or_refresh(audience='staff', email=t.email, name=t.name, role='reviewer',
+                                            organisation=self.org, invited_by=lead, partner_admin=t,
+                                            credential_issued=True)
+        after = _site_save(PartnerAdmin.objects.get(pk=t.pk), True, first_seen_at=timezone.now())
+        self.assertEqual((after.role, sm.open_roles(after)), ('reviewer', {sm.REVIEWER}))
+        inv.refresh_from_db()
+        self.assertIsNotNone(inv.accepted_at)
+
+    def test_a_create_of_a_bare_account_stores_no_key(self):
+        template = PartnerAdmin(name='ZZ Bare Person', email='zz.bare@example.test', role=PartnerAdmin.MEMBER_ROLE,
+                                owning_organisation=self.org, is_active=True)
+        made = _site_save(template, False)
+        self.assertEqual((made.permissions, sm.open_roles(made)), ([], set()))
+
+    def test_an_archive_here_closes_every_row_as_staff_archive_does(self):
+        row = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
+        sm.join(row, sm.REVIEWER)
+        after = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, archived_at=timezone.now(), is_active=False)
+        self.assertEqual(sm.open_roles(after), set())
+        self.assertTrue(TeamRoleMembership.objects.filter(partner_admin=row, left_at__isnull=False).exists())
+
+    def test_a_cleared_stamp_here_closes_every_row(self):
+        row = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
+        sm.join(row, sm.REVIEWER)
+        after = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, first_seen_at=None)
+        self.assertEqual(sm.open_roles(after), set())
+
+    def test_an_un_archive_here_joins_nothing_as_restore(self):
+        row = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(),
+                         archived_at=timezone.now(), is_active=False)
+        sm.close_all(row, None)
+        after = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, archived_at=None, is_active=True)
+        self.assertEqual(sm.open_roles(after), set())
+
+    def test_a_role_change_before_sign_in_joins_nothing(self):
+        """S6b: only a member is in a role; a not-yet-signed-in row joins at its first sign-in."""
+        row = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        sm.close_all(row, None)
+        after = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, role='admin')
+        self.assertEqual((after.role, sm.open_roles(after)), ('admin', set()))
+
+    def test_a_plain_edit_moves_no_row(self):
+        row = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
+        sm.join(row, sm.REVIEWER)
+        before = list(TeamRoleMembership.objects.filter(partner_admin=row).values_list('pk', 'left_at'))
+        _site_save(PartnerAdmin.objects.get(pk=row.pk), True, name='ZZ Renamed')
+        self.assertEqual(list(TeamRoleMembership.objects.filter(partner_admin=row).values_list('pk', 'left_at')),
+                         before)
 
 
 class DeleteIsRefusedCleanlyTest(TestCase):
