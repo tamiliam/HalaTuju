@@ -6,7 +6,7 @@
  * Keep it off `scholarship.ts` so its `familyRoster` edge does not ship to the apply page.
  */
 import type { ScholarshipApplication } from '@/lib/api'
-import { cleanOtherMembers, type OtherMember } from '@/lib/familyRoster'
+import { cleanOtherMembers, siblingSplitPayload, type OtherMember } from '@/lib/familyRoster'
 
 export interface DetailsFormState {
   // Card A — About your family (redesign 2026-06): structured roster. first_in_family
@@ -23,7 +23,10 @@ export interface DetailsFormState {
   nonEarning: Record<string, { reason?: string; since?: string }>
   // Sibling steppers — default 0 (a real "none" answer; no confusing "not set" state).
   siblingsInSchool: number
-  siblingsInTertiary: number
+  siblingsInTertiary: number        // "in college or university NOW" once the split is answered
+  // Family list P3: null = not answered yet (an old answer). Never defaulted to 0.
+  siblingsFinishedTertiary: number | null
+  siblingsFinishedAway: number | null
   familyContext: string
   // Card B — About you (S2; aspirations/plans/fears pre-existing, daily_life new)
   aspirations: string
@@ -57,6 +60,8 @@ export function emptyDetailsForm(): DetailsFormState {
     nonEarning: {},
     siblingsInSchool: 0,
     siblingsInTertiary: 0,
+    siblingsFinishedTertiary: null,
+    siblingsFinishedAway: null,
     familyContext: '',
     // Card B — About you
     aspirations: '',
@@ -90,6 +95,8 @@ export function applicationToDetailsForm(app: ScholarshipApplication): DetailsFo
       ? app.income_nonearning : {}) as Record<string, { reason?: string; since?: string }>,
     siblingsInSchool: app.siblings_in_school ?? 0,
     siblingsInTertiary: app.siblings_in_tertiary ?? 0,
+    siblingsFinishedTertiary: app.siblings_finished_tertiary ?? null,
+    siblingsFinishedAway: app.siblings_finished_away ?? null,
     familyContext: app.family_context || '',
     // Card B — About you
     aspirations: app.aspirations || '',
@@ -145,6 +152,7 @@ export function buildDetailsPayload(f: DetailsFormState): Record<string, unknown
     income_nonearning: pruneNonEarning(f),
     siblings_in_school: f.siblingsInSchool,
     siblings_in_tertiary: f.siblingsInTertiary,
+    ...siblingSplitPayload(f.siblingsFinishedTertiary, f.siblingsFinishedAway),
     family_context: f.familyContext.trim(),
     // Card B — About you
     aspirations: f.aspirations.trim(),

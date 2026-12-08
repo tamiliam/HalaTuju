@@ -10761,3 +10761,49 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-NEW-EPFa] The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
 
 **Raised 2026-12-06 (EPF reader 1.4.0, review r1; not fixed).** `halatuju_api/apps/scholarship/doc_parse_epf.py` reads an inline employer number only when it ends at a space or at the line end. So `000000000/01` is not read. But `000000000 /01`, with a space before the suffix, still ends at a space, and the reader takes it as `000000000` (no employer). 0 real cases: no statement in the checked set prints the number this way. Fix if one shows up: refuse a nine-digit number that a slash suffix follows, with or without a space, and add a test. *(OCR lane, EPF employer fix; logged at the train join)*
+
+### [TD-930] A stale tab's family edit is dropped silently - low
+
+**Raised 2026-12-07 (family list, P1 review; not fixed).** A family edit saved from a stale browser tab (a page loaded before the family list went live, or before another save) is dropped by the API without the student being told. The student thinks the edit was saved. Fix: tell the student to reload, and add a test. *(Misc lane, family list)*
+
+### [TD-934] family.py is outside the verdict digest - medium
+
+**Raised 2026-12-07 (family list; not fixed; on the audit list).** `halatuju_api/apps/scholarship/family.py` holds family-list rules that decide who earns, so it feeds eligibility. It is not part of the verdict engine digest. A rule change in that file does not flag decided cases for a re-check. Fix: add the file to the digest (this changes the digest, so plan it with a version bump), or move the rules into a file the digest already covers. *(Misc lane, family list)*
+
+### [TD-935] Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
+
+**Raised 2026-12-07 (family list; not fixed).** The old Malay key says "Cerita anda" (`halatuju-web/src/messages/ms.json`, about line 2600). The family-list keys say "Kisah anda" (the owner's pick). One name is needed everywhere. The old key was left alone under the freeze. *(Misc lane, family list)*
+
+### [TD-936] Stale first_in_family on rows saved before the family list went live - low
+
+**Raised 2026-12-07 (family list; new saves fixed, stored rows not cleaned).** Before the family build, the profile save door copied the family list but did not work out `first_in_family` again. The family build fixes new saves. Rows saved before go-live can still hold a stale value. A clean-up of stored rows is a live write and needs the owner's yes. *(Misc lane, family list)*
+
+### [TD-937] The sponsor profile prompt reads the old sibling count - low
+
+**Raised 2026-12-07 (family list, plan item D7; the owner chose "leave it").** `halatuju_api/apps/scholarship/profile_prompts.py` (about lines 161 and 163) and `profile_inputs.py` (about lines 98-99) stay on the legacy sibling count. They do not read the new sibling split (school, college now, finished, moved out). *(Misc lane, family list)*
+
+### [TD-929] Route switch Cancel and Confirm are 40 px, minimum is 44 - low
+
+**Raised 2026-12-07 (family list, P4 review; not fixed).** `halatuju-web/src/components/IncomeRouteSwitch.tsx`: the Cancel and Confirm buttons are 40 px tall; the tap-target minimum is 44 px. This is an old problem and not urgent. Deliberately not changed in the family build. *(Misc lane, family list)*
+
+### [TD-932] A student who empties the family list gets a general error with no reason - low
+
+**Raised 2026-12-07 (family list, P5 check; not fixed; no new words under the freeze).** The API refuses a save that would empty the family details (code `FAMILY_EMPTY`, English words only). The web never shows those words. "Your story" after submit (`halatuju-web/src/components/ScholarshipNextSteps.tsx`, the save near line 195) shows the general translated "could not save" message with no reason. The profile page (`halatuju-web/src/app/profile/useProfileEditor.ts`, near line 185) shows an old hard-coded English toast, "Failed to save profile. Please try again.", which is not translated. Fix: one web key in en/ms/ta for this refusal, and move the toast into the message files. *(Misc lane, family list)*
+
+### [TD-933] A reopened case with a saved earner list still says the list comes from Your story - low
+
+**Raised 2026-12-07 (family list, P5 check; not fixed; a fix needs new words).** After the first decision, the earner list of a case is saved and does not change. When such a case is reopened, the Documents tab (`halatuju-web/src/components/ScholarshipDocuments/HouseholdEarners.tsx`) shows the saved list as role pills with no names. It still says the list comes from Your story and shows an "Edit Your story" link, but an edit does not change a saved list. Fix: on a saved list, show a plain line that the list is fixed, and hide the link. Also (P2 review round 3, display only): when such a case is switched to the STR route, the income rules read nobody from the saved list, but the payloads (`serializers/application_read.py` `get_income_working_members` and `serializers_admin_family.py`) still serve the saved salary list, so the screens still show it. No verdict or ask reads the payload. *(Misc lane, family list)*
+
+### [TD-939] The "Earns" chip goes on every member with an earning role - low
+
+**Raised 2026-12-07 (family list, P5 review; old behaviour; not fixed under the freeze).** On the officer case page, `halatuju-web/src/app/admin/scholarship/[id]/view/FamilyAnswers.tsx` puts the "Earns" chip on a family member by role only. When two members have the same role (two brothers, one works and one studies), both get the chip. The API list is right: `household_earners` leaves the student brother out. Display only: no effect on eligibility or money. Fix: match on role and name from `household_earners`. *(Misc lane, family list)*
+
+### [TD-955] "Unable to work" members have no display kind on the Documents earner list - low ✅ CLOSED 2026-12-08
+
+**Closed 2026-12-08 (family list, owner ruling of 8 Dec).** The owner ruled that a retired member, or one unable to work, is an earner like any other. There is no separate pension track, so the PENSION A text below no longer applies. The family-list build puts an "unable" member on the earner list with the kind `work` (`halatuju_api/apps/scholarship/family_earners.py`). The Documents earner list shows that member with the normal earner card. No third kind and no new words are needed. It goes live with the family list.
+
+**Raised 2026-12-08 (family list, pension piece; not built under the freeze).** By the owner's ruling PENSION A (8 Dec 2026), the benefit of a family member who is unable to work counts as household income, the same as a pension. The API counts it in the income band. But the `household_earners` payload has only two kinds, `work` and `pension`, and does not serve an "unable" member. So the Documents earner list (`halatuju-web/src/components/ScholarshipDocuments/HouseholdEarners.tsx`) does not show that member, and the student does not see that the benefit statement belongs to them. Display only: the band and the papers are right. Fix: a third kind in the payload, and its words in en/ms/ta on the web. *(Misc lane, family list)*
+
+### [TD-959] A retired member's EPF statement with no employer reads RM0 and stops the pension question - low
+
+**Raised 2026-12-08 (family list, adversarial review round 1; not fixed; for the owner at the monthly audit).** A retired member uploads an EPF statement that shows no employer. The engine reads that member's income as RM0 and treats it as known (`halatuju_api/apps/scholarship/income_engine/salary_figures.py`, about lines 177-178, through `amounts.py`, about lines 82-85). A readable EPF statement counts as documented (`income_engine/gaps.py`, about lines 44-46), so the pension question stops (`income_engine/pension.py`, about line 34). A real pension can then be missed, and the household income can be understated. `pension.py` (about lines 16-19) names this risk. The live site already does this when a student ticks a retired member. By the owner's ruling of 8 Dec 2026, a retired member has no special rule, so the family list keeps the same behaviour; the change is that a new case with a retired parent reaches it without a tick. A fix is a pension-only rule (for example: an EPF statement with no employer never makes a retired member's income known), so it needs the owner's word. *(Misc lane, family list)*

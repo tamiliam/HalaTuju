@@ -49,7 +49,8 @@ import type { RemoveConfirmProps } from './ScholarshipDocuments/RemoveConfirm'
 
 // ── Main component ────────────────────────────────────────────────────────
 
-export default function ScholarshipDocuments({ token, onChange, app }: { token: string | null; onChange?: () => void; app?: ScholarshipApplication | null }) {
+// onEditStory (family list P4): opens the "Your story" tab from the income earner list's Edit link.
+export default function ScholarshipDocuments({ token, onChange, app, onEditStory }: { token: string | null; onChange?: () => void; app?: ScholarshipApplication | null; onEditStory?: () => void }) {
   const { t, locale } = useT()
   const [docs, setDocs] = useState<ApplicantDocument[]>([])
   // Mobile M4: busy PER CARD — the keys with an upload in flight. One shared key let a second upload
@@ -298,7 +299,7 @@ export default function ScholarshipDocuments({ token, onChange, app }: { token: 
         {app ? (
           /* Guided wizard → dynamic checklist (Check-1 item 3). */
           <IncomeWizard app={app} token={token} t={t} onChange={onChange}
-            docs={docs} lang={locale}
+            docs={docs} lang={locale} onEditStory={onEditStory}
             renderCard={(dt, opts) => card(dt, opts)} />
         ) : (
           /* Fallback (no application loaded): the original static income cards. */

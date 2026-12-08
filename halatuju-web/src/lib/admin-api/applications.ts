@@ -238,7 +238,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   siblings_studying_count: number | null
   // P2 (Check 2): the school/tertiary split — the family-burden breakdown
   siblings_in_school: number | null
-  siblings_in_tertiary: number | null
+  siblings_in_tertiary: number | null; siblings_finished_tertiary?: number | null; siblings_finished_away?: number | null
   // The student's "About your family" roster (served since 2026-06; typed for request #45).
   father_name?: string
   father_occupation?: string

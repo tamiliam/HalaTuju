@@ -205,7 +205,16 @@ export const roleReviewer: ManualChapter = {
         statement, a newer payslip, a school-leaving certificate or a bill: worded &ldquo;only if you have one&rdquo;,
         shown after, left out of her progress bar). In <strong>Outstanding</strong> a Useful ask carries a small
         <strong> Useful</strong> tag and can be declined like any other; the tier changes only wording and order, and an
-        open bill ask still holds the case.</>
+        open bill ask still holds the case.
+        <br /><br />
+        <strong>Who works in the household</strong> is now read from the student&rsquo;s <strong>Your story</strong> family
+        list; there are no &ldquo;who earns&rdquo; tick boxes. After a reopen, the earner list is the one saved at the
+        first decision. An older case decided before the family list went live, when reopened, follows the new rule:
+        its earner list is worked out from Your story and saved at its next decision. For the first week after go-live,
+        a family ask on an older case (submitted before the family list went live) shows in the Action Centre only;
+        it sends no email of its own. After that week, a student whose family ask is still open gets one catch-up
+        email, and every new ask sends its own email as usual. Papers of a person who is not on
+        the family list show as <strong>Archived (not on the family list)</strong> and do not count.</>
       ),
       img: '/reviewer-guide/step6-outstanding.png',
       alt: 'The Outstanding box and the raise-a-query controls',
