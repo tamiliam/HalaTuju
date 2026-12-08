@@ -10797,3 +10797,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 ### [TD-939] The "Earns" chip goes on every member with an earning role - low
 
 **Raised 2026-12-07 (family list, P5 review; old behaviour; not fixed under the freeze).** On the officer case page, `halatuju-web/src/app/admin/scholarship/[id]/view/FamilyAnswers.tsx` puts the "Earns" chip on a family member by role only. When two members have the same role (two brothers, one works and one studies), both get the chip. The API list is right: `household_earners` leaves the student brother out. Display only: no effect on eligibility or money. Fix: match on role and name from `household_earners`. *(Misc lane, family list)*
+
+### [TD-955] "Unable to work" members have no display kind on the Documents earner list - low
+
+**Raised 2026-12-08 (family list, pension piece; not built under the freeze).** By the owner's ruling PENSION A (8 Dec 2026), the benefit of a family member who is unable to work counts as household income, the same as a pension. The API counts it in the income band. But the `household_earners` payload has only two kinds, `work` and `pension`, and does not serve an "unable" member. So the Documents earner list (`halatuju-web/src/components/ScholarshipDocuments/HouseholdEarners.tsx`) does not show that member, and the student does not see that the benefit statement belongs to them. Display only: the band and the papers are right. Fix: a third kind in the payload, and its words in en/ms/ta on the web. *(Misc lane, family list)*
