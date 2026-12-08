@@ -42,7 +42,12 @@ from .results_doc import _any_token, _norm_fold_upper_alnum
 #                        not_salary rows re-score via `rescore_salary_statutory` (from stored OCR text), no read.
 #                        Review round 2 (same unreleased version): letter edges, so a label glued to its
 #                        amount counts (KWSP308.00), known suffixes (KWSPPEKERJA, SOCSOEE); 'MTD' is PCB.
-MODEL_VERSION = '1.3.0'
+#   1.4.0 (2026-12-08) — request #88 Part 2, Rule 1: a PAYMENT VOUCHER that pays a salary/wage and names the
+#                        payee, a month and an amount is an INFORMAL payslip (suspect, never a formal family,
+#                        never an EPF statement); see `voucher_markers`. Only the no-wage-label branch reads it,
+#                        after the MyKad reject and the statutory rule, so no slip read today changes family
+#                        except not_salary -> informal. Stored rows re-chip via `rechip_salary_vouchers`.
+MODEL_VERSION = '1.4.0'
 
 # ── Marker groups (normalised substring probes; matched via _norm_fold_upper_alnum) ──────────
 # Statutory scaffold — the private-payslip discriminator. Each GROUP counts once.
@@ -121,6 +126,50 @@ _GIG = ['GRAB', 'FOODPANDA', 'LALAMOVE', 'MAXIM', 'SHOPEEFOOD', 'PANDA']
 _MYKAD = ['WARGANEGARA', 'PENGARAH PENDAFTARAN', 'PENDAFTARAN NEGARA']
 
 
+# ── 1.4.0 (request #88 Part 2, Rule 1): the payment voucher, an INFORMAL payslip ────────────────────────
+# A small employer often pays a wage against a voucher, not a payslip: "PAYMENT VOUCHER / BAUCAR BAYARAN,
+# Pay to: <name>, Gaji bulan Mac 2026, RM1,200.00". It carries none of the wage labels above, so 1.3.0 called
+# it not_salary. It is read as informal when ALL of these hold (whole words / phrases on the normalised text):
+#   * a voucher TITLE (`_VOUCHER_TITLE`), and a salary/wage WORD (`_VOUCHER_PAY`): what was paid is a wage;
+#   * a PAYEE label (`_VOUCHER_PAYEE`): it names the person (the Name chip then matches the name itself);
+#   * a MONTH (`_VOUCHER_MONTH`: a month name, or a numeric month/year);
+#   * an AMOUNT (`_VOUCHER_AMOUNT`: RM + digits, RINGGIT, or an amount label followed by digits);
+#   * and NONE of the other payment documents' markers (`_VOUCHER_NOT`): an EPF statement, STR, a bank
+#     transfer / statement, a utility bill, an invoice or an official receipt never becomes a payslip.
+# The voucher is ALWAYS family 'informal' (suspect): never private/govt/singapore/gig, never an EPF statement.
+# The approval rule (letterhead + stamp, or signature + named approver) is `income_declaration`'s, unchanged.
+_VOUCHER_TITLE = ['PAYMENT VOUCHER', 'PAY VOUCHER', 'SALARY VOUCHER', 'CASH VOUCHER', 'BAUCAR BAYARAN',
+                  'BAUCER BAYARAN', 'BAUCAR GAJI', 'BAUCER GAJI', 'BAUCAR TUNAI', 'BAUCER TUNAI']
+_VOUCHER_PAY = ['SALARY', 'GAJI', 'UPAH', 'WAGE', 'WAGES']
+_VOUCHER_PAYEE = ['PAY TO', 'PAID TO', 'PAYEE', 'BAYAR KEPADA', 'DIBAYAR KEPADA', 'BAYARAN KEPADA', 'NAMA',
+                  'NAME', 'PENERIMA', 'RECEIVED BY', 'DITERIMA OLEH']
+_MONTH_WORDS = ['JAN', 'JANUARY', 'JANUARI', 'FEB', 'FEBRUARY', 'FEBRUARI', 'MAR', 'MARCH', 'MAC', 'APR',
+                'APRIL', 'MAY', 'MEI', 'JUN', 'JUNE', 'JUL', 'JULY', 'JULAI', 'AUG', 'AUGUST', 'OGOS', 'SEP',
+                'SEPT', 'SEPTEMBER', 'OCT', 'OCTOBER', 'OKT', 'OKTOBER', 'NOV', 'NOVEMBER', 'DEC', 'DECEMBER',
+                'DIS', 'DISEMBER']
+_VOUCHER_NOT = ['PENYATA AHLI', 'MEMBER STATEMENT', 'MEMBER S STATEMENT', 'CARUMAN AHLI', 'I AKAUN',
+                'SUMBANGAN TUNAI RAHMAH', 'BANTUAN KELUARGA MALAYSIA', 'DUITNOW', 'INTERBANK', 'IBG',
+                'FUND TRANSFER', 'PEMINDAHAN DANA', 'TRANSFER SUCCESSFUL', 'TRANSAKSI BERJAYA', 'BANK STATEMENT',
+                'PENYATA AKAUN', 'TENAGA NASIONAL', 'BIL ELEKTRIK', 'BIL AIR', 'ELECTRICITY BILL', 'WATER BILL',
+                'KWH', 'INVOICE', 'INVOIS', 'OFFICIAL RECEIPT', 'RESIT RASMI']
+
+
+def _words_re(tokens):
+    return re.compile(r'\b(?:' + '|'.join(re.escape(_norm_fold_upper_alnum(t)) for t in tokens) + r')\b')
+
+
+_VOUCHER_TITLE_RE, _VOUCHER_PAY_RE = _words_re(_VOUCHER_TITLE), _words_re(_VOUCHER_PAY)
+_VOUCHER_PAYEE_RE, _VOUCHER_NOT_RE = _words_re(_VOUCHER_PAYEE), _words_re(_VOUCHER_NOT)
+_VOUCHER_MONTH = re.compile(_words_re(_MONTH_WORDS).pattern + r'|\b(?:0?[1-9]|1[0-2]) (?:19|20)\d{2}\b')
+_VOUCHER_AMOUNT = re.compile(r'\bRM ?\d|\bRINGGIT\b|\b(?:AMOUNT|JUMLAH|AMAUN)\b(?: [A-Z]+){0,3} \d')
+
+
+def voucher_markers(tn) -> bool:
+    """True when the normalised text `tn` is a salary PAYMENT VOUCHER (1.4.0, the rule above). Pure."""
+    return bool(_VOUCHER_TITLE_RE.search(tn) and _VOUCHER_PAY_RE.search(tn) and _VOUCHER_PAYEE_RE.search(tn)
+                and _VOUCHER_MONTH.search(tn) and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn))
+
+
 def _any_word(group, tn):
     """True when a label of statutory `group` (a `_STATUTORY_WORDS` key) appears in the normalised text
     `tn` as a whole word / phrase: letter edges, digits may touch it, known suffixes allowed (above)."""
@@ -155,6 +204,7 @@ def score_family(ocr_text: str) -> dict:
         'singapore': _any_token(_SINGAPORE, tn),
         'gig': _any_token(_GIG, tn),
         'mykad': _any_token(_MYKAD, tn),
+        'voucher': voucher_markers(tn),
     }
 
 
@@ -193,6 +243,12 @@ def decide(m: dict) -> dict:
             return out('genuine', 'private', min(0.95, 0.60 + 0.10 * words),
                        f'{words} statutory deductions (KWSP/SOCSO/EIS/PCB, whole words) and no wage label '
                        '— private payslip')
+        if m.get('voucher'):     # 1.4.0 (#88 Part 2): a salary payment voucher — informal, never formal
+            r = out('suspect', 'informal', 0.45,
+                    'payment voucher naming the payee, a month and a wage paid, no payslip grammar — informal '
+                    'slip, verify via the IC/EPF chain + amount')
+            r['markers']['voucher'] = True
+            return r
         return out('not_salary', 'not_salary', 0.10,
                    'no recognisable payslip fields (wage/deduction labels absent)')
 

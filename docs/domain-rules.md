@@ -266,6 +266,13 @@ PER-EARNER ways and nothing else (a usable payslip · a readable EPF · a declar
 supporting letter that READ), and `unusable` names a document that was sent and cannot carry the
 income, in a stable code (`not_salary` · `no_value` · `letter_unread` · `no_declared_amount`).
 
+**A payment voucher is an informal payslip** (request #88 Part 2, salary_doc 1.4.0,
+`genuineness/salary_doc.voucher_markers`): a voucher title, a salary/wage word, a payee, a month and an
+amount, with no EPF statement / STR / bank / utility bill / invoice / official receipt marker, reads
+`suspect` / `informal`, so the informal approval rule (`income_declaration`) applies. It is never a formal
+family and never an EPF statement. A multi-month period is dated by its latest month
+(`income_engine.utilities._parse_billing_month`, TD-807).
+
 **⚠ AN STR IS NEVER A PER-EARNER WAY.** An STR is evidence about the HOUSEHOLD: it clears the
 submission gate and settles the verdict by precedence, and a working adult's income proof is
 ADDITIONAL to it (owner 2026-09-19, `docs/decisions.md`). This function has NO STR arm, and that

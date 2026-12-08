@@ -8,5 +8,10 @@
     "digest": "7d80d0ab2b3d5e1bcbd00085d414e78c97b3bfd05d8f4ad16971009e720e7237",
     "note": "Request #85 (2026-11-24): the statutory branch (>=2 of KWSP/SOCSO/EIS/PCB -> genuine/private) now runs before the 'no recognisable payslip fields' reject, so a slip with statutory deductions and no wage label is a payslip (the 2026-07-09 rule). The MyKad reject still runs first. The cascade is split out as decide(markers) so rescore_salary_statutory re-scores stored rows. Review round 1 (same unreleased version, never live): on that no-wage path only, the deductions must be WHOLE words and LHDN does not count (_STATUTORY_WORDS / statutory_words), so EIS inside LEISURE or a tax form's LHDN beside KWSP is still not a payslip; slips with a wage label are counted exactly as in 1.2.0. Review round 2 (same unreleased version, never live): the whole-word edge is a LETTER edge, so a label glued to its amount counts (KWSP308.00, EIS5.10) while LEISURE / REISSUE still do not; a single-word label may carry one payroll suffix glued on its right (PEKERJA, MAJIKAN, EMPLOYEE, EMPLOYER, EE, ER: KWSPPEKERJA, SOCSOEE); MTD joins the PCB group on the no-wage path only.",
     "also_ok": []
+  },
+  "1.4.0": {
+    "digest": "6b7fed58b520e79c69c835d0eb6a4e2dd841e7470755294fc1f0b4d621c68bfd",
+    "note": "Request #88 Part 2, Rule 1 (2026-12-08): a salary PAYMENT VOUCHER (a voucher title, a salary/wage word, a payee label, a month and an amount, and none of the EPF statement / STR / bank / utility bill / invoice / official receipt markers) is read as suspect/informal on the no-wage-label branch, after the MyKad reject and the statutory rule, so only not_salary -> informal moves. Never a formal family, never an EPF statement. The approval rule (income_declaration) is unchanged. Stored rows re-chip via rechip_salary_vouchers from stored OCR text, no read.",
+    "also_ok": []
   }
 }

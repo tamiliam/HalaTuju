@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: request #88 Part 2 - a payment voucher is an informal payslip, salary_doc 1.4.0 (2026-12-08, branch req88-part2, not live)
+
+- Rule 1: a salary PAYMENT VOUCHER (title PAYMENT VOUCHER / BAUCAR BAYARAN and kin, a SALARY / GAJI / UPAH / WAGES word, a payee label, a month, an amount) with no wage labels was `not_salary` ("This isn't a salary slip"). It now reads `suspect` / `informal`, so the existing approval rule applies (letterhead + stamp, or signature + named approver; otherwise the reviewer judges). Read only on the no-wage-label branch after the MyKad reject and the statutory rule: no slip changes family except not_salary -> informal. Never a formal family, never an EPF statement. EPF statement, STR, bank transfer / statement, utility bill, invoice and official receipt markers keep a document out (tests pin each).
+- Rule 2: new command `rechip_salary_vouchers` re-chips stored live `not_salary` salary slips from their stored OCR text (no AI call, no Storage, no re-read). Count only by default; `--dry-run` lists ids with old -> new family; `--apply` writes `vision_fields.authenticity` only, in one transaction. No verdict, asks or email. Idempotent.
+- Rule 4: a multi-month period is already dated by its latest month (TD-807's `_parse_billing_month`); tests now pin Jan-Mar, a year-end range, a single month and an unparseable period. No code change.
+- Version: salary_doc 1.3.0 -> 1.4.0 (`model_versions/salary_doc.json`). Verdict engine not bumped (its files did not change).
+- Files: genuineness/salary_doc.py, model_versions/salary_doc.json, management/commands/rechip_salary_vouchers.py, tests test_salary_voucher.py, test_rechip_salary_vouchers.py, test_multi_month_period.py, docs/domain-rules.md.
+
 ### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
 
 - Owner decision 8 Dec (option A): keep Job 1 (refuse a PDF whose text layer can differ from what is drawn, and every crash and cost guard). Replace Job 2 (refusing a file only because it was re-saved, updated or joined).
