@@ -27,11 +27,11 @@ from datetime import datetime, timedelta, timezone as _tz
 from django.utils import timezone
 
 #: The placeholder go-live moment (23:59:59 MYT on the planned train day). Production refuses to
-#: start while ``FAMILY_EARNERS_LIVE_AT`` is still this very object (``refuse_placeholder_in_production``).
+#: start while ``FAMILY_EARNERS_LIVE_AT`` is still equal to this (``refuse_placeholder_in_production``).
 FAMILY_EARNERS_LIVE_AT_PLACEHOLDER = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_tz.utc)
 
-#: ⚠ Set to the end of the train day at the final rebase, as a NEW ``datetime(...)`` literal (the
-#: guard checks for the placeholder object itself); if the train slips past it, move it in the same
+#: ⚠ Set to the end of the train day at the final rebase, as a NEW timezone-aware ``datetime(...)``
+#: literal (the guard refuses a value equal to the placeholder, or naive); if the train slips past it, move it in the same
 #: commit before deploy (docs/deployment.md, "Family list go-live", step 0). A case whose
 #: ``profile_completed_at`` is BEFORE this moment is an OLD case: for ``FAMILY_QUIET_DAYS`` after it,
 #: a newly raised family ask does not clear its notify stamp. (Pattern: ``offer_sync.PICKER_COMPLETE_AT``.)
@@ -39,7 +39,7 @@ FAMILY_EARNERS_LIVE_AT = FAMILY_EARNERS_LIVE_AT_PLACEHOLDER
 
 #: The placeholder cut-off for owner ruling "old b" (8 Dec 2026). Not later than the
 #: ``FAMILY_EARNERS_LIVE_AT`` placeholder. Production refuses to start while
-#: ``FAMILY_TICKS_KEPT_BEFORE`` is still this very object (``refuse_placeholder_in_production``).
+#: ``FAMILY_TICKS_KEPT_BEFORE`` is still equal to this (``refuse_placeholder_in_production``).
 FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER = datetime(2026, 12, 7, 0, 0, 0, tzinfo=_tz.utc)
 
 #: ⚠ Owner ruling "old b" (8 Dec 2026): a case whose ``profile_completed_at`` is BEFORE this moment
@@ -106,8 +106,11 @@ def refuse_placeholder_in_production(environ=None, settings_module=None, live_at
     deployment.md step 0 has the operator check by name) fails to start while either date is still
     its placeholder: ``FAMILY_EARNERS_LIVE_AT`` or (owner ruling "old b", 8 Dec 2026)
     ``FAMILY_TICKS_KEPT_BEFORE``, or while the cut-off is later than the go-live date (review round 2
-    of "old b": ``FAMILY_TICKS_KEPT_BEFORE <= FAMILY_EARNERS_LIVE_AT``). Silent everywhere else. The
-    message names the constant and the doc step; it holds no secret."""
+    of "old b": ``FAMILY_TICKS_KEPT_BEFORE <= FAMILY_EARNERS_LIVE_AT``). Review round 3: a date EQUAL to
+    its placeholder is refused too (a new literal of the same moment), and a date with no timezone is
+    refused. Checks run in this order: placeholder, timezone, order (so a naive date never reaches the
+    ``>`` comparison). Silent everywhere else. The message names the constant and the doc step; it holds
+    no secret."""
     from django.core.exceptions import ImproperlyConfigured
     environ = os.environ if environ is None else environ
     if settings_module is None:
@@ -117,15 +120,20 @@ def refuse_placeholder_in_production(environ=None, settings_module=None, live_at
     kept_before = FAMILY_TICKS_KEPT_BEFORE if kept_before is None else kept_before
     if not _is_production(environ, settings_module):
         return
-    if live_at is FAMILY_EARNERS_LIVE_AT_PLACEHOLDER:
+    if live_at == FAMILY_EARNERS_LIVE_AT_PLACEHOLDER:
         raise ImproperlyConfigured(
             'family_asks.FAMILY_EARNERS_LIVE_AT is still the placeholder date. Set it to the end of '
             'the train day before deploying: see docs/deployment.md, "Family list go-live", step 0.')
-    if kept_before is FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER:
+    if kept_before == FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER:
         raise ImproperlyConfigured(
             'family_asks.FAMILY_TICKS_KEPT_BEFORE is still the placeholder date. Set it to the moment '
             'the release is cut, before the API goes live (never the end of the day): see '
             'docs/deployment.md, "Family list go-live", step 0.')
+    for name, value in (('FAMILY_EARNERS_LIVE_AT', live_at), ('FAMILY_TICKS_KEPT_BEFORE', kept_before)):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ImproperlyConfigured(
+                f'family_asks.{name} must be a timezone-aware (UTC) datetime, for example with '
+                f'tzinfo=timezone.utc: see docs/deployment.md, "Family list go-live", step 0.')
     if kept_before > live_at:
         raise ImproperlyConfigured(
             'family_asks.FAMILY_TICKS_KEPT_BEFORE is later than family_asks.FAMILY_EARNERS_LIVE_AT. '

@@ -44,7 +44,7 @@ class TestTheGoLiveDateGuard(SimpleTestCase):
 
     def test_production_with_a_real_date_starts(self):
         for label, live_at in (('another day', datetime(2026, 12, 9, 15, 59, 59, tzinfo=_tz.utc)),
-                               ('the same moment, written anew', datetime(2026, 12, 7, 15, 59, 59, tzinfo=_tz.utc))):
+                               ('a second after the placeholder', datetime(2026, 12, 7, 16, 0, 0, tzinfo=_tz.utc))):
             with self.subTest(date=label):
                 self.assertIsNone(_guard({'DATABASE_URL': _MANAGED_URL}, _PROD, live_at))
 
@@ -114,7 +114,7 @@ class TestTheOldTicksCutOffGuard(SimpleTestCase):
 
     def test_production_with_a_real_cut_off_starts(self):
         for label, kept in (('the cut moment', datetime(2026, 12, 9, 3, 30, 0, tzinfo=_tz.utc)),
-                            ('the same moment, written anew', datetime(2026, 12, 7, 0, 0, 0, tzinfo=_tz.utc))):
+                            ('a second after the placeholder', datetime(2026, 12, 7, 0, 0, 1, tzinfo=_tz.utc))):
             with self.subTest(date=label):
                 self.assertIsNone(self._guard({'DATABASE_URL': _MANAGED_URL}, _PROD, kept))
 
@@ -180,3 +180,126 @@ class TestTheGuardWithItsDefaults(SimpleTestCase):
         self.assertIsNone(refuse_placeholder_in_production(
             environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_DEV,
             live_at=datetime(2026, 12, 9, tzinfo=_tz.utc), kept_before=datetime(2026, 12, 10, tzinfo=_tz.utc)))
+
+
+_PROD_ENV = {'DATABASE_URL': _MANAGED_URL}
+_AWARE_LIVE = datetime(2026, 12, 9, 15, 59, 59, tzinfo=_tz.utc)
+_AWARE_KEPT = datetime(2026, 12, 9, 3, 30, 0, tzinfo=_tz.utc)
+_NAIVE_LIVE = datetime(2026, 12, 9, 15, 59, 59)
+_NAIVE_KEPT = datetime(2026, 12, 9, 3, 30, 0)
+
+
+def _prod_default_guard(module=_PROD):
+    """The guard as production calls it: no dates passed in, so it reads the module constants."""
+    return refuse_placeholder_in_production(environ=_PROD_ENV, settings_module=module)
+
+
+class TestTheGuardWithPatchedModuleDates(SimpleTestCase):
+    """Review round 3 (S3): the default path with real (non-placeholder) module dates."""
+
+    def _patched(self, live_at, kept_before):
+        return (mock.patch.object(family_asks, 'FAMILY_EARNERS_LIVE_AT', live_at),
+                mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', kept_before))
+
+    def test_patched_dates_in_order_start(self):
+        live, kept = self._patched(_AWARE_LIVE, _AWARE_KEPT)
+        with live, kept:
+            self.assertIsNone(_prod_default_guard())
+
+    def test_patched_dates_in_reverse_order_refuse(self):
+        live, kept = self._patched(_AWARE_KEPT, _AWARE_LIVE)
+        with live, kept:
+            with self.assertRaises(ImproperlyConfigured) as caught:
+                _prod_default_guard()
+        self.assertIn('later than', str(caught.exception))
+
+    def test_patched_both_naive_refuse(self):
+        live, kept = self._patched(_NAIVE_LIVE, _NAIVE_KEPT)
+        with live, kept:
+            with self.assertRaises(ImproperlyConfigured) as caught:
+                _prod_default_guard()
+        self.assertIn('timezone-aware (UTC)', str(caught.exception))
+
+    def test_patched_only_live_at_naive_refuses_not_type_error(self):
+        live, kept = self._patched(_NAIVE_LIVE, _AWARE_KEPT)
+        with live, kept:
+            with self.assertRaises(ImproperlyConfigured) as caught:
+                _prod_default_guard()
+        self.assertIn('FAMILY_EARNERS_LIVE_AT', str(caught.exception))
+
+    def test_patched_only_kept_before_naive_refuses_not_type_error(self):
+        live, kept = self._patched(_AWARE_LIVE, _NAIVE_KEPT)
+        with live, kept:
+            with self.assertRaises(ImproperlyConfigured) as caught:
+                _prod_default_guard()
+        self.assertIn('FAMILY_TICKS_KEPT_BEFORE', str(caught.exception))
+
+    def test_patched_both_aware_pass(self):
+        live, kept = self._patched(_AWARE_LIVE, _AWARE_LIVE)
+        with live, kept:
+            self.assertIsNone(_prod_default_guard())
+
+    def test_patched_naive_dates_are_silent_outside_production(self):
+        live, kept = self._patched(_NAIVE_LIVE, _NAIVE_KEPT)
+        with live, kept:
+            self.assertIsNone(_prod_default_guard(_DEV))
+
+
+class TestTheGuardRefusesNaiveDates(SimpleTestCase):
+    """Review round 3 (S2): a date with no timezone would break every reader that compares it with an
+    aware ``profile_completed_at``, so production refuses to start."""
+
+    def _call(self, live_at, kept_before, module=_PROD):
+        return refuse_placeholder_in_production(environ=_PROD_ENV, settings_module=module,
+                                                live_at=live_at, kept_before=kept_before)
+
+    def test_both_naive_refused(self):
+        with self.assertRaises(ImproperlyConfigured) as caught:
+            self._call(_NAIVE_LIVE, _NAIVE_KEPT)
+        text = str(caught.exception)
+        for part in ('timezone-aware (UTC)', 'docs/deployment.md', 'step 0'):
+            self.assertIn(part, text)
+
+    def test_only_live_at_naive_refused(self):
+        with self.assertRaises(ImproperlyConfigured) as caught:
+            self._call(_NAIVE_LIVE, _AWARE_KEPT)
+        self.assertIn('FAMILY_EARNERS_LIVE_AT', str(caught.exception))
+        self.assertIn('timezone-aware (UTC)', str(caught.exception))
+
+    def test_only_kept_before_naive_refused(self):
+        with self.assertRaises(ImproperlyConfigured) as caught:
+            self._call(_AWARE_LIVE, _NAIVE_KEPT)
+        self.assertIn('FAMILY_TICKS_KEPT_BEFORE', str(caught.exception))
+        self.assertIn('timezone-aware (UTC)', str(caught.exception))
+
+    def test_both_aware_pass(self):
+        self.assertIsNone(self._call(_AWARE_LIVE, _AWARE_KEPT))
+
+    def test_naive_dates_are_silent_outside_production(self):
+        self.assertIsNone(self._call(_NAIVE_LIVE, _NAIVE_KEPT, module=_DEV))
+        self.assertIsNone(refuse_placeholder_in_production(
+            environ={}, settings_module=_PROD, live_at=_NAIVE_LIVE, kept_before=_NAIVE_KEPT))
+
+
+class TestAnEqualPlaceholderIsRefused(SimpleTestCase):
+    """Review round 3 (S4): the same moment typed again as a new object is still the placeholder."""
+
+    def test_a_new_object_equal_to_the_live_at_placeholder_is_refused(self):
+        again = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_tz.utc)
+        self.assertIsNot(again, FAMILY_EARNERS_LIVE_AT_PLACEHOLDER)
+        self.assertEqual(again, FAMILY_EARNERS_LIVE_AT_PLACEHOLDER)
+        with self.assertRaises(ImproperlyConfigured) as caught:
+            refuse_placeholder_in_production(environ=_PROD_ENV, settings_module=_PROD,
+                                             live_at=again, kept_before=_AWARE_KEPT)
+        self.assertIn('FAMILY_EARNERS_LIVE_AT', str(caught.exception))
+        self.assertIn('placeholder date', str(caught.exception))
+
+    def test_a_new_object_equal_to_the_kept_before_placeholder_is_refused(self):
+        again = datetime(2026, 12, 7, 0, 0, 0, tzinfo=_tz.utc)
+        self.assertIsNot(again, FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER)
+        self.assertEqual(again, FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER)
+        with self.assertRaises(ImproperlyConfigured) as caught:
+            refuse_placeholder_in_production(environ=_PROD_ENV, settings_module=_PROD,
+                                             live_at=_AWARE_LIVE, kept_before=again)
+        self.assertIn('FAMILY_TICKS_KEPT_BEFORE', str(caught.exception))
+        self.assertIn('placeholder date', str(caught.exception))
