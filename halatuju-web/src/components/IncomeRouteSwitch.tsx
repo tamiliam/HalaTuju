@@ -10,8 +10,8 @@
  * route question — see lib/incomeWizard.ts for the shared completeness rule.
  *
  * Family list (P4): the salary route no longer asks who works. The list comes from "Your story":
- * the served `income_working_members`, or (when that is empty) the working people in the served
- * `household_earners`. Request #84's tick check is gone with the question.
+ * the served `income_working_members`, or (when that is empty) the people in the served
+ * `household_earners` (a retired member is an earner like any other, owner ruling 8 Dec). Request #84's tick check is gone.
  *
  * The salary choice is never a dead end (review round 1): the api serves `household_earners` only
  * once the route IS salary, so a student switching from STR may have no list here. Confirm stays
@@ -63,7 +63,7 @@ export default function IncomeRouteSwitch({
   const [earner, setEarner] = useState('')
   // Who works comes from "Your story", never from ticks here (each role once).
   const members: WorkingMemberRole[] = salaryMembers?.length ? salaryMembers
-    : Array.from(new Set((householdEarners || []).filter((p) => p.kind === 'work').map((p) => p.role)))
+    : Array.from(new Set((householdEarners || []).map((p) => p.role)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

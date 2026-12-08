@@ -3,7 +3,7 @@
  *
  * Family list P4 (replaces request #84's IncomeRouteSwitch.earnerTicks.test.tsx): after submission the
  * Action Centre's income-route switch no longer asks who works. The salary route sends the list from
- * "Your story" (the served `income_working_members`, or the working people of the served
+ * "Your story" (the served `income_working_members`, or the people of the served
  * `household_earners` when that is empty), carried page -> Action Centre -> switch. No tick chips, no
  * question; the STR route is unchanged. Review round 1: the salary choice is never a dead end; with
  * no list it still confirms, sends [], and shows the api's "nobody works" refusal in plain words.
@@ -76,12 +76,12 @@ describe('family list P4: the switch sends who works from "Your story"', () => {
       7, { income_route: 'salary', income_working_members: ['father', 'brother'] }, { token: 'test-token' })
   })
 
-  it('an empty served list falls back to the working earners, each role once (a pension is not work)', async () => {
+  it('an empty served list falls back to the served earners, each role once (a retired member is an earner too, owner ruling 8 Dec)', async () => {
     await openSwitch([], EARNERS)
     fireEvent.click(screen.getByText(`${S}.route.salary`))
     await act(async () => { fireEvent.click(confirmButton()) })
     expect(mockApi.switchIncomeRoute).toHaveBeenCalledWith(
-      7, { income_route: 'salary', income_working_members: ['father', 'brother'] }, { token: 'test-token' })
+      7, { income_route: 'salary', income_working_members: ['father', 'mother', 'brother'] }, { token: 'test-token' })
   })
 
   it('no list yet (the STR route serves none): Confirm is enabled, [] is sent, the api decides', async () => {

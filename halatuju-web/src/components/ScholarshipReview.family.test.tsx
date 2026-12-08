@@ -49,7 +49,7 @@ it('an old application (split null) keeps the single total', async () => {
   expect(screen.queryByText(`${CA}.siblingsFinishedAway`)).toBeNull()
 })
 
-it('the salary route lists who works from the served earner list (role and name), pensions left out', async () => {
+it('the salary route lists the served earner list (role and name); a retired member is an earner too (owner ruling 8 Dec)', async () => {
   await review({ income_working_members: ['father'], household_earners: [
     { role: 'father', name: 'Sample Name A', kind: 'work' },
     { role: 'mother', name: 'Sample Name B', kind: 'pension' },
@@ -58,7 +58,8 @@ it('the salary route lists who works from the served earner list (role and name)
   const value = screen.getByText('scholarship.summary.field.workingMembers').parentElement?.textContent || ''
   expect(value).toContain(`${CA}.father · Sample Name A`)
   expect(value).toContain(`${CA}.role.brother · Sample Name C`)
-  expect(value).not.toContain('Sample Name B')
+  expect(value).toContain(`${CA}.mother · Sample Name B (${CA}.prof.retired)`)
+  expect(value).not.toContain(`Sample Name A (${CA}.prof.retired)`)   // only the retired member carries the word
 })
 
 it('no served earner list (older api): the working roles are read as before', async () => {
