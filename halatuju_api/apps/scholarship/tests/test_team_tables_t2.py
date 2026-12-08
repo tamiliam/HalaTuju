@@ -438,7 +438,7 @@ class Invitations(TestCase):
     def test_only_admin_and_reviewer_are_invitable_and_old_kinds_stay_cancellable(self):
         r = authed_client(self.lead).get('/api/v1/admin/invitations/?kind=admins')
         self.assertEqual(r.json()['invitable_roles'], ['admin'])
-        self.assertEqual(r.json()['cancellable_roles'], ['admin', 'finance'])
+        self.assertEqual(list(invitations.KIND_CANCELLABLE_ROLES['admins']), ['admin', 'finance'])   # S6b: per row
         r = authed_client(self.lead).get('/api/v1/admin/invitations/?kind=reviewers')
         self.assertEqual(r.json()['invitable_roles'], ['reviewer'])
 

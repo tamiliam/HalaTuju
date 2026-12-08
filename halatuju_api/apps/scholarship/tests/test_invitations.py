@@ -264,10 +264,10 @@ class TestTheFourKinds(TestCase):
         payload = self._get('admins')
         self.assertIn('oa2@k.test', {x['email'] for x in payload['invitations']})
         # Team tables T2 (owner rulings 4, 8): one Admin — "Finance" is no longer invited; an old
-        # pending finance invitation is still cancellable (`cancellable_roles`).
+        # pending finance invitation is still cancellable (`KIND_CANCELLABLE_ROLES`; S6b: served per row).
         self.assertEqual(sorted(payload['invitable_roles']), ['admin'])
-        self.assertEqual(sorted(payload['cancellable_roles']), ['admin', 'finance'])
-        self.assertNotIn('org_admin', payload['cancellable_roles'])
+        self.assertEqual(sorted(invitations.KIND_CANCELLABLE_ROLES['admins']), ['admin', 'finance'])
+        self.assertNotIn('cancellable_roles', payload)
 
     def test_sponsors_holds_sponsor_invitations_with_no_account_behind_them(self):
         rows = self._get('sponsors')['invitations']

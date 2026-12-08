@@ -244,8 +244,11 @@ def may_cancel(admin, inv, invitations=None):
     Mentors page); a super's account; a source user the caller may not manage (`source_invite.manageable`); and
     for a non-super, a staff invitation outside what this page ever sent (`KIND_CANCELLABLE_ROLES`), judged on
     the invitation's role AND the account's role NOW, a bare invitee by its INTENDED role (S6b R1: one a super
-    has since promoted to org_admin is not theirs). ``invitations``: the account's preloaded staff rows
-    (`intended_role`), so a list asks this with no query per row."""
+    has since promoted to org_admin is not theirs), AND the ACCOUNT one they may manage
+    (`staff_invitee.manageable_as_invited`, Resend's own rule): the organisation fence judges the INVITATION's
+    organisation only, and another organisation's account under it must never be erased from here (S6b review).
+    ``invitations``: the account's preloaded staff rows (`intended_role`), so a list asks this with no query per
+    row."""
     from apps.courses import public as courses_public
     from . import mentor_invite, source_invite, surface_gates
     if not surface_gates.may_edit_invitations(admin) or inv.audience == mentor_invite.AUDIENCE:
@@ -258,8 +261,11 @@ def may_cancel(admin, inv, invitations=None):
     if admin.is_super or inv.audience != 'staff':
         return True
     invitable = {r for roles in KIND_CANCELLABLE_ROLES.values() for r in roles}
-    return inv.role in invitable and (account is None or (
-        courses_public.intended_role(account, invitations=invitations) or account.role) in (*invitable, 'member'))
+    if inv.role not in invitable:
+        return False
+    return account is None or (
+        (courses_public.intended_role(account, invitations=invitations) or account.role) in (*invitable, 'member')
+        and courses_public.staff_invitee.manageable_as_invited(admin, account, invitations))
 
 
 def row_rights(admin, invs):

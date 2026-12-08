@@ -163,8 +163,6 @@ class AdminInvitationsView(_ReviewersBase):
             # What this caller may actually grant here. The FE renders the sub-selection from it
             # rather than keeping its own copy, so the two cannot drift.
             'invitable_roles': list(inv_service.KIND_INVITABLE_ROLES.get(kind, ())),
-            # T2: what an org admin may still CANCEL here (old finance / qc invitations included).
-            'cancellable_roles': list(inv_service.KIND_CANCELLABLE_ROLES.get(kind, ())),
             # The gift choices for the sponsor invite form. ACTIVE only, matching exactly what
             # the POST accepts — an invitation is a prompt to register TODAY, so offering a gift
             # that is not open yet would invite somebody into a door that does not open. (The
@@ -312,8 +310,9 @@ class AdminInvitationCancelView(_ReviewersBase):
         inv = qs.first()
         # S6b: ONE fence (`invitations.may_cancel`), served by the list as `may_cancel`: an org_admin acts only
         # on what this page could have sent, judged on the invitation's role AND the account's (intended) role
-        # NOW; never a super's account; a source user only where `source_invite.manageable`; never a MENTOR
-        # invitation (withdrawn on the Mentors page, which also stamps the mentor inactive). Each: 404.
+        # NOW, and only on an account it may manage (never another organisation's); never a super's account; a
+        # source user only where `source_invite.manageable`; never a MENTOR invitation (withdrawn on the Mentors
+        # page, which also stamps the mentor inactive). Each: 404.
         if inv is None or not inv_service.may_cancel(admin, inv):
             return Response({'error': 'not_found', 'code': 'not_found'},
                             status=status.HTTP_404_NOT_FOUND)

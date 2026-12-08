@@ -4,11 +4,14 @@ the endpoint would act. Each refusal arm is driven through the real endpoint bes
 query count stays flat as rows grow. example.test addresses only; every Supabase call is mocked."""
 from unittest.mock import patch
 
+from datetime import timedelta
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.courses import staff_invitee
+from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import Invitation
 from apps.scholarship.tests.factories import authed_client, make_admin, make_source, unique_suffix
 from apps.scholarship.tests.test_s1b_cancel_archives import _Base
@@ -37,6 +40,13 @@ class _Rights(_Base):
         return Invitation.objects.create(audience='staff', partner_admin=account, email=account.email, role=role,
                                          code=unique_suffix('s6bR'), **kw)
 
+    def source_inv(self, email, org=None):
+        org = org or self.org
+        person = make_admin('source_partner', owning_org=org, source=make_source(organisation=org), email=email,
+                            first_seen_at=None)
+        return Invitation.objects.create(audience='source_partner', partner_admin=person, email=person.email,
+                                         role='source_partner', organisation=self.org, code=unique_suffix('s6bQ')), person
+
 
 class TestAllowedRows(_Rights):
     def test_an_org_admins_own_reviewer_invitee_may_be_resent_and_cancelled(self):
@@ -55,6 +65,24 @@ class TestAllowedRows(_Rights):
         inv = Invitation.objects.create(audience='sponsor', email='sp1@example.test', organisation=self.org,
                                         code=unique_suffix('s6bS'))
         self.assertEqual(self.flags(self.lead, inv, 'sponsors'), (True, True))
+        self.assertEqual(self.cancel(self.lead, inv).status_code, 200)
+
+    def test_an_own_source_user_may_be_resent_and_cancelled(self):
+        inv, person = self.source_inv('ok3@example.test')
+        self.assertEqual(self.flags(self.lead, inv, 'source'), (True, True))
+        r = self.cancel(self.lead, inv)
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertTrue(Invitation.objects.get(pk=inv.pk).revoked_at)
+        self.assertFalse(PartnerAdmin.objects.get(pk=person.pk).is_active)   # switched off, never archived
+
+    def test_an_older_open_invitation_behind_a_newer_revoked_one_serves_its_open_role(self):
+        # The list's preloaded rows (newest first) and the endpoint's own read must give the same answer:
+        # the OPEN reviewer invitation decides, not the newer withdrawn org_admin one.
+        account = self.bare('ok4@example.test')
+        inv = self.staff_inv(account, 'reviewer')
+        later = self.staff_inv(account, 'org_admin', revoked_at=timezone.now())
+        Invitation.objects.filter(pk=later.pk).update(created_at=timezone.now() + timedelta(seconds=5))
+        self.assertEqual(self.flags(self.lead, inv, 'reviewers'), (True, True))
         self.assertEqual(self.cancel(self.lead, inv).status_code, 200)
 
 
@@ -114,9 +142,28 @@ class TestRefusedRows(_Rights):
         self.assertEqual(self.resend(self.lead, account).status_code, 409)
 
     def test_a_caller_without_the_key_is_refused_with_403(self):
-        _inv, account = self.invite(email='na8@example.test', uid='u-na8')
+        inv, account = self.invite(email='na8@example.test', uid='u-na8')
         self.assertEqual(staff_invitee.resend_refusal(self.colleague, account), 'forbidden')
         self.assertEqual(self.resend(self.colleague, account).status_code, 403)
+        viewer = make_admin('admin', owning_org=self.org, permissions=['invitations.view'],
+                            first_seen_at=timezone.now())   # reads the list, holds no manage_team
+        self.assertFalse(viewer.has_perm('manage_team'))
+        self.assertEqual(self.flags(viewer, inv, 'reviewers'), (False, False))
+        self.assertEqual(self.resend(viewer, account).status_code, 403)
+
+    def test_another_organisations_account_under_an_own_invitation_is_never_cancelled(self):
+        # S6b review: the fence judges the INVITATION's organisation; the ACCOUNT behind it is org B's, so org A's
+        # admin may neither re-send nor cancel it, and the cancel never erases it.
+        account = make_admin('member', owning_org=self.other, first_seen_at=None, email='na9@example.test',
+                             uid='u-na9')
+        inv = self.staff_inv(account, 'reviewer')
+        self.assertEqual(self.flags(self.lead, inv, 'reviewers'), (False, False))
+        r = self.cancel(self.lead, inv)
+        self.assertEqual((r.status_code, r.json()), (404, {'error': 'not_found', 'code': 'not_found'}))
+        self.assertTrue(PartnerAdmin.objects.filter(pk=account.pk).exists())
+        self.assertIsNone(Invitation.objects.get(pk=inv.pk).revoked_at)
+        self.gone.assert_not_called()
+        self.assertEqual(self.flags(self.super, inv, 'reviewers')[1], True)   # a super is unchanged
 
 
 class TestFlatQueries(_Rights):
@@ -131,4 +178,18 @@ class TestFlatQueries(_Rights):
         with CaptureQueriesContext(connection) as many:
             rows = client.get(f'{LIST}?kind=reviewers').json()['invitations']
         self.assertEqual(len(rows), 6)
+        self.assertEqual(len(many), len(few))
+
+    def test_the_source_list_query_count_is_flat_as_source_users_grow(self):
+        client = authed_client(self.lead)
+        self.source_inv('qs1@example.test')
+        client.get(f'{LIST}?kind=source')
+        with CaptureQueriesContext(connection) as few:
+            client.get(f'{LIST}?kind=source')
+        for i in range(2, 7):
+            self.source_inv(f'qs{i}@example.test')
+        with CaptureQueriesContext(connection) as many:
+            rows = client.get(f'{LIST}?kind=source').json()['invitations']
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(r['may_resend'] and r['may_cancel'] for r in rows))
         self.assertEqual(len(many), len(few))
