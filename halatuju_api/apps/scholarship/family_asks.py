@@ -37,6 +37,19 @@ FAMILY_EARNERS_LIVE_AT_PLACEHOLDER = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_t
 #: a newly raised family ask does not clear its notify stamp. (Pattern: ``offer_sync.PICKER_COMPLETE_AT``.)
 FAMILY_EARNERS_LIVE_AT = FAMILY_EARNERS_LIVE_AT_PLACEHOLDER
 
+#: The placeholder cut-off for owner ruling "old b" (8 Dec 2026). Not later than the
+#: ``FAMILY_EARNERS_LIVE_AT`` placeholder. Production refuses to start while
+#: ``FAMILY_TICKS_KEPT_BEFORE`` is still this very object (``refuse_placeholder_in_production``).
+FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER = datetime(2026, 12, 7, 0, 0, 0, tzinfo=_tz.utc)
+
+#: ⚠ Owner ruling "old b" (8 Dec 2026): a case whose ``profile_completed_at`` is BEFORE this moment
+#: keeps its stored ticks for a retired or unable member (``family_earners.kept_as_live``).
+#: Set at deploy step 0 (docs/deployment.md, "Family list go-live") to the moment the release is CUT,
+#: before the API goes live, as a NEW ``datetime(...)`` literal; never to the end of the day (that is
+#: ``FAMILY_EARNERS_LIVE_AT``), or a case submitted on the new site after the deploy would count as
+#: old. Read at call time through this module, so a test can patch it.
+FAMILY_TICKS_KEPT_BEFORE = FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER
+
 #: How long after go-live an old case stays silent. From go-live + this, every ask emails as today.
 FAMILY_QUIET_DAYS = timedelta(days=7)
 
@@ -86,18 +99,29 @@ def _is_production(environ, settings_module):
     return managed and (settings_module or '').endswith('settings.production')
 
 
-def refuse_placeholder_in_production(environ=None, settings_module=None, live_at=None):
+def refuse_placeholder_in_production(environ=None, settings_module=None, live_at=None,
+                                     kept_before=None):
     """Review round 2 (fix 3): called from ``ScholarshipConfig.ready()``, so a production process
     (the web service; the release-decisions job only when it carries the same two settings, which
-    deployment.md step 0 has the operator check by name) fails to start while the date is the placeholder.
-    Silent everywhere else. The message names the constant and the doc step; it holds no secret."""
+    deployment.md step 0 has the operator check by name) fails to start while either date is still
+    its placeholder: ``FAMILY_EARNERS_LIVE_AT`` or (owner ruling "old b", 8 Dec 2026)
+    ``FAMILY_TICKS_KEPT_BEFORE``. Silent everywhere else. The message names the constant and the doc
+    step; it holds no secret."""
     from django.core.exceptions import ImproperlyConfigured
     environ = os.environ if environ is None else environ
     if settings_module is None:
         from django.conf import settings
         settings_module = getattr(settings, 'SETTINGS_MODULE', '') or ''
     live_at = FAMILY_EARNERS_LIVE_AT if live_at is None else live_at
-    if live_at is FAMILY_EARNERS_LIVE_AT_PLACEHOLDER and _is_production(environ, settings_module):
+    kept_before = FAMILY_TICKS_KEPT_BEFORE if kept_before is None else kept_before
+    if not _is_production(environ, settings_module):
+        return
+    if live_at is FAMILY_EARNERS_LIVE_AT_PLACEHOLDER:
         raise ImproperlyConfigured(
             'family_asks.FAMILY_EARNERS_LIVE_AT is still the placeholder date. Set it to the end of '
             'the train day before deploying: see docs/deployment.md, "Family list go-live", step 0.')
+    if kept_before is FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER:
+        raise ImproperlyConfigured(
+            'family_asks.FAMILY_TICKS_KEPT_BEFORE is still the placeholder date. Set it to the moment '
+            'the release is cut, before the API goes live (never the end of the day): see '
+            'docs/deployment.md, "Family list go-live", step 0.')

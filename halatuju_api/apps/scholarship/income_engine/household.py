@@ -86,8 +86,8 @@ def _income_earning_members(application):
     except (AttributeError, TypeError):
         doc_members = []
     from ..family_earners import paper_roles
-    shown = paper_roles(application)    # family list P2: a paper of someone off the shown (or the
-    if shown is not None:               # stamped, frozen) list is archived and is not counted
+    shown = paper_roles(application)    # family list P2: a paper of someone off the earner list (or
+    if shown is not None:               # the stamped, frozen one) is archived and is not counted
         doc_members = [m for m in doc_members if m in shown]
     for m in sorted(set(doc_members)):
         if m not in members:

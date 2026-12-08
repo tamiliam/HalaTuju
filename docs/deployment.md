@@ -296,6 +296,7 @@ commands is ids, counts and roles only.
    group is NOT a list of students who already had the email: go-live itself re-opens old family asks
    silently in the 7 days, and a re-opened ask keeps its first date, so those students are in that group
    too and had no email. The default is to catch up BOTH groups.
+   **Also set `FAMILY_TICKS_KEPT_BEFORE`** (same file; owner ruling "old b", 8 Dec 2026) to the moment the release is CUT, in UTC, as a new `datetime(...)` literal: never the end of the day, never later than `FAMILY_EARNERS_LIVE_AT`. Production will not start while it is the placeholder.
 1. **Migrations, by hand, before the API deploy.** Scholarship `0221_family_sibling_split`,
    `0222_earners_frozen_at` and `0223_family_catch_up_at`, and courses `0103_family_sibling_split`, each
    with **the owner's yes** (the DDL and the ledger row are in each file's docstring). Skip any already

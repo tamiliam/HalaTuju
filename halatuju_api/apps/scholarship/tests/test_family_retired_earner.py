@@ -14,8 +14,8 @@ What this file pins:
 * unable is on the list as 'work'; homemaker / unemployed / deceased / no_contact are not;
 * no earner and no STR still cannot submit;
 * the freeze: the decision stamps the retired father in and the answers stop moving;
-* an OLD submitted case whose retired parent was never ticked: what newly appears (report items
-  for the lead; read-only, nothing here changes the quiet set).
+* a NEW submitted case whose retired parent was never ticked: what newly appears. An OLD one (owner
+  ruling "old b", 8 Dec 2026) reads exactly as live: ``test_family_old_ticks_kept.py``.
 
 Invented names and numbers only.
 """
@@ -36,6 +36,7 @@ from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_u
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.tests.factories import (
     APPROVED_INFORMAL_FIELDS, create_document, make_application, make_student)
+from apps.scholarship.tests.test_family_old_ticks_kept import complete_salary_case
 
 STUDENT = 'Anbu A/L Devaraj'
 FATHER = 'Devaraj A/L Munusamy'
@@ -205,11 +206,12 @@ class TestTheFreeze(TestCase):
         self.assertEqual(working_members(row), ['father'])
 
 
-class TestAnOldCaseWithAnUntickedRetiredParent(TestCase):
-    """REPORT ONLY (lead's question). An old submitted case: the brother works and was ticked,
-    the retired father was not and has no papers. Before this change the worked-out list was the
-    brother alone, the same as reading the ticks (``derivation_off``), since the father has no
-    paper for ``paper_roles`` to set aside. After it, the father joins the list."""
+class TestANewCaseWithAnUntickedRetiredParent(TestCase):
+    """A NEW submitted case (owner ruling "old b", 8 Dec 2026: submitted on or after
+    ``family_asks.FAMILY_TICKS_KEPT_BEFORE``, which the suite pins far in the past): the brother
+    works and was ticked, the retired father was not and has no papers. Reading the ticks
+    (``derivation_off``) gives the brother alone; the worked-out list adds the father. An OLD case
+    of this shape keeps the brother alone (``test_family_old_ticks_kept.py``)."""
 
     def _old(self, stage='profile_complete', brother_ic=True, declared=None):
         app = _case(stage, ticks=['brother'], declared=declared,
@@ -256,16 +258,13 @@ class TestAnOldCaseWithAnUntickedRetiredParent(TestCase):
         self.assertTrue(before[1])
 
     def test_a_submitted_case_reads_as_complete_as_before_and_is_not_sent_back(self):
-        app = self._old()
+        app = complete_salary_case(timezone.now())          # S4: a complete fixture, no restore
+        self.assertEqual(evidence_roles(app), ['father', 'brother'])
         before, after = self._both(app, services.application_completeness)
         self.assertEqual(after, before)
-        with derivation_off():
-            want = revert_if_profile_incomplete(ScholarshipApplication.objects.get(pk=app.pk))
-        app = ScholarshipApplication.objects.get(pk=app.pk)
-        if want:                                       # the fixture was incomplete anyway: restore
-            app.status, app.profile_completed_at = 'profile_complete', timezone.now()
-            app.save(update_fields=['status', 'profile_completed_at'])
-        self.assertEqual(revert_if_profile_incomplete(app), want)
+        self.assertTrue(after['complete'], after)
+        self.assertFalse(revert_if_profile_incomplete(app))
+        self.assertEqual(ScholarshipApplication.objects.get(pk=app.pk).status, 'profile_complete')
 
     def test_an_unsubmitted_case_gains_no_blocker_while_the_brother_is_complete(self):
         before, after = self._both(self._old('shortlisted'), services.income_doc_blockers)

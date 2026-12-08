@@ -129,6 +129,10 @@ its own "who works" multi-select. Larger change to a recently-shipped flow — d
   worked-out case; a homemaker, unemployed, deceased or no-contact member is never on the list. A family with no
   earner and no STR still cannot submit.
 - **Dropped:** the separate pension track (pension-only rules, a pension card or slot) was dropped by the owner.
+- **Old b (owner ruling 8 Dec 2026):** a case submitted before go-live keeps its stored ticks for a retired or unable member. On such a case he is on the list only when the old reading names him: the stored ticks, or, when they are empty, live's own fall-back (`family_earners.kept_as_live`). The new rule applies to new cases and drafts only. None of the 26 cases moves; no new email.
+- **The cut-off:** `family_asks.FAMILY_TICKS_KEPT_BEFORE`, set at deploy step 0 to the moment the release is cut (never the end of the day, never later than `FAMILY_EARNERS_LIVE_AT`). A case whose `profile_completed_at` is before it is old. Production refuses to start while it is the placeholder.
+- **Legacy rows:** a case with no `profile_completed_at` whose status is past the drafts (not in `str_route._PRE_SUBMIT_STATUSES`) is old too. A draft (`submitted` or `shortlisted`, no stamp) is new.
+- **Papers as live:** on an old case a kept member's tagged papers are not archived, and `paper_roles` lets his role through, before and after the decision. A stamped row off the salary route still reads nobody. Workers are unchanged.
 
 ## Sizing
 ~15-18 files, one additive migration, FE + backend. One focused sprint (or split: S1 backend model+migration+engines+

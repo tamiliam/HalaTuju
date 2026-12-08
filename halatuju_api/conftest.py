@@ -66,4 +66,9 @@ def _family_live_at_pinned(monkeypatch):
     from datetime import datetime, timezone as _tz
     from apps.scholarship import family_asks
     monkeypatch.setattr(family_asks, 'FAMILY_EARNERS_LIVE_AT', datetime(2000, 1, 1, tzinfo=_tz.utc))
+    # Owner ruling "old b" (8 Dec 2026): the same for the cut-off before which an old case keeps its
+    # ticks for a retired or unable member, so every case the suite submits is a new case (a row past
+    # the draft statuses with no `profile_completed_at` is a legacy row and stays old). The tests of
+    # the rule set it themselves (`test_family_old_ticks_kept.py`).
+    monkeypatch.setattr(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', datetime(2000, 1, 1, tzinfo=_tz.utc))
     yield

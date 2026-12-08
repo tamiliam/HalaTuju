@@ -1,5 +1,7 @@
 """Family list P2: the read-only dry run (``family_earners_dry_run``) and the quiet first sync
 (``check2_queries.quiet_sync`` and ``family_quiet_sync``). Invented data only."""
+import contextlib
+from datetime import datetime, timedelta, timezone as _tz
 from io import StringIO
 from unittest import mock
 
@@ -7,12 +9,15 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.scholarship import family_asks, income_engine
 from apps.scholarship.check2_queries import _QUIET, quiet_sync, sync_check2_queries
 from apps.scholarship.check2_specs import _MEMBER_PROOF_CODE
 from apps.scholarship.management.commands import family_earners_dry_run as dry_run_cmd
 from apps.scholarship.models import ResolutionItem, ScholarshipApplication
 from apps.scholarship.tests import test_check2_queries as c2
 from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.package_patch import patch_engine
+from apps.scholarship.tests.test_family_old_ticks_kept import complete_salary_case
 from apps.scholarship.tests.test_family_quiet_asks import only_these_asks
 
 _FAMILY_ASK = 'declared_income_evidence_missing'     # the narrowed set's one code (review round 2)
@@ -40,9 +45,10 @@ class TestTheDryRun(TestCase):
         # B, C, D, F: nobody works in Your story.
         cls.empty = make_application('interviewing', income_working_members=['father'],
                                      father_occupation='unemployed', mother_occupation='homemaker', **base)
-        # B, G: a retired father is on the list like any earner (owner ruling 8 Dec 2026); the
-        # ticks already match the retired father and the working mother.
-        cls.retired = make_application('interviewing', income_working_members=['father', 'mother'],
+        # B, C, E, G: a retired father is on the list like any earner (owner ruling 8 Dec 2026). Only
+        # the working mother is ticked, so on this NEW case (the suite pins the "old b" cut-off far
+        # in the past) the father joins the list. An OLD case: TestTheDryRunForOldB.
+        cls.retired = make_application('interviewing', income_working_members=['mother'],
                                        father_occupation='retired', mother_occupation='clerk', **base)
         # A only: the STR route; and H: a brother on "other".
         cls.str_case = make_application(
@@ -57,9 +63,10 @@ class TestTheDryRun(TestCase):
         text = _dry_run()
         b = sorted([self.swap.id, self.empty.id, self.retired.id])
         self.assertIn(f'B n=3 ids=[{",".join(map(str, b))}]', text)
-        self.assertIn(f'C n=2 ids=[{",".join(map(str, sorted([self.swap.id, self.empty.id])))}]', text)
+        c = sorted([self.swap.id, self.empty.id, self.retired.id])
+        self.assertIn(f'C n=3 ids=[{",".join(map(str, c))}]', text)
         self.assertIn(f'D n=2 ids=[{",".join(map(str, sorted([self.swap.id, self.empty.id])))}]', text)
-        self.assertIn(f'E n=1 ids=[{self.swap.id}]', text)
+        self.assertIn(f'E n=2 ids=[{",".join(map(str, sorted([self.swap.id, self.retired.id])))}]', text)
         self.assertIn(f'F n=1 ids=[{self.empty.id}]', text)
         self.assertIn(f'G n=1 ids=[{self.retired.id}]', text)
         self.assertIn(f'H n=1 ids=[{self.str_case.id}]', text)
@@ -120,7 +127,8 @@ class TestTheDryRun(TestCase):
     def test_ids_narrow_the_run_and_bad_ids_are_refused(self):
         text = _dry_run('--ids', str(self.retired.id))
         self.assertIn(f'A n=1 ids=[{self.retired.id}]', text)
-        self.assertIn('C n=0 ids=[]', text)
+        self.assertIn(f'C n=1 ids=[{self.retired.id}]', text)
+        self.assertIn('D n=0 ids=[]', text)
         with self.assertRaises(CommandError):
             _dry_run('--ids', 'x')
 
@@ -128,6 +136,110 @@ class TestTheDryRun(TestCase):
         ResolutionItem.objects.create(application=self.swap, source='check2', code='father_status_unknown',
                                       fact='income', kind='clarify', params={})
         self.assertIn(f'K father_status_unknown n=1 ids=[{self.swap.id}]', _dry_run())
+
+
+_CUT = datetime(2026, 12, 8, 4, 0, 0, tzinfo=_tz.utc)
+
+
+class TestTheDryRunForOldB(TestCase):
+    """Owner ruling "old b" (8 Dec 2026): buckets L, M (old cases kept as on live), N (a new student
+    ticket that is not a family ask) and O, P (drafts: the submit blockers before and after). The
+    cut-off is patched between the old and the new cases. Every case has a retired father; all but
+    the covered draft have a working mother, ticked."""
+
+    @classmethod
+    def setUpTestData(cls):
+        def case(when, stage='profile_complete', mother_papers=True, **kw):
+            fields = dict(income_route='salary', income_working_members=['mother'],
+                          father_name='Sample Name A', father_occupation='retired',
+                          mother_name='Sample Name B', mother_occupation='clerk')
+            fields.update(kw)
+            app = make_application(stage, **fields)
+            ScholarshipApplication.objects.filter(pk=app.pk).update(profile_completed_at=when)
+            if mother_papers:
+                for doc_type in ('parent_ic', 'salary_slip'):
+                    create_document(app, doc_type, storage_path=f'o/{doc_type}/{app.id}',
+                                    household_member='mother', vision_name='Sample Name B',
+                                    vision_run_at=_CUT)
+            return app
+        old, new = _CUT - timedelta(days=2), _CUT + timedelta(hours=1)
+        cls.old_kept = case(old)                                    # L
+        cls.old_paper = case(old)                                   # L, M: his payslip
+        create_document(cls.old_paper, 'salary_slip', storage_path='o/f', household_member='father')
+        cls.old_ticked = case(old, income_working_members=['father', 'mother'])     # G: named
+        cls.new = case(new)                                         # G, N: his IC is now asked
+        # O, P: a draft with no complete earner gains the father's blockers.
+        cls.draft = case(None, stage='shortlisted', mother_papers=False)
+        # O only: a draft whose working brother's cluster is complete (one clean cluster is enough
+        # to submit; his IC reads as linked in the draft tests), so the gate is covered. Mother at
+        # home, brother ticked, retired father.
+        cls.draft_ok = complete_salary_case(None, stage='shortlisted')
+
+    def _text(self, linked=False):
+        """``linked``: every IC and payslip read links to the student (the pattern of
+        ``test_one_clean_cluster.py``), so the covered draft's brother is one clean cluster."""
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', _CUT))
+            if linked:
+                stack.enter_context(patch_engine(income_engine, 'student_income_ic_check',
+                                                 return_value={'readable': True, 'name_status': 'match'}))
+                stack.enter_context(patch_engine(income_engine, 'student_income_proof_check',
+                                                 return_value={'name_status': 'match',
+                                                               'nric_status': 'match'}))
+            return _dry_run()
+
+    def _ids(self, *apps):
+        return ','.join(str(a.id) for a in sorted(apps, key=lambda a: a.id))
+
+    def test_the_old_b_buckets(self):
+        text = self._text()
+        self.assertIn(f'L n=2 ids=[{self._ids(self.old_kept, self.old_paper)}]', text)
+        self.assertIn(f'M n=1 ids=[{self.old_paper.id}]', text)
+        self.assertIn(f'G n=4 ids=[{self._ids(self.old_ticked, self.new, self.draft, self.draft_ok)}]',
+                      text)
+        self.assertIn('(owner ruling old b)', _line(text, 'L n='))
+
+    def test_an_old_kept_case_reads_as_before(self):
+        line = _line(self._text(), f'id={self.old_kept.id} ')
+        for part in ('buckets=[]', 'stored=[mother]', 'derived=[mother]'):
+            self.assertIn(part, line)
+        before = line.split('tickets_before=')[1].split(' ')[0]
+        self.assertIn(f'tickets_after={before}', line)
+
+    def test_a_new_student_ticket_is_counted_with_its_codes(self):
+        text = self._text()
+        self.assertIn(f'N n=1 ids=[{self.new.id}]', text)
+        line = _line(text, f'N id={self.new.id} ')
+        self.assertIn('earner_ic_missing', line)
+        self.assertNotIn(_FAMILY_ASK, line)
+        self.assertIn('earner_ic_missing', _line(text, f'id={self.new.id} ').split('tickets_after=')[1])
+
+    def test_the_drafts_submit_blockers_before_and_after(self):
+        text = self._text(linked=True)
+        self.assertIn(f'O n=2 ids=[{self._ids(self.draft, self.draft_ok)}]', text)
+        self.assertIn(f'P n=1 ids=[{self.draft.id}]', text)
+        line = _line(text, f'O id={self.draft.id} ')
+        before = line.split('blockers_before=[')[1].split(']')[0].split(',')
+        after = line.split('blockers_after=[')[1].split(']')[0].split(',')
+        self.assertIn('earners_before=[mother] earners_after=[father,mother]', line)
+        self.assertFalse([c for c in before if c.endswith(':father')])
+        self.assertTrue({'parent_ic_missing:father', 'income_evidence_missing:father'} & set(after))
+
+    def test_a_covered_gate_gains_no_blocker(self):
+        line = _line(self._text(linked=True), f'O id={self.draft_ok.id} ')
+        self.assertIn('earners_before=[brother] earners_after=[father,brother]', line)
+        before = line.split('blockers_before=')[1].split(' ')[0]
+        self.assertTrue(line.endswith(f'blockers_after={before}'))
+
+    def test_no_personal_data_is_printed(self):
+        text = self._text()
+        self.assertNotIn('Sample Name', text)
+        for app in (self.old_kept, self.old_paper, self.old_ticked, self.new, self.draft, self.draft_ok):
+            p = app.profile
+            for value in (p.name, p.nric, getattr(p, 'contact_email', ''), getattr(p, 'contact_phone', ''),
+                          app.notify_email):
+                if value:
+                    self.assertNotIn(str(value), text)
 
 
 @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)

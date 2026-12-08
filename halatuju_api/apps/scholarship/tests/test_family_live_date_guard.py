@@ -5,6 +5,7 @@ still the placeholder (``family_asks.refuse_placeholder_in_production``, called 
 Production is the production settings module AND a managed database (``DATABASE_URL`` that is not
 SQLite, or ``DB_HOST``), never ``not DEBUG``. Tests, local dev, CI and the image build's throw-away
 SQLite URL are not production. No real secrets: the values below are made up."""
+import ast
 import inspect
 from datetime import datetime, timezone as _tz
 
@@ -13,7 +14,9 @@ from django.test import SimpleTestCase
 
 from apps.scholarship import family_asks
 from apps.scholarship.apps import ScholarshipConfig
-from apps.scholarship.family_asks import FAMILY_EARNERS_LIVE_AT_PLACEHOLDER, refuse_placeholder_in_production
+from apps.scholarship.family_asks import (
+    FAMILY_EARNERS_LIVE_AT_PLACEHOLDER, FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER,
+    refuse_placeholder_in_production)
 
 _PROD = 'halatuju.settings.production'
 _DEV = 'halatuju.settings.development'
@@ -65,3 +68,70 @@ class TestTheGoLiveDateGuard(SimpleTestCase):
     def test_ready_calls_the_guard(self):
         self.assertIn('refuse_placeholder_in_production()', inspect.getsource(ScholarshipConfig.ready))
         self.assertTrue(callable(family_asks.refuse_placeholder_in_production))
+
+
+def _as_written(name):
+    """The value ``family_asks`` assigns to ``name`` in its source (the suite pins the module values,
+    so the source is the only place the real ones can be read)."""
+    tree = ast.parse(inspect.getsource(family_asks))
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and node.targets[0].id == name):
+            value = node.value
+            if isinstance(value, ast.Name):                       # still a placeholder
+                return {'FAMILY_EARNERS_LIVE_AT_PLACEHOLDER': FAMILY_EARNERS_LIVE_AT_PLACEHOLDER,
+                        'FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER': FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER
+                        }[value.id]
+            # A literal datetime(y, m, d, ...[, tzinfo=_tz.utc]) written at deploy step 0.
+            assert isinstance(value, ast.Call) and getattr(value.func, 'id', '') == 'datetime', name
+            assert [ast.unparse(k.value) for k in value.keywords] == ['_tz.utc'], name   # UTC, as written
+            return datetime(*[ast.literal_eval(a) for a in value.args], tzinfo=_tz.utc)
+    raise AssertionError(f'family_asks assigns no {name}')
+
+
+class TestTheOldTicksCutOffGuard(SimpleTestCase):
+    """Owner ruling "old b" (8 Dec 2026): production cannot start while ``FAMILY_TICKS_KEPT_BEFORE``
+    is still its placeholder either."""
+    _LIVE = datetime(2026, 12, 9, 15, 59, 59, tzinfo=_tz.utc)
+
+    def _guard(self, environ, module, kept_before=FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER):
+        return refuse_placeholder_in_production(environ=environ, settings_module=module,
+                                                live_at=self._LIVE, kept_before=kept_before)
+
+    def test_production_with_the_placeholder_refuses_to_start(self):
+        for label, environ in (('database url', {'DATABASE_URL': _MANAGED_URL}),
+                               ('db host', {'DB_HOST': 'db.example.invalid', 'DB_PASSWORD': 'made-up-pass'})):
+            with self.subTest(production=label):
+                with self.assertRaises(ImproperlyConfigured) as caught:
+                    self._guard(environ, _PROD)
+                text = str(caught.exception)
+                for part in ('FAMILY_TICKS_KEPT_BEFORE', 'release is cut', 'never the end of the day',
+                             'docs/deployment.md', 'step 0'):
+                    self.assertIn(part, text)
+                for secret in ('made-up-pass', 'made-up-user', 'example.invalid'):
+                    self.assertNotIn(secret, text)
+
+    def test_production_with_a_real_cut_off_starts(self):
+        for label, kept in (('the cut moment', datetime(2026, 12, 9, 3, 30, 0, tzinfo=_tz.utc)),
+                            ('the same moment, written anew', datetime(2026, 12, 7, 0, 0, 0, tzinfo=_tz.utc))):
+            with self.subTest(date=label):
+                self.assertIsNone(self._guard({'DATABASE_URL': _MANAGED_URL}, _PROD, kept))
+
+    def test_not_production_with_the_placeholder_is_silent(self):
+        for environ, module in (({'DATABASE_URL': _MANAGED_URL}, _DEV),
+                                ({'DATABASE_URL': 'sqlite:///tmp/db.sqlite3'}, _PROD), ({}, _PROD)):
+            with self.subTest(module=module, environ=sorted(environ)):
+                self.assertIsNone(self._guard(environ, module))
+
+    def test_the_go_live_placeholder_is_still_checked_first(self):
+        with self.assertRaises(ImproperlyConfigured) as caught:
+            refuse_placeholder_in_production(environ={'DATABASE_URL': _MANAGED_URL}, settings_module=_PROD,
+                                             live_at=FAMILY_EARNERS_LIVE_AT_PLACEHOLDER,
+                                             kept_before=FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER)
+        self.assertIn('FAMILY_EARNERS_LIVE_AT', str(caught.exception))
+
+    def test_the_cut_off_is_not_later_than_go_live(self):
+        """A pin: as written in the source (placeholders today, real literals after step 0), the
+        cut-off is never after the go-live moment; nor are the placeholders."""
+        self.assertLessEqual(FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER, FAMILY_EARNERS_LIVE_AT_PLACEHOLDER)
+        self.assertLessEqual(_as_written('FAMILY_TICKS_KEPT_BEFORE'), _as_written('FAMILY_EARNERS_LIVE_AT'))

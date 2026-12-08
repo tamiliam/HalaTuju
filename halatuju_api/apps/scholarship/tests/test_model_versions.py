@@ -135,6 +135,11 @@ _COURSE_TABLE = (
 _REGISTER_ITSELF = (
     'The register: verdict_context stores the versions it lists beside each record. It never '
     'changes an answer; a version bump moves the record, which is the point.')
+_TICKS_CUT_OFF = (
+    'KNOWN GAP (owner ruling "old b", 8 Dec 2026). A deploy date, not a rule: it is set once, at deploy '
+    'step 0, to the moment the release is cut, and production will not start while it is the placeholder. '
+    'The rule that reads it (family_earners.kept_as_live) is in a listed file. Pinning it would move this '
+    'digest on the deploy commit itself.')
 
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
@@ -146,6 +151,8 @@ _KNOWN_GAPS = {
             'results_requests.py:requested_kind')},
         'apps/courses/models/__init__.py:StpmCourse via apps/scholarship/results_route.py': _COURSE_TABLE,
         'apps/scholarship/model_registry.py:MODELS via apps/scholarship/verdict_context.py': _REGISTER_ITSELF,
+        'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py':
+            _TICKS_CUT_OFF,
         'apps/courses/public.py:*': _COURSES,
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,

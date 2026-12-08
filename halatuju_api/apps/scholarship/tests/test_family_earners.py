@@ -4,6 +4,7 @@ Covers ``family_earners`` (the two lists, the person list, the archive), the rea
 (``working_members``, ``effective_working_members``, the household sum, the per-earner answer, the
 fingerprint's declared values, the route switch) and what the student and officer payloads serve.
 Invented names only."""
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from django.test import SimpleTestCase, TestCase
@@ -72,8 +73,11 @@ class TestDerives(SimpleTestCase):
 
 class TestTheList(SimpleTestCase):
     def test_a_retired_member_is_an_earner_like_any_other(self):
-        # owner ruling 8 Dec 2026: a retired member is on the one earner list; 'pension' is a label
-        row = stand_in(mother_occupation='retired')
+        # owner ruling 8 Dec 2026: a retired member is on the one earner list; 'pension' is a label.
+        # A NEW case (stamped after the cut-off): an unstamped interviewing row is an old case under
+        # owner ruling "old b" and keeps its ticks (test_family_old_ticks_kept.py).
+        row = stand_in(mother_occupation='retired',
+                       profile_completed_at=datetime(2026, 12, 10, tzinfo=timezone.utc))
         self.assertEqual(evidence_roles(row), ['father', 'mother'])
         self.assertEqual(working_members(row), ['father', 'mother'])
         self.assertEqual(effective_working_members(row), ['father', 'mother'])

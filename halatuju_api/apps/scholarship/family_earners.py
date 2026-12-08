@@ -109,14 +109,16 @@ def paper_roles(app):
     paper counts). A worked-out case: the earner list (``evidence_roles``), the same people the
     decision freezes, so a paper counts the same before and after the decision. A stamped case: its frozen
     ``income_working_members`` list, read as stored, never worked out again; off the salary route
-    (``frozen_off_salary``) nobody's papers."""
+    (``frozen_off_salary``) nobody's papers. Either way the papers of a retired or unable member
+    kept as on live on an old case (``kept_as_live``, owner ruling "old b") count, as on live."""
     if derives(app):
-        return set(evidence_roles(app))
+        return set(evidence_roles(app)) | kept_as_live(app)
     if stamped(app):
         if frozen_off_salary(app):
             return set()
         stored = getattr(app, 'income_working_members', None)
-        return {m for m in stored if m in EARNER_ROLES} if isinstance(stored, (list, tuple)) else set()
+        roles = {m for m in stored if m in EARNER_ROLES} if isinstance(stored, (list, tuple)) else set()
+        return roles | kept_as_live(app)
     return None
 
 
@@ -143,12 +145,16 @@ def _people(app):
     and the role has no real job code (``gaps._studying_sibling_on_other``, request #864): we do
     not ask a student for a payslip. Only an entry on "other" is left out that way: a retired or
     unable member never is, and neither is a worker with a payslip or EPF tagged to their role
-    (``_has_pay_paper``, review round 1)."""
+    (``_has_pay_paper``, review round 1). On a case submitted before the cut-off, a retired or
+    unable member that live does not name is left out (``kept_as_live``, owner ruling "old b")."""
+    from .family import BENEFIT_OCC
     from .income_engine.gaps import _entry_code, _studying_sibling_on_other, check2_entries
+    kept = kept_as_live(app)
     out = []
     for role in ('father', 'mother'):
-        kind = _earner_kind(_stripped(getattr(app, f'{role}_occupation', '')))
-        if kind:
+        code = _stripped(getattr(app, f'{role}_occupation', ''))
+        kind = _earner_kind(code)
+        if kind and not (code in BENEFIT_OCC and role in kept):
             out.append((role, _stripped(getattr(app, f'{role}_name', '')), kind))
     for role in ('guardian', 'brother', 'sister'):
         entries = check2_entries(app, role)
@@ -158,9 +164,65 @@ def _people(app):
             kind = _earner_kind(code)
             if code == 'other' and studies and not _has_pay_paper(app, role):
                 continue
-            if kind:
+            if kind and not (code in BENEFIT_OCC and role in kept):
                 out.append((role, _stripped(entry.get('name')), kind))
     return out
+
+
+def _benefit_roles(app):
+    """The roles with a retired or unable member (``family.BENEFIT_OCC``) on the roster."""
+    from .family import BENEFIT_OCC
+    from .income_engine.gaps import _entry_code
+    found = {role for role in ('father', 'mother')
+             if _stripped(getattr(app, f'{role}_occupation', '')) in BENEFIT_OCC}
+    for member in getattr(app, 'other_family_members', None) or []:
+        if (isinstance(member, dict) and member.get('role') in ('guardian', 'brother', 'sister')
+                and _entry_code(member) in BENEFIT_OCC):
+            found.add(member['role'])
+    return found
+
+
+def submitted_before_cut_off(app):
+    """True on an OLD case for owner ruling "old b": ``profile_completed_at`` set and strictly before
+    ``family_asks.FAMILY_TICKS_KEPT_BEFORE`` (read at call time), or a legacy row: no
+    ``profile_completed_at`` but a status past ``str_route._PRE_SUBMIT_STATUSES``. A draft (status
+    submitted or shortlisted, no stamp: never sent, or sent back by
+    ``revert_if_profile_incomplete``) is new."""
+    from . import family_asks
+    from .income_engine.str_route import _PRE_SUBMIT_STATUSES
+    submitted = getattr(app, 'profile_completed_at', None)
+    if submitted is None:
+        status = getattr(app, 'status', None)
+        return isinstance(status, str) and bool(status) and status not in _PRE_SUBMIT_STATUSES
+    return submitted < family_asks.FAMILY_TICKS_KEPT_BEFORE
+
+
+def kept_as_live(app):
+    """Owner ruling "old b" (8 Dec 2026): "A case submitted before go-live keeps its stored ticks
+    for retired/unable members; the new rule applies to new and draft cases only."
+
+    The set of roles whose retired or unable member (``family.BENEFIT_OCC``) is kept exactly as live
+    reads it today, because live does not name them as earners. Empty unless the case is old
+    (``submitted_before_cut_off``). "Live" is the same row read with
+    the derivation off (``relationships.effective_working_members``: the stored ticks, or when they
+    are empty live's own fall-back to tagged papers and the roster); on a stamped row it is the
+    frozen list, which holds the same retired or unable members. Such a member is left off the
+    earner list (``_people``), and his tagged papers are not archived and count where live counts
+    them (``paper_roles``, ``archived_earners``), before and after the decision. Role-level, like
+    the ticks. Workers, drafts and new cases are never touched (the 37a8ee990 rule)."""
+    if not submitted_before_cut_off(app):
+        return set()
+    benefit = _benefit_roles(app)
+    if not benefit:
+        return set()
+    if earners_frozen(app):
+        stored = getattr(app, 'income_working_members', None)
+        named = set(stored) if isinstance(stored, (list, tuple)) else set()
+    else:
+        from .income_engine.relationships import effective_working_members
+        with derivation_off():
+            named = set(effective_working_members(app))
+    return benefit - named
 
 
 def _has_pay_paper(app, role):
@@ -204,7 +266,8 @@ def _role_name(app, role):
 
 def archived_earners(app, documents=None):
     """``[{'role', 'name', 'document_ids'}]``: the live (not superseded) income papers and parent
-    ICs tagged to a role that is NOT on the earner list. ``name`` is '' when unknown. Only on a
+    ICs tagged to a role that is NOT on the earner list (nor kept as on live, ``kept_as_live``,
+    owner ruling "old b"). ``name`` is '' when unknown. Only on a
     case whose list is worked out (``derives``); else ``[]``. ``documents`` may carry rows already
     loaded (dicts or objects), so the officer payload costs no extra query."""
     if not derives(app):
@@ -212,7 +275,7 @@ def archived_earners(app, documents=None):
     if documents is None:
         from .document_snapshot import live_docs
         documents = live_docs(app, doc_types=ARCHIVE_PAPER_TYPES)
-    shown = set(evidence_roles(app))
+    shown = set(evidence_roles(app)) | kept_as_live(app)
     found = {}
     for row in documents:
         role = _field(row, 'household_member') or ''
