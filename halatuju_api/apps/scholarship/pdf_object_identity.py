@@ -358,7 +358,10 @@ class Identity:
         'N G obj' both readers read alike (no generation -1 candidate: `odd`); (c) for each number written more than
         once, and each number a Job 2 reason was met for, the newest row is ONE row in use that sits on a plain header
         of that number and generation, and every lookup pypdf made of that number asked that generation and read
-        that very header. Charged to the reader's lookup budget."""
+        that very header. Fix round 2: (d) no viewer reads the file in repair mode (`_repair_trigger`), and (e) that
+        header is the LAST header of the number in the file (`owners`, every header, not `headers`, which stops at
+        MAX_CANDIDATES): a viewer that repairs takes the last copy, so a newest row naming an earlier copy would let
+        the AI and the officer see different objects. Charged to the reader's lookup budget."""
         walk, reader = self.walk, self.reader
         if walk is None or self.packed is None:
             return 'no cross-reference walk'
@@ -366,37 +369,68 @@ class Identity:
             return 'the renderer rebuilds its table'
         if self.odd:
             return 'an object header not in the plain form'
+        repair = self._repair_trigger()
+        if repair is not None:
+            return repair
         twice = {n for n in set(self.headers) | set(self.packed)
                  if len(self.headers.get(n, {})) + len(self.packed.get(n, [])) > 1}
         asked = {}
         for n, g in self.checked:
             asked.setdefault(n, set()).add(g)
         todo = sorted(twice | set(numbers))
-        reader._counted.charge(_PAIR_WORK * (len(todo) + len(self.checked) + 1))
+        reader._counted.charge(_PAIR_WORK * (len(todo) + len(self.checked) + 1) + len(self.owners))
+        last = {}                            # fix round 2: number -> its LAST header in the file (every header)
+        for at, n in self.owners:
+            last[n] = at
         for num in todo:
-            if not self._newest_plain(num, asked.get(num, ())):
+            at = self._newest_plain(num, asked.get(num, ()))
+            if at is None:
                 return 'object %d is not one plain copy in its newest row' % num
+            if last.get(num) != at:
+                return 'object %d has a later copy than its newest row names' % num
         return None
 
-    def _newest_plain(self, num: int, gens) -> bool:
+    def _repair_trigger(self):
+        """TD-952 fix round 2: why a viewer would read this file in REPAIR mode, or None. pdf.js (Firefox) repairs a
+        file by reading every object header in file order, the last copy of a number winning, and takes the FIRST
+        trailer's /Root; pdfium and pypdf follow the newest row. Then a re-save whose rows name another copy, or
+        another catalogue, than the repair finds is drawn differently by the two. The known pdf.js repair triggers,
+        anywhere in the chain: (a) a row of object 0 that is not free (pdf.js: 'unexpected first object'); (b) a row
+        of a type no reader knows ('?': a cross-reference stream's type 3 or more), whatever its number, not only one
+        pypdf looked up; (c) a newest trailer with no /Root (pypdf takes an older one; pdf.js finds none and
+        repairs). Charged to the reader's lookup budget."""
+        walk = self.walk
+        self.reader._counted.charge(_PAIR_WORK + walk.count)
+        if any(kind != 'f' for _, kind, _, _ in walk.rows.get(0, [])):
+            return 'object 0 is not free in a cross-reference row'
+        if any(kind == '?' for rows in walk.rows.values() for _, kind, _, _ in rows):
+            return 'a cross-reference row of an unknown type'
+        newest = walk.newest
+        if newest is None or '/Root' not in newest:
+            return 'the newest trailer names no document root'
+        return None
+
+    def _newest_plain(self, num: int, gens):
+        """The offset of the one plain header ``num``'s newest row sits on, when pypdf read that header too; else
+        None."""
         rows = self.walk.rows.get(num, [])
         if not rows:
-            return False
+            return None
         top = min(r[0] for r in rows)
         newest = sorted({r for r in rows if r[0] == top})      # the walk may list one row once per reader
         if len(newest) != 1 or newest[0][1] != 'n':
-            return False
+            return None
         _, _, row, gen = newest[0]
         at = self._plain_at(num, row, gen)
         if at is None:
-            return False
+            return None
         for g in gens:                       # pypdf keys rows by generation; pdfium by number alone
             pypdf_row = self.reader.xref.get(g, {}).get(num)
             if g != gen or (g == 0 and num in self.reader.xref_objStm) or pypdf_row is None:
-                return False
+                return None
             if self._plain_at(num, pypdf_row, g) != at:
-                return False
-        return True
+                return None
+        return at
 
     def _plain_at(self, num: int, row: int, gen: int):
         """The offset of the plain header of ``num`` in generation ``gen`` that a row at ``row`` sits on, or None."""

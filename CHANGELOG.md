@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file.
   - Fixtures root: 3754, 7650 and 2803 still drawn from the copy, 1069 as it is; the corpus refused and copied counts are unchanged. offer_parse 2.10.12 digest and note refreshed (still unshipped); results_doc and offer_reader not bumped.
   - Files: pdf_render_check.py, pdf_object_identity.py, model_versions/offer_parse.json, tests/test_td952_resaved_render.py, tests/test_pdf_object_identity.py (one hand-built Identity now sets the new odd flag).
 - Needs an Opus adversarial review and an owner phone check before it goes live (money and eligibility class).
+- Review fix round 2 (same day, version kept, unshipped): COPY only where a viewer in repair mode would draw the same thing.
+  - The hole: pdf.js (Firefox) in repair mode keeps the LAST copy of each object in the file and the FIRST trailer's document root, while pdfium and pypdf follow the newest cross-reference row. A re-save whose newest row names an EARLIER copy ("RM 900", a later "RM 100" named only by the older row), or an update with a whole new catalogue over the old tree, was copied, so the AI and a Firefox officer could see different amounts.
+  - Fix 1: each number written more than once must have its newest row on its LAST header in the file (every header is counted, not only the first 17).
+  - Fix 2: no known pdf.js repair trigger anywhere in the chain: an object 0 row in use, a row of unknown type (a cross-reference stream's type 3 or more, any number, not only those pypdf looked up), or a newest trailer with no /Root. A recorded "a trailer names another document root" (fixture 3754's reason) still copies when none is present.
+  - Tests: refused with the reason asserted (the file-order attack plain, with no /Root, with object 0 in use, and as cross-reference streams with a type-3 row; the same four with fix 2 switched off; a new catalogue with object 0 in use and with a type-3 row); the round 1 attacks now assert their reason too; a genuine plain re-save and a plain new catalogue (table and stream) still go to COPY and render.
+  - Fixtures root: 3754, 7650 and 2803 still COPY, 1069 AS_IS; corpus 1058 PDFs, 0 refused, 4 copied (unchanged). offer_parse 2.10.12 digest and note refreshed; results_doc and offer_reader not bumped.
+  - Files: pdf_object_identity.py, pdf_xref_rows.py (the walk keeps the newest trailer), pdf_render_check.py (comment), model_versions/offer_parse.json, tests/test_td952_resaved_render.py, tests/_pdf_generations.py (a type-3 row in a built stream).
 
 ### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
 

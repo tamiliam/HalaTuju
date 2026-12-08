@@ -130,6 +130,10 @@ class Refused(ValueError):
 #    genuine incremental save (`pdf_object_identity.Identity.resave_shape`: pdfium does not rebuild, every header is
 #    plain, each number written twice has its newest row on a plain copy that pypdf read too), AND pdfium says it
 #    did not rebuild the file. Every other case keeps the old refusal.
+#    Fix round 2 (review: a viewer in REPAIR mode, pdf.js, takes the last copy of a number and the first trailer's
+#    /Root, not the newest row). `resave_shape` also needs that newest row's copy to be the number's LAST header in
+#    the file, and no known pdf.js repair trigger anywhere (an object 0 row in use, a row of unknown type, a newest
+#    trailer with no /Root). So every viewer follows the rows, and the copy they name is the one drawn.
 #: The Job 2 refusals (``render_refusal``'s reason, whole). Anything else is Job 1 and stays refused.
 RESAVED = tuple(re.compile('OverBudget: ' + p.pattern) for p in RESAVED_WHY)
 AS_IS, COPY, REFUSED = 'as_is', 'copy', 'refused'

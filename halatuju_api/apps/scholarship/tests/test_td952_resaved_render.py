@@ -5,7 +5,9 @@ The render gate keeps Job 1 (a text layer that can differ from what is drawn; ev
 copy, which passes the whole gate first. Its text layer goes through the strict gate as before: hidden when the
 update rewrote something the text walk reads, so no rules lane can lock a value from it (an update of only a
 picture's soft mask keeps its text). Fix round 1: COPY only for the shape of a genuine re-save (no rebuild, plain
-headers, each rewritten number's newest row on one plain copy, no other refusal behind a Job 2 one). Synthetic files only (filled rectangles and one invented line of text); the four real re-saved cases are
+headers, each rewritten number's newest row on one plain copy, no other refusal behind a Job 2 one). Fix round 2:
+that copy is the number's last header in the file, and no pdf.js repair trigger (an object 0 row in use, a row of
+unknown type, a newest trailer with no /Root), so a repairing viewer draws what pdfium draws. Synthetic files only (filled rectangles and one invented line of text); the four real re-saved cases are
 read in place from $HALATUJU_FIXTURES_ROOT when it is set (unset: nothing is measured), and only ids, counts and
 yes/no answers are ever asserted, never a document's text.
 """
@@ -15,7 +17,8 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from apps.scholarship import offer_exact, pdf_ink, pdf_pages, pdf_render_check, pdf_rules_pages, pdfium_run
+from apps.scholarship import offer_exact, pdf_ink, pdf_object_identity, pdf_pages, pdf_render_check
+from apps.scholarship import pdf_rules_pages, pdfium_run
 from apps.scholarship import spm_cert_parse
 from apps.scholarship.eval import render_check_corpus
 from apps.scholarship.pdf_render_check import AS_IS, COPY, REFUSED, render_route, resaved
@@ -242,11 +245,67 @@ def _smask_update() -> bytes:
     return d.obj(7, 0, gen.gen_stream(b'\xff', mask)).table([(7, 'n', 0, (7, 0))]).bytes()
 
 
+#: The number of the type-3 row: nothing uses it, and it is the stream's LAST row. pypdf (not strict) does not read a
+#: type-3 row's two fields, so every row after one is misread (pypdf 6.21.4): a looked-up number there is refused as
+#: Job 1 ('read from bytes that are not its header'), which is not what these tests are for.
+_UNUSED = 30
+
+
+def _repair_form(pdf: bytes, form: str) -> bytes:
+    """Fix round 2: the newest section given a pdf.js repair trigger, offsets unchanged. 'no_root': the newest
+    trailer loses its /Root (pypdf takes the older one); 'object_0': the newest table's object 0 row is in use."""
+    if form == 'no_root':
+        i = pdf.rfind(b' /Root 1 0 R')
+        return pdf[:i] + pdf[i + len(b' /Root 1 0 R'):]          # after the newest table: no offset moves
+    if form == 'object_0':
+        i = pdf.rfind(b'0000000000 65535 f \n') + 17
+        return pdf[:i] + b'n' + pdf[i + 1:]
+    return pdf
+
+
+def _file_order(form: str = 'plain') -> bytes:
+    """Fix round 2, attack 1: object 5 written twice, 'RM 900' then 'RM 100'. The first save's table names the
+    LATER copy (RM 100); the update's names the EARLIER one (RM 900). pypdf and pdfium follow the newest row (RM
+    900); pdf.js in repair mode keeps the last copy in the file (RM 100). Every header plain, no rebuild. ``form``
+    'plain', 'no_root' or 'object_0' (`_repair_form`), or 'type_3': cross-reference streams, the update's holding a
+    type-3 row for a number nothing uses."""
+    d = gen._base(gen.GenDoc(), FONT_PAGE).obj(4, 0, FONT).obj(5, 0, _amount(b'900'))
+    d.off[('early', 5)] = d.off[(5, 0)]
+    d.obj(5, 0, _amount(b'100'))
+    if form == 'type_3':
+        d.xstm(20, gen.ents(1, 2, 3, 4, 5))
+        return d.xstm(21, [(5, 'n', 0, ('early', 5)), (_UNUSED, 'u', 0, None)]).bytes()
+    d.table(gen.ents(1, 2, 3, 4, 5)).table([(5, 'n', 0, ('early', 5))])
+    return _repair_form(d.bytes(), form)
+
+
+def _new_catalogue(form: str = 'plain') -> bytes:
+    """Fix round 2, attack 2: the update adds a whole new catalogue (objects 7 to 10, 'RM 900') and leaves the old
+    tree (1 to 5, 'RM 100') in the file. pypdf and pdfium follow the update's /Root; pdf.js in repair mode takes
+    the first trailer's. ``form`` 'plain' or 'stream' (no repair trigger, tables or cross-reference streams: every
+    viewer follows the update, a genuine shape), 'object_0' (`_repair_form`) or 'type_3' (cross-reference streams,
+    a type-3 row for a number nothing uses)."""
+    streams = form in ('stream', 'type_3')
+    d = gen._base(gen.GenDoc(), FONT_PAGE).obj(4, 0, FONT).obj(5, 0, _amount(b'100'))
+    if streams:
+        d.xstm(20, gen.ents(1, 2, 3, 4, 5))
+    else:
+        d.table(gen.ents(1, 2, 3, 4, 5))
+    d.obj(7, 0, b'<< /Type /Catalog /Pages 8 0 R >>').obj(8, 0, b'<< /Type /Pages /Kids [9 0 R] /Count 1 >>')
+    d.obj(9, 0, gen.page(b'/Font << /F1 4 0 R >>', b'10 0 R').replace(b'/Parent 2 0 R', b'/Parent 8 0 R'))
+    d.obj(10, 0, _amount(b'900'))
+    if streams:
+        odd = [(_UNUSED, 'u', 0, None)] if form == 'type_3' else []
+        return d.xstm(21, gen.ents(7, 8, 9, 10) + odd, root=7).bytes()
+    return _repair_form(d.table(gen.ents(7, 8, 9, 10), root=7).bytes(), form)
+
+
 class NotAPlainResave(SimpleTestCase):
     """Fix round 1: COPY only for the shape of a genuine re-save, where the AI and the officer see the same thing.
-    Each crafted file carries ordinary text; each is refused, and pdfium is never asked for a copy."""
+    Each crafted file carries ordinary text; each is refused, and pdfium is never asked for a copy. Fix round 2:
+    each is refused for the reason it was built to meet (`_refused_without_copy` asserts it), not another."""
 
-    def _refused_without_copy(self, pdf):
+    def _refused(self, pdf):
         self.assertTrue(resaved(pdf_render_check.render_refusal(pdf, ALL)[1]))    # before round 1: on to a copy
         with mock.patch.object(pdfium_run, 'ask', wraps=pdfium_run.ask) as ask:
             route = render_route(pdf, ALL)
@@ -255,21 +314,63 @@ class NotAPlainResave(SimpleTestCase):
         self.assertIsNone(pdf_pages.pdf_first_page_png(pdf))
         return route
 
+    def _refused_without_copy(self, pdf, shape: str):
+        """Refused as NOT a plain re-save, for ``shape`` (`Identity.resave_shape`'s reason)."""
+        route = self._refused(pdf)
+        self.assertTrue(route.reason.endswith('(not a plain re-save: %s)' % shape), route.reason)
+        return route
+
     def test_attack_a_two_copies_and_a_rebuild(self):
-        route = self._refused_without_copy(_two_copies_rebuilt())
-        self.assertIn('(not a plain re-save: the renderer rebuilds its table)', route.reason)
+        self._refused_without_copy(_two_copies_rebuilt(), 'the renderer rebuilds its table')
 
     def test_attack_b_the_row_names_an_odd_header(self):
         for sep in (b'\x80', b'\xff'):
             with self.subTest(sep=sep):
-                self._refused_without_copy(_odd_header_named(sep))
+                self._refused_without_copy(_odd_header_named(sep), 'an object header not in the plain form')
 
     def test_a_single_odd_header(self):
-        self._refused_without_copy(_odd_header_named(b'\x80', clean_copy=False))
+        self._refused_without_copy(_odd_header_named(b'\x80', clean_copy=False),
+                                   'an object header not in the plain form')
 
     def test_a_decoy_cannot_hide_a_forgery(self):
-        route = self._refused_without_copy(_decoy_over_orphan())      # the strict gate meets the decoy first
+        route = self._refused(_decoy_over_orphan())      # the strict gate meets the decoy first
         self.assertEqual(route.reason, 'OverBudget: an object stream the cross-reference does not name')
+
+    def test_the_newest_row_names_an_earlier_copy(self):
+        """Fix round 2, finding 1: the newest row's copy must be the LAST header of its number in the file."""
+        for form, shape in (('plain', 'object 5 has a later copy than its newest row names'),
+                            ('no_root', 'the newest trailer names no document root'),
+                            ('object_0', 'object 0 is not free in a cross-reference row'),
+                            ('type_3', 'a cross-reference row of an unknown type')):
+            with self.subTest(form=form):
+                self._refused_without_copy(_file_order(form), shape)
+
+    def test_the_file_order_alone_refuses_each_form(self):
+        """Finding 1 holds without finding 2: with no repair trigger checked, every form is still refused."""
+        with mock.patch.object(pdf_object_identity.Identity, '_repair_trigger', return_value=None):
+            for form in ('plain', 'no_root', 'object_0', 'type_3'):
+                with self.subTest(form=form):
+                    self._refused_without_copy(_file_order(form),
+                                               'object 5 has a later copy than its newest row names')
+
+    def test_a_new_catalogue_with_a_repair_trigger(self):
+        """Fix round 2, finding 2: a recorded 'a trailer names another document root' copies only where no viewer
+        repairs (pdf.js would take the first trailer's catalogue)."""
+        for form, shape in (('object_0', 'object 0 is not free in a cross-reference row'),
+                            ('type_3', 'a cross-reference row of an unknown type')):
+            with self.subTest(form=form):
+                self._refused_without_copy(_new_catalogue(form), shape)
+
+    def test_a_new_catalogue_alone_is_drawn(self):
+        """The genuine shape (fixture 3754's reason): every viewer follows the update's /Root."""
+        for form in ('plain', 'stream'):
+            with self.subTest(form=form):
+                pdf = _new_catalogue(form)
+                self.assertEqual(pdf_render_check.render_refusal(pdf, ALL)[1],
+                                 'OverBudget: a trailer names another document root')
+                route = render_route(pdf, ALL)
+                self.assertEqual((route.kind, route.count, route.account), (COPY, 1, pdf))
+                self.assertTrue(pdf_pages.pdf_first_page_png(pdf).startswith(PNG))
 
     def test_a_genuine_plain_save_is_still_drawn(self):
         pdf = _text_file(True, second=b'BT /F1 18 Tf 72 700 Td (JUMLAH BIASISWA RM 100) Tj ET')
