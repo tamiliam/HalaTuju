@@ -42,7 +42,9 @@ All notable changes to this project will be documented in this file.
 
 On a phone the parent phone row of the Family & finances card had a big empty space, and the call icon was on its own line. The cause: the pencil and Record-call buttons were two 44 px boxes in a narrow column. Owner ruling (8 Dec 2026): the icons look and sit as on desktop; the phone stays in its one column; no second line. Web only, phone only; the desktop row is unchanged.
 
-- `ICON_BUTTON` (`GuardianCorrect.tsx`; also used by `GuardianCallRecord.tsx`): on a phone each button is still a 44 x 44 px tap target (14 px padding round the 16 px icon), and -10 px margins give back all but the desktop's 4 px. The icon takes the desktop's 24 px of room. This is the Mobile Standard rule 3 house pattern (the same way as the header fact icons, TD-963). No guard, baseline or rule text changed.
+- `ICON_BUTTON_FIRST` (the pencil) and `ICON_BUTTON_LAST` (Record call) in `GuardianCorrect.tsx`: on a phone each button is still a 44 x 44 px tap target, and negative margins give all the padding back. The icon takes only its own 16 px of room. This is the Mobile Standard rule 3 house pattern (the same way as the header fact icons, TD-963). No guard, baseline or rule text changed.
+- On a phone the gaps of the row are 4 px (`max-md:gap-x-1`). The row needs about 127 px for a 10-digit number and 135 px for an 11-digit number; the column is 140 px at 360 wide. The owner chose this (option 1) over the first build (24 px boxes, 8 px gaps), which did not fit at 360.
+- The two icons are 4 px apart on a phone, so each tap box is pushed away from the other icon: the pencil's reaches left over the number, the call icon's reaches right into the page margin.
 - The grey hover box shows only from `md` (a mouse).
 - The dialogs' Cancel and Save buttons are unchanged.
 - Tests: `view.aboutCards.test.tsx` (one new test: the classes of both buttons, the 16 px icon, the row is in one column).

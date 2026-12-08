@@ -24,14 +24,23 @@ import type { T } from './shared'
  * The two icon buttons beside the parent phone (this and Record call). Named by aria-label only: mobile rule 4
  * allows no `title=` on an icon-only control (a phone has no hover).
  *
- * ⚠ ON A PHONE THE BUTTON IS A 44 PX TARGET THAT TAKES THE DESKTOP'S ROOM (the TD-962 phone-row fix, owner
- * 8 Dec 2026; the same way as `IconFact`, TD-963): 14 px of padding round the 16 px icon = 44 px to tap, and
- * -10 px margins give back all but the desktop's 4 px. So the icon sits in the same 24 px box as on a
- * computer, and the number and both icons stay on one line in the phone's one column. Do not swap it back
- * for a `min-h-11 min-w-11` box: two 44 px boxes left a big empty space on the row and pushed the call icon
- * onto its own line. The grey hover box is for a mouse only (from `md`).
+ * ⚠ ON A PHONE EACH BUTTON IS A 44 PX TARGET THAT TAKES ONLY ITS ICON'S 16 PX OF ROOM (the TD-962 phone-row
+ * fix, owner 8 Dec 2026; the same way as `IconFact`, TD-963). The padding makes a 44 x 44 px box to tap and
+ * negative margins of the same size give all of it back. So the number and both icons stay on one line in the
+ * phone's one column, also at 360 wide and for an 11-digit number (the column is then 140 px; the row needs
+ * about 135). Do not swap it back for a `min-h-11 min-w-11` box: two 44 px boxes left a big empty space on
+ * the row and pushed the call icon onto its own line. The grey hover box is for a mouse only (from `md`).
+ *
+ * The two icons are 4 px apart on a phone (the row's `max-md:gap-x-1`), so the two 44 px boxes cannot both be
+ * centred: the later one would cover half of the pencil. Each box is pushed AWAY from the other icon and they
+ * meet in the middle of the gap: the pencil's box reaches left, over the number (26 px left, 2 px right); the
+ * call icon's box reaches right, into the page margin (2 px left, 26 px right). 26 + 16 + 2 = 44.
  */
-export const ICON_BUTTON = 'inline-flex items-center justify-center rounded p-1 text-ground-500 hover:text-ground-700 md:hover:bg-ground-100 max-md:-m-[10px] max-md:p-[14px]'
+const ICON_BUTTON = 'inline-flex items-center justify-center rounded p-1 text-ground-500 hover:text-ground-700 md:hover:bg-ground-100 max-md:-my-[14px] max-md:py-[14px]'
+/** The pencil: the first icon of the row. Its tap box reaches left. */
+export const ICON_BUTTON_FIRST = `${ICON_BUTTON} max-md:-ml-[26px] max-md:-mr-[2px] max-md:pl-[26px] max-md:pr-[2px]`
+/** Record call: the last icon of the row. Its tap box reaches right. */
+export const ICON_BUTTON_LAST = `${ICON_BUTTON} max-md:-ml-[2px] max-md:-mr-[26px] max-md:pl-[2px] max-md:pr-[26px]`
 
 /** Review F6: the server's refusal codes, in words (shared with Record call). Reuses the apply
  *  form's phone sentence. */
@@ -72,7 +81,7 @@ export function GuardianCorrect({ appId, name, phone, t, onDone }: {
 
   if (!open) {
     return (
-      <button type="button" onClick={begin} aria-label={t('admin.scholarship.header.editParentPhone')} className={ICON_BUTTON}>
+      <button type="button" onClick={begin} aria-label={t('admin.scholarship.header.editParentPhone')} className={ICON_BUTTON_FIRST}>
         <HeaderIcon name="pencil" />
       </button>
     )

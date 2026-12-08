@@ -60,25 +60,34 @@ describe('the About cards on the case page (TD-962)', () => {
 
   // The TD-962 phone-row fix (owner, 8 Dec 2026): two 44 px boxes (`min-h-11 min-w-11`) left a big
   // empty space on the row on a phone and pushed the call icon onto its own line. Now each button
-  // is still 44 px to tap (16 px icon + 14 px padding each side), but -10 px margins give back all
-  // but the desktop's 4 px, so it takes the desktop's 24 px of room. The phone stays in its one column.
-  it('on a phone both icon buttons take the desktop room: a 44 px target with cancelling margins', async () => {
+  // is still 44 x 44 px to tap, but negative margins give all the padding back, so it takes only
+  // its icon's 16 px of room, and the gaps are 4 px. The row then fits the phone's one column at
+  // 360 wide, also for an 11-digit number. The two icons are 4 px apart, so each tap box is pushed
+  // away from the other icon: the pencil's reaches left, the call icon's reaches right.
+  it('on a phone each icon button takes only its icon room: a 44 px target with cancelling margins', async () => {
     renderCockpit({ role: 'org_admin', stage: 'awarded' })
     await cockpitLoaded()
+    // [padding left, padding right] on a phone: 26 + 16 + 2 = 44 wide. The margins cancel them.
+    const sides: Record<string, [number, number]> = { [EDIT]: [26, 2], [CALL]: [2, 26] }
     for (const name of [EDIT, CALL]) {
       const cls = phone().getByRole('button', { name }).className.split(' ')
-      expect(cls).toEqual(expect.arrayContaining(['p-1', 'max-md:p-[14px]', 'max-md:-m-[10px]']))
+      const [left, right] = sides[name]
+      expect(left + 16 + right).toBe(44)
+      expect(cls).toEqual(expect.arrayContaining([
+        'p-1', 'max-md:py-[14px]', 'max-md:-my-[14px]',
+        `max-md:pl-[${left}px]`, `max-md:-ml-[${left}px]`, `max-md:pr-[${right}px]`, `max-md:-mr-[${right}px]`,
+      ]))
       expect(cls).not.toContain('max-md:min-h-11')
       expect(cls).not.toContain('max-md:min-w-11')
       // The grey hover box is for a mouse: a 44 px grey square must not stick under a thumb.
       expect(cls).toContain('md:hover:bg-ground-100')
       expect(cls).not.toContain('hover:bg-ground-100')
-      // 16 px icon: 16 + 14 + 14 = 44.
+      // 16 px icon: 16 + 14 + 14 = 44 high.
       expect(phone().getByRole('button', { name }).querySelector('svg')!.getAttribute('class')).toContain('h-4 w-4')
     }
     // One column, one line: the row is not widened and the icons get no line of their own.
     const row = screen.getByTestId('parent-phone')
-    expect(row.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-center', 'gap-x-2']))
+    expect(row.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-center', 'gap-x-2', 'max-md:gap-x-1']))
     for (let el: HTMLElement | null = row; el && el.tagName !== 'DL'; el = el.parentElement) {
       expect(el.className).not.toContain('col-span-2')
     }

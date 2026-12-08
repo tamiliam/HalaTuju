@@ -21,7 +21,7 @@ import { useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { recordGuardianCall, type GuardianCallOutcome } from '@/lib/admin-api'
 import { isValidMobile, toLocalPhone } from '@/lib/guardianPhone'
-import { GUARDIAN_REFUSAL, ICON_BUTTON } from './GuardianCorrect'
+import { GUARDIAN_REFUSAL, ICON_BUTTON_LAST } from './GuardianCorrect'
 import { HeaderIcon } from './HeaderIcons'
 import type { T } from './shared'
 
@@ -76,7 +76,7 @@ export function GuardianCallRecord({ appId, phone, t, onDone }: {
 
   if (!open) {
     return (
-      <button type="button" onClick={begin} aria-label={t('admin.scholarship.call.record')} className={ICON_BUTTON}>
+      <button type="button" onClick={begin} aria-label={t('admin.scholarship.call.record')} className={ICON_BUTTON_LAST}>
         <HeaderIcon name="phone" />
       </button>
     )
