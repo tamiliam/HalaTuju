@@ -35,7 +35,7 @@ Kept / repurposed:
   business; Mother: Homemaker; Brother: Odd jobs"), so profile_engine keeps working until it's updated to read structured.
 - `siblings_studying_count` — retired from the UI; column kept for back-compat (stop writing it).
 
-**Family list P1 (2026-12, scholarship `0221`, courses `0103`, schema only).** New on BOTH
+**Family list P1 (2026-12, scholarship `0221`, courses `0104`, schema only).** New on BOTH
 `ScholarshipApplication` and `StudentProfile` (copied both ways with the roster, `PROFILE_FAMILY_FIELDS`):
 - `siblings_finished_tertiary` PositiveSmallIntegerField(null) — siblings who finished college or university.
 - `siblings_finished_away` PositiveSmallIntegerField(null) — how many of those no longer live at home (0 to finished).

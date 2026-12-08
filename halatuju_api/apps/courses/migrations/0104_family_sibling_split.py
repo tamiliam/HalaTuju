@@ -11,11 +11,14 @@ Postgres DDL, with the ledger row in the SAME transaction:
     ALTER TABLE "api_student_profiles" ADD COLUMN "siblings_finished_tertiary" smallint NULL CHECK ("siblings_finished_tertiary" >= 0);
     ALTER TABLE "api_student_profiles" ADD COLUMN "siblings_finished_away" smallint NULL CHECK ("siblings_finished_away" >= 0);
     ALTER TABLE "api_student_profiles" ADD COLUMN "family_roster_version" smallint NULL CHECK ("family_roster_version" >= 0);
-    INSERT INTO django_migrations (app, name, applied) VALUES ('courses', '0103_family_sibling_split', now());
+    INSERT INTO django_migrations (app, name, applied) VALUES ('courses', '0104_family_sibling_split', now());
     COMMIT;
 
 Check the DDL against the postgresql schema editor before running (local `sqlmigrate` renders SQLite).
 ROLLBACK: the columns may stay (the old image ignores them; they are nullable).
+
+Numbered 0103 on the family line; renumbered to 0104 at the P6 join, after live's
+0103_team_role_memberships.
 """
 from django.db import migrations, models
 
@@ -23,7 +26,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('courses', '0102_angka_giliran_11_pre_u_studied_at'),
+        ('courses', '0103_team_role_memberships'),
     ]
 
     operations = [
