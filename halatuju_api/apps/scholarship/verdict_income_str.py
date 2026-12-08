@@ -36,7 +36,8 @@ def str_route_income_fact(application, earner, str_doc, student_name, present, e
                                present, evidence, gap, review, ic_nric=ic_nric)
     reading = _str_reading(str_doc, earner, evidence, gap, review)
     fact = _place_income_verdict(application, earner, str_doc, student_name, present, utility,
-                                 rel, reading, evidence, gap, review)
+                                 rel, reading, evidence, gap, review,
+                                 earner_ic_name=earner_ic_name, ic_nric=ic_nric)
     # OCR-15 part B review: the reviewer-only note, after the band is placed (it moves none).
     from .income_engine import marker_out_of_place
     from .verdict_income_salary import with_marker_note
@@ -199,8 +200,43 @@ def _str_reading(str_doc, earner, evidence, gap, review):
 _STR_BAND_CODES = ('str_not_current', 'str_recipient_mismatch', 'str_present_unverified')
 
 
+def _bc_eye_check(application, earner, student_name, earner_ic_name, ic_nric):
+    """Request #90: how the birth-certificate link looks when it is the household's ONLY open
+    point — 'blue', 'amber', or '' (not this case; the old wording stands).
+
+    The same rows `_earner_relationship` decided on (`mother_link`, the IC-number chain standing in
+    for the parent row only), re-read for their colours. Owner rule: one GREEN row and one BLUE row
+    whose IC number is EXACT (the name is far: a misread, a name change) is Probable — 'blue'. Any
+    other mix with no RED and no GREY row — B+B included (#78 ruling) — is 'amber'. RED (a TD-390
+    deferral too) and GREY are left exactly as they were. Mother earners only: the father's
+    certificate row is outside the bands on purpose (`match_bands`, BrightPath #23)."""
+    if earner != 'mother':
+        return ''
+    from .income_engine import chain_verified_earner, link_numbers, marker_out_of_place
+    from .income_engine.match_bands import BLUE, EXACT, GREEN, GREY, RED, mother_link
+    _, bcf, unusable = _usable_relationship_fields(application, 'birth_certificate')
+    if unusable:
+        return ''
+    n = link_numbers(application, bcf, ic_nric=ic_nric)
+    rows = mother_link(bcf.get('bc_child_name', ''), n.get('child', ''),
+                       bcf.get('bc_mother_name', ''), n.get('mother', ''),
+                       (student_name, n.get('student_name', '')), n.get('student', ''),
+                       earner_ic_name, n.get('ic', ''))
+    child, parent = rows['child'], rows['parent']
+    if (rows['link'] != GREEN and chain_verified_earner(application, earner)
+            and not marker_out_of_place(earner, student_name, earner_ic_name)):
+        parent = {'band': GREEN, 'number': EXACT}       # the chain's parent row (`chained_link`)
+    bands = {child['band'], parent['band']}
+    if bands & {RED, GREY} or bands == {GREEN}:
+        return ''
+    other = parent if child['band'] == GREEN else child
+    if GREEN in bands and other['band'] == BLUE and other['number'] == EXACT:
+        return 'blue'
+    return 'amber'
+
+
 def _place_income_verdict(application, earner, str_doc, student_name, present, utility, rel,
-                          reading, evidence, gap, review):
+                          reading, evidence, gap, review, *, earner_ic_name='', ic_nric=''):
     """── Place the verdict ──"""
     str_verified, str_failed, str_unsure, str_mismatch = reading
     # ⚠ TD-262 item 1b (R4, owner 2026-09-19): an INCOMPLETE STR cluster — a missing earner IC or
@@ -243,4 +279,15 @@ def _place_income_verdict(application, earner, str_doc, student_name, present, u
     # father→patronymic, guardian→letter). An unconfirmed relationship → a human places it.
     if str_verified and rel == 'match':
         return _fact('income', 'verified', evidence, [])
+    # Request #90: the STR is verified and the ONLY open point is a birth-certificate link that is
+    # neither confirmed nor disjoint. Say so, instead of "income cannot be document-verified" —
+    # which it was. A G+B link with an exact number is Probable (owner); any other amber, Unsure.
+    # A gift that does not means-test income keeps its own line (`_income_open_item`).
+    from .income_engine import income_test_configured
+    eye = (_bc_eye_check(application, earner, student_name, earner_ic_name, ic_nric)
+           if str_verified and rel == 'pending' and income_test_configured(application) else '')
+    if eye == 'blue':
+        return _fact('income', 'review', evidence, [_item('str_verified_bc_eye_check')])
+    if eye == 'amber':
+        return _fact('income', 'recommend', evidence, [_item('str_verified_bc_eye_check')])
     return _fact('income', 'recommend', evidence, [_income_open_item(application)])

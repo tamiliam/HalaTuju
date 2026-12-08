@@ -495,6 +495,7 @@ scrub.register_codes((
     'str_present_unverified',
     'str_recipient_mismatch',
     'str_verified',
+    'str_verified_bc_eye_check',
     'stream_subjects',
     'student_emailed',
     'student_verdict',

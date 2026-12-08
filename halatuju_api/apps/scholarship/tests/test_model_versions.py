@@ -247,6 +247,10 @@ _NOT_A_MODEL_VERSION = {
     'apps/scholarship/vision/field_extraction.py:SLIP_READER_VERSION':
         'The SPM slip field read (OCR to fields). Not on the LL3 model list; a reader, not a '
         'scorer. To register it, add it to MODELS.',
+    'apps/scholarship/bc_parse.py:BC_READER_VERSION':
+        'The deterministic birth-certificate field read (word boxes to fields), stamped on the '
+        'stored read as _bc_reader_version (request #90 stamp guard). A reader, not a scorer; '
+        'BC genuineness is its own registered model. To register it, add it to MODELS.',
     'apps/scholarship/doc_parse.py:ELECTRICITY_PARSER_VERSION':
         'The OCR-first TNB bill field read (OCR to fields), stamped on the stored read. A reader, '
         'not a scorer. Format A (the PDF text layer) is live and its Tarikh Bil drives the bill '

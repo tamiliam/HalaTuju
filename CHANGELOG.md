@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #90 phase 1 - the BC stamp guard, an honest STR + BC reason, and no submit block for blue / amber (2026-12-08, branch fix/req90-bc-stamp, not live)
+
+- Birth-certificate reader (`bc_parse.py`, new `BC_READER_VERSION` 2026-12-08.1, stamped on each read as `_bc_reader_version`): the certified-copy stamp ("DISAHKAN SALINAN ..." and the officer's name under it) is cut out of the child band by geometry before the child name and date of birth are read. A band holding only the stamp gives no name (an honest failure, not the officer's name). Mono and bilingual certificates share the code.
+- Income card (`verdict_income_str.py`): STR verified, mother earner, a means-tested gift, and the certificate link blue / amber is the only gap -> new item `str_verified_bc_eye_check`. Green + blue with an exact IC number is Probable; every other blue / amber mix is Unsure. Red is unchanged. Strings in en / ms / ta (halatuju-web) and the reviewer gloss.
+- Submit gate (`income_engine/advice.py`): `income_rel_doc_unreadable` (and so `income_document_unreadable`) only when the relationship document read nothing or is the wrong type. A read certificate with a blue / amber link no longer blocks (decisions.md #78). A pure narrowing.
+- Verdict engine 2026-12-08.1 (note in model_versions/verdict_engine.json).
+- Tests: tests/test_req90_bc_link_honest.py (new), TestCertifiedCopyStamp in tests/test_bc_parse.py.
+
 ### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
 
 - Owner decision 8 Dec (option A): keep Job 1 (refuse a PDF whose text layer can differ from what is drawn, and every crash and cost guard). Replace Job 2 (refusing a file only because it was re-saved, updated or joined).

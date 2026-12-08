@@ -99,9 +99,25 @@ def income_cluster_advice(application, member):
         # cron clears) used to surface as 'income_rel_doc_unreadable', telling the student
         # to re-upload a perfectly fine birth certificate and blocking submission on it.
         ic_ran = bool(getattr(ic, 'vision_run_at', None)) and not (icc or {}).get('deferred')
-        if rel_status == 'pending' and rel_ran and ic_ran:
+        # Request #90 (decisions.md #78: only RED blocks; BLUE and AMBER go to the reviewer).
+        # 'pending' is ALSO what a READ document gives when its link is blue / amber — a name
+        # spelt differently beside an exact IC number, say. That is the reviewer's eye-check, not
+        # a bad scan, so it must not ask for a clearer copy (or block submission through
+        # `blockers.document_unreadable_blockers`). Only a document that told us nothing
+        # (`relationship_doc_unreadable`), or one that is not that kind of document at all (its
+        # fields are blanked, so it reads as nothing — unchanged), still returns this code.
+        # This only NARROWS the old condition: it can lift the code, never add it.
+        if rel_status == 'pending' and rel_ran and ic_ran and _rel_doc_reads_nothing(rel_obj):
             return 'income_rel_doc_unreadable'
     return ''
+
+
+def _rel_doc_reads_nothing(doc) -> bool:
+    """A relationship document with nothing usable on it: every read field blank, or a
+    wrong-type document (whose fields the decision blanks, `_usable_relationship_fields`)."""
+    from ..verdict_engine import _doc_wrong_type   # lazy: verdict_engine imports income_engine
+    from .doc_checks import relationship_doc_unreadable
+    return relationship_doc_unreadable(doc) or _doc_wrong_type(doc)
 
 
 def salary_member_blocks(members) -> list:

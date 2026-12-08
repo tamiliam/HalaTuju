@@ -210,3 +210,75 @@ class TestBcParse(SimpleTestCase):
 
     def test_empty(self):
         self.assertIsNone(parse_bc([]))
+
+
+# ── request #90: a certified-copy stamp inside the child band ─────────────────────────────
+# The stamp ("DISAHKAN SALINAN YANG BENAR" + an officer's name + date) sits to the RIGHT of the
+# form's own text (x 900+). All names are invented.
+def _at(cy, x0, line):
+    """Word boxes for one line starting at x0 (60 px per token, 30 px tall)."""
+    return [{'text': t, 'cx': x0 + j * 60, 'cy': cy, 'h': 30}
+            for j, t in enumerate(t for t in line.split(' ') if t)]
+
+
+def _mono_with(child_rows):
+    """The monolingual cert with its child band (KANAK-KANAK → Tarikh) replaced."""
+    head = [w for w in _MONO if w['cy'] < 560]
+    tail = [w for w in _MONO if w['cy'] >= 840]
+    return head + _at(560, 100, 'KANAK - KANAK') + child_rows + tail
+
+
+_STAMP_HEADER = 'DISAHKAN SALINAN YANG BENAR'
+_OFFICER = 'NORAINI BINTI KASSIM'
+
+
+class TestCertifiedCopyStamp(SimpleTestCase):
+    def test_stamp_rows_before_the_child_name_are_ignored(self):
+        # The #1059 shape: the stamp's header, officer and date land between 'Nama' and the
+        # child's name, so the old scan read the officer and stopped at the stamp's date.
+        r = parse_bc(_mono_with(
+            _at(600, 900, _STAMP_HEADER) + _at(640, 100, 'Nama') + _at(680, 900, _OFFICER)
+            + _at(720, 900, '12 / 11 / 2025') + _at(780, 100, 'AISYAH')))
+        self.assertEqual(r['bc_child_name'], 'AISYAH')
+        self.assertEqual(r['_bc_version'], 'mono')
+
+    def test_officer_on_the_child_name_row_is_ignored(self):
+        r = parse_bc(_mono_with(
+            _at(640, 100, 'Nama') + _at(660, 900, _STAMP_HEADER)
+            + _at(720, 100, 'AISYAH') + _at(720, 900, _OFFICER)))
+        self.assertEqual(r['bc_child_name'], 'AISYAH')
+
+    def test_stamp_only_band_gives_no_child_name(self):
+        # Nothing but the stamp where the child's name should be → no name → None (defer to the
+        # fallback), never the officer.
+        self.assertIsNone(parse_bc(_mono_with(
+            _at(640, 100, 'Nama') + _at(660, 900, _STAMP_HEADER) + _at(720, 900, _OFFICER))))
+
+    def test_stamp_date_is_not_read_as_the_date_of_birth(self):
+        # Without the guard the stamp's date was the first month word in the band — and it also
+        # refuted the child's IC, blanking it.
+        words = [w for w in _MONO if w['cy'] < 840] + _at(800, 900, _STAMP_HEADER) \
+            + _at(870, 900, '12 DIS 2025') + [w for w in _MONO if w['cy'] >= 840]
+        r = parse_bc(words)
+        self.assertEqual(r['bc_child_dob'], '03 MAC 2003')
+        self.assertEqual(r['bc_child_nric'], '030303-10-5678')
+        self.assertEqual(r['bc_child_name'], 'AISYAH')
+
+    def test_bilingual_cert_with_a_stamp(self):
+        words = [w for w in _BILINGUAL if not 330 <= w['cy'] <= 470] \
+            + _at(360, 900, _STAMP_HEADER) + _at(400, 100, 'Nama Penuh RAJESH A / L KUMAR') \
+            + _at(430, 900, _OFFICER) + _at(460, 100, 'Full Name')
+        r = parse_bc(words)
+        self.assertEqual(r['_bc_version'], 'bilingual')
+        self.assertEqual(r['bc_child_name'], 'RAJESH A/L KUMAR')
+
+    def test_the_certificates_own_attestation_line_changes_nothing(self):
+        # The form's own 'Disahkan bahawa maklumat ...' sits at the foot, far below the child band.
+        plain = parse_bc(_MONO)
+        attested = parse_bc(_MONO + _at(2300, 100, 'Disahkan bahawa maklumat di atas'))
+        self.assertEqual(attested, plain)
+
+    def test_every_read_carries_the_reader_version(self):
+        from apps.scholarship.bc_parse import BC_READER_VERSION
+        self.assertEqual(parse_bc(_MONO)['_bc_reader_version'], BC_READER_VERSION)
+        self.assertEqual(parse_bc(_BILINGUAL)['_bc_reader_version'], BC_READER_VERSION)
