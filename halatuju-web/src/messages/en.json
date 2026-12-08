@@ -4807,12 +4807,11 @@
       "uncertaintyReasons": "Still-deciding reasons",
       "helpUniversity": "University application",
       "helpScholarship": "Scholarship application",
-      "scholarshipAppliedHold": "Scholarship applied for/hold",
+      "scholarshipAppliedHold": "Scholarship(s) applied for/awarded",
       "header": {
         "nric": "NRIC",
         "born": "Born",
         "assignedTo": "Assigned reviewer",
-        "contact": "Contact",
         "editParentPhone": "Edit parent phone",
         "backShort": "Back"
       },

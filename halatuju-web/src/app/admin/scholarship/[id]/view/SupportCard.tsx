@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * SUPPORT REQUIRED — help only. Sits beside the Contact box under the case header (desktop).
+ * SUPPORT REQUIRED — help only. The last card of the right column, under Academic (`ApplicantCards`).
  * Consent-to-contact is omitted: it's a hard requirement to submit, so it's always "Yes" and adds no signal.
  */
 import type { AdminScholarshipDetail } from '@/lib/admin-api'

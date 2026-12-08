@@ -5,8 +5,8 @@
  * father keeps Earns", "a ticked member the family details do not list gets its own line" and "no
  * served warnings (or an older api) = plain Earns for every listed ticked member"): the list of who
  * works is worked out from "Your story", so the card never shows a tick warning, even if an older
- * api still sends `earner_tick_warnings`. The closing "Household earners" line names only the
- * earners not already shown above with an "Earns" chip. Every name below is invented.
+ * api still sends `earner_tick_warnings`. The closing "Household earners" line shows only when the
+ * student answered and nobody earns (TD-962). Every name below is invented.
  */
 import { render, screen } from '@testing-library/react'
 
@@ -45,15 +45,18 @@ describe('P5: no tick warning, and no earner shown twice', () => {
     expect(screen.queryByText(`${FA}.earners`, { exact: false })).toBeNull()
   })
 
-  it('an earner who is not shown above is named on the closing line', () => {
+  // TD-962 (owner, 8 Dec 2026): the closing line shows ONLY when nobody earns. An earner who is not
+  // in the family list above is not named on the card ([B] owner question 2, still open).
+  it('an earner who is not shown above gets no closing line (TD-962)', () => {
     renderIt({ income_working_members: ['father', 'guardian'] })
-    const line = screen.getByText(`${FA}.earners`, { exact: false }).parentElement as HTMLElement
-    expect(line.textContent).toContain('scholarship.nextSteps.story.cardA.role.guardian')
-    expect(line.textContent).not.toContain('cardA.father')
+    expect(screen.queryByText(`${FA}.earners`, { exact: false })).toBeNull()
+    expect(screen.queryByTestId('no-earner-line')).toBeNull()
+    expect(screen.getAllByText(`${FA}.earns`)).toHaveLength(1)
   })
 
   it('nobody earning at all keeps the plain "No one named" line', () => {
     renderIt({ income_working_members: [] })
     expect(screen.getByText(`${FA}.noEarner`)).toBeTruthy()
+    expect(screen.getByTestId('no-earner-line')).toBeTruthy()
   })
 })
