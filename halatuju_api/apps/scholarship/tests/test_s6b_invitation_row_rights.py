@@ -161,7 +161,19 @@ class TestRefusedRows(_Rights):
 
     def test_invitations_change_without_manage_team_serves_no_cancel_or_resend_on_a_staff_row(self):
         inv, account = self.invite(email='na10@example.test', uid='u-na10')
-        self.assertEqual(self.flags(self.editor(), inv, 'reviewers'), (False, False))
+        editor = self.editor()
+        self.assertEqual(self.flags(editor, inv, 'reviewers'), (False, False))
+        self.assertEqual(self.resend(editor, account).status_code, 403)   # the endpoint itself, not only the flag
+
+    def test_invitations_change_without_manage_team_cannot_invite_an_admin_or_reviewer(self):
+        editor = self.editor()
+        for role in ('reviewer', 'admin'):
+            with patch(MAIL, return_value=True):
+                r = authed_client(editor).post('/api/v1/admin/invite/', {
+                    'email': f'na12{role}@example.test', 'name': 'N', 'role': role}, format='json')
+            self.assertEqual(r.status_code, 403, r.content[:200])
+        self.assertFalse(PartnerAdmin.objects.filter(email__startswith='na12').exists())
+        self.assertFalse(Invitation.objects.filter(email__startswith='na12').exists())
 
     def test_invitations_change_without_manage_team_cannot_cancel_a_staff_invitation(self):
         inv, account = self.invite(email='na11@example.test', uid='u-na11')
