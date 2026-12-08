@@ -41,6 +41,8 @@ lookup budget (`pdf_layer_guards`). Not checked: what pdfium does with the bytes
 import bisect
 import io
 import re
+import threading
+from contextlib import contextmanager
 
 from pypdf.generic import NullObject
 
@@ -97,6 +99,47 @@ MAX_CANDIDATES = 17
 _WORD_WORK = 3_000          # an 'obj' word found and judged: about one counted read's parsing (pdf_layer_guards)
 _PAIR_WORK = 300            # one object-stream index pair parsed
 
+# ── TD-952 (owner decision 8 Dec 2026, option A; fix round 1): the reasons below are the ones a genuine re-save,
+#    incremental update or joined file gives (Job 2). `pdf_render_check.render_route` runs the upload's gate
+#    RECORDING them (`recording`): each is noted, ends only the step that met it (that lookup's checks, or that one
+#    trailer name), and the gate goes on, so a forgery refusal later in the file (Job 1: an object stream the table
+#    does not name, behind a decoy '%/Root 99 0 R' comment) is still met and refuses the file. Outside a recording
+#    (every other caller, `render_refusal` itself) each still refuses at once, as before.
+#: The Job 2 reasons, whole (without the 'OverBudget: ' that `render_refusal` puts before them).
+RESAVED_WHY = tuple(re.compile(p) for p in (
+    r'object \d+ has a cross-reference row that is not its one copy',
+    r'object \d+ has more than one copy',
+    r'object \d+ is in use in more than one generation',
+    r'object \d+ is free in a newer cross-reference row',
+    r'a trailer names another document root',
+))
+_NUMBER_OF = re.compile(r'object (\d+) ')
+_SAVES = threading.local()
+
+
+class Saves:
+    """What one recording gate met (`recording`): ``reasons`` the Job 2 reasons in the order met, ``numbers`` the
+    object numbers they were met for, ``identity`` the last `Identity` built under it (the upload's)."""
+
+    def __init__(self):
+        self.reasons, self.numbers, self.identity = [], set(), None
+
+
+class _Saved(Exception):
+    """A recorded Job 2 reason: ends the step that met it (caught in `Identity.check` and the trailer-name loop)."""
+
+
+@contextmanager
+def recording():
+    """Within it, every `Identity` built records the Job 2 reasons (`RESAVED_WHY`) instead of refusing; yields the
+    `Saves`. One thread's gate only."""
+    outer = getattr(_SAVES, 'into', None)
+    saves = _SAVES.into = Saves()
+    try:
+        yield saves
+    finally:
+        _SAVES.into = outer
+
 
 class Identity:
     """The evidence for one file, built once (`build`), and the check of each lookup (`check`)."""
@@ -111,8 +154,18 @@ class Identity:
         self.walk = None           # every cross-reference row (`pdf_xref_rows`), read at the first check
         self.checked = set()
         self.rows_checked = set()
+        self.odd = False           # TD-952: a `_STRICT` header that is not `_PLAIN` (a generation -1 candidate)
+        self.saves = getattr(_SAVES, 'into', None)
+        if self.saves is not None:
+            self.saves.identity = self
 
     def _refuse(self, why: str):
+        if self.saves is not None and any(p.fullmatch(why) for p in RESAVED_WHY):
+            self.saves.reasons.append(why)
+            m = _NUMBER_OF.match(why)
+            if m:
+                self.saves.numbers.add(int(m.group(1)))
+            raise _Saved(why)
         self.reader._counted._refuse(why)
 
     def build(self) -> None:
@@ -129,9 +182,11 @@ class Identity:
             ends[m.end()] = None
             self.owners.append((m.start(), int(num)))
             seen = self.headers.setdefault(int(num), {})
+            plain = _PLAIN.match(data, m.start())
+            plain = bool(plain) and plain.end() == m.end()
+            self.odd = self.odd or not plain            # TD-952: every header, past MAX_CANDIDATES too
             if len(seen) < MAX_CANDIDATES:
-                plain = _PLAIN.match(data, m.start())
-                seen[m.start()] = int(gen) if plain and plain.end() == m.end() else -1
+                seen[m.start()] = int(gen) if plain else -1
         for m in _OBJ_WORD.finditer(data):
             if m.end() not in ends:
                 meter.charge(_WORD_WORK)
@@ -195,7 +250,10 @@ class Identity:
         starts = [at for at, _ in self.owners]
         for at, end, name in self._names():
             if name != b'/ObjStm':
-                self._trailer_key(end, name)
+                try:
+                    self._trailer_key(end, name)
+                except _Saved:                     # TD-952: recorded; the names after it are still judged
+                    pass
                 continue
             meter.charge(_WORD_WORK)               # finding 4: the owning header by bisect, not a scan of all
             k = bisect.bisect_right(starts, at) - 1
@@ -286,6 +344,119 @@ class Identity:
         if (num, gen) in self.checked:
             return
         self.checked.add((num, gen))
+        try:
+            self._check(num, gen, found)
+        except _Saved:       # TD-952: recorded; this lookup's other checks are `resave_shape`'s and the copy's
+            pass
+
+    def resave_shape(self, numbers) -> str:
+        """TD-952 fix round 1: why a file whose gate met only Job 2 reasons (``numbers``: the object numbers they were
+        met for) is NOT the shape of a genuine re-save, or None when it is. A genuine incremental save appends; both
+        readers follow the same table chain and take each number's NEWEST row. So, all of: (a) pdfium finds the start
+        of that chain (no rebuild, where the last copy of a number would win; `Walk.rebuilt`, a byte-order mark's
+        frame, rows the gate's model of pypdf could not split, shifted rows); (b) every object header is the plain
+        'N G obj' both readers read alike (no generation -1 candidate: `odd`); (c) for each number written more than
+        once, and each number a Job 2 reason was met for, the newest row is ONE row in use that sits on a plain header
+        of that number and generation, and every lookup pypdf made of that number asked that generation and read
+        that very header. Fix round 2: (d) no viewer reads the file in repair mode (`_repair_trigger`), and (e) that
+        header is the LAST header of the number in the file (`owners`, every header, not `headers`, which stops at
+        MAX_CANDIDATES): a viewer that repairs takes the last copy, so a newest row naming an earlier copy would let
+        the AI and the officer see different objects. Fix round 3: (f) no number in the chain has a newer row with a
+        lower generation than an older row of it (`_lower_generation`). Charged to the reader's lookup budget."""
+        walk, reader = self.walk, self.reader
+        if walk is None or self.packed is None:
+            return 'no cross-reference walk'
+        if walk.rebuilt or walk.skipped or walk.shifted or getattr(reader, 'pdfium_rebuilds', False):
+            return 'the renderer rebuilds its table'
+        if self.odd:
+            return 'an object header not in the plain form'
+        why = self._repair_trigger() or self._lower_generation()
+        if why is not None:
+            return why
+        twice = {n for n in set(self.headers) | set(self.packed)
+                 if len(self.headers.get(n, {})) + len(self.packed.get(n, [])) > 1}
+        asked = {}
+        for n, g in self.checked:
+            asked.setdefault(n, set()).add(g)
+        todo = sorted(twice | set(numbers))
+        reader._counted.charge(_PAIR_WORK * (len(todo) + len(self.checked) + 1) + len(self.owners))
+        last = {}                            # fix round 2: number -> its LAST header in the file (every header)
+        for at, n in self.owners:
+            last[n] = at
+        for num in todo:
+            at = self._newest_plain(num, asked.get(num, ()))
+            if at is None:
+                return 'object %d is not one plain copy in its newest row' % num
+            if last.get(num) != at:
+                return 'object %d has a later copy than its newest row names' % num
+        return None
+
+    def _repair_trigger(self):
+        """TD-952 fix round 2: why a viewer would read this file in REPAIR mode, or None. pdf.js (Firefox) repairs a
+        file by reading every object header in file order, the last copy of a number winning, and takes the FIRST
+        trailer's /Root; pdfium and pypdf follow the newest row. Then a re-save whose rows name another copy, or
+        another catalogue, than the repair finds is drawn differently by the two. The known pdf.js repair triggers,
+        anywhere in the chain: (a) a row of object 0 that is not free (pdf.js: 'unexpected first object'); (b) a row
+        of a type no reader knows ('?': a cross-reference stream's type 3 or more), whatever its number, not only one
+        pypdf looked up; (c) a newest trailer with no /Root (pypdf takes an older one; pdf.js finds none and
+        repairs). Charged to the reader's lookup budget."""
+        walk = self.walk
+        self.reader._counted.charge(_PAIR_WORK + walk.count)
+        if any(kind != 'f' for _, kind, _, _ in walk.rows.get(0, [])):
+            return 'object 0 is not free in a cross-reference row'
+        if any(kind == '?' for rows in walk.rows.values() for _, kind, _, _ in rows):
+            return 'a cross-reference row of an unknown type'
+        newest = walk.newest
+        if newest is None or '/Root' not in newest:
+            return 'the newest trailer names no document root'
+        return None
+
+    def _lower_generation(self):
+        """TD-952 fix round 3: why some number in the chain (any, not only one written twice or met by a Job 2 reason)
+        is read two ways, or None: its newest row is in use in generation g (packed: 0) and an OLDER in-use or free
+        row of it has a higher one (an older packed row's last field is an index: never counted). pdfium keeps the
+        higher generation, or reads the newer object as null; pypdf and pdf.js read the newer row. Charged too."""
+        walk = self.walk
+        self.reader._counted.charge(_PAIR_WORK + walk.count)
+        for num, rows in sorted(walk.rows.items()):
+            top = min(r[0] for r in rows)
+            gens = [b if kind == 'n' else 0 for rank, kind, _, b in rows if rank == top and kind in 'np']
+            if gens and any(rank > top and kind in 'nf' and b > min(gens) for rank, kind, _, b in rows):
+                return 'object %d has a newer row with a lower generation' % num
+        return None
+
+    def _newest_plain(self, num: int, gens):
+        """The offset of the one plain header ``num``'s newest row sits on, when pypdf read that header too; else
+        None."""
+        rows = self.walk.rows.get(num, [])
+        if not rows:
+            return None
+        top = min(r[0] for r in rows)
+        newest = sorted({r for r in rows if r[0] == top})      # the walk may list one row once per reader
+        if len(newest) != 1 or newest[0][1] != 'n':
+            return None
+        _, _, row, gen = newest[0]
+        at = self._plain_at(num, row, gen)
+        if at is None:
+            return None
+        for g in gens:                       # pypdf keys rows by generation; pdfium by number alone
+            pypdf_row = self.reader.xref.get(g, {}).get(num)
+            if g != gen or (g == 0 and num in self.reader.xref_objStm) or pypdf_row is None:
+                return None
+            if self._plain_at(num, pypdf_row, g) != at:
+                return None
+        return at
+
+    def _plain_at(self, num: int, row: int, gen: int):
+        """The offset of the plain header of ``num`` in generation ``gen`` that a row at ``row`` sits on, or None."""
+        if not isinstance(row, int) or gen is None or gen < 0:
+            return None
+        for at, g in self.headers.get(num, {}).items():
+            if g == gen and 0 <= row <= at and _LEAD.match(self.data, row).end() == at:
+                return at
+        return None
+
+    def _check(self, num: int, gen: int, found) -> None:
         reader = self.reader
         if self.packed is None:
             self._build_packed()

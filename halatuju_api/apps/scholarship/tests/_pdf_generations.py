@@ -18,8 +18,8 @@ def gen_stream(data, head=b'<<'):
 
 class GenDoc:
     """Objects written in order, then cross-reference sections (oldest first): a table or a stream, each with
-    explicit entries [(number, kind, generation, key)]: kind 'n' (key: the (number, generation) written), 'f' or
-    'c' (packed: key unused, `packed` says where)."""
+    explicit entries [(number, kind, generation, key)]: kind 'n' (key: the (number, generation) written), 'f',
+    'c' (packed: key unused, `packed` says where) or, in a stream only, 'u' (type 3, unknown)."""
 
     def __init__(self):
         self.out, self.off, self.packed, self.prev, self.size = bytearray(b'%PDF-1.5\n'), {}, {}, None, 0
@@ -51,6 +51,8 @@ class GenDoc:
                 rows += bytes([1]) + at.to_bytes(4, 'big') + bytes(2)
             elif kind == 'f':
                 rows += bytes([0]) + bytes(4) + gen.to_bytes(2, 'big')
+            elif kind == 'u':                       # TD-952 fix round 2: a row of type 3, which no reader knows
+                rows += bytes([3]) + bytes(4) + gen.to_bytes(2, 'big')
             else:
                 stm, i = self.packed[n]
                 rows += bytes([2]) + stm.to_bytes(4, 'big') + i.to_bytes(2, 'big')

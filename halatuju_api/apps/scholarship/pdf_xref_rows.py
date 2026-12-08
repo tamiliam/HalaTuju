@@ -73,6 +73,7 @@ class Walk:
         self.tables = []             # where each table's 'xref' keyword starts
         self.skipped = False         # a classic row the gate's model of pypdf could not split (pypdf's recovery)
         self.shifted = False         # the rows were filed one number down (`shift_down`)
+        self.newest = None           # TD-952 fix round 2: the newest section's trailer (its table's, or its stream's)
         self._bio = io.BytesIO(data)
 
     def _row(self, rank, num, kind, a, b):
@@ -143,6 +144,8 @@ class Walk:
             trailer = None
         if trailer is None:
             self.meter._refuse('a cross-reference section the gate cannot read')
+        if rank == 0:
+            self.newest = trailer
         return self._link(trailer, '/Prev'), self._link(trailer, '/XRefStm')
 
     def _link(self, trailer, key):

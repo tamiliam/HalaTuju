@@ -1844,9 +1844,9 @@
         "parent_ic_person_mismatch": "Your parent's or guardian's IC doesn't match your income documents (shown in red in the Documents step) — please check and re-upload.",
         "parent_link_mismatch": "Your birth certificate (or guardianship letter) doesn't link you to this parent or guardian — the names or IC numbers on it don't match yours or theirs (shown in red in the Documents step). Please check it is your own certificate and the right person's IC, and re-upload whichever is wrong.",
         "parent_name_link_mismatch": "The name on your father's or sibling's IC doesn't match your father's name as it appears in your own name (after A/L, A/P, bin or binti) or on your birth certificate (shown in red in the Documents step) — please check you uploaded the right person's IC.",
-        "results_slip_unreadable": "We couldn't read your results slip — please re-upload a clearer, straight-on photo in the Documents step.",
-        "offer_letter_unreadable": "We couldn't read your offer letter — please re-upload a clearer copy in the Documents step.",
-        "income_document_unreadable": "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step.",
+        "results_slip_unreadable": "We couldn't read your results slip — please re-upload a clearer, straight-on photo in the Documents step. You can also upload a scan of the printed document.",
+        "offer_letter_unreadable": "We couldn't read your offer letter — please re-upload a clearer copy in the Documents step. You can also upload a clear photo or scan of the printed document.",
+        "income_document_unreadable": "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step. You can also upload a scan of the printed document.",
         "parent_ic_missing": "Upload your parent's or guardian's IC in the Documents step.",
         "income_proof_missing": "Upload your STR (Sumbangan Tunai Rahmah) document in the Documents step.",
         "income_incomplete": "Complete the Household income section in the Documents step.",
@@ -1875,7 +1875,7 @@
         "no_application": "We couldn't find your application.",
         "higher_results_missing": "Upload your STPM, Matriculation, Asasi or Diploma results in the Documents step.",
         "higher_results_name_mismatch": "The name on your results doesn't match yours — please re-upload your own results in the Documents step.",
-        "higher_results_unreadable": "We couldn't read your results — please upload a clearer copy in the Documents step.",
+        "higher_results_unreadable": "We couldn't read your results — please upload a clearer copy in the Documents step. You can also upload a clear photo or scan of the printed document.",
         "generic": "One item in the Documents step still needs your attention. Please check it."
       },
       "given": "Consent given. Thank you.",
@@ -2157,7 +2157,7 @@
         },
         "results_slip_unreadable": {
           "title": "Re-upload a clearer results slip",
-          "desc": "The scan was unclear. Please upload a clearer copy."
+          "desc": "The scan was unclear. Please upload a clearer copy. You can also upload a clear photo or scan of the printed document."
         },
         "results_slip_name_mismatch": {
           "title": "Check the name on your results slip",
@@ -2237,7 +2237,7 @@
         },
         "offer_unreadable": {
           "title": "Your offer letter was hard to read",
-          "desc": "The scan was unclear. Please upload a clearer copy."
+          "desc": "The scan was unclear. Please upload a clearer copy. You can also upload a clear photo or scan of the printed document."
         },
         "offer_no_identity": {
           "title": "Upload your personal offer letter",
@@ -2509,7 +2509,7 @@
         },
         "higher_results_unreadable": {
           "title": "Re-upload a clearer copy of your results",
-          "desc": "The scan was unclear. Please upload a clearer copy."
+          "desc": "The scan was unclear. Please upload a clearer copy. You can also upload a clear photo or scan of the printed document."
         },
         "higher_results_name_mismatch": {
           "title": "Check the name on your results",
@@ -10441,7 +10441,7 @@
       "slipSays": "slip says",
       "uncertainNote": "We'll double-check these by hand",
       "cgpaNotOnSlip": "Not on this slip",
-      "action": { "fixEntry": "Check what you entered", "addDoc": "Upload your final result when you get it", "reuploadWhole": "Upload a clearer copy of the whole slip.", "notOnPage": "Upload the full slip, showing your name and IC number.", "notSemester": "This is not a semester result. Upload your latest semester result slip." }
+      "action": { "fixEntry": "Check what you entered", "addDoc": "Upload your final result when you get it", "reuploadWhole": "Upload a clearer copy of the whole slip. You can also upload a clear photo or scan of the printed document.", "notOnPage": "Upload the full slip, showing your name and IC number.", "notSemester": "This is not a semester result. Upload your latest semester result slip." }
     },
     "pathwayCheck": {
       "startYearOne": "This gift is for students whose course started in {year}. A reviewer will still look at your application and decide.",
