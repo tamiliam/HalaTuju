@@ -38,6 +38,17 @@ All notable changes to this project will be documented in this file.
 - TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
 - Review round 4 (final, Opus): PASS WITH FIXES, LOW only, both fixed. The same TD-952 also_ok note row now sits under the current version of semester_reader 1.2.0, ic 1.2.0, supporting_doc 1.2.0 and sample_stamp 1.1.0 (no file of those models changed; no bump), as on results_doc and offer_reader. The `pdf_page_render.py` docstring now says only public names are re-exported for `patch()`: patch a private helper or a raster constant on `pdf_page_render`, not on `pdf_pages`. Docstrings are outside the digest, so offer_parse 2.10.12 is unchanged.
 
+### fix: TD-963 - case page: the phone header is compact and matches the board (2026-12-08)
+
+On a phone the case header was too high: each fact row was 44 px, the partner tag sat in the facts grid as a big box, and the reviewer was alone on the last row. The owner: "It needs to be compact. Not to take half the screen." Web only, phone only; the desktop header is unchanged. Board: "Phone (390)".
+
+- The partner tag is in the same row as the status tag, under the name. It reads the partner's full name. The desktop tag stays in the facts line.
+- The order of the facts is NRIC (full row), Born beside the reviewer, then Submitted beside Applied (after a recommendation: the lifecycle steps).
+- The fact rows are one line of text high, 10 px apart, with 13 px text and 16 px icons. Each icon is still a 44 x 44 px tap target: the padding is cancelled by a negative margin, the same way as the verified tick.
+- A fact with no value has no cell, so it adds no empty row.
+- Tests: the tag place and the order (`CaseHeader.test.tsx`, `HeaderFacts.test.tsx`), the tap target (`IconFact.test.tsx`). `view.referral.test.tsx` now finds the desktop tag by its test id, because a phone has its own copy.
+- Debt register: TD-963 (resolved).
+
 ### fix: TD-962 - case page: About cards as before, Contact box removed (2026-12-08)
 
 The new case header had moved the email, the parent phone and the Support required card into a Contact box under the header. The owner wants the About cards unchanged (option B, picture approved 8 Dec). Web only.

@@ -112,6 +112,37 @@ describe('CaseHeader', () => {
     expect(card.contains(screen.getByRole('button', { name: /recordVerdict/ }))).toBe(true)
   })
 
+  it('on a phone the partner tag sits in the tag row under the name, not in the facts grid (TD-963)', () => {
+    // Regression (owner's phone, 8 Dec 2026): the partner tag sat in the facts grid beside Born and
+    // stretched into a big box. The board "Phone (390)" has it in the same row as the status tag.
+    const app = mk({ rejection_chip: 'state', referral_source: 'sample_org', source: { id: 1, code: 'sample_org', name: 'Sample Org Name' } })
+    const { container } = render(<CaseHeader app={app} t={t} vtip={none} canWrite />)
+    const row = screen.getByTestId('case-name-row')
+    const phoneTag = screen.getByTestId('partner-chip-phone')
+    expect(container.querySelector('header')!.contains(row)).toBe(true)
+    // One row: name, status, rejection chip, partner tag, in this order.
+    expect(Array.from(row.children).map((c) => (c.tagName === 'H1' ? 'name' : c.getAttribute('data-testid') ?? c.textContent)))
+      .toEqual(['name', 'admin.scholarship.statuses.interviewing', 'rejection-chip', 'partner-chip-phone'])
+    expect(phoneTag.textContent).toBe('Sample Org Name')
+    expect(phoneTag.className).toContain('md:hidden')
+    // The desktop tag stays in the facts line, outside the name row, and is hidden on a phone.
+    const desktopTag = screen.getByTestId('partner-chip')
+    expect(row.contains(desktopTag)).toBe(false)
+    expect(desktopTag.className).toContain('max-md:hidden')
+    expect(desktopTag.getAttribute('title')).toBe('Sample Org Name')
+  })
+
+  it('on a phone the name takes its own row, so the tags sit under it (TD-963)', () => {
+    render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('max-md:basis-full')
+    const row = screen.getByTestId('case-name-row')
+    expect(row.className).toContain('flex-wrap')
+    // 12 px between the name row and the tag row, 8 px between tags (the board).
+    expect(row.className).toContain('max-md:gap-y-3')
+    expect(row.className).toContain('max-md:gap-x-2')
+    expect(screen.queryByTestId('partner-chip-phone')).toBeNull()
+  })
+
   it('shows no steps for a case that is not in the record', () => {
     writeListNav('scholarship', { ids: [1, 2], backHref: '/admin/scholarship', labelKey: 'x' })
     render(<CaseHeader app={mk()} t={t} vtip={none} canWrite />)

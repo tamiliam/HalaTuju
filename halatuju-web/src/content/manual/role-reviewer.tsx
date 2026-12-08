@@ -88,7 +88,8 @@ export const roleReviewer: ManualChapter = {
         transcript asked for); a transcript whose status line cannot be read stays not checked; and a Matriculation offer
         letter is flagged as not a results document. The facts line under her name shows icons: NRIC, <strong>place of
         birth</strong> (a map-pin icon, then the state her IC says she was born in), partner, Submitted, Applied and
-        Assigned reviewer. Hover or tap an icon to read its name.</>
+        Assigned reviewer. Hover or tap an icon to read its name. On a phone the partner tag sits beside the status
+        tag, under her name.</>
       ),
       img: '/reviewer-guide/step1-list.png',
       alt: 'The Applications list showing your assigned applicants',
