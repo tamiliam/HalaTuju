@@ -151,6 +151,35 @@ class TestRefusedRows(_Rights):
         self.assertEqual(self.flags(viewer, inv, 'reviewers'), (False, False))
         self.assertEqual(self.resend(viewer, account).status_code, 403)
 
+    def editor(self):
+        """Owner ruling 8 Dec 2026 (TD-964): a team member holding Invitations View and Change, but NOT the hidden
+        manage_team key (org admin)."""
+        editor = make_admin('admin', owning_org=self.org, permissions=['invitations.view', 'invitations.edit'],
+                            first_seen_at=timezone.now())
+        self.assertFalse(editor.has_perm('manage_team'))
+        return editor
+
+    def test_invitations_change_without_manage_team_serves_no_cancel_or_resend_on_a_staff_row(self):
+        inv, account = self.invite(email='na10@example.test', uid='u-na10')
+        self.assertEqual(self.flags(self.editor(), inv, 'reviewers'), (False, False))
+
+    def test_invitations_change_without_manage_team_cannot_cancel_a_staff_invitation(self):
+        inv, account = self.invite(email='na11@example.test', uid='u-na11')
+        r = self.cancel(self.editor(), inv)
+        self.assertEqual(r.status_code, 404, r.content[:200])
+        self.assertTrue(PartnerAdmin.objects.filter(pk=account.pk).exists())
+        self.assertIsNone(Invitation.objects.get(pk=inv.pk).revoked_at)
+        self.gone.assert_not_called()
+
+    def test_invitations_change_without_manage_team_still_cancels_a_sponsor_invitation(self):
+        inv = Invitation.objects.create(audience='sponsor', email='sp2@example.test', organisation=self.org,
+                                        code=unique_suffix('s6bS'))
+        editor = self.editor()
+        self.assertEqual(self.flags(editor, inv, 'sponsors'), (True, True))
+        r = self.cancel(editor, inv)
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertFalse(Invitation.objects.filter(pk=inv.pk, revoked_at__isnull=True).exists())
+
     def test_another_organisations_account_under_an_own_invitation_is_never_cancelled(self):
         # S6b review: the fence judges the INVITATION's organisation; the ACCOUNT behind it is org B's, so org A's
         # admin may neither re-send nor cancel it, and the cancel never erases it.

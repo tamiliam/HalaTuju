@@ -78,6 +78,9 @@ def _read(admin, data):
             return None, {}, bad
         if value == ((getattr(org, field) or '') if org is not None else '').strip():
             continue                        # an unchanged echo (no organisation: only blank is unchanged)
+        if org is None or not may_write_org_contact(admin):   # the permission refusal comes before any length 400
+            return None, {}, _profile_refusal('org_contact_not_allowed', 403,
+                           'Only the partner itself or a platform admin can change this contact.')
         if len(value) > _width(PartnerOrganisation, field):
             return None, {}, _profile_refusal(TOO_LONG[field])
         contact[field] = value
@@ -120,9 +123,6 @@ class AdminProfileView(PartnerAdminMixin, APIView):
         name, contact, bad = _read(admin, request.data)
         if bad:
             return bad
-        if contact and (admin.org_id is None or not may_write_org_contact(admin)):
-            return _profile_refusal('org_contact_not_allowed', 403,
-                           'Only the partner itself or a platform admin can change this contact.')
 
         changed = []    # S4 review L4: only what CHANGED is named
         with transaction.atomic():          # the name and the contact together, or neither

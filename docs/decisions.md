@@ -1,5 +1,10 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-08 — Staff invite, resend and cancel stay with manage_team until Team has View and Change (owner, S6b, TD-964)
+
+- **Owner, 8 Dec 2026.** S6b, 8 Dec 2026, owner: staff invite, resend and cancel stay with `manage_team` (org admin) until the Team permission has View and Change; then all three move together (TD-964). Sponsor invitations stay on Invitations Change.
+- **Why.** "We can change this once we build View and Change for Team as well. Then, it'll be comprehensive." Cancelling a staff invitation that has an account therefore needs `manage_team` plus the same-organisation fence, as staff Invite (`views_staff.py`) and staff Resend do. The full control set is TD-965.
+
 ## 2026-12-08 — TD-946 round 2: each partner edits only its own contact (owner option 1; lead rulings, S6b)
 
 - **Partners are not team members (owner, 8 Dec, option 1).** Referral partners and source partners are not organisation team members, so Membership > Role > Permission does not apply to them: no role, permission or switch decides who edits a partner's contact.

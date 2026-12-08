@@ -219,6 +219,13 @@ class ProfileDoorTest(TestCase):
         self._untouched()
         self.assertEqual(self._put(partner, {'org_phone': '1' * phone_w}).status_code, 200)   # the width fits
 
+    def test_a_non_writer_sending_a_too_long_org_field_gets_403_not_the_length_400(self):
+        # S6b review r2: the permission refusal comes first, whatever the values.
+        org_admin = make_admin('org_admin', org=self.ref)
+        phone_w = PartnerOrganisation._meta.get_field('phone').max_length
+        self._refused(self._put(org_admin, {'org_phone': '1' * (phone_w + 1)}))
+        self._untouched()
+
     def test_the_name_and_the_contact_save_together_or_not_at_all(self):
         partner = make_admin('partner', org=self.ref)
         before = partner.name

@@ -447,8 +447,8 @@ def arrive(admin, now=None):
 def joinable_invitation(admin, now):
     """The staff invitation a first sign-in at ``now`` would JOIN: the newest open one, unless its
     credential has run out by ``now`` (EXPIRED: the join lapsed with it; `no_reply` never expires). None
-    otherwise. `arrive`'s own choice, also reachable at a given ``now`` through `staff_activity_hook.joinable`
-    (S6b R2; the backfill command that used it was removed 8 Dec 2026)."""
+    otherwise. `arrive`'s own choice (S6b R2; the `staff_activity_hook.joinable` seam and the backfill command
+    that read it were removed 8 Dec 2026)."""
     staff_inv = Invitation.objects.filter(
         audience='staff', partner_admin=admin, accepted_at__isnull=True, revoked_at__isnull=True,
     ).select_related('invited_by').order_by('-created_at').first()
