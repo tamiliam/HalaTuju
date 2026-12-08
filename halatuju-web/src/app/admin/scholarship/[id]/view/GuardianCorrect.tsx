@@ -21,10 +21,17 @@ import { HeaderIcon } from './HeaderIcons'
 import type { T } from './shared'
 
 /**
- * The two icon buttons beside the parent phone (this and Record call): 44 px to tap on a phone (Mobile M8). Named by
- * aria-label only: mobile rule 4 allows no `title=` on an icon-only control (a phone has no hover).
+ * The two icon buttons beside the parent phone (this and Record call). Named by aria-label only: mobile rule 4
+ * allows no `title=` on an icon-only control (a phone has no hover).
+ *
+ * ⚠ ON A PHONE THE BUTTON IS A 44 PX TARGET THAT TAKES THE DESKTOP'S ROOM (the TD-962 phone-row fix, owner
+ * 8 Dec 2026; the same way as `IconFact`, TD-963): 14 px of padding round the 16 px icon = 44 px to tap, and
+ * -10 px margins give back all but the desktop's 4 px. So the icon sits in the same 24 px box as on a
+ * computer, and the number and both icons stay on one line in the phone's one column. Do not swap it back
+ * for a `min-h-11 min-w-11` box: two 44 px boxes left a big empty space on the row and pushed the call icon
+ * onto its own line. The grey hover box is for a mouse only (from `md`).
  */
-export const ICON_BUTTON = 'inline-flex items-center justify-center rounded p-1 text-ground-500 hover:bg-ground-100 hover:text-ground-700 max-md:min-h-11 max-md:min-w-11'
+export const ICON_BUTTON = 'inline-flex items-center justify-center rounded p-1 text-ground-500 hover:text-ground-700 md:hover:bg-ground-100 max-md:-m-[10px] max-md:p-[14px]'
 
 /** Review F6: the server's refusal codes, in words (shared with Record call). Reuses the apply
  *  form's phone sentence. */

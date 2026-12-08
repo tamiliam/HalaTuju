@@ -38,6 +38,16 @@ All notable changes to this project will be documented in this file.
 - TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
 - Review round 4 (final, Opus): PASS WITH FIXES, LOW only, both fixed. The same TD-952 also_ok note row now sits under the current version of semester_reader 1.2.0, ic 1.2.0, supporting_doc 1.2.0 and sample_stamp 1.1.0 (no file of those models changed; no bump), as on results_doc and offer_reader. The `pdf_page_render.py` docstring now says only public names are re-exported for `patch()`: patch a private helper or a raster constant on `pdf_page_render`, not on `pdf_pages`. Docstrings are outside the digest, so offer_parse 2.10.12 is unchanged.
 
+### fix: the TD-962 phone-row fix - case page: the parent phone and its two icons sit on one line on a phone (2026-12-08)
+
+On a phone the parent phone row of the Family & finances card had a big empty space, and the call icon was on its own line. The cause: the pencil and Record-call buttons were two 44 px boxes in a narrow column. Owner ruling (8 Dec 2026): the icons look and sit as on desktop; the phone stays in its one column; no second line. Web only, phone only; the desktop row is unchanged.
+
+- `ICON_BUTTON` (`GuardianCorrect.tsx`; also used by `GuardianCallRecord.tsx`): on a phone each button is still a 44 x 44 px tap target (14 px padding round the 16 px icon), and -10 px margins give back all but the desktop's 4 px. The icon takes the desktop's 24 px of room. This is the Mobile Standard rule 3 house pattern (the same way as the header fact icons, TD-963). No guard, baseline or rule text changed.
+- The grey hover box shows only from `md` (a mouse).
+- The dialogs' Cancel and Save buttons are unchanged.
+- Tests: `view.aboutCards.test.tsx` (one new test: the classes of both buttons, the 16 px icon, the row is in one column).
+- Decision record: `docs/decisions.md`, 2026-12-08, "The parent phone row on a phone". Debt register: a follow-up note on TD-962.
+
 ### fix: TD-963 - case page: the phone header is compact and matches the board (2026-12-08)
 
 On a phone the case header was too high: each fact row was 44 px, the partner tag sat in the facts grid as a big box, and the reviewer was alone on the last row. The owner: "It needs to be compact. Not to take half the screen." Web only, phone only; the desktop header is unchanged. Board: "Phone (390)".
