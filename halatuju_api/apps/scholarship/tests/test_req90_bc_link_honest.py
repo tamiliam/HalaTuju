@@ -11,11 +11,15 @@ Two things, both under decisions.md #78 (only RED blocks; BLUE and AMBER go to t
 
 All names and IC numbers are made up.
 """
-from django.test import TestCase
+from unittest import mock
+
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from apps.scholarship import verdict_income_str
 from apps.scholarship.income_engine import income_cluster_advice, student_bc_check
 from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.read_errors import IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL
 from apps.scholarship.services.blockers import document_red_blockers, document_unreadable_blockers
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 from apps.scholarship.tests.test_income_evidence_homes import _doc
@@ -26,6 +30,10 @@ MOTHER = 'KAMALA A/P SUPPIAH'
 MOTHER_IC = '000101-14-5556'
 FAR_IC = '030303-08-1234'          # a different person's number: many digits out
 FAR_NAME = 'LATHA A/P GOPAL'
+FATHER = 'RAMAN A/L MUNIANDY'
+FATHER_IC = '700101-14-5677'
+WRONG_CARD = 'VELU A/L SAMY'          # another man's card in the father's slot (the #9 chain case)
+WRONG_CARD_IC = '690909-10-1111'
 NEW_CODE = 'str_verified_bc_eye_check'
 
 
@@ -53,11 +61,37 @@ class _Base(TestCase):
                                  'source_type': 'semakan_status'})
         return app, bc
 
+    def _father_case(self, *, child=STUDENT, child_nric=STUDENT_IC, deferred=False):
+        """A father earner on the STR route whose card in the slot is another man's, so the
+        patronymic fails and the IC-NUMBER chain (#9: the certificate's father number is the STR
+        recipient's) stands in for the parent row. The certificate's child row still decides."""
+        app = make_application('submitted', cohort=self.cohort,
+                               student=make_student(name=STUDENT, nric=STUDENT_IC),
+                               income_route='str', income_earner='father')
+        ic = _doc(app, 'parent_ic', 'father', name=WRONG_CARD, nric=WRONG_CARD_IC)
+        if deferred:                                 # TD-390: the card's second opinion is owed
+            ApplicantDocument.objects.filter(id=ic.id).update(vision_fields={
+                IC_SECOND_OPINION_ERROR: 'service down',
+                IC_SECOND_OPINION_UNTIL: timezone.now().timestamp() + 3600})
+        bc = _doc(app, 'birth_certificate', fields={
+            'bc_child_name': child, 'bc_child_nric': child_nric,
+            'bc_father_name': FATHER, 'bc_father_nric': FATHER_IC})
+        ApplicantDocument.objects.filter(id=bc.id).update(vision_fields_run_at=timezone.now())
+        _doc(app, 'str', fields={'recipient_name': FATHER, 'recipient_nric': FATHER_IC,
+                                 'status': 'Lulus', 'year': str(timezone.localdate().year),
+                                 'source_type': 'semakan_status'})
+        return app
+
     def _income(self, app):
         from apps.scholarship.verdict_engine import build_verdict
         fact = {f['fact']: f for f in build_verdict(app)}['income']
         return (fact['status'], [i['code'] for i in fact['evidence']],
                 [i['code'] for i in fact['unresolved']])
+
+    def _old_income(self, app):
+        """The income fact as it was before #90's reason line (the eye check never answers)."""
+        with mock.patch.object(verdict_income_str, '_bc_eye_check', return_value=''):
+            return self._income(app)
 
 
 class TestStrVerifiedBcEyeCheck(_Base):
@@ -72,13 +106,25 @@ class TestStrVerifiedBcEyeCheck(_Base):
         self.assertIn('str_verified', evidence)
         self.assertEqual(unresolved, [NEW_CODE])
 
-    def test_blue_mother_row_is_probable_too(self):
-        # The STR is verified on the recipient's name alone, so the number chain (#9) does not hold.
-        app, _ = self._case(mother=FAR_NAME, str_nric='')
+    def test_f1_str_matched_on_the_name_alone_keeps_the_old_line(self):
+        # Review F1: the STR names the mother but carries no IC number, so only its NAME matched. The
+        # new line needs BOTH; the blue mother row / blue child row keep today's wording and band.
+        for kw in ({'mother': FAR_NAME}, {'child': FAR_NAME}):
+            with self.subTest(**kw):
+                app, _ = self._case(str_nric='', **kw)
+                status, evidence, unresolved = self._income(app)
+                self.assertIn('str_verified', evidence)
+                self.assertNotIn(NEW_CODE, unresolved)
+                self.assertEqual((status, evidence, unresolved), self._old_income(app))
+
+    def test_f1_str_resolving_to_another_member_keeps_the_old_line(self):
+        # Review F1: the STR is the FATHER's (his card is on file), the earner is the mother. The STR
+        # is verified for the household, but it does not vouch for the earner: no new line.
+        app, _ = self._case(child=FAR_NAME, str_name=FATHER, str_nric=FATHER_IC)
+        _doc(app, 'parent_ic', 'father', name=FATHER, nric=FATHER_IC)
         status, evidence, unresolved = self._income(app)
-        self.assertIn('str_verified', evidence)
-        self.assertEqual(status, 'review')
-        self.assertEqual(unresolved, [NEW_CODE])
+        self.assertNotIn(NEW_CODE, unresolved)
+        self.assertEqual((status, evidence, unresolved), self._old_income(app))
 
     def test_the_number_chain_still_vouches_for_a_blue_mother_row(self):
         # Unchanged: the certificate's mother number is the STR recipient's, so the chain makes the
@@ -124,6 +170,89 @@ class TestStrVerifiedBcEyeCheck(_Base):
         self.assertNotIn(NEW_CODE, unresolved)
 
 
+class TestFatherThroughTheChain(_Base):
+    """Lead's addition: a father earner reaches the same banded rows only through the IC-number
+    chain (#9) — his patronymic and his certificate fallback row are names alone, outside the
+    bands. Through the chain the parent row is GREEN, so the child row alone sets the colour."""
+
+    def test_blue_child_row_gives_the_new_reason(self):
+        # A close child name beside a close child number: BLUE. Not 'exact number', so Unsure. (A
+        # far name — the only BLUE with an exact number — fails the chain's own child-name test.)
+        app = self._father_case(child='DIVYAA A/P RAMAN', child_nric='030303-14-0809')
+        status, evidence, unresolved = self._income(app)
+        self.assertIn('str_verified', evidence)
+        self.assertEqual(status, 'recommend')
+        self.assertEqual(unresolved, [NEW_CODE])
+
+    def test_amber_child_row_gives_the_new_reason(self):
+        app = self._father_case(child_nric=FAR_IC)
+        status, evidence, unresolved = self._income(app)
+        self.assertIn('str_verified', evidence)
+        self.assertEqual(status, 'recommend')
+        self.assertEqual(unresolved, [NEW_CODE])
+
+    def test_red_child_row_is_unchanged(self):
+        app = self._father_case(child='SITI NUR AISYAH BINTI AHMAD', child_nric=FAR_IC)
+        status, evidence, unresolved = self._income(app)
+        self.assertIn('father_patronymic_mismatch', unresolved)
+        self.assertNotIn(NEW_CODE, unresolved)
+        self.assertEqual((status, evidence, unresolved), self._old_income(app))
+
+    def test_deferred_ic_mismatch_is_unchanged(self):
+        # TD-390 softens the card's clash to 'pending'; that was a RED link, not an eye-check.
+        app = self._father_case(child='SITI NUR AISYAH BINTI AHMAD', child_nric=FAR_IC, deferred=True)
+        status, evidence, unresolved = self._income(app)
+        self.assertNotIn(NEW_CODE, unresolved)
+        self.assertEqual((status, evidence, unresolved), self._old_income(app))
+
+    def test_deferred_ic_with_an_amber_chain_is_unchanged(self):
+        # Review F2: a half-read earner card never gets the new line, whatever the rows say.
+        app = self._father_case(child_nric=FAR_IC, deferred=True)
+        status, evidence, unresolved = self._income(app)
+        self.assertNotIn(NEW_CODE, unresolved)
+        self.assertEqual((status, evidence, unresolved), self._old_income(app))
+
+
+class TestEyeCheckReadsTheDecisionsOwnRows(SimpleTestCase):
+    """Review F2, on `_bc_eye_check` itself: it answers only for a link the decision called
+    'pending' BEFORE TD-390, with a fully read earner card, and only off the decision's own rows."""
+
+    _SC = {'current_status': 'current', 'member': 'mother', 'name_status': 'match', 'nric_status': 'match'}
+
+    def _row(self, band, number='exact'):
+        return {'name': 'far', 'number': number, 'band': band, 'waiting': False}
+
+    def _trail(self, **kw):
+        rows = {'child': self._row('green'), 'parent': self._row('blue'), 'link': 'amber'}
+        trail = {'ic_deferred': False, 'raw': 'pending', 'str_check': dict(self._SC), 'rows': lambda: rows}
+        trail.update(kw)
+        return trail
+
+    def test_the_plain_case_answers(self):
+        self.assertEqual(verdict_income_str._bc_eye_check('mother', self._trail()), 'blue')
+
+    def test_a_link_red_before_td390_never_answers(self):
+        self.assertEqual(verdict_income_str._bc_eye_check('mother', self._trail(raw='mismatch')), '')
+
+    def test_a_deferred_earner_card_never_answers(self):
+        self.assertEqual(verdict_income_str._bc_eye_check('mother', self._trail(ic_deferred=True)), '')
+
+    def test_rows_that_disagree_with_the_decision_never_answer(self):
+        green = {'child': self._row('green'), 'parent': self._row('green'), 'link': 'green'}
+        self.assertEqual(verdict_income_str._bc_eye_check('mother', self._trail(rows=lambda: green)), '')
+
+    def test_the_guardian_never_answers(self):
+        sc = dict(self._SC, member='guardian')
+        self.assertEqual(verdict_income_str._bc_eye_check('guardian', self._trail(str_check=sc)), '')
+
+    def test_f1_each_str_condition_is_needed(self):
+        for change in ({'nric_status': 'no_ref'}, {'name_status': 'no_ref'}, {'member': 'father'},
+                       {'current_status': 'unconfirmed'}):
+            with self.subTest(**change):
+                trail = self._trail(str_check=dict(self._SC, **change))
+                self.assertEqual(verdict_income_str._bc_eye_check('mother', trail), '')
+
+
 class TestBlueAndAmberDoNotBlockSubmit(_Base):
     """Item 3: only a certificate that told us nothing asks for a clearer copy at the gate."""
 
@@ -143,6 +272,17 @@ class TestBlueAndAmberDoNotBlockSubmit(_Base):
     def test_a_certificate_that_read_nothing_still_blocks(self):
         app, _ = self._case(bc_fields={'bc_child_name': '', 'bc_child_nric': '',
                                        'bc_mother_name': '', 'bc_mother_nric': ''})
+        self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
+        self.assertTrue(self._blocks(app))
+
+    def test_f5_a_grey_mother_link_still_blocks_though_the_father_rows_read(self):
+        # Review F5: the rows that make the mother's link read nothing (child + mother blank), but
+        # the father's rows did, so the document is not "all blank". The link is GREY with the
+        # mother's card read — not blue or amber — and it still asks for a clearer copy.
+        app, bc = self._case(bc_fields={'bc_child_name': '', 'bc_child_nric': '',
+                                        'bc_mother_name': '', 'bc_mother_nric': '',
+                                        'bc_father_name': FATHER, 'bc_father_nric': FATHER_IC})
+        self.assertEqual(student_bc_check(bc)['link'], 'grey')
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertTrue(self._blocks(app))
 

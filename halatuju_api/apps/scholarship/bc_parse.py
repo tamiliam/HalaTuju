@@ -21,7 +21,8 @@ from typing import Optional
 
 # Bump when a change to this reader can change what it returns for the SAME word boxes, so a
 # read can be traced to the rules that made it (stamped on every read as `_bc_reader_version`).
-# 2026-12-08.1 — request #90: a certified-copy stamp inside the child band is cut out by position.
+# 2026-12-08.1 — request #90: a certified-copy stamp inside the child band is cut out by position
+#                (capitals-only anchors; a box cutting through a name gives no name).
 BC_READER_VERSION = '2026-12-08.1'
 
 # NRIC: 12 digits, JPN-spaced ("821001-14 - 6094", "670107-04-5077", "080514-14-0354").
@@ -61,10 +62,10 @@ def _rows(words):
         last = w['cy']
     if cur:
         rows.append(cur)
-    return [_row(r) for r in rows]
+    return [_bc_row(r) for r in rows]
 
 
-def _row(ws):
+def _bc_row(ws):
     """One visual row from its word boxes (kept as 'words' so a band can later drop a stamp)."""
     ws = sorted(ws, key=lambda w: w['cx'])
     toks = [w['text'] for w in ws]
@@ -79,6 +80,10 @@ def _row(ws):
 # the stamp's header words anchor a box (its own width, padded, and a few lines down), and every
 # word inside that box is dropped from the child band — the officer's name included, whatever it
 # is. No header word, no box: the read is exactly as before.
+# Review F6: an anchor counts only when PRINTED IN CAPITALS, as a stamp is — the form's own
+# mixed-case wording ("Salinan", "Disahkan bahawa ...", "Certified") is not a stamp. And a box
+# that cuts THROUGH a run of name words (some inside, some outside) gives no child name at all
+# (the read defers): a truncated name must never pass as a firm read.
 _STAMP_ANCHORS = {'DISAHKAN', 'DISALKAN', 'SALINAN', 'DIAKUI', 'CERTIFIED'}
 _STAMP_WORDS = _STAMP_ANCHORS | {'YANG', 'BENAR', 'BEHAR', 'SEBENAR', 'SAH', 'TRUE', 'COPY'}
 _STAMP_LINES_DOWN = 8        # header + signature + officer name + post + date, in text heights
@@ -96,13 +101,19 @@ def _stamp_key(t):
     return re.sub(r'[^A-Z]', '', (t or '').upper())
 
 
+def _is_stamp_anchor(t):
+    """A stamp header word, printed in capitals (review F6: 'Salinan' / 'Disahkan' is form text)."""
+    letters = re.sub(r'[^A-Za-z]', '', t or '')
+    return bool(letters) and letters.isupper() and _stamp_key(t) in _STAMP_ANCHORS
+
+
 def _stamp_zones(rows):
     """Boxes (x0, x1, y0, y1) covering each certified-copy stamp on the page."""
     zones = []
     for r in rows:
         ws = r['words']
         for i, w in enumerate(ws):
-            if _stamp_key(w['text']) not in _STAMP_ANCHORS:
+            if not _is_stamp_anchor(w['text']):
                 continue
             lo = hi = i                                   # widen along the header line
             while lo > 0 and _stamp_key(ws[lo - 1]['text']) in _STAMP_WORDS:
@@ -132,12 +143,43 @@ def _band_without_stamp(rows, start_i, end_i, zones):
         return [w for w in r['words'] if not _in_zone(w, zones)] if zones else r['words']
 
     first = strip(rows[start_i])
-    band = [_row(first) if first else {'cy': rows[start_i]['cy'], 'tokens': [], 'text': '', 'words': []}]
+    band = [_bc_row(first) if first else {'cy': rows[start_i]['cy'], 'tokens': [], 'text': '', 'words': []}]
     for r in rows[start_i + 1:end_i]:
         kept = strip(r)
         if kept:
-            band.append(_row(kept))
+            band.append(_bc_row(kept))
     return band
+
+
+_RUN_GAP = 1.5               # a wider gap than this (in text heights) starts a new run of words
+
+
+def _word_runs(ws):
+    """The row's words (left→right) split into runs: words closer than `_RUN_GAP` text heights."""
+    runs, cur = [], []
+    for w in ws:
+        if cur:
+            gap = _word_span(w)[0] - _word_span(cur[-1])[1]
+            if gap > _RUN_GAP * max(w.get('h') or 20, cur[-1].get('h') or 20):
+                runs.append(cur)
+                cur = []
+        cur.append(w)
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def _stamp_cuts_a_name(rows, start_i, end_i, zones):
+    """True when a stamp box cuts THROUGH a run of name words in rows [start_i, end_i): some of
+    the run's name words inside the box, some outside (review F6). The band's name would then be
+    a fragment of a name, so the caller reads no name at all."""
+    for r in rows[start_i:end_i]:
+        for run in _word_runs(r['words']):
+            names = [w for w in run if _is_name_tok(w['text'])]
+            inside = [w for w in names if _in_zone(w, zones)]
+            if inside and len(inside) < len(names):
+                return True
+    return False
 
 
 def _norm_letters_upper(s):
@@ -274,7 +316,8 @@ def parse_bc(words) -> Optional[dict]:
                    end=f_end)
         zones = _stamp_zones(rows)
         name_band = _band_without_stamp(rows, ci, ti if ti != -1 else f_end, zones)
-        child_name = _name_in_span(name_band, 0, len(name_band))
+        child_name = ('' if _stamp_cuts_a_name(rows, ci, ti if ti != -1 else f_end, zones)
+                      else _name_in_span(name_band, 0, len(name_band)))
         dob_band = _band_without_stamp(rows, ti if ti != -1 else ci, f_end, zones)
         child_dob = _dob_in_span(dob_band, 0, len(dob_band))
 

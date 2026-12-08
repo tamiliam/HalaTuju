@@ -4916,7 +4916,7 @@
           "results_slip_unreadable": "Slip keputusan tidak dapat dibaca — minta salinan yang lebih jelas.",
           "grades_unverified": "Gred belum disemak automatik dengan slip — sahkan secara visual.",
           "str_present_unverified": "Dokumen STR ada tetapi belum dipadankan dengan isi rumah — sahkan.",
-          "str_verified_bc_eye_check": "STR disahkan. Nama atau nombor KP pada sijil kelahiran tidak sepadan sepenuhnya — semak sijil itu dengan mata.",
+          "str_verified_bc_eye_check": "STR disahkan. Nama atau nombor KP pada sijil kelahiran tidak sepadan sepenuhnya — semak sijil itu secara visual.",
           "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR, atau dokumen pendapatan pencari nafkah sebagai ganti (slip gaji terkini atau penyata KWSP juga diterima).",
           "income_earner_undeclared": "Pelajar belum memberitahu pendapatan siapa yang ditunjukkan (wizard pendapatan belum lengkap) — kami tidak dapat menyemak dokumen sehingga itu.",
           "earner_ic_missing": "Tiada KP dimuat naik untuk: {members} — kami tidak dapat mengesahkan dokumen pendapatan milik keluarga. Minta KP itu.",

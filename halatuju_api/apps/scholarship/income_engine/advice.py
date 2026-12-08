@@ -106,18 +106,27 @@ def income_cluster_advice(application, member):
         # `blockers.document_unreadable_blockers`). Only a document that told us nothing
         # (`relationship_doc_unreadable`), or one that is not that kind of document at all (its
         # fields are blanked, so it reads as nothing — unchanged), still returns this code.
-        # This only NARROWS the old condition: it can lift the code, never add it.
+        # A PARTLY read document whose link is GREY — the rows that make the link read nothing,
+        # though another row did (review F5) — is still unreadable for this purpose: grey is
+        # not blue or amber. This only NARROWS the old condition: it can lift the code, never add it.
         if rel_status == 'pending' and rel_ran and ic_ran and _rel_doc_reads_nothing(rel_obj):
             return 'income_rel_doc_unreadable'
     return ''
 
 
 def _rel_doc_reads_nothing(doc) -> bool:
-    """A relationship document with nothing usable on it: every read field blank, or a
-    wrong-type document (whose fields the decision blanks, `_usable_relationship_fields`)."""
+    """A relationship document with nothing usable on it: every read field blank, a wrong-type
+    document (whose fields the decision blanks, `_usable_relationship_fields`), or a link that
+    reads GREY (review F5). The caller has already required the earner's IC to be read (and not
+    left half-read by our outage), so a GREY link here is the document's own blank rows, never a
+    link still waiting for the IC."""
     from ..verdict_engine import _doc_wrong_type   # lazy: verdict_engine imports income_engine
-    from .doc_checks import relationship_doc_unreadable
-    return relationship_doc_unreadable(doc) or _doc_wrong_type(doc)
+    from .doc_checks import relationship_doc_unreadable, student_bc_check, student_guardianship_check
+    from .match_bands import GREY
+    if relationship_doc_unreadable(doc) or _doc_wrong_type(doc):
+        return True
+    check = student_bc_check(doc) or student_guardianship_check(doc)
+    return bool(check) and check.get('link') == GREY
 
 
 def salary_member_blocks(members) -> list:

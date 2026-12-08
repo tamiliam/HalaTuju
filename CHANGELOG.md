@@ -11,6 +11,15 @@ All notable changes to this project will be documented in this file.
 - Submit gate (`income_engine/advice.py`): `income_rel_doc_unreadable` (and so `income_document_unreadable`) only when the relationship document read nothing or is the wrong type. A read certificate with a blue / amber link no longer blocks (decisions.md #78). A pure narrowing.
 - Verdict engine 2026-12-08.1 (note in model_versions/verdict_engine.json).
 - Tests: tests/test_req90_bc_link_honest.py (new), TestCertifiedCopyStamp in tests/test_bc_parse.py.
+- By design: the income interview talking point (`_NEEDS_INTERVIEW_AMBERS`) drops for these households, because the income is STR-verified and the certificate name eye-check is a reviewer check, not an interview question. Interviews code unchanged.
+- Review fix round 1 (same day, versions kept, unshipped):
+  - The new reason needs the STR to vouch for the EARNER: this year's, resolved to the earner, name AND IC number both matching. A name-only match keeps the old line.
+  - It reads the decision's own rows (no second scoring) and answers only for a link the decision called 'pending' before TD-390, with the earner's card fully read; a red link softened by a deferred card keeps today's answer.
+  - Father earner: covered through the IC-number chain only (the chain's child row + green parent row). His patronymic and certificate fallback row are names alone, outside the bands, so they have no blue. Guardian stays out (TD).
+  - Submit gate: a link that reads GREY with the earner's card read (the mother's rows blank, the father's read) still gives `income_rel_doc_unreadable`.
+  - Reader: only an ALL-CAPS header starts a stamp box; a box cutting through a name gives no child name (defer). The Gemini fallback's fields carry `_bc_reader_version` too (prompt unchanged). `_row` renamed `_bc_row`.
+  - Malay string says "secara visual"; Tamil string checked against the style guide (no change).
+  - Tests: TestFatherThroughTheChain, TestEyeCheckReadsTheDecisionsOwnRows and new cases in tests/test_req90_bc_link_honest.py; TestStampZoneEdges in tests/test_bc_parse.py.
 
 ### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
 

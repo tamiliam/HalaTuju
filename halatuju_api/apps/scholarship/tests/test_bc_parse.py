@@ -282,3 +282,64 @@ class TestCertifiedCopyStamp(SimpleTestCase):
         from apps.scholarship.bc_parse import BC_READER_VERSION
         self.assertEqual(parse_bc(_MONO)['_bc_reader_version'], BC_READER_VERSION)
         self.assertEqual(parse_bc(_BILINGUAL)['_bc_reader_version'], BC_READER_VERSION)
+
+
+class TestStampZoneEdges(SimpleTestCase):
+    """Request #90 review F6: only an ALL-CAPS header starts a stamp box, and a box that cuts a
+    name in two gives no child name (the read defers) — never a fragment, never the officer."""
+
+    def test_only_capitals_are_a_stamp_anchor(self):
+        from apps.scholarship.bc_parse import _is_stamp_anchor
+        for t in ('DISAHKAN', 'SALINAN', 'CERTIFIED', 'SALINAN,'):
+            self.assertTrue(_is_stamp_anchor(t), t)
+        for t in ('Disahkan', 'Salinan', 'salinan', 'Certified', 'YANG', ''):
+            self.assertFalse(_is_stamp_anchor(t), t)
+
+    def test_mixed_case_form_text_is_not_an_anchor(self):
+        # 'Salinan' printed in the form's own lettering, right over the name column: were it an
+        # anchor its box would swallow the child's name and the read would defer.
+        r = parse_bc(_mono_with(_at(640, 100, 'Nama') + _at(680, 100, 'Salinan Disahkan')
+                                + _at(720, 100, 'AISYAH')))
+        self.assertEqual(r['bc_child_name'], 'AISYAH')
+
+    def test_stamp_row_just_above_the_name_beside_it(self):
+        # The header one text height above the name, off to the side: the name stands, the
+        # officer under the header is dropped.
+        r = parse_bc(_mono_with(_at(640, 100, 'Nama') + _at(690, 900, _STAMP_HEADER)
+                                + _at(720, 100, 'AISYAH') + _at(750, 900, _OFFICER)))
+        self.assertEqual(r['bc_child_name'], 'AISYAH')
+
+    def test_stamp_over_the_whole_name_defers(self):
+        # The stamp's box covers the name's whole x-range: no name is left, and the officer is
+        # never read in its place.
+        self.assertIsNone(parse_bc(_mono_with(
+            _at(640, 100, 'Nama') + _at(690, 100, _STAMP_HEADER)
+            + _at(720, 100, 'AISYAH') + _at(750, 100, _OFFICER))))
+
+    def test_stamp_cutting_through_the_name_defers(self):
+        # The box takes the name's tail (RAHMAN) and leaves its head (AISYAH): a fragment would
+        # read as a firm, wrong name, so there is no child name at all.
+        self.assertIsNone(parse_bc(_mono_with(
+            _at(640, 100, 'Nama') + _at(690, 250, _STAMP_HEADER)
+            + _at(720, 100, 'AISYAH BINTI RAHMAN SALLEH'))))
+
+    def test_f7_the_fallback_read_carries_the_reader_version_too(self):
+        # When the deterministic reader defers, the Gemini fallback's fields carry its version (the
+        # deferral is what sent the document there). An empty fallback read stays empty.
+        from types import SimpleNamespace
+        from unittest import mock
+        from apps.scholarship.bc_parse import BC_READER_VERSION
+        from apps.scholarship.vision.field_extraction import _read_birth_certificate
+        doc = SimpleNamespace(doc_type='birth_certificate', content_type='image/jpeg')
+        for fields, want in (({'bc_child_name': 'AISYAH'}, BC_READER_VERSION), ({}, None)):
+            with self.subTest(fields=fields), mock.patch(
+                    'apps.scholarship.vision.extract_document_fields',
+                    return_value={'fields': dict(fields), 'warnings': [], 'error': ''}) as ai:
+                ex = _read_birth_certificate(doc, None, lambda: b'not an image', [])
+                ai.assert_called_once()
+                self.assertEqual(ex['capture'], 'ai')
+                self.assertEqual(ex['fields'].get('_bc_reader_version'), want)
+
+    def test_the_same_name_without_the_stamp_reads_whole(self):
+        r = parse_bc(_mono_with(_at(640, 100, 'Nama') + _at(720, 100, 'AISYAH BINTI RAHMAN SALLEH')))
+        self.assertEqual(r['bc_child_name'], 'AISYAH BINTI RAHMAN SALLEH')
