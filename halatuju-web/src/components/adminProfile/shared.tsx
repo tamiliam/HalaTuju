@@ -85,6 +85,8 @@ export interface ProfileState {
   report: (key: string, bad: boolean) => void
   /** A referral partner's organisation name (from `admin/profile/`), or the source's organisation. */
   orgName: string | null
+  /** TD-946 round 2: `admin/profile/` `may_edit_org_contact` — the referral contact is editable only when true. */
+  mayEditOrgContact: boolean
   /** The sign-in methods on the admin Supabase session (`app_metadata.providers`). */
   providers: readonly string[]
 }
@@ -118,8 +120,8 @@ export function CardFrame({ title, subtitle, icon, children, testId, className }
 }
 
 /** Malaysian phone input: a fixed +60 prefix + a masked local part (12-345 6789). */
-export function PhoneField({ id, value, onChange, required }: {
-  id: string; value: string; onChange: (v: string) => void; required?: boolean
+export function PhoneField({ id, value, onChange, required, readOnly }: {
+  id: string; value: string; onChange: (v: string) => void; required?: boolean; readOnly?: boolean
 }) {
   return (
     <div className="flex items-stretch">
@@ -128,8 +130,8 @@ export function PhoneField({ id, value, onChange, required }: {
         id={id} type="tel" inputMode="numeric" autoComplete="tel-national" required={required}
         value={formatMyMobile(value)}
         onChange={(e) => onChange(formatMyMobile(e.target.value))}
-        placeholder="12-345 6789"
-        className="w-full px-3 py-2 border border-ground-300 rounded-r-lg focus:ring-2 focus:ring-info-500 focus:border-info-500"
+        placeholder="12-345 6789" disabled={readOnly} readOnly={readOnly}
+        className={`w-full px-3 py-2 border border-ground-300 rounded-r-lg focus:ring-2 focus:ring-info-500 focus:border-info-500${readOnly ? ' bg-ground-50 text-ground-500' : ''}`}
       />
     </div>
   )

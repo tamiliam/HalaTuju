@@ -1,5 +1,13 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-08 — TD-946 round 2: each partner edits only its own contact (owner option 1; lead rulings, S6b)
+
+- **Partners are not team members (owner, 8 Dec, option 1).** Referral partners and source partners are not organisation team members, so Membership > Role > Permission does not apply to them: no role, permission or switch decides who edits a partner's contact.
+- **The referral contact (lead ruling, 8 Dec).** On `admin/profile/` a super may change any referral organisation's contact; a referral partner login (`role` `partner`) may change its OWN referral organisation's contact; nobody else may. Round 1's arm "an organisation admin member of the owning organisation" is dropped. The served `may_edit_org_contact` decides whether the web card is editable.
+- **The one narrow exception to "referral fields are never access control" (lead ruling, 8 Dec, on the owner's option 1).** `PartnerAdmin.org` is the only link between a referral partner login and its organisation, so it is used for exactly ONE thing: letting that login change that one referral organisation's own contact fields (contact person, phone), and only while the organisation is an active platform referral partner (`referral_links.referral_partners`, never a tenant). It opens nothing else; every other door still treats `org` as attribution only. The request names no organisation: the endpoint only ever writes the caller's own `org`.
+- **The source contact (lead ruling, 8 Dec).** A source user keeps editing only its own source on `admin/source/profile/` (`source_access.source_of`); a super keeps editing source contacts on the Sources page (`sources.edit`), unchanged, and is still refused on the source console.
+- **Signed in first, on both doors (lead ruling, 8 Dec).** `admin/profile/` and `admin/source/profile/` refuse a never-signed-in invitee of any kind, by the one sign-in test (`staff_permissions.may_hold_roles`); the login page's `admin/role/` stamps the sign-in before either profile loads.
+
 ## 2026-12-06 — Role membership is stored; Invite > Sign-in > Membership > Role (owner rulings, S6a)
 
 - **The order (owner, 6 Dec, direct).** Invite > Sign-in > Membership > Role. An invitee is NOT a member. A person becomes a team member only by signing in, and only a member can hold a role (Admin, Reviewer, Mentor, Org admin). A role is added after membership, never before.

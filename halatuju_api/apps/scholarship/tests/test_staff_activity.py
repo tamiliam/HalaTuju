@@ -691,7 +691,7 @@ class TestThePeopleActions(_Base):
 
     def test_profile_updated_on_the_source_console(self):
         source = make_source(organisation=self.org)
-        user = make_admin('source_partner', owning_org=self.org, source=source, first_seen_at=None)
+        user = make_admin('source_partner', owning_org=self.org, source=source)   # TD-946 r2: signed in
         resp = authed_client(user).patch(
             '/api/v1/admin/source/profile/',
             {'user': {'name': 'Kala Devi'}, 'source': {'phone': '03-1234 5678'}}, format='json')
@@ -705,12 +705,14 @@ class TestThePeopleActions(_Base):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, partner, org=False).meta, {'fields': ['name']})
 
-    def test_profile_updated_by_an_organisation_admin(self):
-        lead = make_admin('org_admin', org=self.org, owning_org=self.org)   # TD-946: the contact's writer
-        resp = authed_client(lead).put(
+    def test_profile_updated_by_a_referral_partner_changing_its_own_contact(self):
+        # TD-946 round 2: the referral partner is the contact's writer (an organisation admin no longer is).
+        partner = make_admin('partner', org=make_org(is_referral_partner=True))
+        resp = authed_client(partner).put(
             '/api/v1/admin/profile/', {'name': 'New Name', 'org_phone': '03-555'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, lead).meta, {'fields': ['name', 'organisation']})
+        self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, partner, org=False).meta,
+                         {'fields': ['name', 'organisation']})
 
 
 def _png():

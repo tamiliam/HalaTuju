@@ -206,6 +206,10 @@ ALLOWLIST = {
         'admin the full set, M3c D3); a write, not a gate'),
     'courses/views_admin.py::PartnerAdminMixin.get_partner_students': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
+    'courses/views_profile.py::may_write_org_contact': ('DISPLAY', 'account kind',
+        'TD-946 round 2 (owner option 1, 8 Dec 2026; owner approved this entry): a referral partner is not a '
+        'team member, so no key decides; the label says the login IS a referral partner, and only its own '
+        'PartnerAdmin.org contact is written'),
     'courses/staff_fence.py::_deletable_now': ('GATE-LEFT', 'target rule',
         'which TARGET may be deleted now (a never-signed-in org admin is not an org admin\'s to remove); '
         'list K, M3b'),
