@@ -29,6 +29,10 @@ OWN_KEYS = ('name', 'ic_no')
 # The own IC verdict words (``vision_name_verdict`` / ``vision_nric_verdict``: match / partial / mismatch /
 # unreadable / '') take the officer tone table (``fact_status``), with ONE change, owner A: 'unreadable' is
 # amber here (the officer drawer had it red, the student screen grey).
+# Review r1 nit 5: this amber is the LIVE rule (``ic_rows``). The key document v1.1 SHADOW path
+# (``v11_ic_rows``, request #90) does not change this table: it takes these rows and turns an unreadable
+# Name / IC No RED afterwards (not on a capped row). So 'partial' here and "red" in ``v11_ic_rows`` are
+# both right: one is today's screen, the other the shadow card. P2b moves the live screen to v1.1.
 _OWN_OVERRIDE = {'unreadable': 'partial'}
 # The earner's card against the income proof (``link_display``): match / mismatch / no_ref.
 _PROOF = {'match': 'verified', 'mismatch': 'not', 'no_ref': 'unknown'}

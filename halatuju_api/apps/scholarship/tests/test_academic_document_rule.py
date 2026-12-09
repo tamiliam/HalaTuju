@@ -214,6 +214,15 @@ class GuardTests(SimpleTestCase):
         amber = [('name', 'partial', 'partial', False)]
         self.assertIs(R.document_rule_answer(_app(tree), _slip(['D'] * SIX), rows=amber), True)
 
+    def test_any_document_still_being_read_cannot_say(self):
+        """Review r1 nit 3: a card with any entry waiting is never Rule not met (nor judged a pass)."""
+        tree = _tree(_results('own', _spm(5)))
+        self.assertIsNone(R.document_rule_answer(_app(tree), _slip(['D'] * SIX), waiting=True))
+        self.assertIsNone(R.document_rule_answer(_app(tree), _slip(['A'] * SIX), waiting=True))
+        stpm = _tree(_results('own', _post(3.0)))
+        self.assertIsNone(R.document_rule_answer(_app(stpm, 'stpm'), None, _higher('2.50'), waiting=True))
+        self.assertIs(R.document_rule_answer(_app(tree), _slip(['D'] * SIX), waiting=False), True)
+
     def test_the_stand_in_holds_what_the_student_holds_and_is_never_a_model(self):
         for held in ('spm', 'stpm', 'matric', 'asasi', 'diploma'):
             p = R._stand_in(held, {'r0': 'A'}, 3.0, 5.0)

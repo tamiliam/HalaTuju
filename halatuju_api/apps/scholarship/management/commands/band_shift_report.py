@@ -8,9 +8,10 @@ New side: the shadow cards (``card_chips.shadow_scores`` -> ``card_points``) and
 Per card it prints an old x new band count matrix, split into open cases (``profile_completed_at`` IS
 NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the two new blocks
 (owner rulings Q2 and Q3: every red card blocks) counted on their own lines, and every open Academic
-Rule not met on its own line. Submitted: how many have a changed card, and the line
-``submitted_added_blocks=N``; the command exits 1 when N > 0 (a submitted student would be blocked anew,
-which must never happen). Both parts: the Academic cards that are Probable only because Name carries
+Rule not met on its own line. Submitted: how many have a changed card, and the lines
+``submitted_added_blocks=N`` and ``submitted_lost_blocks=M`` (a submitted case's shadow list must equal
+today's list exactly); the command exits 1 when N or M > 0 (a submitted student blocked anew, or freed
+from a block today's gate keeps, must never happen). Both parts: the Academic cards that are Probable only because Name carries
 weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``).
 
 PRIVACY: counts and application ids only. Never a name, an IC, an email, a phone or document text.
@@ -52,7 +53,9 @@ def compare_case(app) -> dict:
         old_bands = fact_bands(verdict)
         old_codes = list(consent_blockers(app))
         scores = shadow_scores(app, verdict)
-        stpm_red = getattr(app, 'chosen_pathway', '') == _STPM and bool(scores.get('pathway', {}).get('type_red'))
+        # Normalised as the live ``_offer_blocks`` reads it (review r1 nit 4).
+        pathway = (getattr(app, 'chosen_pathway', '') or '').strip().lower()
+        stpm_red = pathway == _STPM and bool(scores.get('pathway', {}).get('type_red'))
         new_codes = shadow_consent_blockers(app, scores, old_codes, stpm_offer_type_red=stpm_red)
         unguarded = shadow_consent_blockers(_Open(), scores, old_codes, stpm_offer_type_red=stpm_red)
     acad = scores.get('academic') or {}
@@ -82,13 +85,13 @@ def _new_blocked(codes, card):
     return any(c.startswith(card + '_') for c in codes if c in CARD_BLOCK_CODES)
 
 
-def tally(cases) -> dict:
+def band_shift_tally(cases) -> dict:
     """The counts of the report, from ``compare_case`` rows. Pure."""
     t = {'cases': 0, 'open': 0, 'submitted': 0,
          'matrix': {(card, part): Counter() for card in CARDS for part in ('open', 'submitted')},
          'gain': Counter(), 'lose': Counter(), 'gain_reason': Counter(), 'lose_reason': Counter(),
          'new_block': {c: [] for c in NEW_BLOCKS}, 'academic_rule_not_met': [], 'changed': Counter(),
-         'would_block': 0, 'added_ids': [], 'name_shift': {'open': [], 'submitted': []}}
+         'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []}}
     for row in cases:
         part = 'submitted' if row['submitted'] else 'open'
         t['cases'] += 1
@@ -105,9 +108,12 @@ def tally(cases) -> dict:
             if part == 'open':
                 _tally_open_card(t, row, card)
         if part == 'submitted':
-            added = [c for c in row['new_codes'] if c not in row['old_codes'] and c in CARD_BLOCK_CODES]
-            if added:
+            # Review r1 finding 1: a submitted case's shadow list must equal today's exactly, so ANY code
+            # added and ANY code lost is counted (not only the card codes).
+            if any(c not in row['old_codes'] for c in row['new_codes']):
                 t['added_ids'].append(row['id'])
+            if any(c not in row['new_codes'] for c in row['old_codes']):
+                t['lost_ids'].append(row['id'])
             if any(_new_blocked(row['unguarded_codes'], c) and not old_card_blocked(row['old_codes'], c)
                    for c in CARDS):
                 t['would_block'] += 1
@@ -146,10 +152,10 @@ def render_report(t) -> list:
             cells = [m.get((old, new), 0) for new in heads]
             if any(cells):
                 lines.append(f"  {old:<13}" + ' '.join(f"{n:>5}" for n in cells))
-    lines.append('open gain_block ' + _pairs(t['gain'], CARDS))
-    lines.append('open lose_block ' + _pairs(t['lose'], CARDS))
-    lines.append('open gain_block_by_reason ' + _pairs(t['gain_reason'], sorted(t['gain_reason'])))
-    lines.append('open lose_block_by_reason ' + _pairs(t['lose_reason'], sorted(t['lose_reason'])))
+    lines.append('open gain_block ' + _key_counts(t['gain'], CARDS))
+    lines.append('open lose_block ' + _key_counts(t['lose'], CARDS))
+    lines.append('open gain_block_by_reason ' + _key_counts(t['gain_reason'], sorted(t['gain_reason'])))
+    lines.append('open lose_block_by_reason ' + _key_counts(t['lose_reason'], sorted(t['lose_reason'])))
     for code, ids in t['new_block'].items():
         lines.append(f"open {NEW_BLOCKS[code]} ({code})={len(ids)} ids=" + _comma_ids(ids))
     ids = t['academic_rule_not_met']
@@ -157,11 +163,14 @@ def render_report(t) -> list:
     for part, ids in t['name_shift'].items():
         lines.append(f"{part} academic_probable_not_certain_name_weight_2_slip_ic_not_captured={len(ids)} ids="
                      + _comma_ids(ids))
-    lines.append('submitted changed_card ' + _pairs(t['changed'], CARDS))
+    lines.append('submitted changed_card ' + _key_counts(t['changed'], CARDS))
     lines.append(f"submitted_would_block_without_guard={t['would_block']}")
     if t['added_ids']:
         lines.append('submitted_added_block_ids=' + ','.join(str(i) for i in t['added_ids']))
     lines.append(f"submitted_added_blocks={len(t['added_ids'])}")
+    if t['lost_ids']:
+        lines.append('submitted_lost_block_ids=' + ','.join(str(i) for i in t['lost_ids']))
+    lines.append(f"submitted_lost_blocks={len(t['lost_ids'])}")
     return lines
 
 
@@ -169,7 +178,7 @@ def _comma_ids(ids):
     return ','.join(str(i) for i in ids)
 
 
-def _pairs(counter, keys):
+def _key_counts(counter, keys):
     return ' '.join(f"{k}={counter.get(k, 0)}" for k in keys) or '(none)'
 
 
@@ -209,9 +218,9 @@ class Command(BaseCommand):
             for row in rows:
                 for line in case_lines(row):
                     self.stdout.write(line)
-        t = tally(rows)
+        t = band_shift_tally(rows)
         for line in render_report(t):
             self.stdout.write(line)
         self.stdout.write(f"errors={len(errors)}" + (' ' + ','.join(errors) if errors else ''))
-        if t['added_ids']:
+        if t['added_ids'] or t['lost_ids']:
             sys.exit(1)

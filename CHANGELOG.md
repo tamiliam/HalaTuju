@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #90 phase 2 review round 1 fixes (2026-12-09, branch fix/req90-p2-r1, shadow only, not live)
+
+- After submit the shadow block list is today's list exactly (nothing added, nothing dropped), and band_shift_report now also counts submitted cases that lost a code (submitted_lost_blocks, exit 1 when above 0); an offer letter that cannot be read at all counts as missing (all chips red, Can't verify); no Academic Rule not met while a document is still being read; chosen_pathway normalised; helper names made unique; the no-live-change scan now covers all of halatuju_api and attribute access.
+
 ### feat: Request #90 phase 2 part P2b1b - Academic Rule not met read from the document, and the no-live-change proof (2026-12-09, branch feat/req90-phase2, not live, nothing live calls it)
 
 - Shadow only, no version bump, no migration. New apps/scholarship/academic_document_rule.py answers True (Rule not met), False (passes) or None (cannot say) by running the gift's own rules (criteria.tree_of, unchanged) on read-only best-case and worst-case stand-ins built from what the results slip and the higher-results document PRINT (owner rulings a-e: unknown grades and an unknown subject total count as best case; the CGPA floor reads only a cumulative-labelled figure; STPM on the printed PNGK; an unprinted Matric/Asasi co-curricular score ranges 0 to 10; an unprinted merit input is never True). card_chips now sets the Academic card's rule_not_met from it and rebuilds the chips with rule_broken, so the band-shift report's open academic_rule_not_met line gives real counts. New tests: tests/test_academic_document_rule.py, tests/test_req90_shadow_no_live_change.py (the live doors give the same output with the five shadow modules poisoned, and an AST scan finds no live import of them); new cases in tests/test_card_chips.py and tests/test_band_shift_report.py.

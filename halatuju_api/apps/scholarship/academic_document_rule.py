@@ -183,10 +183,12 @@ def _held_of(application):
     return (_courses().results_held(profile) or 'spm') if profile else 'spm'
 
 
-def document_rule_answer(application, slip_doc=None, higher_doc=None, rows=()):
+def document_rule_answer(application, slip_doc=None, higher_doc=None, rows=(), *, waiting=False):
     """True (Rule not met), False (passes) or None (cannot say) for the Academic card. ``rows`` are the
-    card's chip rows ``(field, status, reason, capped)``; a red Name or Type among them gives None."""
-    if _red_name_or_type(rows):
+    card's chip rows ``(field, status, reason, capped)``; a red Name or Type among them gives None.
+    ``waiting`` (any of the card's documents still being read) gives None too (review r1 nit 3): a
+    document still being read never blocks, so no Rule not met is judged until every read is in."""
+    if waiting or _red_name_or_type(rows):
         return None
     cohort = getattr(application, 'cohort', None)
     if cohort is None:

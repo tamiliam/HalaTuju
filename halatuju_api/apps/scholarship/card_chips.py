@@ -18,7 +18,7 @@ from . import academic_document_rule, card_points, requirements
 from .card_blocks import CARDS
 from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_rows, v11_slip_rows
 from .doc_chips_identity import v11_ic_rows
-from .doc_chips_offer import is_empty, is_unread, v11_offer_rows
+from .doc_chips_offer import is_empty, is_unread, v11_offer_rows, v11_wholly_unreadable
 from .document_snapshot import latest_doc, snapshot_unless_open
 
 #: The live verdict's disqualifier codes that are a Pathway rule failing (key document: a funded or
@@ -109,19 +109,25 @@ def academic_card_input(application, required, s) -> dict | None:
     if not acad:
         return None
     rows = [r for e in acad for r in e['rows']]
-    broken = academic_document_rule.document_rule_answer(application, slip_doc, higher_doc, rows) is True
+    waiting = any(e['waiting'] for e in acad)
+    broken = academic_document_rule.document_rule_answer(application, slip_doc, higher_doc, rows,
+                                                         waiting=waiting) is True
     if broken:
         acad = _academic_entries(required, s, slip_doc, higher_doc, True)
-    return {'routes': [acad], 'waiting': any(e['waiting'] for e in acad), 'rule_not_met': broken,
+    return {'routes': [acad], 'waiting': waiting, 'rule_not_met': broken,
             'type_red': False}
 
 
 def offer_entry(doc, s, course_breaks_rule=False):
-    """The offer letter, and whether its Type chip is red (not an official offer)."""
+    """The offer letter, and whether its Type chip is red (not an official offer). A letter that cannot be
+    read at all (``v11_wholly_unreadable``, key document line 90) counts as missing: every chip red, Can't
+    verify, and no Type is judged on it (a letter we cannot read is not called not-official)."""
     if doc is None:
         return _missing('offer'), False
     p = doc_payload(doc, s)
     c = p['pathway_check'] if isinstance(p['pathway_check'], dict) else {}
+    if v11_wholly_unreadable(p, c):
+        return _missing('offer'), False
     waiting = is_empty(c) or is_unread(c)
     rows = [] if waiting else v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule)
     type_red = any(r[0] == 'type' and r[1] == 'not' for r in v11_offer_rows(p, c))

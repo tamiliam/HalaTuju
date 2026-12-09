@@ -75,6 +75,71 @@ class AdapterTests(TestCase):
             self.assertEqual(C.higher_track(mock.Mock(results_kind=kind)), 'higher')
 
 
+def read_offer(app, fields, verdict='ok'):
+    """An offer letter with a stored read (synthetic values only)."""
+    from django.utils import timezone
+    return create_document(app, 'offer_letter', storage_path='test/offer.pdf', vision_run_at=timezone.now(),
+                           vision_fields={'fields': fields, 'warnings': [], 'student_verdict': verdict,
+                                          'error': ''})
+
+
+class WhollyUnreadableOfferTests(TestCase):
+    """Review r1 finding 2 (key document line 90): an offer letter that cannot be read AT ALL counts as
+    missing (every chip red, Can't verify). Only-the-Name-unreadable keeps ruling Q2."""
+
+    def setUp(self):
+        self.app = make_application('shortlisted')
+
+    def _pathway(self):
+        entry = C.card_inputs(self.app)['pathway']['routes'][0][0]
+        return entry, C.shadow_scores(self.app, [])['pathway']
+
+    def _today_blocks_unreadable(self):
+        from apps.scholarship.services.blockers import document_unreadable_blockers
+        return 'offer_letter_unreadable' in document_unreadable_blockers(self.app)
+
+    def test_a_read_that_failed_counts_as_missing(self):
+        create_document(self.app, 'offer_letter', storage_path='test/offer.pdf',
+                        vision_fields={'fields': {}, 'warnings': [], 'student_verdict': 'unreadable',
+                                       'error': 'bad image', 'service_error': False})
+        entry, score = self._pathway()
+        self.assertTrue(entry['missing'])
+        self.assertEqual(score['band'], UNVERIFIABLE)
+        self.assertFalse(score['type_red'])
+        self.assertTrue(self._today_blocks_unreadable())          # the two agree: today blocks it too
+
+    def test_name_and_ic_unreadable_and_nothing_else_read_counts_as_missing(self):
+        read_offer(self.app, {}, verdict='wrong_doc')
+        entry, score = self._pathway()
+        self.assertTrue(entry['missing'])
+        self.assertEqual(score['band'], UNVERIFIABLE)
+        self.assertTrue(self._today_blocks_unreadable())
+
+    def test_only_the_name_unreadable_keeps_ruling_q2(self):
+        nric = self.app.profile.nric
+        read_offer(self.app, {'candidate_nric': nric, 'programme': 'DIPLOMA SAMPLE',
+                              'institution': 'POLITEKNIK SAMPLE'})
+        entry, score = self._pathway()
+        self.assertFalse(entry['missing'])
+        rows = {r[0]: r[1:3] for r in entry['rows']}
+        self.assertEqual(rows['name'], ('not', 'unreadable'))      # Q2: Name red
+        self.assertNotEqual(rows['ic_no'][0], 'not')               # IC No is not red
+        self.assertLess(score['points'], card_points_missing())
+
+    def test_a_service_outage_is_waiting_never_missing(self):
+        create_document(self.app, 'offer_letter', storage_path='test/offer.pdf',
+                        vision_fields={'fields': {}, 'warnings': [], 'student_verdict': 'review_manually',
+                                       'error': 'quota', 'service_error': True})
+        entry, score = self._pathway()
+        self.assertFalse(entry['missing'])
+        self.assertTrue(entry['waiting'])
+
+
+def card_points_missing():
+    from apps.scholarship.card_points import missing_points
+    return missing_points('offer')
+
+
 class AcademicRuleFromTheDocumentTests(TestCase):
     """P2b1: Academic Rule not met comes from what the slip SHOWS (``academic_document_rule``)."""
 

@@ -11,9 +11,10 @@ Two proofs, synthetic data only:
    are POISONED (``sys.modules[name] = None`` and the attribute dropped from the parent package, so any
    import of them raises) and the same doors are called again on freshly loaded rows. The outputs must be
    equal. A test first proves the poison bites: importing each poisoned module raises.
-2. Static. No module under ``apps/`` (tests and the shadow modules themselves aside) imports a shadow
-   module or names one in a string (an ``import_module`` / ``call_command`` by name), so a live module
-   cannot hold a reference taken before the poison.
+2. Static. No module under ``halatuju_api/`` (tests and the shadow modules themselves aside) imports a
+   shadow module, names one in a string (an ``import_module`` / ``call_command`` by name) or reaches one as
+   a package attribute (``scholarship.card_points``), so a live module cannot hold a reference taken before
+   the poison (review r1 nit 7 widened the scan from ``apps/`` and added the attribute check).
 """
 import ast
 import importlib
@@ -33,6 +34,9 @@ SHADOW = ('apps.scholarship.card_points', 'apps.scholarship.card_blocks', 'apps.
           'apps.scholarship.academic_document_rule',
           'apps.scholarship.management.commands.band_shift_report')
 APPS_DIR = Path(__file__).resolve().parents[2]          # halatuju_api/apps
+API_DIR = APPS_DIR.parent                                # halatuju_api (the static scan's root)
+#: Folders the static scan skips: tests, and anything that is not our source.
+_SKIP_DIRS = frozenset({'tests', '__pycache__', 'node_modules', '.venv', 'venv', '.pytest_cache'})
 FAKE_URL = 'https://storage.invalid/signed'
 
 
@@ -63,6 +67,15 @@ class _Poisoned:
 
 
 _MISSING = object()
+
+
+def _dotted(node):
+    """``a.b.c`` of a Name / Attribute chain, or '?' for anything else (a call, a subscript)."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return f'{_dotted(node.value)}.{node.attr}'
+    return '?'
 
 
 def _plain(value):
@@ -264,6 +277,12 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if node.value in SHADOW or node.value in leaves:
                     found.append(f'string {node.value!r}')
+            elif isinstance(node, ast.Attribute) and node.attr in leaves:
+                # Review r1 nit 7: ``scholarship.card_points`` (a module reached as an attribute of its
+                # package, never imported by name). Only ``self.`` / ``cls.`` attributes are let through.
+                base = _dotted(node.value)
+                if base not in ('self', 'cls'):
+                    found.append(f'attribute {base}.{node.attr}')
         return found
 
     def test_the_scan_sees_a_shadow_import(self):
@@ -273,12 +292,32 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
         hits = self._hits(APPS_DIR / 'scholarship' / 'card_chips.py')
         self.assertIn('apps.scholarship.card_points', hits)
 
+    def test_the_scan_sees_attribute_access(self):
+        src = ('from apps import scholarship\n'
+               'import apps.scholarship\n'
+               'x = scholarship.card_points.card_score\n'
+               'y = apps.scholarship.academic_document_rule\n'
+               'z = self.card_chips\n')
+        with mock.patch.object(Path, 'read_text', return_value=src):
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+        self.assertEqual(sorted(hits), ['attribute apps.scholarship.academic_document_rule',
+                                        'attribute scholarship.card_points'])
+
+    def test_the_scan_covers_all_of_halatuju_api(self):
+        scanned = {p.relative_to(API_DIR).parts[0] for p in self._live_files()}
+        self.assertTrue({'apps', 'halatuju', 'scripts', 'manage.py'} <= scanned, scanned)
+
+    def _live_files(self):
+        for path in sorted(API_DIR.rglob('*.py')):
+            parts = path.relative_to(API_DIR).parts
+            if _SKIP_DIRS.intersection(parts) or path in self.SHADOW_FILES:
+                continue
+            yield path
+
     def test_no_live_module_imports_a_shadow_module(self):
         offenders = {}
-        for path in sorted(APPS_DIR.rglob('*.py')):
-            if 'tests' in path.relative_to(APPS_DIR).parts or path in self.SHADOW_FILES:
-                continue
+        for path in self._live_files():
             hits = self._hits(path)
             if hits:
-                offenders[str(path.relative_to(APPS_DIR))] = hits
+                offenders[str(path.relative_to(API_DIR))] = hits
         self.assertEqual(offenders, {}, 'a live module reaches a shadow module (request #90 is shadow only)')

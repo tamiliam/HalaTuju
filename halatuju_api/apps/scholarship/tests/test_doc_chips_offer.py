@@ -520,3 +520,40 @@ class V11OfferRowsTests(SimpleTestCase):
             with self.subTest(**kw):
                 d = offer(**kw)
                 self.assertEqual(F.v11_offer_rows(d, d['pathway_check']), F.offer_rows(d, d['pathway_check']))
+
+
+class V11WhollyUnreadableTests(SimpleTestCase):
+    """Review r1 finding 2 (key document line 90): a letter that cannot be read AT ALL counts as missing."""
+
+    def test_the_stored_read_says_unreadable(self):
+        d = {'doc_type': 'offer_letter', 'vision_fields': {'student_verdict': 'unreadable', 'fields': {}},
+             'pathway_check': {'name': 'unreadable', 'ic': 'unreadable'}}
+        self.assertTrue(F.v11_wholly_unreadable(d, d['pathway_check']))
+        self.assertTrue(F.v11_wholly_unreadable(d, {}))           # the stored verdict alone is enough
+
+    def test_name_and_ic_unreadable_with_nothing_else_read(self):
+        d = offer(name='unreadable', ic='unreadable', reporting_date='', reporting_official=False,
+                  pathway='unknown', programme='', institution='', switched_from=None)
+        self.assertTrue(F.v11_wholly_unreadable(d, d['pathway_check']))
+
+    def test_anything_else_read_is_not_wholly_unreadable(self):
+        for key in ('candidate_name', 'candidate_nric', 'programme', 'institution', 'issuer', 'offer_date',
+                    'intake', 'reporting_date', 'address', 'stream', 'bidang'):
+            with self.subTest(key=key):
+                d = offer(name='unreadable', ic='unreadable', **{'reporting_date': '', key: 'SAMPLE'})
+                self.assertFalse(F.v11_wholly_unreadable(d, d['pathway_check']))
+
+    def test_only_the_name_unreadable_keeps_ruling_q2(self):
+        for ic in ('match', 'pending', 'not_printed', 'mismatch'):
+            with self.subTest(ic=ic):
+                d = offer(name='unreadable', ic=ic, reporting_date='')
+                self.assertFalse(F.v11_wholly_unreadable(d, d['pathway_check']))
+        d = offer(ic='unreadable', reporting_date='')                   # Name read, IC not: not wholly
+        self.assertFalse(F.v11_wholly_unreadable(d, d['pathway_check']))
+
+    def test_unread_or_a_non_dict_check_is_not_wholly_unreadable(self):
+        d = offer(name='pending', ic='pending', reporting_date='')
+        self.assertFalse(F.v11_wholly_unreadable(d, d['pathway_check']))
+        self.assertFalse(F.v11_wholly_unreadable({'doc_type': 'offer_letter'}, None))
+        d = {'doc_type': 'offer_letter', 'vision_fields': {'student_verdict': 'review_manually'}}
+        self.assertFalse(F.v11_wholly_unreadable(d, {}))

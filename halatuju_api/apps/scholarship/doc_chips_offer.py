@@ -190,6 +190,30 @@ def rows_for(doc):
 # - Reporting date costs 0: a blank one is GREY, reason 'not_shown' ("we ask for it"), never amber.
 V11_RULE_NOT_MET = 'rule_not_met'
 
+#: The values a letter's read copies off the page (``pathway_engine.student_offer_check``). When none of them
+#: was read, besides an unreadable Name and IC No, the read found nothing on the letter.
+_V11_READ_VALUES = ('candidate_name', 'candidate_nric', 'programme', 'institution', 'stream', 'bidang',
+                    'issuer', 'offer_date', 'intake', 'reporting_date', 'address')
+
+
+def v11_wholly_unreadable(doc, c) -> bool:
+    """Key document v1.1 line 90 (review r1 finding 2): a letter that cannot be read AT ALL counts as MISSING
+    (every chip red, Can't verify). True when the stored read says so (student verdict 'unreadable'), or when
+    Name AND IC No are both 'unreadable' and nothing else was read off the letter.
+
+    Built on the SAME word today's gate reads for ``offer_letter_unreadable`` (``services/blockers.py``,
+    ``document_unreadable_blockers``: ``student_offer_check(offer)['name'] == 'unreadable'``, which is this
+    check's ``name``), narrowed: every letter this returns True for, today's gate also holds. A letter where
+    only the Name cannot be read is NOT wholly unreadable: it keeps ruling Q2 (Name red, IC No amber / grey)."""
+    vf = _get(doc, 'vision_fields')
+    if _word(_get(vf, 'student_verdict')) == 'unreadable':
+        return True
+    if not isinstance(c, dict):
+        return False
+    if _word(_get(c, 'name')) != 'unreadable' or _word(_get(c, 'ic')) != 'unreadable':
+        return False
+    return not any(_trim(_get(c, k)) for k in _V11_READ_VALUES)
+
 
 def v11_offer_rows(doc, c, course_breaks_rule=False):
     """The offer letter's rows under key document v1.1 (see above)."""

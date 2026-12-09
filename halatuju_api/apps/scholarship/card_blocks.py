@@ -6,7 +6,8 @@ The rules:
 
 - A red CARD blocks (Can't verify or Rule not met). A red chip alone does not: the points decide the card.
 - A document still being read never blocks (it adds no points; the card's ``waiting`` flag is display only).
-- Nothing new blocks after submit: when ``profile_completed_at`` is set, no card block is added.
+- Nothing new blocks after submit: when ``profile_completed_at`` is set, the shadow list IS today's list
+  (nothing added, nothing dropped; review r1 finding 1).
 - System blocks stay exactly as today and are named as system blocks (ruling Q5): the form steps and our
   own "IC check service down" (``ic_service_down``). The minor's guardian check and the closed round are
   enforced in ``views/consent.py`` / ``confirmation.py``, not by the gate's code list, and stay there.
@@ -95,9 +96,16 @@ def carried_blocks(old_codes):
 
 
 def shadow_consent_blockers(application, scores, old_codes, *, stpm_offer_type_red=False):
-    """The gate's code list as P2c would give it: system blocks, then the card blocks (none after submit),
-    then the carried codes (Income), each once. ``old_codes`` is today's ``consent_blockers`` list."""
-    submitted = getattr(application, 'profile_completed_at', None) is not None
+    """The gate's code list as P2c would give it. ``old_codes`` is today's ``consent_blockers`` list.
+
+    Submitted (``profile_completed_at`` set): today's list EXACTLY, each once (review r1 finding 1, plan
+    "Submitted unaffected"). Today's rule is kept after submit: nothing is added and nothing is dropped
+    (today's gate still sets, after submit, a missing document, an IC identity red, a red or unreadable
+    document; only ``offer_not_official`` is open-only, and today's list already leaves it out).
+
+    Open: system blocks, then the card blocks, then the carried codes (Income), each once."""
+    if getattr(application, 'profile_completed_at', None) is not None:
+        return list(dict.fromkeys(old_codes))
     codes = system_blocks(old_codes) + card_block_reasons(
-        scores, submitted=submitted, stpm_offer_type_red=stpm_offer_type_red) + carried_blocks(old_codes)
+        scores, submitted=False, stpm_offer_type_red=stpm_offer_type_red) + carried_blocks(old_codes)
     return list(dict.fromkeys(codes))

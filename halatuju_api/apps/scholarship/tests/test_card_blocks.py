@@ -64,6 +64,20 @@ class SubmittedTests(SimpleTestCase):
         new = B.shadow_consent_blockers(SUBMITTED, reds, old)
         self.assertEqual([c for c in new if c not in old], [])
 
+    def test_a_submitted_student_keeps_todays_list_exactly(self):
+        """Review r1 finding 1 (a): today's rule is kept after submit; nothing added, nothing dropped."""
+        old = ['results_slip_missing']
+        self.assertEqual(B.shadow_consent_blockers(SUBMITTED, {'academic': score(UNVERIFIABLE)}, old), old)
+        self.assertEqual(B.shadow_consent_blockers(SUBMITTED, {}, old), old)    # card not scored: still kept
+        old = ['quiz_incomplete', 'ic_missing', 'results_slip_unreadable', 'offer_letter_mismatch',
+               'offer_letter_unreadable', 'ic_name_mismatch', 'income_document_unreadable', 'ic_missing']
+        reds = {c: score(UNVERIFIABLE) for c in B.CARDS}
+        for scores in ({}, reds, {c: score(CERTAIN) for c in B.CARDS}):
+            with self.subTest(scores=sorted(scores)):
+                self.assertEqual(B.shadow_consent_blockers(SUBMITTED, scores, old, stpm_offer_type_red=True),
+                                 list(dict.fromkeys(old)))
+        self.assertEqual(B.shadow_consent_blockers(SUBMITTED, reds, []), [])
+
     def test_open_case_gets_the_card_blocks(self):
         reds = {'identity': score(UNVERIFIABLE)}
         self.assertIn(B.IDENTITY_UNVERIFIABLE, B.shadow_consent_blockers(OPEN, reds, ['ic_unreadable']))
