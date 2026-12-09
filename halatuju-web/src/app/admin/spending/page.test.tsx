@@ -915,13 +915,6 @@ describe('who may open it', () => {
     }
   })
 
-  it('refuses finance, unlike the Payments page next door', () => {
-    // ⚠ `_b40_scope` promises a finance admin never sees student data beyond the Payments
-    // allowlist. This screen carries names beside purchases, so the pair must stay apart.
-    expect(canAccess('/admin/payments', 'finance')).toBe(true)
-    expect(canAccess('/admin/spending', 'finance')).toBe(false)
-  })
-
   it('refuses a reviewer and a partner', () => {
     expect(canAccess('/admin/spending', 'reviewer')).toBe(false)
     expect(canAccess('/admin/spending', 'partner')).toBe(false)

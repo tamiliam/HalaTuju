@@ -26,6 +26,7 @@ export const roleQc: ManualChapter = {
     },
     {
       anchor: 'qc-overview',
+      perm: 'qc',
       title: 'Where you land: the queue',
       body: (
         <>Signing in brings you to <strong>Overview</strong>, the first entry under your gift in the menu. It

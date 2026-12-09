@@ -47,7 +47,7 @@ export function hasPerm(
 
 /** The roles whose access is a permission SET — the server's `TEAM_ROLES`, held by the drift test.
  *  The organisation admin (a fixed lead tier), a super and a referral partner are not in it. */
-export const TEAM_ROLES = ['admin', 'finance', 'qc', 'reviewer'] as const
+export const TEAM_ROLES = ['admin', 'reviewer'] as const   // S6c: finance and qc are retired labels (read as these two)
 
 /**
  * May this person open a registry row? NAVKEYS (owner 2026-11-15: "there is admin, and there are permissions,

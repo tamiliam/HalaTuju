@@ -43,7 +43,7 @@ function preset(name: string): Payload {
 }
 
 /** Every STANDARD preset (the brief's list), plus the three that mentor. */
-const PRESETS = ['super', 'org_admin', 'admin', 'finance', 'reviewer', 'qc', 'mentor', 'partner', 'source_partner',
+const PRESETS = ['super', 'org_admin', 'admin', 'reviewer', 'mentor', 'partner', 'source_partner',
   'member', 'org_admin_mentor', 'admin_mentor', 'reviewer_mentor']
 
 const LIVE: Record<'requests' | 'billing', ProbeState> = { requests: 'live', billing: 'live' }
@@ -78,7 +78,8 @@ describe('NAVKEYS: every standard preset gets the same menu, routes and landing 
   const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')) as Record<string, Record<string, unknown>>
 
   it('pins every standard preset, and no other', () => {
-    expect(Object.keys(before)).toEqual(PRESETS)
+    // S6c: the finance and qc presets are retired; their old rows stay in the fixture, unread.
+    expect(Object.keys(before).filter((k) => k !== 'finance' && k !== 'qc')).toEqual(PRESETS)
   })
 
   it.each(PRESETS)('%s: identical to before (no declared move)', (name) => {
@@ -145,7 +146,7 @@ describe('NAVKEYS: a key granted by hand opens its row; a key unticked shuts it'
   })
 
   it('no page_keys opens no row with a door; no permissions opens no row on a key; the KIND rows stay', () => {
-    for (const name of ['super', 'org_admin', 'admin', 'finance']) {
+    for (const name of ['super', 'org_admin', 'admin']) {
       const p = preset(name)
       const noDoors = menu({ ...p, page_keys: undefined })
       // A row that ALSO lists the role (Programmes, the landing) stays by its role.

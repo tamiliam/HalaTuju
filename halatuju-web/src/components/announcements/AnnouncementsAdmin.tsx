@@ -12,6 +12,7 @@ import {
 import TableFrame, { TH } from '@/components/admin/TableFrame'
 import PanelTabs from '@/components/admin/PanelTabs'
 import AnnouncementForm from './AnnouncementForm'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * Programme → **Announcements** (student maintenance S8, 2026-11-01; the AnnouncementsAdmin board).
@@ -155,7 +156,7 @@ export default function AnnouncementsAdmin({ programme }: { programme?: string }
                         )}
                         <span className="block text-xs text-ground-500">
                           {by && (a.author.role
-                            ? t(`${K}.byRole`, { name: by, role: t(`admin.role.${a.author.role}`) })
+                            ? t(`${K}.byRole`, { name: by, role: t(`admin.role.${teamLabelRole(a.author.role)}`) })
                             : t(`${K}.by`, { name: by }))}
                           {a.edited_at ? ` · ${t(`${K}.edited`, { date: formatDate(a.edited_at) })}` : ''}
                         </span>

@@ -40,7 +40,7 @@ describe('the cool-off buttons follow the served flags', () => {
 
   it('a served false hides the control whatever the role', async () => {
     const app = { ...buildApplicationDetail('rejected', {}), can_write: false, can_cancel_decline: false }
-    renderCockpit({ role: 'qc', app })
+    renderCockpit({ role: 'reviewer', app })
     await loaded()
     expect(screen.queryByRole('button', CANCEL)).toBeNull()
   })

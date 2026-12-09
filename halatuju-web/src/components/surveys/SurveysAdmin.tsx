@@ -15,6 +15,7 @@ import TableFrame, { TH } from '@/components/admin/TableFrame'
 import PanelTabs from '@/components/admin/PanelTabs'
 import SurveyForm from './SurveyForm'
 import { audienceLabel, giftHref } from './shared'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * Programme → **Surveys** (student maintenance S9, 2026-11-02; the SurveysAdmin board).
@@ -139,7 +140,7 @@ export default function SurveysAdmin({ programme }: { programme?: string }) {
                         <span className="font-medium text-ground-900 break-words">{s.title}</span>
                         <span className="block text-xs text-ground-500">
                           {[t(s.questions.length === 1 ? `${K}.oneQuestion` : `${K}.questions`, { count: String(s.questions.length) }),
-                            by ? (s.author.role ? t(`${K}.byRole`, { name: by, role: t(`admin.role.${s.author.role}`) })
+                            by ? (s.author.role ? t(`${K}.byRole`, { name: by, role: t(`admin.role.${teamLabelRole(s.author.role)}`) })
                               : t(`${K}.by`, { name: by })) : '',
                             s.locked ? t(`${K}.locked`) : ''].filter(Boolean).join(' · ')}
                         </span>

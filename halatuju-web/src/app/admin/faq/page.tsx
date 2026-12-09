@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useAdminAuth } from '@/lib/admin-auth-context'
-import { manualRole } from '@/content/manual'
+import { manualRole, manualPerms } from '@/content/manual'
 import {
   FAQ, defaultFaqAudiences, canSeeAllFaq, ALL_FAQ_AUDIENCES, AUDIENCE_LABEL, type QA,
 } from '@/content/manual/faq'
@@ -46,7 +46,7 @@ function Section({ audience }: { audience: Audience }) {
 export default function AdminFaqPage() {
   const { role } = useAdminAuth()
   const mr = useMemo(() => manualRole(role), [role])
-  const defaults = useMemo(() => defaultFaqAudiences(mr), [mr])
+  const defaults = useMemo(() => defaultFaqAudiences(mr, manualPerms(role)), [mr, role])
   const canWiden = canSeeAllFaq(mr)
   const [showAll, setShowAll] = useState(false)
 
