@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Known side effect: a Tamil reader now sees the Bahasa Melayu STPM subject names on the STPM results page, not the Tamil names. SPM names were already in Bahasa Melayu for Tamil.
 - The application review summary and the course requirement cards still follow the reader's language (the owner chose the 3 pages only).
 - Tests: new cases in the three page test files (BM names for English and Tamil readers, A to Z order, a saved pick stays selected).
+- The 2 TD-388 hydration tests (`settings/page.hydration.test.tsx`) now pin the Bahasa Melayu names (owner ruling Q2 = A).
 
 ### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
 
