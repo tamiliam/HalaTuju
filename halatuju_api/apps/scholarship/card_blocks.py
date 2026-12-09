@@ -12,10 +12,10 @@ The rules:
   enforced in ``views/consent.py`` / ``confirmation.py``, not by the gate's code list, and stay there.
 - Income is out of P2a: every income code of today's gate is carried unchanged.
 
-Every card block carries a reason code. The owner has not ruled on two of them yet (owner questions Q2 and
-Q3), so they are tagged CONTESTED and the report counts them on their own: an Academic Rule not met, and a
-not-official offer of an STPM student (today's gate never blocks an STPM student on the offer). The key
-document's rule (every red card blocks) is what is built.
+Every card block carries a reason code. The owner ruled (questions Q2 and Q3) that every red card blocks, so
+two blocks today's gate never sets are NEW BLOCKS, and the report still counts them on their own lines: an
+Academic Rule not met, and a not-official offer of an STPM student (today's gate never blocks an STPM
+student on the offer).
 """
 from __future__ import annotations
 
@@ -23,13 +23,15 @@ from .fact_bands import RULE_NOT_MET, UNVERIFIABLE
 
 IDENTITY_UNVERIFIABLE = 'identity_unverifiable'
 ACADEMIC_UNVERIFIABLE = 'academic_unverifiable'
-ACADEMIC_RULE_NOT_MET = 'academic_rule_not_met'          # contested: owner question Q2
+ACADEMIC_RULE_NOT_MET = 'academic_rule_not_met'          # new block (owner ruling Q2: it blocks)
 PATHWAY_UNVERIFIABLE = 'pathway_unverifiable'
 PATHWAY_RULE_NOT_MET = 'pathway_rule_not_met'
-PATHWAY_OFFER_NOT_OFFICIAL_STPM = 'pathway_offer_not_official_stpm'   # contested: owner question Q3
+PATHWAY_OFFER_NOT_OFFICIAL_STPM = 'pathway_offer_not_official_stpm'   # new block (owner ruling Q3: it blocks)
 CARD_BLOCK_CODES = (IDENTITY_UNVERIFIABLE, ACADEMIC_UNVERIFIABLE, ACADEMIC_RULE_NOT_MET,
                     PATHWAY_UNVERIFIABLE, PATHWAY_RULE_NOT_MET, PATHWAY_OFFER_NOT_OFFICIAL_STPM)
-CONTESTED = (ACADEMIC_RULE_NOT_MET, PATHWAY_OFFER_NOT_OFFICIAL_STPM)
+#: The blocks today's gate never sets, each with its report wording (counted on its own line).
+NEW_BLOCKS = {ACADEMIC_RULE_NOT_MET: 'new block: academic rule not met',
+              PATHWAY_OFFER_NOT_OFFICIAL_STPM: 'new block: STPM offer not official'}
 
 _CODE = {('identity', UNVERIFIABLE): IDENTITY_UNVERIFIABLE,
          ('identity', RULE_NOT_MET): IDENTITY_UNVERIFIABLE,     # no rules on this card; never reached

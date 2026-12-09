@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from . import card_points, requirements
 from .card_blocks import CARDS
-from .doc_chips_academic import read_check, v11_higher_rows, v11_slip_rows
+from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_rows, v11_slip_rows
 from .doc_chips_identity import v11_ic_rows
 from .doc_chips_offer import is_empty, is_unread, v11_offer_rows
 from .document_snapshot import latest_doc, snapshot_unless_open
@@ -86,7 +86,7 @@ def higher_entry(doc, s):
     track = higher_track(doc)
     p = doc_payload(doc, s)
     c = read_check(p)
-    return _entry(track, [] if c is None else v11_higher_rows(p, c), c is None)
+    return _entry(track, [] if c is None else v11_higher_rows(p, c, stpm=track == 'stpm'), c is None)
 
 
 def offer_entry(doc, s, course_breaks_rule=False):
@@ -136,11 +136,34 @@ def verdict_rule_codes(verdict) -> set:
             for it in (f.get('unresolved') or []) if isinstance(it, dict)}
 
 
+def _name_weight_one_points(entry) -> int:
+    """An entry's points as if Name kept weight 1 where the IC No chip is grey ONLY because our slip read
+    does not keep the printed IC (``slip_ic_not_captured``). Report arithmetic, never a band."""
+    rows = entry.get('rows') or ()
+    if entry.get('missing') or not any(r[0] == 'ic' and r[2] == SLIP_IC_NOT_CAPTURED for r in rows):
+        return card_points.entry_points(entry)
+    weights = card_points.WEIGHTS[entry['track']]
+    return sum(card_points.chip_cost(r[1], weights.get(r[0], 0)) for r in rows)
+
+
+def slip_ic_name_shift(routes, score) -> bool:
+    """True when the card is Probable but would be Certain if Name kept weight 1 on the slips whose IC we
+    do not capture (lead, 9 Dec: the band_shift_report count line). Counts only; changes no band."""
+    if not score or score.get('band') != card_points.PROBABLE:
+        return False
+    routes = [r for r in (routes or ()) if r]
+    alt = min(sum(_name_weight_one_points(e) for e in r) for r in routes)
+    return card_points.points_band(alt) == card_points.CERTAIN
+
+
 def shadow_scores(application, verdict) -> dict:
-    """``{card: card_points.card_score + 'type_red'}`` for Identity, Academic and Pathway."""
+    """``{card: card_points.card_score + 'type_red'}`` for Identity, Academic and Pathway; the Academic
+    card also carries ``slip_ic_name_shift`` (report only)."""
     out = {}
     for card, inp in card_inputs(application, verdict_rule_codes(verdict)).items():
         score = card_points.card_score(inp['routes'], rule_not_met=inp['rule_not_met'], waiting=inp['waiting'])
         if score is not None and card in CARDS:
             out[card] = dict(score, type_red=inp['type_red'])
+            if card == 'academic':
+                out[card]['slip_ic_name_shift'] = slip_ic_name_shift(inp['routes'], score)
     return out

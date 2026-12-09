@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 phase 2 part P2b1 (first half) - Identity table test, slip IC reason, new-block wording (2026-12-09, branch feat/req90-phase2, not live, nothing live calls it)
+
+- Shadow only, no version bump, no migration. The grey IC No chip of an SPM slip or an STPM result now says slip_ic_not_captured (the IC is printed but our read does not keep it); Matriculation, Asasi and Diploma results keep not_read. The band-shift report renames the two owner-ruled blocks to "new block: academic rule not met" and "new block: STPM offer not official", prints every open Academic Rule not met on its own line, and counts (open and submitted apart, ids only) the Academic cards that are Probable only because Name carries weight 2 under slip_ic_not_captured. New test tests/test_card_points_identity_table.py checks the key document's 27-row Identity table with literal bands. The document-grades helper and the no-live-change proof are the second half (P2b1b).
+
 ### feat: Request #90 phase 2 part P2a - the card points rules built beside the live engine (2026-12-09, branch feat/req90-phase2, not live, nothing live calls it)
 
 - Key document v1.1 (request #90; halatuju_api/docs/card-points-system.html). New: card_points.py (weights, scale, the route with fewer points), card_blocks.py (a red card blocks, a red chip alone does not, nothing added after submit, system blocks unchanged, contested reasons Q2 / Q3 with their own codes), card_chips.py (the one chip adapter, stored reads only, ruling Q7), v1.1 chip rules in doc_chips_identity / academic / offer, and the read-only band_shift_report command (counts and ids only; prints submitted_added_blocks=N, exits 1 when N > 0). build_verdict, consent_blockers, blockers.py, serializers and the web are unchanged; no version bump, no migration.

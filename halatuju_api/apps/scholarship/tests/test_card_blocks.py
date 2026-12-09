@@ -44,11 +44,14 @@ class RedCardTests(SimpleTestCase):
         s = P.card_score([[{'track': 'ic', 'rows': []}]], waiting=True)
         self.assertEqual(B.card_block_reasons({'identity': s}, submitted=False), [])
 
-    def test_contested_reasons_are_tagged(self):
-        self.assertEqual(set(B.CONTESTED), {B.ACADEMIC_RULE_NOT_MET, B.PATHWAY_OFFER_NOT_OFFICIAL_STPM})
+    def test_new_block_reasons_are_tagged(self):
+        self.assertEqual(B.NEW_BLOCKS, {B.ACADEMIC_RULE_NOT_MET: 'new block: academic rule not met',
+                                        B.PATHWAY_OFFER_NOT_OFFICIAL_STPM: 'new block: STPM offer not official'})
         self.assertEqual(B.card_block_reasons({'pathway': score(UNVERIFIABLE)}, submitted=False,
                                               stpm_offer_type_red=True), [B.PATHWAY_OFFER_NOT_OFFICIAL_STPM])
-        # An STPM Rule not met is not the contested offer reason.
+        self.assertEqual(B.card_block_reasons({'academic': score(RULE_NOT_MET)}, submitted=False),
+                         [B.ACADEMIC_RULE_NOT_MET])
+        # An STPM Rule not met is not the new STPM offer block.
         self.assertEqual(B.card_block_reasons({'pathway': score(RULE_NOT_MET)}, submitted=False,
                                               stpm_offer_type_red=True), [B.PATHWAY_RULE_NOT_MET])
 

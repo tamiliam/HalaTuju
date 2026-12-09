@@ -363,11 +363,24 @@ class V11AcademicRowsTests(SimpleTestCase):
     def test_the_ic_no_chip(self):
         d = slip()
         c = d['academic_check']
-        self.assertEqual(self._st(A.v11_slip_rows(d, c))['ic'], ('unknown', 'not_read'))   # never read today
+        # Never read today: grey, reason slip_ic_not_captured (printed on the slip, not kept by our read).
+        self.assertEqual(self._st(A.v11_slip_rows(d, c))['ic'], ('unknown', 'slip_ic_not_captured'))
         self.assertEqual(self._st(A.v11_slip_rows(d, c, ic_status='match'))['ic'][0], 'verified')
         self.assertEqual(self._st(A.v11_slip_rows(d, c, ic_status='mismatch'))['ic'][0], 'not')
         self.assertEqual(self._st(A.v11_higher_rows(higher(), higher()['higher_check'],
                                                     ic_status='not_printed'))['ic'], ('unknown', 'not_printed'))
+
+    def test_slip_ic_not_captured_only_on_spm_and_stpm(self):
+        """Lead, 9 Dec: the grey IC No chip of an SPM slip or an STPM result carries slip_ic_not_captured;
+        a Matriculation / Asasi / Diploma result does not (its IC is not printed); a not-printed STPM
+        IC stays not_printed."""
+        h = higher()
+        c = h['higher_check']
+        self.assertEqual(self._st(A.v11_higher_rows(h, c, stpm=True))['ic'], ('unknown', 'slip_ic_not_captured'))
+        self.assertEqual(self._st(A.v11_higher_rows(h, c))['ic'], ('unknown', 'not_read'))
+        self.assertEqual(self._st(A.v11_higher_rows(h, c, ic_status='not_printed', stpm=True))['ic'],
+                         ('unknown', 'not_printed'))
+        self.assertEqual(self._st(A.v11_higher_rows(h, c, ic_status='match', stpm=True))['ic'][0], 'verified')
 
     def test_a_red_type_caps_the_ic_no_chip_too(self):
         d = slip(a=auth('not_results_slip'))

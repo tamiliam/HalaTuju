@@ -6,10 +6,12 @@ New side: the shadow cards (``card_chips.shadow_scores`` -> ``card_points``) and
 (``card_blocks.shadow_consent_blockers``). Identity, Academic and Pathway only (Income is P2f).
 
 Per card it prints an old x new band count matrix, split into open cases (``profile_completed_at`` IS
-NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the contested
-reasons (owner questions Q2 and Q3) counted on their own. Submitted: how many have a changed card, and
-the line ``submitted_added_blocks=N``; the command exits 1 when N > 0 (a submitted student would be
-blocked anew, which must never happen).
+NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the two new blocks
+(owner rulings Q2 and Q3: every red card blocks) counted on their own lines, and every open Academic
+Rule not met on its own line. Submitted: how many have a changed card, and the line
+``submitted_added_blocks=N``; the command exits 1 when N > 0 (a submitted student would be blocked anew,
+which must never happen). Both parts: the Academic cards that are Probable only because Name carries
+weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``).
 
 PRIVACY: counts and application ids only. Never a name, an IC, an email, a phone or document text.
 READ-ONLY: ONE read-only transaction, always rolled back, with every write, storage and AI door shut
@@ -28,8 +30,9 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import Q
 
-from apps.scholarship.card_blocks import CARDS, CARD_BLOCK_CODES, CONTESTED, old_card_blocked
-from apps.scholarship.fact_bands import BANDS, RULE_NOT_MET, UNVERIFIABLE
+from apps.scholarship.card_blocks import (ACADEMIC_RULE_NOT_MET, CARDS, CARD_BLOCK_CODES, NEW_BLOCKS,
+                                          old_card_blocked)
+from apps.scholarship.fact_bands import BANDS, PROBABLE, RULE_NOT_MET, UNVERIFIABLE
 
 WAITING = 'waiting'   # report display only, never stored, never a band (ruling Q4)
 
@@ -52,10 +55,12 @@ def compare_case(app) -> dict:
         stpm_red = getattr(app, 'chosen_pathway', '') == _STPM and bool(scores.get('pathway', {}).get('type_red'))
         new_codes = shadow_consent_blockers(app, scores, old_codes, stpm_offer_type_red=stpm_red)
         unguarded = shadow_consent_blockers(_Open(), scores, old_codes, stpm_offer_type_red=stpm_red)
+    acad = scores.get('academic') or {}
     return {'id': app.id, 'submitted': app.profile_completed_at is not None,
             'old_bands': {c: old_bands.get(c) for c in CARDS},
             'new_bands': {c: _shown_band(scores.get(c)) for c in CARDS},
-            'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded}
+            'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded,
+            'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift'))}
 
 
 def _shown_band(score):
@@ -82,12 +87,16 @@ def tally(cases) -> dict:
     t = {'cases': 0, 'open': 0, 'submitted': 0,
          'matrix': {(card, part): Counter() for card in CARDS for part in ('open', 'submitted')},
          'gain': Counter(), 'lose': Counter(), 'gain_reason': Counter(), 'lose_reason': Counter(),
-         'contested': {c: [] for c in CONTESTED}, 'changed': Counter(), 'would_block': 0,
-         'added_ids': []}
+         'new_block': {c: [] for c in NEW_BLOCKS}, 'academic_rule_not_met': [], 'changed': Counter(),
+         'would_block': 0, 'added_ids': [], 'name_shift': {'open': [], 'submitted': []}}
     for row in cases:
         part = 'submitted' if row['submitted'] else 'open'
         t['cases'] += 1
         t[part] += 1
+        if row.get('slip_ic_name_shift'):
+            t['name_shift'][part].append(row['id'])
+        if part == 'open' and ACADEMIC_RULE_NOT_MET in row['new_codes']:
+            t['academic_rule_not_met'].append(row['id'])
         for card in CARDS:
             old, new = row['old_bands'].get(card), row['new_bands'].get(card)
             t['matrix'][(card, part)][(old or '-', new or '-')] += 1
@@ -112,8 +121,8 @@ def _tally_open_card(t, row, card):
         for code in row['new_codes']:
             if code in CARD_BLOCK_CODES and code.startswith(card + '_'):
                 t['gain_reason'][code] += 1
-                if code in CONTESTED:
-                    t['contested'][code].append(row['id'])
+                if code in NEW_BLOCKS:
+                    t['new_block'][code].append(row['id'])
     elif was and not now:
         t['lose'][card] += 1
         for code in row['old_codes']:
@@ -141,14 +150,23 @@ def render_report(t) -> list:
     lines.append('open lose_block ' + _pairs(t['lose'], CARDS))
     lines.append('open gain_block_by_reason ' + _pairs(t['gain_reason'], sorted(t['gain_reason'])))
     lines.append('open lose_block_by_reason ' + _pairs(t['lose_reason'], sorted(t['lose_reason'])))
-    for code, ids in t['contested'].items():
-        lines.append(f"open contested {code}={len(ids)} ids=" + ','.join(str(i) for i in ids))
+    for code, ids in t['new_block'].items():
+        lines.append(f"open {NEW_BLOCKS[code]} ({code})={len(ids)} ids=" + _comma_ids(ids))
+    ids = t['academic_rule_not_met']
+    lines.append(f"open {ACADEMIC_RULE_NOT_MET}={len(ids)} ids=" + _comma_ids(ids))
+    for part, ids in t['name_shift'].items():
+        lines.append(f"{part} academic_probable_not_certain_name_weight_2_slip_ic_not_captured={len(ids)} ids="
+                     + _comma_ids(ids))
     lines.append('submitted changed_card ' + _pairs(t['changed'], CARDS))
     lines.append(f"submitted_would_block_without_guard={t['would_block']}")
     if t['added_ids']:
         lines.append('submitted_added_block_ids=' + ','.join(str(i) for i in t['added_ids']))
     lines.append(f"submitted_added_blocks={len(t['added_ids'])}")
     return lines
+
+
+def _comma_ids(ids):
+    return ','.join(str(i) for i in ids)
 
 
 def _pairs(counter, keys):

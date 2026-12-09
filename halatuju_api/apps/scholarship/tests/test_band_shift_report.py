@@ -10,7 +10,11 @@ from unittest import mock
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from apps.scholarship.card_blocks import IDENTITY_UNVERIFIABLE, PATHWAY_OFFER_NOT_OFFICIAL_STPM
+from apps.scholarship import card_chips
+from apps.scholarship.card_blocks import (ACADEMIC_RULE_NOT_MET, IDENTITY_UNVERIFIABLE,
+                                          PATHWAY_OFFER_NOT_OFFICIAL_STPM)
+from apps.scholarship import card_points
+from apps.scholarship.doc_chips_academic import SLIP_IC_NOT_CAPTURED
 from apps.scholarship.fact_bands import CERTAIN, PROBABLE, UNVERIFIABLE
 from apps.scholarship.management.commands import band_shift_report as R
 from apps.scholarship.tests.factories import create_document, make_application
@@ -18,14 +22,14 @@ from apps.scholarship.tests.factories import create_document, make_application
 CMD = 'apps.scholarship.management.commands.band_shift_report.compare_case'
 
 
-def row(i, submitted=False, old=None, new=None, old_codes=(), new_codes=(), unguarded=None):
+def row(i, submitted=False, old=None, new=None, old_codes=(), new_codes=(), unguarded=None, shift=False):
     old = old or {}
     new = new or {}
     return {'id': i, 'submitted': submitted,
             'old_bands': {c: old.get(c, CERTAIN) for c in ('identity', 'academic', 'pathway')},
             'new_bands': {c: new.get(c, CERTAIN) for c in ('identity', 'academic', 'pathway')},
             'old_codes': list(old_codes), 'new_codes': list(new_codes),
-            'unguarded_codes': list(new_codes if unguarded is None else unguarded)}
+            'unguarded_codes': list(new_codes if unguarded is None else unguarded), 'slip_ic_name_shift': shift}
 
 
 class TallyTests(SimpleTestCase):
@@ -45,7 +49,26 @@ class TallyTests(SimpleTestCase):
         self.assertEqual((t['gain']['identity'], t['gain']['pathway'], t['lose']['pathway']), (1, 1, 1))
         self.assertEqual(t['gain_reason'][IDENTITY_UNVERIFIABLE], 1)
         self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 1)
-        self.assertEqual(t['contested'][PATHWAY_OFFER_NOT_OFFICIAL_STPM], [3])
+        self.assertEqual(t['new_block'][PATHWAY_OFFER_NOT_OFFICIAL_STPM], [3])
+        lines = R.render_report(t)
+        self.assertIn('open new block: STPM offer not official (pathway_offer_not_official_stpm)=1 ids=3', lines)
+        self.assertIn('open new block: academic rule not met (academic_rule_not_met)=0 ids=', lines)
+        self.assertFalse(any('contested' in line for line in lines))
+
+    def test_open_academic_rule_not_met_has_its_own_line(self):
+        t = R.tally([row(4, new_codes=[ACADEMIC_RULE_NOT_MET]),
+                     row(5, old_codes=['results_slip_missing'], new_codes=[ACADEMIC_RULE_NOT_MET]),
+                     row(6, submitted=True, new_codes=[ACADEMIC_RULE_NOT_MET])])
+        lines = R.render_report(t)
+        self.assertIn('open academic_rule_not_met=2 ids=4,5', lines)
+        # A gain only for 4 (5 was blocked already on the old side).
+        self.assertIn('open new block: academic rule not met (academic_rule_not_met)=1 ids=4', lines)
+
+    def test_slip_ic_name_shift_counted_open_and_submitted_apart(self):
+        t = R.tally([row(1, shift=True), row(2), row(3, submitted=True, shift=True), row(4, shift=True)])
+        lines = R.render_report(t)
+        self.assertIn('open academic_probable_not_certain_name_weight_2_slip_ic_not_captured=2 ids=1,4', lines)
+        self.assertIn('submitted academic_probable_not_certain_name_weight_2_slip_ic_not_captured=1 ids=3', lines)
 
     def test_a_block_kept_is_neither_gained_nor_lost(self):
         t = R.tally([row(1, old_codes=['ic_missing'], new_codes=[IDENTITY_UNVERIFIABLE])])
@@ -63,6 +86,29 @@ class TallyTests(SimpleTestCase):
         self.assertIsNone(R._shown_band(None))
         self.assertEqual(R._shown_band({'band': CERTAIN, 'waiting': True}), R.WAITING)
         self.assertEqual(R._shown_band({'band': UNVERIFIABLE, 'waiting': True}), UNVERIFIABLE)
+
+
+class SlipIcNameShiftTests(SimpleTestCase):
+    """card_chips.slip_ic_name_shift on synthetic chip rows: an SPM slip, Name amber, IC No grey."""
+
+    def _slip(self, ic_reason, name='partial'):
+        rows = [('type', 'verified', '', False), ('results', 'verified', '', False),
+                ('subjects', 'verified', '', False), ('name', name, '', False), ('ic', 'unknown', ic_reason, False)]
+        return [[{'track': 'spm_slip', 'rows': rows, 'missing': False, 'waiting': False}]]
+
+    def test_name_amber_on_a_slip_whose_ic_we_do_not_keep(self):
+        routes = self._slip(SLIP_IC_NOT_CAPTURED)
+        score = card_points.card_score(routes)
+        self.assertEqual((score['points'], score['band']), (2, PROBABLE))   # Name amber x weight 2
+        self.assertTrue(card_chips.slip_ic_name_shift(routes, score))       # weight 1 would be Certain
+
+    def test_not_counted_when_the_ic_is_not_printed_or_name_is_green(self):
+        routes = self._slip('not_printed')
+        self.assertFalse(card_chips.slip_ic_name_shift(routes, card_points.card_score(routes)))
+        routes = self._slip(SLIP_IC_NOT_CAPTURED, name='verified')
+        self.assertFalse(card_chips.slip_ic_name_shift(routes, card_points.card_score(routes)))
+        routes = self._slip(SLIP_IC_NOT_CAPTURED, name='not')   # 6 points, 3 at weight 1: not Certain
+        self.assertFalse(card_chips.slip_ic_name_shift(routes, card_points.card_score(routes)))
 
 
 class CommandTests(TestCase):

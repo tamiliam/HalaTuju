@@ -197,8 +197,12 @@ def higher_rows(doc, c):
 #   the gift's results rule (``rule_broken``). This module reads no rule (P2b brings the helper).
 # - An IC No chip (field 'ic'). No slip or higher-results read stores an IC number today, so the caller
 #   passes the word it has ('' = not read: grey, reason 'not_read'); a red Type caps it red like the rest.
+#   On an SPM slip or an STPM result the IC number IS printed but our read does not keep it: the grey
+#   chip's reason is then 'slip_ic_not_captured' (lead, 9 Dec), so the band-shift report can count it.
+#   Never on a Matriculation / Asasi / Diploma result (an IC not printed there is 'not_printed' / 'not_read').
 V11_MISMATCH = 'mismatch'
 V11_RULE_NOT_MET = 'rule_not_met'
+SLIP_IC_NOT_CAPTURED = 'slip_ic_not_captured'
 _V11_VALUE_FIELDS = ('results', 'cgpa')
 _V11_IC = {'match': 'verified', 'partial': 'partial', 'mismatch': 'not', 'unreadable': 'partial'}
 
@@ -214,32 +218,33 @@ def _v11_value(status, reason, rule_broken):
     return status, reason
 
 
-def _v11_ic_row(ic_status, cap_reason):
+def _v11_ic_row(ic_status, cap_reason, not_read='not_read'):
     if cap_reason is not None:
         return ('ic', 'not', cap_reason, True)
     w = _word(ic_status) or ''
     if w == 'not_printed':
         return ('ic', 'unknown', 'not_printed', False)
-    return ('ic', _V11_IC.get(w, 'unknown'), w or 'not_read', False)
+    return ('ic', _V11_IC.get(w, 'unknown'), w or not_read, False)
 
 
-def _v11(rows, ic_status, rule_broken):
+def _v11(rows, ic_status, rule_broken, not_read='not_read'):
     cap = next((why for field, st, why, capped in rows if capped), None)
     if cap is None:
         cap = next((why for field, st, why, _c in rows if field == 'type' and st == 'not'), None)
     out = [(f, *_v11_value(st, why, rule_broken), False) if f in _V11_VALUE_FIELDS and not capped
            else (f, st, why, capped) for f, st, why, capped in rows]
-    return out + [_v11_ic_row(ic_status, cap)]
+    return out + [_v11_ic_row(ic_status, cap, not_read)]
 
 
 def v11_slip_rows(doc, c, ic_status='', rule_broken=False):
-    """The SPM slip's rows under key document v1.1 (see above)."""
-    return _v11(slip_rows(doc, c), ic_status, rule_broken)
+    """The SPM slip's rows under key document v1.1 (see above). No IC word: 'slip_ic_not_captured'."""
+    return _v11(slip_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED)
 
 
-def v11_higher_rows(doc, c, ic_status='', rule_broken=False):
-    """The higher results' rows under key document v1.1 (see above)."""
-    return _v11(higher_rows(doc, c), ic_status, rule_broken)
+def v11_higher_rows(doc, c, ic_status='', rule_broken=False, stpm=False):
+    """The higher results' rows under key document v1.1 (see above). ``stpm``: an STPM result, whose IC
+    number is printed but not kept by our read ('slip_ic_not_captured'); any other kind keeps 'not_read'."""
+    return _v11(higher_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED if stpm else 'not_read')
 
 
 def v11_student_action(field, state, reason, capped, deferred=False):
