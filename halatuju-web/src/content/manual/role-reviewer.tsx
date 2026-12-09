@@ -198,7 +198,7 @@ export const roleReviewer: ManualChapter = {
         after the student confirmed her household size, her answer stays in the box with a grey note and no tick.
         A water or electricity bill is asked for only as an <strong>optional</strong> extra, worded &ldquo;only if you
         have one&rdquo;; the student may decline it, so a bill left open or declined in <strong>Outstanding</strong> is
-        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is no longer asked for a parent who is unemployed.
+        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is asked only for an earner with a payslip on file, never for a parent with no income (a case submitted before the change still asks a retired or unable parent who has one).
         Any other document request can be declined too: the student taps <strong>I don&rsquo;t have this</strong> and
         picks a reason (with a note for &ldquo;Other&rdquo;). The request closes and is not asked again;
         <strong> Outstanding</strong> and the fact card show <strong>Student declined</strong> with her reason and note.
@@ -212,10 +212,14 @@ export const roleReviewer: ManualChapter = {
         <strong>Who works in the household</strong> is now read from the student&rsquo;s <strong>Your story</strong> family
         list; there are no &ldquo;who earns&rdquo; tick boxes. A member listed as <strong>Retired, gets a pension</strong>,
         <strong> Unable to work, gets an allowance</strong> or <strong>Unemployed, job ended in the last 12 months</strong>
-        is an earner with a card; for the last one a payslip up to 12 months old (or the PERKESO payment statement)
-        is accepted, and the Date chip can be amber. The lines <strong>Retired, no pension</strong>,
+        is an earner with a card. For <strong>Unemployed, job ended in the last 12 months</strong>, a payslip up to 12
+        months old (or the PERKESO payment statement) is accepted and counted, even though the document chip may still
+        show amber for a slip older than 3 months; an older payslip counts for nothing, and the paper is asked for as
+        missing. The lines <strong>Retired, no pension</strong>,
         <strong> Unable to work, no allowance</strong> and <strong>Unemployed for more than 12 months, no income</strong>
-        (like homemaker) get no card. A case submitted before this change keeps its stored ticks. After a reopen, the earner list is the one saved at the
+        (like homemaker) get no card. On new applications the pension or benefit question is no longer asked for
+        <strong> Retired, no pension</strong> or <strong>Unable to work, no allowance</strong>; an application submitted
+        before the change keeps it. A case submitted before this change keeps its stored ticks. After a reopen, the earner list is the one saved at the
         first decision. An older case decided before the family list went live, when reopened, follows the new rule:
         its earner list is worked out from Your story and saved at its next decision. For the first week after go-live,
         a family ask on an older case (submitted before the family list went live) shows in the Action Centre only;

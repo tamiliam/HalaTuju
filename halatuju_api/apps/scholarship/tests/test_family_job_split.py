@@ -198,10 +198,15 @@ class TestStaleSlipAsk(TestCase):
                 _slip(app, 'father', period)
                 self.assertFalse(stale_income_proof(app))
 
-    def test_a_13_month_slip_of_the_recently_unemployed_still_raises_it(self, _today):
+    def test_a_13_month_slip_of_the_recently_unemployed_raises_no_stale_ask_the_missing_one_covers_it(
+            self, _today):
+        # Review round 2 (S1, R3): a slip older than 12 months counts for nothing, not even as the
+        # source of the "send a current slip" ask; the paper is asked for as missing instead.
+        from apps.scholarship.services.blockers import income_doc_blockers
         app = _case(father='unemployed_recent')
         _slip(app, 'father', '11/2025')
-        self.assertTrue(stale_income_proof(app))
+        self.assertFalse(stale_income_proof(app))
+        self.assertIn('income_evidence_missing:father', income_doc_blockers(app))
 
     def test_a_working_members_old_slip_still_raises_it(self, _today):
         app = _case(father='factory')

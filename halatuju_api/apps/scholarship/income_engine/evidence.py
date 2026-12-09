@@ -289,7 +289,10 @@ def member_cluster_complete(application, member):
         return False
     if not member_income_evidenced(application, member):
         return False
+    from .freshness import slip_too_old_for_member
     for p in _cluster_docs(application, member, 'salary_slip'):
+        if slip_too_old_for_member(application, p, member=member):
+            continue                  # job-list split, review round 2 (N1): it counts for nothing
         pc = student_income_proof_check(p)
         if pc and 'mismatch' in (pc.get('name_status'), pc.get('nric_status')):
             return False

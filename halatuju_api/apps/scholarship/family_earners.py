@@ -55,6 +55,28 @@ def derivation_off():
         _DERIVATION_OFF.reset(token)
 
 
+_BEFORE_JOB_SPLIT = ContextVar('family_earners_before_job_split', default=False)
+
+
+@contextmanager
+def before_job_split():
+    """Inside this block every case reads the job-list split's gates (owner 9 Dec 2026) as live does
+    today, before the split: as if submitted before the cut-off (``reads_before_job_split``). Only
+    the dry run's "before" reading enters it (review round 2, S3); ``derivation_off`` alone does
+    not, so the replay lens is untouched. Safe across threads."""
+    token = _BEFORE_JOB_SPLIT.set(True)
+    try:
+        yield
+    finally:
+        _BEFORE_JOB_SPLIT.reset(token)
+
+
+def reads_before_job_split(app):
+    """True on a case submitted before the cut-off (``submitted_before_cut_off``), or inside
+    ``before_job_split``: the #117 pension ask and the plain retired / unable EPF ask stay as live."""
+    return _BEFORE_JOB_SPLIT.get() or submitted_before_cut_off(app)
+
+
 def _has_roster(app):
     from .family import has_structured_roster
     try:

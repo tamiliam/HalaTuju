@@ -15,7 +15,9 @@ For each application whose list is worked out (bucket B) it prints one line: the
 against the worked-out list, who owes proof before and after, the Check 2 asks before and after,
 the income verdict before and after, and the student-visible tickets before and after (the
 verdict's unresolved ticketable codes in ``resolution.STUDENT_DOC_REQUEST_CODES``). "Before" is read with derivation switched off
-(``family_earners.derivation_off``), which is exactly how the code read the case before this change.
+(``family_earners.derivation_off``), which is exactly how the code read the case before this change,
+and inside ``family_earners.before_job_split``, so a plain retired or unable parent's #117 pension
+ask (and his EPF ask) shows in "before" as on live, and its removal shows in "after".
 
 Owner ruling "old b" (8 Dec 2026): bucket L counts the cases submitted before
 ``family_asks.FAMILY_TICKS_KEPT_BEFORE`` whose retired or unable member is kept as on live
@@ -95,14 +97,14 @@ def _draft_change(app):
     """For a draft (no ``profile_completed_at``, status in ``_PRE_SUBMIT_STATUSES``) whose earner list
     changes against the derivation switched off: ``(earners_before, earners_after, blockers_before,
     blockers_after)`` as plain role lists and codes; else None. Each side reads a fresh row."""
-    from apps.scholarship.family_earners import derivation_off
+    from apps.scholarship.family_earners import before_job_split, derivation_off
     from apps.scholarship.income_engine.relationships import effective_working_members
     from apps.scholarship.income_engine.str_route import _PRE_SUBMIT_STATUSES
     from apps.scholarship.models import ScholarshipApplication
     from apps.scholarship.services.blockers import income_doc_blockers
     if app.profile_completed_at is not None or app.status not in _PRE_SUBMIT_STATUSES:
         return None
-    with derivation_off():
+    with derivation_off(), before_job_split():
         row = ScholarshipApplication.objects.get(pk=app.pk)
         earners_before = effective_working_members(row)
         blockers_before = income_doc_blockers(row)
@@ -148,7 +150,8 @@ class Command(BaseCommand):
         from apps.scholarship.family import DECIDED_STATUSES
         from apps.scholarship.family_asks import FAMILY_ASK_CODES
         from apps.scholarship.family_earners import (
-            EARNER_ROLES, archived_earners, derivation_off, derives, evidence_roles, kept_as_live)
+            EARNER_ROLES, archived_earners, before_job_split, derivation_off, derives, evidence_roles,
+            kept_as_live)
         from apps.scholarship.models import ResolutionItem, ScholarshipApplication
 
         qs = ScholarshipApplication.objects.exclude(status__in=DECIDED_STATUSES).order_by('id')
@@ -182,7 +185,7 @@ class Command(BaseCommand):
                            .values_list('id', flat=True))
                 found['J'].extend(sorted(pay))
             after = _reading(app)
-            with derivation_off():
+            with derivation_off(), before_job_split():     # review round 2 (S3): as on live today
                 before = _reading(ScholarshipApplication.objects.get(pk=app.pk))
             fresh = sorted(set(after[3]) - set(before[3]) - FAMILY_ASK_CODES)
             if app.status in _SUBMITTED_STATUSES and fresh:

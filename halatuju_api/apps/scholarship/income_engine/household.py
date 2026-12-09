@@ -114,8 +114,13 @@ def _member_income_genuine(application, member):
 
 
 def _member_has_income_doc(application, member):
-    """Request #54: whether *member* has any salary slip / EPF on file, read or not."""
-    return any(_cluster_docs(application, member, dt) for dt in ('salary_slip', 'epf'))
+    """Request #54: whether *member* has any salary slip / EPF on file, read or not. A slip too old
+    to count for a recently unemployed member (``freshness.slip_too_old_for_member``) is not one
+    (job-list split, review round 2)."""
+    from .freshness import slip_too_old_for_member
+    return bool(_cluster_docs(application, member, 'epf')) or any(
+        not slip_too_old_for_member(application, d, member=member)
+        for d in _cluster_docs(application, member, 'salary_slip'))
 
 
 def household_income_reconciliation(application):

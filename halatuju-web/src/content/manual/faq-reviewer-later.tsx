@@ -104,15 +104,19 @@ export const REVIEWER_FAQ_LATER: QA[] = [
     },
     {
       q: <>Why is there no EPF question for an unemployed parent?</>,
-      a: <>An EPF statement is asked only for a family member who has a job and a payslip: it is there to confirm
-        that person&rsquo;s income. A parent whose status is <strong>unemployed</strong> has no income for it to
+      a: <>An EPF statement is asked only for an earner with a payslip on file, and not when the payslip shows no
+        KWSP line: it is there to confirm that person&rsquo;s income. A parent with no income has nothing for it to
         confirm, so the student is not asked, and an EPF question still open for such a parent closes by itself.
-        The family is asked instead to say briefly why and since when. Nothing about the verdict changes. This holds
-        for <strong>Unemployed for more than 12 months, no income</strong> (and for <strong>Retired, no pension</strong> and
-        <strong> Unable to work, no allowance</strong>): no card. A member with <strong>Retired, gets a pension</strong>,
-        <strong> Unable to work, gets an allowance</strong> or <strong>Unemployed, job ended in the last 12 months</strong>
-        is an earner with a card; for the last one a payslip up to 12 months old (or the PERKESO payment statement)
-        is accepted, and the Date chip can be amber. A case submitted before the change keeps its stored ticks.</>,
+        Nothing about the verdict changes. For <strong>Unemployed for more than 12 months, no income</strong> the
+        family is asked instead to say briefly why and since when. That line, <strong>Retired, no pension</strong> and
+        <strong> Unable to work, no allowance</strong> get no card and no EPF question. A member with <strong>Retired,
+        gets a pension</strong>, <strong> Unable to work, gets an allowance</strong> or <strong>Unemployed, job ended in
+        the last 12 months</strong> is an earner with a card; for the last one a payslip up to 12 months old (or the
+        PERKESO payment statement) is accepted, and the Date chip can be amber. An older payslip counts for nothing, so
+        it raises no EPF question and the paper is asked for as missing. On new applications the pension or benefit
+        question is no longer asked for <strong>Retired, no pension</strong> or <strong>Unable to work, no
+        allowance</strong>. A case submitted before the change keeps that question, its EPF question and its stored
+        ticks.</>,
     },
     {
       q: <>Why does the student see a water or electricity bill as &ldquo;optional&rdquo;?</>,

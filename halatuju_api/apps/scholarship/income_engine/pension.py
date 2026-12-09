@@ -30,10 +30,12 @@ def pension_members(application):
     scoped (father/mother), matching the father/mother pension-proof codes.
 
     Empty on a draft or a new case (owner ruling 9 Dec 2026): only a case submitted before the
-    cut-off (``family_earners.submitted_before_cut_off``) keeps the #117 ask, as on live."""
+    cut-off (``family_earners.submitted_before_cut_off``) keeps the #117 ask, as on live. Inside
+    ``family_earners.before_job_split`` (the dry run's "before", the case as on live today) every
+    case keeps it, so the dry run shows the ask going away (review round 2, S3)."""
     from ..family import BENEFIT_OCC
-    from ..family_earners import submitted_before_cut_off    # local: family_earners imports the engine
-    if not submitted_before_cut_off(application):
+    from ..family_earners import reads_before_job_split    # local: family_earners imports the engine
+    if not reads_before_job_split(application):
         return []
     out = []
     for member in ('father', 'mother'):

@@ -92,10 +92,11 @@ def stale_income_proof(application, today=None):
     slip, no salary slip at all, or no slip period could be read (never guess from an
     unreadable date). Pure; tolerant of a test double without `.documents`.
 
-    Job-list split: a recently unemployed member's slip no older than
-    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS`` is left out of the reading (his last slip is all he has),
-    so it never raises this ask by itself; it does not count as current either, so every other
-    member's old slip still raises it as before. His slip older than that stays in, as before."""
+    Job-list split: every slip of a recently unemployed member (``recently_unemployed``, read from
+    the slip's own tag) is left out of the reading, whatever its age: one no older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS`` is his usable paper (his last slip is all he has), and an
+    older one counts for nothing (review round 2, S1: the missing-paper ask covers it). Neither
+    counts as current, so every other member's old slip still raises this ask as before."""
     if today is None:
         today = timezone.localdate()             # TD-209: the Malaysian date (was the server's)
     docs = getattr(application, 'documents', None)
@@ -106,8 +107,7 @@ def stale_income_proof(application, today=None):
         return False
     ages = []
     for s in slips:
-        recent = recent_slip_age(application, s, today)
-        if recent is not None and recent <= RECENTLY_UNEMPLOYED_SLIP_MONTHS:
+        if recently_unemployed(application, (getattr(s, 'household_member', '') or '').strip()):
             continue
         age = _salary_period_age_months(_doc_fields(s), today)
         if age is not None:

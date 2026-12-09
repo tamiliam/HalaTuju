@@ -32,7 +32,11 @@ def income_cluster_advice(application, member):
         return ''
     route = (getattr(application, 'income_route', '') or '').strip()
     str_doc = latest_doc(application, 'str') if route == 'str' else None
-    proofs = [p for dt in ('salary_slip', 'epf') for p in _cluster_docs(application, member, dt)]
+    # Job-list split, review round 2 (F4): a slip too old to count for a recently unemployed member
+    # (``freshness.slip_too_old_for_member``) is no proof here: it raises no IC nudge, no mismatch.
+    from .freshness import slip_too_old_for_member
+    proofs = [p for dt in ('salary_slip', 'epf') for p in _cluster_docs(application, member, dt)
+              if not (dt == 'salary_slip' and slip_too_old_for_member(application, p, member=member))]
     has_proof = bool(proofs) or str_doc is not None
 
     ic = _member_ic_doc(application, member)
@@ -72,7 +76,6 @@ def income_cluster_advice(application, member):
     # certificate before any proof of income is out of order). EPF doesn't substitute it (gate v2).
     # Job-list split, review round 1 (F1): a recently unemployed member's slip older than 12 months
     # reads as missing here too (``freshness.slip_too_old_for_member``), so the nudge still comes.
-    from .freshness import slip_too_old_for_member
     if route == 'salary' and all(slip_too_old_for_member(application, d, member=member)
                                  for d in _cluster_docs(application, member, 'salary_slip')):
         return 'income_proof_needed'
