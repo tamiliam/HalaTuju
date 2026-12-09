@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: S6d sprint part 1 - the Mentor switches and D4 (2026-12-09, branch access-s6d, not live)
+
+ACCESS-BY-SWITCHES S6d, owner ruling Q6 (6 Dec); closes TD-919. Brief `docs/plans/2026-12-06-s6-membership-brief.md`; deploy order `docs/plans/s6d-deploy-order.md`. Server only; the Mentor box on the Permissions tab is part 2. No migration.
+
+- **What changed, in plain words.** A mentor has two switches, both on by default: "Log meetings and concerns" (`mentor.log`) and "Add activity notes" (`mentor.notes`). Reading their own scholars' files comes with the Mentor role and no switch gates it. A switch only takes away, on top of a current assignment: keys without an assignment grant nothing. Nobody's access changes at deploy or at D4.
+- **Where they live.** In `PartnerAdmin.permissions`, with the marker `mentor.stored`. No marker reads both on (every mentor today); with the marker a missing key is off and stays off. The keys sit outside every page catalogue.
+- **Gates.** A meeting log (and the concern on it) answers 403 `mentor_switched_off` when "Log meetings and concerns" is off; a mentor's plain note is refused when "Add activity notes" is off.
+- **Kept or cleared.** A team-table Add or Remove on Admins or Reviewers, a relabel and a page-permission save keep the Mentor part; joining or leaving Mentors clears it (both on again).
+- **Editor.** GET `admin/admins/<id>/permissions/` serves `mentor` (`{keys, held}` for a person on Mentors, else null); PATCH takes `mentor_switches` (the keys to be on), with `permissions` in one transaction. Refusals: `not_a_mentor`, `unknown_permission`, `bad_request`, `own_permissions`, `not_editable`, `not_active`, `not_found`.
+- **D4 data step (`store_mentor_switches`, not run yet).** Stores both switches on for every current mentor. Dry run by default; `--apply` needs `--expect-mentor-logins`, `--expect-staff-mentors` and `--expect-stored`; one transaction, rows locked and re-read; a second run changes nothing. Runs only on the owner's own yes at run time.
+- **Tests.** `apps/scholarship/tests/test_s6d_mentor_switches.py`: the gates; an off switch surviving Admins / Reviewers Add and Remove, a relabel, an editor re-save and a D4 re-run; leave then rejoin (staff mentor and mentor login) gives both on; the editor GET for a staff mentor pinned at 5 queries (the same as for a non-mentor); D4 dry run, apply, mismatch, second run.
+- **Open.** The archive-reader census guard (`test_m1_archive_reader_census`) is red on four new `PartnerAdmin` readers and awaits a ruling; no census entry was added. The Permissions page's staff fence does not open a mentor login (its server function does).
+
 ### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
 
 - New `halatuju_api/docs/card-points-system.html`: the versioned KEY document for chip weights, points, card bands and what blocks consent (owner, 9 Dec). Version 1.2 adds: every red card blocks before submit with no exceptions (owner Q1-Q3 "a"); the 50-case replay gate before any Phase 2 band change goes live (owner "a"); the Academic Rule not met boundary, ic_service_down as a system block, and the SPM/STPM slip IC rule until the reads capture it (lead).

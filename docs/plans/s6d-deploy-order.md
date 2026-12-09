@@ -1,0 +1,148 @@
+# S6d deploy order: the Mentor switches
+
+ACCESS-BY-SWITCHES S6d (9 Dec 2026; owner ruling Q6, closes TD-919). Brief:
+`docs/plans/2026-12-06-s6-membership-brief.md` (Mentor switches, D4, the S6d phone check). Sits beside
+`docs/plans/s6c-deploy-order.md`, which must be live first. The data step is the D4 command
+`store_mentor_switches` (`apps/scholarship/management/commands/store_mentor_switches.py`).
+
+## The rule in one line
+
+A mentor now has two switches, both ON by default: **"Log meetings and concerns"** (`mentor.log`) and **"Add
+activity notes"** (`mentor.notes`). Reading their own scholars' files comes with the Mentor role and no switch
+gates it. A switch only ever takes away: it is asked AFTER the mentor assignment is found, so holding a key
+without an assignment grants nothing. Nobody's access changes when S6d is published, while D4 runs, or after
+D4, until someone deliberately switches a mentor key off.
+
+## Where the switches live, and why old images stay safe
+
+- **No migration.** No schema change. The switches are stored in the person's existing
+  `PartnerAdmin.permissions` list (`partner_admins.permissions`, jsonb), as three entries:
+  - `mentor.log` and `mentor.notes`: the switches that are ON;
+  - `mentor.stored`: the marker that this row's switches are stored.
+- **The read rule** (`staff_permissions.mentor_switches_on_record`, the one reader): no marker (a NULL row, a
+  list without `mentor.stored`, a row never touched since before D4, a later joiner) reads BOTH ON, which is what
+  every mentor could do before S6d. With the marker, a missing key is OFF and stays off. So "switched off" is
+  never mistaken for "not stored yet".
+- **Old images stay safe.** The S6c image never reads these entries. The `mentor.*` keys sit outside every
+  catalogue (`CATALOGUE_V2`, `V2_KEYS`, the old keys), and the readers drop what they do not know, so a row D4
+  has written means nothing different to an older image. A rollback after D4 therefore needs no data step.
+- **What moves the Mentor part.** Only joining or leaving Mentors (it is cleared, so a person on Mentors starts
+  both on) and the permission editor's Mentor box. A team-table Add or Remove on Admins or Reviewers, a relabel
+  (`change_role`) and a page-permission save all carry it across unchanged.
+
+## The order
+
+S6d adds NO migration. Every probe below is read-only (`BEGIN READ ONLY ... COMMIT;`), counts only, from a
+scratchpad script. Never `set_session(readonly=True)` through the pooler.
+
+0. **Preconditions.** S6c is live. The S6d land branch is named by the lead (the branch that carries
+   `access-s6d` and its web part together).
+1. **Read-only probes, BEFORE the publish** (plain SQL; no image needed). The lead re-runs them right before the
+   publish.
+   - (a) and (b) are the counts D4 will report (its dry run in step 4 must agree). The S6 brief counted 7 active
+     mentor records with a login; the lead expects 3 of them to be mentor logins. Read the split here, never
+     assume it.
+   - (c) must be **0**: D4 refuses the whole run on a staff mentor whose keys are NULL or not a list.
+   - (d) must be **0** before the publish (nobody holds the marker yet).
+
+```sql
+-- (a) current mentor LOGINS (role mentor): active, signed in, not archived, never a super, mentor not deactivated
+BEGIN READ ONLY;
+SELECT count(*) AS mentor_logins
+  FROM partner_admins pa
+  JOIN mentors m ON m.id = pa.mentor_id
+ WHERE pa.role = 'mentor'
+   AND pa.is_active
+   AND pa.first_seen_at IS NOT NULL
+   AND pa.archived_at IS NULL
+   AND m.deactivated_at IS NULL;
+COMMIT;
+
+-- (b) current STAFF mentors (any other label, on Mentors): same rule, never a super
+BEGIN READ ONLY;
+SELECT count(*) AS staff_mentors
+  FROM partner_admins pa
+  JOIN mentors m ON m.id = pa.mentor_id
+ WHERE pa.role NOT IN ('mentor', 'super')
+   AND pa.is_active
+   AND pa.first_seen_at IS NOT NULL
+   AND pa.archived_at IS NULL
+   AND m.deactivated_at IS NULL;
+COMMIT;
+
+-- (c) staff mentors D4 would REFUSE: NULL keys, or keys that are not a list. Must be 0.
+BEGIN READ ONLY;
+SELECT count(*) AS would_refuse
+  FROM partner_admins pa
+  JOIN mentors m ON m.id = pa.mentor_id
+ WHERE pa.role NOT IN ('mentor', 'super')
+   AND pa.is_active
+   AND pa.first_seen_at IS NOT NULL
+   AND pa.archived_at IS NULL
+   AND m.deactivated_at IS NULL
+   AND (pa.permissions IS NULL OR jsonb_typeof(pa.permissions) <> 'array');
+COMMIT;
+
+-- (d) rows already holding the marker (D4's --expect-stored). Must be 0 before the publish.
+BEGIN READ ONLY;
+SELECT count(*) AS stored
+  FROM partner_admins
+ WHERE jsonb_typeof(permissions) = 'array'
+   AND permissions @> '["mentor.stored"]'::jsonb;
+COMMIT;
+```
+
+   The dry run in step 4 is the authority on what D4 will do.
+2. **Publish the S6d services** (api and web, one push to `live`, on the owner's yes). The api build's own
+   `SyncReleaseJob` step moves the `release-decisions` job to the S6d image after `Deploy`. Nothing has to run on
+   the image before the services. Between the publish and D4 every mentor reads both switches on (no marker), so
+   nobody changes.
+3. **Owner phone checks** (after the publish, before D4):
+   - A mentor's Permissions tab shows the two switches, "Log meetings and concerns" and "Add activity notes",
+     both on.
+   - With "Add activity notes" switched off, that mentor can no longer add a note on their scholar's file, but
+     can still open the file and log a meeting (with or without a concern).
+   - Switch it back on and the note works again.
+   - Known limit: the Permissions page's staff fence does not open a mentor LOGIN (role mentor) today; the
+     server function does. If the tab is not reachable for a mentor login, check on a staff member who also sits
+     on Mentors and tell the lead.
+4. **D4 on the owner's own yes, at run time, after the publish.** On the `release-decisions` job (it follows
+   the api image, so after step 2 it is the S6d image).
+   - **Dry run first (read-only, the default).** It prints the totals line
+     `mentor_logins=N staff_mentors=N stored=N to_write=N`. Any refusal (a staff mentor with NULL or non-list keys)
+     makes the execution FAIL (non-zero exit, a dry run too), writing nothing:
+     `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account tamiliam@gmail.com
+     --project gen-lang-client-0871147736 --args=manage.py,store_mentor_switches`.
+     Read the totals line against probes (a), (b) and (d).
+   - **Apply only on the owner's yes, given at run time** (a yes for the publish is not a yes for D4), with N
+     taken from the dry run:
+     `--args=manage.py,store_mentor_switches,--apply,--expect-mentor-logins,3,--expect-staff-mentors,N,--expect-stored,0`
+     (same command otherwise; replace each number with the dry run's). If any count differs from the plan, or
+     anything moved since the plan, it writes nothing and the execution fails.
+   - **What it writes:** for every current mentor whose row does not hold the marker yet, the Mentor part with
+     both switches on: `mentor.stored`, `mentor.log`, `mentor.notes` in `PartnerAdmin.permissions`. A mentor
+     login's NULL becomes exactly those three entries; a staff mentor's list keeps every key it had and gets them
+     appended. Nothing else: no role, no table, no membership, no page key.
+   - It is one transaction: the rows are locked, the plan is made again under the lock and must be the same, and
+     each row's keys, page keys, tables, switches and Custom flag are read again after its write. Any difference
+     rolls it all back.
+   - **A second run changes no row** (`to_write=0`; `stored` now equals the mentors written).
+5. **After D4.** Re-run probe (d): it must equal the dry run's `mentor_logins + staff_mentors` (plus any already
+   stored). Repeat the phone check's first line on one mentor.
+
+## If a probe is wrong
+
+- (a) or (b) differs from the S6 brief count, or from the dry run: do not apply. Show the owner the counts; the
+  dry run is the authority and the owner decides.
+- (c) is not 0: do not apply. Show the owner the row ids (from a read-only id probe); D4 refuses the whole run
+  until those rows hold a list.
+- (d) is not 0 before the publish: stop. Something wrote the marker outside S6d; tell the lead before anything
+  else.
+- The apply fails (count mismatch or a moved row): nothing was written. Run the dry run again and take fresh
+  counts with the owner's yes.
+
+## Without D4 (S6d live, D4 not yet run)
+
+Safe. D4 only writes down what is already read: a row with no marker reads both switches on, exactly what every
+mentor could do before S6d. The first time someone changes a mentor's switches in the editor, that row gets the
+marker anyway. So nobody is locked out and nobody gains anything; the owner can run D4 on a later day.

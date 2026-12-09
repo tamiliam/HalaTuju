@@ -216,3 +216,132 @@ class TestD4(_Base):
         again = d4.store(apply=False, out=lambda *_: None)
         d4.store(apply=True, expect={k: again[k] for k in d4.EXPECT}, out=lambda *_: None)
         self.assertEqual(self.reload().permissions, once)
+
+
+# ── S6d part 1b: staff mentors through other tables, leave and rejoin, the editor's query budget ─────────────
+def _staff(role, org, keys):
+    """A signed-in staff row in its S6a shape (an explicit list), added to Mentors."""
+    from apps.scholarship import staff_mentor
+    row = make_admin(role, owning_org=org, first_seen_at=timezone.now(), permissions=list(keys))
+    mentor, err = staff_mentor.add(None, row)
+    assert err is None, err
+    return PartnerAdmin.objects.get(pk=row.pk), mentor
+
+
+class TestAStaffMentorsOffSwitchSurvives(_Base):
+    """An off switch on a STAFF mentor survives every writer that rebuilds the list: an Add or Remove on
+    Admins and on Reviewers, and a relabel. Only joining or leaving Mentors moves the Mentor part."""
+
+    def notes_off(self, row):
+        self.switch([sp.MENTOR_LOG], target=row)
+        row = PartnerAdmin.objects.get(pk=row.pk)
+        self.assertEqual(sp.mentor_switches_on_record(row), (sp.MENTOR_LOG,))
+        return row
+
+    def assertStillOff(self, pk):
+        row = PartnerAdmin.objects.get(pk=pk)
+        self.assertIn(sp.MENTOR_STORED, row.permissions)
+        self.assertEqual(sp.mentor_switches_on_record(row), (sp.MENTOR_LOG,))
+        self.assertEqual(spa.mentor_editor(row), {'keys': list(sp.MENTOR_KEYS), 'held': [sp.MENTOR_LOG]})
+        self.assertFalse(set(sp.MENTOR_ENTRIES) & set(sp.resolve(row)))     # never a page or old key
+
+    def test_add_and_remove_on_admins_and_reviewers(self):
+        from apps.scholarship import staff_tables_admin
+        row, _ = _staff('reviewer', self.org, ['review'])
+        row = self.notes_off(row)
+        for table, action in (('admins', 'add'), ('reviewers', 'remove'), ('reviewers', 'add'),
+                              ('admins', 'remove')):
+            with self.subTest(table=table, action=action):
+                staff_tables_admin.change(row.pk, table, action, by=self.org_admin)
+                self.assertStillOff(row.pk)
+
+    def test_a_relabel_keeps_it_off(self):
+        from apps.scholarship import staff_lifecycle
+        for label, successor in sp.LEGACY_LABELS.items():
+            with self.subTest(label=label):
+                row, _ = _staff(label, self.org, list(sp.LEGACY_PRESETS[label]))
+                row = self.notes_off(row)
+                staff_lifecycle.change_role(row.pk, successor, by=self.org_admin)
+                self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).role, successor)
+                self.assertStillOff(row.pk)
+
+    def test_an_add_on_a_table_never_adds_a_mentor_part(self):
+        """No gain: a staff mentor whose switches were never stored stays unstored (both on) through a table
+        change; a non-mentor never gets one."""
+        from apps.scholarship import staff_tables_admin
+        row, _ = _staff('reviewer', self.org, ['review'])
+        plain = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(), permissions=['review'])
+        for person in (row, plain):
+            staff_tables_admin.change(person.pk, 'admins', 'add', by=self.org_admin)
+            stored = PartnerAdmin.objects.get(pk=person.pk).permissions
+            self.assertFalse(set(sp.MENTOR_ENTRIES) & set(stored or []), stored)
+
+
+class TestLeaveThenJoinAgain(_Base):
+    """Leaving Mentors clears the stored Mentor part; joining again reads both switches on."""
+
+    def test_a_staff_mentor_stops_then_resumes(self):
+        from apps.scholarship import staff_mentor
+        row, mentor = _staff('reviewer', self.org, ['review'])
+        self.switch([], target=row)
+        self.assertEqual(sp.mentor_switches_on_record(PartnerAdmin.objects.get(pk=row.pk)), ())
+        self.assertEqual(staff_mentor.stop(self.org_admin, mentor, row), (0, None))
+        left = PartnerAdmin.objects.get(pk=row.pk)
+        self.assertFalse(set(sp.MENTOR_ENTRIES) & set(left.permissions), left.permissions)
+        self.assertEqual(left.permissions, ['review'])
+        mentor.refresh_from_db()
+        self.assertIsNone(staff_mentor.resume(self.org_admin, mentor, left))
+        back = PartnerAdmin.objects.get(pk=row.pk)
+        self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_KEYS)
+        self.assertEqual(spa.mentor_editor(back)['held'], list(sp.MENTOR_KEYS))
+
+    def test_a_staff_mentor_who_leaves_through_a_door_then_is_added(self):
+        from apps.scholarship import staff_mentor
+        row, mentor = _staff('reviewer', self.org, ['review'])
+        self.switch([sp.MENTOR_NOTES], target=row)
+        staff_mentor.leave(row, by='')
+        self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, ['review'])
+        self.assertEqual(sp.mentor_switches_on_record(PartnerAdmin.objects.get(pk=row.pk)), sp.MENTOR_KEYS)
+
+    def test_a_mentor_login_leaves_to_no_group_then_joins_again(self):
+        from apps.scholarship import staff_mentor
+        other = make_mentor(self.org, 'Second Mentor', email='second@example.test')
+        login = mentoring._login(other)
+        self.switch([sp.MENTOR_LOG], target=login)
+        self.assertEqual(staff_mentor.remove_mentor_login(self.org_admin, other, login), (0, None))
+        member = PartnerAdmin.objects.get(pk=login.pk)
+        self.assertEqual((member.role, member.permissions), ('member', None))
+        _, err = staff_mentor.add_member(self.org_admin, member)
+        self.assertIsNone(err)
+        back = PartnerAdmin.objects.get(pk=login.pk)
+        self.assertEqual((back.role, back.permissions), ('mentor', None))
+        self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_KEYS)
+        self.assertEqual(set(v2.mentor_v2(back)), set(sp.MENTOR_KEYS))
+
+
+class TestTheEditorsQueryBudget(_Base):
+    """GET /api/v1/admin/admins/<id>/permissions/ for a staff mentor costs at most one query more than the same
+    GET for a non-mentor of the same shape (the Mentor box reads `in_mentors` once)."""
+
+    #: Measured 9 Dec 2026 (S6d part 1b): 5, the same as the non-mentor's GET. Never raise it to make a change pass.
+    STAFF_MENTOR_GET = 5
+
+    def get(self, target):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        client = authed_client(self.org_admin)
+        client.get(editor(target))                   # warm any per-process cache
+        with CaptureQueriesContext(connection) as ctx:
+            r = client.get(editor(target))
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        return len(ctx.captured_queries), r.json()
+
+    def test_a_staff_mentor_costs_one_more_at_most(self):
+        mentor_row, _ = _staff('reviewer', self.org, ['review'])
+        plain = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(), permissions=['review'])
+        n_mentor, body = self.get(mentor_row)
+        n_plain, plain_body = self.get(plain)
+        self.assertEqual(body['mentor'], {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_KEYS)})
+        self.assertIsNone(plain_body['mentor'])
+        self.assertEqual(n_mentor, self.STAFF_MENTOR_GET)
+        self.assertLessEqual(n_mentor, n_plain + 1)
