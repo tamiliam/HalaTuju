@@ -1,0 +1,708 @@
+<title>Card Points System</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column; principles first, then one section per card; tables scroll inside their own box on phones */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --ink:#18202b; --muted:#5a6575; --line:#dde2ea; --accent:#2b4c7e;
+  --g-bg:#e3f4e8; --g-fg:#1d6b37; --g-line:#a9d9b7;
+  --b-bg:#e2edfb; --b-fg:#1f4f96; --b-line:#a8c4ec;
+  --a-bg:#fdf0d8; --a-fg:#8a5a00; --a-line:#efcf8f;
+  --r-bg:#fbe3e3; --r-fg:#9b2222; --r-line:#eca9a9;
+  --x-bg:#eceef2; --x-fg:#4b5563; --x-line:#cdd2da;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-head:"Space Grotesk","Inter",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --surface:#1a2029; --ink:#e6eaf0; --muted:#9aa5b5; --line:#2c3440; --accent:#8fb0e6;
+  --g-bg:#173524; --g-fg:#8fdcaa; --g-line:#2e6644;
+  --b-bg:#182a45; --b-fg:#9cc0f5; --b-line:#2f4f80;
+  --a-bg:#3a2c10; --a-fg:#f2c56b; --a-line:#6b5220;
+  --r-bg:#3d1a1a; --r-fg:#f2a0a0; --r-line:#733333;
+  --x-bg:#252b35; --x-fg:#b5bdc9; --x-line:#3a4250; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --surface:#1a2029; --ink:#e6eaf0; --muted:#9aa5b5; --line:#2c3440; --accent:#8fb0e6;
+  --g-bg:#173524; --g-fg:#8fdcaa; --g-line:#2e6644;
+  --b-bg:#182a45; --b-fg:#9cc0f5; --b-line:#2f4f80;
+  --a-bg:#3a2c10; --a-fg:#f2c56b; --a-line:#6b5220;
+  --r-bg:#3d1a1a; --r-fg:#f2a0a0; --r-line:#733333;
+  --x-bg:#252b35; --x-fg:#b5bdc9; --x-line:#3a4250; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:920px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:30px} h2{font-size:22px;color:var(--accent)} h3{font-size:16px;margin-top:6px}
+p{margin:0;max-width:68ch} .muted{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+header{display:flex;flex-direction:column;gap:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-size:13px;color:var(--accent);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
+nav a:hover,nav a:focus-visible{border-color:var(--accent);outline:none}
+ol.pr{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px} ol.pr li{max-width:72ch}
+ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px} ul li{max-width:72ch}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.p{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid;white-space:nowrap}
+.g{background:var(--g-bg);color:var(--g-fg);border-color:var(--g-line)}
+.b{background:var(--b-bg);color:var(--b-fg);border-color:var(--b-line)}
+.a{background:var(--a-bg);color:var(--a-fg);border-color:var(--a-line)}
+.r{background:var(--r-bg);color:var(--r-fg);border-color:var(--r-line)}
+.x{background:var(--x-bg);color:var(--x-fg);border-color:var(--x-line)}
+.note{border-left:3px solid var(--accent);padding:8px 12px;background:var(--bg);border-radius:0 6px 6px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.grid2>div{min-width:0;display:flex;flex-direction:column;gap:8px}
+.tag{font-size:12px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">HalaTuju · Key document · Version 1.2 · 9 Dec 2026</div>
+  <h1>Card Points System</h1>
+  <p class="muted">How document chips turn into the four AI prediction cards. One set of principles, no special cases. This page assumes every chip is already marked correctly.</p>
+  <p class="note"><b>Key document (owner 9 Dec).</b> This is part of the model. It sets every chip's colour and weight, and how the points give each card its band (Certain, Probable, Unsure, Can't verify). <b>Any change to a chip's colour or weight, and any new chip, amends this document and raises its version.</b> Do not make a new document for it. Read it before you change a chip, a weight, a band or the note under the cards. Source in the repo: <code>halatuju_api/docs/card-points-system.html</code>. Status: agreed design for #90 Phase 2. Where today's live code differs, "What changes from today" says how.</p>
+  <nav aria-label="Sections">
+    <a href="#principles">Principles</a><a href="#scale">Scale</a><a href="#list">All chips</a><a href="#identity">Identity</a><a href="#academic">Academic</a><a href="#pathway">Pathway</a><a href="#income">Income</a><a href="#note">The note</a><a href="#blockers">Blockers</a><a href="#out">Not counted</a><a href="#changes">Changes</a><a href="#check">To check</a><a href="#versions">Versions</a>
+  </nav>
+</header>
+
+<section id="principles">
+  <h2>The principles</h2>
+  <p class="note"><b>The one question (owner 9 Dec), the same on every card:</b> does the document back what the student told us, enough for our decision to stand? A reviewer asks the same two things: can I trust the claim, and does the student qualify?</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Card</th><th>The question</th></tr></thead>
+    <tbody>
+      <tr><td>Identity</td><td>Is the student the person they say they are?</td></tr>
+      <tr><td>Academic</td><td>Did the student get the results they typed, and do those results meet our rule?</td></tr>
+      <tr><td>Pathway</td><td>Does the student have the place they say they have, and does it meet our rule?</td></tr>
+      <tr><td>Income</td><td>Is the household income what the student said, and is it within our limit?</td></tr>
+    </tbody>
+  </table></div>
+  <ol class="pr">
+    <li><b>Chip colour follows the consequence (owner 9 Dec).</b> <span class="p g">green</span> the document matches the claim. <span class="p a">amber</span> there is a gap, or the system is not sure of its read, but it would not change our decision. <span class="p r">red</span> the gap would change our decision, or a must-have value cannot be read. <span class="p x">grey</span> not printed and not needed, so it costs nothing. <b>Chips have no blue. A chip whose own score lands in the Probable band (most likely true) shows <span class="p g">green</span> and costs 0. It carries a note that says why it is not a clean match, so a reviewer can check if they want. Amber means unsure: please check</b> (owner 9 Dec, "across the board"; replaces #78, 23 Nov, where Probable showed amber).</li>
+    <li><b>Each chip has a weight.</b> Weight 2: the chip answers the card's own question, or says whether this is the right document (Type). Weight 1: the chip ties the document to the person, or is a supporting detail. Weight 0: the card does not need it. <b>The tie to the person is worth 2 in all</b>, split across the ties the document prints: Name 1 + IC No 1, or Name 2 when no IC number is printed (owner 9 Dec). Two ties allow one error; one tie must carry the whole check.</li>
+    <li><b>Amber costs its weight. Red costs three times its weight.</b></li>
+    <li><b>The card adds up the points of every chip it reads</b>, on every document it needs. The total gives the colour (see the scale).</li>
+    <li><b>A must-have document that is missing, or cannot be read at all, counts as all its chips red.</b> So the card is red (Can't verify).</li>
+    <li><b>Each fact is scored on one chip only.</b> When two documents are compared, the match is scored on the document that carries the proof.</li>
+    <li><b>Extra proof can only help.</b> When the student has given proof for two routes, the card takes the route with fewer points.</li>
+    <li><b>Rules are separate from proof.</b> A rule that rules the student out (for example, income over the B40 line) makes the card <span class="p r">Rule not met</span>, whatever the points. The rule is checked on what the document shows, not only on what the student typed (owner 9 Dec).</li>
+    <li><b>A document no card reads gets no points.</b></li>
+    <li><b>A document still being read gives no colour.</b> The card shows <span class="p x">Waiting</span>. It never blocks.</li>
+  </ol>
+  <p class="note">Submit rule from #90: the student is blocked only when a part of the form is not done, or a card is red.</p>
+</section>
+
+<section id="scale">
+  <h2>The scale</h2>
+  <div class="grid2">
+    <div>
+      <h3>What a chip costs</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Weight</th><th><span class="p g">green</span> / hidden / <span class="p x">grey</span></th><th><span class="p a">amber</span></th><th><span class="p r">red</span></th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td class="n">0</td><td class="n">1</td><td class="n">3</td></tr>
+          <tr><td>2</td><td class="n">0</td><td class="n">2</td><td class="n">6</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>What the total gives</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Points</th><th>Card</th></tr></thead>
+        <tbody>
+          <tr><td class="n">0–1</td><td><span class="p g">Certain</span></td></tr>
+          <tr><td class="n">2–3</td><td><span class="p b">Probable</span></td></tr>
+          <tr><td class="n">4–5</td><td><span class="p a">Unsure</span></td></tr>
+          <tr><td class="n">6 or more</td><td><span class="p r">Can't verify</span></td></tr>
+          <tr><td>A rule fails</td><td><span class="p r">Rule not met</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <p class="muted">A red weight-2 chip costs 6 on its own, so it makes the card red. That is why a wrong document (red Type) needs no special rule.</p>
+</section>
+
+<section id="list">
+  <h2>Every chip that scores points</h2>
+  <p>For the owner's review (9 Dec). One row per chip, by card and route. Only chips with weight 1 or 2 are listed. "Max" is the document's total weight when every chip is in play.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Card</th><th>Route or track</th><th>Document</th><th>Chips and weights</th><th>Max</th></tr></thead>
+    <tbody>
+      <tr><td><b>Identity</b></td><td>All students</td><td>Student IC</td><td>Type 2 · Name 1 · IC No 1</td><td class="n">4</td></tr>
+      <tr><td><b>Academic</b></td><td>SPM</td><td>SPM results slip</td><td>Type 2 · Results 2 · Subjects 1 · Name 1 · IC No 1</td><td class="n">7</td></tr>
+      <tr><td></td><td>STPM</td><td>STPM results</td><td>Type 2 · Qualification 1 · CGPA 1 · Results 1 · Name 1 · IC No 1</td><td class="n">7</td></tr>
+      <tr><td></td><td>Matric, Asasi, Diploma</td><td>Higher results</td><td>Type 2 · Qualification 1 · CGPA 2 · Name 1 · IC No 1 (no IC printed: Name 2)</td><td class="n">7</td></tr>
+      <tr><td></td><td>STPM, Matric, Asasi, Diploma, when the gift's rule reads SPM grades</td><td>SPM results slip as well</td><td>As the SPM row; the points add up</td><td class="n">+7</td></tr>
+      <tr><td><b>Pathway</b></td><td>When the programme asks for an offer</td><td>Offer letter</td><td>Type 2 · Course 2 · Name 1 · IC No 1 (no IC printed: Name 2)</td><td class="n">6</td></tr>
+      <tr><td><b>Income</b></td><td>Route 1: STR · <b>required</b></td><td>STR</td><td>Type 2 · Status 2 · Year 1 (Name and IC No show, score 0)</td><td class="n">5</td></tr>
+      <tr><td></td><td></td><td>Parent IC of the STR holder</td><td>Type 2 · Name 1 · IC No 1 (vs the STR; owner 9 Dec)</td><td class="n">4</td></tr>
+      <tr><td></td><td></td><td>Link document (below)</td><td>Its chips</td><td class="n">2–4</td></tr>
+      <tr><td></td><td>Route 1: STR · optional</td><td>The STR holder's payslip or pension statement</td><td>No chips on the card. It fills the salary picture only.</td><td class="n">0</td></tr>
+      <tr><td></td><td>Route 2: formal salary · <b>required</b>, each earner</td><td>Payslip or EPF statement (one is enough; a pension statement counts as a payslip)</td><td>Type 2 · Date 1 (Name and IC No show, score 0)</td><td class="n">3</td></tr>
+      <tr><td></td><td></td><td>Parent IC</td><td>Type 2 · Name 1 · IC No 1 (vs the income document; owner 9 Dec)</td><td class="n">4</td></tr>
+      <tr><td></td><td></td><td>Link document (below)</td><td>Its chips</td><td class="n">2–4</td></tr>
+      <tr><td></td><td>Route 2 · optional</td><td>The other one of payslip and EPF</td><td>Used only when it scores better</td><td class="n">0</td></tr>
+      <tr><td></td><td>Route 3: informal salary · <b>required</b>, each earner</td><td>Amount typed in the form, plus a support document, signed and stamped (letter from the employer or ketua kampung, or a bank statement)</td><td>Type 2 (Name and IC No show, score 0)</td><td class="n">2</td></tr>
+      <tr><td></td><td></td><td>Parent IC</td><td>Type 2 · Name 1 · IC No 1 (no IC printed on the support document: Name 2)</td><td class="n">4</td></tr>
+      <tr><td></td><td></td><td>Link document (below)</td><td>Its chips</td><td class="n">2–4</td></tr>
+      <tr><td></td><td>Route 3 · optional</td><td>A second support document</td><td>Used only when it scores better</td><td class="n">0</td></tr>
+      <tr><td></td><td>Routes 2 and 3 · <b>required</b>, household, once</td><td>All earners' amounts together</td><td>Within limit 2 (officer-only line on the Income card)</td><td class="n">2</td></tr>
+      <tr><td><b>Relationship</b> (Income, all routes; one derived chip per earner; weights to review)</td><td>Earner is the mother</td><td>Birth certificate</td><td>Type 2 · Relationship 2 (derived from the child side and the mother side, each Name 1 · IC No 1; the worse side sets the colour)</td><td class="n">4</td></tr>
+      <tr><td></td><td>Earner is the father</td><td>Birth certificate, or his name inside the student's name</td><td>Type 2 · Relationship 2 (child side + father side, as above); or Relationship 2 from the name link alone</td><td class="n">4 or 2</td></tr>
+      <tr><td></td><td>Earner is a guardian</td><td>Guardianship letter</td><td>Child · Guardian · Relationship 2 · Type 2 (new). Child and Guardian are the two sides, same as the birth certificate (owner 9 Dec)</td><td class="n">4</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Chips that score 0</h3>
+  <ul>
+    <li>Results Year (SPM, STPM, higher results): staff only.</li>
+    <li>Offer letter Reporting date: feeds the intake rule only.</li>
+    <li>Parent IC Name and IC No: the match is scored on the income document (principle 6).</li>
+    <li>Birth certificate Father row when the earner is the mother.</li>
+    <li>The Child, Mother, Father and Guardian chips on the birth certificate and the guardianship letter. They show, so the reviewer sees which side is weak. They score 0 on their own: they are the two sides of the one Relationship chip, which scores (owner 9 Dec). The weight sits on the document's purpose (owner 9 Dec): Name + IC No on an identity document, Status on the STR, Course on the offer letter, Relationship on the birth certificate and the guardianship letter.</li>
+    <li>Optional income documents (proposed 9 Dec). Extra proof can only help (principle 7). It never adds points. It replaces a required document only when it scores better.</li>
+    <li>Documents no card reads: bills, photo, statement of intent, reference letter, semester result, school-leaving certificate, bank statement for payment (see "Not counted").</li>
+  </ul>
+</section>
+
+<section id="identity">
+  <h2>Identity</h2>
+  <p>Reads the student's IC.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Chip</th><th>Weight</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Type</td><td class="n">2</td><td>Is it an IC?</td></tr>
+      <tr><td>Name</td><td class="n">1</td><td>Ties the IC to the student</td></tr>
+      <tr><td>IC No</td><td class="n">1</td><td>Ties the IC to the student</td></tr>
+    </tbody>
+  </table></div>
+  <h3>All 27 combinations (owner's full table, 8 Dec)</h3>
+  <p class="muted">A green Type is hidden on screen. It costs 0 points.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th>IC No</th><th>Type</th><th>Name pts</th><th>IC pts</th><th>Type pts</th><th>Total</th><th>Card</th></tr></thead>
+    <tbody id="idrows"></tbody>
+    <tfoot><tr><td colspan="6">No IC, or IC cannot be read</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr></tfoot>
+  </table></div>
+  <script>
+  (function(){
+    var C={g:["g","green",0],a:["a","amber",1],r:["r","red",3]};
+    var rows=["ggg","gag","agg","gga","aag","gaa","grg","aga","rgg","aaa","arg","rag","gra","rga","ggr","ara","raa","rrg","gar","agr","aar","rra","grr","rgr","arr","rar","rrr"];
+    var body=document.getElementById("idrows");
+    function pill(k){var s=document.createElement("span");s.className="p "+C[k][0];s.textContent=C[k][1];return s;}
+    function band(t){return t<=1?["g","Certain"]:t<=3?["b","Probable"]:t<=5?["a","Unsure"]:["r","Can't verify"];}
+    rows.forEach(function(r){
+      var n=C[r[0]][2],i=C[r[1]][2],ty=C[r[2]][2]*2,t=n+i+ty,b=band(t);
+      var tr=document.createElement("tr");
+      [r[0],r[1],r[2]].forEach(function(k){var td=document.createElement("td");td.appendChild(pill(k));tr.appendChild(td);});
+      [n,i,ty,t].forEach(function(v){var td=document.createElement("td");td.className="n";td.textContent=v;tr.appendChild(td);});
+      var td=document.createElement("td");var s=document.createElement("span");s.className="p "+b[0];s.textContent=b[1];td.appendChild(s);tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  })();
+  </script>
+  <p class="muted">Checked against colour by consequence (9 Dec): fits. A small name typo does not change who the student is (amber). A different name or IC number means a different person (red).</p>
+  <p class="muted">Rules: none on this card.</p>
+</section>
+
+<section id="academic">
+  <h2>Academic</h2>
+  <p>The card checks one thing: does the student meet the gift's own results rule (for example CGPA 3.0, or 5 A in SPM)? The course offer is not its question. The Pathway card covers the offer.</p>
+  <p>So the gift's results rule decides which documents count:</p>
+  <div class="tbl"><table>
+    <thead><tr><th>The gift's results rule asks for</th><th>Documents that count</th></tr></thead>
+    <tbody>
+      <tr><td>A post-SPM result only (for example CGPA 3.0)</td><td>The higher results only. The SPM slip costs 0.</td></tr>
+      <tr><td>SPM only (for example 5 A)</td><td>The SPM slip only, also for an STPM or Matric holder.</td></tr>
+      <tr><td>Both (CGPA 3.0 <b>and</b> 5 A)</td><td>Both documents. Their points add up.</td></tr>
+      <tr><td>Either (CGPA 3.0 <b>or</b> 5 A)</td><td>The student's highest result. Exception (owner 9 Dec): if only the other result meets the rule, that document counts instead.</td></tr>
+      <tr><td>Each student on their own result (today's usual setting)</td><td>The student's highest result.</td></tr>
+      <tr><td>No results rule</td><td>The student's highest result. Results are a must-have upload, so the card still checks them.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">One principle: the card checks the document that the results decision rests on. By default, that is the student's highest result.</p>
+  <p>Each track has its own must-have document and chips:</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Track</th><th>Must-have document</th><th>Chips read</th><th>SPM slip</th></tr></thead>
+    <tbody>
+      <tr><td><b>SPM</b></td><td>SPM results slip</td><td>Type, Results, Name, IC No, Subjects, Year</td><td>This is the must-have</td></tr>
+      <tr><td><b>STPM</b></td><td>STPM results</td><td>Type, Qualification, CGPA, Results, Name, IC No, Year</td><td>Counts only when the gift's rule reads SPM grades</td></tr>
+      <tr><td><b>Matriculation, Asasi (foundation), Diploma</b></td><td>Higher results</td><td>Type, Qualification, CGPA, Name, IC No when printed, Year (no Results: subject grades are not checked)</td><td>Counts only when the gift's rule reads SPM grades</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">A document the gift's rule does not read costs 0 (principle 9).</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Track</th><th>Weights</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr><td>SPM</td><td>Type 2, Results 2, Name 1, IC No 1, Subjects 1</td><td class="n">7</td></tr>
+      <tr><td>STPM</td><td>Type 2, Qualification 1, CGPA 1, Results 1, Name 1, IC No 1</td><td class="n">7</td></tr>
+      <tr><td>Matric, Asasi, Diploma</td><td>Type 2, Qualification 1, CGPA 2, Name 1 + IC No 1 (or Name 2 when no IC is printed)</td><td class="n">7</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Every track carries the same total weight, so no track is at a disadvantage.</p>
+  <h3>Grade and CGPA chips: colour by consequence (owner 9 Dec)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>What the system finds</th><th>Chip</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Every typed grade (or the CGPA) matches the document</td><td><span class="p g">green</span></td><td>Nothing</td></tr>
+      <tr><td>One or more typed grades differ, but the document still meets the rule</td><td><span class="p a">amber</span></td><td>Staff see every wrong grade. The student gets a prompt to fix them. It does not block. Amber however many grades are wrong (owner 9 Dec: no special rule).</td></tr>
+      <tr><td>A grade the system is not sure of (for example a faint plus sign)</td><td><span class="p a">amber</span></td><td>A person checks it by eye</td></tr>
+      <tr><td>The typed grades meet the rule, but the document does not (typed 5 A, slip shows 4 A)</td><td><span class="p r">red</span></td><td>The card shows <span class="p r">Rule not met</span></td></tr>
+      <tr><td>No grade (or no CGPA) on the document can be read</td><td><span class="p r">red</span></td><td>Must-have value cannot be read</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">So a student with 5 A who typed one grade wrong gets amber Results: 2 points, <span class="p b">Probable</span>. The claim still counts: the gap shows to staff and costs points.</p>
+  <div class="grid2">
+    <div>
+      <h3>SPM results slip</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Chip</th><th>Weight</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Type</td><td class="n">2</td><td>Is it a results slip, and the final one?</td></tr>
+          <tr><td>Results</td><td class="n">2</td><td>The grades: the card's own question</td></tr>
+          <tr><td>Name</td><td class="n">1</td><td>Ties the slip to the student</td></tr>
+          <tr><td>IC No <b>(new, owner 9 Dec)</b></td><td class="n">1</td><td>Ties the slip to the student. The slip prints it</td></tr>
+          <tr><td>Subjects</td><td class="n">1</td><td>Supporting detail</td></tr>
+          <tr><td>Year</td><td class="n">0</td><td>Staff only. Shows whether the exam year is current (owner 9 Dec)</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>Higher results</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Chip</th><th>Weight</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Type</td><td class="n">2</td><td>Is it a results document?</td></tr>
+          <tr><td>Qualification</td><td class="n">1</td><td>Is it the qualification the student declared? (like Type; owner 9 Dec)</td></tr>
+          <tr><td>CGPA</td><td class="n">2 · STPM 1</td><td>The card's own question. On STPM the CGPA comes from the grades, so CGPA and Results share the weight (1 + 1)</td></tr>
+          <tr><td>Results</td><td class="n">1</td><td>STPM only: the subject grades (shares the weight with CGPA)</td></tr>
+          <tr><td>Name</td><td class="n">1 · 2</td><td>Ties it to the student. Weight 2 when no IC number is printed</td></tr>
+          <tr><td>IC No <b>(new, owner 9 Dec)</b></td><td class="n">1</td><td>Ties it to the student. STPM prints it; Matric, Asasi and Diploma may not (then <span class="p x">grey</span>, and Name takes weight 2)</td></tr>
+          <tr><td>Year</td><td class="n">0</td><td>Staff only. Shows whether the exam year is current (owner 9 Dec)</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <p class="muted">Full tables (made by Claude, 9 Dec, after the IC No chip was added; for the owner to check). The owner's 81-row SPM table (9 Dec) was right for the old weights. These tables replace it. A green Type is hidden on screen and costs 0. Year costs 0 and is left out.</p>
+  <div id="combos"></div>
+  <p class="muted">Rows that reach Can't verify with no red chip are cases where nearly every chip is amber (6 or 7 points). The owner's ruling on SPM row 26 (keep it, no special rule) applies to all of them.</p>
+  <script>
+  (function(){
+    var C={g:["g","green",0],a:["a","amber",1],r:["r","red",3]},K=["g","a","r"];
+    function band(t){return t<=1?["g","Certain"]:t<=3?["b","Probable"]:t<=5?["a","Unsure"]:["r","Can't verify"];}
+    function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+    function build(title,cols,target){
+      var w=cols.map(function(c){return c[1];}),all=[[]];
+      w.forEach(function(){var nx=[];all.forEach(function(c){K.forEach(function(k){nx.push(c.concat([k]));});});all=nx;});
+      var rows=all.map(function(c){var p=c.map(function(k,j){return C[k][2]*w[j];});return {c:c,p:p,t:p.reduce(function(a,b){return a+b;},0)};});
+      rows.sort(function(x,y){return x.t-y.t;});
+      var cnt={Certain:0,Probable:0,Unsure:0,"Can't verify":0},noRed=0,last=w.length-1;
+      var det=el("details"),sum=el("summary"),b=el("b",null,title+": all "+rows.length+" combinations");sum.appendChild(b);det.appendChild(sum);
+      det.appendChild(el("p","muted","Weights: "+cols.map(function(c){return c[0]+" "+c[1];}).join(", ")+"."));
+      var cp=el("p","muted");det.appendChild(cp);
+      var box=el("div","tbl"),tb=el("table"),th=el("thead"),hr=el("tr"),body=el("tbody");
+      hr.appendChild(el("th",null,"#"));
+      cols.forEach(function(c){hr.appendChild(el("th",null,c[0]));});
+      cols.forEach(function(c){hr.appendChild(el("th",null,c[0]+" pts"));});
+      hr.appendChild(el("th",null,"Total"));hr.appendChild(el("th",null,"Card"));
+      th.appendChild(hr);tb.appendChild(th);tb.appendChild(body);box.appendChild(tb);det.appendChild(box);
+      rows.forEach(function(r,i){
+        var tr=el("tr");tr.appendChild(el("td","n",i+1));
+        r.c.forEach(function(x,j){var td=el("td");td.appendChild(el("span","p "+C[x][0],(j===last&&x==="g")?"hidden":C[x][1]));tr.appendChild(td);});
+        r.p.concat([r.t]).forEach(function(v){tr.appendChild(el("td","n",v));});
+        var bd=band(r.t),tdb=el("td");tdb.appendChild(el("span","p "+bd[0],bd[1]));tr.appendChild(tdb);
+        cnt[bd[1]]++;if(bd[1]==="Can't verify"&&r.c.indexOf("r")<0)noRed++;
+        body.appendChild(tr);
+      });
+      cp.textContent="Count by card: Certain "+cnt.Certain+", Probable "+cnt.Probable+", Unsure "+cnt.Unsure+", Can't verify "+cnt["Can't verify"]+". Can't verify with no red chip: "+noRed+".";
+      document.getElementById(target||"combos").appendChild(det);
+    }
+    window.cardBuild=build;
+    build("SPM",[["Name",1],["IC No",1],["Subjects",1],["Results",2],["Type",2]]);
+    build("STPM",[["Name",1],["IC No",1],["Qualification",1],["CGPA",1],["Results",1],["Type",2]]);
+    build("Matric, Asasi, Diploma (IC printed)",[["Name",1],["IC No",1],["Qualification",1],["CGPA",2],["Type",2]]);
+    build("Matric, Asasi, Diploma (no IC printed)",[["Name",2],["Qualification",1],["CGPA",2],["Type",2]]);
+  })();
+  </script>
+  <h3>Document in the wrong slot</h3>
+  <p>Example: an STPM result uploaded in the SPM slot, or an SPM slip in the higher results slot.</p>
+  <ul>
+    <li>The document cannot be read as the slot's document. So <b>Type is red</b>.</li>
+    <li>The slot's own document is still missing. So every chip of that slot is red too (principle 5). The card is <span class="p r">Can't verify</span>.</li>
+    <li>Later (logged as a TD under the freeze): the system moves the document to its proper slot by itself.</li>
+  </ul>
+  <h3>Examples</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Chips that are not green</th><th>Points</th><th>Card</th></tr></thead>
+    <tbody>
+      <tr><td>None</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Name <span class="p a">amber</span></td><td class="n">1</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Results <span class="p a">amber</span> (one grade unsure)</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Name <span class="p r">red</span>, IC No green (name misread)</td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Name <span class="p r">red</span> + IC No <span class="p r">red</span> (a friend's slip)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Subjects <span class="p r">red</span></td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Type <span class="p a">amber</span> + Results <span class="p a">amber</span></td><td class="n">4</td><td><span class="p a">Unsure</span></td></tr>
+      <tr><td>Subjects <span class="p r">red</span> + Results <span class="p a">amber</span></td><td class="n">5</td><td><span class="p a">Unsure</span></td></tr>
+      <tr><td>Results <span class="p a">amber</span> (one typed grade wrong, rule still met)</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Results <span class="p r">red</span> (no grade on the slip can be read)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Typed 5 A, slip shows 4 A, rule needs 5 A</td><td class="n">–</td><td><span class="p r">Rule not met</span></td></tr>
+      <tr><td>Diploma CGPA <span class="p a">amber</span></td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>STPM CGPA <span class="p a">amber</span> + Results <span class="p a">amber</span> (one grade misread)</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>STPM typed CGPA 3.50, document 3.42, rule 3.00: CGPA <span class="p a">amber</span></td><td class="n">1</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>STPM CGPA <span class="p r">red</span> + Results <span class="p r">red</span> (the document cannot be read)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Qualification <span class="p r">red</span> (wrong level uploaded)</td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Higher results needed but missing</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Rules: none on this card.</p>
+</section>
+
+<section id="pathway">
+  <h2>Pathway</h2>
+  <p>Reads the offer letter. Left out when the programme does not ask for one.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Chip</th><th>Weight</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Type</td><td class="n">2</td><td>Is it an official offer letter?</td></tr>
+      <tr><td>Course</td><td class="n">2</td><td>The programme: the card's own question. Green: matches what the student declared. Amber: differs, or an unsure read, but the course on the letter still meets our rules (student gets a prompt to fix; same as a wrong grade). When the student taps "Use the course on my letter", Course turns green (owner 9 Dec). The rules are always checked on the course on the letter. Red: the course on the letter breaks a rule (private, overseas, funded); also Rule not met</td></tr>
+      <tr><td>Name</td><td class="n">1 · 2</td><td>Ties the letter to the student. Weight 2 when no IC number is printed (owner 9 Dec)</td></tr>
+      <tr><td>IC No</td><td class="n">1</td><td>Ties the letter to the student. Not printed = <span class="p x">grey</span>, costs 0</td></tr>
+      <tr><td>Reporting date</td><td class="n">0</td><td>When the student starts. Not in the student's hands: some colleges print it, some do not, so it costs nothing (owner 9 Dec). Green: inside our intake. Not shown: grey, and we ask for it. Outside the intake set by the rule: <span class="p r">Rule not met</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3>Examples</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Chips that are not green</th><th>Points</th><th>Card</th></tr></thead>
+    <tbody>
+      <tr><td>None, or IC No not printed</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Reporting date not shown (we ask for it)</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Course <span class="p a">amber</span> (declared Law at UM; letter is Maths at UKM, which meets our rules)</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Same student, after tapping "Use the course on my letter"</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Name <span class="p r">red</span>, IC No green</td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Name <span class="p r">red</span>, no IC printed (someone else's letter)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Type <span class="p a">amber</span> + Course <span class="p a">amber</span></td><td class="n">4</td><td><span class="p a">Unsure</span></td></tr>
+      <tr><td>Name <span class="p r">red</span> + Course <span class="p a">amber</span></td><td class="n">5</td><td><span class="p a">Unsure</span></td></tr>
+      <tr><td>Name <span class="p r">red</span> + IC No <span class="p r">red</span></td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Course <span class="p r">red</span> (the letter is for a private institution)</td><td class="n">6</td><td><span class="p r">Rule not met</span></td></tr>
+      <tr><td>Reporting date outside our intake</td><td class="n">0</td><td><span class="p r">Rule not met</span></td></tr>
+      <tr><td>Type <span class="p r">red</span> (not an official letter)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>No offer letter</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Checked against colour by consequence (9 Dec): fixed (owner 9 Dec). The page said "amber at worst" for Course and Reporting date. That came from today's code and the 1 Dec ruling (a different course is amber). Now Course follows the same rule as grades: a gap that still meets our rules is amber; a gap that breaks a rule is red and Rule not met. The Reporting date costs nothing; it only feeds the intake rule. The rule is checked on what the letter shows, not only on what the student typed. A letter that is not official, or names someone else, is red.</p>
+  <h3>Rules</h3>
+  <ul>
+    <li>A funded or overseas place: <span class="p r">Rule not met</span>.</li>
+    <li>A private institution: <span class="p r">Rule not met</span>.</li>
+    <li>A start year or reporting date outside the intake rule: <span class="p r">Rule not met</span>.</li>
+  </ul>
+  <h3>Full tables</h3>
+  <p class="muted">Made by Claude, 9 Dec, for the owner to check. A green Type is hidden on screen and costs 0. Reporting date costs 0 and is left out. A red Course means the letter's course breaks a rule, so any row with a red Course is <span class="p r">Rule not met</span>, whatever the points.</p>
+  <div id="combos-pathway"></div>
+  <script>
+    window.cardBuild("Pathway (IC printed)",[["Name",1],["IC No",1],["Course",2],["Type",2]],"combos-pathway");
+    window.cardBuild("Pathway (no IC printed)",[["Name",2],["Course",2],["Type",2]],"combos-pathway");
+  </script>
+</section>
+
+<section id="income">
+  <h2>Income</h2>
+  <p>There are three routes (owner 9 Dec). STR is a household route. Formal and informal salary are chosen <b>per earner</b>, so one household can mix them: the father on a payslip, the mother on a letter. The card adds up every chip on the <b>required</b> documents. When more than one route has proof, the card takes the route with fewer points (principle 7).</p>
+  <p class="muted">Optional documents (proposed 9 Dec): extra proof can only help. An optional document never adds points. It replaces a required one only when it scores better.</p>
+  <div class="grid2">
+    <div>
+      <h3>Route 1: STR</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Document · chip</th><th>Weight</th></tr></thead>
+        <tbody>
+          <tr><td colspan="2"><b>Required</b></td></tr>
+          <tr><td>STR · Type</td><td class="n">2</td></tr>
+          <tr><td>STR · Status (approved)</td><td class="n">2</td></tr>
+          <tr><td>STR · Year (this year). Old year = <span class="p r">red</span>, costs 3. Not printed or unreadable = <span class="p a">amber</span>, costs 1 (owner 9 Dec)</td><td class="n">1</td></tr>
+          <tr><td>STR · Name and IC No (shown, so the student sees a mismatch on the STR too)</td><td class="n">0</td></tr>
+          <tr><td>Parent IC of the STR holder · Type</td><td class="n">2</td></tr>
+          <tr><td>Parent IC of the STR holder · Name (matches the STR)</td><td class="n">1</td></tr>
+          <tr><td>Parent IC of the STR holder · IC No (matches the STR)</td><td class="n">1</td></tr>
+          <tr><td>Link document (below)</td><td>its chips</td></tr>
+          <tr><td colspan="2"><b>Optional</b></td></tr>
+          <tr><td>The STR holder's own payslip, or pension statement if they get a pension. We ask softly. It never blocks. It fills the household's salary picture for the reviewer (owner 16 Jul).</td><td class="n">0</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">No Within limit chip here. An approved STR for this year is the government's own means test, so Status and Year answer the limit question.</p>
+    </div>
+    <div>
+      <h3>Route 2: formal salary (each earner)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Document · chip</th><th>Weight</th></tr></thead>
+        <tbody>
+          <tr><td colspan="2"><b>Required</b>: a payslip <b>or</b> an EPF statement (one is enough). A retiree's pension statement counts as a payslip.</td></tr>
+          <tr><td>Payslip or EPF · Type</td><td class="n">2</td></tr>
+          <tr><td>Payslip or EPF · Date (owner 9 Dec, "payslip a"). Green: 3 months old or less. Amber: 4 to 12 months old. Red: older than 12 months (costs 3, so Probable; it does not block on its own)</td><td class="n">1</td></tr>
+          <tr><td>Payslip or EPF · Name and IC No (shown, so the student sees a mismatch here too)</td><td class="n">0</td></tr>
+          <tr><td>Parent IC · Type</td><td class="n">2</td></tr>
+          <tr><td>Parent IC · Name (matches the payslip or EPF)</td><td class="n">1 · 2</td></tr>
+          <tr><td>Parent IC · IC No (matches the payslip or EPF; none printed there = <span class="p x">grey</span>, Name takes 2)</td><td class="n">1</td></tr>
+          <tr><td>Link document (below)</td><td>its chips</td></tr>
+          <tr><td colspan="2"><b>Optional</b></td></tr>
+          <tr><td>The other one of payslip and EPF. Used only when it scores better.</td><td class="n">0</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>Route 3: informal salary (each earner)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Document · chip</th><th>Weight</th></tr></thead>
+        <tbody>
+          <tr><td colspan="2"><b>Required</b>: the amount typed in the form (the claim; no chip), <b>and</b> a support document: a letter from the employer or the ketua kampung, penghulu or JKKK, or a bank statement.</td></tr>
+          <tr><td>Support document · Type. A letter must be signed and stamped by the person or office that issued it. No stamp or signature = <span class="p r">red</span> (today's "unapproved" block).</td><td class="n">2</td></tr>
+          <tr><td>Support document · Name and IC No (shown, so the student sees a mismatch here too)</td><td class="n">0</td></tr>
+          <tr><td>Parent IC · Type</td><td class="n">2</td></tr>
+          <tr><td>Parent IC · Name (matches the support document)</td><td class="n">1 · 2</td></tr>
+          <tr><td>Parent IC · IC No (matches the support document; none printed there = <span class="p x">grey</span>, Name takes 2)</td><td class="n">1</td></tr>
+          <tr><td>Link document (below)</td><td>its chips</td></tr>
+          <tr><td colspan="2"><b>Optional</b></td></tr>
+          <tr><td>A second support document (for example a bank statement as well as a letter). Used only when it scores better.</td><td class="n">0</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>Routes 2 and 3: the household, once</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Chip</th><th>Weight</th></tr></thead>
+        <tbody>
+          <tr><td colspan="2"><b>Required</b></td></tr>
+          <tr><td><b>Within limit</b> (owner 9 Dec; <b>one chip for the whole household</b>, proposed 9 Dec): the claim is "we are under the limit" (per head or in total), not an exact amount. It adds the amounts read from every earner's documents, formal and informal. Green: the sum keeps the household under the limit. Amber: a read is not sure, but even the worst reading stays under. Red: an amount the sum needs cannot be read. Over the limit: <span class="p r">Rule not met</span></td><td class="n">2</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">Where it shows (owner 9 Dec, "2a"): one line on the Income card, for officers only, with its points. The student does not see it.</p>
+    </div>
+  </div>
+  <h3>Relationship: one derived chip per earner (owner 9 Dec)</h3>
+  <p>It asks one question: is this earner the student's parent or guardian? It reads no new field. It is worked out from values we already read. It shows on the birth certificate or the guardianship letter. For a father linked by name only, it shows on his IC.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Earner</th><th>Paper</th><th>Side 1 (the student)</th><th>Side 2 (the earner)</th></tr></thead>
+    <tbody>
+      <tr><td>Mother</td><td>Birth certificate</td><td>Child name and IC No vs the student's IC</td><td>Mother name and IC No vs the mother's IC</td></tr>
+      <tr><td>Father</td><td>Birth certificate</td><td>Child name and IC No vs the student's IC</td><td>Father name and IC No vs the father's IC</td></tr>
+      <tr><td>Father, no birth certificate</td><td>Both ICs</td><td colspan="2">The father's name sits inside the student's name (one name tie, worth 2)</td></tr>
+      <tr><td>Guardian</td><td>Guardianship letter (Type chip is new)</td><td>Child chip: name and IC No vs the student's IC</td><td>Guardian chip: name and IC No vs the guardian's IC</td></tr>
+      <tr><td>Brother or sister (salary routes)</td><td>Both ICs</td><td colspan="2">Name link, the same as the father's. It <b>shows but scores 0</b> (owner 9 Dec, "1a"). No name link = <span class="p a">amber</span> "please check". Many names (for example Chinese names) carry no father's name. A false sibling earner only adds income, so the student gains nothing.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>STR route: the chips each earner needs (agreed with the owner, 9 Dec; weights next)</h3>
+  <p class="muted">Y = required or considered, and shown. N = not needed for this earner.</p>
+  <div class="tbl"><table>
+    <thead>
+      <tr><th rowspan="2">Earner</th><th colspan="4">Parent IC</th><th colspan="5">STR</th><th colspan="5">Birth certificate</th><th colspan="4">Guardianship letter</th></tr>
+      <tr><th>Name</th><th>IC No</th><th>Relationship</th><th>Type</th><th>Name</th><th>IC No</th><th>Status</th><th>Year</th><th>Type</th><th>Child</th><th>Mother</th><th>Father</th><th>Relationship</th><th>Type</th><th>Child</th><th>Guardian</th><th>Relationship</th><th>Type</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Mother</td><td>Y</td><td>Y</td><td>N</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>N</td><td>Y</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+      <tr><td>Father</td><td>Y</td><td>Y</td><td>N</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>N</td><td>Y</td><td>Y</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+      <tr><td>Guardian</td><td>Y</td><td>Y</td><td>N</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td></tr>
+      <tr><td>Father, no birth certificate (name link)</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+    </tbody>
+  </table></div>
+  <h3>STR route: the weights (owner's table, 9 Dec)</h3>
+  <p class="muted">The weight sits on each document's purpose. The IC is for identity, so it carries the tie to the STR (Name 1 + IC No 1). The STR is for Status. The birth certificate and the guardianship letter are for Relationship. A chip with weight 0 still shows. Blank = not needed for this earner.</p>
+  <div class="tbl"><table>
+    <thead>
+      <tr><th rowspan="2">Earner</th><th colspan="4">Parent IC</th><th colspan="5">STR</th><th colspan="5">Birth certificate</th><th colspan="4">Guardianship letter</th></tr>
+      <tr><th>Name</th><th>IC No</th><th>Relationship</th><th>Type</th><th>Name</th><th>IC No</th><th>Status</th><th>Year</th><th>Type</th><th>Child</th><th>Mother</th><th>Father</th><th>Relationship</th><th>Type</th><th>Child</th><th>Guardian</th><th>Relationship</th><th>Type</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Mother</td><td class="n">1</td><td class="n">1</td><td></td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td><td class="n">1</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td></td><td class="n">2</td><td class="n">2</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Father</td><td class="n">1</td><td class="n">1</td><td></td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td><td class="n">1</td><td class="n">2</td><td class="n">0</td><td></td><td class="n">0</td><td class="n">2</td><td class="n">2</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Guardian</td><td class="n">1</td><td class="n">1</td><td></td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td><td class="n">1</td><td class="n">2</td><td></td><td></td><td></td><td></td><td></td><td class="n">0</td><td class="n">0</td><td class="n">2</td><td class="n">2</td></tr>
+      <tr><td>Father, no birth certificate (name link)</td><td class="n">1</td><td class="n">1</td><td class="n">2</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">2</td><td class="n">1</td><td class="n">2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note"><b>Build note (owner 9 Dec, "a"): show on both, score once.</b> A name or IC No mismatch between the parent IC and the STR shows <span class="p r">red</span> on <b>both</b> documents, so the student sees it on the STR straight after the upload. It is scored once, on the parent IC. The message says: "Your parent's IC and the STR show different people. Check that both belong to the same parent." It does not just say "upload the IC again", because either document may be the wrong one. Before the STR is uploaded, the parent IC's Name and IC No stay <span class="p x">grey</span> (nothing to compare yet).</p>
+  <p><b>Scored the same way as Identity</b> (owner 9 Dec, "be consistent with IC status"). Each side is scored on its own: Name 1 + IC No 1, or Name 2 when no IC number is printed. Amber costs the weight, red costs 3 times the weight. <b>The worse side sets the chip colour</b> (the chip is only as strong as its weaker tie; same as #78, where the chip took its worst row). The chip then costs the card like any weight-2 chip: green 0, amber 2, red 6.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Worse side's points</th><th>Same band as Identity</th><th>Chip shows</th><th>Card pays</th></tr></thead>
+    <tbody>
+      <tr><td class="n">0–1</td><td>Certain</td><td><span class="p g">green</span></td><td class="n">0</td></tr>
+      <tr><td class="n">2–3</td><td>Probable</td><td><span class="p g">green</span> with a note (owner 9 Dec: Probable is green across the board)</td><td class="n">0</td></tr>
+      <tr><td class="n">4–5</td><td>Unsure</td><td><span class="p a">amber</span>: please check</td><td class="n">2</td></tr>
+      <tr><td class="n">6 or more</td><td>Can't verify</td><td><span class="p r">red</span></td><td class="n">6</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>The note on a green-with-note chip</b> names the weak value in plain words, for example "Child name differs from the student's IC; IC No matches exactly." Officer screen: it shows in the opened document (Checks panel) and adds to the notes count in the drawer, the same as other notes. Student screen: green, no action line.</p>
+  <p class="muted">Example, the #90 student: child side = name <span class="p r">red</span> (misread stamp) 3 + IC No <span class="p g">green</span> 0 = 3. Mother side = 0. Worse side 3 = Probable, so the chip shows <span class="p g">green</span> with the note, and the card pays 0. Example, both sides have a far name and an exact IC No (#78 called this "never confirmed"): each side 3, chip <span class="p g">green</span> with a note. A side with name <span class="p a">amber</span> and IC No <span class="p r">red</span> = 4: chip <span class="p a">amber</span>. No paper at all, or a paper that cannot be read = all red, so the chip is <span class="p r">red</span>. If two papers give proof, the chip uses the better one.</p>
+  <p class="muted">STR route: the tie between the parent IC and the STR is scored once, on the parent IC (owner 9 Dec). The STR's own Name and IC No chips show but are not added (principle 6). Salary routes (owner 9 Dec, "salary ok"): the same. The tie between the parent IC and the payslip, EPF or support document is scored once, on the parent IC (Name 1 + IC No 1, or Name 2 when the income document prints no IC number). The income document's Name and IC No show but score 0. The father's name link keeps Relationship 2, because he can upload a birth certificate instead. A brother's or sister's name link scores 0. A parent IC that cannot be read still counts as missing (principle 5).</p>
+  <h3>Examples</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Case</th><th>Points</th><th>Card</th></tr></thead>
+    <tbody>
+      <tr><td>STR route, all green</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>STR Year <span class="p a">amber</span> (no year printed)</td><td class="n">1</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>STR Year <span class="p r">red</span> (old year; a newer approval may exist but was not uploaded)</td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>STR all green, birth certificate child name <span class="p r">red</span>, child IC No green (the #90 student; Relationship chip <span class="p g">green</span> with a note)</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>STR all green, Relationship chip <span class="p a">amber</span> (a side scores 4–5)</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>STR Type <span class="p a">amber</span> + Year <span class="p r">red</span> (old year)</td><td class="n">5</td><td><span class="p a">Unsure</span></td></tr>
+      <tr><td>Parent IC Name <span class="p r">red</span> + IC No <span class="p r">red</span> against the STR (someone else's STR; both documents show red)</td><td class="n">6</td><td><span class="p r">Can't verify</span>, unless route 2 or 3 does better</td></tr>
+      <tr><td>STR Status <span class="p r">red</span> (not approved)</td><td class="n">6</td><td><span class="p r">Can't verify</span>, unless route 2 or 3 does better</td></tr>
+      <tr><td>Father on a payslip (all green), mother on a signed letter (all green), sum under the limit</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Informal letter with no stamp or signature (Type <span class="p r">red</span>)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Mother is the earner, no birth certificate</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Salary route, one earner, payslip 4 to 12 months old (Date <span class="p a">amber</span>)</td><td class="n">1</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Salary route, one earner, payslip older than 12 months (Date <span class="p r">red</span>)</td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Two earners, each parent IC Name <span class="p a">amber</span> against the payslip</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Parent IC Name <span class="p r">red</span> + IC No <span class="p r">red</span> against the payslip (someone else's payslip; both documents show red)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Brother earns; no name link (Relationship <span class="p a">amber</span>, weight 0)</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Two earners; father's payslip clear, mother's amount cannot be read (Within limit <span class="p r">red</span>)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Two earners; the sum read is over the limit</td><td class="n">–</td><td><span class="p r">Rule not met</span></td></tr>
+      <tr><td>Support document, no IC printed, Name green</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Support document cannot be read</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Checked against colour by consequence (9 Dec). Route 1 (STR) fits: an STR that is not approved, or not this year's, changes our decision (red); an STR with no date may not (amber). An old year is red but costs only 3 (Probable), because the student may have a newer approval that they did not upload (owner 9 Dec). A red Year chip must not stop the student from submitting. Route B had a gap: no chip asked whether the payslip or EPF keeps the household under the limit, yet that is the card's own question. The Within limit chip above fills it (owner 9 Dec: the exact amount does not matter, only the limit).</p>
+  <p class="note"><b>Income review, 9 Dec (proposed by Claude, for the owner):</b> (1) Within limit is one chip for the household, not one per payslip. The limit is a household fact, so it is scored once (principle 6). (2) The support document gets Type, Name and IC No, like every other income document. Today it has only an Evidence chip, so a support letter for someone else would pass (principle 2). (3) The guardianship letter gets a Type chip, like the birth certificate. (4) EPF gets a Date chip like the payslip. Today its date is not checked at all. (5) Answered (owner 9 Dec, "payslip a"): yes. A payslip or EPF older than 12 months is red.</p>
+  <h3>Full tables</h3>
+  <p class="muted">Made by Claude, 9 Dec, for the owner to check. One table per document. A case with more documents adds their points (for example, payslip + parent IC + birth certificate). A green Type is hidden on screen and costs 0. A red Within limit here means an amount cannot be read. A sum over the limit is <span class="p r">Rule not met</span>, whatever the points.</p>
+  <div id="combos-income"></div>
+  <script>
+    window.cardBuild("STR",[["Year",1],["Status",2],["Type",2]],"combos-income");
+    window.cardBuild("Parent IC of the STR holder (Name and IC No against the STR)",[["Name",1],["IC No",1],["Type",2]],"combos-income");
+    window.cardBuild("Payslip or EPF, one earner (Name and IC No show, score 0)",[["Date",1],["Type",2]],"combos-income");
+    window.cardBuild("Parent IC of a salary earner (Name and IC No against the income document)",[["Name",1],["IC No",1],["Type",2]],"combos-income");
+    window.cardBuild("Parent IC of a salary earner (no IC printed on the income document)",[["Name",2],["Type",2]],"combos-income");
+    window.cardBuild("Household, once (officer-only line)",[["Within limit",2]],"combos-income");
+    window.cardBuild("Relationship, one side (Name + IC No). The band here is for one side only: Certain or Probable = green chip, Unsure = amber chip, Can't verify = red chip",[["Name",1],["IC No",1]],"combos-income");
+  </script>
+  <h3>Rules</h3>
+  <ul>
+    <li>Household income over the B40 line for the household size: <span class="p r">Rule not met</span>.</li>
+  </ul>
+</section>
+
+<section id="note">
+  <h2>The note under the cards (owner 9 Dec, "a"; layout from the cockpit mock, v1.1)</h2>
+  <p>The note is for the reader of the cockpit. It is not internal documentation. It says what the AI found, why the card is not Certain, and what would fix it.</p>
+  <ul>
+    <li><b>The card tile shows the fact and its band only</b> (for example IDENTITY / CAN'T VERIFY). No text sits in the tile, so nothing is cut off.</li>
+    <li><b>Certain: no row.</b></li>
+    <li><b>Any other band: one row under the cards.</b> "Found:" says what the AI found. It names each chip that cost points, with its points, biggest first. Then one of two lines:
+      <ul>
+        <li>"Needed:" when the card blocks consent. It names the document or answer that fixes the card.</li>
+        <li>"To make it Certain:" when the card does not block. It names what would raise the card. Nothing has to be sent.</li>
+      </ul></li>
+    <li><b>Neutral words.</b> The row reads the same for an admin, a reviewer or the student. No "ask the student", no "you".</li>
+    <li><b>The main reason is never hidden.</b> It shows in full in the row.</li>
+    <li><b>No list of green ticks.</b> Chips that cost 0 are not listed.</li>
+    <li><b>No internal words.</b> No codes, no "Check-1", no "route", no "proxy". Use the words a reviewer uses.</li>
+    <li><b>Soft signals cost 0 points</b> (water and electricity bills, unpaid arrears). When one exists, it may show as one extra line marked "For the interview".</li>
+    <li><b>Rule not met:</b> the note names the rule that failed and the document that shows it.</li>
+  </ul>
+  <div class="tbl"><table>
+    <thead><tr><th>Case</th><th>Today</th><th>New note</th></tr></thead>
+    <tbody>
+      <tr><td>Income, salary route chosen, one earner informal, a good STR also uploaded</td><td>Tile: "Income can't be document-verified (informal / no payslip) — confirm…" (cut off). List: 4 green ticks.</td><td>Certain, no note. The STR route scores 0 points, so the card takes it (principle 7).</td></tr>
+      <tr><td>Income, STR route, old STR year, Type not sure</td><td>Tile line plus a tick list</td><td>"Found: The STR is for an old year (3). The STR may not be an official copy (2)." Card: Unsure, 5 points, does not block. "To make it Certain: this year's official STR."</td></tr>
+      <tr><td>Academic, two typed grades differ from the slip</td><td>Tile: "Entered by the student but not on the slip: …" (cut off). List: two bullets plus 5 green ticks.</td><td>"Found: Two typed grades differ from the slip: Additional Mathematics (typed G, slip TH) and Moral Education (typed B+, slip B). The slip still meets the rule." Card: Unsure, 4 points, does not block. "To make it Certain: typed grades that match the slip."</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">British English. The Malay and Tamil words go to Sol.</p>
+</section>
+
+<section id="blockers">
+  <h2>What blocks consent (owner 9 Dec, v1.1)</h2>
+  <p>Owner: "not all red chip results in red card. So red chip itself isn't a blocker. A red card is."</p>
+  <p>Purpose (owner 9 Dec): we block only because the application is pointless without that information or document. A block must help the student send the right document, so they stand the best chance.</p>
+  <ul>
+    <li><b>A red card blocks consent.</b> Red = Can't verify or Rule not met. The points decide the card (see "The scale").</li>
+    <li><b>A red chip alone does not block.</b> Example: an old STR Year is red and costs 3, so the Income card is Probable. It does not block.</li>
+    <li><b>An unreadable value is a red chip.</b> The points then decide the card. A fully unreadable IC (Name red 3 + IC No red 3 = 6) is Can't verify, so it blocks.</li>
+    <li><b>Rule not met blocks too.</b> So these block before submit: private institution, funded elsewhere, study abroad, wrong start year. Today only "offer not official" blocks.</li>
+    <li><b>Every red card blocks, with no exceptions (owner 9 Dec, Q1–Q3 "a", v1.2).</b> This includes: household income over the B40 line (Income Rule not met); the document does not meet the gift's results rule (Academic Rule not met, below); an offer letter that is not official, for STPM students too. The old STPM exception is dropped.</li>
+    <li><b>Academic Rule not met, the boundary (lead 9 Dec, v1.2).</b> Rule not met only when a value the document SHOWS fails the rule. A value the document does not show is <span class="p x">grey</span> or a red chip, and the points decide the card (it can be Can't verify, never Rule not met). A typed value that differs while the document still passes is <span class="p a">amber</span>. The typed-grades check (criteria.py, results_ok) is unchanged.</li>
+    <li><b>Nothing new blocks after the student has submitted.</b> Today's rule is kept.</li>
+    <li><b>Blocks that are not about a card stay as they are:</b> unfinished form steps, a minor's guardian details, a closed round, and our own IC check service being down (ic_service_down, lead 9 Dec, v1.2). That last one is our fault, not the student's, so no card shows it.</li>
+  </ul>
+  <h3>The Blockers box (cockpit)</h3>
+  <ul>
+    <li>It stays where it is today, under the heading "Still needed before consent".</li>
+    <li><b>Form steps:</b> each unfinished step by name. Example: "Quiz: not finished.", "Your Story: Family details (parents' names and jobs).", "Your Story: Home address.", "Funding: not finished." All done = "All done."</li>
+    <li><b>Documents:</b> "N card(s) are in &lt;band&gt; state: &lt;cards&gt;. See the cards." One sentence per band.</li>
+    <li>The income question (STR or salary, and whose income) counts under the Income card, not as a form step.</li>
+    <li>No "Stuck at" line.</li>
+  </ul>
+  <h3>The Documents panel (cockpit)</h3>
+  <ul>
+    <li>It lists every required document, grouped by card, uploaded or not.</li>
+    <li>A document not uploaded shows a "Missing" row.</li>
+    <li>Income rows show "Waiting" until the income question is answered. Then they follow the route.</li>
+  </ul>
+  <p class="muted">The student's checklist and the cockpit use the same found / needed words. Approved mock (owner "mock ok", 9 Dec): <a href="https://claude.ai/artifact/LrNxLwaQBSuYNRVhr43Rig">cockpit blockers mock v2</a>.</p>
+</section>
+
+<section id="out">
+  <h2>Documents no card reads</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Document</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td>Electricity bill, water bill</td><td>Notes for the reviewer only</td></tr>
+      <tr><td>Photo, statement of intent, reference letter</td><td>Nothing on a card</td></tr>
+      <tr><td>Semester result, school-leaving certificate</td><td>A question to the student only</td></tr>
+      <tr><td>Bank statement (its own upload)</td><td>Payment after the award</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">A bank statement uploaded as an income support document is read by Income as that document.</p>
+</section>
+
+<section id="changes">
+  <h2>What changes from today</h2>
+  <ul>
+    <li>A must-have value that cannot be read becomes <span class="p r">red</span>, not <span class="p a">amber</span>. This touches the IC, parent IC, birth certificate, guardianship letter, offer letter Name, STR Status and the support document.</li>
+    <li>The points replace every special rule: the step-down ladder, the "IC number rescues the name" rule, the SPM cap when higher results are owed, the STR genuineness cap and the "unscored document" cap.</li>
+    <li>Grades (Results) or a CGPA that cannot be read become <span class="p r">red</span>. A grade that was read but is not certain stays <span class="p a">amber</span>.</li>
+    <li>On the salary routes the parent IC's Name and IC No now count on the card (the tie to the payslip, EPF or support document). The income document's own Name and IC No show but score 0.</li>
+    <li>SPM and STPM results get an IC No chip (new; the slips print it). Matric, Asasi and Diploma get one when the IC is printed. A document with no IC printed gives its Name chip weight 2.</li>
+    <li><b>Until our reads capture the slip's IC number (lead 9 Dec, v1.2).</b> Today the stored reads of SPM and STPM slips have no IC number. A tie we cannot check is not a tie (principle: one tie must carry the whole check). So until the reads capture it: IC No is <span class="p x">grey</span> (reason slip_ic_not_captured) and Name takes weight 2. A slip with Name <span class="p a">amber</span> alone is then 2 points, Probable. The Academic example "Name amber, 1, Certain" applies once the slip IC is read. Capturing it is new work (a TD, after the freeze).</li>
+    <li>Offer letter Course can now go <span class="p r">red</span>: when the letter's course breaks a rule (private, overseas, funded), the chip is red and the card is Rule not met. Today Course is never red.</li>
+    <li>Offer letter Reporting date costs 0 (owner 9 Dec: not in the student's hands). Not shown: we ask for it. Outside the intake: Rule not met. Today a blank date is amber.</li>
+    <li>A new household Within limit chip (weight 2, once): do all the amounts keep the household under the limit? The exact amount does not matter. It is one officer-only line on the Income card.</li>
+    <li>The tie between a parent's IC and the income document is counted once, not twice, on every route. It is scored on the parent IC; the STR's, payslip's, EPF's or support document's Name and IC No show but score 0. A mismatch still shows red on both documents.</li>
+    <li>A brother's or sister's name link shows on the parent IC but scores 0. No link = amber "please check".</li>
+    <li>An offer letter that is not official becomes <span class="p r">Can't verify</span> (no proof). Today it shows Rule not met.</li>
+    <li>A wrong typed grade makes Results <span class="p a">amber</span> when the slip still meets the rule (Probable). It is <span class="p r">Rule not met</span> when the slip does not meet the rule. Today one wrong grade gives red. A wrong qualification level on its own gives Probable.</li>
+    <li>The results rule is also checked on the grades read from the document. Today it reads only the typed grades (criteria.py, results_ok).</li>
+    <li>The student gets a prompt to fix a typed grade that differs from the slip. It does not block.</li>
+    <li>A document still being read shows <span class="p x">Waiting</span>, not Unsure.</li>
+    <li>The father's name link needs its own chip.</li>
+    <li>A chip whose own score is Probable shows <span class="p g">green</span> with a note, not <span class="p a">amber</span> (owner 9 Dec). This replaces the #78 rule of 23 Nov (docs/decisions.md), where Probable link rows showed amber, and "both names far, both IC numbers exact" was always amber. The decisions file needs a new entry when this is built.</li>
+    <li>"Green with a note" is a new chip state. The chip standard says green has no reason line; this chip gets a note in the opened document. The chip standard needs this line added.</li>
+    <li>The note under the cards is rewritten (see "The note under the cards"). Today the main reason sits only in the tile, cut off after two lines, and the list below leaves it out on purpose (cockpitVerdict.ts, factDetailItems). The list then shows only green ticks.</li>
+    <li>The card tiles show the band only. The reasons move to rows under the cards (v1.1).</li>
+    <li>Blocks go through the cards: a red card blocks, a red chip alone does not (v1.1). Today the blockers list reads the documents directly, and no block reads a chip or a card (consent_blockers.py).</li>
+    <li>Pathway Rule not met now blocks before submit: private institution, funded elsewhere, study abroad, wrong start year (v1.1). Today only "offer not official" blocks.</li>
+    <li>The Documents panel lists every required document (v1.1). Today a missing IC or offer letter has no Missing row, and "None yet" shows under the Missing rows (DocumentsDrawer.tsx).</li>
+  </ul>
+</section>
+
+<section id="check">
+  <h2>To check</h2>
+  <ul>
+    <li><b>Weight 2 on the Course chip.</b> A course that differs from the declared one gives Probable, never worse on its own.</li>
+    <li><b>STR Year: decided (owner 9 Dec).</b> Weight 1. An old year is red and costs 3 (Probable). A year not printed or not readable is amber and costs 1 (Certain). A red Year must not block submission.</li>
+    <li><b>Where "Probable is green" applies.</b> Today only the Relationship chip has its own band. A single value (one name, one IC No) stays as it is: close = <span class="p a">amber</span>, cost 1. The Probable call is made on a pair, not on one value. So the Identity card with Name amber and IC No amber stays Probable (blue), which means "most likely true, check if you want".</li>
+  </ul>
+</section>
+
+<section id="versions">
+  <h2>Versions</h2>
+  <p class="muted">Raise the version on every change to a chip's colour or weight, a new chip, a band or the note. Minor (1.0 → 1.1): a wording fix or one weight. Major (1.x → 2.0): a new principle or a new card. Each line names who decided and when.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1.0</td><td>9 Dec 2026</td><td>First key version. Joins the #90 Phase 2 drafts (page versions 1 to 29) agreed with the owner on 8–9 Dec: the principles, the points scale, every card's weights, the STR and salary route tables (owner 9 Dec), the sibling rule ("1a"), the household line ("2a") and the note under the cards ("a").</td></tr>
+      <tr><td class="n">1.1</td><td>9 Dec 2026</td><td>Owner 9 Dec (cockpit points 1–5, then 1–6, "mock ok"). New section "What blocks consent": a red card blocks, a red chip does not; Rule not met blocks before submit; nothing new blocks after submit; the Blockers box and Documents panel rules. The note: tiles show the band only; one Found / Needed (or To make it Certain) row per card that is not Certain, in neutral words. No chip colour, weight or band changed.</td></tr>
+      <tr><td class="n">1.2</td><td>9 Dec 2026</td><td>Owner 9 Dec (Q1–Q3 "a"): every red card blocks before submit, with no exceptions; income over the B40 line, Academic Rule not met and an unofficial STPM offer now block; the STPM exception is dropped. Owner 9 Dec ("a"): before any #90 Phase 2 part that changes bands goes live, replay the 50 frozen exam cases (pass = agreement does not drop and wrong greens do not rise). Lead 9 Dec: the Academic Rule not met boundary; ic_service_down is a system block, not a card; SPM/STPM slip IC not yet captured = grey and Name weight 2 until the reads capture it. Lead rulings confirming the stated rules (no change): Name takes weight 2 when no IC is printed; an unreadable slip Name, offer IC No or Subjects stays amber; the Academic card checks the one document the results decision rests on and takes the route with fewer points, never a sum.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+</div>

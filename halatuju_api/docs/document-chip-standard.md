@@ -3,6 +3,8 @@
 Status: Sprint 0 built on 2026-11-27 (branch `chip-std-s0`). Sprint 1 phase 1a (server only) built on 2026-11-28 (branch `chip-std-s1`). Both are display only, with no visible change and no verdict change.
 Approved look: `docs/document-chip-mockup-approved-2026-11-26.html`.
 
+**What a chip costs a card** (weights, points, bands, what blocks) lives in `docs/card-points-system.html`, the Card Points System. It is a versioned KEY document (owner, 9 Dec 2026). Every chip colour or weight change, or new chip, amends it and raises its version. This file says how chips are drawn; that file says what they cost.
+
 **Arc closed 4 Dec 2026: every document family below is on the standard (server and both screens).** The officer profile ticks (name, NRIC, school, grades, CGPA, address, STR) now read the served officer chips (`lib/fieldVerification.ts`); the `parentName` tick keeps the old rule, and the four offer ticks are unchanged. Live read-only count on 3 Dec: 1241 applications, 0 ticks change. Where a row below says "the web moves in Phase C" or "server only", that is history: those families were drawn from the served chips in Sprint 5 Phases C and D.
 
 ## What Sprint 0 adds
