@@ -6,8 +6,9 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from __future__ import annotations
 
-import datetime
 import re
+
+from django.utils import timezone
 
 from ..document_snapshot import live_docs
 from .salary_figures import _doc_fields, _parse_rm
@@ -32,11 +33,8 @@ _INCOME_DOC_CURRENT_MONTHS = 3
 #: not older than this many months is usable income paper for him and counts in the normal way;
 #: an older one is not usable. Applies to that member only.
 RECENTLY_UNEMPLOYED_SLIP_MONTHS = 12
-
-
-def _today():
-    """Today's date. One seam, so tests fix the day and never read the real clock."""
-    return datetime.date.today()
+# "Today" for a slip's age is the MALAYSIAN date (TD-209): ``timezone.localdate()``, never the UTC
+# date. A caller may pass ``today=``; tests fix the day by patching ``timezone.localdate``.
 
 
 def _salary_period_age_months(f, today):
@@ -76,7 +74,7 @@ def recent_slip_age(application, doc, today=None, member=None):
     member = (member or '').strip()
     if not recently_unemployed(application, member):
         return None
-    return _salary_period_age_months(_doc_fields(doc), today or _today())
+    return _salary_period_age_months(_doc_fields(doc), today or timezone.localdate())
 
 
 def slip_too_old_for_member(application, doc, today=None, member=None):
@@ -99,7 +97,7 @@ def stale_income_proof(application, today=None):
     so it never raises this ask by itself; it does not count as current either, so every other
     member's old slip still raises it as before. His slip older than that stays in, as before."""
     if today is None:
-        today = _today()
+        today = timezone.localdate()             # TD-209: the Malaysian date (was the server's)
     docs = getattr(application, 'documents', None)
     if docs is None:
         return False

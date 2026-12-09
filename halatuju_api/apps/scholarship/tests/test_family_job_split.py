@@ -19,7 +19,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
-from apps.scholarship import family
+from apps.scholarship import family, family_asks
 from apps.scholarship.family import (
     BENEFIT_OCC, NON_EARNING, PROFESSION_CHOICES, RECENTLY_UNEMPLOYED, clean_other_members)
 from apps.scholarship.family_earners import PENSION_OCCUPATION, _earner_kind, evidence_roles
@@ -34,6 +34,9 @@ from apps.scholarship.serializers.application import ApplicationDetailsUpdateSer
 from apps.scholarship.tests.factories import create_document, make_application, make_student
 
 TODAY = datetime.date(2026, 12, 15)
+CUT = datetime.datetime(2026, 12, 8, 4, 0, 0, tzinfo=datetime.timezone.utc)   # patched cut-off
+OLD = CUT - datetime.timedelta(days=3)          # submitted before it: an old case ("old b")
+NEW = CUT + datetime.timedelta(hours=2)         # submitted after it: a new case
 
 HAS_INCOME = ('retired_pension', 'unable_allowance', 'unemployed_recent')
 NO_INCOME = ('homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact')
@@ -121,14 +124,29 @@ class TestCardOrNoCard(TestCase):
 
 
 class TestPensionAsk117(TestCase):
+    """Owner ruling 9 Dec 2026: the #117 ask runs only on a case submitted before the cut-off, so
+    these pins read an old case (stamped before the patched cut-off). New cases and drafts: below
+    and in ``test_pension.py``."""
+
+    def setUp(self):
+        patcher = mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', CUT)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_asked_only_for_plain_retired_or_unable(self):
-        self.assertEqual(pension_members(_case(father='retired', mother='unable')),
-                         ['father', 'mother'])
+        self.assertEqual(
+            pension_members(_case(father='retired', mother='unable', profile_completed_at=OLD)),
+            ['father', 'mother'])
 
     def test_never_for_the_new_codes(self):
         for code in HAS_INCOME:
             with self.subTest(code=code):
-                self.assertEqual(pension_members(_case(father=code, mother=code)), [])
+                self.assertEqual(
+                    pension_members(_case(father=code, mother=code, profile_completed_at=OLD)), [])
+
+    def test_never_on_a_new_case(self):
+        self.assertEqual(
+            pension_members(_case(father='retired', mother='unable', profile_completed_at=NEW)), [])
 
 
 class TestUnemploymentDetail(TestCase):
@@ -139,7 +157,7 @@ class TestUnemploymentDetail(TestCase):
         self.assertEqual(unemployed_members(_case(father='unemployed')), ['father'])
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestTwelveMonthSlipRule(TestCase):
     def _read(self, period, code='unemployed_recent'):
         app = _case(father=code)
@@ -171,7 +189,7 @@ class TestTwelveMonthSlipRule(TestCase):
         self.assertTrue(usable_salary_slip(app, 'father'))
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestStaleSlipAsk(TestCase):
     def test_a_4_to_12_month_slip_of_the_recently_unemployed_does_not_raise_it(self, _today):
         for period in ('08/2026', '12/2025'):
@@ -201,6 +219,19 @@ class TestStaleSlipAsk(TestCase):
         _slip(app, 'father', '08/2026')
         _slip(app, 'mother', '11/2026')
         self.assertFalse(stale_income_proof(app))
+
+
+class TestStaleSlipClockIsMalaysian(TestCase):
+    """TD-209: "today" for a slip's age is the Malaysian date (``timezone.localdate()``), not the
+    UTC date. At 00:30 on 1 January 2027 in Malaysia it is still 31 December 2026 in UTC."""
+
+    def test_the_slip_age_reads_the_malaysian_date(self):
+        app = _case(father='factory')
+        _slip(app, 'father', '09/2026')
+        just_after_midnight_myt = datetime.datetime(2026, 12, 31, 16, 30, tzinfo=datetime.timezone.utc)
+        with mock.patch.object(freshness.timezone, 'now', return_value=just_after_midnight_myt):
+            self.assertTrue(stale_income_proof(app))          # 4 months old on 1 Jan 2027
+        self.assertFalse(stale_income_proof(app, today=datetime.date(2026, 12, 31)))   # 3 months
 
 
 class TestSerializerAcceptsTheNewCodes(SimpleTestCase):

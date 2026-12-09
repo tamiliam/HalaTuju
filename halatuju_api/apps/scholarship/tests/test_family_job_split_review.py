@@ -71,7 +71,7 @@ def _epf(app, member):
                            storage_path=f'fake/epf/{member}/{app.id}', vision_fields={'fields': dict(_EPF)})
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestF1TheMoney(TestCase):
     def test_a_a_slip_exactly_12_months_old_is_his_salary_figure_and_enters_per_capita(self, _today):
         app = _case()
@@ -133,7 +133,7 @@ class TestF1TheMoney(TestCase):
         self.assertFalse(_member_income_genuine(worker, 'father'))
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestF1TheNudge(TestCase):
     """The "send a payslip" nudge on the salary route: a too-old slip reads as missing. The IC
     checks are stood in for (an IC on file, read, the same person), so only the slip decides."""
@@ -215,7 +215,7 @@ class TestF2KeptLabel(TestCase):
         self.assertEqual(got, [{'role': 'father', 'name': 'Sample Name A', 'kind': 'work'}])
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestF3TooOldReason(TestCase):
     def test_the_code_is_a_known_reason(self, _today):
         self.assertEqual(REASON_TOO_OLD, 'too_old')
@@ -258,7 +258,7 @@ class TestF3TooOldReason(TestCase):
         self.assertEqual(income_shown(app, 'father').as_dict()['unusable'], [])
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestF4ReadForTheEarner(TestCase):
     """STR route, whose earner is the father: an untagged slip is read for him."""
 
@@ -297,7 +297,7 @@ class TestF4ReadForTheEarner(TestCase):
         self.assertEqual(income_shown(app, 'father').as_dict()['documents'], [slip.id])
 
 
-@mock.patch.object(freshness, '_today', return_value=TODAY)
+@mock.patch.object(freshness.timezone, 'localdate', return_value=TODAY)
 class TestF5TwoBrothersAcceptedLimit(TestCase):
     """ACCEPTED LIMIT (review round 1, F5): slips are tagged by ROLE, not by person. With two
     brothers on the role 'brother', one recently unemployed and one at work, the role is not
