@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: S6c sprint - the Finance and QC labels are retired; leftover rows read as Admin and Reviewer (2026-12-09, branch access-s6c, not live)
+
+ACCESS-BY-SWITCHES S6c. Brief `docs/plans/2026-12-06-s6-membership-brief.md`; deploy order `docs/plans/s6c-deploy-order.md`. Commits 08829594b, 5b692a300, f461baa3f, 42f47e88b, 677897a2e (server), f0be36e0d, 832001af1 (web).
+
+- **What changed, in plain words.** There are no Finance or QC roles any more. A person who still carries the old `finance` label is read as an Admin, and one with the old `qc` label as a Reviewer, with exactly the switches they already hold (`staff_permissions.LEGACY_LABELS`, `label_of`). Nothing is gained and nothing is lost. The QC permission stays as a switch; only the role label goes. "View-only admin" wording is gone too.
+- **Lead tier reads membership.** `is_lead_tier` now reads the open org admin membership, not the label (closes TD-632). Switches are scoped to leftover rows, and the audit trail is kept.
+- **Owner choice A, 9 Dec 2026 ("Admin is Admin").** An ex-Finance person who reads as Admin may be added as a mentor by an organisation admin. The 1 Nov 2026 rule "finance never mentors" ends with the Finance label. Nothing makes them a mentor automatically. See `docs/decisions.md`.
+- **Inviting with a retired label is refused.** The server answers `role_not_invitable` (400) for `finance` or `qc`, and Team no longer offers them.
+- **A narrow change for supers.** A super can no longer edit the switches of an org admin invitee who has not signed in yet (a pre-S6b invitation): they are not a member yet, so they hold no keys. The edit opens again when they sign in.
+- **D3 data step (`retire_legacy_labels`, not run yet).** Rewrites leftover `finance` to `admin` and `qc` to `reviewer` on people and on open staff invitations. Dry run by default; `--apply` needs `--expect-finance`, `--expect-qc` and `--expect-invitations`. Labels only: switches are untouched, no table is joined or left, one `role_change` record per person. It refuses the whole run on a super, NULL keys or non-list keys, and a second run changes 0. Live count on 9 Dec: 1 active finance, 0 qc. Runs only on the owner's own yes, after the publish.
+- **Web.** The Guide folds the Finance chapter into the Admin chapter's Payments sections, which now follow the Approve payment runs switch; the QC chapter shows for a reviewer holding the QC switch. Team, badges, FAQ and strings drop "Finance" and "view-only".
+- **Migration** `courses/0104_retire_finance_qc_labels`: role choices only (no SQL). Renumber 0105 if Misc P6 lands first.
+- **Tests.** `test_s6c_retire_legacy_labels`, `test_s6c_d3_nobody_changes`, `test_s6c_leftover_rows`, `test_s6c_invite_retired_label`, `test_s6c_org_admin_invitee_save`, and `legacyRoleRead.test.ts` on the web.
+- **Debt.** TD-663 and TD-632 closed. New: TD-973 (narrow the mentor-link CHECK, own train after D3), TD-974 (mobile-check cannot run on the Mac laptop).
+- Needs the owner's phone checks before it is published (listed in the deploy order).
+
 ### refactor: S6c part 4 - web retires Finance, the QC role label and view-only admin (2026-12-09, branch access-s6c-web, not live)
 
 - Web lib, Team/badge labels, manual (Finance chapter folded into Admin Payments sections tagged payments_approve), FAQ, strings and role-matrix: a leftover finance/qc row reads as Admin/Reviewer. QC chapter and the qc permission stay as a switch. New test legacyRoleRead.test.ts.
