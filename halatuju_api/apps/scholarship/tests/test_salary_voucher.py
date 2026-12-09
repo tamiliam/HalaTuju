@@ -376,3 +376,63 @@ class OrdinaryPayslipsPrintingVoucherStayAsTheyWere(SimpleTestCase):
                 r = salary_genuineness(text)
                 self.assertEqual((r['status'], r['family']), ('suspect', 'informal'), r['reason'])
                 self.assertFalse(r['markers']['voucher_title'])
+
+
+# Review round 3 follow-up (owner): the wage-title exception is for DEDUCTION words only, tied to the HEADING, and
+# returns the informal read directly (never govt / private).
+_JANM = 'JABATAN AKAUNTAN NEGARA'
+_WAGE_TITLE_AID = 'BAUCAR GAJI\nBayar kepada: Siti\nBantuan Awal Persekolahan Elaun RM150 Mac 2026'
+_REF_WAGE_TITLE_AID = 'BAUCAR BAYARAN\nBayar kepada: Siti\nBantuan Awal Persekolahan\nKod: Baucar Gaji\nElaun RM150'
+_REF_WAGE_TITLE_LOAN = ('BAUCAR BAYARAN\nBayar kepada: Ali\nKod: Baucar Gaji\nGaji Pokok RM1800\nPotongan Pinjaman '
+                        'RM100\nGaji Bersih RM1700')
+
+
+class WageTitleExceptionIsForDeductionsInTheHeading(TestCase):
+    def _doc(self, text, fields):
+        return create_document(application=make_application('submitted'), doc_type='salary_slip',
+                               household_member='father', storage_path='x/w2', request_code='rw',
+                               vision_fields={'authenticity': _family_auth(salary_genuineness(text)),
+                                              'fields': fields})
+
+    def assertStatus(self, text, status, family):
+        r = salary_genuineness(text)
+        self.assertEqual((r['status'], r['family']), (status, family), r['reason'])
+        return r
+
+    def test_a_true_aid_word_is_not_salary_under_a_wage_title_and_a_government_header(self):
+        for name, text in (('wage_title', _WAGE_TITLE_AID),
+                           ('janm', f'{_JANM}\n{_WAGE_TITLE_AID}'),
+                           ('janm_gred', f'{_JANM}\n{_WAGE_TITLE_AID}\nGRED N19')):
+            with self.subTest(name):
+                self.assertStatus(text, 'not_salary', 'not_salary')
+
+    def test_a_deduction_line_under_a_heading_wage_title_is_informal_never_govt(self):
+        for name, text in (('plain', _WAGE_TITLE_LOAN), ('janm', f'{_JANM}\n{_WAGE_TITLE_LOAN}'),
+                           ('janm_gred_penyata', f'{_JANM}\n{_WAGE_TITLE_LOAN}\nGRED N19 PENYATA GAJI')):
+            with self.subTest(name):
+                r = self.assertStatus(text, 'suspect', 'informal')
+                self.assertTrue(r['markers']['voucher_title'])
+                gov = self._doc(text, {'issuer_header': _JANM, 'has_stamp_or_signature': 'no'})
+                self.assertTrue(is_informal(gov))                   # the letterhead never makes it formal
+                self.assertTrue(proof_flagged(gov, 'salary_slip'))
+                plain = self._doc(text, {'issuer_header': '', 'has_stamp_or_signature': 'no',
+                                         'approver_name': '', 'approver_title': ''})
+                self.assertEqual(approval_missing(plain), ('header', 'approver'))
+
+    def test_salary_voucher_with_an_advance_deduction_is_informal(self):
+        r = self.assertStatus(_WAGE_TITLE_ADVANCE, 'suspect', 'informal')
+        self.assertTrue(r['markers']['voucher_title'])
+
+    def test_a_wage_title_on_a_reference_line_does_not_count(self):
+        self.assertStatus(f'{_JANM}\n{_REF_WAGE_TITLE_AID}', 'not_salary', 'not_salary')
+        self.assertStatus(_REF_WAGE_TITLE_LOAN, 'not_salary', 'not_salary')
+        self.assertStatus(f'{_JANM}\n{_REF_WAGE_TITLE_LOAN}', 'not_salary', 'not_salary')
+        self.assertStatus(_REF_WAGE_TITLE_LOAN.replace('\n', ' '), 'not_salary', 'not_salary')   # one-line OCR
+
+    def test_the_heading_rule(self):
+        from apps.scholarship.genuineness.salary_doc import voucher_wage_heading
+        self.assertTrue(voucher_wage_heading(_WAGE_TITLE_LOAN))
+        self.assertTrue(voucher_wage_heading(f'{_JANM}\nNo 1 Jalan Contoh\n\n*** Baucar Gaji ***\nBayar kepada: Ali'))
+        self.assertFalse(voucher_wage_heading('Kod: Baucar Gaji'))
+        self.assertFalse(voucher_wage_heading('BAUCAR BAYARAN\nBayar kepada: Ali\nBAUCAR GAJI'))
+        self.assertFalse(voucher_wage_heading('\n'.join(['Baris'] * 6 + ['BAUCAR GAJI'])))
