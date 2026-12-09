@@ -74,8 +74,8 @@ export const FAQ: Record<Audience, QA[]> = {
         records the student&rsquo;s fact; it does not rate the reviewer. Each part folds: tap its heading to
         close or open it, and <strong>How scoring works</strong> opens the list of outcomes and marks. The line
         graph is the AI score month by month; a month with no decided application is left as a gap. Super
-        admins, organisation admins, admins who see every case, and QC see the block; reviewers, finance,
-        partners and mentors do not. It sits on a programme&rsquo;s <strong>Overview</strong> and at the foot of
+        admins, organisation admins, admins who see every case, and reviewers with Quality check see the block;
+        other reviewers, partners and mentors do not. It sits on a programme&rsquo;s <strong>Overview</strong> and at the foot of
         the <strong>Programmes</strong> page.</>,
     },
     {
@@ -291,9 +291,9 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>Why does my <strong>Overview</strong> look different from my colleague&rsquo;s?</>,
       a: <>Because the page is shaped by what each person&rsquo;s role is for, and that is decided before the
         page is even sent &mdash; nothing is merely hidden. <strong>You, and a general admin, see all of
-        it</strong>: the application funnel, the money, what needs attention, the charts and the intake. A
-        <strong> finance admin</strong> sees the money figures and the money charts, in totals only &mdash;
-        never a name, a document or a verdict. A <strong>QC</strong> sees the cases waiting to be checked. A
+        it</strong>: the application funnel, the money, what needs attention, the charts and the intake. An
+        <strong> admin</strong> without the Applications switch sees the money figures and the money charts, in totals only &mdash;
+        never a name, a document or a verdict. A reviewer with <strong>Quality check</strong> sees the cases waiting to be checked. A
         <strong> reviewer</strong> sees their own cases and when each verdict is due, and no money at all.
         So if a colleague says their Overview has no money on it, that is correct, not a fault.</>,
     },
@@ -322,17 +322,17 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>Who approves a payment run?</>,
-      a: <>Your <strong>finance admin</strong>. A general admin prepares the run and signs it; finance approves
+      a: <>An admin who holds the <strong>Approve payment runs</strong> switch. A general admin prepares the run and signs it; the approver approves
         it, and that approval sends the instruction to Vircle. You no longer countersign runs. You approve one
-        only when <strong>nobody else can</strong> &mdash; your organisation has no active finance admin, the
+        only when <strong>nobody else can</strong> &mdash; nobody else holds that switch, the
         only one has not yet signed in, or the only one already signed that run &mdash; and the run then says so above the approve box. Moving your
         organisation&rsquo;s money into Vircle stays with you, outside HalaTuju.</>,
     },
     {
       q: <>How does a payment run work?</>,
       a: <>Open the menu (point at the icons on the left), choose <strong>Payments</strong> and create a run for the month. The system lists the
-        students who qualify and skips the rest with a reason. Someone signs it as the preparer, and your finance
-        admin approves it &mdash; and only then is the instruction emailed to Vircle with the payment file. Every
+        students who qualify and skips the rest with a reason. Someone signs it as the preparer, and an admin with the Approve switch
+        approves it &mdash; and only then is the instruction emailed to Vircle with the payment file. Every
         signature must be a different person, and editing the list after any signature returns the run to
         <strong> draft</strong> and clears the signatures collected so far. You can still create, edit and
         cancel a run.</>,
@@ -409,22 +409,22 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>Can I set the award amount?</>,
-      a: <>No — the amount is fixed by pathway, and setting/overriding it stays with the platform (the
-        Finance role approves payment runs; it does not set amounts either). You recommend; the platform confirms.</>,
+      a: <>No — the amount is fixed by pathway, and setting/overriding it stays with the platform (approving
+        payment runs does not set amounts either). You recommend; the platform confirms.</>,
     },
     {
       q: <>Who can give a student a mentor, and does the mentor see the student&rsquo;s file?</>,
       a: <>An organisation admin or an admin assigns, changes and ends a mentor on the scholar file&rsquo;s
-        <strong> Mentoring</strong> tab, and logs the meetings there. Reviewers and QC do not see that tab. The
+        <strong> Mentoring</strong> tab, and logs the meetings there. Reviewers do not see that tab. The
         mentor never sees the file. On <strong>My students</strong> they see only their current students: name,
         programme, email and phone, what the student asked for help with, and the latest result. They log their
         own meetings there, and can tell the team they are worried. They never see money, documents, family
         details, letters or staff notes. A mentor can never be assigned to their own application, and a
         deactivated mentor&rsquo;s students lose them at once. A member of staff (an organisation admin,
-        admin, reviewer or QC &mdash; never finance) can also be a mentor on their own sign-in: an organisation
+        admin or reviewer) can also be a mentor on their own sign-in: an organisation
         admin adds them with <strong>Add Mentor</strong> on Team &rarr; Mentors (no email is sent). Each
         mentor&rsquo;s page (click their name there) shows their scholars, meetings and concerns &mdash; never the
-        meeting notes. <strong>Stop mentoring</strong>, a revoke, or a switch to Finance ends their mentoring;
+        meeting notes. <strong>Stop mentoring</strong>, or a revoke ends their mentoring;
         their staff sign-in is never touched.</>,
     },
     {
@@ -481,7 +481,7 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>On cases and staff your role is <strong>read-only</strong>: you see everything in your organisation
         (applications, the Sponsors list, the Invitations page) but the buttons that change those
         aren&rsquo;t shown to you. Ask your organisation admin. <strong>Money is the exception</strong> — you
-        prepare payment runs (your finance admin approves them) and record wallet credits (your organisation
+        prepare payment runs (an admin with the Approve switch approves them) and record wallet credits (your organisation
         admin countersigns them).</>,
     },
     {
@@ -510,79 +510,40 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>Because every step of a money chain must be a <strong>different person</strong> — that is the whole
         point of it. You record and sign as recorder; your <strong>organisation admin</strong> countersigns.</>,
     },
-  ],
-  finance: [
     {
-      q: <>What is on the <strong>Overview</strong>, and why can I see spending there?</>,
-      a: <>It shows the gift&rsquo;s money as figures &mdash; committed, paid, outstanding, spent &mdash; and
-        four charts: payments against spending month by month with the <strong>balance still in wallets</strong>
-        (money released on or after the 27th counts as the following month&rsquo;s payment, because the month&rsquo;s
-        money goes out a few days early), what a card payment cost on average week by week, how many
-        <strong> transactions</strong> a student makes in a week (one card payment is one transaction; we are never
-        told what was in the basket, so it does not pretend to count items), and where the money goes by category,
-        largest first, with <strong>&ldquo;not categorised&rdquo; last</strong>. Beneath the two weekly lines is
-        one figure each &mdash; the average spend per transaction over the whole period, and the average number
-        of transactions a student makes in a week &mdash; rather than every week&rsquo;s value. You can see all of that because it is <strong>totals</strong>, and the money is your
-        job. It is deliberately not the same as the <strong>Spending</strong> page, which you are still not
-        given: that one names individual students, and checking a payment does not require knowing who bought
-        what. <strong>Payments</strong> remains the ledger &mdash; the runs, the CSV, the signatures and the
-        funding summary.</>,
-    },
-    {
-      q: <>What can I do as a finance admin?</>,
+      q: <>What can I do with the <strong>Approve payment runs</strong> switch?</>,
       a: <>You <strong>approve</strong> payment runs. Somebody prepares the month&rsquo;s list and signs it; you
         check it and approve it, and your approval releases the money &mdash; the instruction goes to Vircle with
-        the payment file, and you and your organisation admins are copied. Runs waiting for you are listed at the top of
-        <strong> Payments</strong>, and the menu shows how many. You also <strong>check</strong> wallet credits
-        before your organisation admin countersigns them. You can read the <strong>funding summary</strong>
-        &mdash; what each student was awarded, paid and still has left. You cannot create, edit or cancel a run.</>,
+        the payment file, and you and your organisation admins are copied. Runs waiting for you are listed at the
+        top of <strong>Payments</strong>, and the menu shows how many. You also <strong>check</strong> wallet
+        credits before your organisation admin countersigns them, and you can read the <strong>funding
+        summary</strong>. You cannot approve a run you prepared or signed yourself.</>,
     },
     {
-      q: <>Why can&rsquo;t I approve this run?</>,
-      a: <>Usually because you already signed it, or created it &mdash; every signature on a run must be a different person, so
-        if you prepared it (or checked it, before the change) your organisation admin approves it instead. Or
-        your organisation has given someone the separate <strong>check</strong> step, and the run is waiting for
-        that first.</>,
-    },
-    {
-      q: <>Why can&rsquo;t I open a student&rsquo;s application?</>,
-      a: <>Because checking a payment doesn&rsquo;t require it. Your role deliberately has no access to applicant
-        files, documents, income details or verdicts &mdash; only the payment figures. If you need something
-        about a student explained, ask your organisation admin.</>,
-    },
-    {
-      q: <>I found a mistake on a run. What do I do?</>,
-      a: <>Don&rsquo;t approve it. Tell whoever prepared it. When they correct it the run goes back to
-        <strong> draft</strong> and every signature so far is cleared, so it is prepared and signed again
-        and comes back to you to approve the corrected list.</>,
-    },
-    {
-      q: <>It won&rsquo;t accept my signature. Why?</>,
-      a: <>Two common reasons. Your typed name must match the name on your account <strong>exactly</strong>. And
-        every signature on a run must be a <strong>different person</strong> &mdash; you can&rsquo;t check a run
-        you prepared yourself.</>,
-    },
-    {
-      q: <>Where is Payments? I don&rsquo;t see it in the menu.</>,
-      a: <>The menu is the strip of icons down the left, and it only shows the names when you point at
-        it. Do that, and <strong>Payments</strong> is there under your organisation. If you would rather it
-        stayed open, use the <strong>pin</strong> at the top of the page.</>,
+      q: <>Why can&rsquo;t I approve this run, or why won&rsquo;t it accept my signature?</>,
+      a: <>Usually because you already signed it or created it &mdash; every signature on a run must be a
+        different person, so if you prepared it your organisation admin approves it instead. Or your organisation
+        has given someone the separate <strong>check</strong> step, and the run is waiting for that first. Also
+        your typed name must match the name on your account <strong>exactly</strong>. If you found a mistake, don&rsquo;t
+        approve: tell whoever prepared it, and when they correct it the run goes back to <strong>draft</strong> and
+        every signature so far is cleared.</>,
     },
   ],
 }
 
 const ROLE_TO_AUDIENCE: Record<ManualRole, Audience | null> = {
-  reviewer: 'reviewer', qc: 'qc', org_admin: 'org_admin', admin: 'admin',
-  finance: 'finance', super: null,
+  reviewer: 'reviewer', org_admin: 'org_admin', admin: 'admin', super: null,
 }
 
 /** Which audience sections a caller sees by default (Everyone + their own role). super/org_admin
  *  can widen to `all` (handled by the page via a chip); this is the default-filter set. */
-export function defaultFaqAudiences(role: ManualRole | undefined): Audience[] {
+export function defaultFaqAudiences(role: ManualRole | undefined, permissions: readonly string[] = []): Audience[] {
   const own = role ? ROLE_TO_AUDIENCE[role] : null
   // super has no own section → default to everything so it isn't an empty page.
-  if (role === 'super') return ['everyone', 'reviewer', 'qc', 'org_admin', 'admin', 'finance']
-  return own ? ['everyone', own] : ['everyone']
+  if (role === 'super') return ['everyone', 'reviewer', 'qc', 'org_admin', 'admin']
+  // S6c: QC is a switch, not a login: the Quality check answers show to whoever holds it
+  const qc: Audience[] = permissions.includes('qc') && own !== 'qc' ? ['qc'] : []
+  return own ? ['everyone', own, ...qc] : ['everyone', ...qc]
 }
 
 /** Whether the caller may widen the FAQ to all audiences (the "All" chip). */
@@ -590,9 +551,9 @@ export function canSeeAllFaq(role: ManualRole | undefined): boolean {
   return role === 'super' || role === 'org_admin'
 }
 
-export const ALL_FAQ_AUDIENCES: Audience[] = ['everyone', 'reviewer', 'qc', 'org_admin', 'admin', 'finance']
+export const ALL_FAQ_AUDIENCES: Audience[] = ['everyone', 'reviewer', 'qc', 'org_admin', 'admin']
 
 export const AUDIENCE_LABEL: Record<Audience, string> = {
-  everyone: 'Everyone', reviewer: 'Reviewer', qc: 'QC', org_admin: 'Org admin',
-  admin: 'General admin', finance: 'Finance',
+  everyone: 'Everyone', reviewer: 'Reviewer', qc: 'Quality check', org_admin: 'Org admin',
+  admin: 'General admin',
 }

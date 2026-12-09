@@ -129,12 +129,13 @@ describe('the row actions (2026-09-09)', () => {
 
   it('offers Change role only where a switch exists', () => {
     const onChangeRole = jest.fn()
-    const t = act([row({ id: 11, name: 'Admin A', role: 'admin' }),
+    const t = act([row({ id: 11, name: 'Left over', role: 'finance' }),
                    row({ id: 12, name: 'Lead', role: 'org_admin' }),
-                   row({ id: 13, name: 'Gone', role: 'finance', is_active: false })],
+                   row({ id: 15, name: 'Admin A', role: 'admin' }),
+                   row({ id: 13, name: 'Gone', role: 'qc', is_active: false })],
                   { onChangeRole })
     const buttons = t.getAllByText('admin.changeRole')
-    expect(buttons.length).toBe(1)                     // the admin only — never the org_admin
+    expect(buttons.length).toBe(1)                     // a leftover finance row only (S6c: pairs are one-way) — never an admin or the org_admin
     buttons[0].click()
     expect(onChangeRole).toHaveBeenCalledWith(expect.objectContaining({ id: 11 }))
   })

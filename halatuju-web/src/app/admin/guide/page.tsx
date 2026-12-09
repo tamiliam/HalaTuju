@@ -10,17 +10,17 @@ import { useAdminAuth } from '@/lib/admin-auth-context'
 import { roleBadgeClass } from '@/lib/roleBadge'
 import {
   visibleChapters, manualRole, manualPerms, resolveTarget, defaultChapterSlug,
-  type ManualChapter, type ManualRole,
+  type ManualChapter, type ChapterRole,
 } from '@/content/manual'
 
 // The palette lives in `lib/roleBadge.ts` — ONE copy, so a role cannot read one colour here
 // and another in Administration. That is what this comment used to ask for and could not enforce.
-const roleBadgeCls = (r: ManualRole) => roleBadgeClass(r)
-// Record<ManualRole, string> on purpose: adding a role to the union fails the build here until
+const roleBadgeCls = (r: ChapterRole) => roleBadgeClass(r)   // `qc` (the Quality check chapter) reads as a Reviewer swatch
+// Record<ChapterRole, string> on purpose: adding a role to the union fails the build here until
 // its label exists, rather than rendering an undefined badge.
-const roleLabel: Record<ManualRole, string> = {
-  super: 'Super admin', org_admin: 'Org admin', admin: 'General admin', qc: 'QC',
-  reviewer: 'Reviewer', finance: 'Finance',
+const roleLabel: Record<ChapterRole, string> = {
+  super: 'Super admin', org_admin: 'Org admin', admin: 'General admin', qc: 'Quality check',
+  reviewer: 'Reviewer',
 }
 const GROUP_LABEL: Record<ManualChapter['group'], string> = {
   basics: 'Basics', role: 'Your role', help: 'Help',

@@ -46,11 +46,11 @@ export { SIDEBAR_SCOPES, type NavScope, type ProbeKey, type BadgeKey, type Probe
  *  (the server opens six views to it and nothing else); it lands on Profile (`defaultRoute`).
  *  drift-test: halatuju-web/src/lib/__tests__/adminRoleDrift.test.ts */
 export type AdminRoleName =
-  | 'super' | 'admin' | 'org_admin' | 'partner' | 'reviewer' | 'qc' | 'finance' | 'source_partner'
+  | 'super' | 'admin' | 'org_admin' | 'partner' | 'reviewer' | 'source_partner'
   | 'mentor' | 'member'
 
 export const ROLE_NAMES: readonly AdminRoleName[] =
-  ['super', 'admin', 'org_admin', 'partner', 'reviewer', 'qc', 'finance', 'source_partner', 'mentor', 'member']
+  ['super', 'admin', 'org_admin', 'partner', 'reviewer', 'source_partner', 'mentor', 'member']
 
 /** One registry row (`navigationTypes.ts` holds its documented fields). */
 export type NavItem = NavItemOf<AdminRoleName>
@@ -117,7 +117,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // given `programmes.edit` outside this list still reaches its gift (this row is the only way in).
       // The role list is the landing (`defaultRoute`); no preset moves (every key holder is listed today).
       { id: 'programmes', href: '/admin/organisation/programmes', labelKey: 'admin.orgPage.nav', chord: 'V',
-        scope: 'organisation', roles: ['super', 'org_admin', 'admin', 'finance', 'qc', 'reviewer', 'mentor'],
+        scope: 'organisation', roles: ['super', 'org_admin', 'admin', 'reviewer', 'mentor'],
         door: 'programme_settings',
         gate: { mode: 'always' }, exact: true,
         match: ['/admin/organisation', '/admin/administration'] },
@@ -234,7 +234,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // Organisations, and 'G' can never be a chord because it is the prefix that arms one.
       { id: 'programmeOverview', href: '/admin/programme/overview',
         labelKey: 'admin.nav.programmeOverview', chord: 'I', scope: 'programme',
-        roles: ['super', 'org_admin', 'admin', 'finance', 'qc', 'reviewer', 'source_partner'],
+        roles: ['super', 'org_admin', 'admin', 'reviewer', 'source_partner'],
         gate: { mode: 'always' } },
       { id: 'applications', href: '/admin/scholarship', labelKey: 'admin.scholarship.nav', chord: 'A',
         // NAVKEYS: the keys `b40_scope` reads, for every staff login; a source login by its KIND (its own page).
@@ -321,10 +321,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // The Guide and FAQ rows show for the roles the manual is written for (`manualRole`, content/manual):
       // help pages by role, never a fence (A10 DISPLAY).
       { id: 'guide', href: '/admin/guide', labelKey: 'admin.guideNav',
-        scope: 'utility', roles: ['super', 'admin', 'org_admin', 'reviewer', 'qc', 'finance'],
+        scope: 'utility', roles: ['super', 'admin', 'org_admin', 'reviewer'],
         gate: { mode: 'always' } },
       { id: 'faq', href: '/admin/faq', labelKey: 'admin.faqNav',
-        scope: 'utility', roles: ['super', 'admin', 'org_admin', 'reviewer', 'qc', 'finance'],
+        scope: 'utility', roles: ['super', 'admin', 'org_admin', 'reviewer'],
         gate: { mode: 'always' } },
     ],
   },

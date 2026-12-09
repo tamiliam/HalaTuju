@@ -17,7 +17,7 @@ const EDIT = 'admin.scholarship.header.editParentPhone'
 const CALL = 'admin.scholarship.call.record'
 
 describe('the Contact box under the case header', () => {
-  it.each(['super', 'org_admin', 'admin', 'reviewer', 'qc', 'finance'] as const)(
+  it.each(['super', 'org_admin', 'admin', 'reviewer'] as const)(
     '%s reads the email and the parent phone', async (role) => {
       renderCockpit({ role, stage: 'awarded' })
       await cockpitLoaded()
@@ -37,7 +37,7 @@ describe('the Contact box under the case header', () => {
     }
   })
 
-  it.each(['admin', 'reviewer', 'qc', 'finance'] as const)('%s (no students.edit) sees neither', async (role) => {
+  it.each(['admin', 'reviewer'] as const)('%s (no students.edit) sees neither', async (role) => {
     renderCockpit({ role, stage: 'awarded' })
     await cockpitLoaded()
     expect(box().queryAllByRole('button')).toHaveLength(0)

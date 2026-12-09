@@ -158,7 +158,7 @@ describe('every interview question needs an answer before the reviewer decides',
     interview_session: buildInterviewSession({ findings }),
     ...extra,
   })
-  const ROLES = ['super', 'org_admin', 'qc', 'admin', 'reviewer'] as const
+  const ROLES = ['super', 'org_admin', 'reviewer', 'admin'] as const
 
   it('⚠ #32: a submitted interview with an unanswered item keeps both asleep, for every role',
      async () => {

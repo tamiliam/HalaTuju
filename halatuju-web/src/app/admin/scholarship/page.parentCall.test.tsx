@@ -45,7 +45,7 @@ it.each([
   expect(chip()!.getAttribute('aria-pressed')).toBe('true')
 })
 
-it.each(['admin', 'reviewer', 'qc'])('is not offered to %s', async (role) => {
+it.each(['admin', 'reviewer'])('is not offered to %s', async (role) => {
   authRole = { role }
   render(<AdminScholarshipList />)
   await waitFor(() => expect(mockApi.getScholarshipApplications).toHaveBeenCalled())

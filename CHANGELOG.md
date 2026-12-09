@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### refactor: S6c part 4 - web retires Finance, the QC role label and view-only admin (2026-12-09, branch access-s6c-web, not live)
+
+- Web lib, Team/badge labels, manual (Finance chapter folded into Admin Payments sections tagged payments_approve), FAQ, strings and role-matrix: a leftover finance/qc row reads as Admin/Reviewer. QC chapter and the qc permission stay as a switch. New test legacyRoleRead.test.ts.
+
 ### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
 
 - Owner decision 8 Dec (option A): keep Job 1 (refuse a PDF whose text layer can differ from what is drawn, and every crash and cost guard). Replace Job 2 (refusing a file only because it was re-saved, updated or joined).

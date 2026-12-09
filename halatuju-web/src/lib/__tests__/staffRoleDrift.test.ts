@@ -9,17 +9,17 @@
 import { ROLE_PARTNER, switchableTo } from '@/lib/staffRole'
 import { readApi } from '@/test/apiSource'
 
-const SRC = readApi('apps/scholarship/staff_lifecycle.py')
+const SRC = readApi('apps/courses/staff_permissions.py')
 
 const backendPairs = (() => {
-  const m = SRC.match(/^ROLE_PAIRS = \{([^}]*)\}/m)
-  if (!m) throw new Error('drift test: ROLE_PAIRS is no longer a dict literal in staff_lifecycle.py')
+  const m = SRC.match(/^LEGACY_LABELS = \{([^}]*)\}/m)
+  if (!m) throw new Error('drift test: LEGACY_LABELS is no longer a dict literal in staff_permissions.py')
   return Object.fromEntries([...m[1].matchAll(/'([a-z_]+)':\s*'([a-z_]+)'/g)].map((x) => [x[1], x[2]]))
 })()
 
 describe('ROLE_PARTNER vs staff_lifecycle.ROLE_PAIRS', () => {
   test('the parse found the four pairs (parse sanity)', () => {
-    expect(Object.keys(backendPairs).length).toBe(4)
+    expect(Object.keys(backendPairs).length).toBe(2)
   })
 
   test('the two maps agree exactly', () => {

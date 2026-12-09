@@ -28,6 +28,7 @@ import StaffAvatar from '@/components/admin/StaffAvatar'
 import { Icon } from '@/components/admin/icons'
 import { ThemeSegments } from '@/components/DisplaySegments'
 import Link from 'next/link'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * The console shell: breadcrumb + scope sidebar + the account cluster.
@@ -354,7 +355,7 @@ function Chrome(
     ? t('admin.role.super')
     : r === 'source_partner' && role?.source_name
       ? t('admin.sourceConsole.roleLine', { source: role.source_name, role: t('admin.role.source_partner') })
-      : role?.org_name || t(`admin.role.${r}`)
+      : role?.org_name || t(`admin.role.${teamLabelRole(r)}`)
 
   const utility = groups.find((g) => g.scope === 'utility')
   const hrefOf = (id: string) => utility?.items.find((i) => i.id === id)?.href

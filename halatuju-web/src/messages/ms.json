@@ -6058,9 +6058,7 @@
       "viewer": "Pemerhati",
       "admin": "Pentadbir",
       "partner": "Rakan kongsi",
-      "qc": "Kawalan mutu",
       "org_admin": "Pentadbir organisasi",
-      "finance": "Pentadbir kewangan",
       "source_partner": "Sumber",
       "mentor": "Mentor",
       "member": "Ahli pasukan"
@@ -6263,7 +6261,7 @@
       "reviewer": "Jemput Penyemak"
     },
     "roleDesc": {
-      "admin": "Melihat setiap halaman — baca sahaja buat masa ini.",
+      "admin": "Prepares the money and reads the organisation's pages; the rest is set by their switches.",
       "partner": "Wakil organisasi — melihat pelajar organisasi mereka sahaja.",
       "reviewer": "Penyemak individu — melihat pemohon yang ditugaskan kepada mereka sahaja, dan membuat keputusan akhir."
     },
@@ -6338,13 +6336,11 @@
       "tenantAdminName": "Nama pentadbir",
       "tenantAdminEmail": "E-mel pentadbir",
       "createTenant": "Cipta organisasi",
-      "viewOnlyNote": "Anda mempunyai akses lihat sahaja kepada kakitangan organisasi anda. Minta pentadbir organisasi untuk menjemput atau menukar kakitangan.",
+      "viewOnlyNote": "You can see your organisation's staff but not change it. Ask an organisation admin to invite or change staff.",
       "lastOrgAdmin": "Ini satu-satunya pentadbir organisasi — lantik seorang lagi sebelum menarik balik yang ini.",
       "staffRole": {
         "reviewer": "Penilai",
-        "admin": "Pentadbir",
-        "qc": "Kawalan mutu",
-        "finance": "Kewangan"
+        "admin": "Pentadbir"
       },
       "sources": "Sumber",
       "sourcesSub": "Organisasi rujukan & senarai sumber borang permohonan"
@@ -8055,8 +8051,8 @@
           "invite_mentor": "Menjemput mentor"
         },
         "when": {
-          "invite_admin": "Dihantar apabila anda menambah seseorang sebagai pentadbir atau kewangan — dan setiap kali anda menekan Hantar Semula.",
-          "invite_reviewer": "Dihantar apabila anda menambah seseorang sebagai penilai atau QC — dan setiap kali anda menekan Hantar Semula.",
+          "invite_admin": "Sent when you add somebody as an admin — and again whenever you press Resend.",
+          "invite_reviewer": "Sent when you add somebody as a reviewer — and again whenever you press Resend.",
           "invite_source": "Dihantar apabila anda menjemput seseorang bagi sesuatu sumber — dan sekali lagi setiap kali anda menekan Hantar semula. Mereka log masuk untuk mengikuti pelajar mereka sendiri dan menjadi saksi kontrak.",
           "invite_sponsor": "Dihantar apabila anda menjemput seseorang menjadi penderma. Ia memautkan mereka ke pendaftaran biasa, di mana mereka tetap memberi persetujuan dan disaring.",
           "invite_mentor": "Dihantar apabila anda menjemput mentor — dan sekali lagi setiap kali anda menekan Hantar semula. Ini satu-satunya e-mel yang diterima oleh mentor."
@@ -9573,7 +9569,7 @@
         "active": "Mentor ini sudah aktif.",
         "generic": "Tindakan itu tidak berjaya. Cuba lagi.",
         "not_arrived": "Mentor ini tidak pernah log masuk. Jemput mereka sekali lagi dari Jemputan → Mentor.",
-        "not_eligible": "Kakitangan ini tidak boleh menjadi mentor (kewangan, telah ditarik balik, atau bukan peranan kakitangan).",
+        "not_eligible": "This staff member cannot mentor (revoked, or not a staff role).",
         "already_mentor": "Kakitangan ini sudah menjadi mentor.",
         "staff_mentor": "Mentor ini ialah kakitangan: gunakan Keluarkan daripada Mentor. Tambah Mentor boleh menambah mereka semula.",
         "not_staff": "Hanya bimbingan kakitangan boleh dihentikan dengan cara ini.",
@@ -9643,7 +9639,7 @@
         "title": "Tambah kakitangan sebagai mentor",
         "intro": "Mereka mengekalkan peranan dan semua yang boleh mereka lakukan sekarang. Mereka mendapat \"Pelajar saya\" dan kad Bimbingan pada profil mereka. Tiada e-mel dihantar — beritahu mereka sendiri.",
         "search": "Cari kakitangan",
-        "shown": "Ditunjukkan: pentadbir organisasi, pentadbir, penilai dan kawalan mutu organisasi ini yang bukan mentor sekarang, termasuk sesiapa yang telah dikeluarkan daripada Mentor (\"Pernah menjadi mentor\"). Pentadbir kewangan dan pentadbir utama tidak boleh menjadi mentor.",
+        "shown": "Shown: organisation admins, admins and reviewers of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Super admins cannot mentor.",
         "none": "Tiada kakitangan untuk ditambah.",
         "noMatch": "Tiada yang sepadan.",
         "add": "Tambah {name} sebagai mentor",

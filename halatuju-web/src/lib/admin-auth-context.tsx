@@ -1,5 +1,6 @@
 'use client'
 
+import { teamLabelRole } from '@/lib/staffRole'
 import {
   useState,
   useEffect,
@@ -81,7 +82,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data = await res.json()
         if (data.is_admin) {
-          setRole(data)
+          // S6c: a leftover finance / qc login (before the D3 data step) reads as the Admin / Reviewer it became
+          setRole(data.role ? { ...data, role: teamLabelRole(data.role) } : data)
           return true
         }
       }

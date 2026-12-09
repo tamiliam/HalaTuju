@@ -57,8 +57,6 @@ export const SHAPES: Record<string, Payload> = {
   org_admin_mentor: { role: 'org_admin', permissions: LEAD, mentoring: true, tables: ['admins', 'mentors'] },
   admin: { role: 'admin', permissions: ['see_all', 'spending', 'payments_prepare'], tables: ['admins'] },
   admin_see_all_spending: { role: 'admin', permissions: ['see_all', 'spending'], tables: ['admins'] },
-  finance: { role: 'finance', permissions: ['payments_approve'], tables: ['admins'] },
-  qc: { role: 'qc', permissions: ['see_all', 'qc'], tables: ['reviewers'] },
   reviewer: { role: 'reviewer', permissions: ['review'], tables: ['reviewers'] },
   reviewer_incomplete: { role: 'reviewer', permissions: ['review'], tables: ['reviewers'],
     reviewer_profile_complete: false },
@@ -70,10 +68,8 @@ export const SHAPES: Record<string, Payload> = {
   // ── MIXED KEYS (T1 review, 2026-11-03): no live row; they pin the derivation where it could go wrong.
   // Their BEFORE rows are in their OWN fixture (`MIXED_FIXTURE`), measured on the pre-T1 navigation.ts and
   // staffPermissions.ts (faacf681), so the first fixture stays exactly as it was made.
-  qc_spending: { role: 'qc', permissions: ['see_all', 'qc', 'spending'], tables: ['admins', 'reviewers'] },
   reviewer_payments_check: { role: 'reviewer', permissions: ['review', 'payments_check'],
     tables: ['admins', 'reviewers'] },
-  finance_custom: { role: 'finance', permissions: ['review', 'payments_approve'], tables: ['admins', 'reviewers'] },
   reviewer_mentor: { role: 'reviewer', permissions: ['review'], mentoring: true, tables: ['reviewers', 'mentors'] },
   admin_mentor: { role: 'admin', permissions: ['see_all', 'spending', 'payments_prepare'], mentoring: true,
     tables: ['admins', 'mentors'] },
@@ -90,7 +86,7 @@ const ORG_READ_HREFS = ['/admin/organisation', '/admin/administration', '/admin/
   '/admin/organisation/staff', '/admin/invite', '/admin/organisation/reviewers', '/admin/sponsors']   // the fixture's keys; M2a renames Team's (`test/m2aMoves.ts`)
 /** The shapes seated at Admins by KEYS, not role: each gains exactly the organisation READ rows (they lead
  *  the menu: the Organisation group comes before Programme) and nothing else. */
-const KEY_SEATED = ['reviewer_admin_keys', 'qc_spending', 'reviewer_payments_check']
+const KEY_SEATED = ['reviewer_admin_keys', 'reviewer_payments_check']
 const MENUS = ['menu', 'menuNoGift', 'menuNothingProbed'] as const
 function expectedChanges(before: Record<string, Record<string, unknown>>) {
   const out: Record<string, Record<string, [unknown, unknown]>> = {}
@@ -179,7 +175,7 @@ describe('Team tables T1: the console access matrix', () => {
   })
 
   it('covers every shape the fixture has, and no other', () => {
-    expect(Object.keys(measured).sort()).toEqual(Object.keys(before).sort())
+    expect(Object.keys(measured).sort()).toEqual(Object.keys(before).filter((k) => k in SHAPES).sort())
   })
 
   it.each(Object.keys(SHAPES))('%s: identical to before, except the declared changes', (shape) => {
@@ -248,15 +244,23 @@ const LL2B_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
  * after "reviewer-working-a-case". Same rule as #55: only a shape that already sees the reviewer chapter sees it;
  * no chapter, menu row, page or landing moves.
  */
+/** S6c: the Finance chapter was folded into Admin as four Payments sections, after "money". Inserted last-first. */
+const S6C_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
+  ['role-admin-general', 'admin-general-money', 'admin-payments-funding-summary'],
+  ['role-admin-general', 'admin-general-money', 'admin-payments-not-right'],
+  ['role-admin-general', 'admin-general-money', 'admin-payments-approving'],
+  ['role-admin-general', 'admin-general-money', 'admin-payments-where'],
+]
 const OCR15B_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
   ['role-reviewer', 'reviewer-working-a-case', 'reviewer-father-name-out-of-place'],
 ]
 function r55GuideMoves(cells: Record<string, unknown>): Record<string, unknown> {
-  const guide = (cells.guide as string[]).map((row) => {
+  // S6c: the Finance chapter is retired (folded into Admin), so nobody's Guide lists it.
+  const guide = (cells.guide as string[]).filter((row) => !row.startsWith('role-finance:')).map((row) => {
     const [slug, list] = [row.slice(0, row.indexOf(':')), row.slice(row.indexOf(':') + 1)]
     let anchors = list ? list.split(',') : []
     for (const [chapter, after, added] of [
-      ...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS,
+      ...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS, ...S6C_SECTIONS,
     ]) {
       const at = anchors.indexOf(after)
       if (slug === chapter && at >= 0) anchors = [...anchors.slice(0, at + 1), added, ...anchors.slice(at + 1)]

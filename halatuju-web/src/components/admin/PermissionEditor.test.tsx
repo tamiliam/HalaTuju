@@ -281,7 +281,7 @@ describe('Changes', () => {
     expect(items[0].textContent).toContain(
       'admin.permHistory.on(perm=admin.perm.spending.name) · admin.permHistory.off(perm=admin.perm.payments_approve.name)')
     expect(items[0].textContent).toContain(`admin.permHistory.byAt(by=Priya Lead;at=${formatDateTime(AT)})`)
-    expect(items[1].textContent).toContain('admin.permHistory.roleReset(role=admin.role.qc)')
+    expect(items[1].textContent).toContain('admin.permHistory.roleReset(role=admin.role.reviewer)')
     // A super's change names the team, never an address.
     expect(items[1].textContent).toContain('by=admin.permHistory.team')
     // A data migration's change (sprint S1) says so, never a blank "by".
@@ -312,7 +312,7 @@ describe('Changes', () => {
     expect(within(items[1]).queryByRole('button')).toBeNull()
     expect(items[1].textContent).toContain('admin.permHistory.off(perm=admin.perm.qc.name)')
     expect(within(items[2]).queryByRole('button')).toBeNull()                 // a role reset reads as one
-    expect(items[2].textContent).toContain('admin.permHistory.roleReset(role=admin.role.qc)')
+    expect(items[2].textContent).toContain('admin.permHistory.roleReset(role=admin.role.reviewer)')
   })
 
   it('says there is nothing yet, naming the set the person holds', async () => {

@@ -8,17 +8,16 @@ import { roleReviewer } from './role-reviewer'
 import { roleQc } from './role-qc'
 import { roleOrgAdmin } from './role-org-admin'
 import { roleAdminGeneral } from './role-admin-general'
-import { roleFinance } from './role-finance'
 import { helpChapter } from './help'
 import { effectiveRole } from '@/lib/navigation'
 import { TEAM_ROLES } from '@/lib/staffPermissions'
 
-export type { ManualChapter, ManualSection, ManualRole, Audience } from './types'
+export type { ManualChapter, ManualSection, ManualRole, ChapterRole, Audience } from './types'
 
 /** Ordered — this is the sidebar order (Basics → role chapters → Help). */
 export const CHAPTERS: ManualChapter[] = [
   basicsProgramme, basicsFourChecks, basicsStatuses, basicsConfidentiality,
-  roleReviewer, roleQc, roleOrgAdmin, roleAdminGeneral, roleFinance,
+  roleReviewer, roleQc, roleOrgAdmin, roleAdminGeneral,
   helpChapter,
 ]
 
@@ -33,10 +32,10 @@ export const CHAPTERS: ManualChapter[] = [
 export function manualRole(role: { role?: string; is_super_admin?: boolean } | null | undefined): ManualRole | undefined {
   if (!role) return undefined
   if (effectiveRole(role) === 'super') return 'super'
-  if (role.role === 'reviewer' || role.role === 'qc' || role.role === 'org_admin'
-      || role.role === 'admin' || role.role === 'finance') {
-    return role.role
-  }
+  if (role.role === 'reviewer' || role.role === 'org_admin' || role.role === 'admin') return role.role
+  // S6c: a leftover finance / qc row (before the D3 data step) reads as the Admin / Reviewer it became
+  if (role.role === 'finance') return 'admin'
+  if (role.role === 'qc') return 'reviewer'
   return undefined   // partner / anything else
 }
 

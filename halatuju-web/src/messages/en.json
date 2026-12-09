@@ -6058,9 +6058,7 @@
       "viewer": "Viewer",
       "admin": "Admin",
       "partner": "Partner",
-      "qc": "Quality control",
       "org_admin": "Organisation admin",
-      "finance": "Finance admin",
       "source_partner": "Source",
       "mentor": "Mentor",
       "member": "Team member"
@@ -6263,7 +6261,7 @@
       "reviewer": "Invite a Reviewer"
     },
     "roleDesc": {
-      "admin": "Sees every page — view-only for now.",
+      "admin": "Prepares the money and reads the organisation's pages; the rest is set by their switches.",
       "partner": "An organisation's representative — sees only their own organisation's students.",
       "reviewer": "An individual reviewer — sees only the applicants assigned to them, and makes the final decision."
     },
@@ -6338,13 +6336,11 @@
       "tenantAdminName": "Administrator name",
       "tenantAdminEmail": "Administrator email",
       "createTenant": "Create organisation",
-      "viewOnlyNote": "You have view-only access to your organisation's staff. Ask an organisation admin to invite or change staff.",
+      "viewOnlyNote": "You can see your organisation's staff but not change it. Ask an organisation admin to invite or change staff.",
       "lastOrgAdmin": "This is the organisation's only administrator — assign another before revoking this one.",
       "staffRole": {
         "reviewer": "Reviewer",
-        "admin": "Admin",
-        "qc": "QC",
-        "finance": "Finance"
+        "admin": "Admin"
       },
       "sources": "Sources",
       "sourcesSub": "Referral organisations & apply-form source list"
@@ -8055,8 +8051,8 @@
           "invite_mentor": "Inviting a mentor"
         },
         "when": {
-          "invite_admin": "Sent when you add somebody as an admin or finance — and again whenever you press Resend.",
-          "invite_reviewer": "Sent when you add somebody as a reviewer or QC — and again whenever you press Resend.",
+          "invite_admin": "Sent when you add somebody as an admin — and again whenever you press Resend.",
+          "invite_reviewer": "Sent when you add somebody as a reviewer — and again whenever you press Resend.",
           "invite_source": "Sent when you invite somebody for a source — and again whenever you press Resend. They sign in to follow their own students and witness contracts.",
           "invite_sponsor": "Sent when you invite somebody to become a donor. It links them to the ordinary sign-up, where they still give consent and are vetted.",
           "invite_mentor": "Sent when you invite a mentor — and again whenever you press Resend. It is the only email a mentor receives."
@@ -9573,7 +9569,7 @@
         "active": "This mentor is already active.",
         "generic": "That did not work. Try again.",
         "not_arrived": "This mentor never signed in. Invite them again from Invitations → Mentor.",
-        "not_eligible": "This staff member cannot mentor (finance, revoked, or not a staff role).",
+        "not_eligible": "This staff member cannot mentor (revoked, or not a staff role).",
         "already_mentor": "This staff member is already a mentor.",
         "staff_mentor": "This mentor is a staff member: use Remove from Mentors. Add Mentor brings them back.",
         "not_staff": "Only a staff member's mentoring can be stopped this way.",
@@ -9643,7 +9639,7 @@
         "title": "Add a staff member as mentor",
         "intro": "They keep their role and everything they can do now. They gain \"My students\" and a Mentoring card on their profile. No email is sent — tell them yourself.",
         "search": "Find a staff member",
-        "shown": "Shown: organisation admins, admins, reviewers and QC of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Finance and super admins cannot mentor.",
+        "shown": "Shown: organisation admins, admins and reviewers of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Super admins cannot mentor.",
         "none": "No staff member to add.",
         "noMatch": "Nobody matches that.",
         "add": "Add {name} as mentor",
