@@ -23,6 +23,7 @@ from apps.courses.models import PartnerAdmin, PartnerOrganisation, StudentProfil
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
 from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
 from apps.scholarship.tests.factories import authed_client, make_admin, make_application
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 
@@ -76,7 +77,7 @@ class TestEveryRoleSeesTheSamePayload(TestCase):
                                ('p-qc', 'qc', False), ('p-rev', 'reviewer', False)):
             PartnerAdmin.objects.create(
                 supabase_user_id=uid, role='super' if sup else role, is_active=True,
-                name=uid, email=f'{uid}@x.com', owning_organisation=cls.org)
+                name=uid, email=f'{uid}@x.com', owning_organisation=cls.org, first_seen_at=timezone.now())
         cls.cohort = ScholarshipCohort.objects.create(
             code='c-pay', name='B40', year=2026, owning_organisation=cls.org)
         profile = StudentProfile.objects.create(

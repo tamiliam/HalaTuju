@@ -131,6 +131,11 @@ org admin keeping `see_all` (`services.R1_SUPER_TARGET_ROLES`) may still HOLD a 
 
 ## Cross-cutting rules
 
+- **Who holds a role (S6b, owner 6 Dec: Invite > Sign-in > Membership > Role):** an invitee (never signed in)
+  holds no role and no keys, and sees nothing until their first sign-in, when they join the role they were invited
+  to. Only a member holds a role. The stored membership rows decide the Admins, Reviewers and Mentors tables, not
+  the label or the switches: a Reviewer with every switch off stays a Reviewer, and a key alone seats nobody.
+
 - **"(no conflict)" — two-person control:** whoever recorded a verdict (`verdict_decided_by`)
   can never QC that case; the assigned reviewer can never QC their own case. Applies to
   `org_admin` and `qc` alike.

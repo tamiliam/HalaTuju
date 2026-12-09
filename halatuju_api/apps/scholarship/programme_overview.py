@@ -89,7 +89,7 @@ def may_customise(admin):
 def _admins_see_all(admin):
     """Team members: `see_all` as `staff_tables.admin_keys` counts it, never QC's (LABELS review round)."""
     if staff_tables.team_member(admin):
-        return staff_tables.in_admins(admin) and 'see_all' in staff_tables.admin_keys(admin)
+        return staff_tables.in_admins(admin) and admin.has_perm('see_all') and 'see_all' in staff_tables.admin_keys(admin)
     return staff_tables.in_admins(admin) and admin.has_perm('see_all')
 
 

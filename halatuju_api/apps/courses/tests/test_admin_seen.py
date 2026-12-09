@@ -28,6 +28,7 @@ from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin
 from apps.courses.views_admin import _touch_seen
+from apps.scholarship.invitations import arrive
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 ROLE_URL = '/api/v1/admin/role/'
@@ -59,31 +60,29 @@ class TestTheStamp(TestCase):
 
     def test_it_reports_first_arrival_ONCE(self):
         # This bool closes an invitation. A second True would re-accept one already settled.
-        self.assertTrue(_touch_seen(self.admin))
-        self.assertFalse(_touch_seen(self.admin))
+        # S6b fix A4: `arrive` is the ONE first-seen writer at sign-in; `_touch_seen` stamps last_seen only.
+        self.assertTrue(arrive(self.admin))
+        self.assertFalse(arrive(self.admin))
         fresh = PartnerAdmin.objects.get(pk=self.admin.pk)
-        self.assertFalse(_touch_seen(fresh))
+        self.assertFalse(arrive(fresh))
+
+    def test_touch_seen_never_stamps_first_seen(self):
+        """S6b fix A4: a second first-seen writer could stamp a row "signed in" with no join."""
+        _touch_seen(self.admin)
+        self.assertIsNone(PartnerAdmin.objects.get(pk=self.admin.pk).first_seen_at)
 
     def test_TWO_CALLERS_RACING_still_produce_exactly_one_first_arrival(self):
-        """⚠ THE ONE THAT ACTUALLY TESTS THE GUARD.
-
-        The test above passes even with the conditional stripped out, because the cheap
-        `if admin.first_seen_at is None` short-circuit catches the sequential case — proven by
-        biting it. The conditional UPDATE exists for the case that check CANNOT see: two requests
-        that both read the row while it was still NULL, which is what a console does when a
-        session establishes in two tabs at once.
-
-        Two independent in-memory instances, both believing they are first. Exactly one may win.
-        """
+        """⚠ THE ONE THAT ACTUALLY TESTS THE GUARD: two independent in-memory instances, both
+        believing they are first (a session establishing in two tabs at once). Exactly one may win."""
         a = PartnerAdmin.objects.get(pk=self.admin.pk)
         b = PartnerAdmin.objects.get(pk=self.admin.pk)
         self.assertIsNone(a.first_seen_at)
         self.assertIsNone(b.first_seen_at)
-        results = [_touch_seen(a), _touch_seen(b)]
+        results = [arrive(a), arrive(b)]
         self.assertEqual(results.count(True), 1, 'exactly one caller may report first arrival')
 
     def test_first_seen_never_moves_again(self):
-        _touch_seen(self.admin)
+        arrive(self.admin)
         original = PartnerAdmin.objects.get(pk=self.admin.pk).first_seen_at
         PartnerAdmin.objects.filter(pk=self.admin.pk).update(
             last_seen_at=timezone.now() - timedelta(days=30))
@@ -116,7 +115,7 @@ class TestTheStamp(TestCase):
         from unittest.mock import patch
         with patch.object(PartnerAdmin.objects.__class__, 'filter',
                           side_effect=RuntimeError('database on fire')):
-            self.assertFalse(_touch_seen(self.admin))
+            self.assertIsNone(_touch_seen(self.admin))
         self.assertEqual(self.client.get(ROLE_URL).status_code, 200)
 
 

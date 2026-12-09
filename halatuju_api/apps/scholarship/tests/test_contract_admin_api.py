@@ -21,6 +21,7 @@ from apps.scholarship.models import ContractTemplate
 
 from apps.scholarship.tests.contract_helpers import brightpath_org, make_deployable, seed_draft
 from apps.scholarship.tests.factories import make_programme
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/contract-templates/'
@@ -44,10 +45,10 @@ class _Base(TestCase):
             name='Super', email='ctsuper@x.com')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='ct-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OA', email='ctoa@x.com')
+            owning_organisation=cls.org_a, name='OA', email='ctoa@x.com', first_seen_at=timezone.now())
         cls.oa_b = PartnerAdmin.objects.create(
             supabase_user_id='ct-oa-b', role='org_admin', is_active=True,
-            owning_organisation=cls.org_b, name='OAB', email='ctoab@x.com')
+            owning_organisation=cls.org_b, name='OAB', email='ctoab@x.com', first_seen_at=timezone.now())
         for role in ('reviewer', 'qc', 'admin', 'partner'):
             PartnerAdmin.objects.create(
                 supabase_user_id=f'ct-{role}', role=role, is_active=True,

@@ -42,3 +42,19 @@ def record_role_reset(old, new, *, by):
     if PERMISSION_RECORDER is None:
         raise RuntimeError('staff_activity_hook: no permission-change writer is registered')
     return PERMISSION_RECORDER(old, new, by=by)
+
+
+#: `apps.scholarship.invitations.arrive`, set by `ScholarshipConfig.ready` (S6a/S6b merge, 2026-12-07): the
+#: Django admin screen writes a first sign-in through the sign-in's own door, and
+#: the `courses -> scholarship` import budget is full. None = not registered.
+ARRIVER = None
+
+
+def arrive(admin, *, now):
+    """A first sign-in at ``now`` through `invitations.arrive` (Q3): first-seen, the invitation accepted, the
+    intended role joined, in one transaction. NOT best-effort: with no writer registered it raises, so the
+    caller writes nothing; returns what `arrive` returns (True = this call wrote the first-seen stamp)."""
+    if ARRIVER is None:
+        raise RuntimeError('staff_activity_hook: no first-sign-in writer is registered')
+    return ARRIVER(admin, now=now)
+

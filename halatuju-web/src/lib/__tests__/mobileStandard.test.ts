@@ -1360,7 +1360,7 @@ const PILL_SITES: Record<string, number> = {
   // Owner 2026-11-25: the list shows the status only, the chip is gone again (-1).
   'src/app/admin/scholarship/page.tsx': 3,
   // TD-844 (2 Dec): the reviewer card gains the "not signed in yet" label, in the place of the status pill (+1).
-  'src/app/admin/organisation/team/page.tsx': 2, 'src/app/sponsor/(portal)/page.tsx': 2,
+  'src/app/admin/organisation/team/page.tsx': 1, 'src/app/sponsor/(portal)/page.tsx': 2,
   'src/app/sponsor/(portal)/my-students/[id]/page.tsx': 2, 'src/app/sponsor/(portal)/students/page.tsx': 2,
   'src/components/admin/ScholarActivity.tsx': 1,   // sprint P1: the Activity tab's All · Notes · System filter
   'src/app/admin/scholarship/[id]/view/FactsInDoubt.tsx': 2,   // LL2b: the "AI said" / "Reviewer said" pills; + the QC Pass/Fail choice

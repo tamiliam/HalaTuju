@@ -164,7 +164,7 @@ class TestTheSourcesFence(_TwoOrganisations):
         self.assertEqual(add_source(authed_client(loose), 'x', 'X').status_code, 403)
         loose_lead = make_admin('org_admin')
         resp = add_source(authed_client(loose_lead), 'x', 'X')
-        self.assertEqual((resp.status_code, resp.json()['code']), (400, 'organisation_required'))
+        self.assertEqual(resp.status_code, 403)   # S6b fix F1: the invite door (`_side`) refuses an org-less non-super
         self.assertFalse(ReferralSource.objects.filter(code='x').exists())
 
     def test_a_super_sees_every_organisation_and_narrows_with_the_crumb(self):

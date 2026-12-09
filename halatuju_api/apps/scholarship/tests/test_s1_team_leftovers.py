@@ -145,7 +145,7 @@ class TD616NotDeletableWhileInAGroup(ArchiveCase):
 
     def test_someone_who_never_signed_in_keeps_the_narrow_delete(self):
         # TD-615 (owner 19 Nov): an invitee is removed by Cancel (S1b); Delete asks them no group step.
-        waiting = make_admin('reviewer', owning_org=self.org)
+        waiting = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(set(self.answers(waiting, listed=False).values()), {True})
 
     def test_the_mentors_row(self):

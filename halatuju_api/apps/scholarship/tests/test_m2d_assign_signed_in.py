@@ -39,7 +39,7 @@ class _Base(TestCase):
         cls.boss = make_admin('super', super_admin=True, uid='a1-su')
         cls.oa = make_working_admin('org_admin', owning_org=cls.bp, uid='a1-oa')
         cls.arrived = make_working_admin('reviewer', owning_org=cls.bp, uid='a1-in')
-        cls.never = make_admin('reviewer', owning_org=cls.bp, uid='a1-never')
+        cls.never = make_admin('reviewer', owning_org=cls.bp, uid='a1-never', first_seen_at=None)
 
     def _case(self, **kw):
         return make_application('profile_complete', cohort=make_cohort(programme=self.gift), **kw)

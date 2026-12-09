@@ -72,3 +72,17 @@ def _family_live_at_pinned(monkeypatch):
     # the rule set it themselves (`test_family_old_ticks_kept.py`).
     monkeypatch.setattr(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', datetime(2000, 1, 1, tzinfo=_tz.utc))
     yield
+
+
+@pytest.fixture(autouse=True, scope='session')
+def _s6b_fixture_rows_are_joined():
+    """S6b: the Admins and Reviewers tables read STORED membership. A labelled team row a fixture CREATES
+    (`PartnerAdmin.objects.create(role='reviewer', ...)`) is made in its production shape after the D1
+    seed: joined to the roles its label and keys gave (`factories.seed_joined`). The real invite path
+    writes a BARE account (`member`), which seeds nothing; `factories.unjoined()` opts a fixture out."""
+    from django.db.models.signals import post_save
+    from apps.courses.models import PartnerAdmin
+    from apps.scholarship.tests import factories
+    post_save.connect(factories.seed_joined, sender=PartnerAdmin, dispatch_uid='s6b-fixture-seed')
+    yield
+    post_save.disconnect(sender=PartnerAdmin, dispatch_uid='s6b-fixture-seed')

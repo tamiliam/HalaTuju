@@ -29,8 +29,8 @@ class SignedInWorkingStaffTest(TestCase):
         cls.org = PartnerOrganisation.objects.get(code='brightpath')
         cls.lead = make_admin('org_admin', owning_org=cls.org, uid='si-lead', first_seen_at=timezone.now())
         cls.here = make_admin('reviewer', owning_org=cls.org, uid='si-here', first_seen_at=timezone.now())
-        cls.pending = make_admin('reviewer', owning_org=cls.org, uid='si-pending')   # never signed in
-        cls.gone = make_admin('reviewer', owning_org=cls.org, uid='si-gone', is_active=False)  # revoked, never in
+        cls.pending = make_admin('reviewer', owning_org=cls.org, uid='si-pending', first_seen_at=None)   # never signed in
+        cls.gone = make_admin('reviewer', owning_org=cls.org, uid='si-gone', is_active=False, first_seen_at=None)  # revoked, never in
 
     def ids(self, path, key):
         return {r['id'] for r in authed_client(self.lead).get(path).json()[key]}
@@ -103,13 +103,13 @@ class SignedInWorkingStaffTest(TestCase):
         case = make_application('assigned', reviewer=self.here, cohort=make_cohort(owning_organisation=self.org))
         people = {a.pk for a in staff_notifications.org_admin_side(case)}
         self.assertIn(self.lead.pk, people)
-        pending_lead = make_admin('org_admin', owning_org=self.org, uid='si-lead2')   # never signed in
+        pending_lead = make_admin('org_admin', owning_org=self.org, uid='si-lead2', first_seen_at=None)   # never signed in
         self.assertNotIn(pending_lead.pk, {a.pk for a in staff_notifications.org_admin_side(case)})
 
     def test_the_case_note_alert_warns_once_with_ids_only_when_it_reaches_nobody(self):
         # An org with no signed-in staff who may work students: the note reaches nobody.
         empty_org = PartnerOrganisation.objects.create(code='si-empty-org', name='Empty Org')
-        make_admin('org_admin', owning_org=empty_org, uid='si-empty-lead')   # never signed in
+        make_admin('org_admin', owning_org=empty_org, uid='si-empty-lead', first_seen_at=None)   # never signed in
         case = make_application('assigned', cohort=make_cohort(owning_organisation=empty_org))
         with self.assertLogs(notifications_logger, level='WARNING') as caught:
             self.assertEqual(staff_notifications.org_admin_side(case), [])

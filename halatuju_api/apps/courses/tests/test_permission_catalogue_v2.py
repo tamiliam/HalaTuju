@@ -29,6 +29,7 @@ from unittest import mock
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
@@ -137,6 +138,9 @@ def _make(spec, org):
             if plan:
                 PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
                 a.refresh_from_db()
+    if not a.is_super:   # S6b (owner Q8): a key alone seats nobody, so the row joins as the D1 seed joined
+        for role in sorted(staff_membership.seat_roles(st.seated(a))):   # it: the live shape of its final keys
+            staff_membership.join(a, role)
     return a
 
 
@@ -402,8 +406,8 @@ class LandingContent(TestCase):
         self.assertEqual(set(refused), {'partner'})
         self.assertEqual(set(opened), {s for s, p in self.people.items() if p.is_active} - {'partner'})
         org = make_org()
-        live_mentor = make_admin('mentor', owning_org=org)
-        stopped = make_admin('mentor', owning_org=org)
+        live_mentor = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())   # S6b: a member
+        stopped = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())
         stopped.mentor.deactivated_at = timezone.now()
         stopped.mentor.save()
         stopped.refresh_from_db()

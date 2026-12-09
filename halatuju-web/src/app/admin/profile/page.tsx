@@ -59,7 +59,7 @@ const ME_REFUSALS = ['name_required', 'name_too_long', 'phone_required', 'phone_
   'job_title_too_long', 'about_too_long', 'not_editable', 'mentoring_area_required',
   'mentoring_area_too_long', 'bad_highest_position']
 /** An `admin/reviewer-profile/` refusal with words of its own (request #58). */
-const OTHER_REFUSALS = ['not_reviewable']
+const OTHER_REFUSALS = ['not_reviewable', 'phone_too_long']
 
 /**
  * THE PROFILE PAGE — ONE shell for every admin-platform person, a source user included (common
@@ -110,6 +110,8 @@ export default function AdminProfilePage() {
     setProfileCompletion?.(c)
   }, [setProfileCompletion])
   const [orgName, setOrgName] = useState<string | null>(null)
+  // TD-946 round 2: served by `admin/profile/` (the referral partner itself or a super); never derived here.
+  const [mayEditOrgContact, setMayEditOrgContact] = useState(false)
   const [email, setEmail] = useState('')
   const [draft, setDraft] = useState<ProfileDraft | null>(null)
   // The last SAVED copy, kept beside the working one so "is there anything to save?" has something
@@ -156,6 +158,7 @@ export default function AdminProfilePage() {
       meLocale.current = lang
       setMe(m); setPhotoUrl(m.photo_url); setEmail(m.email); setCompletion(m.completion ?? null)
       setOrgName(prof?.org_name ?? (src?.source.organisation || null))
+      setMayEditOrgContact(prof?.may_edit_org_contact === true)
       setDraft(base); setSaved(base)
     }).catch(() => { if (live) setFailed(true) })
     return () => { live = false }
@@ -192,7 +195,7 @@ export default function AdminProfilePage() {
   const areaDirty = isMentor && draft.mentoringArea !== saved.mentoringArea
   if (areaDirty) cardChanges.mentoring_area = draft.mentoringArea.trim()
   const cardDirty = Object.keys(cardChanges).length > 0
-  const orgDirty = isPartner && (draft.orgContact !== saved.orgContact || draft.orgPhone !== saved.orgPhone)
+  const orgDirty = isPartner && mayEditOrgContact && (draft.orgContact !== saved.orgContact || draft.orgPhone !== saved.orgPhone)
   const revDirty = withStudents && JSON.stringify(draft.reviewer) !== JSON.stringify(saved.reviewer)
   const srcDirty = isSource && JSON.stringify(draft.source) !== JSON.stringify(saved.source)
   const dirty = nameDirty || cardDirty || orgDirty || revDirty || srcDirty
@@ -283,7 +286,7 @@ export default function AdminProfilePage() {
   const providers = meta.providers ?? (meta.provider ? [meta.provider] : [])
   const state: ProfileState = {
     t, token, me, role: ctx.role, isSuper: ctx.isSuper, permissions: ctx.permissions ?? [], email,
-    draft, saved, set, setRev, setCard, report, orgName, providers, reviews, withStudents, photoUrl,
+    draft, saved, set, setRev, setCard, report, orgName, mayEditOrgContact, providers, reviews, withStudents, photoUrl,
     onPhoto, mentoring: isMentor, staffMentor, completion,
   }
 

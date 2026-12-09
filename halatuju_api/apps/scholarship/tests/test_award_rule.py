@@ -160,7 +160,7 @@ class TestAutoApplyOnVerdict(TestCase):
     def setUpTestData(cls):
         cls.cohort = _cohort()
         PartnerAdmin.objects.create(supabase_user_id='rev', role='reviewer', is_active=True,
-                                    name='Rev', email='r@x.com')
+                                    name='Rev', email='r@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

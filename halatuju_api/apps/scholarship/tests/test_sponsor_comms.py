@@ -36,6 +36,7 @@ from apps.scholarship.models import (
     SponsorProgrammeMembership, SponsorReferral,
 )
 from apps.scholarship.tests.source_walk import REPO_ROOT, floor_count, read_source
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 EMAILS = '/api/v1/admin/scholarship/sponsor-emails/'
@@ -83,7 +84,7 @@ def _admin(org, role, name, email):
     return PartnerAdmin.objects.create(
         supabase_user_id=f'sc-{email}', role=role, is_active=True,
         owning_organisation=org, name=name, email=email,
-        permissions=staff_tables.invite_permissions(role) if role == 'admin' else None)
+        permissions=staff_tables.invite_permissions(role) if role == 'admin' else None, first_seen_at=timezone.now())
 
 
 def _template(kind, *, enabled=True, subject=None, body=None):

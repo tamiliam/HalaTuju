@@ -30,10 +30,10 @@ class TestAssignmentBasedWrite(TestCase):
             name='Super', email='super@example.com')
         cls.admin = PartnerAdmin.objects.create(
             supabase_user_id='admin-uid', role='admin', is_active=True,
-            name='View-All Admin', email='admin@example.com')
+            name='View-All Admin', email='admin@example.com', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            name='Reviewer', email='rev@example.com')
+            name='Reviewer', email='rev@example.com', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
             name='Partner', email='partner@example.com')

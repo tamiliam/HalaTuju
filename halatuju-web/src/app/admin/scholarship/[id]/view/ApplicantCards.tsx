@@ -241,9 +241,12 @@ export function ApplicantCards({
                   <Field label={contactLabel} value={guardian?.name} verifiedLabel={vtip('parentName')} />
                   {/* TD-962: the phone is back on this card, as before the case header work. The two
                       controls stay icon buttons (pencil = edit, phone = record a call); an open
-                      dialog takes its own full line under the number. */}
+                      dialog takes its own full line under the number. On a phone the row stays in
+                      its ONE column, the number and both icons on one line (owner, 8 Dec 2026):
+                      never `col-span-2`, never a second line for the icons. So on a phone the gaps
+                      are 4 px and each icon takes only its own 16 px (see `ICON_BUTTON_FIRST`). */}
                   <Field label={t('admin.scholarship.guardianPhone', { role: personLabel })} value={
-                    <div data-testid="parent-phone" className="flex flex-wrap items-center gap-x-2">
+                    <div data-testid="parent-phone" className="flex flex-wrap items-center gap-x-2 max-md:gap-x-1">
                       <span>{guardian?.phone ? formatPhone(guardian.phone) : '—'}</span>
                       {canCorrectGuardian && <GuardianCorrect appId={app.id} name={guardian?.name || ''} phone={guardian?.phone || ''} t={t} onDone={onGuardianCorrected} />}
                       {canCorrectGuardian && <GuardianCallRecord appId={app.id} phone={guardian?.phone || ''} t={t} onDone={onGuardianCorrected} />}

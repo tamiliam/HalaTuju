@@ -83,15 +83,17 @@ class Tables(TestCase):
                                            permissions=['review', 'see_all', 'spending'])), ())
 
     def test_mentors_is_mentors_now(self):
-        mentor = self._a('mentor')
+        mentor = self._a('mentor', first_seen_at=timezone.now())     # S6b: only a member (signed in) mentors
         self.assertEqual(st.tables(mentor), ('mentors',))
-        lead = self._a('org_admin', mentor=Mentor.objects.create(organisation=self.org))
+        lead = self._a('org_admin', mentor=Mentor.objects.create(organisation=self.org), first_seen_at=timezone.now())
         self.assertEqual(st.tables(lead), ('admins', 'mentors'))
         stopped = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
         self.assertEqual(st.tables(self._a('reviewer', mentor=stopped)), ('reviewers',))
-        # A finance row is never an active mentor (7d), so never at Mentors.
-        self.assertEqual(st.tables(self._a('finance', mentor=Mentor.objects.create(organisation=self.org))),
-                         ('admins',))
+        # S6b (brief "Mentor stays where it is"; owner Q7: a Finance label is an Admin with its switches): Mentors
+        # reads the mentor RECORD, no label. A finance row is kept off Mentors by its writers, which keep its
+        # record DEACTIVATED (7d); that is the shape it holds.
+        stopped_f = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
+        self.assertEqual(st.tables(self._a('finance', mentor=stopped_f)), ('admins',))
 
 
 class PageGate(TestCase):
@@ -108,7 +110,8 @@ class PageGate(TestCase):
         # more; M3a: an organisation admin's powers are stored keys).
         for role in ('admin', 'finance', 'qc', 'reviewer', 'org_admin'):
             for keys in _subsets(('review', 'see_all', 'qc', 'spending', 'payments_approve')):
-                a = PartnerAdmin(role=role, permissions=list(keys), is_active=True)
+                a = PartnerAdmin(role=role, permissions=list(keys), is_active=True,
+                                 first_seen_at=timezone.now())   # S6b A2: a member
                 plan = _M0097.plan_row(None, role, True, list(keys), row_id=None)  # M2b: the rows 0097 left
                 a.permissions = plan[1] if plan else a.permissions
                 plan = _M0098.plan_row(role, a.permissions)                         # M3a: the rows 0098 left

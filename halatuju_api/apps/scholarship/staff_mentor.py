@@ -67,7 +67,8 @@ def has_scholars_body(name, n):
 
 def eligible(login):
     """May this STAFF login mentor (be added, or mentor again)? See the module docstring."""
-    return (login is not None and login.is_active and not login.is_super
+    # S6b-2c (owner Q1): MEMBERS only. An invitee (never signed in) is not a member and is never offered or added.
+    return (login is not None and login.is_active and not login.is_super and login.first_seen_at is not None
             and login.role in STAFF_MENTOR_ROLES and login.owning_organisation_id is not None)
 
 
@@ -104,8 +105,8 @@ def candidates(organisation_ids=None):
         Q(role__in=STAFF_MENTOR_ROLES, mentor__isnull=True)
         | Q(role__in=STAFF_MENTOR_ROLES, mentor__deactivated_at__lt=F('created_at'),
             mentor__organisation_id=F('owning_organisation_id'))
-        | Q(role=PartnerAdmin.MEMBER_ROLE, first_seen_at__isnull=False),
-        is_active=True, owning_organisation__isnull=False)
+        | Q(role=PartnerAdmin.MEMBER_ROLE),
+        is_active=True, owning_organisation__isnull=False, first_seen_at__isnull=False)   # S6b-2c Q1: members only
     if organisation_ids is not None:
         qs = qs.filter(owning_organisation_id__in=list(organisation_ids))
     return list(qs.select_related('owning_organisation').order_by('name', 'id'))

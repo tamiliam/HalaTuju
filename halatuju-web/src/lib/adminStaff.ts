@@ -47,7 +47,14 @@ export function categoryOf(role: string): StaffCategory | null {
   return CATEGORY[role] ?? null
 }
 
-/** The staff rows, split into the owner's two categories, each keeping the incoming order. */
+/** S6b: the role a PEOPLE row's badge shows: the role an invitee was invited to, else their own.
+ *  People only. The Team tables and the Add sheet never read this: an invitee is not a member. */
+export function peopleRoleOf(a: Pick<AdminItem, 'role' | 'intended_role'>): string {
+  return a.intended_role ?? a.role
+}
+
+/** The staff rows, split into the owner's two categories, each keeping the incoming order.
+ *  S6b: by the STORED role, so a never-signed-in invitee (role `member`) lands in no group (owner Q4). */
 export function byCategory(admins: AdminItem[]): Record<StaffCategory, AdminItem[]> {
   const out: Record<StaffCategory, AdminItem[]> = { reviewers: [], admins: [] }
   for (const a of programmeStaff(admins)) {

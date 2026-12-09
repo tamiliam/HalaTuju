@@ -17,6 +17,7 @@ from apps.scholarship import payments
 from apps.scholarship.models import (
     PaymentRun, Programme, ScholarshipApplication, ScholarshipCohort,
 )
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 _PREFIX = '8000400175'
@@ -60,16 +61,16 @@ class _Base(TestCase):
 
         cls.maker = PartnerAdmin.objects.create(
             supabase_user_id='pe-mk', role='admin', is_active=True, owning_organisation=cls.org_a,
-            name='Maker One', email='maker@x.com')
+            name='Maker One', email='maker@x.com', first_seen_at=timezone.now())
         cls.approver = PartnerAdmin.objects.create(
             supabase_user_id='pe-ap', role='org_admin', is_active=True, owning_organisation=cls.org_a,
-            name='Approver One', email='approver@x.com')
+            name='Approver One', email='approver@x.com', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='pe-rv', role='reviewer', is_active=True, owning_organisation=cls.org_a,
-            name='Rev', email='rev@x.com')
+            name='Rev', email='rev@x.com', first_seen_at=timezone.now())
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='pe-qc', role='qc', is_active=True, owning_organisation=cls.org_a,
-            name='QC', email='qc@x.com')
+            name='QC', email='qc@x.com', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='pe-pt', role='partner', is_active=True, org=cls.org_a,
             name='Partner', email='pt@x.com')
@@ -77,7 +78,7 @@ class _Base(TestCase):
             supabase_user_id='pe-su', role='super', is_active=True, name='Super', email='su@x.com')
         cls.admin_b = PartnerAdmin.objects.create(
             supabase_user_id='pe-ab', role='admin', is_active=True, owning_organisation=cls.org_b,
-            name='Admin B', email='ab@x.com')
+            name='Admin B', email='ab@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()
@@ -257,7 +258,7 @@ class _FinanceBase(_Base):
             first_seen_at=date(2026, 7, 1))     # has signed in: an eligible approver (fix 4)
         cls.finance_b = PartnerAdmin.objects.create(
             supabase_user_id='pe-fib', role='finance', is_active=True,
-            owning_organisation=cls.org_b, name='Fin B', email='finb@x.com')
+            owning_organisation=cls.org_b, name='Fin B', email='finb@x.com', first_seen_at=timezone.now())
 
     def _sign(self, uid, typed_name, run_id):
         self._auth(uid)

@@ -46,8 +46,9 @@ def tab(app_id):
 
 def make_mentor(org, name='Kavitha Raman', email=None, *, phone='012-345 6789', share=True, area='Accounting',
                 **login):
-    """A mentor with a login and a profile (the mentor's own details)."""
-    a = make_admin('mentor', owning_org=org, name=name, **({'email': email} if email else {}), **login)
+    """A mentor with a login and a profile (the mentor's own details); the login has signed in (S6b: a member)."""
+    a = make_admin('mentor', owning_org=org, name=name, **({'email': email} if email else {}),
+                   **{'first_seen_at': timezone.now(), **login})
     a.mentor.area = area
     a.mentor.save(update_fields=['area'])
     ReviewerProfile.objects.create(partner_admin=a, phone=phone, share_phone_with_students=share,
@@ -288,8 +289,8 @@ class TestRefusals(_Base):
         self.app.assigned_to = reviewer
         self.app.save(update_fields=['assigned_to'])
         refused = [reviewer, make_admin('qc', owning_org=self.org), make_admin('finance', owning_org=self.org),
-                   make_admin('source_partner', owning_org=self.org), make_admin('mentor', owning_org=self.org),
-                   make_admin('partner', owning_org=self.org)]
+                   make_admin('source_partner', owning_org=self.org), make_admin('partner', owning_org=self.org),
+                   make_admin('mentor', owning_org=self.org, first_seen_at=timezone.now())]   # S6b: signed in
         for who in refused:
             with self.subTest(role=who.role):
                 # Sprint S1 (S1-h): a mentor login reads the tab of its own current students only; this

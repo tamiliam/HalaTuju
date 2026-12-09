@@ -22,6 +22,7 @@ from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship import platform_cost
 from apps.scholarship.models import BillingRate, OrgBuildHours
 from rest_framework.test import APIClient
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 RATES_URL = '/api/v1/admin/scholarship/billing/rates/'
@@ -42,7 +43,7 @@ class _Base(TestCase):
             name='Super', email='super@x.com')
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OA', email='oa@x.com')
+            owning_organisation=cls.org, name='OA', email='oa@x.com', first_seen_at=timezone.now())
 
     def _client(self, uid):
         c = APIClient()

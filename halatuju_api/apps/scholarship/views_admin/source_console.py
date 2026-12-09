@@ -102,14 +102,22 @@ class AdminSourceProfileView(_SourceConsoleBase):
     """
     source_partner_methods = ('get', 'patch')
 
-    def get(self, request):
+    def _signed_in_caller(self, request):
+        """`_source_caller`, and (TD-946 round 2) SIGNED IN: a never-signed-in source invitee is refused, by
+        the one sign-in test (`_member`: `may_hold_roles`). The login page's `admin/role/` stamps it first."""
         admin, source, err = self._source_caller(request)
+        if err is None and not self._member(admin):
+            return None, None, self._deny()
+        return admin, source, err
+
+    def get(self, request):
+        admin, source, err = self._signed_in_caller(request)
         if err:
             return err
         return Response(source_console.profile_dict(admin, source))
 
     def patch(self, request):
-        admin, source, err = self._source_caller(request)
+        admin, source, err = self._signed_in_caller(request)
         if err:
             return err
         if not isinstance(request.data, dict):

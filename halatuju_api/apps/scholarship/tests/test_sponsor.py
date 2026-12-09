@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import Sponsor
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 
@@ -117,10 +118,10 @@ class TestAdminSponsorVetting(TestCase):
     old reviewer gate)."""
     @classmethod
     def setUpTestData(cls):
-        PartnerAdmin.objects.create(supabase_user_id='rev', role='reviewer', is_active=True, name='Rev', email='r@x.com')
-        PartnerAdmin.objects.create(supabase_user_id='adm', role='admin', is_active=True, name='Adm', email='adm@x.com')
-        PartnerAdmin.objects.create(supabase_user_id='qc', role='qc', is_active=True, name='QC', email='qc@x.com')
-        PartnerAdmin.objects.create(supabase_user_id='oa', role='org_admin', is_active=True, name='OA', email='oa@x.com')
+        PartnerAdmin.objects.create(supabase_user_id='rev', role='reviewer', is_active=True, name='Rev', email='r@x.com', first_seen_at=timezone.now())
+        PartnerAdmin.objects.create(supabase_user_id='adm', role='admin', is_active=True, name='Adm', email='adm@x.com', first_seen_at=timezone.now())
+        PartnerAdmin.objects.create(supabase_user_id='qc', role='qc', is_active=True, name='QC', email='qc@x.com', first_seen_at=timezone.now())
+        PartnerAdmin.objects.create(supabase_user_id='oa', role='org_admin', is_active=True, name='OA', email='oa@x.com', first_seen_at=timezone.now())
         PartnerAdmin.objects.create(supabase_user_id='sup', role='super', is_active=True, name='Sup', email='sup@x.com')
         cls.s = Sponsor.objects.create(supabase_user_id='sp', name='S', email='s@x.com', status='pending')
 

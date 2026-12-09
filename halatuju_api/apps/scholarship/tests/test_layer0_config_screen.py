@@ -14,6 +14,7 @@ from apps.scholarship.models import (
     ScholarshipCohort,
 )
 from apps.scholarship.tests.test_api import TEST_JWT_SECRET, _make_token
+from django.utils import timezone
 
 URL = '/api/v1/admin/scholarship/programme/configuration/'
 
@@ -29,7 +30,7 @@ def _programme(org, code):
 def _admin(uid, org=None, role='org_admin', super_=False):
     return PartnerAdmin.objects.create(
         supabase_user_id=uid, email=f'{uid}@example.com', name=uid,
-        role='super' if super_ else role, is_active=True, owning_organisation=org)
+        role='super' if super_ else role, is_active=True, owning_organisation=org, first_seen_at=timezone.now())
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

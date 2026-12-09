@@ -30,6 +30,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from apps.courses.models import PartnerAdmin
+from apps.courses.public import staff_membership
 
 from .base import _AdminBase, scholars_scope
 from .source_users import _error, _iso
@@ -150,8 +151,8 @@ def mentor_rows(caller, mentors, *, team=False):
     from ..mentoring import scholars_now
     from ..models import Invitation, ReviewerProfile
     # The mentor rides along: `status_of` / `mentors_now` read `login.mentor` (no query per row).
-    logins = {a.mentor_id: a for a in PartnerAdmin.objects.filter(mentor__in=mentors)
-              .select_related('mentor')}
+    logins = {a.mentor_id: a for a in staff_membership.annotate(PartnerAdmin.objects)
+              .filter(mentor__in=mentors).select_related('mentor')}
     # Sprint T2, review S1: every login's footprint in ONE query for the page (`footprints`).
     footprints = staff_footprint.footprints(list(logins.values()))
     now = scholars_now([m.pk for m in mentors])   # S7b: ONE query for every row's open assignments
@@ -359,7 +360,7 @@ class AdminMentorView(_MentorsBase):
         # them to (`staff_tables_admin.addable_tables`, the Add sheet's own rule). ONE query: the login
         # with its profile and mentor.
         from .. import staff_person, staff_tables_admin
-        login = (PartnerAdmin.objects.select_related('reviewer_profile', 'mentor')
+        login = (staff_membership.annotate(PartnerAdmin.objects).select_related('reviewer_profile', 'mentor')
                  .filter(mentor=mentor).order_by('id').first())
         # T3 review fix 1: the profile's background fields only for a viewer who could open this person by
         # the admin or reviewer route under those routes' fences (`staff_person.opens_elsewhere`).

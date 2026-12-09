@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship import emails
 from apps.scholarship.models import OrgRequest
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/requests/'
@@ -38,7 +39,7 @@ class TestSendFunctions(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='em', name='Acme Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='em-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@acme.test')
+            owning_organisation=cls.org, name='Dina', email='dina@acme.test', first_seen_at=timezone.now())
         cls.req = OrgRequest.objects.create(
             organisation=cls.org, submitted_by=cls.oa, kind='feature',
             title='CSV export', description='We want a CSV export on the dashboard.',
@@ -117,7 +118,7 @@ class TestWiring(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='wi', name='Wiring Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='wi-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Omar', email='omar@wi.test')
+            owning_organisation=cls.org, name='Omar', email='omar@wi.test', first_seen_at=timezone.now())
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='wi-su', role='super', is_active=True,
             name='Super', email='su@wi.test')

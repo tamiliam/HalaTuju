@@ -32,6 +32,9 @@ S3 / M4b (2026-11-23): wallet credits and the Vircle ID correction read switches
 four money GATE-LEFT entries and their pins (record, cancel, the credit steps, the Vircle ID); 10 stay, all
 TARGET. One new SEPARATION lead read: the maker's seat (`credit_steps.may_record`) keeps the organisation admin
 out, so the approver stays free to countersign (owner Q-A).
+
+S6b-2b (2026-12-06): Admins / Reviewers read stored membership (owner Q5, Q8), so `in_reviewers`, `mentors_now`
+and `_refuse_unlisted` read no label and their entries are DELETED; the membership row's own role column is DISPLAY.
 """
 import ast
 import os
@@ -125,20 +128,43 @@ ALLOWLIST = {
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/models_staff.py::PartnerAdmin.is_super': ('OVERRIDE', 'owner override',
         'the definition of a super (label or flag)'),
-    'courses/models_staff.py::PartnerAdmin.mentors_now': ('DISPLAY', 'account kind',
-        'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/models_staff.py::PartnerAdmin.source_binding_problem': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/models_staff.py::TeamRoleMembership.Meta': ('DISPLAY', 'S6a membership',
         "the membership row's OWN role column (which team role it records), not PartnerAdmin.role"),
+    'courses/staff_membership.py::join_invited': ('DISPLAY', 'S6b invite order',
+        "a bare account ('member') takes the invitation's intended role at first sign-in (a write, not a gate)"),
+    'courses/staff_tables.py::joins_at_sign_in': ('DISPLAY', 'S6b invite order',
+        'which invited roles are written bare and joined at sign-in (an invite write, not a gate)'),
     'courses/staff_membership.py::sync': ('DISPLAY', 'S6a membership',
         "closes the membership rows by their OWN role column (a write), not PartnerAdmin.role"),
+    # S6b-2b (readers use stored membership): the membership row's OWN role column, not PartnerAdmin.role.
+    'courses/staff_membership.py::_open_q': ('DISPLAY', 'S6b membership',
+        "the open-row test by the membership row's OWN role column (Admins / Reviewers), not PartnerAdmin.role"),
+    'courses/staff_membership.py::join': ('DISPLAY', 'S6b membership',
+        "the writer opens a row by its OWN role column (Add / first sign-in), not PartnerAdmin.role"),
+    'courses/staff_membership.py::leave': ('DISPLAY', 'S6b membership',
+        "the writer closes a row by its OWN role column (Remove), not PartnerAdmin.role"),
+    'courses/staff_membership.py::_derived_reviewer': ('DISPLAY', 'S6a membership',
+        'the pre-S6b Reviewers rule, read ONLY by the D1 seed and the test oracle; no reader asks it (Q5)'),
+    'courses/staff_tables.py::_holds': ('DISPLAY', 'S6b membership',
+        "Admins / Reviewers read the person's open membership rows (a join, owner Q8), not PartnerAdmin.role"),
+    'scholarship/assignee_filter.py::current_reviewers': ('DISPLAY', 'account kind',
+        'the Reviewers membership decides; the label only keeps a super (an account kind) off the list'),
+    'courses/admin.py::_membership_follows': ('DISPLAY', 'S6b membership',
+        'the Django-admin save leaves / joins the stored roles when the label moves to the bare account (a write)'),
     'courses/admin.py::_stored_preset': ('DISPLAY', 'S6a membership',
-        "a role change writes the new role's preset as a list (a write, not a gate)"),
+        "a role change or a create writes the role's preset as a list, a bare account [] (a write, not a gate)"),
     'scholarship/management/commands/seed_role_memberships.py::null_reads_as': ('DISPLAY', 'S6a membership',
         'D1 data step: writes a NULL row out as the preset its label reads as today (a write, not a gate)'),
     'scholarship/management/commands/seed_role_memberships.py::seed': ('DISPLAY', 'S6a membership',
         "D1 dates the membership rows it opened, by the rows' OWN role column, not PartnerAdmin.role"),
+    'scholarship/management/commands/prune_never_signed_in.py::_candidates': ('DISPLAY', 'account kind',
+        'S6b D2 data step: picks never-signed-in TEAM rows by kind (never a super, mentor, source or partner)'),
+    'scholarship/management/commands/prune_never_signed_in.py::bucket_of': ('DISPLAY', 'S6b membership',
+        'S6b D2 data step: a row already bare (member, no keys) has nothing to do (a write, not a gate)'),
+    'scholarship/management/commands/prune_never_signed_in.py::_apply_plan': ('DISPLAY', 'account kind',
+        'S6b D2 data step: re-checks the locked row is still a team kind, then writes it bare (a write, not a gate)'),
     'courses/referral_links.py::mark_refusal': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/staff_permissions.py::org_staff': ('DISPLAY', 'T5a catalogue',
@@ -151,12 +177,13 @@ ALLOWLIST = {
         'lead tier reviewing switch'),
     'courses/staff_permissions.py::preset_for': ('DISPLAY', 'T5a catalogue',
         'label -> preset keys (the label is the preset source)'),
-    'courses/staff_permissions.py::resolve': ('DISPLAY', 'T5a catalogue',
-        'label -> effective v1 keys'),
+    'courses/staff_permissions.py::on_record': ('DISPLAY', 'T5a catalogue / S6b A2',
+        'label -> v1 keys on record (`resolve` adds the member gate)'),
     'courses/staff_permissions.py::team_holding': ('DISPLAY', 'T5a catalogue',
         'queryset of staff holding a key; the label picks the preset half'),
-    'courses/staff_permissions_v2.py::effective_v2': ('DISPLAY', 'T5a catalogue',
-        'the v2 resolver reads the label for presets and the lead tier'),
+    'courses/staff_permissions_v2.py::effective_v2_on_record': ('DISPLAY', 'T5a catalogue',
+        'the v2 resolver reads the label for presets and the lead tier (S6b A2: the record; its door, '
+        '`effective_v2`, asks `may_hold_roles` first)'),
     'courses/staff_delete_rules.py::_live_org_admin': ('GATE-LEFT', 'target rule',
         'T2 review N4: the sole-org-admin guard reads the TARGET (never strand an organisation without an '
         'organisation admin); list K, M3b'),
@@ -177,16 +204,21 @@ ALLOWLIST = {
     'courses/staff_tables.py::invite_permissions': ('DISPLAY', 'M2b presets',
         'label -> the starting list an invite writes (the admin preset gains ADMIN_PRESET_V2; an organisation '
         'admin the full set, M3c D3); a write, not a gate'),
-    'courses/staff_tables.py::in_reviewers': ('DISPLAY', 'T5a tables',
-        'table membership'),
     'courses/views_admin.py::PartnerAdminMixin.get_partner_students': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
+    'courses/views_profile.py::may_write_org_contact': ('DISPLAY', 'account kind',
+        'TD-946 round 2 (owner option 1, 8 Dec 2026; owner approved this entry): a referral partner is not a '
+        'team member, so no key decides; the label says the login IS a referral partner, and only its own '
+        'PartnerAdmin.org contact is written'),
     'courses/staff_fence.py::_deletable_now': ('GATE-LEFT', 'target rule',
         'which TARGET may be deleted now (a never-signed-in org admin is not an org admin\'s to remove); '
         'list K, M3b'),
     'courses/staff_fence.py::manageable_if_restored': ('GATE-LEFT', 'target rule',
         'the caller arm reads manage_team (M3b G1); the TARGET arm stays: an org admin manages only the '
         'manageable roles, never a super or a fellow org admin (list K)'),
+    'courses/staff_fence.py::intended_role': ('GATE-LEFT', 'target rule',
+        "S6b review R1/R5: a bare never-signed-in TARGET is judged by its invitation's intended role (Revoke, "
+        'Delete, Resend, the re-invite and Cancel ask it; Resend reissues it); list K'),
     'courses/staff_fence.py::staff_target_readable': ('GATE-LEFT', 'target rule',
         'M1a O10: the caller arm reads manage_team (M3b G1); the TARGET arm stays: a fellow org admin\'s page '
         'is view-only (list K)'),
@@ -211,6 +243,9 @@ ALLOWLIST = {
         'recipient routing: org admins are copied'),
     'scholarship/invitations.py::for_kind': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
+    'scholarship/invitations.py::may_cancel': ('GATE-LEFT', 'target rule',
+        'the Invitations Cancel fence, moved from AdminInvitationCancelView.post (S6b, one home): the invitation\'s '
+        'and the account\'s role NOW (TARGET reads); the caller gate reads invitations.edit (M3b G2); list K'),
     'scholarship/invitations.py::kind_of': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'scholarship/management/commands/backfill_invitations.py::Command.handle': ('DISPLAY', 'account kind',
@@ -251,12 +286,8 @@ ALLOWLIST = {
         'which rows the Permissions editor can edit (team labels)'),
     'scholarship/staff_permissions_admin.py::may_edit': ('DISPLAY', 'T5a tables',
         'editable flag: team labels, or an organisation admin\'s card for a super (M3c D1); one rule with the PATCH'),
-    'scholarship/staff_permissions_admin.py::_refuse_unlisted': ('DISPLAY', 'T5a tables',
-        'keeps a reviewer-tab label listed'),
     'scholarship/staff_permissions_admin.py::change_permissions': ('DISPLAY', 'T5a tables',
         'guards the row it rewrites'),
-    'scholarship/staff_person.py::on_reviewer_route': ('DISPLAY', 'T5a tables',
-        'T3 review fix 1: table membership, mirroring `_ReviewersBase._reviewers` (a team preset holding review/qc)'),
     'scholarship/staff_tables_admin.py::_plan_remove': ('DISPLAY', 'T5a tables',
         'table move plan: the label after a removal'),
     'scholarship/staff_tables_admin.py::_v2_part': ('DISPLAY', 'M2b presets',
@@ -312,9 +343,6 @@ ALLOWLIST = {
         'super-only action (has_role super): a super holds every key; the override stays'),
     'scholarship/views_admin/graduation.py::AdminBursaryWitnessView.post': ('OVERRIDE', 'owner override',
         'super-only action (has_role super): a super holds every key; the override stays'),
-    'scholarship/views_admin/invitations.py::AdminInvitationCancelView.post': ('GATE-LEFT', 'target rule',
-        'the invitation\'s and the account\'s role NOW (TARGET reads); the caller gate reads '
-        'invitations.edit (M3b G2); list K'),
     'scholarship/views_admin/lifecycle.py::AdminAssignableAdminsView.get': ('DISPLAY', 'account kind',
         'the LISTED set; who may be picked is the served may_assign_to flag'),
     'scholarship/views_admin/lifecycle.py::AdminScopeListView.get': ('DISPLAY', 'account kind',
@@ -444,29 +472,34 @@ LEAD_READS = {
     'courses/staff_permissions.py::is_lead_tier': (1, 'DEFINITION', 'O15', 'defines the lead tier'),
     'courses/staff_permissions.py::lead_reviews': (1, 'DEFINITION', 'T2 Q1',
         'the organisation admin joins Reviewers by a stored `review`'),
-    'courses/staff_permissions.py::holds_org_admin_powers': (1, 'DEFINITION', 'M4a',
-        'the ONE home of "Organisation admin powers": the lead tier holding the stored organisation.admin key'),
+    'courses/staff_permissions.py::org_admin_powers_on_record': (1, 'DEFINITION', 'M4a / S6b A2',
+        'the ONE home of "Organisation admin powers": the lead tier holding the stored organisation.admin key '
+        '(`holds_org_admin_powers` adds the member gate)'),
     'courses/staff_permissions.py::preset_for': (1, 'DEFINITION', 'M3a A2',
         'the organisation admin\'s preset: ORG_ADMIN_KEYS plus manage_team by role'),
-    'courses/staff_permissions.py::resolve': (1, 'O15', 'M3a A2',
+    'courses/staff_permissions.py::on_record': (1, 'O15', 'M3a A2 / S6b A2',
         'the stored list read strictly; manage_team held BY ROLE, never stored'),
     'courses/staff_permissions.py::team_holding': (3, 'DISPLAY', 'T5a tables',
         'the Reviewers list also lists an organisation admin who joined it (lead_reviews, in the same query)'),
     'courses/staff_permissions_v2.py::stored_v2': (1, 'DISPLAY', 'M3c',
         'the editor reads no stored v2 key for an organisation admin until M3c makes the row editable'),
-    'courses/staff_permissions_v2.py::effective_v2': (1, 'O15', 'M3a A2 / A3, TD-620',
+    'courses/staff_permissions_v2.py::effective_v2_on_record': (1, 'O15', 'M3a A2 / A3, TD-620; S6b A2',
         'billing.edit and requests.approve with the organisation admin powers (O15); the money keys are '
         'stored since M4a (TD-620)'),
     'courses/staff_tables.py::invite_permissions': (1, 'DISPLAY', 'M3c D3',
         'an organisation admin\'s invitation writes the organisation admin\'s full set (a write, not a gate)'),
-    'courses/staff_membership.py::derived_roles': (1, 'DISPLAY', 'S6a membership',
-        'the dual write records the lead tier as the org_admin role row (a write, not a gate)'),
+    'courses/staff_tables.py::joins_at_sign_in': (1, 'DISPLAY', 'S6b invite order',
+        'an organisation admin invitation is written bare and joined at sign-in (a write, not a gate)'),
+    'courses/staff_membership.py::<module>': (1, 'DISPLAY', 'S6b membership',
+        'OF_LABEL: a label switch to the lead tier joins the org_admin row (a write, not a gate)'),
+    'courses/staff_membership.py::seat_roles': (1, 'DISPLAY', 'S6a membership',
+        'the D1 seed / test oracle records the lead tier as the org_admin row (never a reader)'),
+    'courses/staff_membership.py::_derived_reviewer': (1, 'DISPLAY', 'S6a membership',
+        'the pre-S6b rule (an organisation admin who joined Reviewers): the D1 seed / test oracle only'),
     'courses/admin.py::_stored_preset': (1, 'DISPLAY', 'S6a membership',
         'a Django-admin promotion writes the organisation admin\'s full set, as an invitation does (review F4)'),
     'scholarship/management/commands/seed_role_memberships.py::null_reads_as': (1, 'DISPLAY', 'S6a membership',
         'D1 writes a NULL organisation admin row out as the full set it reads as (a write, not a gate)'),
-    'courses/staff_tables.py::in_reviewers': (1, 'DISPLAY', 'T5a tables',
-        'the Reviewers table lists an organisation admin who joined it (lead_reviews)'),
     'courses/staff_tables.py::in_admins': (1, 'TARGET', 'M3a A4',
         'the organisation admin always sits in Admins, by role'),
     'courses/staff_tables.py::groups_to_leave': (1, 'TARGET', 'M3a A4',
@@ -524,18 +557,20 @@ def test_every_lead_tier_read_is_allowlisted_with_its_exact_count():
 #: M3b (A10): every label gate still standing, by owner. M3b converted the 37 T5e gates and DELETED their
 #: entries; the 14 left read a TARGET, or wait for M4 / TD-613 / M3c (list K), and were re-labelled.
 #: S3 / M4b (2026-11-23): the four money gates (credit record / cancel / steps, the Vircle ID) read switches;
-#: their entries are DELETED. The 10 left all read a TARGET: no money gate stands on a label.
+#: their entries are DELETED. The 10 left all read a TARGET: no money gate stands on a label. S6b review R1
+#: (2026-12-07) adds `intended_role`, a TARGET read too (a bare invitee judged by its invitation).
 GATE_LEFT_PINNED = {
     'courses/staff_delete_rules.py::_live_org_admin': 'target rule',
     'courses/staff_delete_rules.py::_org_admins': 'target rule',
     'courses/staff_fence.py::_deletable_now': 'target rule',
+    'courses/staff_fence.py::intended_role': 'target rule',
     'courses/staff_fence.py::manageable_if_restored': 'target rule',
     'courses/staff_fence.py::staff_target_readable': 'target rule',
     'courses/views_staff.py::AdminDeleteView._delete_locked': 'target rule',
     'courses/views_staff.py::AdminInviteView.post': 'target rule',
     'courses/views_staff.py::AdminRevokeView._revoke_locked': 'target rule',
+    'scholarship/invitations.py::may_cancel': 'target rule',   # S6b: moved from AdminInvitationCancelView.post
     'scholarship/staff_tables_admin.py::may_act': 'target rule',
-    'scholarship/views_admin/invitations.py::AdminInvitationCancelView.post': 'target rule',
 }
 
 
@@ -563,3 +598,79 @@ def test_scanner_catches_a_lead_tier_gate(tmp_path):
     (tmp_path / 'm.py').write_text(src)
     assert lead_counts(str(tmp_path)) == {'m.py::f': 1, 'm.py::g': 2, 'm.py::h': 1, 'm.py::k': 1,
                                           'm.py::p': 2}
+
+
+# ── S6b-2c' (owner 6 Dec: Invite > Sign-in > Membership > Role): no table is decided by a role LIST ─────────
+#: The tables are stored membership (`staff_tables.in_admins` / `in_reviewers`). The old lists that once
+#: decided one (`REVIEWER_ROLES`, `REVIEWERS_TAB_ROLES`: gone; `TEAM_ROLES`: the preset labels) must read no
+#: table. `TEAM_ROLES` survives as the account KIND: which labels have a preset, which rows an invitation only
+#: intends (`joins_at_sign_in`), who the permission editor may open. Every remaining read is pinned by function
+#: with its EXACT count, so the count only ever falls; a NEW read, or a read inside a table's own rule, fails.
+TABLE_LISTS = {'REVIEWER_ROLES', 'REVIEWERS_TAB_ROLES', 'TEAM_ROLES'}
+#: The functions that DECIDE a table, or read the membership rows: they may name none of the lists.
+TABLE_DECIDERS = ('courses/staff_tables.py::in_admins', 'courses/staff_tables.py::in_reviewers',
+                  'courses/staff_tables.py::in_mentors', 'courses/staff_tables.py::tables',
+                  'courses/staff_tables.py::seated', 'courses/staff_membership.py::')
+
+
+class _ListScan(_LeadScan):
+    def visit_Name(self, node):
+        if node.id in TABLE_LISTS and isinstance(node.ctx, ast.Load):
+            self._hit(node)
+
+    def visit_Attribute(self, node):
+        if node.attr in TABLE_LISTS and isinstance(node.ctx, ast.Load):
+            self._hit(node)
+        self.generic_visit(node)
+
+
+def table_list_counts(root=APPS):
+    out = {}
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d not in ('tests', 'migrations', '__pycache__')]
+        for fn in fns:
+            if not fn.endswith('.py') or fn.startswith('test_'):
+                continue
+            rel = os.path.relpath(os.path.join(dp, fn), root).replace(os.sep, '/')
+            with open(os.path.join(dp, fn), encoding='utf-8') as fh:
+                v = _ListScan(rel)
+                v.visit(ast.parse(fh.read()))
+            for key, _ in v.found:
+                out[key] = out.get(key, 0) + 1
+    return out
+
+
+#: module::function -> exact count. Each is the account KIND or a preset lookup, never a table.
+TABLE_LIST_READS = {
+    'courses/admin.py::_stored_preset': 1,                      # the Django admin's preset for a label
+    'courses/staff_permissions.py::team_holding': 3,            # which labels hold a key (a key query, not a table)
+    'courses/staff_permissions_v2.py::effective_v2_on_record': 1,   # kind: a team preset or the lead tier
+    'courses/staff_tables.py::_team_member': 1,                 # kind; read only by the D1 seed (`seed_admin`)
+    'courses/staff_tables.py::invite_permissions': 1,           # the preset an invitation writes
+    'courses/staff_tables.py::joins_at_sign_in': 1,             # which roles an invitation only INTENDS
+    'scholarship/management/commands/seed_role_memberships.py::null_reads_as': 1,   # the D1 seed (history)
+    'scholarship/staff_permissions_admin.py::_refuse_target': 1,   # who the permission editor may open
+    'scholarship/staff_permissions_admin.py::may_edit': 1,
+    'scholarship/staff_tables_admin.py::_refuse_basic': 1,      # who may sit in a table (eligibility)
+    'scholarship/staff_tables_admin.py::_v2_part': 1,           # the stored list an editor writes
+}
+
+
+def test_no_module_reads_a_role_list_to_decide_a_table():
+    found = table_list_counts()
+    assert not any('REVIEWER' in k for k in found)
+    for key in found:
+        assert not key.startswith(TABLE_DECIDERS), f'{key} reads a role list inside a table rule'
+    for key, n in found.items():
+        assert key in TABLE_LIST_READS, f'a NEW role-list read: {key} x{n} (a table is membership, not a role list)'
+        assert n <= TABLE_LIST_READS[key], f'{key}: {n} reads, pinned at {TABLE_LIST_READS[key]}: counts only fall'
+    assert set(TABLE_LIST_READS) == set(found), 'a pinned read is gone: delete its entry (the pin only falls)'
+
+
+def test_the_table_list_scanner_catches_a_read(tmp_path):
+    (tmp_path / 'm.py').write_text(
+        "TEAM_ROLES = ('admin',)\n"
+        "def f(a):\n    return a.role in sp.TEAM_ROLES\n"
+        "def g(a):\n    return a.role in TEAM_ROLES or a.role in REVIEWER_ROLES\n"
+        "def h(a):\n    return REVIEWERS_TAB_ROLES\n")
+    assert table_list_counts(str(tmp_path)) == {'m.py::f': 1, 'm.py::g': 2, 'm.py::h': 1}

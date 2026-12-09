@@ -158,6 +158,7 @@ class AdminApplicationListView(_AdminBase):
         # TD-162: first-assignment readiness; #73: the caller's "New note"; #86: "Returned by QC". EXISTS columns.
         from ..services.queries_sla import with_open_student_tasks
         qs = review_sla.returned_by_qc(staff_notifications.with_new_note(with_open_student_tasks(qs), admin))
+        qs = courses_public.staff_membership.annotate_holder(qs)   # S6b: each holder's roles, in the SAME query
         # Sorting (?sort=name|source|status|submitted|assigned|merit, ?dir=asc|desc). Default (no sort) = newest
         # submitted first, as before. Name sorts in the DB; merit is COMPUTED (no
         # column), so we materialise the filtered set, sort in Python, then paginate
@@ -211,6 +212,7 @@ class AdminApplicationListView(_AdminBase):
             page = paginator.paginate_queryset(rows, request, view=self)
         else:
             page = paginator.paginate_queryset(qs, request, view=self)
+        page = [courses_public.staff_membership.adopt_holder(a) for a in page]   # S6b: no roles query a row
         data = AdminApplicationListSerializer(page, many=True, context=rejection_chip.list_context(page)).data
         return paginator.envelope(
             data,

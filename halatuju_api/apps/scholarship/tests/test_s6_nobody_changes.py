@@ -17,7 +17,7 @@ from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import StaffPermissionChange
 from apps.scholarship.tests.factories import make_org
 from apps.scholarship.views_admin.staff import HISTORY_LIMIT, _permission_history
-from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1
+from apps.scholarship.tests.test_s6a_d1_seed import make_d1_people, run_d1_on_the_s6a_table as run_d1
 
 
 def read(pk):
@@ -91,3 +91,88 @@ class NobodyChangesTest(TestCase):
         """The sweep above is only as good as its people: every label D1 fills appears NULL in it."""
         labels = {a.role for a in self.people.values() if a.permissions is None}
         self.assertLessEqual({*sp.TEAM_ROLES, sp.LEAD_ROLE}, labels)
+
+
+# ── S6b-2c' (owner 6 Dec: Invite > Sign-in > Membership > Role): nobody who has SIGNED IN changes ─────────────
+# A realistic world, built the same way on the commit BEFORE S6b (10b8cc50a, S6a stage 4: no stored-membership
+# reader) and now. `fixtures/s6_nobody_changes_frozen.json` is what the pre-S6b readers answered for every row
+# (`effective_v2`, `page_keys`, `tables`), written by that commit with `S6_WRITE_FROZEN=1` and never regenerated:
+# a moved cell is a bug or a new, declared line in `NEVER_SIGNED_IN`. The ONLY rows allowed to differ are the
+# never-signed-in ones (only a member holds roles and keys), and they are listed here. D3 is S6c's.
+import contextlib
+import json
+import os
+from pathlib import Path
+
+FROZEN = Path(__file__).parent / 'fixtures' / 's6_nobody_changes_frozen.json'
+WRITE_FROZEN = os.environ.get('S6_WRITE_FROZEN', '')
+
+#: The never-signed-in rows: they held a table and keys before (the label did it), and now hold none.
+NEVER_SIGNED_IN = ('invitee_admin', 'invitee_reviewer', 'invitee_org_admin')
+
+
+def make_world(org):
+    """Same call on both commits: ``(name, role, keys, signed in)``; a `None` key list is the role's default."""
+    from django.utils import timezone
+    from apps.scholarship.tests import factories
+    now = timezone.now()
+    rows = (
+        ('super', 'super', None, True), ('org_admin', 'org_admin', None, True),
+        ('org_admin_reviews', 'org_admin', ['review'], True),
+        ('admin', 'admin', None, True), ('admin_custom', 'admin', ['see_all', 'scholars'], True),
+        ('reviewer', 'reviewer', None, True), ('reviewer_custom', 'reviewer', ['review', 'spending'], True),
+        ('reviewer_admin_keys', 'reviewer', ['review', 'see_all', 'scholars', 'spending'], True),
+        ('finance', 'finance', None, True), ('finance_custom', 'finance', ['payments_approve'], True),
+        ('qc', 'qc', None, True), ('mentor', 'mentor', None, True),
+        ('invitee_admin', 'admin', None, False), ('invitee_reviewer', 'reviewer', None, False),
+        ('invitee_org_admin', 'org_admin', None, False),
+    )
+    people = {}
+    for name, role, keys, signed in rows:
+        kw = {'owning_org': org, 'first_seen_at': now if signed else None}
+        if role == 'super':
+            kw = {'super_admin': True, 'first_seen_at': now}
+        if keys is not None:
+            kw['permissions'] = keys
+        unjoined = getattr(factories, 'unjoined', None)
+        with (unjoined() if (unjoined and not signed) else contextlib.nullcontext()):
+            people[name] = factories.make_admin(role, **kw)
+    return people
+
+
+def served(a):
+    return {'effective_v2': list(v2.effective_v2(a)), 'page_keys': list(st.page_keys(a)),
+            'tables': list(st.tables(a))}
+
+
+class NobodyChangesAcrossTheInviteOrderTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = make_org()
+        cls.people = make_world(cls.org)
+
+    def read(self):
+        return {n: served(PartnerAdmin.objects.get(pk=a.pk)) for n, a in self.people.items()}
+
+    def test_every_signed_in_row_reads_as_it_did_before_the_invite_order(self):
+        now = self.read()
+        if WRITE_FROZEN:                    # run on the pre-S6b commit only
+            FROZEN.write_text(json.dumps(now, indent=1, sort_keys=True) + '\n')
+            return
+        frozen = json.loads(FROZEN.read_text())
+        self.assertEqual(set(frozen), set(now))
+        for name in now:
+            if name in NEVER_SIGNED_IN:
+                continue
+            with self.subTest(name=name):
+                self.assertEqual(now[name], frozen[name])
+
+    def test_only_the_never_signed_in_rows_differ_and_they_hold_nothing(self):
+        now = self.read()
+        frozen = json.loads(FROZEN.read_text())
+        differing = sorted(n for n in now if now[n] != frozen[n])
+        self.assertEqual(differing, sorted(NEVER_SIGNED_IN))
+        for name in NEVER_SIGNED_IN:
+            with self.subTest(name=name):
+                self.assertEqual(now[name], {'effective_v2': [], 'page_keys': [], 'tables': []})
+                self.assertTrue(frozen[name]['tables'] or frozen[name]['effective_v2'])

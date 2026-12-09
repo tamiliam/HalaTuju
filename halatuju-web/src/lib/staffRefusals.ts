@@ -38,6 +38,9 @@ const PLAIN = new Set([
   'in_a_group',
   // 409 on an Erase whose person gained work on record since the list was read: the list reloads.
   'has_work',
+  // S6b: Resend with no open invitation (409); an invitation that could not be recorded (502); a sign-in
+  // that could not be checked before a Cancel, Revoke or Delete (502). Each in its own words, never the generic.
+  'no_intended_role', 'invite_record_failed', 'login_cleanup_failed',
 ])
 
 export function refusalWords(code: string | null | undefined, t: T,

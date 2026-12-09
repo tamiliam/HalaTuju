@@ -18,6 +18,7 @@ from decimal import Decimal
 
 import jwt
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, PartnerOrganisation, StudentProfile
@@ -247,7 +248,7 @@ class TestNewSponsorIsOnboardedIntoTheGift(TestCase):
     def setUpTestData(cls):
         cls.flagship = Programme.objects.get(code='brightpath-flagship')
         PartnerAdmin.objects.create(supabase_user_id='oa2', role='org_admin', is_active=True,
-                                    name='OA', email='oa@x.com')
+                                    name='OA', email='oa@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

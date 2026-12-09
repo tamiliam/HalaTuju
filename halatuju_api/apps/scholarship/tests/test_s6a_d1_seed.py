@@ -24,7 +24,7 @@ from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin, TeamRoleMembership
 from apps.scholarship.management.commands import seed_role_memberships as d1
 from apps.scholarship.models import StaffPermissionChange
-from apps.scholarship.tests.factories import make_admin, make_org
+from apps.scholarship.tests.factories import make_admin, make_org, unjoined
 
 DEPLOY_ORDER = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..',
                                              'docs', 'plans', 's6a-deploy-order.md'))
@@ -39,9 +39,14 @@ def make_d1_people(org):
     def signed(role, **kw):
         return make_admin(role, owning_org=org, first_seen_at=now, **kw)
 
+
+    def never(role, **kw):
+        with unjoined():   # S6b: an invitee written before S6b holds no membership row (the factory joins)
+            return make_admin(role, owning_org=org, **{'first_seen_at': None, **kw})
+
     people = {
         'reviewer_null': signed('reviewer'),
-        'reviewer_null_never_signed_in': make_admin('reviewer', owning_org=org),
+        'reviewer_null_never_signed_in': never('reviewer'),
         'reviewer_null_suspended': signed('reviewer', is_active=False),
         'reviewer_null_archived': signed('reviewer', is_active=False, archived_at=now),
         'reviewer_custom': signed('reviewer', permissions=['review', 'spending']),
@@ -54,7 +59,7 @@ def make_d1_people(org):
         'org_admin_null': signed('org_admin', pre_m3=True),
         'org_admin_stored': signed('org_admin'),
         'org_admin_reviews': signed('org_admin', permissions=['review']),
-        'org_admin_null_never_signed_in': make_admin('org_admin', owning_org=org, pre_m3=True),
+        'org_admin_null_never_signed_in': never('org_admin', pre_m3=True),
         'member': signed('member'),
         'mentor': make_admin('mentor', owning_org=org, first_seen_at=now),
         'partner': signed('partner'),
@@ -73,6 +78,14 @@ def run_d1(*args):
     return out.getvalue()
 
 
+def run_d1_on_the_s6a_table(*args):
+    """D1 as it runs in production: once, on the S6a-era table, which held no membership row. The factory
+    joins every fixture row (the shape D1 leaves), so the table is emptied first, then D1 seeds it again
+    (S6b review R3: D1 refuses once any row exists)."""
+    TeamRoleMembership.objects.all().delete()
+    return run_d1(*args)
+
+
 def _state():
     return (sorted(PartnerAdmin.objects.values_list('id', 'permissions')),
             StaffPermissionChange.objects.count(),
@@ -84,6 +97,11 @@ class D1SeedTest(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.people = make_d1_people(cls.org)
+
+    def setUp(self):
+        # S6b review R3: D1 writes only while NO membership row exists (once only), and the factory joins
+        # every fixture row; so each seed test starts from the S6a-era table, empty.
+        TeamRoleMembership.objects.all().delete()
 
     def fresh(self, name):
         return PartnerAdmin.objects.get(pk=self.people[name].pk)
@@ -128,14 +146,16 @@ class D1SeedTest(TestCase):
             self.assertLessEqual(set(audit.after), known)
             self.assertFalse([k for k in audit.after if 'application' in k and k != 'see_all'], audit.after)
 
-    def test_the_command_is_idempotent(self):
-        first = run_d1()
+    def test_a_second_run_refuses_and_writes_nothing(self):
+        """S6b review R3: once only. The seed's own rows (and its closes, which set `left_at`) refuse a re-run."""
+        from django.core.management.base import CommandError
+        run_d1()
         state = _state()
-        second = run_d1()
+        with self.assertRaises(CommandError) as ctx:
+            run_d1()
+        self.assertIn('D1 runs once', str(ctx.exception))
         self.assertEqual(_state(), state)
-        self.assertIn('NULL keys filled, by role: none', second)
-        self.assertIn('Memberships opened: none', second)
-        self.assertNotEqual(first, second)
+        self.assertIn('A write (without --dry-run) would refuse.', run_d1('--dry-run'))
 
     def test_memberships_only_for_signed_in_rows_not_archived(self):
         run_d1()
@@ -148,20 +168,21 @@ class D1SeedTest(TestCase):
         self.assertEqual(sm.open_roles(self.fresh('org_admin_reviews')), {sm.ORG_ADMIN, sm.REVIEWER})
 
     def test_a_seeded_membership_is_dated_first_seen_and_joined_by_nobody(self):
-        synced = TeamRoleMembership.objects.get(partner_admin_id=self.people['reviewer_null_synced'].pk)
         run_d1()
         person = self.fresh('reviewer_null')
         row = TeamRoleMembership.objects.get(partner_admin=person)
         self.assertEqual((row.joined_at, row.joined_by_id, row.invitation_id), (person.first_seen_at, None, None))
-        again = TeamRoleMembership.objects.get(partner_admin_id=self.people['reviewer_null_synced'].pk)
-        self.assertEqual((again.pk, again.joined_at), (synced.pk, synced.joined_at))   # a dual-write row stays
 
-    def test_an_extra_open_row_is_closed(self):
-        stray = TeamRoleMembership.objects.create(partner_admin=self.people['reviewer_null'], role=sm.ADMIN)
-        run_d1()
-        stray.refresh_from_db()
-        self.assertIsNotNone(stray.left_at)
-        self.assertEqual(sm.open_roles(self.fresh('reviewer_null')), {sm.REVIEWER})
+    def test_any_existing_row_refuses_even_one_with_no_marker(self):
+        """S6b review R3: an editor change or a Django-admin join leaves no `joined_by`, `invitation` or
+        `left_at`; one such open row still refuses the write, and nothing is written."""
+        from django.core.management.base import CommandError
+        TeamRoleMembership.objects.create(partner_admin=self.people['reviewer_null'], role=sm.ADMIN)
+        state = _state()
+        with self.assertRaises(CommandError) as ctx:
+            run_d1()
+        self.assertIn('REFUSED: 1 membership row(s) already exist', str(ctx.exception))
+        self.assertEqual(_state(), state)
 
     def test_one_transaction(self):
         """A failure part-way leaves nothing written."""
@@ -172,6 +193,52 @@ class D1SeedTest(TestCase):
         self.assertEqual(_state(), before)
 
 
+class D1RefusesAfterS6bTest(TestCase):
+    """S6b fix A1 + review R3: once ANY membership row exists (a sign-in's join, an Add, a Remove, an archive,
+    the seed's own), the write refuses and writes nothing; the dry run still reports."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = make_org()
+        cls.people = make_d1_people(cls.org)
+
+    def test_a_seed_after_an_s6b_join_refuses_and_writes_nothing(self):
+        from django.core.management.base import CommandError
+        from apps.scholarship.models import Invitation
+        person = self.people['reviewer_null']
+        inv = Invitation.objects.create(audience='staff', email='a1@example.test', role='reviewer',
+                                        partner_admin=person, organisation=self.org)
+        # the S6b sign-in shape: the join carries the invitation that brought them
+        TeamRoleMembership.objects.filter(partner_admin=person).update(invitation=inv)
+        before = _state()
+        with self.assertRaises(CommandError) as ctx:
+            run_d1()
+        self.assertIn(f'REFUSED: {TeamRoleMembership.objects.count()} membership row(s)', str(ctx.exception))
+        self.assertEqual(_state(), before)
+        out = run_d1('--dry-run')
+        self.assertIn('DRY RUN, nothing written', out)
+        self.assertIn('A write (without --dry-run) would refuse.', out)
+        self.assertEqual(_state(), before)
+
+    def test_an_add_or_a_remove_also_refuses(self):
+        TeamRoleMembership.objects.all().delete()
+        person = self.people['admin_stored']
+        sm.join(person, sm.ADMIN, by=self.people['org_admin_stored'])   # an Add
+        self.assertEqual(d1.existing_rows(), 1)
+        with self.assertRaises(d1.StaleSeed):
+            d1.seed(apply=True)
+        sm.leave(person, sm.ADMIN)                       # a Remove: a closed row still counts
+        self.assertEqual(d1.existing_rows(), 1)
+        with self.assertRaises(d1.StaleSeed):
+            d1.seed(apply=True)
+
+    def test_an_empty_table_still_seeds(self):
+        TeamRoleMembership.objects.all().delete()
+        self.assertEqual(d1.existing_rows(), 0)
+        run_d1()
+        self.assertGreater(d1.existing_rows(), 0)
+
+
 class D1NeverOverwritesAnEditTest(TestCase):
     """S6a review F2: the write requires the row still NULL (SQL NULL or JSON null), so a permission edit saved
     between D1's read and its write stands, with no audit row and no count for it."""
@@ -180,6 +247,7 @@ class D1NeverOverwritesAnEditTest(TestCase):
         self.org = make_org()
         self.target = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
         self.other = make_admin('qc', owning_org=self.org, first_seen_at=timezone.now())
+        TeamRoleMembership.objects.all().delete()    # R3: D1 writes only into an empty table (once only)
 
     def test_a_concurrent_custom_save_is_left_alone(self):
         read = d1._fill_rows

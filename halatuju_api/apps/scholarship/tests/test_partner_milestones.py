@@ -246,7 +246,7 @@ class TestAssignmentEmail(TestCase):
         cls.other = _org('pptm', email='pptm@example.org')
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='pm-oa', role='org_admin', is_active=True,
-            owning_organisation=_tenant(), name='OrgAdmin', email='oa@example.org')
+            owning_organisation=_tenant(), name='OrgAdmin', email='oa@example.org', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()
@@ -326,7 +326,7 @@ class TestTheStudentIsToldToo(TestCase):
         cls.other = _org('pptm', name='Persatuan Pendidikan Tamil', email='pptm@example.org')
         PartnerAdmin.objects.create(
             supabase_user_id='pm-st-oa', role='org_admin', is_active=True,
-            owning_organisation=_tenant(), name='OrgAdmin', email='oa@example.org')
+            owning_organisation=_tenant(), name='OrgAdmin', email='oa@example.org', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

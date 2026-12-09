@@ -72,6 +72,15 @@ export default function AdminLoginPage() {
           }
         )
         const role = await res.json()
+        // S6b: a transient hiccup while the server settled this sign-in (HTTP 503,
+        // `sign_in_retry`) is NOT "no admin access". Say "try again", keep the form.
+        if (role?.code === 'sign_in_retry') {
+          const { adminSignOut } = await import('@/lib/admin-supabase')
+          await adminSignOut()
+          setError(t('errors.signInRetry'))
+          setLoading(false)
+          return
+        }
         if (!role.is_admin) {
           // `withdrawn` is about THIS signed-in account only, so it may be said plainly.
           setError(t(role.withdrawn ? 'errors.accessWithdrawn' : 'errors.noAdminAccess'))

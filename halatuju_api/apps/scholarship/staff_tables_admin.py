@@ -127,7 +127,7 @@ def table_keys(target, table):
         return ['review'] if table == REVIEWERS and sp.lead_reviews(target) else []
     if table == ADMINS:
         return [k for k in staff_tables.admin_keys(target) if k in ADMIN_TABLE_KEYS]
-    held = sp.resolve(target)
+    held = sp.on_record(target)
     return [k for k in REVIEWER_TABLE_KEYS if k in held]
 
 
@@ -151,6 +151,7 @@ def table_presets(target):
 
 
 def _in(target, table):
+    """S6b: is ``target`` IN ``table`` — the stored membership (`staff_tables.in_admins` / `in_reviewers`)."""
     from apps.courses import staff_tables
     return staff_tables.in_admins(target) if table == ADMINS else staff_tables.in_reviewers(target)
 
@@ -177,6 +178,11 @@ def _refuse_basic(target, remove=False):
     if not target.is_active and not remove:
         raise Refused('not_active', 400,
                       f"{target.name}'s access is revoked. Restore them before changing their tables.")
+    if not remove and target.first_seen_at is None:
+        # S6b (owner Q1; reverses 2 Dec): only a MEMBER (signed in) joins a role, so the Add sheet offers
+        # members only. An invitee joins the role they were invited to at their first sign-in.
+        raise Refused(NOT_ARRIVED, 400, f'{target.name} has not signed in yet. They join the role they '
+                                        'were invited to when they first sign in.')
 
 
 def _stored_set(role, after):
@@ -199,7 +205,7 @@ def _plan_add(target, table):
         return {'role': role, 'before': [], 'after': list(sp.preset_for(role)), 'stored': list(sp.preset_for(role))}
     if _in(target, table):
         raise Refused('already_in', 400, f'{target.name} is already in this table.')
-    before = list(sp.resolve(target))
+    before = list(sp.on_record(target))
     if sp.is_lead_tier(target):            # Reviewers only (may_act / _in keep Admins away)
         # M3a (A6): `review` is ADDED to their stored list; every other key they store is kept.
         from . import staff_permissions_admin as spa
@@ -248,7 +254,7 @@ def _plan_remove(target, table, open_n, to_no_group=False):
             raise Refused(HAS_OPEN_CASES, 409,
                           f'{target.name} has {n} open case(s) assigned. Reassign their cases first.',
                           open_cases=n)
-    before = list(sp.resolve(target))
+    before = list(sp.on_record(target))
     if to_mentor:
         # A mentor login holds no staff key; its row stores NULL (the 7a shape).
         from apps.courses.models import PartnerAdmin
@@ -530,10 +536,25 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
                 audience='staff', partner_admin=target)).update(role=p['role'])
         for k, v in fields.items():
             setattr(target, k, v)
-        courses_public.staff_membership.sync(target, by=by)     # S6a: the stored membership, beside it
+        _move_membership(target, table, action, p, by)
         if p['before'] != p['after']:
             spa.record(target, p['before'], p['after'], by=by, kind='edit')
     return target, p
+
+
+def _move_membership(target, table, action, plan, by):
+    """S6b: the explicit JOIN / LEAVE a table change writes (no sync from a derived rule, which would be
+    circular now the tables read membership). An Add joins ``table``'s role; a Remove leaves it — and
+    landing on a mentor login or "No group" leaves every team role (none is left by then)."""
+    sm = courses_public.staff_membership
+    role = sm.OF_TABLE[table]
+    if action == 'add':
+        sm.join(target, role, by=by)
+    elif plan['becomes_mentor'] or plan['becomes_member']:
+        for r in (sm.ADMIN, sm.REVIEWER):
+            sm.leave(target, r, by=by)
+    else:
+        sm.leave(target, role, by=by)
 
 
 # ── the Add sheet ───────────────────────────────────────────────────────────────────────────────────
@@ -545,8 +566,9 @@ def candidates(caller, table, organisation_id):
           .exclude(role='super').select_related('mentor').order_by('name', 'id'))
     if organisation_id is not None:
         qs = qs.filter(owning_organisation_id=organisation_id)
+    from apps.courses.public import staff_membership
     out = []
-    for a in qs:
+    for a in staff_membership.prefetch(list(qs)):   # S6b: ONE query for every row's open roles
         if not may_act(caller, a, table):
             continue
         try:

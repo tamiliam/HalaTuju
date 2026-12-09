@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { useT } from '@/lib/i18n'
-import { effectiveRole } from '@/lib/navigation'
 import { holdsDoor, mayOpen } from '@/lib/pageGuard'
 import { hasPerm } from '@/lib/staffPermissions'
+import { refusalOf } from '@/lib/staffRefusals'
 import { teamTabHref } from '@/lib/teamPaths'
 import {
   cancelInvitation, getInvitations, inviteSponsor,
@@ -99,7 +99,6 @@ const asStaffRow = (row: InvitationRow) =>
 export default function OrganisationInvitationsPage() {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  const r = effectiveRole(role)
   // M3c list W: the keys the server reads. Sending or cancelling an invitation (sponsor, source,
   // mentor) is the door `invitations` (`invitations.edit`); inviting or resending STAFF is
   // `manage_team` (`AdminInviteView`, `AdminResendView`).
@@ -226,7 +225,9 @@ export default function OrganisationInvitationsPage() {
         : { type: 'success', text: t('admin.invitations.cancelled') })
     } catch (e) {
       const hasWork = (e as { code?: string } | null)?.code === 'has_unfinished_work'
-      setMessage({ type: 'warning', text: t(hasWork ? 'admin.invitations.cancelHasWork' : 'admin.invitations.cancelFailed') })
+      // S6b: a sign-in that could not be checked (502 `login_cleanup_failed`) has its own words.
+      setMessage({ type: 'warning', text: (hasWork ? null : refusalOf(e, t))
+        ?? t(hasWork ? 'admin.invitations.cancelHasWork' : 'admin.invitations.cancelFailed') })
     } finally {
       setResendingId(null)
       void load()
@@ -260,7 +261,11 @@ export default function OrganisationInvitationsPage() {
     try {
       await inviteSponsor({ email: row.email, name: row.name }, { token })
       setMessage({ type: 'success', text: t('admin.invitations.resent') })
-    } catch {
+    } catch (e) {
+      // S6b: `no_intended_role` / `invite_record_failed` have their own words; a plain 502 (letter
+      // not sent) keeps the row-below wording.
+      const words = refusalOf(e, t)
+      if (words) { setMessage({ type: 'warning', text: words }); return }
       // The endpoint answers 502 when the letter did not go, and records the reason on the row —
       // so the banner says it failed and the reloaded row says why. Both, not one.
       setMessage({ type: 'warning', text: t('admin.invitations.resendFailed') })
@@ -473,13 +478,11 @@ export default function OrganisationInvitationsPage() {
               if (row.admin_id) void resend(asStaffRow(row)).then(load)
               else void resendSponsor(row)
             } : undefined}
-            canResend={(row: InvitationRow) => (row.admin_id ? mayStaff : mayInvite)}
+            /* S6b: serve-never-derive. Each row carries the server's own Resend / Cancel fence
+               (`may_resend`, `may_cancel`); a row the viewer may not act on shows no button. */
+            canResend={(row: InvitationRow) => row.may_resend}
             onCancel={mayInvite ? (row: InvitationRow) => { void cancel(row) } : undefined}
-            /* An org_admin cancels only what this page lets them invite (`invitable_roles`) —
-               never an organisation admin's invitation; a sponsor row carries no role. A super
-               cancels any. The server holds the same rule (404). */
-            canCancel={(row: InvitationRow) =>
-              r === 'super' || !row.role || (data?.cancellable_roles ?? invitable).includes(row.role)}
+            canCancel={(row: InvitationRow) => row.may_cancel}
             empty={emptyWords}
           />
         </>)}

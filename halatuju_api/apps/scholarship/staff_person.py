@@ -47,9 +47,6 @@ PROFILE_KEYS = ('job_title', 'highest_position', 'about', 'qualification', 'univ
 #: Request #69: `highest_position` (a choice key, '' = not given) goes wherever `job_title` goes.
 BACKGROUND_KEYS = ('job_title', 'highest_position', 'about', 'qualification', 'university', 'graduation_year',
                    'field_of_study')
-#: The keys `staff_permissions.team_holding(..., with_lead=True)` reads for the Reviewers table's detail.
-REVIEWER_ROUTE_KEYS = frozenset(('review', 'qc'))
-
 
 def _profile_of(target):
     # RelatedObjectDoesNotExist is an AttributeError: nobody has saved a profile yet.
@@ -67,12 +64,13 @@ def phone_of(target, rp):
 
 def on_reviewer_route(target):
     """Whether the reviewer detail lists `target` — `AdminReviewerDetailView._reviewers`, row by row: a team
-    member holding `review` or `qc`, or an organisation admin who joined the Reviewers table; never a super."""
+    member seated at Reviewers (S6b: the stored membership, so a Reviewer with every switch off stays on the
+    route, owner Q5), or an organisation admin who joined the Reviewers table; never a super."""
     if target.is_super or target.is_source_user or target.is_mentor:
         return False
     if sp.is_lead_tier(target):
         return sp.lead_reviews(target)
-    return target.role in sp.TEAM_ROLES and bool(REVIEWER_ROUTE_KEYS & set(sp.resolve(target)))
+    return staff_tables.in_reviewers(target)
 
 
 def opens_elsewhere(viewer, target):

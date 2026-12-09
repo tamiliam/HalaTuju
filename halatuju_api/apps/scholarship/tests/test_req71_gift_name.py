@@ -11,6 +11,7 @@ from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship import surface_gates
 from apps.scholarship.models import Programme, ProgrammeCodeAlias
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, auth_token as _make_token
+from django.utils import timezone
 
 PROGRAMMES = '/api/v1/admin/scholarship/programmes/'
 
@@ -18,7 +19,7 @@ PROGRAMMES = '/api/v1/admin/scholarship/programmes/'
 def _admin(uid, org, role='org_admin'):
     return PartnerAdmin.objects.create(
         supabase_user_id=uid, email=f'{uid}@example.com', name=uid, role=role,
-        is_active=True, owning_organisation=org)
+        is_active=True, owning_organisation=org, first_seen_at=timezone.now())
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,

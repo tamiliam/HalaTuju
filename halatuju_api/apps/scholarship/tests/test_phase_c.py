@@ -41,7 +41,7 @@ class PhaseCBase(TestCase):
         )
         cls.viewer = PartnerAdmin.objects.create(
             supabase_user_id=VIEWER, role='admin', is_active=True,
-            owning_organisation=org, name='Viewer', email='viewer@example.com',
+            owning_organisation=org, name='Viewer', email='viewer@example.com', first_seen_at=timezone.now(),
         )
         # Adult profile (2003-born NRIC) so guardian_docs are trivially satisfied.
         cls.profile = make_student(

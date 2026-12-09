@@ -43,6 +43,7 @@ from ``recommended`` on, the published ``SponsorProfile`` + the active share con
 award amount ARE what makes the stage what it is (``pool.eligible_pool_queryset``), so those
 are built.
 """
+import contextlib
 import datetime
 import itertools
 import uuid
@@ -328,7 +329,7 @@ def m4a_display(keys):
 
 
 def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False, uid=None, pre_m2b=False,
-               pre_m3=False, pre_m4a=False, pre_s4=False, **kw):
+               pre_m3=False, pre_m4a=False, pre_s4=False, joined=True, **kw):
     """A ``PartnerAdmin``. ``role`` is any of ``PartnerAdmin.ROLE_CHOICES``; ``super_admin=True``
     sets the platform-super flag (which most permission code reads instead of the role).
 
@@ -358,7 +359,13 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     ⚠ S4: then 0101 gives "Manage scholar files" (`scholars.approve`) to every team row holding View scholars
     (`0101.plan_row`), as every live stored list holds it after the data step. ``pre_s4=True`` stops after 0100
     (``pre_m4a`` implies it): the row as it stood before 0101, which is ALSO the shape of a team member newly
-    invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off).
+    invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off). S6b A2:
+    the row has SIGNED IN (`first_seen_at` now; only a member holds keys): ``first_seen_at=None`` is an invitee.
+
+    ⚠ S6b: the TABLES READ STORED MEMBERSHIP. A labelled team row is made JOINED — the open
+    `TeamRoleMembership` rows the D1 seed gives that label and keys (`staff_membership.seat_roles`), as a
+    person who has joined holds them. ``joined=False`` makes the row with NO membership (an invitee written
+    before S6b, or a key-holder never added: owner Q8). A bare invitee (role ``member``) has none either way.
     """
     if role not in dict(PartnerAdmin.ROLE_CHOICES):
         raise _StageError(
@@ -370,22 +377,23 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
         owning_org = owning_org if owning_org is not None else make_org()
         kw['source'] = make_source(organisation=owning_org)
     if role == PartnerAdmin.MENTOR_ROLE and 'mentor' not in kw:
-        # ⚠ The same for a MENTOR login (S7a): its mentor record is made, owned by `owning_org`.
-        from apps.scholarship.models import Mentor
+        from apps.scholarship.models import Mentor   # S7a: its record made, owned by `owning_org`
         owning_org = owning_org if owning_org is not None else make_org()
         kw['mentor'] = Mentor.objects.create(organisation=owning_org)
     n = _n()
     kw.setdefault('name', f'Test {role.replace("_", " ").title()} {n}')
     kw.setdefault('email', f'{role}{n}@example.test')
     kw.setdefault('is_active', True)
+    kw.setdefault('first_seen_at', timezone.now())   # S6b A2: a SIGNED-IN member; an invitee passes None
     kw.setdefault('owning_organisation', owning_org)
     # Multi-gift (2026-11-06): ``programme=`` (one gift) or ``gifts=[..]`` become `ReviewerGift`
     # rows through the product's one writer — the old column is never read any more.
     gifts = list(kw.pop('gifts', ())) + ([kw.pop('programme')] if kw.get('programme') else [])
     kw.pop('programme', None)
-    admin = PartnerAdmin.objects.create(
-        supabase_user_id=uid or unique_suffix(f'{role}-uid-'),
-        role='super' if super_admin else role, org=org, **kw)
+    with unjoined():                     # S6b: seeded below, after the data steps (or not: ``joined``)
+        admin = PartnerAdmin.objects.create(
+            supabase_user_id=uid or unique_suffix(f'{role}-uid-'),
+            role='super' if super_admin else role, org=org, **kw)
     if not pre_m2b and not super_admin:
         plan = _M0097.plan_row(admin.pk, admin.role, admin.is_active, admin.permissions, row_id=None)
         if plan is not None:
@@ -402,7 +410,40 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     if gifts:
         from apps.courses import staff_gift
         staff_gift.set_gifts(admin, gifts)
+    if joined and not super_admin and not _UNJOINED:
+        _seed(admin)
     return admin
+
+
+_UNJOINED = []
+
+
+@contextlib.contextmanager
+def unjoined():
+    """S6b: a fixture row CREATED inside this block gets no membership row (an invitee written before
+    S6b, or a key-holder nobody added: owner Q8). See `seed_joined`."""
+    _UNJOINED.append(True)
+    try:
+        yield
+    finally:
+        _UNJOINED.pop()
+
+
+def _seed(admin):
+    from apps.courses import staff_membership, staff_tables
+    if admin.is_super or admin.archived_at is not None:
+        return
+    for r in sorted(staff_membership.seat_roles(staff_tables.seated(admin))):
+        staff_membership.join(admin, r)
+
+
+def seed_joined(sender, instance, created, raw=False, **kw):
+    """S6b (`conftest`, a post_save hook for the suite only): a labelled team row a test CREATES is made
+    JOINED, the production shape after the D1 seed — the roles its label and keys gave
+    (`staff_membership.seat_roles`). A bare invitee (`member`) gets none; nor does a row made inside
+    `unjoined()`."""
+    if created and not raw and not _UNJOINED:
+        _seed(instance)
 
 
 def make_working_admin(role='reviewer', **kw):
@@ -411,9 +452,7 @@ def make_working_admin(role='reviewer', **kw):
     ⚠ Owner rule 2026-12-01: a person who has never signed in (``first_seen_at`` null) is a pending
     invitee — never on a picker and never counted as staff; the Reviewers table and page list them
     labelled "Not signed in yet" (lead ruling B, 2026-12-02) (`staff_lifecycle.has_signed_in` /
-    `staff_permissions.signed_in`). A plain ``make_admin`` row is such an invitee, so a fixture person
-    MEANT to be working staff is made here."""
-    kw.setdefault('first_seen_at', timezone.now())
+    `staff_permissions.signed_in`). S6b A2: ``make_admin`` now defaults to signed in too; this name stays."""
     return make_admin(role, **kw)
 
 
@@ -423,7 +462,6 @@ def admin_site_role_change(admin, role):
     role change outside the app's own writers.)"""
     from django.contrib import admin as django_admin
     from django.contrib.auth import get_user_model
-    from django.forms.models import model_to_dict
     from django.test import RequestFactory
     from apps.courses.admin import PartnerAdminAdmin
     user = get_user_model().objects.filter(username='site-admin').first() or \
@@ -432,10 +470,10 @@ def admin_site_role_change(admin, role):
     request.user = user
     model_admin = PartnerAdminAdmin(PartnerAdmin, django_admin.site)
     row = PartnerAdmin.objects.get(pk=admin.pk)
-    form_class = model_admin.get_form(request, row, change=True)
-    data = {k: ('' if v is None else v) for k, v in model_to_dict(row, fields=form_class.base_fields).items()}
-    data['role'] = role
-    form = form_class(data=data, instance=row)
+    # S6b: the form posts the role alone. Re-posting every field as one value cleared the split date-time
+    # fields (first_seen_at, archived_at, ...: `_0` / `_1` widgets), so a member read as never signed in.
+    form_class = model_admin.get_form(request, row, change=True, fields=['role'])
+    form = form_class(data={'role': role}, instance=row)
     if not form.is_valid():
         raise AssertionError(f'the admin form refused the change: {form.errors.as_json()}')
     model_admin.save_model(request, form.save(commit=False), form, change=True)

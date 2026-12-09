@@ -266,7 +266,7 @@ class TestThePersonBlock(TestCase):
         # A staff member who also mentors is already staff: their own tables are changed elsewhere.
         self.assertEqual(self._get(self.super, self._mentor_url(self.both)).json()['may_add'], [])
         # A mentor who has not signed in yet cannot join a table (the Add's own refusal): no path.
-        new = make_admin('mentor', owning_org=self.org)
+        new = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self._get(self.super, self._mentor_url(new)).json()['may_add'], [])
         self.assertFalse(self._get(self.super, self._mentor_url(new)).json()['person']['signed_in'])
 
@@ -278,6 +278,13 @@ class TestThePersonBlock(TestCase):
             r = client.get(url)
         self.assertEqual(r.status_code, 200)
         return len(ctx)
+
+    def test_a_reviewer_with_every_switch_off_is_on_the_reviewer_route(self):
+        # S6b Q5: the route reads the stored membership, not the keys, so a Reviewer stays listed.
+        bare = make_working_admin('reviewer', owning_org=self.org, name='No Keys', email='nokeys@example.org',
+                                  permissions=[])
+        self.assertTrue(staff_person.on_reviewer_route(bare))
+        self._get(self.lead, self._reviewer_url(bare))
 
     def test_query_counts(self):
         measured = {
@@ -295,5 +302,5 @@ class TestThePersonBlock(TestCase):
         # Merged with main (2026-11-09): Invitations I4, already live, reads a mentor's gifts
         # (`mentor_gift.gifts_by_mentor`) and the organisation's gift choices (`mentor_gift.choices`) on the
         # mentor detail — two queries main added (its mentor detail 11 -> 13, unpinned there); 12 + 2 = 14.
-        self.assertEqual(measured, {'admin': 5, 'admin_two_tables': 5, 'reviewer': 7,
-                                    'reviewer_two_tables': 7, 'mentor': 14, 'mentor_two_tables': 14})
+        self.assertEqual(measured, {'admin': 5, 'admin_two_tables': 5, 'reviewer': 6,
+                                    'reviewer_two_tables': 6, 'mentor': 14, 'mentor_two_tables': 14})

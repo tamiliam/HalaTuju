@@ -436,13 +436,13 @@ class TestPartnerEmailEndpoints(TestCase):
         tenant = _tenant()
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='pc-oa', role='org_admin', is_active=True,
-            owning_organisation=tenant, name='OrgAdmin', email='oa@example.org')
+            owning_organisation=tenant, name='OrgAdmin', email='oa@example.org', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='pc-rev', role='reviewer', is_active=True,
-            owning_organisation=tenant, name='Reviewer', email='rev@example.org')
+            owning_organisation=tenant, name='Reviewer', email='rev@example.org', first_seen_at=timezone.now())
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='pc-qc', role='qc', is_active=True,
-            owning_organisation=tenant, name='QC', email='qc@example.org')
+            owning_organisation=tenant, name='QC', email='qc@example.org', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='pc-par', role='partner', is_active=True,
             org=PartnerOrganisation.objects.create(code='pc-rp', name='RP', is_referral_partner=True),
