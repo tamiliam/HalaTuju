@@ -40,6 +40,7 @@ def save_application_details(application, data):
     """
     from .. import family
     from ..family_earners import earners_frozen
+    from ..family_old_words import stored_parents_summary
     deeper = {k: data[k] for k in _DEEPER_FIELDS if k in data}
     if earners_frozen(application):     # family list P2, review round 1: a stamped list never
         deeper.pop('income_working_members', None)     # moves again; the browser's ticks are ignored
@@ -59,7 +60,8 @@ def save_application_details(application, data):
         if family.has_structured_roster(application):
             application.first_in_family = family.derive_first_in_family(application)
             derived.append('first_in_family')
-            summary = family.parents_occupation_summary(application)
+            # Owner ruling S4 = A: an old case keeps the old job words (family_old_words).
+            summary = stored_parents_summary(application)
             if summary:
                 application.parents_occupation = summary
                 derived.append('parents_occupation')

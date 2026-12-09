@@ -10,8 +10,7 @@
  */
 import type { BursaryAgreement } from '@/lib/api'
 import type { IncomeShownMap } from '@/lib/incomeShown'
-import { adminFetch, adminMutate } from './client'
-import type { ApiOptions } from './client'
+import { adminFetch, adminMutate, type ApiOptions } from './client'
 import { DEFAULT_ADMIN_PAGE_SIZE } from './partners'
 import type { InterviewSchedule } from './interviews'
 import type {
@@ -254,6 +253,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   /** Request #45: ids of the live parent/guardian ICs whose READ name matches `guardians[0].name`
    *  — matched on the server (`vision.name_match`). Absent/empty = no match → no tick. */
   guardian_ic_name_match?: number[] | null
+  family_old_words?: boolean | null   // owner ruling S4 = A: an old case shows the OLD job words
   family_context: string
   daily_life: string
   consent_to_contact: boolean

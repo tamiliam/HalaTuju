@@ -6,7 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 from __future__ import annotations
 
 from .gaps import _member_income_documented
-from .informal import _NEGATIONS, _member_occupation_label
+from .informal import _NEGATIONS
 
 
 # ── The retired / unable parent's pension (#117, owner 2026-07-14) ────────────────────────────
@@ -52,11 +52,14 @@ def pension_context(application):
     """Params for the ``pension_amount_unknown`` clarify, or ``None`` when there is no gap — the
     ``ctx is not None`` idiom doubles as the gap detector (as ``high_utility_expense_context`` does).
     Mirrors ``informal_income_context``: ``members`` = the retired/unable parents with no income
-    evidence, ``jobs`` = their declared status label(s) for display."""
+    evidence, ``jobs`` = their declared status label(s) for display. The question exists only on a
+    case read as before the job-list split, so ``jobs`` carries the OLD job words ("Retired /
+    pensioner"), never "Retired, no pension" (owner ruling S4 = A, ``family_old_words``)."""
+    from ..family_old_words import parent_job_words
     members = pension_members(application)
     if not members:
         return None
-    jobs = [lbl for lbl in (_member_occupation_label(application, m) for m in members) if lbl]
+    jobs = [lbl for lbl in (parent_job_words(application, m) for m in members) if lbl]
     return {'members': members, 'jobs': '; '.join(jobs)}
 
 

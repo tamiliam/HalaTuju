@@ -219,7 +219,8 @@ export const roleReviewer: ManualChapter = {
         <strong> Unable to work, no allowance</strong> and <strong>Unemployed for more than 12 months, no income</strong>
         (like homemaker) get no card. On new applications the pension or benefit question is no longer asked for
         <strong> Retired, no pension</strong> or <strong>Unable to work, no allowance</strong>; an application submitted
-        before the change keeps it. A case submitted before this change keeps its stored ticks. After a reopen, the earner list is the one saved at the
+        before the change keeps it. A case submitted before this change keeps its stored ticks. A case first
+        submitted before the change shows the old job words on the officer screens. After a reopen, the earner list is the one saved at the
         first decision. An older case decided before the family list went live, when reopened, follows the new rule:
         its earner list is worked out from Your story and saved at its next decision. For the first week after go-live,
         a family ask on an older case (submitted before the family list went live) shows in the Action Centre only;

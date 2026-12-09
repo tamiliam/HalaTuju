@@ -9,6 +9,8 @@
  * working — and the cockpit used to show none of it: only the parent CONTACT box, which officers
  * then read as "the family". This lists what the student said, in the student form's own words
  * (`scholarship.nextSteps.story.cardA.*`), with no ticks: these are claims, not checked facts.
+ * On an old case (`family_old_words`, owner ruling S4 = A) the three re-worded jobs read in the
+ * old words (`cardA.profOld.*`), as on live.
  *
  * ⚠ NO NEW AUDIENCE. It sits in the same card as the household income and is gated exactly as
  * that is: by the page gate. The payload is role-invariant by owner decision
@@ -21,6 +23,8 @@ import type { T } from './shared'
 const CA = 'scholarship.nextSteps.story.cardA'
 const FA = 'admin.scholarship.familyAnswers'
 const OTHER_ROLES = new Set(['brother', 'sister', 'guardian'])
+/** The job codes whose words changed at the job-list split (`cardA.profOld` holds the old words). */
+const OLD_WORD_CODES = new Set(['retired', 'unemployed', 'unable'])
 
 type Member = { key: string; role: string; name?: string; occupation?: string; occupationOther?: string }
 
@@ -61,9 +65,13 @@ export function FamilyAnswers({ app, t }: { app: AdminScholarshipDetail; t: T })
   const declared = app.income_declared || {}
   const nonEarning = app.income_nonearning || {}
   const roleLabel = (role: string) => t(OTHER_ROLES.has(role) ? `${CA}.role.${role}` : `${CA}.${role}`)
+  // Owner ruling S4 = A: a case first submitted before the job-list split shows the OLD job words
+  // for the three codes that kept their code but changed their words, so it reads as on live.
+  const oldWords = app.family_old_words === true
   const occupationLabel = (m: Member) => {
     if (!m.occupation) return null
     if (m.occupation === 'other' && m.occupationOther?.trim()) return m.occupationOther.trim()
+    if (oldWords && OLD_WORD_CODES.has(m.occupation)) return t(`${CA}.profOld.${m.occupation}`)
     return t(`${CA}.prof.${m.occupation}`)
   }
 

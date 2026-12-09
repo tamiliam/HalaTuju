@@ -116,7 +116,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         it raises no EPF question and the paper is asked for as missing. On new applications the pension or benefit
         question is no longer asked for <strong>Retired, no pension</strong> or <strong>Unable to work, no
         allowance</strong>. A case submitted before the change keeps that question, its EPF question and its stored
-        ticks.</>,
+        ticks. A case first submitted before the change shows the old job words on the officer screens.</>,
     },
     {
       q: <>Why does the student see a water or electricity bill as &ldquo;optional&rdquo;?</>,

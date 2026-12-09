@@ -535,24 +535,24 @@ def _roster_occupations(application, member):
     return found or None
 
 
-def parents_occupation_summary(application):
-    """Build the legacy ``parents_occupation`` free-text from the structured roster,
-    so the sponsor-profile prompt + officer view keep working. Returns '' when nothing
-    structured is set (caller then leaves any existing free text untouched)."""
+def parents_occupation_summary(application, label=occupation_label):
+    """Build the legacy ``parents_occupation`` free-text from the structured roster, so the sponsor-profile
+    prompt + officer view keep working. '' when nothing structured is set (caller then leaves any existing
+    free text untouched). ``label``: the job words (old ones on an old case, ``family_old_words``)."""
     parts = []
     if application.father_occupation:
-        lbl = occupation_label(application.father_occupation, application.father_occupation_other)
+        lbl = label(application.father_occupation, application.father_occupation_other)
         if lbl:
             parts.append(f'Father: {lbl}')
     if application.mother_occupation:
-        lbl = occupation_label(application.mother_occupation, application.mother_occupation_other)
+        lbl = label(application.mother_occupation, application.mother_occupation_other)
         if lbl:
             parts.append(f'Mother: {lbl}')
     for member in (application.other_family_members or []):
         if not isinstance(member, dict):
             continue
         role = ROLE_LABELS.get(member.get('role', ''), '')
-        lbl = occupation_label(member.get('occupation', ''), member.get('occupation_other', ''))
+        lbl = label(member.get('occupation', ''), member.get('occupation_other', ''))
         if role and lbl:
             parts.append(f'{role}: {lbl}')
     return '; '.join(parts)

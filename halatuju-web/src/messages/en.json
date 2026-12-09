@@ -1362,6 +1362,11 @@
             "deceased": "Passed away",
             "no_contact": "Not in contact",
             "other": "Other (specify)"
+          },
+          "profOld": {
+            "retired": "Retired / pensioner",
+            "unemployed": "Unemployed",
+            "unable": "Unable to work (illness / disability)"
           }
         },
         "cardAddress": {

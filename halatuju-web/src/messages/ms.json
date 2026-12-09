@@ -1362,6 +1362,11 @@
             "deceased": "Telah meninggal dunia",
             "no_contact": "Tiada hubungan",
             "other": "Lain-lain (nyatakan)"
+          },
+          "profOld": {
+            "retired": "Pesara",
+            "unemployed": "Menganggur",
+            "unable": "Tidak dapat bekerja (penyakit / kurang upaya)"
           }
         },
         "cardAddress": {

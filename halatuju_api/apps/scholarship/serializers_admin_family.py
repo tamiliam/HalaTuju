@@ -25,6 +25,7 @@ anyone the page gate lets open the cockpit already sees the household income, th
 documents these values come from. Nothing here reaches a sponsor or finance serializer.
 """
 from .family_earners import archived_earners, derives, evidence_roles, household_earners
+from .family_old_words import shows_old_job_words
 from .vision import name_match
 
 
@@ -55,7 +56,8 @@ def guardian_ic_name_match(guardians, documents):
 
 class ServesTheFamilyAnswers:
     """Adds ``income_declared``, ``income_nonearning``, ``guardian_ic_name_match`` and (family
-    list P2) ``household_earners`` / ``archived_earners`` to the
+    list P2) ``household_earners`` / ``archived_earners`` and (owner ruling S4 = A)
+    ``family_old_words`` to the
     officer's detail payload, after every named field and just before the gift's ``programme``
     (``ServesTheGift`` sits outside this mixin, so ``programme`` stays the last key —
     ``test_gift_context`` pins both the extra keys and that order)."""
@@ -73,4 +75,6 @@ class ServesTheFamilyAnswers:
         data['household_earners'] = household_earners(instance)
         docs = data.get('documents')
         data['archived_earners'] = archived_earners(instance, docs if isinstance(docs, list) else None)
+        # Owner ruling S4 = A: an old case shows the old job words on the officer screens.
+        data['family_old_words'] = shows_old_job_words(instance)
         return data
