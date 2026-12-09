@@ -116,7 +116,7 @@ KIND_INVITABLE_ROLES = {
 
 
 #: kind → the roles an org admin may CANCEL an open invitation of: everything this page ever sent,
-#: so a pending invitation from before T2 (finance, qc: until D3 relabels it) is not stranded. Never `org_admin`.
+#: so a pending invitation from before T2 (finance, qc: D3 never relabels one) is not stranded. Never `org_admin`.
 KIND_CANCELLABLE_ROLES = {
     KIND_ADMINS: ('admin', 'finance'),
     KIND_REVIEWERS: ('reviewer', 'qc'),

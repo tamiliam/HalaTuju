@@ -61,11 +61,14 @@ COMMIT;
 -- (d) an org_admin label (not archived; a super is never labelled org_admin) with NO open org_admin
 -- membership: since S6c the lead tier reads the membership, so such a person would lose the lead pages.
 -- Must be 0 (live on 9 Dec 2026: 0 of 2). The Django admin can make one: TD-NEW-django-admin-membership.
+-- Rows never signed in are left out: an org admin invited before S6b holds no membership until first
+-- sign-in, when sync gives it one (review round 2).
 BEGIN READ ONLY;
 SELECT count(*) AS label_without_membership
   FROM partner_admins pa
  WHERE pa.role = 'org_admin'
    AND pa.archived_at IS NULL
+   AND pa.first_seen_at IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM team_role_memberships m
                     WHERE m.partner_admin_id = pa.id
                       AND m.role = 'org_admin'
@@ -94,13 +97,14 @@ SELECT count(*) AS open_retired_invitations
    AND revoked_at IS NULL;
 COMMIT;
 
--- (g) finance- or qc-labelled rows that hold an OPEN Reviewers membership: the shape review round 1's F1
+-- (g) finance-labelled rows that hold an OPEN Reviewers membership: the shape review round 1's F1
 -- fixed (a Remove from Reviewers). Must be 0 (read on 9 Dec 2026: 0). Finance rows on Admins (1 on 9 Dec)
--- are expected and are not a probe.
+-- are expected and are not a probe. qc rows are left out: Reviewers is a qc row's own table, the same
+-- shape as at S6b (review round 2).
 BEGIN READ ONLY;
-SELECT count(*) AS retired_label_in_reviewers
+SELECT count(*) AS finance_in_reviewers
   FROM partner_admins pa
- WHERE pa.role IN ('finance', 'qc')
+ WHERE pa.role = 'finance'
    AND EXISTS (SELECT 1 FROM team_role_memberships m
                 WHERE m.partner_admin_id = pa.id
                   AND m.role = 'reviewer'
