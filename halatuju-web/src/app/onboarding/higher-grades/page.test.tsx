@@ -221,6 +221,8 @@ describe('request #91 — the SPM block shows BM subject names, A to Z', () => {
     for (const names of [stream, elective]) {
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
     }
+    expect(stream[0]).toBe('Biologi')
+    expect(elective[0]).toBe('Al-Adab Wa Al-Balaghah')
     expect(stream).toContain('Fizik')
     expect(stream).not.toContain('Physics')
     expect(elective).toContain('Ekonomi')
