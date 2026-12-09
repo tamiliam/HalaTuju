@@ -58,8 +58,8 @@ it('the salary route lists the served earner list (role and name); a retired mem
   const value = screen.getByText('scholarship.summary.field.workingMembers').parentElement?.textContent || ''
   expect(value).toContain(`${CA}.father · Sample Name A`)
   expect(value).toContain(`${CA}.role.brother · Sample Name C`)
-  expect(value).toContain(`${CA}.mother · Sample Name B (${CA}.prof.retired)`)
-  expect(value).not.toContain(`Sample Name A (${CA}.prof.retired)`)   // only the retired member carries the word
+  expect(value).toContain(`${CA}.mother · Sample Name B (${CA}.prof.retired_pension)`)
+  expect(value).not.toContain(`Sample Name A (${CA}.prof.retired_pension)`)   // only the retired member carries the word
 })
 
 it('no served earner list (older api): the working roles are read as before', async () => {

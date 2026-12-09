@@ -61,7 +61,7 @@ describe('family list P4: the Documents earner list (salary route)', () => {
     expect(screen.getByText('Who in your household earns an income or pension?')).toBeTruthy()
     expect(pills()).toEqual([
       'Father · Sample Name A',
-      'Mother · Sample Name B (Retired / pensioner)',
+      'Mother · Sample Name B (Retired, gets a pension)',
       'Brother · Sample Name C',
       'Brother · Sample Name D',
     ])

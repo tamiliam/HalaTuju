@@ -1293,6 +1293,7 @@
           "addMemberTip": "Add only people who still live in your family home, for example a working brother or sister. Do not add anyone who has moved out.",
           "memberName": "Name (as in IC)",
           "memberNameRequired": "Please enter their name as in their IC.",
+          "recentUnemployedHint": "Upload this person's last payslip (not older than 12 months), or the PERKESO payment statement, under Household income.",
           "siblingsTertiaryNow": "In college or university now",
           "siblingsTertiaryFinished": "Finished college or university",
           "siblingsFinishedHint": "Count all of them, even those who have moved out.",
@@ -1308,7 +1309,8 @@
           "group": {
             "employed": "Employed",
             "informal": "Self-employed / informal",
-            "other": "Not working / other"
+            "notWorkingIncome": "Not working, has income",
+            "notWorkingNoIncome": "Not working, no income"
           },
           "role": {
             "brother": "Brother",
@@ -1349,10 +1351,13 @@
             "agent": "Insurance / sales agent",
             "odd_jobs": "Odd jobs / daily wage",
             "self_employed": "Self-employed / freelance",
+            "retired_pension": "Retired, gets a pension",
+            "unable_allowance": "Unable to work, gets an allowance (JKM / PERKESO)",
+            "unemployed_recent": "Unemployed, job ended in the last 12 months",
             "homemaker": "Homemaker",
-            "retired": "Retired / pensioner",
-            "unemployed": "Unemployed",
-            "unable": "Unable to work (illness / disability)",
+            "retired": "Retired, no pension",
+            "unemployed": "Unemployed for more than 12 months, no income",
+            "unable": "Unable to work, no allowance",
             "deceased": "Passed away",
             "no_contact": "Not in contact",
             "other": "Other (specify)"

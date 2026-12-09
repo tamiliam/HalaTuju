@@ -21,7 +21,8 @@ import { MEMBER_NAME_MAX } from '@/lib/familyRosterSave'
 export { MEMBER_NAME_MAX, memberNameMissing, withMemberNames, siblingSplitPayload } from '@/lib/familyRosterSave'
 
 // Grouped for the dropdown's <optgroup>s. Order + codes match family.py exactly.
-export const PROFESSION_GROUPS: { groupKey: string; codes: ProfessionCode[] }[] = [
+// `groupKey: null` = a plain option after the last optgroup (no group label): only 'other'.
+export const PROFESSION_GROUPS: { groupKey: string | null; codes: ProfessionCode[] }[] = [
   {
     groupKey: 'employed',
     codes: [
@@ -39,9 +40,14 @@ export const PROFESSION_GROUPS: { groupKey: string; codes: ProfessionCode[] }[] 
     ],
   },
   {
-    groupKey: 'other',
-    codes: ['homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact', 'other'],
+    groupKey: 'notWorkingIncome',
+    codes: ['retired_pension', 'unable_allowance', 'unemployed_recent'],
   },
+  {
+    groupKey: 'notWorkingNoIncome',
+    codes: ['homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact'],
+  },
+  { groupKey: null, codes: ['other'] },
 ]
 
 export const PROFESSION_CODES: ProfessionCode[] = PROFESSION_GROUPS.flatMap((g) => g.codes)

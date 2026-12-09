@@ -56,7 +56,7 @@ export default function HouseholdEarners({ earners, fallbackRoles, t, onEditStor
               </svg>
               <span>
                 {t(storyRoleKey(p.role))}{p.name ? ` · ${p.name}` : ''}
-                {p.kind === 'pension' && ` (${t('scholarship.nextSteps.story.cardA.prof.retired')})`}
+                {p.kind === 'pension' && ` (${t('scholarship.nextSteps.story.cardA.prof.retired_pension')})`}
               </span>
             </li>
           ))}

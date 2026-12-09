@@ -36,13 +36,17 @@ function ProfessionSelect({ value, onChange, t }: { value: string; onChange: (v:
   return (
     <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t(`${CA}.professionPlaceholder`)}</option>
-      {PROFESSION_GROUPS.map((g) => (
-        <optgroup key={g.groupKey} label={t(`${CA}.group.${g.groupKey}`)}>
-          {g.codes.map((code) => (
-            <option key={code} value={code}>{t(`${CA}.prof.${code}`)}</option>
-          ))}
-        </optgroup>
-      ))}
+      {PROFESSION_GROUPS.map((g) => g.groupKey === null
+        ? g.codes.map((code) => (
+          <option key={code} value={code}>{t(`${CA}.prof.${code}`)}</option>
+        ))
+        : (
+          <optgroup key={g.groupKey} label={t(`${CA}.group.${g.groupKey}`)}>
+            {g.codes.map((code) => (
+              <option key={code} value={code}>{t(`${CA}.prof.${code}`)}</option>
+            ))}
+          </optgroup>
+        ))}
     </select>
   )
 }
@@ -73,6 +77,15 @@ function UnemployedPanel({ member, detail, onChange, t }: {
         <span aria-hidden>ⓘ</span> {t(`${U}.epfNudge`)}
       </p>
     </div>
+  )
+}
+
+/** One quiet hint under the select for 'unemployed_recent' (job ended in the last 12 months). */
+function RecentUnemployedHint({ t }: { t: TFn }) {
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-ground-500">
+      <span aria-hidden>ⓘ</span> {t(`${CA}.recentUnemployedHint`)}
+    </p>
   )
 }
 
@@ -149,6 +162,7 @@ export default function FamilyRosterFields({
                   <ProfessionSelect value={form[occKey]} onChange={(v) => onUpdate(occKey, v)} t={t} />
                 </div>
               </div>
+              {form[occKey] === 'unemployed_recent' && <RecentUnemployedHint t={t} />}
               {form[occKey] === 'other' && (
                 <input className="input" maxLength={120}
                   placeholder={t(`${CA}.otherSpecify`)}
@@ -188,6 +202,7 @@ export default function FamilyRosterFields({
               {memberNameMissing(m) && <p className="mt-1 text-xs text-critical-600">{t(`${CA}.memberNameRequired`)}</p>}
               {!isValidPersonName(m.name) && <p className="mt-1 text-xs text-critical-600">{t(`${CA}.nameInvalid`)}</p>}
             </div>
+            {m.occupation === 'unemployed_recent' && <RecentUnemployedHint t={t} />}
             {m.occupation === 'other' && (
               <input className="input" maxLength={120}
                 placeholder={t(`${CA}.otherSpecify`)}

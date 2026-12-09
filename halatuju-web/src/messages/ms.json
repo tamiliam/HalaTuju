@@ -1293,6 +1293,7 @@
           "addMemberTip": "Tambah hanya mereka yang masih tinggal di rumah keluarga anda, contohnya abang, kakak atau adik yang bekerja. Jangan tambah sesiapa yang sudah berpindah keluar.",
           "memberName": "Nama (seperti dalam KP)",
           "memberNameRequired": "Sila masukkan nama mereka seperti dalam KP.",
+          "recentUnemployedHint": "Muat naik slip gaji terakhir orang ini (tidak lebih daripada 12 bulan), atau penyata bayaran PERKESO, di bawah Pendapatan isi rumah.",
           "siblingsTertiaryNow": "Di kolej atau universiti sekarang",
           "siblingsTertiaryFinished": "Sudah tamat kolej atau universiti",
           "siblingsFinishedHint": "Kira semua mereka, termasuk yang sudah berpindah keluar.",
@@ -1308,7 +1309,8 @@
           "group": {
             "employed": "Bekerja (formal)",
             "informal": "Bekerja sendiri / tidak formal",
-            "other": "Tidak bekerja / lain-lain"
+            "notWorkingIncome": "Tidak bekerja, ada pendapatan",
+            "notWorkingNoIncome": "Tidak bekerja, tiada pendapatan"
           },
           "role": {
             "brother": "Abang / Adik lelaki",
@@ -1349,10 +1351,13 @@
             "agent": "Ejen insurans / jualan",
             "odd_jobs": "Kerja sambilan / upah harian",
             "self_employed": "Bekerja sendiri / bebas",
+            "retired_pension": "Pesara, menerima pencen",
+            "unable_allowance": "Tidak dapat bekerja, menerima elaun (JKM / PERKESO)",
+            "unemployed_recent": "Menganggur, berhenti kerja dalam 12 bulan lepas",
             "homemaker": "Suri rumah",
-            "retired": "Pesara",
-            "unemployed": "Menganggur",
-            "unable": "Tidak dapat bekerja (penyakit / kurang upaya)",
+            "retired": "Pesara, tiada pencen",
+            "unemployed": "Menganggur lebih 12 bulan, tiada pendapatan",
+            "unable": "Tidak dapat bekerja, tiada elaun",
             "deceased": "Telah meninggal dunia",
             "no_contact": "Tiada hubungan",
             "other": "Lain-lain (nyatakan)"

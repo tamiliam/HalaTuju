@@ -210,7 +210,12 @@ export const roleReviewer: ManualChapter = {
         open bill ask still holds the case.
         <br /><br />
         <strong>Who works in the household</strong> is now read from the student&rsquo;s <strong>Your story</strong> family
-        list; there are no &ldquo;who earns&rdquo; tick boxes. After a reopen, the earner list is the one saved at the
+        list; there are no &ldquo;who earns&rdquo; tick boxes. A member listed as <strong>Retired, gets a pension</strong>,
+        <strong> Unable to work, gets an allowance</strong> or <strong>Unemployed, job ended in the last 12 months</strong>
+        is an earner with a card; for the last one a payslip up to 12 months old (or the PERKESO payment statement)
+        is accepted, and the Date chip can be amber. The lines <strong>Retired, no pension</strong>,
+        <strong> Unable to work, no allowance</strong> and <strong>Unemployed for more than 12 months, no income</strong>
+        (like homemaker) get no card. A case submitted before this change keeps its stored ticks. After a reopen, the earner list is the one saved at the
         first decision. An older case decided before the family list went live, when reopened, follows the new rule:
         its earner list is worked out from Your story and saved at its next decision. For the first week after go-live,
         a family ask on an older case (submitted before the family list went live) shows in the Action Centre only;
