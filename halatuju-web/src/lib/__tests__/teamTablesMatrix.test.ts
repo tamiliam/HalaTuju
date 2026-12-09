@@ -189,7 +189,7 @@ describe('Team tables T1: the console access matrix', () => {
     // Sprint M2a's declared move (Team's address is `/team`) — see `test/m2aMoves.ts`.
     // NAVKEYS: measured with the served `page_keys`, so the TD-623 older-payload gift-door move no longer applies.
     expect(measured[shape]).toEqual(m2aMoves(s1Moves(
-      r55GuideMoves(t5cP5Moves(t3Moves(expected), effectiveRole(SHAPES[shape]), isPlatform)), shape)))
+      r55GuideMoves(t5cP5Moves(t3Moves(expected), effectiveRole(SHAPES[shape]), isPlatform), shape), shape)))
   })
 })
 
@@ -254,16 +254,25 @@ const S6C_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
 const OCR15B_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
   ['role-reviewer', 'reviewer-working-a-case', 'reviewer-father-name-out-of-place'],
 ]
-function r55GuideMoves(cells: Record<string, unknown>): Record<string, unknown> {
+function r55GuideMoves(cells: Record<string, unknown>, shape: string): Record<string, unknown> {
+  // S6c part 4b: the Payments sections show only to a shape holding the Approve switch (a display rule)
+  const holdsApprove = (SHAPES[shape].permissions ?? []).includes('payments_approve') || effectiveRole(SHAPES[shape]) !== 'admin'
   // S6c: the Finance chapter is retired (folded into Admin), so nobody's Guide lists it.
   const guide = (cells.guide as string[]).filter((row) => !row.startsWith('role-finance:')).map((row) => {
     const [slug, list] = [row.slice(0, row.indexOf(':')), row.slice(row.indexOf(':') + 1)]
     let anchors = list ? list.split(',') : []
     for (const [chapter, after, added] of [
-      ...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS, ...S6C_SECTIONS,
+      ...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS,
+      ...(holdsApprove ? S6C_SECTIONS : []),
     ]) {
       const at = anchors.indexOf(after)
       if (slug === chapter && at >= 0) anchors = [...anchors.slice(0, at + 1), added, ...anchors.slice(at + 1)]
+    }
+    // S6c part 4b: a tagged section of its OWN chapter shows only to the holders of its switch (display only)
+    if (slug === 'role-admin-general' && effectiveRole(SHAPES[shape]) === 'admin') {
+      const held = SHAPES[shape].permissions ?? []
+      if (!held.includes('payments_prepare')) anchors = anchors.filter((a) => a !== 'admin-general-money')
+      if (!held.includes('spending')) anchors = anchors.filter((a) => a !== 'admin-general-spending')
     }
     return `${slug}:${anchors.join(',')}`
   })

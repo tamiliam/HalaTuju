@@ -62,7 +62,13 @@ export function visibleChapters(role: ManualRole | undefined,
   const seesAllRoles = role === 'super' || role === 'org_admin'
   const out: ManualChapter[] = []
   for (const c of CHAPTERS) {
-    if (c.group !== 'role' || seesAllRoles || c.role === role) { out.push(c); continue }
+    if (c.group !== 'role' || seesAllRoles) { out.push(c); continue }
+    if (c.role === role) {
+      // Its own chapter: a section tagged with a permission is for the people who hold that switch
+      // (S6c: the Payments sections follow Approve payments). A display rule — the Guide is help, never a fence.
+      out.push({ ...c, sections: c.sections.filter((s) => !s.perm || permissions.includes(s.perm)) })
+      continue
+    }
     const given = c.sections.filter((s) => s.perm && permissions.includes(s.perm))
     if (given.length > 0) out.push({ ...c, blurb: GIVEN_BLURB, sections: given })
   }

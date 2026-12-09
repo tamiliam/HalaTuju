@@ -528,6 +528,19 @@ export const FAQ: Record<Audience, QA[]> = {
         approve: tell whoever prepared it, and when they correct it the run goes back to <strong>draft</strong> and
         every signature so far is cleared.</>,
     },
+    {
+      q: <>Why can&rsquo;t I open a student&rsquo;s application?</>,
+      a: <>If you hold the <strong>Approve payment runs</strong> switch but not <strong>Applications</strong>, it is
+        because checking a payment doesn&rsquo;t require it: you see the payment figures, not applicant files,
+        documents, income details or verdicts. If you need something about a student explained, ask your
+        organisation admin.</>,
+    },
+    {
+      q: <>Where is Payments? I don&rsquo;t see it in the menu.</>,
+      a: <>The menu is the strip of icons down the left, and it only shows the names when you point at
+        it. Do that, and <strong>Payments</strong> is there under your organisation (admins with the Approve
+        payment runs switch see it). If you would rather it stayed open, use the <strong>pin</strong> at the top of the page.</>,
+    },
   ],
 }
 

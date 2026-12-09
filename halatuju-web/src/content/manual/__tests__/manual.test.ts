@@ -231,6 +231,24 @@ describe('#39 Sprint 4: permissions a person was GIVEN open those sections of ot
     expect(rev.sections.map((x) => x.anchor)).not.toContain('reviewer-overview')
   })
 
+  test('S6c: the four Payments sections follow the Approve payments switch', () => {
+    const sections = (r: ManualRole | undefined, perms: string[]) =>
+      (visibleChapters(r, perms).find((c) => c.slug === 'role-admin-general')?.sections ?? []).map((x) => x.anchor)
+    const tagged = CHAPTERS.find((c) => c.slug === 'role-admin-general')!.sections
+      .filter((x) => x.perm === 'payments_approve').map((x) => x.anchor)
+    expect(tagged).toEqual(['admin-payments-where', 'admin-payments-approving', 'admin-payments-not-right', 'admin-payments-funding-summary'])
+    expect(sections('admin', ['review', 'payments_approve'])).toEqual(expect.arrayContaining(tagged))
+    for (const a of tagged) expect(sections('admin', ['review'])).not.toContain(a)
+    for (const a of tagged) expect(sections('org_admin', [])).toContain(a)
+    for (const a of tagged) expect(sections('super', [])).toContain(a)
+  })
+
+  test('S6c: the qc-overview section opens for a Reviewer holding the qc switch only', () => {
+    const qc = (perms: string[]) => visibleChapters('reviewer', perms).find((c) => c.slug === 'role-qc')
+    expect(qc(['review', 'qc'])?.sections.map((x) => x.anchor)).toContain('qc-overview')
+    expect(qc(['review'])).toBeUndefined()
+  })
+
   test('an organisation admin, a super and a partner carry no given permissions', () => {
     expect(manualPerms({ role: 'org_admin', permissions: ['see_all', 'qc'] })).toEqual([])
     expect(manualPerms({ role: 'reviewer', is_super_admin: true, permissions: ['review'] })).toEqual([])
