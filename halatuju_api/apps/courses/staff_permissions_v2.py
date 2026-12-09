@@ -365,18 +365,3 @@ def effective_v2_on_record(admin):
     else:
         held.update(stored_v2(admin))
     return with_implied_views(held)
-
-
-#: S6d (owner Q6, TD-919): the Mentor role's two switches, outside `CATALOGUE_V2` and `V2_KEYS` (no grid, alias,
-#: door or grantable set picks them up; a super holds `V2_KEYS` only, and never mentors). The one home is the leaf.
-MENTOR_KEYS = sp.MENTOR_KEYS
-
-
-def mentor_v2(admin):
-    """S6d: the Mentor switches `admin`'s row reads as ON (`sp.mentor_switches_on_record`), for a person who sits
-    on Mentors (`staff_tables.in_mentors`: a current, active mentor record), else none. REPORTED only (the
-    Permissions tab's Mentor box); the gates ask `sp.mentor_may` after the assignment, and `effective_v2` never
-    holds them (S6 pins). No query for a row with no mentor link."""
-    if getattr(admin, 'mentor_id', None) is None or not staff_tables.in_mentors(admin):
-        return ()
-    return sp.mentor_switches_on_record(admin)

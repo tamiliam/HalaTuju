@@ -104,7 +104,7 @@ class TestNobodyChanges(_Base):
         self.assertEqual(self.log().status_code, 201)
         self.assertEqual(self.note().status_code, 201)
         self.assertEqual(authed_client(self.login).get(f'{DESK}{self.app.id}/').status_code, 200)
-        self.assertEqual(set(v2.mentor_v2(self.reload())), set(sp.MENTOR_KEYS))
+        self.assertEqual(spa.mentor_editor(self.reload())['held'], list(sp.MENTOR_KEYS))
 
 
 class TestTheSwitchesGateTheWrites(_Base):
@@ -182,8 +182,9 @@ class TestTheEditorRefuses(_Base):
         self.assertEqual(sp.mentor_switches_on_record(self.reload()), sp.MENTOR_KEYS)
 
 
-class TestLeaveAndRejoin(_Base):
-    def test_leaving_removes_the_part(self):
+class TestWithoutTheMentorPart(_Base):
+    def test_without_mentor_part_drops_the_marker_and_the_keys(self):
+        """The leaf rule a leave uses; the real leave and rejoin paths are `TestLeaveThenJoinAgain`."""
         self.switch([sp.MENTOR_LOG])
         stored = sp.without_mentor_part(self.reload().permissions)
         self.assertNotIn(sp.MENTOR_STORED, stored or [])
@@ -316,7 +317,7 @@ class TestLeaveThenJoinAgain(_Base):
         back = PartnerAdmin.objects.get(pk=login.pk)
         self.assertEqual((back.role, back.permissions), ('mentor', None))
         self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_KEYS)
-        self.assertEqual(set(v2.mentor_v2(back)), set(sp.MENTOR_KEYS))
+        self.assertEqual(spa.mentor_editor(back)['held'], list(sp.MENTOR_KEYS))
 
 
 class TestTheEditorsQueryBudget(_Base):

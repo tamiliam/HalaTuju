@@ -27,8 +27,18 @@ D4, until someone deliberately switches a mentor key off.
   catalogue (`CATALOGUE_V2`, `V2_KEYS`, the old keys), and the readers drop what they do not know, so a row D4
   has written means nothing different to an older image. A rollback after D4 therefore needs no data step.
 - **What moves the Mentor part.** Only joining or leaving Mentors (it is cleared, so a person on Mentors starts
-  both on) and the permission editor's Mentor box. A team-table Add or Remove on Admins or Reviewers, a relabel
+  both on) and the two editor doors (below). A team-table Add or Remove on Admins or Reviewers, a relabel
   (`change_role`) and a page-permission save all carry it across unchanged.
+- **Which door changes a mentor's switches (lead ruling (b)).** Both doors call the one write helper
+  (`staff_permissions_admin.change_mentor_switches`).
+  - A **staff mentor** (a staff member who also sits on Mentors): the Team page's Permissions tab
+    (`GET` / `PATCH admin/admins/<id>/permissions/`, the `mentor` box and `mentor_switches`).
+  - A **mentor-only login** (role mentor): their Permissions tab on the Mentors page, through the Mentors
+    door. Read: `GET admin/mentors/<id>/` serves `switches` (`{keys, held, may_change}`, or null for a staff
+    mentor or no live login). Write: `PATCH admin/mentors/<id>/switches/` with `{"mentor_switches": [keys
+    ON], "dry_run": false}`. Who: a super, or the org admin of the mentor's own organisation, holding the
+    invitations power; not manageable answers 404, no power 403. Refusals: `staff_mentor` (use the Team
+    Permissions tab), `unknown_permission`, `bad_request`, `not_active`. A mentor never changes their own.
 
 ## The order
 
@@ -98,14 +108,11 @@ COMMIT;
    the image before the services. Between the publish and D4 every mentor reads both switches on (no marker), so
    nobody changes.
 3. **Owner phone checks** (after the publish, before D4):
-   - A mentor's Permissions tab shows the two switches, "Log meetings and concerns" and "Add activity notes",
-     both on.
+   - Staff mentor: the Permissions tab shows both switches. Mentor-only login: the Mentors page shows both
+     switches. ("Log meetings and concerns" and "Add activity notes", both on.)
    - With "Add activity notes" switched off, that mentor can no longer add a note on their scholar's file, but
      can still open the file and log a meeting (with or without a concern).
    - Switch it back on and the note works again.
-   - Known limit: the Permissions page's staff fence does not open a mentor LOGIN (role mentor) today; the
-     server function does. If the tab is not reachable for a mentor login, check on a staff member who also sits
-     on Mentors and tell the lead.
 4. **D4 on the owner's own yes, at run time, after the publish.** On the `release-decisions` job (it follows
    the api image, so after step 2 it is the S6d image).
    - **Dry run first (read-only, the default).** It prints the totals line
@@ -128,7 +135,7 @@ COMMIT;
      rolls it all back.
    - **A second run changes no row** (`to_write=0`; `stored` now equals the mentors written).
 5. **After D4.** Re-run probe (d): it must equal the dry run's `mentor_logins + staff_mentors` (plus any already
-   stored). Repeat the phone check's first line on one mentor.
+   stored). Repeat the phone check's first line on one staff mentor and one mentor-only login.
 
 ## If a probe is wrong
 

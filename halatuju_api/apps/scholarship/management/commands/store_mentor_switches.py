@@ -26,10 +26,12 @@ import logging
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 
 from apps.courses.public import PartnerAdmin, staff_tables
 from apps.courses.public import staff_permissions as sp
 from apps.scholarship import staff_permissions_admin
+from apps.scholarship.management.commands.seed_role_memberships import _member_rows
 
 logger = logging.getLogger('apps.scholarship.views_admin')
 
@@ -40,10 +42,13 @@ class Refused(CommandError):
     """The whole run refuses; nothing is written."""
 
 
-def _current_mentors(queryset=None):
-    rows = (queryset if queryset is not None else PartnerAdmin.objects).filter(
-        mentor__isnull=False, is_active=True, archived_at=None, mentor__deactivated_at__isnull=True).select_related('mentor')
-    return [a for a in rows.order_by('pk') if a.mentors_now]
+def _current_mentors(rows=None):
+    """The current mentors (`mentors_now`) among ``rows``, in id order. By default the team members D1 reads
+    (`seed_role_memberships._member_rows`: signed in, not archived), the census's own FILTERED reader: an archived
+    row never mentors (`mentors_now` asks `may_hold_roles`), so nothing is lost. The mentor records ride along."""
+    rows = list(_member_rows() if rows is None else rows)
+    prefetch_related_objects(rows, 'mentor')
+    return sorted((a for a in rows if a.mentors_now), key=lambda a: a.pk)
 
 
 def _switches_stored(admin):
@@ -77,7 +82,7 @@ def _write_switches(to_write):
     audit = []
     with transaction.atomic():
         pks = sorted(a.pk for a in to_write)
-        locked = _current_mentors(PartnerAdmin.objects.select_for_update(of=('self',)).filter(pk__in=pks))
+        locked = _current_mentors(PartnerAdmin.objects.select_for_update().filter(pk__in=pks))
         if sorted(a.pk for a in locked if not _switches_stored(a)) != pks:
             raise Refused('the mentors changed since the plan. Nothing was written.')
         for admin in locked:

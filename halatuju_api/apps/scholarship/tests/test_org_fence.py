@@ -536,6 +536,8 @@ class TestFenceCoverageCompleteness(TestCase):
         # gift must be the MENTOR's organisation's (`mentor_gift.choose`), else 404
         # (`test_mentor_gifts.TestTheEdit`).
         'AdminMentorGiftsView': 'mentor-fenced (_target: _in_scope + mentor_invite.manageable; gifts in its org)',
+        'AdminMentorSwitchesView': 'mentor-fenced (_target: _in_scope + mentor_invite.manageable; S6d, '
+                                   'another org 404 pinned in test_s6d_mentor_switches_door)',
         # S7d (2026-11-01): "Add a staff member as mentor". The candidates and the target are cut to the
         # caller's own organisation (a super: any, narrowed by ?org=); another organisation's staff is
         # 404 (`test_staff_mentor.TestAdding.test_who_may_add`).
