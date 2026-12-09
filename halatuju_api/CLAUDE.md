@@ -23,6 +23,7 @@ and the current Next Sprint. The full text of everything else is in the docs bel
 - Run or change tests, gates, fixtures, the phone check → `docs/testing.md`
 - Touch code standards, a ledger, a budget, move a file, write a guard → `docs/code-standards.md`
 - Touch identity (claim / apply gate), income, course data, money, i18n delivery, request hours → `docs/domain-rules.md`
+- Change a chip's colour or weight, add a chip, change a card band, or change what blocks consent → `docs/card-points-system.html` (the Card Points System, a versioned KEY document: amend it and raise its version in the same change; published view https://claude.ai/artifact/49FLagqV5o7ezFAzBeeViK)
 - Need the system map, the engine's shape, or the key files → `docs/architecture.md`
 - Want older sprint state or the Mobile-native arc's rules by milestone → `docs/sprint-history.md`
 
