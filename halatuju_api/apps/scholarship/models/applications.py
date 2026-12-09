@@ -283,6 +283,9 @@ class ScholarshipApplication(models.Model):
     # profile (status shortlisted → profile_complete). Completion is NOT a
     # freeze — the student can still add documents afterwards.
     profile_completed_at = models.DateTimeField(null=True, blank=True)
+    # The FIRST submit, kept for ever: a send-back clears profile_completed_at, never this. It decides
+    # "old" for owner ruling "old b" (family_earners.submitted_before_cut_off). Empty = never stamped.
+    first_submitted_at = models.DateTimeField(null=True, blank=True)
     # B40 Phase E/F (F8a): stamped when the student completes post-award onboarding
     # (acknowledgement + questionnaire). The hard gate before the first disbursement.
     onboarded_at = models.DateTimeField(null=True, blank=True)

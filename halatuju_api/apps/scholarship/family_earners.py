@@ -249,18 +249,30 @@ def _benefit_roles(app):
 
 
 def submitted_before_cut_off(app):
-    """True on an OLD case for owner ruling "old b": ``profile_completed_at`` set and strictly before
-    ``family_asks.FAMILY_TICKS_KEPT_BEFORE`` (read at call time), or a legacy row: no
-    ``profile_completed_at`` but a status past ``str_route._PRE_SUBMIT_STATUSES``. A draft (status
-    submitted or shortlisted, no stamp: never sent, or sent back by
-    ``revert_if_profile_incomplete``) is new."""
+    """True on an OLD case for owner ruling "old b": the FIRST submit date (``first_submitted_at``,
+    else ``profile_completed_at``) strictly before ``family_asks.FAMILY_TICKS_KEPT_BEFORE`` (read at
+    call time), or a legacy row: neither stamp but a status past ``str_route._PRE_SUBMIT_STATUSES``.
+    A draft never sent (no stamp, status submitted or shortlisted) is new. A case sent back by the
+    student's own edit (``revert_if_profile_incomplete``) keeps its first submit date, so it stays
+    old or new as it was first sent, and a re-submit does not move it (``keep_first_submit``)."""
     from . import family_asks
     from .income_engine.str_route import _PRE_SUBMIT_STATUSES
-    submitted = getattr(app, 'profile_completed_at', None)
+    submitted = getattr(app, 'first_submitted_at', None) or getattr(app, 'profile_completed_at', None)
     if submitted is None:
         status = getattr(app, 'status', None)
         return isinstance(status, str) and bool(status) and status not in _PRE_SUBMIT_STATUSES
     return submitted < family_asks.FAMILY_TICKS_KEPT_BEFORE
+
+
+def keep_first_submit(app):
+    """Copy ``profile_completed_at`` into ``first_submitted_at`` when that is empty and the stamp is
+    set; return True when it wrote (the caller adds the field to ``update_fields``). The one home of
+    the rule: the submit (``confirmation.confirm_profile``) calls it after stamping, the send-back
+    (``offer_sync.revert_if_profile_incomplete``) before clearing. Nothing ever clears the field."""
+    if getattr(app, 'first_submitted_at', None) is not None or app.profile_completed_at is None:
+        return False
+    app.first_submitted_at = app.profile_completed_at
+    return True
 
 
 def kept_as_live(app):

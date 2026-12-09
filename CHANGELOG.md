@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: family list - the first submit date decides "old"; no stale-payslip ask for a no-income member on new cases (API) (2026-12-09)
+
+API only. Owner ruling "old b" now reads the FIRST submit date: new column `first_submitted_at` on `ScholarshipApplication` (scholarship migration `0225`, NOT applied, no backfill). `confirm_profile` stamps it on the first submit only; the send-back to the wizard (`revert_if_profile_incomplete`) copies `profile_completed_at` into it before clearing; nothing clears it (one home: `family_earners.keep_first_submit`). `submitted_before_cut_off` reads `first_submitted_at or profile_completed_at`, so an old case sent back and re-submitted after the cut-off stays old (stored ticks, the #117 pension ask and the household income are unchanged); a row without the column value reads as before. The replay lens stand-in carries the new date. The stale-payslip ask (`income_doc_stale`) no longer fires for a slip of a member on a no-income line (homemaker, plain retired, unemployed, unable) on a new case; an old case and the dry run's "before" ask as on live. Tests: `test_family_first_submit.py` (new); `test_pension.py` and `test_family_old_ticks_kept.py` each have one send-back test replaced by its reverse.
+
 ### fix: family list - web gates and bundle budget (2026-12-09)
 
 Web only. Two drift tests (`applicationStatusDrift`, `closeOfferDrift`) now read the rejection and closure lists from `application_choices.py`, where they moved; checks and thresholds are unchanged. Bundle budget: on `/scholarship/application` the family list is now its own chunk (`scholarship/LazyFamilyRosterFields.tsx`, one plain "Loading..." line first, same words as other lazy parts); on `/profile` the save helpers moved to `lib/familyRosterSave.ts` (re-exported by `familyRoster.ts`) so the profile's first load no longer carries the profession lists. No budget, ledger or ceiling changed; no new text key. Tests: `LazyFamilyRosterFields.test.tsx` (new).

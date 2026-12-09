@@ -267,16 +267,20 @@ class TestRetiredPensionIsAnOrdinaryEarner(TestCase):
         self.assertEqual(pension_members(app), [])
 
 
-class TestAnOldCaseSentBackAndResubmitted(TestCase):
-    """The edge: an old case keeps its open #117 question; once it is sent back to the wizard
-    (``revert_if_profile_incomplete`` clears ``profile_completed_at``) it is a draft, and when it is
-    submitted again (stamped after the cut-off) it is a new case: the question goes, and the next
-    sync closes the open one as 'system' (``submitted_before_cut_off`` reads the latest stamp)."""
+class TestAnOldCaseSentBackAndResubmittedStaysOld(TestCase):
+    """The edge, "first submit date decides old" (9 Dec 2026): an old case keeps its open #117
+    question; when the student's own edit sends it back to the wizard
+    (``revert_if_profile_incomplete``), the first submit date is kept in ``first_submitted_at``, so
+    it is still old, and after it is submitted again (stamped after the cut-off) it is STILL old:
+    the question stays open and the next sync leaves it open. (Replaces
+    ``TestAnOldCaseSentBackAndResubmitted``, which pinned the reverse: draft, then new.)"""
 
     def setUp(self):
         _patch_cut_off(self)
 
-    def test_the_question_stays_on_the_old_case_and_goes_after_a_resubmit(self):
+    def test_the_question_stays_through_a_send_back_and_a_resubmit(self):
+        from apps.scholarship.services import confirmation
+        from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
         app = _case(profile_completed_at=OLD)
         self.assertEqual(pension_members(app), ['father', 'mother'])
         item = ResolutionItem.objects.create(
@@ -286,13 +290,22 @@ class TestAnOldCaseSentBackAndResubmitted(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.status, 'open')                 # old case: an open question stays open
 
-        app.status, app.profile_completed_at = 'shortlisted', None   # sent back: a draft
-        app.save(update_fields=['status', 'profile_completed_at'])
-        self.assertEqual(pension_members(app), [])
+        self.assertTrue(revert_if_profile_incomplete(app))    # sent back (the bare fixture is incomplete)
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.profile_completed_at, app.first_submitted_at),
+                         ('shortlisted', None, OLD))
+        self.assertTrue(submitted_before_cut_off(app))
+        self.assertEqual(pension_members(app), ['father', 'mother'])
 
-        app.status, app.profile_completed_at = 'profile_complete', NEW   # submitted again
-        app.save(update_fields=['status', 'profile_completed_at'])
-        self.assertEqual(pension_members(app), [])
+        with mock.patch.object(confirmation, 'application_completeness',
+                               return_value={'complete': True}), \
+                mock.patch.object(confirmation.timezone, 'now', return_value=NEW):
+            self.assertTrue(confirmation.confirm_profile(app))     # submitted again, after the cut-off
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.profile_completed_at, app.first_submitted_at),
+                         ('profile_complete', NEW, OLD))
+        self.assertTrue(submitted_before_cut_off(app))
+        self.assertEqual(pension_members(app), ['father', 'mother'])
         sync_check2_queries(app)
         item.refresh_from_db()
-        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+        self.assertEqual(item.status, 'open')

@@ -21,7 +21,8 @@ What this file pins (brief items 4a to 4i, and the two additions):
 * 4d, 4e, 4i: new cases, drafts and the boundary follow the current rule; a pension or allowance
   earner on a new case reads as the ticked live path;
 * 4f: the freeze; 4g: a complete case is never sent back, old or new;
-* legacy rows (no stamp, status past the drafts) are old; a draft or a sent-back case is new.
+* legacy rows (no stamp, status past the drafts) are old; a never-sent draft is new; a sent-back
+  case keeps its first submit date (``first_submitted_at``), so an old one stays old.
 
 Every case sets its own ``profile_completed_at`` and the cut-off is patched here (the suite pins it
 far in the past, ``conftest._family_live_at_pinned``). Invented names and numbers only.
@@ -326,15 +327,18 @@ class TestNewCasesAndDraftsKeepTheNewRule(_CutOff):
         self.assertTrue(submitted_before_cut_off(ticked_just_before))
         self.assertEqual(evidence_roles(ticked_just_before), ['father', 'brother'])   # as on live
 
-    def test_a_case_sent_back_to_the_wizard_is_a_draft(self):
-        """Addition 1 (c): an old case ``revert_if_profile_incomplete`` sends back (status
-        shortlisted, no stamp) takes the new rule."""
+    def test_a_case_sent_back_to_the_wizard_keeps_its_first_submit_date(self):
+        """Addition 1 (c), reversed by "first submit date decides old" (9 Dec 2026): an old case
+        ``revert_if_profile_incomplete`` sends back (status shortlisted, no ``profile_completed_at``)
+        keeps its first submit date in ``first_submitted_at``, so it still reads OLD (as on live)."""
         app = _case(OLD, ticks=['brother'], others=[('brother', 'factory')])
         self.assertEqual(kept_as_live(app), {'father'})
         self.assertTrue(revert_if_profile_incomplete(app))      # the bare fixture is incomplete
         row = _fresh(app)
         self.assertEqual((row.status, row.profile_completed_at), ('shortlisted', None))
-        self._new_rule(row)
+        self.assertEqual(row.first_submitted_at, OLD)
+        self.assertTrue(submitted_before_cut_off(row))
+        self.assertEqual(kept_as_live(row), {'father'})
 
 
 #: 4d and 4i (S1, S6): a new case with the pension or allowance member un-ticked, against the live

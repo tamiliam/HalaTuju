@@ -61,6 +61,18 @@ def recently_unemployed(application, member):
     return bool(codes) and all(code == RECENTLY_UNEMPLOYED for code in codes)
 
 
+def _slip_holder_earns_nothing(application, member):
+    """True when the family details hold *member* and every occupation they hold for that role is a
+    no-income line (``family.NON_EARNING``). A role shared with an earner (two brothers, one working)
+    is not. Read like ``recently_unemployed``: a junk roster entry reads as False."""
+    from ..family import NON_EARNING, _roster_occupations
+    try:
+        codes = _roster_occupations(application, (member or '').strip()) if member else None
+    except (AttributeError, TypeError):
+        return False
+    return bool(codes) and all(code in NON_EARNING for code in codes)
+
+
 def recent_slip_age(application, doc, today=None, member=None):
     """The pay-period age in months of *doc*, a slip read for a recently unemployed member
     (``recently_unemployed``); None for any other slip, or when the period cannot be read.
@@ -96,7 +108,12 @@ def stale_income_proof(application, today=None):
     the slip's own tag) is left out of the reading, whatever its age: one no older than
     ``RECENTLY_UNEMPLOYED_SLIP_MONTHS`` is his usable paper (his last slip is all he has), and an
     older one counts for nothing (review round 2, S1: the missing-paper ask covers it). Neither
-    counts as current, so every other member's old slip still raises this ask as before."""
+    counts as current, so every other member's old slip still raises this ask as before.
+
+    On a new case or a draft, a slip tagged to a member on a no-income line
+    (``_slip_holder_earns_nothing``) is left out too: he earns nothing, so his old slip raises no
+    ask. On an old case, or inside ``family_earners.before_job_split`` (the dry run's "before"),
+    it is read as on live (``family_earners.reads_before_job_split``, as the F5 EPF rule does)."""
     if today is None:
         today = timezone.localdate()             # TD-209: the Malaysian date (was the server's)
     docs = getattr(application, 'documents', None)
@@ -105,9 +122,14 @@ def stale_income_proof(application, today=None):
     slips = list(live_docs(application, 'salary_slip'))
     if not slips:
         return False
+    from ..family_earners import reads_before_job_split
+    old_case = reads_before_job_split(application)   # as on live: an old case, or the dry run's before
     ages = []
     for s in slips:
-        if recently_unemployed(application, (getattr(s, 'household_member', '') or '').strip()):
+        tag = (getattr(s, 'household_member', '') or '').strip()
+        if recently_unemployed(application, tag):
+            continue
+        if not old_case and _slip_holder_earns_nothing(application, tag):
             continue
         age = _salary_period_age_months(_doc_fields(s), today)
         if age is not None:

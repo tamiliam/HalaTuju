@@ -59,6 +59,14 @@ Kept / repurposed:
   rule in `family_catch_up.py`) when it clears an old case's notify stamp so the hourly sweep sends the normal email.
   A stamped row is never caught up again. Empty on every older row (no backfill). Not served in any payload.
 
+**First submit date decides "old" (2026-12, scholarship `0225`, schema only).** New on `ScholarshipApplication` only:
+- `first_submitted_at` DateTimeField(null) — the FIRST submit, kept for ever. `confirm_profile` stamps it on the first
+  submit only; the send-back to the wizard (`revert_if_profile_incomplete`) copies `profile_completed_at` into it before
+  clearing, when it is empty. Nothing clears it (one home: `family_earners.keep_first_submit`). Owner ruling "old b"
+  reads `first_submitted_at or profile_completed_at` (`family_earners.submitted_before_cut_off`), so an old case sent
+  back and re-submitted after the cut-off stays old. Empty on every older row (no backfill); those read as before. Not
+  served in any payload.
+
 **PROFESSION_CHOICES** (code → label): `gov` Government / public sector · `private` Private company employee ·
 `self_employed` Own business / self-employed · `odd_jobs` Odd jobs / daily wage / gig · `farmer` Farmer / fisherman /
 smallholder · `homemaker` Homemaker · `retired` Retired / pensioner · `unemployed` Unemployed · `deceased` Passed away ·

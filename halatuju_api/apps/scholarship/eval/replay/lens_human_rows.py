@@ -130,6 +130,8 @@ def _other_stage_twins(app, status_codes):
 
     def facts(status):
         stand_in = types.SimpleNamespace(profile_completed_at=app.profile_completed_at, status=status)
+        if hasattr(app, 'first_submitted_at'):      # the first submit date, only when the row has it
+            stand_in.first_submitted_at = app.first_submitted_at
         return tuple(sorted(verdict_context.stage_facts(stand_in).items()))
 
     seen = {facts(app.status)}
