@@ -119,9 +119,9 @@ export const roleOrgAdmin: ManualChapter = {
           <strong> Admins</strong>, <strong>Reviewers</strong> and <strong>Mentors</strong> &mdash; and one person can
           sit in more than one. &ldquo;Also in&rdquo; names the person&rsquo;s other tables; their permissions are
           on their own page (click the name).</span>
-          <span className="mt-2 block">A reviewer who has been invited but has not signed in yet is listed on
-          Reviewers with <strong>Not signed in yet</strong> instead of Active. They cannot be given a case until
-          they sign in.</span>
+          <span className="mt-2 block">Someone who has been invited but has not signed in yet is not on Team at
+          all: they wait on <strong>Invitations</strong> until they sign in, and only then appear on Team. They
+          cannot be given a case until they have joined.</span>
           <span className="mt-2 block"><strong>Add Admin</strong> and <strong>Add Reviewer</strong> (top right of
           the table) add somebody who is <em>already</em> in your team: added to Admins they get <em>See all
           students</em>, added to Reviewers they get <em>Review assigned students</em>. Nothing they had is taken
@@ -551,7 +551,7 @@ export const roleOrgAdmin: ManualChapter = {
         <>When a student gives their own phone number as their parent&rsquo;s, the applicant page says
         <strong> &ldquo;Shared phone: call parent&rdquo;</strong>. It is not an accusation &mdash; many
         families share a phone &mdash; it asks for a reasonable, recorded step: call, then press the <strong>phone
-        icon</strong> beside Parent phone in the Contact box (the pencil icon beside it edits the parent contact)
+        icon</strong> beside the parent phone in Family &amp; finances (the pencil icon beside it edits the parent contact)
         and choose the outcome, whether the parent was told about the bursary and agreed, the name
         they gave, and a note &mdash; choose Yes or No for consent; nothing is pre-selected. A confirmed call with
         consent clears the flag; until then the award good-news email waits, and so does signing the bursary

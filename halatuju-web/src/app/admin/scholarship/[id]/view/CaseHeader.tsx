@@ -1,10 +1,14 @@
 'use client'
 
 /**
- * THE CASE HEADER (mockup v4): the nav row (Back, Previous / Next), the name line (name, identity tick,
- * status, rejection chip, Record button) and the facts line (`HeaderFacts`). The banners are
- * `HeaderBanners`; the Contact box is `ContactBox`. The page mounts all three in that order:
- * banners, header, Contact box.
+ * THE CASE HEADER (mockup v4): the nav row (Back, Previous / Next) and, under it, the header card with
+ * the name line (name, identity tick, status, rejection chip, Record button) and the facts line
+ * (`HeaderFacts`). The nav row is outside the card (TD-960). The banners are `HeaderBanners`; the page
+ * mounts the banners first, then this header.
+ *
+ * ⚠ ON A PHONE THE HEADER IS COMPACT (TD-963, owner 8 Dec 2026: "Not to take half the screen"): the
+ * name row, ONE row of tags (status, rejection, partner), three short fact rows, then the Record
+ * button. Keep it no taller than the board's header card (about 230 px at 390 wide) when you add to it.
  *
  * Previous / Next walk the page of the Applications list this case was opened from — the ONE list-nav
  * record every list uses (TD-477); ← / → step too, never while typing or in a dialog.
@@ -17,7 +21,7 @@ import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8
 import { SCHOLARSHIP_LIST_NAV, useListNav } from '@/lib/listNav'
 import { useListSteps } from '@/lib/useListSteps'
 
-import { HeaderFacts } from './HeaderFacts'
+import { HeaderFacts, PartnerChip } from './HeaderFacts'
 import { HeaderIcon } from './HeaderIcons'
 import type { T, Vtip } from './shared'
 
@@ -38,8 +42,10 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
   const prev = t('admin.scholarship.prev')
   const next = t('admin.scholarship.next')
   return (
-    <header className="border-b border-ground-100 py-4 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm">
-      <div className="flex items-center justify-between">
+    <div>
+      {/* TD-960 (mockup v4): the nav row sits ABOVE the header card, not inside it. On a phone the
+          header is not a card, so the row keeps the same place and spacing as before. */}
+      <div data-testid="case-nav-row" className="flex items-center justify-between max-md:pt-4 md:mb-3">
         {/* ⚠ NO `?programme=` HERE, on purpose (TD-296). Applications is the all-gifts list — a
             reviewer's only door — and naming this applicant's gift would narrow it on the way
             back: the F2 defect by another road. A bare link returns the person's OWN choice. */}
@@ -73,10 +79,13 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
           </div>
         )}
       </div>
-      <div className="mt-1.5 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <header className="border-b border-ground-100 pb-4 pt-1.5 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="break-words text-xl font-bold tracking-tight text-ground-900 sm:text-2xl">
+          {/* TD-963 (owner 8 Dec, board "Phone (390)"): on a phone the name takes its own row, and the
+              tags (status, rejection, partner) sit in ONE row under it. Desktop: one line, as before. */}
+          <div data-testid="case-name-row" className="flex flex-wrap items-center gap-x-3 gap-y-2 max-md:gap-x-2 max-md:gap-y-3">
+            <h1 className="break-words text-xl font-bold tracking-tight text-ground-900 max-md:basis-full sm:text-2xl">
               {app.name || '—'}{vtip('name') && <VerifiedTick label={vtip('name')!} />}
             </h1>
             {/* Status chip — a super-reopened decision shows "Reopened" (overrides accepted/rejected). */}
@@ -90,6 +99,8 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
                 {t(chip)}
               </span>
             )}
+            {/* The partner tag on a phone only; the desktop one stays in the facts line (HeaderFacts). */}
+            <PartnerChip app={app} t={t} phone />
           </div>
           <HeaderFacts app={app} t={t} vtip={vtip} />
         </div>
@@ -105,6 +116,7 @@ export function CaseHeader({ app, t, vtip, canWrite }: {
           </button>
         )}
       </div>
-    </header>
+      </header>
+    </div>
   )
 }

@@ -431,16 +431,16 @@ class TestSourcesAdminAPI(TestCase):
             name='Super', email='s@x.com')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='gl-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OA', email='oa@x.com')
+            owning_organisation=cls.org, name='OA', email='oa@x.com', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='gl-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.org, name='Rev', email='r@x.com')
+            owning_organisation=cls.org, name='Rev', email='r@x.com', first_seen_at=timezone.now())
         # The Admin role manages sources too (owner 2026-07-19); qc does NOT. M2b: the factory, so the
         # row holds the page keys migration 0097 stored (an admin's live shape).
         cls.adm = make_admin('admin', owning_org=cls.org, uid='gl-adm', name='Adm', email='a@x.com')
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='gl-qc', role='qc', is_active=True,
-            owning_organisation=cls.org, name='Qc', email='qc@x.com')
+            owning_organisation=cls.org, name='Qc', email='qc@x.com', first_seen_at=timezone.now())
         # Counts come from bursary APPLICATIONS attributed by THEIR OWN answer (sources Sprint C:
         # `ScholarshipApplication.source`, kept at submit; until then the profile's chip) — NOT
         # the referred_by_org FK. One applicant via src-a → src-a's count is 1; two self-referred

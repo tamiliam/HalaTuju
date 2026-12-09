@@ -78,7 +78,9 @@ describe('the two rows say what the server does', () => {
   it('every switch on the tab seats its holder at Admins (an Admins key or a grantable v2 key)', () => {
     const neither = LAYOUT_KEYS.filter((k) => !ADMIN_KEYS.includes(k) && !GRANTABLE.includes(k))
     expect(neither).toEqual([])
-    expect(pyDef(TABLES, 'in_admins')).toContain('return bool(admin_keys(admin)) or bool(v2.stored_v2(admin))')
+    // S6b (owner order, Invite > Sign-in > Membership > Role): Admins is a JOIN (an open `admin` membership
+    // row), no longer read off the keys; the keys still decide what the member may DO, not who is listed.
+    expect(pyDef(TABLES, 'in_admins')).toContain("return _holds(admin, 'admin')")
     expect(pyDef(V2, 'stored_v2')).toContain('return tuple(k for k in GRANTABLE_V2 if k in held)')
     expect(pyDef(TABLES, 'admin_keys')).toContain('return tuple(k for k in ADMIN_KEYS if k in held)')
   })

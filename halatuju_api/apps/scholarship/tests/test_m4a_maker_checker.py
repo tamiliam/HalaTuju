@@ -122,7 +122,7 @@ class TheFallback(_Chain):
         self.assertTrue(payments.approver_fallback(run))
         self.assertNotIn(self.maker, payments.fallback_approvers(run))
         self.assertIn(self.lead, payments.fallback_approvers(run))
-        never = make_admin('admin', owning_org=self.org, permissions=APPROVE)          # never signed in
+        never = make_admin('admin', owning_org=self.org, permissions=APPROVE, first_seen_at=None)          # never signed in
         self.assertTrue(payments.approver_fallback(run))
         self.assertNotIn(never, payments.fallback_approvers(run))
         later = make_admin('admin', owning_org=self.org, first_seen_at=SEEN, permissions=APPROVE)
@@ -255,7 +255,7 @@ def _programme(org):
 class TD560OnlyASignedInHolderArmsTheChecks(_Chain):
     def test_the_run_check_and_the_credit_check(self):
         org = make_org()
-        never = make_admin('admin', owning_org=org, permissions=['see_all', 'payments_check', 'payments_approve'])
+        never = make_admin('admin', owning_org=org, permissions=['see_all', 'payments_check', 'payments_approve'], first_seen_at=None)
         self.assertFalse(payments.finance_check_required(org))
         self.assertFalse(payments.credit_check_required(org))
         never.first_seen_at = SEEN

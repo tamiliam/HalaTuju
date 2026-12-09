@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * The "Record call" phone icon beside the parent/guardian phone in the Contact box (request #26, the owner's consent framing of
- * 2026-10-05): reasonable, RECORDED steps that the parent is on board — not fraud prevention.
+ * The "Record call" phone icon beside the parent/guardian phone on the Family & finances card (request #26, the
+ * owner's consent framing of 2026-10-05): reasonable, RECORDED steps that the parent is on board — not fraud prevention.
  *
  * Super + org_admin only (the caller decides who sees it; `AdminGuardianCallView` refuses everyone
  * else, with the correction's organisation fence). Two rules keep the record TRUE (second review):
@@ -21,7 +21,7 @@ import { useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { recordGuardianCall, type GuardianCallOutcome } from '@/lib/admin-api'
 import { isValidMobile, toLocalPhone } from '@/lib/guardianPhone'
-import { GUARDIAN_REFUSAL, ICON_BUTTON } from './GuardianCorrect'
+import { GUARDIAN_REFUSAL, ICON_BUTTON_LAST } from './GuardianCorrect'
 import { HeaderIcon } from './HeaderIcons'
 import type { T } from './shared'
 
@@ -76,7 +76,7 @@ export function GuardianCallRecord({ appId, phone, t, onDone }: {
 
   if (!open) {
     return (
-      <button type="button" onClick={begin} aria-label={t('admin.scholarship.call.record')} className={ICON_BUTTON}>
+      <button type="button" onClick={begin} aria-label={t('admin.scholarship.call.record')} className={ICON_BUTTON_LAST}>
         <HeaderIcon name="phone" />
       </button>
     )

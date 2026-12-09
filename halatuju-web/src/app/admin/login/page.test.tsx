@@ -181,3 +181,17 @@ describe('a signed-out visit returns to the page it came from (#86, review round
     await waitFor(() => expect(takeRememberedAdminNext()).toBe('/admin/scholarship/513'))
   })
 })
+
+describe('S6b: sign_in_retry is a hiccup, not a refusal', () => {
+  it('says try again in plain words, keeps the form, and does not say no access', async () => {
+    signInAs({})
+    global.fetch = jest.fn().mockResolvedValue({
+      status: 503, json: async () => ({ code: 'sign_in_retry' }),
+    }) as unknown as typeof fetch
+    await submit()
+    expect(await screen.findByText('errors.signInRetry')).toBeTruthy()
+    expect(screen.queryByText('errors.noAdminAccess')).toBeNull()
+    expect(push).not.toHaveBeenCalled()
+    expect(screen.getByPlaceholderText('admin.enterPassword')).toBeTruthy()
+  })
+})

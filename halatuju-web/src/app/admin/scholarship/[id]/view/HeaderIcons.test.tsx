@@ -8,7 +8,7 @@ import { render } from '@testing-library/react'
 
 import { HeaderIcon, type HeaderIconName } from './HeaderIcons'
 
-const NAMES: HeaderIconName[] = ['card', 'pin', 'send', 'calendar', 'person', 'mail', 'pencil', 'phone', 'chevronLeft', 'chevronRight']
+const NAMES: HeaderIconName[] = ['card', 'pin', 'send', 'calendar', 'person', 'pencil', 'phone', 'chevronLeft', 'chevronRight']
 
 describe('HeaderIcon', () => {
   it.each(NAMES)('%s draws a hidden svg that takes the text colour', (name) => {

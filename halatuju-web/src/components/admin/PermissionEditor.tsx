@@ -388,10 +388,6 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
   // Review (d): a NULL row (the server's `custom` false) holds its preset although it stores no page key, so
   // until something is changed Reset has nothing to do. The server answers; the web does not re-derive it.
   const onPreset = view.custom === false && !dirty
-  // Review fix 1: a Reviewer or QC holding neither key would vanish from People; the server refuses it
-  // (`would_leave_people`) and the hint says why before the refusal arrives.
-  const unlisted = ['reviewer', 'qc'].includes(view.role)
-    && !want.includes('review') && !want.includes('qc')
   // D7: the pages short of Scholars, from the LATEST answer — the dry run while changed, `v2_gaps` at rest.
   const gaps = inAdmins && !fixed ? ((dirty ? plan?.v2_gaps : view.v2_gaps) ?? []) : []
 
@@ -428,9 +424,6 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
             {t('admin.permEditor.scholarsNote', {
               pages: gaps.map((p) => t(`admin.permV2.page.${p}`)).join(', ') })}
           </p>
-        )}
-        {unlisted && !fixed && (
-          <p className="text-xs text-caution-700" data-testid="unlisted-hint">{t('admin.permEditor.unlistedHint')}</p>
         )}
         {!fixed && <p className="text-xs text-ground-500">{t('admin.permEditor.footnote')}</p>}
       </div>

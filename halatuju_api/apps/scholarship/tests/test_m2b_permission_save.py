@@ -15,7 +15,8 @@ from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
 from apps.scholarship import staff_tables_admin as sta
 from apps.scholarship.models import StaffPermissionChange
-from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org
+from apps.scholarship.tests.factories import (TEST_JWT_SECRET, authed_client, make_admin, make_org,
+                                              make_working_admin)
 
 ADMIN = list(sp.preset_for('admin'))
 
@@ -39,7 +40,9 @@ class Save(TestCase):
         a.refresh_from_db()
         return a
 
-    def test_a_v2_key_is_stored_with_its_view_and_seats_at_admins(self):
+    def test_a_v2_key_is_stored_with_its_view_and_opens_its_door_but_seats_nobody(self):
+        """S6b, owner Q8: a key alone never seats anyone. The stored v2 key opens its door; the
+        Reviewer stays where they joined (before S6b the key seated them at Admins too)."""
         rev = make_admin('reviewer', owning_org=self.org)
         r = _patch(self.lead, rev, ['review', 'surveys.edit'], v2=True)
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -47,7 +50,7 @@ class Save(TestCase):
         self.assertEqual((body['permissions'], body['v2_held'], body['custom']),
                          (['review'], ['surveys.view', 'surveys.edit'], True))
         self.assertEqual(self.fresh(rev).permissions, ['review', 'surveys.view', 'surveys.edit'])
-        self.assertEqual(st.tables(rev), ('admins', 'reviewers'))
+        self.assertEqual(st.tables(rev), ('reviewers',))
         self.assertTrue(st.opens(rev, 'surveys.edit'))
         row = StaffPermissionChange.objects.get(target=rev)
         self.assertEqual((row.before, row.after), (['review'], ['review', 'surveys.view', 'surveys.edit']))
@@ -158,7 +161,9 @@ class TableMoves(TestCase):
         cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def test_add_to_admins_applies_the_preset_and_says_it_opens_the_admin_pages(self):
-        rev = make_admin('reviewer', owning_org=self.org)
+        """S6b, owner Q1: Add offers MEMBERS only (an invitee is refused `not_arrived`), so the person
+        added has signed in."""
+        rev = make_working_admin('reviewer', owning_org=self.org)
         _, dry = sta.change(rev.pk, sta.ADMINS, 'add', by=self.lead, dry_run=True)
         self.assertTrue(dry['opens_admin_pages'])
         target, _ = sta.change(rev.pk, sta.ADMINS, 'add', by=self.lead)
@@ -181,7 +186,8 @@ class TableMoves(TestCase):
         self.assertEqual((target.permissions, st.tables(target)), (['review'], ('reviewers',)))
 
     def test_add_to_reviewers_keeps_the_v2_part(self):
-        a = make_admin('admin', owning_org=self.org, pre_s4=True)   # S4: the admin preset (Q-E), not 0101's grant
+        """S6b, owner Q1: only a member (signed in) is added; an invitee is refused `not_arrived`."""
+        a = make_working_admin('admin', owning_org=self.org, pre_s4=True)   # S4: the admin preset (Q-E)
         target, plan = sta.change(a.pk, sta.REVIEWERS, 'add', by=self.lead)
         target.refresh_from_db()
         self.assertEqual(target.permissions, ['review', *ADMIN, *v2.ADMIN_PRESET_V2])

@@ -21,7 +21,7 @@ named), who are never listed - inside the same open-cases query, so the query co
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import staff_tables
+from . import staff_membership, staff_tables
 from .models import PartnerAdmin, PartnerOrganisation
 from .staff_fence import PROGRAMME_STAFF_ROLES
 from .views_admin import PartnerAdminMixin, scholarship_staff
@@ -35,7 +35,7 @@ class StaffListView(PartnerAdminMixin, APIView):
         admin = self.get_admin(request)
         if not staff_tables.opens_door(admin, 'team_roster'):
             return Response({'error': 'Access denied'}, status=403)
-        people = (PartnerAdmin.objects.select_related('mentor', 'owning_organisation')
+        people = (staff_membership.annotate(PartnerAdmin.objects).select_related('mentor', 'owning_organisation')
                   .filter(archived_at=None, first_seen_at__isnull=False, role__in=LISTED_ROLES)
                   .order_by('name', 'id'))
         archived_of = 'every' if admin.is_super else admin.owning_organisation_id   # TD-630

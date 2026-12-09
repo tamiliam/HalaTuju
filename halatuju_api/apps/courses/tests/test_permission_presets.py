@@ -53,6 +53,7 @@ import jwt
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions as sp
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship.tests.factories import make_admin
@@ -561,6 +562,7 @@ class GoldenTable(TestCase):
         try:
             return self._sign(a, 'admin_signed', admin_signed_email='maker@elsewhere.test')
         finally:
+            staff_membership.erase_history(checker)   # S6a: the membership FK is PROTECT; erase as the real path does
             checker.delete()
 
     def probe_sign_the_approval(self, a):

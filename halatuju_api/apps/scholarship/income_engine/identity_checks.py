@@ -110,13 +110,21 @@ def chain_link_status(application) -> str:
     → 'match'; an amber one (an exact name + a far child number) → 'pending', never a confirm; a
     red one → 'mismatch' (the chain needs the child's name to pass, so it never newly reds). The
     case-page chip (`doc_checks.student_bc_check`) reads the same rule, so the two agree."""
-    from .match_bands import chained_link, link_status, score_row
+    from .match_bands import link_status
+    return link_status(chain_link_rows(application)['link'])
+
+
+def chain_link_rows(application) -> dict:
+    """The two rows `chain_link_status` decides on — the certificate's child row and the chain's
+    green parent row — and their link (`match_bands.chained_rows`). Request #90 reads their
+    colours for the reason line; ONE scoring, shared with the decision."""
+    from .match_bands import chained_rows, score_row
     f = _doc_fields(_bc_doc(application))
     profile = getattr(application, 'profile', None)
     child = score_row((f.get('bc_child_name', '') or '').strip(), f.get('bc_child_nric', ''),
                       (student_name_for_link(application), getattr(profile, 'name', '') or ''),
                       getattr(profile, 'nric', '') or '')
-    return link_status(chained_link(child))
+    return chained_rows(child)
 
 
 def student_income_ic_check(doc):

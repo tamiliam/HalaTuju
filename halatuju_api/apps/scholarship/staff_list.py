@@ -7,7 +7,7 @@ Staff tab draws, in a FIXED number of queries for the whole page, never one per 
   unfinished work     `staff_work.unfinished_counts` (one per Admins registry entry, open cases, scholars)
   photos              `staff_photo.team_cards` (one, plus one batch signing call), `photo_url` ONLY: no phone
                       and no email on this list (O9, O16)
-  sole org admins     `staff_delete_rules.sole_org_admin_ids` (one, and only for a super with one listed)
+  sole org admins     `staff_delete_rules.sole_org_admin_ids` (none: counted from the rows, whole organisations)
   mentor records      two (assignments, sessions), only when a mentor login is on the page
 
 Row fields:
@@ -86,7 +86,7 @@ def list_rows(caller, admins, archived_of=None):
     waiting = staff_work.unfinished_counts(admins, archived_of)
     if archived_of is not None:
         waiting, archived_open = waiting
-    sole, records = courses_public.sole_org_admin_ids(caller, admins), _mentor_records(admins)
+    sole, records = courses_public.sole_org_admin_ids(caller, admins, whole=True), _mentor_records(admins)
     out = []
     for a in admins:
         footprint = works.get(a.pk, {})

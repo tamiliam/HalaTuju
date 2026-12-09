@@ -36,7 +36,7 @@ class TestWhoIsListed(_StaffList):
         self.suspended = _joined('reviewer', self.org, is_active=False)
         self.member = _joined('member', self.org)
         self.mentor = _joined('mentor', self.org)
-        self.waiting = make_admin('reviewer', owning_org=self.org)                  # never signed in
+        self.waiting = make_admin('reviewer', owning_org=self.org, first_seen_at=None)                  # never signed in
         self.archived = _joined('reviewer', self.org)
         PartnerAdmin.objects.filter(pk=self.archived.pk).update(archived_at=NOW(), is_active=False)
         self.partner = _joined('partner', self.org)

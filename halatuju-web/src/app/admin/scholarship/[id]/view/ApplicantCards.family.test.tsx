@@ -64,9 +64,10 @@ describe('ApplicantCards — the student\'s family answers (request #45)', () =>
     expect(s.getByText('scholarship.nextSteps.story.cardA.prof.unemployed', { exact: false })).toBeTruthy()
     expect(s.getByText('scholarship.nextSteps.story.cardA.prof.hawker', { exact: false })).toBeTruthy()
     expect(s.getByText('Lorry helper', { exact: false })).toBeTruthy()
-    // who earns: a badge on each working member, and the household line
+    // who earns: a badge on each working member. TD-962: no "Household earners" line beside them.
     expect(s.getAllByText('admin.scholarship.familyAnswers.earns')).toHaveLength(2)
-    expect(s.getByText(/scholarship\.nextSteps\.story\.cardA\.mother, scholarship\.nextSteps\.story\.cardA\.role\.brother/)).toBeTruthy()
+    expect(s.queryByText(/familyAnswers\.earners/)).toBeNull()
+    expect(s.queryByTestId('no-earner-line')).toBeNull()
     // the declared monthly wage and the non-earning reason + since
     expect(s.getByText('admin.scholarship.familyAnswers.declared{"amount":"900"}')).toBeTruthy()
     expect(s.getByText(/notWorkingSince\{"since":"03\/2025"\}/)).toBeTruthy()
@@ -76,12 +77,58 @@ describe('ApplicantCards — the student\'s family answers (request #45)', () =>
   it('names the single STR-route earner', () => {
     renderCard({ mother_occupation: 'cleaner', income_route: 'str', income_earner: 'mother' })
     expect(section().getAllByText('admin.scholarship.familyAnswers.earns')).toHaveLength(1)
+    expect(section().queryByTestId('no-earner-line')).toBeNull()
   })
 
   it('says "Not filled in yet" when the student has not answered, with no earners line', () => {
     renderCard()
     expect(section().getByText('admin.scholarship.familyAnswers.notFilled')).toBeTruthy()
     expect(section().queryByText(/familyAnswers\.earners/)).toBeNull()
+  })
+})
+
+// TD-962 (owner, 8 Dec 2026): the "Household earners" line shows ONLY when the student answered
+// and nobody earns. In every other case the "Earns" tags already say who earns.
+describe('ApplicantCards — the "Household earners" line (TD-962)', () => {
+  const FAMILY = { father_occupation: 'unemployed', mother_occupation: 'homemaker' }
+  const line = () => section().queryByTestId('no-earner-line')
+
+  it.each([
+    ['salary route, no working member', { income_route: 'salary', income_working_members: [] }],
+    ['STR route, no earner named', { income_route: 'str', income_earner: '' }],
+  ])('nobody earns (%s): the line shows and says no one is named', (_name, answers) => {
+    renderCard({ ...FAMILY, ...answers } as Partial<AdminScholarshipDetail>)
+    expect(line()!.textContent).toBe('admin.scholarship.familyAnswers.earners: admin.scholarship.familyAnswers.noEarner')
+    expect(section().queryByText('admin.scholarship.familyAnswers.earns')).toBeNull()
+  })
+
+  it.each([
+    ['salary route', { income_route: 'salary', income_working_members: ['mother'] }],
+    ['STR route', { income_route: 'str', income_earner: 'mother' }],
+  ])('someone earns (%s): no line, the "Earns" tag names the earner', (_name, answers) => {
+    renderCard({ ...FAMILY, mother_occupation: 'hawker', ...answers } as Partial<AdminScholarshipDetail>)
+    expect(line()).toBeNull()
+    expect(section().queryByText(/familyAnswers\.earners/)).toBeNull()
+    expect(section().getAllByText('admin.scholarship.familyAnswers.earns')).toHaveLength(1)
+  })
+
+  it('not answered yet (no income route): no line', () => {
+    renderCard(FAMILY)
+    expect(line()).toBeNull()
+    expect(section().queryByText(/familyAnswers\.earners/)).toBeNull()
+  })
+
+  it('keeps the tick warnings as they are, with no line', () => {
+    renderCard({
+      ...FAMILY, income_route: 'salary', income_working_members: ['father', 'brother'],
+      earner_tick_warnings: [
+        { member: 'father', kind: 'not_working', occupation: 'unemployed' },
+        { member: 'brother', kind: 'not_listed' },
+      ],
+    } as Partial<AdminScholarshipDetail>)
+    expect(section().getByTestId('earner-tick-warning-father').textContent).toContain('familyAnswers.tickDisagrees')
+    expect(section().getByTestId('earner-tick-warning-brother').textContent).toContain('familyAnswers.tickNotListed')
+    expect(line()).toBeNull()
   })
 })
 

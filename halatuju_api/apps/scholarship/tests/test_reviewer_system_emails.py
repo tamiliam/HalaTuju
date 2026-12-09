@@ -21,6 +21,7 @@ from rest_framework.test import APIClient
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship import emails as emails_mod
 from apps.scholarship import reviewer_system_emails as sysmail
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 URL = '/api/v1/admin/reviewers/system-emails/'
@@ -38,10 +39,10 @@ class _Base(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='sys', name='System Emails Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='sys-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@sys.test')
+            owning_organisation=cls.org, name='Dina', email='dina@sys.test', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='sys-rv', role='reviewer', is_active=True,
-            owning_organisation=cls.org, name='Anand', email='anand@sys.test')
+            owning_organisation=cls.org, name='Anand', email='anand@sys.test', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import staff_activity, staff_activity_backfill as backfill
 from apps.scholarship.models import (
@@ -62,13 +63,14 @@ class TestH1QcAcceptIsNotRebuiltFromStampsThatDisagree(_Backfill):
 class TestM1AnEmailMapsOnlyToARowThatExistedAtTheTime(_Backfill):
 
     def test_a_deleted_ops_mailbox_is_not_credited_to_its_successor(self):
-        old = make_admin('admin', owning_org=self.org, email='ops@example.test')
+        old = make_admin('admin', owning_org=self.org, email='ops@example.test', first_seen_at=None)
         _created(old, EARLIER)
         AssignmentEvent.objects.create(application=self.app, to_admin=self.qc,
                                        by_email='ops@example.test')
         AssignmentEvent.objects.update(created_at=LONG_AGO)
+        staff_membership.erase_history(old)   # the erase path: the role rows first (PROTECT)
         old.delete()                                            # it had no recorded work
-        new = make_admin('admin', owning_org=self.org, email='ops@example.test')   # today
+        new = make_admin('admin', owning_org=self.org, email='ops@example.test', first_seen_at=None)   # today
         report = backfill.run(apply=True)
         self.assertFalse(_rebuilt(V.ASSIGNED).filter(actor=new).exists())
         self.assertEqual(report['skipped'][(str(V.ASSIGNED), backfill.EMAIL_HOLDER_LATER)], 1)
@@ -112,6 +114,8 @@ class TestL2AQcRejectIsOneRow(_Backfill):
         # (Windows' clock tick), so the back-fill could credit them. Make them clearly later.
         if self.app.assigned_to_id:
             _created(self.app.assigned_to, timezone.now() + timedelta(hours=1))
+            PartnerAdmin.objects.filter(pk=self.app.assigned_to_id).update(first_seen_at=None)   # as recorded
+        PartnerAdmin.objects.filter(pk__in=(self.qc.pk, self.oa.pk)).update(first_seen_at=None)   # as recorded
         reopen = DecisionReopen.objects.create(application=self.app, reopened_by='qc@example.test',
                                                reason='x')
         DecisionReopen.objects.filter(pk=reopen.pk).update(created_at=LONG_AGO)
@@ -192,7 +196,7 @@ class TestL5TheReaderNeverAnswers500(TestCase):
 
     def test_odd_digits_and_huge_ids_are_400(self):
         import base64
-        me = make_admin('reviewer', owning_org=make_org())
+        me = make_admin('reviewer', owning_org=make_org(), first_seen_at=None)
         huge = base64.urlsafe_b64encode(f'{NOW.isoformat()}|{10 ** 30}'.encode()).decode()
         naive = base64.urlsafe_b64encode(b'2026-01-01T00:00:00|5').decode()
         for params, code in (({'limit': '²'}, 'bad_limit'), ({'limit': '٣'}, 'bad_limit'),

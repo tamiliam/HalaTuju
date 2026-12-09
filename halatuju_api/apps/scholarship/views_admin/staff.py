@@ -106,8 +106,8 @@ class AdminStaffPermissionsView(_AdminBase):
         if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
             return None, None, self._deny_role()
         # T3: the profile and the mentor link ride on this query (the person page's `person` block).
-        target = (PartnerAdmin.objects.select_related('reviewer_profile', 'mentor')
-                  .filter(pk=admin_id).first())
+        target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
+                  .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
         fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
         if target is None or not fence(admin, target):
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},
@@ -140,7 +140,7 @@ class AdminStaffPermissionsView(_AdminBase):
                          'preset': list(sp.preset_for(target.role)), 'manageable': manageable,
                          # M1a (owner O12, addendum): each table's own preset, for that table's "Custom".
                          'table_presets': staff_tables_admin.table_presets(target),
-                         'permissions': list(sp.resolve(target)),
+                         'permissions': list(sp.on_record(target)),
                          'custom': sp.is_custom(target), 'keys': list(spa.editable_keys()),
                          # M2b D9: the v2 page keys by group (`v2_keys`) and the stored ones (`v2_held`).
                          **spa.v2_editor(target, admin),
@@ -321,9 +321,10 @@ class AdminTeamCandidatesView(_AdminBase):
     (a super: every organisation, or ``?organisation=<id>``) the caller may act on, not in that table,
     whom an Add would accept. Revoked / inactive people and other organisations' are never listed.
 
-    An invitee who has never signed in STAYS addable here (owner, 2026-12-02) — they are not working
-    staff anywhere else, so the row carries ``signed_in`` (the one `staff_lifecycle.has_signed_in`
-    rule) and the sheet labels a False one "Not signed in yet"."""
+    An invitee who has never signed in is still LISTED, flagged ``signed_in`` False (the one
+    `staff_lifecycle.has_signed_in` rule; the sheet labels it "Not signed in yet"), but an Add of them is
+    refused ``not_arrived`` (S6b, owner: Invite > Sign-in > Membership > Role): they join the role they
+    were invited to at first sign-in, and only a member holds a role."""
 
     def get(self, request, table):
         from apps.courses import staff_permissions as sp

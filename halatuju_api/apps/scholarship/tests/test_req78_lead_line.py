@@ -24,7 +24,7 @@ def _income(str_check, *, rel='mismatch', earner='mother'):
     """The STR route's income fact, with only the reads stubbed: the earner's IC reads, the
     relationship step returns `rel` (appending its real item), and the STR reads as `str_check`."""
     def relationship(application, earner, student_name, name, deferred, present, evidence, gap, review,
-                     ic_nric=''):
+                     ic_nric='', trail=None):
         if rel == 'mismatch':
             review.append(verdict_income_str._item('birth_cert_mismatch'))
         return rel

@@ -346,10 +346,11 @@ const RULE15_SWEPT_PARTS = [
   'src/app/admin/scholarship/[id]/view/AssignAndWitness.tsx',
   'src/app/admin/scholarship/[id]/view/BlockersPanel.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionBar.tsx',
-  // Case header P3: the header, its facts line and banners, the Contact box and its two icon buttons.
+  // Case header P3: the header, its facts line and banners, the Support card and the two icon buttons
+  // beside the parent phone.
   'src/app/admin/scholarship/[id]/view/CaseHeader.tsx', 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx',
   'src/app/admin/scholarship/[id]/view/HeaderBanners.tsx', 'src/app/admin/scholarship/[id]/view/IconFact.tsx',
-  'src/app/admin/scholarship/[id]/view/ContactBox.tsx', 'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
+  'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
   'src/app/admin/scholarship/[id]/view/GuardianCorrect.tsx',
   'src/app/admin/scholarship/[id]/view/GuardianCallRecord.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionCard.tsx',
@@ -1359,7 +1360,7 @@ const PILL_SITES: Record<string, number> = {
   // Owner 2026-11-25: the list shows the status only, the chip is gone again (-1).
   'src/app/admin/scholarship/page.tsx': 3,
   // TD-844 (2 Dec): the reviewer card gains the "not signed in yet" label, in the place of the status pill (+1).
-  'src/app/admin/organisation/team/page.tsx': 2, 'src/app/sponsor/(portal)/page.tsx': 2,
+  'src/app/admin/organisation/team/page.tsx': 1, 'src/app/sponsor/(portal)/page.tsx': 2,
   'src/app/sponsor/(portal)/my-students/[id]/page.tsx': 2, 'src/app/sponsor/(portal)/students/page.tsx': 2,
   'src/components/admin/ScholarActivity.tsx': 1,   // sprint P1: the Activity tab's All · Notes · System filter
   'src/app/admin/scholarship/[id]/view/FactsInDoubt.tsx': 2,   // LL2b: the "AI said" / "Reviewer said" pills; + the QC Pass/Fail choice

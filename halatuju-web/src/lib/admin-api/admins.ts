@@ -66,8 +66,13 @@ export interface AdminItem {
   /** M1b (TD-606): their unfinished payment runs, served on the Admins list only; the tip of a Remove greyed
    *  `run_in_progress` names it. */
   runs_in_progress?: number
+  /** S6b: the role a never-signed-in invitee was invited to; null for everyone else. A display word only:
+   *  it grants nothing, and an invitee is not a member (Invite > Sign-in > Membership > Role). */
+  intended_role?: string | null
   /** The invitation behind this person. Null when they predate the record. */
   invitation?: {
+    /** The invitation's own id (null-safe); the Waiting to reply screen will act on it. */
+    id?: number | null
     /** Decided by the server (`invitations.status_of`); never re-derived on this side. */
     status: 'invited' | 'expired' | 'no_reply' | 'accepted' | 'revoked'
     sent_at: string | null
@@ -98,8 +103,6 @@ export interface TeamCandidate {
   lead: boolean
   /** A mentor's own login: added, they join the team as staff. */
   mentor_only: boolean
-  /** False = invited and never signed in: still addable, labelled "Not signed in yet" (2026-12-02). */
-  signed_in: boolean
   tables: string[]
   consequences: string[]
 }
@@ -378,7 +381,7 @@ export async function getStaffPermissions(adminId: number, options?: ApiOptions)
 }
 
 /** Save a set, or with `dryRun` ask what saving it would do. A refusal throws with the server's
- *  sentence and its `code` (`has_open_cases`, `would_leave_people`, `never_grantable`, …).
+ *  sentence and its `code` (`has_open_cases`, `never_grantable`, …).
  *  M2b: `permissions` is the WHOLE set, today's keys and the v2 page keys together, so it says `v2: true`
  *  (a tab without the flag keeps the stored v2 keys untouched). S2 / M4a: `powers: true` says the set carries
  *  `organisation.admin` as the screen means it (a tab without the flag keeps a held key). */
@@ -391,7 +394,9 @@ export async function saveStaffPermissions(adminId: number, permissions: string[
 /** Suspend (`revoke`) or restore a staff sign-in. A refusal throws with `code` and the whole body
  *  (`self`, `last_org_admin`, `has_scholars` with `scholars_now`). */
 export async function revokeAdmin(adminId: number, action: 'revoke' | 'restore', options?: ApiOptions) {
-  return adminMutate<unknown>(`/api/v1/admin/admins/${adminId}/revoke/`, 'PATCH', { action }, options)
+  // S6b: a never-signed-in invitee is DELETED by Revoke (`deleted`); `login: 'failed'` = the row is gone but
+  // their sign-in could not be removed (the screen says so).
+  return adminMutate<{ message?: string; deleted?: boolean; login?: string } | undefined>(`/api/v1/admin/admins/${adminId}/revoke/`, 'PATCH', { action }, options)
 }
 
 /** Re-send a partner's sign-in details, rotating their temporary password. The new password goes
@@ -405,8 +410,12 @@ export async function resendAdminInvite(adminId: number, options?: ApiOptions) {
     body: JSON.stringify({}),
   })
   if (!res.ok) {
+    // S6b: the `code` stays on the error (`no_intended_role`, `invite_record_failed`), so the screen words it.
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.error || `Resend failed: ${res.status}`)
+    const err = new Error(body.error || `Resend failed: ${res.status}`) as Error & { code?: string; status?: number }
+    err.code = body.code || ''
+    err.status = res.status
+    throw err
   }
   return res.json() as Promise<{ message: string; emailed: boolean }>
 }

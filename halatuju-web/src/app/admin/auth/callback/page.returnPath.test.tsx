@@ -71,3 +71,18 @@ it('under StrictMode (the effect runs twice) every landing is the remembered cas
   await waitFor(() => expect(replace).toHaveBeenCalledTimes(2))
   expect(replace.mock.calls.map((c) => c[0])).toEqual([CASE, CASE])
 })
+
+it('S6b: a sign_in_retry answer says try again, never "no access", and Try again re-asks', async () => {
+  let healed = false   // the test router mock is a new object per render, so the effect may re-run; answer by state
+  global.fetch = jest.fn().mockImplementation(async () => ({
+    json: async () => (healed ? ROLE : { code: 'sign_in_retry' }),
+  })) as unknown as typeof fetch
+  const { findByText, findByTestId, queryByText } = render(<AdminAuthCallbackPage />)
+  await findByText('errors.signInRetry')
+  expect(queryByText('errors.noAdminAccess')).toBeNull()
+  expect(replace).not.toHaveBeenCalled()
+  const { fireEvent } = await import('@testing-library/react')
+  healed = true
+  fireEvent.click(await findByTestId('callback-try-again'))
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(adminLanding(ROLE)))
+})

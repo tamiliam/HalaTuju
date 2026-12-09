@@ -35,19 +35,19 @@ class SchedulingServiceTests(TestCase):
     def setUpTestData(cls):
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            name='Rohini', email='rohini@example.com')
+            name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.other_reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev2-uid', role='reviewer', is_active=True,
-            name='Bala', email='bala@example.com')
+            name='Bala', email='bala@example.com', first_seen_at=timezone.now())
         cls.viewer = PartnerAdmin.objects.create(
             supabase_user_id='view-uid', role='admin', is_active=True,
-            name='Viewer', email='viewer@example.com')
+            name='Viewer', email='viewer@example.com', first_seen_at=timezone.now())
         # A senior 'qc' reviewer — assignable + reviews its assigned cases (2026-07). Must be
         # able to propose interview times on a case assigned to it (regression: a stale role
         # tuple in scheduling._can_review blocked this with 'not_reviewer' — 2026-07-10).
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='qc-uid', role='qc', is_active=True,
-            name='Sampel', email='qc@example.com')
+            name='Sampel', email='qc@example.com', first_seen_at=timezone.now())
         # A 'partner' (org rep) is never a review target — the genuine not_reviewer case.
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
@@ -763,7 +763,7 @@ class ReminderCronTests(TestCase):
     def setUpTestData(cls):
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            name='Rohini', email='rohini@example.com')
+            name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.cohort = make_cohort(code='c', name='B40', year=2026)
         cls.profile = make_student(
             supabase_user_id='stud', nric='030303-14-1234', name='Priya')
@@ -1004,10 +1004,10 @@ class SchedulingEndpointTests(TestCase):
             name='Super', email='super@example.com')
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            owning_organisation=org, name='Rohini', email='rohini@example.com')
+            owning_organisation=org, name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.other_reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev2-uid', role='reviewer', is_active=True,
-            owning_organisation=org, name='Bala', email='bala@example.com')
+            owning_organisation=org, name='Bala', email='bala@example.com', first_seen_at=timezone.now())
         cls.profile = make_student(
             supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 

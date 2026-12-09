@@ -46,10 +46,10 @@ class _Base(TestCase):
         cls.org_b = PartnerOrganisation.objects.create(code='req-b', name='Org B')
         cls.oa_a = PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OrgAdmin A', email='oaa@x.com')
+            owning_organisation=cls.org_a, name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
         cls.oa_b = PartnerAdmin.objects.create(
             supabase_user_id='oa-b', role='org_admin', is_active=True,
-            owning_organisation=cls.org_b, name='OrgAdmin B', email='oab@x.com')
+            owning_organisation=cls.org_b, name='OrgAdmin B', email='oab@x.com', first_seen_at=timezone.now())
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='sup', role='super', is_active=True,
             name='Super', email='sup@x.com')
@@ -57,7 +57,7 @@ class _Base(TestCase):
         for role in ('admin', 'reviewer', 'qc', 'finance'):
             PartnerAdmin.objects.create(
                 supabase_user_id=f'{role}-a', role=role, is_active=True,
-                owning_organisation=cls.org_a, name=role, email=f'{role}@x.com')
+                owning_organisation=cls.org_a, name=role, email=f'{role}@x.com', first_seen_at=timezone.now())
         PartnerAdmin.objects.create(
             supabase_user_id='partner-a', role='partner', is_active=True,
             org=cls.org_a, name='partner', email='partner@x.com')
@@ -138,7 +138,7 @@ class TestFlagOff(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='req-off', name='Off')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='oa-off', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OA', email='oa@off.com')
+            owning_organisation=cls.org, name='OA', email='oa@off.com', first_seen_at=timezone.now())
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='sup-off', role='super', is_active=True,
             name='S', email='s@off.com')

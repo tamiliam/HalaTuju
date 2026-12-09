@@ -8,6 +8,7 @@ address never saved. The page now sends `paused` only for someone who reviews ca
 permission rule is unchanged and pinned here. Synthetic data only.
 """
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import ReviewerProfile
@@ -58,7 +59,7 @@ class TestTheFullSave(TestCase):
         self.assertEqual(ReviewerProfile.objects.get(partner_admin=mentor).city, 'Kuala Lumpur')
 
     def test_a_staff_member_who_mentors_but_does_not_review_saves_both_steps(self):
-        officer = make_admin('admin', owning_org=self.org)
+        officer = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now())   # S6b: a member mentors
         self.assertFalse(officer.has_perm('review'))
         r = authed_client(self.lead).post(STAFF, {'admin_id': officer.pk}, format='json')
         self.assertEqual(r.status_code, 201, r.content)

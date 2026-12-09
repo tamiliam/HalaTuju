@@ -96,6 +96,19 @@ CREDIT_CALLERS = ('sponsors_editor_a',)
 #: has ONE open assignment (mentor_a's), so the test moves it to them inside a rolled-back block.
 MENTOR_CALLERS = ('mentor_a', 'mentor_unassigned_a', 'mentor_past_a', 'staff_mentor_view_a')
 
+#: S6b-2c' (owner 6 Dec, Invite > Sign-in > Membership > Role): the three callers that prove the order at every
+#: door. Not manifest columns: `test_access_matrix` sweeps them against `member_a`'s answer (the self doors
+#: only: profile, sign-in, role). `invitee_pending` holds an open staff invitation, has never signed in, and
+#: carries the keys an old invite wrote (an invitee holds none: only a member does); `member_no_role` is a
+#: bare signed-in member with no open membership; `reviewer_all_off` is in Reviewers with every switch off
+#: (owner Q5: listed there, yet refused at every Reviewer door).
+PENDING_CALLERS = ('invitee_pending', 'member_no_role', 'reviewer_all_off', 'invitee_d2')
+#: S6b-2d: `invitee_d2` is a pending invitee AFTER D2 bucket 1 (`prune_never_signed_in`): bare `member`, no keys,
+#: never signed in, an open staff invitation carrying its intended role (reviewer). Swept with the three above.
+#: `keys_no_join` (TD-947) is signed in and holds the `review` key on its row, but has NO membership (owner Q8: a
+#: key alone seats nobody). Not a manifest column: `test_access_matrix` records what it opens, as it stands.
+KEYS_NO_JOIN = 'keys_no_join'
+
 #: Callers that authenticate with a shared secret instead of a JWT. They carry no JWT, so on every
 #: other route they ARE the anonymous caller (only the three internal views read these headers —
 #: `cron.py` X-Cron-Secret, `cron.py` X-Vircle-Secret, `intake.py` X-Twilio-Signature).
@@ -530,6 +543,20 @@ def build_world():
     from apps.courses.models import PartnerAdmin
     PartnerAdmin.objects.update(first_seen_at=now)
 
+    # S6b-2c': the order's three callers, made AFTER the stamp above (the invitee must stay never-signed-in).
+    w.invitee_pending = make_admin('admin', owning_org=w.org_a, first_seen_at=None, joined=False)
+    Invitation.objects.create(
+        audience='staff', email=w.invitee_pending.email, name='Waiting', code=f'am-pending-{w.org_a.pk}',
+        expires_at=now + datetime.timedelta(days=7), partner_admin=w.invitee_pending)
+    w.member_no_role = make_admin('member', owning_org=w.org_a)
+    w.reviewer_all_off = make_admin('reviewer', owning_org=w.org_a, permissions=[])
+    # S6b-2d: D2 bucket 1's shape (role bare, keys none, still never signed in, the invitation keeps the role).
+    w.invitee_d2 = make_admin('member', owning_org=w.org_a, first_seen_at=None, permissions=[])
+    Invitation.objects.create(
+        audience='staff', email=w.invitee_d2.email, name='Waiting', role='reviewer', code=f'am-d2-{w.org_a.pk}',
+        expires_at=now + datetime.timedelta(days=7), partner_admin=w.invitee_d2)
+    w.keys_no_join = make_admin('reviewer', owning_org=w.org_a, permissions=['review'], joined=False)
+
     # ── one client per caller ──
     w.clients = {}
     for role in JWT_ROLES:
@@ -541,6 +568,6 @@ def build_world():
     for role in SECRET_ROLES:
         w.clients[role] = APIClient(raise_request_exception=False)
     for role in ('admin_granted_a', *WRITERS_WITHOUT_A_READ, *PAYMENT_CALLERS, *CREDIT_CALLERS, *SCHOLAR_CALLERS,
-                 *MONEY_CALLERS, *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
+                 *MONEY_CALLERS, *PENDING_CALLERS, KEYS_NO_JOIN, *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
         w.clients[role] = authed_client(getattr(w, role), APIClient(raise_request_exception=False))
     return w

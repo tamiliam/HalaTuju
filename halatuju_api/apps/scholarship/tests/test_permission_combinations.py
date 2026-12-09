@@ -13,6 +13,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.programme_overview import sections_for
@@ -81,11 +82,15 @@ class TestReviewerPlusSpending(pe._Base):
 class TestFinancePlusReview(pe._FinanceBase):
     """Open question 1 (owner, 2026-10-19): a Finance person GIVEN Review sees the files of the
     students ASSIGNED to them — never the others — and the funding summary they already read keeps
-    exactly its key set."""
+    exactly its key set.
+
+    S6b, owner Q8: a key alone never seats anyone, so the person given Review is also ADDED to Reviewers
+    (a join), as the Add sheet does; before S6b the `review` key seated them."""
 
     def setUp(self):
         super().setUp()
         _grant(self.finance, ['payments_approve', 'review'])
+        staff_membership.join(self.finance, staff_membership.REVIEWER)
         ScholarshipApplication.objects.filter(pk=self.app_a.pk).update(assigned_to=self.finance)
 
     def test_the_assigned_file_opens(self):
@@ -239,8 +244,12 @@ class TestSafetyRulesHoldForCustomSets(pe._FinanceBase):
         # are assignable now too. M2d A1: only somebody who has signed in, so every target has.
         PartnerAdmin.objects.filter(pk__in=[self.qc.pk, self.maker.pk, self.finance.pk, self.reviewer.pk]).update(
             first_seen_at=date(2026, 7, 1))
+        # S6b, owner Q8: a key alone never seats anyone. The admin given QC is a Reviewer because they
+        # were ADDED (a join), not by the `qc` key; the reviewer losing Review stays one (Q5).
         _grant(self.qc, ['see_all', 'qc'])                  # the qc preset, written out
-        _grant(self.maker, ['see_all', 'qc'])                  # an admin given QC: a Reviewer by `qc`
+        _grant(self.maker, ['see_all', 'qc'])                  # an admin given QC ...
+        self.assertFalse(may_assign_to(self.approver, self.maker))   # ... by the key alone: not seated
+        staff_membership.join(self.maker, staff_membership.REVIEWER)   # ... and added to Reviewers
         _grant(self.reviewer, ['spending'])                    # a reviewer with Review taken away
         for target in (self.qc, self.maker):
             self.assertTrue(may_assign_to(self.approver, target), target.role)
@@ -250,6 +259,8 @@ class TestSafetyRulesHoldForCustomSets(pe._FinanceBase):
         for target in (self.reviewer, self.finance):
             self.assertFalse(may_assign_to(self.approver, target), target.role)
         _grant(self.finance, ['payments_approve', 'review'])
+        self.assertFalse(may_assign_to(self.approver, self.finance))   # Q8: Review alone seats nobody
+        staff_membership.join(self.finance, staff_membership.REVIEWER)
         self.assertTrue(may_assign_to(self.approver, self.finance))
         # The endpoint answers the same: a non-Reviewer is `bad_assignee`, as an unknown id is.
         from apps.scholarship.views_admin.verdict import AdminAssignReviewerView

@@ -10,6 +10,7 @@ from apps.scholarship import emails
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
 from apps.scholarship.services import admin_reject, score_application
 from apps.scholarship.shortlisting import evaluate
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 REVIEWER, VIEWER = 'rej-reviewer', 'rej-viewer'
@@ -110,7 +111,7 @@ class TestAdminRejectService(TestCase):
     def setUpTestData(cls):
         cls.cohort = _cohort()
         cls.admin = PartnerAdmin.objects.create(
-            supabase_user_id='svc-admin', role='reviewer', is_active=True, name='A', email='admin@x.com')
+            supabase_user_id='svc-admin', role='reviewer', is_active=True, name='A', email='admin@x.com', first_seen_at=timezone.now())
 
     def _app(self, status):
         p = StudentProfile.objects.create(supabase_user_id=f'u{StudentProfile.objects.count()}')
@@ -154,8 +155,8 @@ class TestAdminRejectEndpoint(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = _cohort()
-        PartnerAdmin.objects.create(supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='R', email='r@x.com')
-        PartnerAdmin.objects.create(supabase_user_id=VIEWER, role='admin', is_active=True, name='V', email='v@x.com')
+        PartnerAdmin.objects.create(supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='R', email='r@x.com', first_seen_at=timezone.now())
+        PartnerAdmin.objects.create(supabase_user_id=VIEWER, role='admin', is_active=True, name='V', email='v@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

@@ -11,6 +11,7 @@ organisation would say that a school is an access scope — which is the confusi
 surface-partition sprint exists to have corrected.
 """
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
@@ -32,9 +33,10 @@ def _programme(org, code, active=True, **names):
 
 
 def _admin(uid, org=None, role='org_admin', super_=False):
+    # Signed in (`first_seen_at`): a never-signed-in invitee is refused this door (S6b-2c').
     return PartnerAdmin.objects.create(
         supabase_user_id=uid, email=f'{uid}@example.com', name=uid,
-        role='super' if super_ else role, is_active=True, owning_organisation=org,
+        role='super' if super_ else role, is_active=True, owning_organisation=org, first_seen_at=timezone.now(),
     )
 
 

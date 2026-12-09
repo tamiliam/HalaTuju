@@ -24,6 +24,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import (
     closure, invitations, source_invite, source_witness, staff_activity, staff_lifecycle,
@@ -151,8 +152,9 @@ class TestTheWriter(_Base):
 
     def test_the_actor_deleted_takes_their_rows_with_them(self):
         """D6: the list is own-only, so it goes with the person (CASCADE)."""
-        gone = make_admin('reviewer', owning_org=self.org)
+        gone = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         staff_activity.record(gone, V.FIRST_SIGN_IN)
+        staff_membership.erase_history(gone)   # S6a: what the erase path does first (the PROTECT)
         gone.delete()
         self.assertNoRows()
 
@@ -263,7 +265,7 @@ class TestBestEffort(_Base):
     def test_a_first_sign_in_still_succeeds(self):
         for label, failure in self._each_failure():
             with self.subTest(label):
-                newcomer = make_admin('reviewer', owning_org=self.org)
+                newcomer = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
                 with failure():
                     resp = authed_client(newcomer).get('/api/v1/admin/role/')
                 self.assertEqual(resp.status_code, 200, resp.content)
@@ -552,7 +554,7 @@ class TestWitness(_Base):
 class TestThePeopleActions(_Base):
 
     def test_first_sign_in_and_the_invitation_it_accepts(self):
-        newcomer = make_admin('reviewer', owning_org=self.org)
+        newcomer = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         inv = invitations.create_or_refresh(
             audience='staff', email=newcomer.email, name=newcomer.name, role='reviewer',
             organisation=self.org, partner_admin=newcomer)
@@ -569,12 +571,12 @@ class TestThePeopleActions(_Base):
         self.assertEqual(StaffActivity.objects.count(), 2)
 
     def test_a_first_sign_in_with_no_invitation_writes_only_the_sign_in(self):
-        newcomer = make_admin('qc', owning_org=self.org)
+        newcomer = make_admin('qc', owning_org=self.org, first_seen_at=None)
         authed_client(newcomer).get('/api/v1/admin/role/')
         self.assertOneRow(V.FIRST_SIGN_IN, newcomer)
 
     def test_invitation_sent_on_a_staff_resend(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         with mock.patch('apps.courses.staff_reinvite.reissue_credential',
                         return_value=('Temp-pass-123', None)), \
                 mock.patch('apps.courses.views_staff.send_partner_welcome_email', return_value=True):
@@ -587,7 +589,7 @@ class TestThePeopleActions(_Base):
 
     def test_invitation_sent_on_a_source_resend(self):
         source = make_source(organisation=self.org)
-        target = make_admin('source_partner', owning_org=self.org, source=source)
+        target = make_admin('source_partner', owning_org=self.org, source=source, first_seen_at=None)
         with mock.patch('apps.courses.staff_reinvite.reissue_credential',
                         return_value=('Temp-pass-123', None)), \
                 mock.patch('apps.scholarship.emails.send_source_invitation_email',
@@ -617,7 +619,7 @@ class TestThePeopleActions(_Base):
         self.assertNoRows()
 
     def test_permissions_changed_on_the_editor(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         staff_permissions_admin.change_permissions(target.pk, ['review', 'spending'],
                                                    by=self.org_admin)
         row = self.assertOneRow(V.PERMISSIONS_CHANGED, self.org_admin, target, subject_type='staff')
@@ -625,12 +627,12 @@ class TestThePeopleActions(_Base):
 
     def test_a_role_change_keeps_the_keys_so_writes_no_permission_row(self):
         # Team tables T2 (review 2026-11-03): a switch out keeps the resolved keys exactly — nothing changed.
-        target = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'spending'])
+        target = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'spending'], first_seen_at=None)
         staff_lifecycle.change_role(target.pk, 'reviewer', by=self.org_admin)
         self.assertFalse(StaffActivity.objects.filter(verb=V.PERMISSIONS_CHANGED).exists())
 
     def test_a_save_that_changes_nothing_writes_nothing(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         staff_permissions_admin.change_permissions(target.pk, ['review'], by=self.org_admin)
         self.assertNoRows()
 
@@ -689,7 +691,7 @@ class TestThePeopleActions(_Base):
 
     def test_profile_updated_on_the_source_console(self):
         source = make_source(organisation=self.org)
-        user = make_admin('source_partner', owning_org=self.org, source=source)
+        user = make_admin('source_partner', owning_org=self.org, source=source)   # TD-946 r2: signed in
         resp = authed_client(user).patch(
             '/api/v1/admin/source/profile/',
             {'user': {'name': 'Kala Devi'}, 'source': {'phone': '03-1234 5678'}}, format='json')
@@ -698,7 +700,14 @@ class TestThePeopleActions(_Base):
                          {'fields': ['name', 'organisation']})
 
     def test_profile_updated_by_a_referral_partner(self):
-        partner = make_admin('partner', org=make_org())
+        partner = make_admin('partner', org=make_org())   # TD-946: a signed-in member; the contact is not theirs
+        resp = authed_client(partner).put('/api/v1/admin/profile/', {'name': 'New Name'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self.assertOneRow(V.PROFILE_UPDATED, partner, org=False).meta, {'fields': ['name']})
+
+    def test_profile_updated_by_a_referral_partner_changing_its_own_contact(self):
+        # TD-946 round 2: the referral partner is the contact's writer (an organisation admin no longer is).
+        partner = make_admin('partner', org=make_org(is_referral_partner=True))
         resp = authed_client(partner).put(
             '/api/v1/admin/profile/', {'name': 'New Name', 'org_phone': '03-555'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)

@@ -726,6 +726,8 @@ class TestTheStaffListsQueryBudget(TestCase):
             if not i % 2:                    # a finance person GIVEN review: a custom set
                 PartnerAdmin.objects.filter(pk=staff.pk).update(
                     permissions=['payments_approve', 'review'])
+                from apps.courses import staff_membership   # S6b: a key seats no one; they are ADDED
+                staff_membership.join(staff, 'reviewer')
         client = authed_client(make_working_admin('org_admin', owning_org=org))   # listed too: signed in
         url = f'/{route}'
         self.assertEqual(client.get(url).status_code, 200)            # warm-up, as above
@@ -841,7 +843,7 @@ class TestTheProgrammesLandingQueryBudget(TestCase):
         n = int(fixture.split('-')[-2])
         org = make_org()
         gifts = [make_programme(organisation=org) for _ in range(1 if 'mentor' in fixture else n)]
-        mentor = make_admin('mentor', owning_org=org)
+        mentor = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())   # S6b: a member
         for i in range(n if 'mentor' in fixture else len(gifts)):
             cohort = make_cohort(programme=gifts[i % len(gifts)])
             make_application('submitted', cohort=cohort)

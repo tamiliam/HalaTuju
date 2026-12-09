@@ -71,6 +71,38 @@ def manageable_if_restored(caller, target):
     return False
 
 
+def intended_role(target, *, open_only=False, invitations=None):
+    """THE ROLE A NEVER-SIGNED-IN BARE ROW WAS INVITED TO (S6b review R1/R5, one home). An S6b invitee is a
+    bare `member` (`staff_tables.invite_account`), so its label says nothing about who it will be: its OPEN
+    staff invitation's role does, else (``open_only`` False) its latest one's. Any other row: its label.
+    None = a bare invitee with no such invitation. Read by the four staff doors (`manageable_as_invited`),
+    the Resend (``open_only``: a revoked or accepted invitation is never reissued) and the Invitations
+    Cancel. One query for a bare never-signed-in row, none for any other.
+
+    S6b-2c: ``invitations`` (the target's `Invitation` rows, newest first, any audience) is a list a TABLE
+    preloaded in ONE query for all its rows (`views_admin._invitations_grouped`): then no query is made here."""
+    if target.role != 'member' or target.first_seen_at is not None:   # `staff_tables.BARE_ROLE`
+        return target.role
+    if invitations is None:
+        invitations = target.invitations.filter(audience='staff').exclude(role='').order_by('-created_at', '-pk')
+    staff = [i for i in invitations if i.audience == 'staff' and i.role]
+    role = next((i.role for i in staff if i.accepted_at is None and i.revoked_at is None), None)
+    if role or open_only:
+        return role
+    return staff[0].role if staff else None
+
+
+def manageable_as_invited(caller, target, invitations=None):
+    """`_staff_target_manageable`, with a bare invitee judged by its INTENDED role (`intended_role`), as the
+    Invitations Cancel judges it (S6b review R1): an org admin may not revoke, delete, re-send or re-invite
+    a super's org_admin invitee, whose bare row would otherwise pass the fence as a `member`. Asked by
+    Revoke, Delete (both halves), Resend and the re-invite's `staff_reinvite.may_reuse`. ``invitations``:
+    the target's preloaded rows (`intended_role`), so a TABLE asks it with no query per row."""
+    if not _staff_target_manageable(caller, target):
+        return False
+    return caller.is_super or (intended_role(target, invitations=invitations) or target.role) in _ORG_ADMIN_MANAGEABLE_ROLES
+
+
 def staff_target_readable(caller, target):
     """Whether ``caller`` may OPEN ``target``'s person page (GET only; O10, M1a §6). Wider than
     `_staff_target_manageable` by exactly the fellow organisation admins and themselves: an org admin

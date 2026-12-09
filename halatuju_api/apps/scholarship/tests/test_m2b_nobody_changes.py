@@ -16,6 +16,7 @@ from importlib import import_module
 
 from django.test import TestCase
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
@@ -114,6 +115,10 @@ class NobodyChanges(TestCase):
             plan = step.plan_row(a.role, a.permissions)
             if plan is not None:
                 PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
+        a = PartnerAdmin.objects.get(pk=a.pk)
+        if not a.is_super:   # S6b (Q8): then the D1 seed, as live: a key alone seats nobody, the seed joined them
+            for role in sorted(staff_membership.seat_roles(st.seated(a))):
+                staff_membership.join(a, role)
         return PartnerAdmin.objects.get(pk=a.pk)
 
     def test_every_shape_keeps_its_tables_its_keys_and_every_door(self):
