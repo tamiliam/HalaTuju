@@ -29,7 +29,7 @@ Design these tests assume (proposed; the builder may rename):
   * wrong_type comes from the CLASSIFIER (source_type 'unknown'). genuine/not_str comes from the
     separate GENUINENESS check (vision_fields['authenticity'].status). They are two signals, and
     the second can be missing ('' = unscored, flag off, or deferred) or 'suspect'. The owner's table
-    does not cover those, so FALLBACK_PROPOSED below needs the owner's word before the build.
+    did not cover those; the owner ruled them on 10 Dec ("gap 1", WRONG_TYPE_UNCLEAR below).
 
 KNOWN LIMIT (lead, read off the running services about 00:15 on 10 Dec 2026): GENUINENESS_MODEL is
 NOT SET on halatuju-api or the release-decisions job, and DOC_GENUINENESS_CHECK_ENABLED=1. So live STR
@@ -55,11 +55,11 @@ STR_SUBCODES = {'not_approved', 'unconfirmed', 'str_page_no_approval', 'not_an_s
 SALARY_ROUTE = ('not_approved', 'str_page_no_approval', 'rejected')
 UPLOAD_ROUTE = ('unconfirmed', 'not_an_str', 'stale', 'future', 'unreadable')
 
-#: NOT RULED: wrong_type with authenticity 'suspect' or '' (unscored). Proposed: the not_an_str
-#: action (upload the Semakan Status page). Asking for the status page is harmless: if the family's
+#: RULED (owner, 00:05 on 10 Dec 2026, "gap 1"): wrong_type with authenticity 'suspect' or '' (unscored)
+#: gets the not_an_str action (upload the Semakan Status page, like the sample). Why: if the family's
 #: STR is not approved, the new page reads not_approved and the salary-route advice follows. The
 #: other way round, telling a family with an approved STR to switch route, does harm.
-FALLBACK_PROPOSED = 'not_an_str'
+WRONG_TYPE_UNCLEAR = 'not_an_str'
 
 
 def _ctx(state, auth='genuine', read_year=None, this_year=2026):
@@ -94,11 +94,10 @@ class TestSubcodeFromFacts(TestCase):
         self.assertIsNone(_SALARY.search(help_engine.STR_SUBCODE_ACTION['not_an_str']))
 
     def test_wrong_type_with_no_clear_authenticity_uses_the_fallback(self):
-        # FALLBACK_PROPOSED stays pinned until the owner rules (lead asking, 10 Dec).
-        # NEEDS THE OWNER'S WORD (see FALLBACK_PROPOSED).
+        # Owner ruling "gap 1" (10 Dec): suspect or unscored -> the not_an_str action.
         for auth in ('suspect', ''):
             with self.subTest(auth=auth):
-                self.assertEqual(help_engine.str_subcode('wrong_type', auth), FALLBACK_PROPOSED)
+                self.assertEqual(help_engine.str_subcode('wrong_type', auth), WRONG_TYPE_UNCLEAR)
 
 
 class TestOneActionPerSubcode(TestCase):
