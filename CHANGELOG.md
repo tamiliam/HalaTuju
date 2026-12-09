@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: family list - the quiet days and the day-7 catch-up read the first submit date (2026-12-09)
+
+Post-review check (review round 3 note, lead ruling A). An old case sent back by the student's own edit and re-submitted after go-live keeps its first submit date (`first_submitted_at`), so the engine reads it as old. Two places still read the submit stamp alone and read such a case as new: `family_asks.family_raise_is_silent` (the quiet days) and `family_catch_up.catch_up_candidates` (the day-7 catch-up). Both now read "first submit date, else the submit stamp", the same as `family_earners.submitted_before_cut_off`. This changes only when an email goes out; no money, eligibility or identity rule moves. Tests: one new test in `test_family_quiet_asks.py` and one in `test_family_catch_up.py`. Docs: the `stage_facts` docstring (`verdict_context.py`) now names the one reader that compares an instant; `docs/deployment.md` step 1 says how to skip a migration that is already in the ledger. No migration.
+
 ### docs: family list - one engine version entry and the full migration list (2026-12-09)
 
 Lead ruling. The verdict engine version log (`model_versions/verdict_engine.json`) lists only versions that ship: the three family entries that never shipped (2026-12-06.1, 2026-12-06.2, 2026-12-07.1) are folded, word for word, into the one entry 2026-12-08.2, after Request #90's 2026-12-08.1. `docs/deployment.md` (family list go-live, step 1) now lists every migration of this release in order, each with its SQL and its ledger row: scholarship 0221, 0222, 0223, 0224 (choices only, no SQL), 0225 and courses 0104. No code change.

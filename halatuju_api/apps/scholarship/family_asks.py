@@ -32,8 +32,8 @@ FAMILY_EARNERS_LIVE_AT_PLACEHOLDER = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_t
 
 #: ⚠ Set to the end of the train day at the final rebase, as a NEW timezone-aware ``datetime(...)``
 #: literal (the guard refuses a value equal to the placeholder, or naive); if the train slips past it, move it in the same
-#: commit before deploy (docs/deployment.md, "Family list go-live", step 0). A case whose
-#: ``profile_completed_at`` is BEFORE this moment is an OLD case: for ``FAMILY_QUIET_DAYS`` after it,
+#: commit before deploy (docs/deployment.md, "Family list go-live", step 0). A case whose FIRST
+#: submit date (``family_raise_is_silent``) is BEFORE this moment is an OLD case: for ``FAMILY_QUIET_DAYS`` after it,
 #: a newly raised family ask does not clear its notify stamp. (Pattern: ``offer_sync.PICKER_COMPLETE_AT``.)
 FAMILY_EARNERS_LIVE_AT = FAMILY_EARNERS_LIVE_AT_PLACEHOLDER
 
@@ -78,14 +78,17 @@ def quiet_sync():
 def family_raise_is_silent(application, codes):
     """True when a sync that newly raised exactly ``codes`` (student-visible) must NOT clear the
     notify stamp: every code is a family ask, AND either the quiet pass is on or the case is old
-    (``profile_completed_at`` set and before ``FAMILY_EARNERS_LIVE_AT``) and it is still before
+    (its FIRST submit date, ``first_submitted_at`` else ``profile_completed_at``, set and before
+    ``FAMILY_EARNERS_LIVE_AT``; the same date ``family_earners.submitted_before_cut_off`` reads, so
+    an old case sent back and re-submitted after go-live stays old here too) and it is still before
     ``FAMILY_EARNERS_LIVE_AT + FAMILY_QUIET_DAYS``. Nothing raised → False."""
     codes = set(codes)
     if not codes or not codes <= FAMILY_ASK_CODES:
         return False
     if _QUIET.get():
         return True
-    submitted = getattr(application, 'profile_completed_at', None)
+    submitted = (getattr(application, 'first_submitted_at', None)
+                 or getattr(application, 'profile_completed_at', None))
     return (submitted is not None and submitted < FAMILY_EARNERS_LIVE_AT
             and timezone.now() < FAMILY_EARNERS_LIVE_AT + FAMILY_QUIET_DAYS)
 

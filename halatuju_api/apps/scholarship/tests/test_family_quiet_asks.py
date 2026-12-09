@@ -196,6 +196,31 @@ class TestTheRule(SimpleTestCase):
                             stack.enter_context(quiet_sync())
                         self.assertIs(family_raise_is_silent(self._case(3), {_FAMILY}), silent)
 
+    def test_the_first_submit_date_decides_old_or_new(self):
+        """Post-review check (lead ruling A, 9 Dec 2026): the rule reads ``first_submitted_at``, else
+        ``profile_completed_at``, as ``family_earners.submitted_before_cut_off`` does. An old case
+        sent back by the student's own edit and re-submitted after go-live stays old: silent until
+        go-live + 7 days, never at or after it. A case first sent at or after go-live stays new."""
+        edge = self.LIVE + FAMILY_QUIET_DAYS
+        old, late = self.LIVE - timedelta(days=3), self.LIVE + timedelta(days=2)
+        inside = edge - timedelta(microseconds=1)
+        rows = (   # (label, first submit date, submit stamp, the clock, silent?)
+            ('old, re-submitted, inside the 7 days', old, late, inside, True),
+            ('old, re-submitted, at day 7', old, late, edge, False),
+            ('old, re-submitted, after day 7', old, late, edge + timedelta(days=1), False),
+            ('old, sent back, not sent again yet', old, None, inside, True),
+            ('new, sent back and re-submitted', late, late + timedelta(days=1), inside, False),
+            ('first sent AT go-live, re-submitted', self.LIVE, late, inside, False),
+            ('no first date, old stamp (a row from before the field)', None, old, inside, True),
+            ('no first date, new stamp', None, late, inside, False),
+        )
+        with mock.patch(_LIVE_AT, self.LIVE):
+            for label, first, stamp, clock, silent in rows:
+                with self.subTest(case=label):
+                    case = SimpleNamespace(first_submitted_at=first, profile_completed_at=stamp)
+                    with mock.patch.object(family_asks.timezone, 'now', return_value=clock):
+                        self.assertIs(family_raise_is_silent(case, {_FAMILY}), silent)
+
 
 @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
 class _Stamped(c2._Base):

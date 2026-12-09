@@ -12,7 +12,10 @@ query-raised email. The stamp stays for good, even if the sweep then sends nothi
 sends mail or writes any new words.
 
 A case is a candidate only when ALL of these hold:
-  (a) ``profile_completed_at`` is set and before ``FAMILY_EARNERS_LIVE_AT`` (an old case);
+  (a) it is submitted now (``profile_completed_at`` is set) and its FIRST submit date
+      (``first_submitted_at``, else ``profile_completed_at``) is before ``FAMILY_EARNERS_LIVE_AT``
+      (an old case, read as ``family_asks.family_raise_is_silent`` reads it: an old case sent back
+      and re-submitted after go-live is still old);
   (b) the clock is at or after the day-7 line (before it nobody is selected);
   (c) an ask with a code in ``FAMILY_ASK_CODES`` is open and the student can see it (the same
       list the email counts, ``query_items.open_student_items``);
@@ -35,6 +38,7 @@ itself re-opens old family asks silently in the quiet days, and such a re-open k
 ``created_at``, so those students sit in that group too and had NO email. Leaving that group out
 with ``--ids`` can therefore miss an email; the default is to catch up both groups.
 """
+from django.db.models import Q
 from django.utils import timezone
 
 from . import family_asks
@@ -72,11 +76,13 @@ def catch_up_candidates(ids=(), now=None):
         return NOT_YET, []
     if not switch_is_on():
         return SWITCHED_OFF, []
+    live = family_asks.FAMILY_EARNERS_LIVE_AT
     qs = (ScholarshipApplication.objects
           .filter(_query_email_due_window(now),
+                  Q(first_submitted_at__lt=live)
+                  | Q(first_submitted_at__isnull=True, profile_completed_at__lt=live),
                   status__in=QUERY_SLA_ACTIVE_STATUSES,
                   profile_completed_at__isnull=False,
-                  profile_completed_at__lt=family_asks.FAMILY_EARNERS_LIVE_AT,
                   query_raised_notified_at__isnull=False,
                   query_raised_notified_at__lt=day_seven_line(),
                   family_catch_up_at__isnull=True,

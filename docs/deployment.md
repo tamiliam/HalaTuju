@@ -301,7 +301,9 @@ commands is ids, counts and roles only.
    **Also set `FAMILY_TICKS_KEPT_BEFORE`** (same file; owner ruling "old b", 8 Dec 2026) to the moment the release is CUT, in UTC, as a new `datetime(...)` literal: never the end of the day, never later than `FAMILY_EARNERS_LIVE_AT`. It must be timezone-aware (UTC) too, with `tzinfo=_tz.utc`; the process refuses to start in production with a naive date. Production will not start while it is the placeholder.
 1. **Migrations, by hand, before the API deploy.** Six migrations, in this order, in ONE transaction,
    each with its ledger row, after **the owner's yes**. The lead applies them. Skip any already in the
-   ledger. The new image reads these columns, so they come first. Check the DDL against the postgresql
+   ledger: check `django_migrations` FIRST, and take that migration's lines (its DDL and its ledger
+   row) out of the block by hand before the run. Inside the one transaction a repeated `ADD COLUMN`
+   fails and rolls back all six, so nothing is skipped for you. The new image reads these columns, so they come first. Check the DDL against the postgresql
    schema editor before the run (each file's docstring holds the same SQL).
 
    ```sql

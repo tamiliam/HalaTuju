@@ -201,6 +201,27 @@ class TestTheCatchUp(_Base):
         for case in (at_live, after):
             self.assertEqual(self._row(case), (self.told, None))
 
+    def test_an_old_case_re_submitted_after_go_live_is_selected(self):
+        """Post-review check (lead ruling A, 9 Dec 2026): rule (a) reads the FIRST submit date, as
+        ``family_asks.family_raise_is_silent`` does. An old case sent back by the student's own edit
+        and re-submitted after go-live has a submit stamp after go-live; its family ask was silent
+        in the quiet days, so the catch-up must pick it up. A case FIRST sent after go-live, with
+        the same submit stamp, stays out."""
+        again = self._case('A', submitted_days_ago=7)       # go-live is 8 days ago: stamp after it
+        new = self._case('B', submitted_days_ago=7)
+        ScholarshipApplication.objects.filter(pk=again.pk).update(
+            first_submitted_at=self.now - timedelta(days=20))
+        ScholarshipApplication.objects.filter(pk=new.pk).update(
+            first_submitted_at=self.now - timedelta(days=7))
+        with self._after_the_line():
+            reason, apps = family_catch_up.catch_up_candidates()
+            self.assertEqual((reason, [a.id for a in apps]), (None, [again.id]))
+            self.assertEqual(_run('--apply'), ON + 'Caught up 1 applications (notify stamp cleared, '
+                                                   f'catch-up stamped); ids={again.id}\n')
+        self.assertIsNone(self._row(again)[0])
+        self.assertIsNotNone(self._row(again)[1])
+        self.assertEqual(self._row(new), (self.told, None))
+
     def test_a_decided_or_later_case_is_not_selected(self):
         """Only the statuses the hourly sweep emails (profile_complete, interviewing) are in."""
         cases = [self._case(n, status=s) for n, s in (('A', 'awarded'), ('B', 'rejected'),
