@@ -35,7 +35,6 @@ export function spmBlockComplete(grades: Record<string, string>): boolean {
 }
 
 export function useSpmResultsBlock() {
-  const { locale } = useT()
   const [spmGrades, setSpmGrades] = useState<Record<string, string>>({})
   const [spmStream, setSpmStream] = useState<string>('science')
   const [spmAliranSubjects, setSpmAliranSubjects] = useState<string[]>(['', '', '', ''])
@@ -116,9 +115,9 @@ export function useSpmResultsBlock() {
   // Stream options sorted alphabetically by display name (locale-aware).
   const spmStreamPool = useMemo(() => {
     return [...(SPM_PREREQ_STREAM_POOLS[spmStream] || [])].sort((a, b) =>
-      getSubjectName(a.id, locale).localeCompare(getSubjectName(b.id, locale))
+      getSubjectName(a.id, 'ms').localeCompare(getSubjectName(b.id, 'ms'))
     )
-  }, [spmStream, locale])
+  }, [spmStream])
 
   const spmAllSelectedPrereq = useMemo(() => {
     const coreIds = SPM_PREREQ_COMPULSORY.map(s => s.id)
@@ -131,7 +130,9 @@ export function useSpmResultsBlock() {
   const spmElektifPool = useMemo(() => {
     const coreIds = SPM_PREREQ_COMPULSORY.map(s => s.id)
     const taken = [...coreIds, ...spmAliranSubjects.filter(Boolean)]
-    return SPM_ALL_ELECTIVE_SUBJECTS.filter(s => !taken.includes(s.id))
+    return SPM_ALL_ELECTIVE_SUBJECTS.filter(s => !taken.includes(s.id)).sort((a, b) =>
+      getSubjectName(a.id, 'ms').localeCompare(getSubjectName(b.id, 'ms'))
+    )
   }, [spmAliranSubjects])
 
   /** Store the block under the shared keys (the profile sync reads them). */
@@ -154,7 +155,7 @@ export type SpmResultsBlockState = ReturnType<typeof useSpmResultsBlock>
 
 /** The block itself. `step` is the section number the page shows beside its heading. */
 export default function SpmResultsBlock({ block, step }: { block: SpmResultsBlockState; step: number }) {
-  const { t, locale } = useT()
+  const { t } = useT()
   const {
     spmGrades, spmStream, spmAliranSubjects, spmElektifSlots, spmStreamPool, spmAllSelectedPrereq,
     spmElektifPool, handleSpmGradeChange, handleSpmStreamChange, handleSpmAliranChange,
@@ -236,7 +237,7 @@ export default function SpmResultsBlock({ block, step }: { block: SpmResultsBloc
                   {spmStreamPool
                     .filter(s => !spmAllSelectedPrereq.includes(s.id) || s.id === subjectId)
                     .map(s => (
-                      <option key={s.id} value={s.id}>{getSubjectName(s.id, locale)}</option>
+                      <option key={s.id} value={s.id}>{getSubjectName(s.id, 'ms')}</option>
                     ))}
                 </select>
                 {subjectId && (
@@ -282,7 +283,7 @@ export default function SpmResultsBlock({ block, step }: { block: SpmResultsBloc
                   {spmElektifPool
                     .filter(s => !spmElektifSlots.includes(s.id) || s.id === subjectId)
                     .map(s => (
-                      <option key={s.id} value={s.id}>{getSubjectName(s.id, locale)}</option>
+                      <option key={s.id} value={s.id}>{getSubjectName(s.id, 'ms')}</option>
                     ))}
                 </select>
                 {subjectId && (

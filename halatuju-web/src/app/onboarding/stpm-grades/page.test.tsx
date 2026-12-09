@@ -29,7 +29,10 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: jest.fn() }),
   usePathname: () => '/onboarding/stpm-grades',
 }))
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
+let mockLocale = 'en'
+jest.mock('@/lib/i18n', () => ({
+  useT: () => ({ t: (k: string) => k, locale: mockLocale, contentLocale: mockLocale }),
+}))
 /**
  * The server's calculator (`stpm_pngk.stpm_calculation`), faked by its contract: a PNGK only from
  * PA + three graded subjects, a merit only with a co-curriculum score too.
@@ -81,7 +84,68 @@ beforeEach(() => {
   localStorage.clear()
   push.mockClear()
   mockProfile = {}
+  mockLocale = 'en'
   mockCalculateCgpa.mockClear()
+})
+
+describe('request #91 — subject names are always Bahasa Melayu, A to Z', () => {
+  const texts = (select: HTMLSelectElement) =>
+    Array.from(select.options).filter((o) => o.value).map((o) => o.textContent as string)
+  const sortedBm = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b))
+  const selectOf = (placeholder: string) =>
+    screen.getAllByText(placeholder)[0].closest('select') as HTMLSelectElement
+
+  it.each(['en', 'ta'])('STPM stream and elective lists show BM names, sorted, with the reader in %s', (lang) => {
+    mockLocale = lang
+    localStorage.setItem(KEY_STPM_STREAM, 'science')
+    render(<StpmGradesPage />)
+
+    const stream = texts(selectOf('onboarding.stpmSelectSubject'))
+    expect(stream).toEqual(sortedBm(stream))
+    expect(stream[0]).toBe('Biologi')
+    expect(stream).toContain('Fizik')
+    expect(stream).not.toContain('Physics')
+    expect(stream).not.toContain('இயற்பியல்')
+
+    fireEvent.click(screen.getByText(/^\+ onboarding\.addElective$/))
+    const elective = texts(selectOf('onboarding.stpmElective'))
+    expect(elective).toEqual(sortedBm(elective))
+    expect(elective).toContain('Perakaunan')
+    expect(elective).not.toContain('Accounting')
+    expect(elective).not.toContain('PA')
+    expect(elective).not.toContain('Pengajian Am')
+  })
+
+  it('a saved STPM pick still shows as selected', () => {
+    mockLocale = 'ta'
+    localStorage.setItem(KEY_STPM_STREAM, 'science')
+    localStorage.setItem(KEY_STPM_GRADES, JSON.stringify({ PA: 'A', MATH_T: 'A', PHYSICS: 'A', CHEMISTRY: 'B' }))
+    render(<StpmGradesPage />)
+
+    const picked = screen
+      .getAllByText('onboarding.stpmSelectSubject')
+      .map((o) => (o.closest('select') as HTMLSelectElement).value)
+    expect(picked).toEqual(['MATH_T', 'PHYSICS', 'CHEMISTRY'])
+  })
+
+  it('the shared SPM block lists electives in BM A to Z, and keeps a saved pick selected', () => {
+    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(PREREQ))
+    localStorage.setItem(KEY_SPM_ELEKTIF, JSON.stringify(ELECTIVES))
+    localStorage.setItem(KEY_SPM_STREAM, 'science')
+    render(<StpmGradesPage />)
+
+    const selects = screen
+      .queryAllByText('onboarding.selectSubject')
+      .map((o) => o.closest('select') as HTMLSelectElement)
+    const elective = selects[4]
+    expect(elective.value).toBe('ekonomi')
+    const names = texts(elective)
+    expect(names).toEqual(sortedBm(names))
+    expect(names).toContain('Ekonomi')
+    expect(names).not.toContain('Economics')
+    const aliran = texts(selects[0])
+    expect(aliran).toEqual(sortedBm(aliran))
+  })
 })
 
 describe('the SPM-prerequisite section rebuilds from the durable record', () => {

@@ -59,7 +59,7 @@ function StreamIcon({ stream, active }: { stream: string; active: boolean }) {
 
 export default function GradesInputPage() {
   const router = useRouter()
-  const { t, contentLocale } = useT()
+  const { t } = useT()
 
   // Stream selection (merged into this page).
   // ⚠ NO DEFAULT — DO NOT PUT 'science' BACK. It used to start here, and the four stream slots
@@ -174,9 +174,9 @@ export default function GradesInputPage() {
   const streamPool = useMemo(
     () =>
       [...(SPM_STREAM_POOLS[stream] || [])].sort((a, b) =>
-        getSubjectName(a.id, contentLocale).localeCompare(getSubjectName(b.id, contentLocale))
+        getSubjectName(a.id, 'ms').localeCompare(getSubjectName(b.id, 'ms'))
       ),
-    [stream, contentLocale]
+    [stream]
   )
   const selectedAliranIds = aliranSubjects.filter(Boolean)
   const coreIdsList = SPM_CORE_SUBJECTS.map((s) => s.id)
@@ -185,9 +185,9 @@ export default function GradesInputPage() {
   const elektifPool = useMemo(() => {
     const excluded = new Set([...coreIdsList, ...selectedAliranIds])
     return SPM_ALL_ELECTIVE_SUBJECTS.filter((s) => !excluded.has(s.id)).sort((a, b) =>
-      getSubjectName(a.id, contentLocale).localeCompare(getSubjectName(b.id, contentLocale))
+      getSubjectName(a.id, 'ms').localeCompare(getSubjectName(b.id, 'ms'))
     )
-  }, [selectedAliranIds, contentLocale])
+  }, [selectedAliranIds])
 
   const addElektifSlot = () => {
     if (elektifSlots.length < MAX_SPM_ELECTIVES) {
@@ -322,7 +322,7 @@ export default function GradesInputPage() {
             {SPM_CORE_SUBJECTS.map((subject) => (
               <CoreSubjectGrade
                 key={subject.id}
-                label={getSubjectName(subject.id, contentLocale)}
+                label={getSubjectName(subject.id, 'ms')}
                 value={grades[subject.id] || ''}
                 onChange={(grade) => handleGradeChange(subject.id, grade)}
                 onClear={() => handleGradeClear(subject.id)}
@@ -540,7 +540,7 @@ function CompactSubjectRow({
   onGradeChange: (grade: string) => void
   onRemove: () => void
 }) {
-  const { t, contentLocale } = useT()
+  const { t } = useT()
   const excludeSet = new Set(excludeIds)
   const options = pool.filter((s) => !excludeSet.has(s.id))
 
@@ -554,7 +554,7 @@ function CompactSubjectRow({
       >
         <option value="">{t('onboarding.selectSubject')}</option>
         {options.map((s) => (
-          <option key={s.id} value={s.id}>{getSubjectName(s.id, contentLocale)}</option>
+          <option key={s.id} value={s.id}>{getSubjectName(s.id, 'ms')}</option>
         ))}
       </select>
 

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
+
+- On the three pages where a student enters results (`onboarding/grades`, `onboarding/stpm-grades`, `onboarding/higher-grades`), subject names now always show in Bahasa Melayu, whatever language the reader chose, and every subject list is sorted A to Z by the Bahasa Melayu name. Headings, hints and buttons still follow the reader's language. The shared SPM block's elective list was not sorted before; now it is.
+- No stored data changes: subject ids and keys are the same.
+- Known side effect: a Tamil reader now sees the Bahasa Melayu STPM subject names on the STPM results page, not the Tamil names. SPM names were already in Bahasa Melayu for Tamil.
+- The application review summary and the course requirement cards still follow the reader's language (the owner chose the 3 pages only).
+- Tests: new cases in the three page test files (BM names for English and Tamil readers, A to Z order, a saved pick stays selected).
+
 ### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
 
 - New `halatuju_api/docs/card-points-system.html`: the versioned KEY document for chip weights, points, card bands and what blocks consent (owner, 9 Dec). Version 1.2 adds: every red card blocks before submit with no exceptions (owner Q1-Q3 "a"); the 50-case replay gate before any Phase 2 band change goes live (owner "a"); the Academic Rule not met boundary, ic_service_down as a system block, and the SPM/STPM slip IC rule until the reads capture it (lead).

@@ -8,7 +8,7 @@ import FlowHeader from '@/components/FlowHeader'
 import { PHONE_GUTTER, PHONE_ROWS } from '@/lib/phoneSection'   // rule 15 (Mobile M4c)
 import StpmSubjectRow, { StpmCountTag } from '@/components/StpmSubjectRow'
 import { MUET_BANDS } from '@/lib/subjects'
-import { STPM_SUBJECTS, stpmSubjectLabel, STPM_GRADES } from '@/lib/stpmResultsSubjects'
+import { STPM_SUBJECTS, STPM_GRADES } from '@/lib/stpmResultsSubjects'
 import { calculateCgpa, type StpmCgpaResult } from '@/lib/api'
 import SpmResultsBlock, { useSpmResultsBlock } from '@/components/SpmResultsBlock'
 import { keepOneHigherLocally } from '@/lib/resultsLocal'
@@ -21,7 +21,7 @@ type Stream = 'science' | 'arts'
 
 export default function StpmGradesPage() {
   const router = useRouter()
-  const { t, contentLocale } = useT()
+  const { t } = useT()
 
   const [stream, setStream] = useState<Stream | null>(null)
   const [stpmGrades, setStpmGrades] = useState<Record<string, string>>({ PA: '' })
@@ -57,12 +57,12 @@ export default function StpmGradesPage() {
     if (!stream) return []
     return STPM_SUBJECTS.filter(
       s => s.stream === stream || s.stream === 'both'
-    )
+    ).sort((a, b) => a.name.localeCompare(b.name))
   }, [stream])
 
   // All non-PA subjects for the elective slot (any stream)
   const allOptionalSubjects = useMemo(() => {
-    return STPM_SUBJECTS.filter(s => s.id !== 'PA')
+    return STPM_SUBJECTS.filter(s => s.id !== 'PA').sort((a, b) => a.name.localeCompare(b.name))
   }, [])
 
   const handleStreamChange = (newStream: Stream) => {
@@ -261,7 +261,7 @@ export default function StpmGradesPage() {
                       <option value="">{t('onboarding.stpmSelectSubject')}</option>
                       {streamSubjects
                         .filter(s => !allSelected.includes(s.id) || s.id === subjectId)
-                        .map(s => <option key={s.id} value={s.id}>{stpmSubjectLabel(s, contentLocale)}</option>)}
+                        .map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   }
                   grade={subjectId ? gradeSelect(subjectId) : undefined}
@@ -279,7 +279,7 @@ export default function StpmGradesPage() {
                       <option value="">{t('onboarding.stpmElective')}</option>
                       {allOptionalSubjects
                         .filter(s => !allSelected.includes(s.id) || s.id === electiveSubject)
-                        .map(s => <option key={s.id} value={s.id}>{stpmSubjectLabel(s, contentLocale)}</option>)}
+                        .map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   }
                   grade={electiveSubject ? gradeSelect(electiveSubject) : undefined}
