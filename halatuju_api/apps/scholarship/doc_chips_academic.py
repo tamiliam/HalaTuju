@@ -188,6 +188,74 @@ def higher_rows(doc, c):
     return type_rows(doc) + _cap(rows, gf, cap, HIGHER_CAPPED)
 
 
+# ── key document v1.1 (request #90), SHADOW (P2a: nothing live calls these) ─────────────────
+# halatuju_api/docs/card-points-system.html, "Grade and CGPA chips: colour by consequence". On top of
+# ``slip_rows`` / ``higher_rows``:
+# - Results / CGPA that cannot be read are RED (reason 'unreadable': a must-have value cannot be read).
+# - A typed grade / CGPA that differs is AMBER, reason 'mismatch' (student action fix_entry), while the
+#   document still meets the rule; RED, reason 'rule_not_met', when the caller says the document breaks
+#   the gift's results rule (``rule_broken``). This module reads no rule (P2b brings the helper).
+# - An IC No chip (field 'ic'). No slip or higher-results read stores an IC number today, so the caller
+#   passes the word it has ('' = not read: grey, reason 'not_read'); a red Type caps it red like the rest.
+V11_MISMATCH = 'mismatch'
+V11_RULE_NOT_MET = 'rule_not_met'
+_V11_VALUE_FIELDS = ('results', 'cgpa')
+_V11_IC = {'match': 'verified', 'partial': 'partial', 'mismatch': 'not', 'unreadable': 'partial'}
+
+
+def _v11_value(status, reason, rule_broken):
+    """(status, reason) of a Results / CGPA row by colour of consequence."""
+    if rule_broken:
+        return 'not', V11_RULE_NOT_MET
+    if reason == 'unreadable':
+        return 'not', 'unreadable'
+    if reason == V11_MISMATCH:
+        return 'partial', V11_MISMATCH
+    return status, reason
+
+
+def _v11_ic_row(ic_status, cap_reason):
+    if cap_reason is not None:
+        return ('ic', 'not', cap_reason, True)
+    w = _word(ic_status) or ''
+    if w == 'not_printed':
+        return ('ic', 'unknown', 'not_printed', False)
+    return ('ic', _V11_IC.get(w, 'unknown'), w or 'not_read', False)
+
+
+def _v11(rows, ic_status, rule_broken):
+    cap = next((why for field, st, why, capped in rows if capped), None)
+    if cap is None:
+        cap = next((why for field, st, why, _c in rows if field == 'type' and st == 'not'), None)
+    out = [(f, *_v11_value(st, why, rule_broken), False) if f in _V11_VALUE_FIELDS and not capped
+           else (f, st, why, capped) for f, st, why, capped in rows]
+    return out + [_v11_ic_row(ic_status, cap)]
+
+
+def v11_slip_rows(doc, c, ic_status='', rule_broken=False):
+    """The SPM slip's rows under key document v1.1 (see above)."""
+    return _v11(slip_rows(doc, c), ic_status, rule_broken)
+
+
+def v11_higher_rows(doc, c, ic_status='', rule_broken=False):
+    """The higher results' rows under key document v1.1 (see above)."""
+    return _v11(higher_rows(doc, c), ic_status, rule_broken)
+
+
+def v11_student_action(field, state, reason, capped, deferred=False):
+    """``student_action`` plus v1.1: an amber Results / CGPA that differs from what was typed asks the
+    student to fix her entry; a red unreadable one asks for a clearer copy; a broken rule asks nothing
+    she can upload (we_check: the note names the rule)."""
+    if field in _V11_VALUE_FIELDS and not capped:
+        if reason == V11_MISMATCH and state == 'amber':
+            return 'fix_entry'
+        if reason == 'unreadable' and state == 'red':
+            return 'reupload'
+        if reason == V11_RULE_NOT_MET:
+            return 'we_check'
+    return student_action(field, state, reason, capped, deferred=deferred)
+
+
 # ── Phase B: the semester result and the school-leaving certificate ─────────────────────────
 
 # Name / School / IC No of both (the engine words of ``semester_check`` / ``student_school_leaving_check``).

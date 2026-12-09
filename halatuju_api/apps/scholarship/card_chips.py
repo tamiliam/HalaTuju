@@ -1,0 +1,146 @@
+"""The ONE chip adapter of the card points (ruling Q7, one source of truth): it builds the key document v1.1
+(request #90) chips of the Identity, Academic and Pathway cards from the documents' STORED reads, through
+the same serializer words and chip modules the screens use, and hands them to ``card_points``.
+Key document: halatuju_api/docs/card-points-system.html. SHADOW in P2a: only the band-shift report calls it.
+
+No storage, no URL, no network: it never calls the serializer's ``get_download_url`` (a signed storage URL)
+and never re-reads a document, so the offline replay (netguard) can run it. It calls only the serializer's
+read-word methods (``get_vision_*_verdict``, ``get_authenticity``, ``get_academic_check``,
+``get_higher_check``, ``get_pathway_check``), which read the stored ``vision_fields`` and the profile.
+
+A document still being read gives no colour (no rows, no points) and sets the card's ``waiting`` flag, a
+display word only (ruling Q4): never stored, never a band. A required document that is not there counts as
+every chip red (``missing``).
+"""
+from __future__ import annotations
+
+from . import card_points, requirements
+from .card_blocks import CARDS
+from .doc_chips_academic import read_check, v11_higher_rows, v11_slip_rows
+from .doc_chips_identity import v11_ic_rows
+from .doc_chips_offer import is_empty, is_unread, v11_offer_rows
+from .document_snapshot import latest_doc, snapshot_unless_open
+
+#: The live verdict's disqualifier codes that are a Pathway rule failing (key document: a funded or
+#: overseas place, a private institution, a start year outside the intake). ``offer_not_official`` is
+#: NOT one: under v1.1 a not-official offer is a red Type, so Can't verify.
+PATHWAY_RULE_CODES = frozenset({'pathway_funded_or_abroad', 'pathway_offer_private',
+                                'pathway_start_year_outside'})
+#: Of those, the ones that mean the letter's COURSE breaks a rule (Course red).
+COURSE_RULE_CODES = frozenset({'pathway_funded_or_abroad', 'pathway_offer_private'})
+
+
+def _serializer():
+    from .serializers.documents import ApplicantDocumentSerializer
+    return ApplicantDocumentSerializer()
+
+
+def doc_payload(doc, serializer=None) -> dict:
+    """The serializer words the chip modules read, for ONE stored document (no download URL)."""
+    s = serializer or _serializer()
+    return {
+        'doc_type': doc.doc_type,
+        'vision_fields': doc.vision_fields if isinstance(doc.vision_fields, dict) else {},
+        'authenticity': s.get_authenticity(doc),
+        'vision_name_verdict': s.get_vision_name_verdict(doc),
+        'vision_nric_verdict': s.get_vision_nric_verdict(doc),
+        'academic_check': s.get_academic_check(doc),
+        'higher_check': s.get_higher_check(doc),
+        'pathway_check': s.get_pathway_check(doc),
+    }
+
+
+def _missing(track):
+    return {'track': track, 'rows': [], 'missing': True, 'waiting': False}
+
+
+def _entry(track, rows, waiting=False):
+    return {'track': track, 'rows': [] if waiting else list(rows), 'missing': False, 'waiting': waiting}
+
+
+def ic_entry(doc, s):
+    """The student's IC. Waiting: not read yet, or our outage left the read half-done (both words '')."""
+    if doc is None:
+        return _missing('ic')
+    p = doc_payload(doc, s)
+    waiting = doc.vision_run_at is None or (not p['vision_name_verdict'] and not p['vision_nric_verdict'])
+    return _entry('ic', [] if waiting else v11_ic_rows(p), waiting)
+
+
+def higher_track(doc) -> str:
+    """STPM has its own weights; Matric, Asasi and Diploma share one."""
+    return 'stpm' if getattr(doc, 'results_kind', '') == 'stpm' else 'higher'
+
+
+def slip_entry(doc, s):
+    if doc is None:
+        return _missing('spm_slip')
+    p = doc_payload(doc, s)
+    c = read_check(p)
+    return _entry('spm_slip', [] if c is None else v11_slip_rows(p, c), c is None)
+
+
+def higher_entry(doc, s):
+    if doc is None:
+        return _missing('higher')
+    track = higher_track(doc)
+    p = doc_payload(doc, s)
+    c = read_check(p)
+    return _entry(track, [] if c is None else v11_higher_rows(p, c), c is None)
+
+
+def offer_entry(doc, s, course_breaks_rule=False):
+    """The offer letter, and whether its Type chip is red (not an official offer)."""
+    if doc is None:
+        return _missing('offer'), False
+    p = doc_payload(doc, s)
+    c = p['pathway_check'] if isinstance(p['pathway_check'], dict) else {}
+    waiting = is_empty(c) or is_unread(c)
+    rows = [] if waiting else v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule)
+    type_red = any(r[0] == 'type' and r[1] == 'not' for r in v11_offer_rows(p, c))
+    return _entry('offer', rows, waiting), type_red
+
+
+def card_inputs(application, rule_codes=frozenset()) -> dict:
+    """``{card: {'routes', 'waiting', 'rule_not_met', 'type_red'}}`` for the cards this application is
+    asked for (a card with no required document is left out). ``rule_codes`` are the live verdict's
+    disqualifier codes (P2a: Rule not met comes from the live engine; P2b reads the documents)."""
+    s = _serializer()
+    out = {}
+    with snapshot_unless_open(application):
+        required = requirements.required_documents(application)
+        if 'ic' in required:
+            e = ic_entry(latest_doc(application, 'ic'), s)
+            out['identity'] = {'routes': [[e]], 'waiting': e['waiting'], 'rule_not_met': False,
+                               'type_red': False}
+        acad = []
+        if 'results_slip' in required:
+            acad.append(slip_entry(latest_doc(application, 'results_slip'), s))
+        if 'higher_results' in required:
+            acad.append(higher_entry(latest_doc(application, 'higher_results'), s))
+        if acad:
+            out['academic'] = {'routes': [acad], 'waiting': any(e['waiting'] for e in acad),
+                               'rule_not_met': False, 'type_red': False}
+        if 'offer_letter' in required:
+            rules = set(rule_codes) & PATHWAY_RULE_CODES
+            e, type_red = offer_entry(latest_doc(application, 'offer_letter'), s,
+                                      course_breaks_rule=bool(rules & COURSE_RULE_CODES))
+            out['pathway'] = {'routes': [[e]], 'waiting': e['waiting'], 'rule_not_met': bool(rules),
+                              'type_red': type_red}
+    return out
+
+
+def verdict_rule_codes(verdict) -> set:
+    """Every unresolved code of the live verdict (``build_verdict``), for ``card_inputs``."""
+    return {it.get('code') for f in (verdict or []) if isinstance(f, dict)
+            for it in (f.get('unresolved') or []) if isinstance(it, dict)}
+
+
+def shadow_scores(application, verdict) -> dict:
+    """``{card: card_points.card_score + 'type_red'}`` for Identity, Academic and Pathway."""
+    out = {}
+    for card, inp in card_inputs(application, verdict_rule_codes(verdict)).items():
+        score = card_points.card_score(inp['routes'], rule_not_met=inp['rule_not_met'], waiting=inp['waiting'])
+        if score is not None and card in CARDS:
+            out[card] = dict(score, type_red=inp['type_red'])
+    return out

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 phase 2 part P2a - the card points rules built beside the live engine (2026-12-09, branch feat/req90-phase2, not live, nothing live calls it)
+
+- Key document v1.1 (request #90; halatuju_api/docs/card-points-system.html). New: card_points.py (weights, scale, the route with fewer points), card_blocks.py (a red card blocks, a red chip alone does not, nothing added after submit, system blocks unchanged, contested reasons Q2 / Q3 with their own codes), card_chips.py (the one chip adapter, stored reads only, ruling Q7), v1.1 chip rules in doc_chips_identity / academic / offer, and the read-only band_shift_report command (counts and ids only; prints submitted_added_blocks=N, exits 1 when N > 0). build_verdict, consent_blockers, blockers.py, serializers and the web are unchanged; no version bump, no migration.
+
 ### fix: Request #90 phase 1 - the BC stamp guard, an honest STR + BC reason, and no submit block for blue / amber (2026-12-08, branch fix/req90-bc-stamp, not live)
 
 - Birth-certificate reader (`bc_parse.py`, new `BC_READER_VERSION` 2026-12-08.1, stamped on each read as `_bc_reader_version`): the certified-copy stamp ("DISAHKAN SALINAN ..." and the officer's name under it) is cut out of the child band by geometry before the child name and date of birth are read. A band holding only the stamp gives no name (an honest failure, not the officer's name). Mono and bilingual certificates share the code.

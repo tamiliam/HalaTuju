@@ -58,6 +58,15 @@ def ic_rows(doc):
     return rows
 
 
+def v11_ic_rows(doc):
+    """SHADOW (request #90 P2a; nothing live calls it): the own IC under key document v1.1 (request #90),
+    halatuju_api/docs/card-points-system.html. The same rows as ``ic_rows`` with ONE change: an unreadable
+    Name or IC No is RED (an unreadable must-have value is red; a wholly unreadable IC is Name red 3 +
+    IC No red 3 = 6, Can't verify). Owner A's amber stays on the live ``ic_rows`` until P2b."""
+    return [(key, 'not' if key in OWN_KEYS and not capped and reason == 'unreadable' else status, reason, capped)
+            for key, status, reason, capped in ic_rows(doc)]
+
+
 def wrong_card(c):
     """The display flag first (``link_display``), the engine's own flag when none is served."""
     return _truthy(_coalesce(_get(c, 'display_wrong_card'), _get(c, 'wrong_card')))

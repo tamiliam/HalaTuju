@@ -479,3 +479,44 @@ class OfferDryRunTests(TestCase):
         # Student pills: course unknown + no date (verified -> check), private letter (verified -> problem),
         # suspect (verified -> check, the Type chip), switched (verified -> check, Course amber).
         self.assertEqual(row['student_pill_changed'], 4)
+
+
+class V11OfferRowsTests(SimpleTestCase):
+    """Request #90 P2a: key document v1.1 (request #90). Name unreadable red, Course red when the course
+    breaks a rule, a blank Reporting date grey. ``offer_rows`` is unchanged."""
+
+    @staticmethod
+    def _st(rows):
+        return {r[0]: (r[1], r[2]) for r in rows}
+
+    def test_name_unreadable_is_red(self):
+        d = offer(name='unreadable')
+        self.assertEqual(self._st(F.v11_offer_rows(d, d['pathway_check']))['name'], ('not', 'unreadable'))
+        self.assertEqual(self._st(F.offer_rows(d, d['pathway_check']))['name'][0], 'partial')
+        self.assertEqual(F.v11_offer_student_action('name', 'red', 'unreadable', False), 'reupload')
+
+    def test_course_red_only_when_the_course_breaks_a_rule(self):
+        d = offer(pathway='mismatch')
+        c = d['pathway_check']
+        self.assertEqual(self._st(F.v11_offer_rows(d, c))['pathway'], ('partial', 'mismatch'))
+        self.assertEqual(self._st(F.v11_offer_rows(d, c, course_breaks_rule=True))['pathway'],
+                         ('not', 'rule_not_met'))
+        self.assertEqual(F.v11_offer_student_action('pathway', 'red', 'rule_not_met', False), 'we_check')
+
+    def test_under_a_red_type_course_stays_grey(self):
+        d = offer(auth='not_offer_letter')
+        rows = self._st(F.v11_offer_rows(d, d['pathway_check'], course_breaks_rule=True))
+        self.assertEqual(rows['type'][0], 'not')
+        self.assertEqual(rows['pathway'][0], 'unknown')
+
+    def test_blank_reporting_date_is_grey_not_shown(self):
+        d = offer(reporting_date='')
+        self.assertEqual(self._st(F.v11_offer_rows(d, d['pathway_check']))['reportingDate'],
+                         ('unknown', 'not_shown'))
+        self.assertEqual(self._st(F.offer_rows(d, d['pathway_check']))['reportingDate'][0], 'partial')
+
+    def test_everything_else_is_unchanged(self):
+        for kw in ({}, {'ic': 'not_printed'}, {'name': 'mismatch'}, {'name': 'pending', 'ic': 'pending'}):
+            with self.subTest(**kw):
+                d = offer(**kw)
+                self.assertEqual(F.v11_offer_rows(d, d['pathway_check']), F.offer_rows(d, d['pathway_check']))
