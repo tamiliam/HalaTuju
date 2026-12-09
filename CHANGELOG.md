@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - band_shift_report: an offer letter where only the Name cannot be read and the IC No is green (blocks today on offer_letter_unreadable; v1.1 gives Probable, no block, lead ruling 10 Dec) is counted and listed as an EXPECTED loss with its reason, apart from the unexpected losses; it never sets exit 1. Any case that raises an error now sets exit 1, and the submitted ones that errored are listed by id (submitted_errors).
 - Tests only beyond that: pin tests for both Name-only unreadable offer cases (IC No green: 3 points, Probable, no block; no IC printed: Name weight 2, 6 points, Can't verify, the block stays); the no-live-change scan also catches dotted shadow-module strings, a relative import_module and any use of the v11_* chip functions; a test for the chosen_pathway normalising. No engine, chip or live code changed.
+- Guard-test fixes (no allowlist, skip or exception added): band_shift_report reads the wholly-unreadable offer rule through card_chips (new offer_letter_wholly_unreadable, ruling Q7) and no longer imports a chip module; the chip dry-run guard's expected list names the three v1.1 offer functions, with a test that they run for real and are refused inside the guard; the chip-words catalog lists the academic row field 'ic' (generator plus regenerated chip_words.json, that one entry only).
 
 ### fix: Request #90 phase 2 review round 1 fixes (2026-12-09, branch fix/req90-p2-r1, shadow only, not live)
 

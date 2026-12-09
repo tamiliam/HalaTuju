@@ -88,8 +88,9 @@ def _word(value) -> str:
 def offer_name_only_unreadable_ic_green(app) -> bool:
     """True when the latest offer letter's STORED read has Name 'unreadable' and IC No 'match' (green), and
     the letter is not wholly unreadable. The same words the chips and today's gate read (the serializer's
-    ``pathway_check``). Report only: it changes no band and no block."""
-    from apps.scholarship.doc_chips_offer import v11_wholly_unreadable
+    ``pathway_check``). Report only: it changes no band and no block. The chip rule is read through
+    ``card_chips``, the one adapter allowed to import the chip modules (ruling Q7)."""
+    from apps.scholarship.card_chips import offer_letter_wholly_unreadable
     from apps.scholarship.document_snapshot import latest_doc
     from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
     doc = latest_doc(app, 'offer_letter')
@@ -98,8 +99,7 @@ def offer_name_only_unreadable_ic_green(app) -> bool:
     c = ApplicantDocumentSerializer().get_pathway_check(doc)
     if not isinstance(c, dict):
         return False
-    vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
-    if v11_wholly_unreadable({'vision_fields': vf}, c):
+    if offer_letter_wholly_unreadable(doc, c):
         return False
     return _word(c.get('name')) == 'unreadable' and _word(c.get('ic')) == 'match'
 

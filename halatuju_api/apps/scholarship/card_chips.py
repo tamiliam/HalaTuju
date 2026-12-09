@@ -134,6 +134,14 @@ def offer_entry(doc, s, course_breaks_rule=False):
     return _entry('offer', rows, waiting), type_red
 
 
+def offer_letter_wholly_unreadable(doc, check) -> bool:
+    """``v11_wholly_unreadable`` on one stored offer letter and its ``pathway_check`` words, for the
+    band-shift report: the report reads the chip rule through this adapter and never imports a chip module
+    itself (ruling Q7, the import fence). Same answer as ``offer_entry`` uses."""
+    vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
+    return v11_wholly_unreadable({'vision_fields': vf}, check)
+
+
 def card_inputs(application, rule_codes=frozenset()) -> dict:
     """``{card: {'routes', 'waiting', 'rule_not_met', 'type_red'}}`` for the cards this application is
     asked for (a card with no required document is left out). ``rule_codes`` are the live verdict's
