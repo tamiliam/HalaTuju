@@ -54,3 +54,36 @@ def test_a_leftover_row_answers_as_its_relabelled_self(world, route, method):
     got = {role: tuple(_code(world, role, route, method, shape) for shape in SHAPES) for role in LEFTOVER}
     moved = {role: dict(zip(SHAPES, codes)) for role, codes in got.items() if len(set(codes)) != 1}
     assert not moved, f'{method.upper()} {route}: a leftover row answers differently across D1 / D3: {moved}'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('role', sorted(sp.LEGACY_LABELS))
+def test_a_leftover_row_on_its_own_preset_is_not_custom(role):
+    """Display only (S6c part 2d): a leftover row holding exactly what its retired label held (D1's list,
+    `LEGACY_PRESETS`, plus the v2 part 0097 stored, `LEGACY_V2_PRESETS`) is not "Custom" and shows no chips; it is
+    weighed against its own label, as at S6b, never against its successor's preset. A key beyond it is a chip."""
+    from apps.courses import staff_permissions_v2 as v2
+    from apps.scholarship.tests.factories import make_admin, make_org
+    org = make_org()
+    on_preset = [*sp.LEGACY_PRESETS[role], *v2.LEGACY_V2_PRESETS.get(role, ())]
+    row = make_admin(role, owning_org=org, permissions=on_preset)
+    assert row.permissions == on_preset                       # the factory stored exactly the list
+    assert (sp.is_custom(row), sp.preset_diff(row)) == (False, ([], []))
+    held = list(sp.resolve(row))
+    row = make_admin(role, owning_org=org, permissions=[*on_preset, 'surveys.edit'])
+    assert sp.is_custom(row) and sp.preset_diff(row) == (['surveys.edit'], [])
+    assert list(sp.resolve(row)) == held                      # display only: the old keys are the same
+
+
+@pytest.mark.django_db
+def test_a_leftover_finance_row_may_mentor():
+    """S6c (as built in part 2): `staff_mentor.eligible` reads the label through `label_of`, so a signed-in
+    leftover `finance` row may mentor as the Admin it reads as (and a `qc` row as a Reviewer).
+    Owner, 9 Dec 2026 (choice A): Admin is Admin. An ex-Finance person who reads as Admin may be added as a
+    mentor by an org admin; nothing makes them one automatically. The 1 Nov 2026 'finance never mentors' rule
+    ended with the Finance label."""
+    from apps.scholarship import staff_mentor
+    from apps.scholarship.tests.factories import make_admin, make_org
+    org = make_org()
+    for role in ('finance', 'qc'):
+        assert staff_mentor.eligible(make_admin(role, owning_org=org)), role

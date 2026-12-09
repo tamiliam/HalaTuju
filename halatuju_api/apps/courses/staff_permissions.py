@@ -269,17 +269,26 @@ def is_custom(admin):
     if not (admin is not None and not admin.is_super and label_of(admin.role) in PRESETS
             and getattr(admin, 'permissions', None) is not None):
         return False
-    stored, preset = admin.permissions, preset_for(label_of(admin.role))
+    stored, preset = admin.permissions, _old_preset(admin.role)
     if isinstance(stored, (list, tuple)) and len(stored) == len(preset) and set(stored) == set(preset):
         return False      # S6a: the preset written out as a list
     old, v2_held, v2_preset = _two_parts(admin)
-    return not (label_of(admin.role) == 'admin' and old == preset_for('admin') and v2_held == v2_preset)
+    if admin.role in LEGACY_LABELS and isinstance(stored, (list, tuple)):
+        old = _ordered(k for k in stored if k in CATALOGUE)   # as written, no implied key: S6b showed qc ['qc'] Custom
+    return not ((admin.role == 'admin' or admin.role in LEGACY_LABELS) and old == preset and v2_held == v2_preset)
+
+
+def _old_preset(role):
+    """The old-key preset a row is weighed against: its role's; S6c: a leftover retired label's frozen
+    `LEGACY_PRESETS` (what it held, as at S6b), never its successor's — display only, no key moves."""
+    legacy = LEGACY_PRESETS.get(role)     # a lookup by label, as `preset_for`; the branch on it is `is_custom`'s
+    return _ordered(legacy) if legacy is not None else preset_for(role)
 
 
 def _two_parts(admin):
     """``(old keys, stored v2 keys, the role's v2 preset)`` — M2b compares each part to its own preset."""
     from . import staff_permissions_v2 as v2      # v2 imports this leaf: read lazily, no cycle
-    return on_record(admin), v2.stored_v2(admin), v2.V2_PRESETS.get(label_of(admin.role), ())
+    return on_record(admin), v2.stored_v2(admin), {**v2.V2_PRESETS, **v2.LEGACY_V2_PRESETS}.get(admin.role, ())
 
 
 def preset_diff(admin):
@@ -290,7 +299,7 @@ def preset_diff(admin):
     if not is_custom(admin):
         return [], []
     held, v2_held, v2_preset = _two_parts(admin)
-    preset = preset_for(label_of(admin.role))
+    preset = _old_preset(admin.role)
     return ([k for k in held if k not in preset] + [k for k in v2_held if k not in v2_preset],
             [k for k in preset if k not in held] + [k for k in v2_preset if k not in v2_held])
 

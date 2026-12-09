@@ -35,7 +35,7 @@ class DemotingAMigratedOrgAdmin(TestCase):
     def test_to_each_role_gives_that_roles_preset(self):
         # S6b (Invite > Sign-in > Membership > Role): only a MEMBER's role change moves the membership, so
         # the lead has signed in (a never-signed-in row holds no role in production: the D1 seed skips it).
-        for role in ('reviewer', 'admin', 'finance'):
+        for role in ('reviewer', 'admin'):   # S6c: `finance` is no choice now (see the test below)
             with self.subTest(role=role):
                 lead = make_working_admin('org_admin', owning_org=self.org, permissions=['review'])
                 self.assertEqual(lead.permissions, ['review', *ORG_ADMIN_MIGRATED])  # migrated by 0098, 0099
@@ -54,6 +54,19 @@ class DemotingAMigratedOrgAdmin(TestCase):
                 self.assertEqual((row.kind, row.role, row.changed_by_role, row.changed_by_email),
                                  ('role_change', role, 'django_admin', 'site-admin@example.test'))
                 self.assertEqual((row.before, row.after), (held, list(sp.preset_for(role))))
+
+    def test_a_retired_label_is_refused_by_the_form(self):
+        # S6c (TD-663): `finance` and `qc` left ROLE_CHOICES (migration 0104), so the Django admin form refuses
+        # them as an invalid choice: the demotion to `finance` this test once made is an impossible path now.
+        # The row is untouched and nothing is recorded.
+        lead = make_working_admin('org_admin', owning_org=self.org, permissions=['review'])
+        for role in sorted(sp.LEGACY_LABELS):
+            with self.subTest(role=role):
+                with self.assertRaisesRegex(AssertionError, 'invalid_choice'):
+                    admin_site_role_change(lead, role)
+                row = PartnerAdmin.objects.get(pk=lead.pk)
+                self.assertEqual((row.role, row.permissions), ('org_admin', lead.permissions))
+        self.assertFalse(StaffPermissionChange.objects.filter(target_id=lead.pk).exists())
 
     def test_the_names_the_old_keys_opened_are_gone(self):
         lead = make_admin('org_admin', owning_org=self.org)

@@ -75,6 +75,8 @@ def has_scholars_body(name, n):
 def eligible(login):
     """May this STAFF login mentor (be added, or mentor again)? See the module docstring."""
     # S6b-2c (owner Q1): MEMBERS only. An invitee (never signed in) is not a member and is never offered or added.
+    # S6c (owner, 9 Dec 2026): a leftover finance row reads as admin and may be added as a mentor; the 1 Nov 2026
+    # 'finance never mentors' rule ended with the Finance label. (Pinned: test_s6c_leftover_rows.)
     return (login is not None and login.is_active and not login.is_super and login.first_seen_at is not None
             and _staff_permissions.label_of(login.role) in STAFF_MENTOR_ROLES
             and login.owning_organisation_id is not None)

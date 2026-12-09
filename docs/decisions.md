@@ -1,5 +1,9 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-09 — A leftover Finance person may be added as a mentor (owner, S6c)
+
+- **Owner, 9 Dec 2026, choice A:** "Admin is Admin." From S6c on, a leftover `finance` row reads as Admin (`label_of`), so an org admin may add that person as a mentor; nothing makes them one automatically. The 1 Nov 2026 rule "finance is never an active mentor" (Team tables T3 entry, 3 Nov 2026: "never finance (cannot mentor)") ends with the Finance label, by the owner's choice on 9 Dec 2026. Built in `staff_mentor.eligible`; pinned by `test_s6c_leftover_rows.test_a_leftover_finance_row_may_mentor`.
+
 ## 2026-12-08 — A page's Change covers every change on it; invitation wording becomes each organisation's own (owner, TD-966)
 
 - **Owner, 8 Dec 2026, standing rule:** "Change permission should cover all changes. If there are maker, checker, approver type of functionalities within the page, then that's extra toggle likely." Asked first about the Invitations page's Emails tab: "Those with the change permission should be able to edit the wordings as well."

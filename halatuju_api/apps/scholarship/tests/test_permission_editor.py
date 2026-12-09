@@ -20,6 +20,7 @@ from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import payments
+from apps.scholarship.staff_permissions_admin import history_held
 from apps.scholarship.models import PaymentRun, StaffPermissionChange
 from apps.scholarship.services import AssignmentError, assign_reviewer, holder_can_review, needs_new_holder
 from apps.scholarship.tests import test_payment_endpoints as pe
@@ -469,19 +470,23 @@ class TestChangeRoleResets(TestCase):
         return authed_client(self.org_admin).patch(
             f'/api/v1/admin/admins/{target.pk}/role/', {'role': role, **extra}, format='json')
 
-    def test_a_switch_out_keeps_a_custom_set_exactly_and_records_nothing(self):
+    def test_a_switch_out_keeps_a_custom_set_exactly_and_records_the_relabel(self):
         # Team tables T2 (review 2026-11-03): a switch no longer resets the set — it KEEPS the resolved keys
-        # (no gain, no loss), and there is no switch INTO qc any more.
+        # (no gain, no loss), and there is no switch INTO qc any more. S6c part 2d: out of the leftover `qc`
+        # into `reviewer` is a pure relabel, recorded as D3 records one (before: no row, nothing changed).
         target = make_admin('qc', owning_org=self.org, first_seen_at=None)
         _patch(self.org_admin, target, ['see_all', 'qc', 'spending'])
         StaffPermissionChange.objects.all().delete()
+        held = history_held(_fresh(target))
         dry = self._role(target, 'reviewer', dry_run=True)
         self.assertFalse(dry.json()['permissions_reset'])
         r = self._role(target, 'reviewer')
         self.assertEqual((r.status_code, r.json()['permissions_reset']), (200, False))
         target = _fresh(target)
         self.assertEqual((target.role, target.permissions), ('reviewer', ['see_all', 'qc', 'spending']))
-        self.assertFalse(StaffPermissionChange.objects.exists())
+        row = StaffPermissionChange.objects.get()
+        self.assertEqual((row.target_id, row.kind, row.role, row.before, row.after),
+                         (target.pk, 'role_change', 'qc', held, held))
 
     def test_a_switch_into_qc_is_refused(self):
         target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
@@ -519,9 +524,7 @@ class TestPeopleChipsAndPause(TestCase):
                 authed_client(self.org_admin).get('/api/v1/admin/reviewers/').json()['reviewers']}
         self.assertEqual(rows[self.checker.pk]['permissions_added'], ['see_all', 'qc'])
         self.assertEqual(rows[self.checker.pk]['permissions_removed'], ['review'])
-        # S6c: the leftover finance row is weighed against the Admin preset it reads as (before: its own finance
-        # preset, `payments_approve`). The chips only; its keys are unchanged, and D3's relabel shows the same.
-        self.assertEqual(rows[self.fin.pk]['permissions_added'], ['review', 'payments_approve'])
+        self.assertEqual(rows[self.fin.pk]['permissions_added'], ['review'])
 
     def test_pausable_follows_the_pause_endpoint(self):
         client = authed_client(self.org_admin)

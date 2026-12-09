@@ -28,7 +28,7 @@ from rest_framework.views import APIView
 from . import referral_links, staff_archive, staff_gift, staff_invitee, staff_membership, staff_reinvite, staff_tables
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
 from .staff_fence import intended_role, manageable_as_invited
-from .staff_permissions import label_of
+from .staff_permissions import LEGACY_LABELS, label_of
 from .models import PartnerAdmin, PartnerOrganisation
 from .views_admin import (PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES,
                           PartnerAdminMixin, _invitation_dict, _invitations_grouped, _record_invitation,
@@ -204,7 +204,8 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
 class AdminInviteView(PartnerAdminMixin, APIView):
     """POST /api/v1/admin/invite/ — invite staff. A platform super may add any staff role
     (incl. a new organisation admin = add-tenant); an org_admin may add programme staff
-    (reviewer/admin/qc/finance) to their OWN organisation only."""
+    (reviewer/admin) to their OWN organisation only. S6c: a retired label (`finance` / `qc`) is 400
+    `role_not_invitable` for a super."""
 
     def post(self, request):
         admin = self.get_admin(request)
@@ -234,6 +235,11 @@ class AdminInviteView(PartnerAdminMixin, APIView):
             invitable = ORG_ADMIN_INVITABLE_ROLES
         role = request.data.get('role', 'reviewer')
         if role not in invitable:
+            if caller_super and role in LEGACY_LABELS:
+                # S6c (TD-663): a retired label is refused plainly, never quietly turned into a Reviewer (an
+                # org admin's answer is unchanged: 403 `role_not_allowed`, below).
+                return Response({'error': 'That role is retired. Invite an Admin or a Reviewer and give them '
+                                          'switches on Team.', 'code': 'role_not_invitable'}, status=400)
             if caller_super:
                 role = 'reviewer'   # forgiving default (unchanged super behaviour)
             else:

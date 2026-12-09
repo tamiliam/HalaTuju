@@ -455,6 +455,18 @@ def record(target, before, after, *, by, kind):
     return row
 
 
+def record_relabel(target, retired, held, *, by_email, by_role):
+    """S6c (TD-663): the ONE history row a retired label's relabel writes — D3's `retire_legacy_labels` (by the
+    data step) and `staff_lifecycle.change_role`'s pure-relabel switch (by whoever pressed) alike: kind
+    'role_change', `role` = the retired label, `before` == `after` == what they hold. No activity line: what the
+    person can do did not change (a role change that keeps the keys writes no `permissions_changed`)."""
+    from .models import StaffPermissionChange
+    return StaffPermissionChange.objects.create(
+        target=target, target_email=target.email or '', organisation_id=target.owning_organisation_id,
+        kind='role_change', role=retired, before=list(held), after=list(held), changed_by_email=by_email or '',
+        changed_by_role=by_role or '')
+
+
 def history_held(target):
     """What ``target`` holds, as a history row records it: `resolve`, then the stored v2 page keys (an
     organisation admin's through `org_admin_v2`, whose NULL reads as the full set; anybody else's through

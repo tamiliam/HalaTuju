@@ -16,7 +16,8 @@ WHAT IT NEVER CHANGES: the tables. Since S6b a person's tables ARE their open me
 signed-in row by the derived rule; a `finance` member with no open Admins membership today was taken off it by
 an organisation admin, so D3 joins nobody to any table and leaves nobody (lead's correction, S6c part 2b; Q5 /
 Q8: a seat is the writers' to give). `test_s6c_d3_nobody_changes` pins it.
-Each changed person gets ONE `StaffPermissionChange` (kind 'role_change', `role` = the retired label, `before` =
+Each changed person gets ONE `StaffPermissionChange` (`staff_permissions_admin.record_relabel`, which a pure-relabel
+switch writes too: kind 'role_change', `role` = the retired label, `before` =
 `after` = what they hold, by the data-step actor 'migration', as D1 / D2). The AUDIT lines (ids only) are logged
 only after the commit.
 
@@ -38,7 +39,7 @@ from django.db import transaction
 from apps.courses.public import PartnerAdmin, lock_org_admins_of, staff_tables
 from apps.courses.public import staff_permissions as sp
 from apps.scholarship import invitations, staff_permissions_admin
-from apps.scholarship.models import Invitation, StaffPermissionChange
+from apps.scholarship.models import Invitation
 
 logger = logging.getLogger('apps.scholarship.retire_legacy_labels')
 
@@ -120,10 +121,7 @@ def _relabel(admin):
     admin.role = after_role
     if holds(PartnerAdmin.objects.get(pk=admin.pk)) != before:
         _refuse_run(f'row {admin.pk} would hold different keys')
-    StaffPermissionChange.objects.create(
-        target=admin, target_email=admin.email or '', organisation_id=admin.owning_organisation_id,
-        kind='role_change', role=before_role, before=list(held), after=list(held), changed_by_email='',
-        changed_by_role=BY_ROLE)
+    staff_permissions_admin.record_relabel(admin, before_role, held, by_email='', by_role=BY_ROLE)
     return ('AUDIT d3_label_retired target=%s from=%s to=%s', (admin.pk, before_role, after_role))
 
 

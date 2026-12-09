@@ -6,13 +6,15 @@
   parts is not "Custom"; a save that changes nothing writes nothing.
 - A tab opened before M2b (no `v2: true`) keeps the stored v2 keys; the GET draws them by group.
 - Add to Admins applies ADMIN_PRESET_V2; leaving Admins strips every v2 key; Change role into `admin` (out of
-  a leftover `finance`) keeps the stored v2 keys as they are (S6c; before, it stored ADMIN_PRESET_V2).
+  a leftover `finance`) keeps the stored v2 keys as they are and writes D3's history row (S6c; before, it
+  stored ADMIN_PRESET_V2).
 """
 from django.test import TestCase, override_settings
 
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
+from apps.scholarship import staff_permissions_admin as sta_admin
 from apps.scholarship import staff_tables_admin as sta
 from apps.scholarship.models import StaffPermissionChange
 from apps.scholarship.tests.factories import (TEST_JWT_SECRET, authed_client, make_admin, make_org,
@@ -121,10 +123,7 @@ class Save(TestCase):
         self.assertTrue(sp.is_custom(a))
         self.assertEqual(sp.preset_diff(a), ([], ['surveys.edit']))
         fin = make_admin('finance', owning_org=self.org, permissions=['payments_approve'])   # + ORG_READ (0097)
-        # S6c: a leftover finance row is weighed against the Admin preset it reads as (before: its own `finance`
-        # preset, no chips). The chips only; its keys are unchanged, and D3's relabel shows the same chips.
-        self.assertEqual(sp.preset_diff(fin), (['payments_approve'], [*sp.preset_for('admin'), *(
-            k for k in v2.ADMIN_PRESET_V2 if k not in v2.ORG_READ_V2)]))
+        self.assertEqual(sp.preset_diff(fin), ([], []))
         rev = make_admin('reviewer', owning_org=self.org, permissions=['review', 'team.view'])
         self.assertEqual(sp.preset_diff(rev), (['team.view'], []))
 
@@ -214,22 +213,31 @@ class ChangeRole(TestCase):
         return authed_client(self.lead).patch(f'/api/v1/admin/admins/{target.pk}/role/', {'role': role},
                                               format='json')
 
-    def test_finance_to_admin_keeps_the_stored_v2_keys_and_records_nothing(self):
+    def _d3_shaped_row(self, target, retired, held):
+        # S6c: a pure-relabel switch writes the row D3's relabel writes: one 'role_change', the retired label,
+        # before == after == what they hold (here by the person who pressed; D3's is the data step).
+        row = StaffPermissionChange.objects.get(target=target)
+        self.assertEqual((row.kind, row.role, row.before, row.after), ('role_change', retired, held, held))
+        self.assertEqual(row.changed_by_role, 'org_admin')
+
+    def test_finance_to_admin_keeps_the_stored_v2_keys_and_records_the_relabel(self):
         # S6c (TD-663): a leftover finance row already reads as the Admin it becomes, with its own stored keys,
         # so the switch changes no key, as the D3 relabel. Before S6c it stored ADMIN_PRESET_V2 and recorded
-        # ORG_READ_V2 -> ADMIN_PRESET_V2: a gain of the admin work pages, now gone.
+        # ORG_READ_V2 -> ADMIN_PRESET_V2: a gain of the admin work pages, now gone. It records the relabel as D3.
         fin = make_admin('finance', owning_org=self.org, permissions=['payments_approve'])   # + ORG_READ (0097)
-        pages = v2.effective_v2_on_record(fin)
+        pages, held = v2.effective_v2_on_record(fin), sta_admin.history_held(fin)
         self.assertEqual(self.switch(fin, 'admin').status_code, 200)
         fin.refresh_from_db()
         self.assertEqual(fin.permissions, ['payments_approve', *v2.ORG_READ_V2])
         self.assertEqual(sp.resolve(fin), ('payments_approve',))
         self.assertEqual(v2.effective_v2_on_record(fin), pages)
-        self.assertFalse(StaffPermissionChange.objects.filter(target=fin).exists())
+        self._d3_shaped_row(fin, 'finance', held)
 
     def test_qc_to_reviewer_keeps_its_v2_keys(self):
         qc = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'team.view'])
+        held = sta_admin.history_held(qc)
         self.assertEqual(self.switch(qc, 'reviewer').status_code, 200)
         qc.refresh_from_db()
         self.assertEqual((qc.role, qc.permissions), ('reviewer', ['see_all', 'qc', 'team.view']))
-        self.assertFalse(StaffPermissionChange.objects.filter(target=qc).exists())
+        # S6c: a pure relabel now records itself as D3 does (at S6b: nothing changed, so no row).
+        self._d3_shaped_row(qc, 'qc', held)
