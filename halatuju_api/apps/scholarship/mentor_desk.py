@@ -192,7 +192,8 @@ SWITCHED_OFF = 'mentor_switched_off'
 def may_log(login):
     """S6d (owner Q6, TD-919): is the caller's Mentor switch "Log meetings and concerns" on? It gates a meeting
     and the concern that rides on it, ON TOP OF the assignment (`assignment_for`, asked first); reading the
-    student's page is the Mentor role's and no switch gates it."""
+    student's page is the Mentor role's and no switch gates it. Read BEFORE the row lock: a request racing a
+    switch-off may save one more meeting (accepted, review 2)."""
     from apps.courses.public import staff_permissions as sp
     return sp.mentor_may(login, sp.MENTOR_LOG)
 

@@ -39,6 +39,13 @@ D4, until someone deliberately switches a mentor key off.
     ON], "dry_run": false}`. Who: a super, or the org admin of the mentor's own organisation, holding the
     invitations power; not manageable answers 404, no power 403. Refusals: `staff_mentor` (use the Team
     Permissions tab), `unknown_permission`, `bad_request`, `not_active`. A mentor never changes their own.
+- **409 `not_stored` (review round 2), on both doors, a dry run too.** A STAFF row whose keys are NULL (its full
+  preset: an org admin's NULL brings Organisation admin powers and every page key) or not a list stores no
+  Mentor switch, as D4 refuses one; saving both on (no change) is not refused. A mentor login's NULL is normal
+  and stores the Mentor part alone. The one write value (`staff_permissions.stored_with_switches`, both doors
+  and D4) also fails closed if any key outside the Mentor part would move.
+- **A mentor-only login** leaving Mentors (Deactivate, Revoke) clears its switches; Reactivate and a re-invite
+  read both on (the staff path's one clear, `staff_mentor._clear_switches`).
 
 ## The order
 

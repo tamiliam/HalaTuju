@@ -223,7 +223,10 @@ def remove_mentor_login(caller, mentor, login):
 def _clear_switches(row):
     """S6d (owner Q6): joining or leaving Mentors drops any stored Mentor switches, so a person on Mentors starts
     with both ON (an unstored row reads both on: `mentor_switches_on_record`). Nothing is written to a row that
-    holds none (a NULL row stays NULL). Inside the caller's transaction, on the LOCKED row."""
+    holds none (a NULL row stays NULL), nor to a vanished row (None). Inside the caller's transaction, on the LOCKED
+    row. Also a MENTOR-ONLY login's leave and rejoin (`mentor_invite`: revoke, deactivate, reactivate, re-invite)."""
+    if row is None:
+        return
     left = _staff_permissions.without_mentor_part(row.permissions)
     if left != row.permissions:
         PartnerAdmin.objects.filter(pk=row.pk).update(permissions=left)

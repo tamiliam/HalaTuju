@@ -153,7 +153,7 @@ CENSUS = {
     S + 'staff_mentor.py::add': (3, 'FENCED', 'AdminStaffMentorsView.post refuses archived (and the lock peek)'),
     S + 'staff_mentor.py::add_member': (2, 'ACTIVE', 'an active, signed-in member'),
     S + 'staff_mentor.py::_clear_switches': (1, 'OWN_ROW', 'S6d: writes the row its caller locked (add, stop, '
-        'resume, leave), each classified above; it reads nothing'),
+        'resume, leave; mentor_invite _switch_off, reactivate, _reinvite), each classified; it reads nothing'),
     S + 'staff_mentor.py::candidates': (1, 'ACTIVE', 'active staff'),
     S + 'staff_mentor.py::leave': (1, 'OWN_ROW', 'inside a delete, archive or role change'),
     S + 'staff_mentor.py::remove_mentor_login': (2, 'FENCED', 'staff_tables_admin.may_act'),

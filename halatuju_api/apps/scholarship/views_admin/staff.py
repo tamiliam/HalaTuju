@@ -171,32 +171,35 @@ class AdminStaffPermissionsView(_AdminBase):
 
     def _patch_with_mentor(self, admin, target, body):
         """S6d: ``mentor_switches`` (the Mentor switches to be ON) saved after ``permissions`` (when sent), in
-        ONE transaction: a refusal of either writes neither. The answer adds ``mentor_switches`` (those on)."""
+        ONE transaction: a refusal of either writes neither, and RAISES out of the block. The AUDIT lines are
+        written only once it has committed (review 2: a rolled-back save logs nothing). The answer adds
+        ``mentor_switches`` (those on)."""
         from django.db import transaction
         from .. import staff_permissions_admin as spa
-        dry_run = body.get('dry_run') is True
+        dry_run, audit, out = body.get('dry_run') is True, [], None
         try:
             with transaction.atomic():
-                out = None
                 if 'permissions' in body:
-                    out = self._patch_permissions(admin, target, body, raise_refusal=True)
-                    if out.status_code != status.HTTP_200_OK:
-                        return out
+                    out = self._patch_permissions(admin, target, body, audit=audit)
                 target, plan = spa.change_mentor_switches(target.pk, body['mentor_switches'], by=admin,
                                                           dry_run=dry_run)
         except spa.PermissionChangeRefused as refused:
             return Response({'error': refused.message, 'code': refused.code, **refused.extra},
                             status=refused.status)
         if not dry_run and plan['changed']:
-            logger.info('AUDIT staff_mentor_switches_changed by=%s target=%s before=%s after=%s',
-                        admin.email or '', target.pk, ','.join(plan['before']) or '-', ','.join(plan['after']) or '-')
+            audit.append(('AUDIT staff_mentor_switches_changed by=%s target=%s before=%s after=%s', admin.email
+                          or '', target.pk, ','.join(plan['before']) or '-', ','.join(plan['after']) or '-'))
+        for line in audit:
+            logger.info(*line)
         data = dict(out.data) if out is not None else {'id': target.pk, 'role': target.role, 'dry_run': dry_run,
                                                        'changed': False}
         data['changed'] = data['changed'] or plan['changed']
         data['mentor_switches'] = plan['after']
         return Response(data)
 
-    def _patch_permissions(self, admin, target, body, raise_refusal=False):
+    def _patch_permissions(self, admin, target, body, audit=None):
+        """The permission save. With ``audit`` (a list; `_patch_with_mentor`), a refusal RAISES and the AUDIT line
+        is appended for the caller to log after its transaction commits, never logged here."""
         from .. import staff_permissions_admin as spa
         dry_run = body.get('dry_run') is True          # S4 review fix 10: only a JSON true
         try:
@@ -206,14 +209,17 @@ class AdminStaffPermissionsView(_AdminBase):
                                                   dry_run=dry_run, with_v2=body.get('v2') is True,
                                                   with_powers=body.get('powers') is True)
         except spa.PermissionChangeRefused as refused:
-            if raise_refusal:
+            if audit is not None:
                 raise
             return Response({'error': refused.message, 'code': refused.code, **refused.extra},
                             status=refused.status)
         if not dry_run and plan['changed']:
-            logger.info('AUDIT staff_permissions_changed by=%s target=%s role=%s before=%s after=%s',
-                        admin.email or '', target.pk, target.role, ','.join(plan['before']) or '-',
-                        ','.join(plan['after']) or '-')
+            line = ('AUDIT staff_permissions_changed by=%s target=%s role=%s before=%s after=%s', admin.email or '',
+                    target.pk, target.role, ','.join(plan['before']) or '-', ','.join(plan['after']) or '-')
+            if audit is None:
+                logger.info(*line)
+            else:
+                audit.append(line)
         return Response({'id': target.pk, 'role': target.role, 'dry_run': dry_run,
                          'changed': plan['changed'], 'custom': plan['custom'],
                          # M2b: `permissions` stays today's keys (what a pre-M2b tab reads); `v2_held` the rest.

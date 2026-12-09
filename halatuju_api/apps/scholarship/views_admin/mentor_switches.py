@@ -46,7 +46,8 @@ def switches_box(caller, mentor, login):
 class AdminMentorSwitchesView(_MentorsBase):
     """PATCH admin/mentors/<id>/switches/ `{mentor_switches, dry_run?}`. Refusals: 403 not super / org_admin;
     404 another organisation's, an archived or an unknown mentor; 400 `staff_mentor`, `bad_request`,
-    `unknown_permission`, `not_active` (a revoked login), `not_a_mentor` (a stopped mentor)."""
+    `unknown_permission`, `not_active` (a revoked login), `not_a_mentor` (a stopped mentor); 409 `not_stored`
+    (the one write value refused: keys that are not a list, or another key would move)."""
 
     def patch(self, request, pk):
         from .. import staff_permissions_admin as spa

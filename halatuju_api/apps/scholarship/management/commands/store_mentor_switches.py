@@ -9,7 +9,7 @@ S6d image only, after its phone check, and only on the owner's direct yes.
 
 WHAT IT CHANGES: for every CURRENT mentor (`PartnerAdmin.mentors_now`: an active, signed-in, non-archived login
 whose mentor record is not deactivated) whose row does not hold the marker yet (`staff_permissions.MENTOR_STORED`),
-it writes the Mentor part, both switches on (`staff_permissions.with_mentor_switches`): a mentor login's NULL
+it writes the Mentor part, both switches on (`staff_permissions.stored_with_switches`): a mentor login's NULL
 becomes the Mentor part alone; a staff mentor's list gets it appended. NOTHING ELSE MOVES: before D4 a row with no
 marker already reads both switches on, so what every person can do is the same before and after (pinned by
 `test_s6d_mentor_switches`, and checked here per row under the lock). After D4 "not stored" still reads on (a
@@ -89,7 +89,10 @@ def _write_switches(to_write):
             if (found := _d4_refusal(admin)) is not None:
                 raise Refused(found + '. Nothing was written.')
             before = holds(admin)
-            on = sp.with_mentor_switches(admin.permissions, sp.MENTOR_KEYS, may_be_null=False)
+            try:        # the ONE write value both doors use too; it fails closed on a NULL staff row
+                on = sp.stored_with_switches(admin, sp.MENTOR_KEYS)
+            except ValueError as refused:
+                raise Refused(f'{refused}. Nothing was written.') from None
             PartnerAdmin.objects.filter(pk=admin.pk).update(permissions=on)
             after = PartnerAdmin.objects.select_related('mentor').get(pk=admin.pk)
             if holds(after) != before or not _switches_stored(after):

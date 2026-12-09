@@ -252,6 +252,26 @@ def with_mentor_switches(stored, on, *, may_be_null):
     return [*without_mentor_part(stored), MENTOR_STORED, *on]
 
 
+def stored_with_switches(admin, on):
+    """THE ONE WRITE VALUE of a row's Mentor switches (S6d review 2; both doors' `change_mentor_switches` and D4):
+    ``admin``'s stored list with its Mentor part replaced (`with_mentor_switches`). FAILS CLOSED, ValueError:
+    - a row whose keys are NULL or not a list, except a mentor login's NULL (its record holds no key): a staff
+      row's NULL is its full preset (an org admin's brings Organisation admin powers and every v2 page key), and
+      writing any list there would change what they can do;
+    - the invariant: the result with the Mentor part taken out must equal the row's value before."""
+    stored = getattr(admin, 'permissions', None)
+    if isinstance(stored, (list, tuple)):
+        before = without_mentor_part(stored)
+    elif stored is None and admin.is_mentor and not on_record(admin):
+        before = []
+    else:
+        raise ValueError(f'row {admin.pk}: its keys are not a stored list')
+    out = with_mentor_switches(before, on, may_be_null=False)
+    if without_mentor_part(out) != list(before):
+        raise ValueError(f'row {admin.pk}: storing the Mentor switches would change its other keys')
+    return out
+
+
 def keep_mentor_part(old_stored, new_stored):
     """A writer that rebuilds a row's list from its keys (a table Add / Remove, a role relabel, a permission
     save) carries the row's stored Mentor part across UNCHANGED, so only joining or leaving Mentors (or the
