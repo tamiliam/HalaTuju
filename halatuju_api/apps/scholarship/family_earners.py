@@ -155,7 +155,15 @@ def _stripped(value):
 
 
 def _people(app, kept=None):
-    """Every person on the roster who earns, as ``(role, name, kind)`` in the income step's order.
+    """``(role, name, kind)`` per earner: ``_people_marked`` without its last item."""
+    return [(role, name, kind) for role, name, kind, _old in _people_marked(app, kept)]
+
+
+def _people_marked(app, kept=None):
+    """``(role, name, kind, old_kind)`` per earner, ``old_kind`` True only when the kind came from
+    the "old b" lookup (``_OLD_BENEFIT_KIND``) for a plain retired or unable member. See ``_people``.
+
+    Every person on the roster who earns, as ``(role, name, kind)`` in the income step's order.
     A brother or sister on "other" whose own words say they study is left out
     (``gaps.check2_entries``), and so is one on "other" when the student said a sibling studies
     and the role has no real job code (``gaps._studying_sibling_on_other``, request #864): we do
@@ -175,29 +183,30 @@ def _people(app, kept=None):
     def kind_of(role, code):
         # Job-list split: a plain retired or unable member is not an earner, save on an old case
         # whose live ticks name him (owner ruling "old b"): there he keeps the kind he had before.
+        # Returns (kind, old_kind): old_kind True only for that lookup (review round 1, F2).
         kind = _earner_kind(code)
         if not kind and code in BENEFIT_OCC and role in named and role not in kept:
-            return _OLD_BENEFIT_KIND[code]
-        return kind
+            return _OLD_BENEFIT_KIND[code], True
+        return kind, False
 
     out = []
     for role in ('father', 'mother'):
         code = _stripped(getattr(app, f'{role}_occupation', ''))
-        kind = kind_of(role, code)
+        kind, old_kind = kind_of(role, code)
         if kind and not (code in BENEFIT_OCC and role in kept):
-            out.append((role, _stripped(getattr(app, f'{role}_name', '')), kind))
+            out.append((role, _stripped(getattr(app, f'{role}_name', '')), kind, old_kind))
     for role in ('guardian', 'brother', 'sister'):
         entries = check2_entries(app, role)
         codes = [_entry_code(e) for e in entries]
         studies = _studying_sibling_on_other(app, role, codes)
         for entry, code in zip(entries, codes):
-            kind = kind_of(role, code)
+            kind, old_kind = kind_of(role, code)
             if code == 'other' and studies and not _has_pay_paper(app, role):
                 continue
             if kind and not (code in BENEFIT_OCC and role in kept):
-                out.append((role, _stripped(entry.get('name')), kind))
-    listed = {role for role, _name, _kind in out}
-    added = [(role, _role_name(app, role), 'work') for role in EARNER_ROLES
+                out.append((role, _stripped(entry.get('name')), kind, old_kind))
+    listed = {person[0] for person in out}
+    added = [(role, _role_name(app, role), 'work', False) for role in EARNER_ROLES
              if role in named and role not in listed]
     if not added:
         return out
@@ -303,10 +312,22 @@ def evidence_roles(app):
 def household_earners(app):
     """``[{'role', 'name', 'kind'}]`` per person (name '' when not given), or None when the list is
     not worked out for this case (``derives``). ``kind`` is a display label only ('pension' for a
-    retired member, 'work' for everyone else); every person here is an earner on the same rules."""
+    retired member, 'work' for everyone else); every person here is an earner on the same rules.
+
+    Review round 1 (F2): ``kept_label: True`` is added (and only then; absent means False) on a
+    person whose kind came from the "old b" lookup, a plain retired or unable member on an old
+    case whose live ticks name him. ``kind`` stays as it is (it chooses the paper asked); the web
+    then shows the words live showed for him ("Retired / pensioner"), not "Retired, gets a
+    pension", which his own answer ("Retired, no pension") contradicts."""
     if not derives(app):
         return None
-    return [{'role': role, 'name': name, 'kind': kind} for role, name, kind in _people(app)]
+    out = []
+    for role, name, kind, old_kind in _people_marked(app):
+        person = {'role': role, 'name': name, 'kind': kind}
+        if old_kind:
+            person['kept_label'] = True
+        out.append(person)
+    return out
 
 
 def _field(row, name):

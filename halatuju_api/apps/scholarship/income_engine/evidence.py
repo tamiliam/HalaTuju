@@ -168,7 +168,8 @@ def usable_salary_slip(application, member) -> bool:
     (``freshness.slip_too_old_for_member``)."""
     from ..income_shown import proof_flagged
     from .freshness import slip_too_old_for_member
-    return any(not proof_flagged(d, 'salary_slip') and not slip_too_old_for_member(application, d)
+    return any(not proof_flagged(d, 'salary_slip')
+               and not slip_too_old_for_member(application, d, member=member)
                for d in _cluster_docs(application, member, 'salary_slip'))
 
 

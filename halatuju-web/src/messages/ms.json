@@ -1277,6 +1277,7 @@
           "profession": "Pekerjaan",
           "professionPlaceholder": "Pilih…",
           "otherSpecify": "Sila nyatakan",
+          "earnerPensionKept": "Pesara",
           "unemployed": {
             "since": "Sejak bila?",
             "reason": "Apa yang berlaku?",
@@ -5495,6 +5496,7 @@
             "letter_unread": "surat itu tidak dapat dibaca",
             "no_declared_amount": "tiada jumlah diisytiharkan untuk disokong",
             "suspect": "semakan ketulenannya menandakannya",
+            "too_old": "lebih lama daripada 12 bulan",
             "approval_no_header": "dokumen pendapatan tidak formal tanpa badan pengeluar (kepala surat)",
             "approval_no_approver": "dokumen pendapatan tidak formal yang tidak ditandatangani dan dicop oleh pengesah",
             "approval_no_header_approver": "dokumen pendapatan tidak formal tanpa badan pengeluar dan tanpa tandatangan atau cop pengesah",

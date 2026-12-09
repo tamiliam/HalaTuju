@@ -186,7 +186,10 @@ export interface ScholarshipApplication {
 }
 
 export type WorkingMemberRole = 'father' | 'mother' | 'guardian' | 'brother' | 'sister'
-export type HouseholdEarner = { role: WorkingMemberRole; name: string; kind: 'work' | 'pension' }
+/** `kept_label` (job-list split, review round 1): set only for a plain retired / unable member of a
+ * case sent before go-live whose old earner tick was kept. A 'pension' entry with it shows the old
+ * "Retired / pensioner" words, as on live; absent for everyone else. */
+export type HouseholdEarner = { role: WorkingMemberRole; name: string; kind: 'work' | 'pension'; kept_label?: boolean }
 export type ArchivedEarner = { role: WorkingMemberRole; name: string; document_ids: number[] }
 
 export async function submitScholarshipApplication(

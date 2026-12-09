@@ -1277,6 +1277,7 @@
           "profession": "Profession",
           "professionPlaceholder": "Select…",
           "otherSpecify": "Please specify",
+          "earnerPensionKept": "Retired / pensioner",
           "unemployed": {
             "since": "Since when?",
             "reason": "What happened?",
@@ -5495,6 +5496,7 @@
             "letter_unread": "the letter could not be read",
             "no_declared_amount": "no declared amount for it to support",
             "suspect": "its genuineness check flagged it",
+            "too_old": "older than 12 months",
             "approval_no_header": "an informal income document with no issuing body (header)",
             "approval_no_approver": "an informal income document not signed and stamped by an approver",
             "approval_no_header_approver": "an informal income document with no issuing body and no approver's signature or stamp",

@@ -25,7 +25,7 @@ export default function HouseholdEarners({ earners, fallbackRoles, t, onEditStor
   onEditStory?: () => void
 }) {
   const story = t('scholarship.nextSteps.tab.story')
-  const people: { role: string; name: string; kind: string }[] = Array.isArray(earners)
+  const people: { role: string; name: string; kind: string; kept_label?: boolean }[] = Array.isArray(earners)
     ? earners : fallbackRoles.map((role) => ({ role, name: '', kind: 'work' }))
   const titleId = useId()
   return (
@@ -56,7 +56,10 @@ export default function HouseholdEarners({ earners, fallbackRoles, t, onEditStor
               </svg>
               <span>
                 {t(storyRoleKey(p.role))}{p.name ? ` · ${p.name}` : ''}
-                {p.kind === 'pension' && ` (${t('scholarship.nextSteps.story.cardA.prof.retired_pension')})`}
+                {/* Review round 1 (F2): a kept old tick shows the old words, as on live. */}
+                {p.kind === 'pension' && ` (${t(p.kept_label
+                  ? 'scholarship.nextSteps.story.cardA.earnerPensionKept'
+                  : 'scholarship.nextSteps.story.cardA.prof.retired_pension')})`}
               </span>
             </li>
           ))}

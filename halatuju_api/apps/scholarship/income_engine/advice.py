@@ -70,7 +70,11 @@ def income_cluster_advice(application, member):
     # actually shows the income. If the IC is in and matches but the salary slip is still
     # missing, nudge it as the logical NEXT step, BEFORE the relationship doc (uploading a birth
     # certificate before any proof of income is out of order). EPF doesn't substitute it (gate v2).
-    if route == 'salary' and not _cluster_docs(application, member, 'salary_slip').exists():
+    # Job-list split, review round 1 (F1): a recently unemployed member's slip older than 12 months
+    # reads as missing here too (``freshness.slip_too_old_for_member``), so the nudge still comes.
+    from .freshness import slip_too_old_for_member
+    if route == 'salary' and all(slip_too_old_for_member(application, d, member=member)
+                                 for d in _cluster_docs(application, member, 'salary_slip')):
         return 'income_proof_needed'
     # IC present + coherent. The relationship-proof doc (mother → birth certificate, guardian
     # → letter) links the earner to the student — it's the LAST step (father/sibling need none:

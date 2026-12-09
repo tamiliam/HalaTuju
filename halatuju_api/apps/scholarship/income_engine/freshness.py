@@ -54,25 +54,37 @@ def recently_unemployed(application, member):
     ``family.RECENTLY_UNEMPLOYED``. A role shared with another code (two brothers, one working)
     is not, so the 12-month reading never reaches a working member's slip."""
     from ..family import RECENTLY_UNEMPLOYED, _roster_occupations
-    codes = _roster_occupations(application, (member or '').strip()) if member else None
+    try:
+        codes = _roster_occupations(application, (member or '').strip()) if member else None
+    except (AttributeError, TypeError):
+        # A junk roster entry (an occupation that is not text) reads as not recently unemployed,
+        # so the slip reads as it always did (review round 1: F4 passes the member, which reaches here).
+        return False
     return bool(codes) and all(code == RECENTLY_UNEMPLOYED for code in codes)
 
 
-def recent_slip_age(application, doc, today=None):
-    """The pay-period age in months of *doc*, a slip tagged to a recently unemployed member
-    (``recently_unemployed``); None for any other slip, or when the period cannot be read."""
-    member = (getattr(doc, 'household_member', '') or '').strip()
+def recent_slip_age(application, doc, today=None, member=None):
+    """The pay-period age in months of *doc*, a slip read for a recently unemployed member
+    (``recently_unemployed``); None for any other slip, or when the period cannot be read.
+
+    *member* is the member the caller is asking about. Review round 1 (F4): on the STR route a
+    BLANK-tagged slip counts for the earner (``identity_checks._cluster_docs``), so the slip's own
+    tag cannot say whose it is; every caller that knows the member passes it. With no *member*
+    (``stale_income_proof``, which asks about no one) the slip's own tag is read, as before."""
+    if member is None:
+        member = getattr(doc, 'household_member', '')
+    member = (member or '').strip()
     if not recently_unemployed(application, member):
         return None
     return _salary_period_age_months(_doc_fields(doc), today or _today())
 
 
-def slip_too_old_for_member(application, doc, today=None):
+def slip_too_old_for_member(application, doc, today=None, member=None):
     """True when *doc* is a slip of a recently unemployed member whose pay period is older than
     ``RECENTLY_UNEMPLOYED_SLIP_MONTHS``: it is not usable income paper, as if it were missing.
     A slip whose period cannot be read is never rejected by age; every other member's slip is
-    untouched (False)."""
-    age = recent_slip_age(application, doc, today)
+    untouched (False). *member*: the member asked about (``recent_slip_age``)."""
+    age = recent_slip_age(application, doc, today, member=member)
     return age is not None and age > RECENTLY_UNEMPLOYED_SLIP_MONTHS
 
 

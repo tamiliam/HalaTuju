@@ -209,7 +209,7 @@ export default function ScholarshipReview({
           : app.income_route === 'salary'
             ? <Field label={s('field.workingMembers')} value={Array.isArray(app.household_earners)
                 // Family list P5: the worked-out list from "Your story", as the Documents tab shows it (a retired member too, owner ruling 8 Dec).
-                ? app.household_earners.map((p) => `${t(storyRoleKey(p.role))}${p.name ? ` · ${p.name}` : ''}${p.kind === 'pension' ? ` (${t('scholarship.nextSteps.story.cardA.prof.retired_pension')})` : ''}`).join(', ')
+                ? app.household_earners.map((p) => `${t(storyRoleKey(p.role))}${p.name ? ` · ${p.name}` : ''}${p.kind === 'pension' ? ` (${t(p.kept_label ? 'scholarship.nextSteps.story.cardA.earnerPensionKept' : 'scholarship.nextSteps.story.cardA.prof.retired_pension')})` : ''}`).join(', ')
                 : (app.income_working_members || []).map((m) => t(`scholarship.docs.income.wizard.member.${m}`)).join(', ')} />
             : null}
       </Card>

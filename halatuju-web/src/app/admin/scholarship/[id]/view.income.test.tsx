@@ -73,6 +73,21 @@ describe('an unusable income document is listed, marked, and chased', () => {
     expect(income.getAllByText(MISSING)).toHaveLength(1)                // the income slot
   })
 
+  it('a slip OLDER THAN 12 MONTHS of a recently unemployed earner: listed, with its reason (job-list split)', async () => {
+    const slip = buildDocument('salary_slip', { id: 404, household_member: 'father' })
+    renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
+      documents: [fatherIc(), slip],
+      income_shown: shownFor({
+        unusable: [{ doc_id: 404, doc_type: 'salary_slip', reason: 'too_old' }] }),
+    } })
+    await loaded()
+    const income = within(incomeBlock())
+    expect(income.getByTitle(FILE('salary_slip'))).toBeTruthy()
+    expect(income.getByText(NOT_USABLE, { exact: false })).toBeTruthy()
+    expect(income.getByText(REASON('too_old'), { exact: false })).toBeTruthy()
+    expect(income.getAllByText(MISSING)).toHaveLength(1)
+  })
+
   it('⚠ A BLANK EPF: the same treatment — nothing could be read off it', async () => {
     const epf = buildDocument('epf', { id: 402, household_member: 'father' })
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
