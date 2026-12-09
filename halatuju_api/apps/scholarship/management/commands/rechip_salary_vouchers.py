@@ -5,10 +5,15 @@ Storage and re-reads nothing.
 Selected: live (not superseded) `salary_slip` rows whose stored genuineness is `not_salary`. Per row, the 1.4.0
 scorer (`salary_genuineness`, the fresh-read path: declaration check, MyKad reject, statutory rule, voucher rule)
 runs on the stored OCR text (`ocr_keep.kept_texts`). Only Rule 1 moves a row: it is written only when the answer
-is suspect/informal BY THE VOUCHER RULE, and only on an OPEN case. "Open" is the hourly sweep's own rule
-(`services.read_retry.approval_unchecked_documents`: the case is not in `decline.CASE_CLOSED_STATES`); a voucher
-on a closed case is counted on its own line and never written. A row already read by 1.4.0, a row with no stored
-text and a row with no (parsable) model version are counted and never written.
+is suspect/informal BY THE VOUCHER RULE, and only on an OPEN case BEFORE award. "Open" is the hourly sweep's own
+rule (`services.read_retry.approval_unchecked_documents`: the case is not in `decline.CASE_CLOSED_STATES`); a
+voucher on a closed case is counted on its own line and never written. Review round 2: so is a voucher on a case
+at or past award (`income_declaration._past_award`: `closure.POST_AWARD_STATUSES`), which would otherwise pay
+for an approval re-read on a case already funded; recommended and interviewed cases stay in. A row already read
+by 1.4.0, a row with no stored text and a row with no (parsable) model version are counted and never written.
+
+Review round 2 also COUNTS (never writes: an owner decision) the stored INFORMAL salary slips that 1.4.0 would
+now read not_salary (a voucher-titled aid / claim / loan document that printed a wage label such as ELAUN).
 
 What moves: ONLY `vision_fields['authenticity']` (the Type chip; the Name and IC chips are worked out from it when
 served, so a wrong-type cap lifts). Everything else in `vision_fields` is kept. The command itself sends nothing
@@ -24,7 +29,7 @@ Rule 4 (the date of a multi-month document) is not stored on the row, so there i
 Modes (counts, application ids and document ids only: no names, NRIC, emails, amounts or document text):
     python manage.py rechip_salary_vouchers              # COUNT ONLY (read-only transaction, rolled back)
     python manage.py rechip_salary_vouchers --dry-run    # + one line per document (read-only, rolled back)
-    python manage.py rechip_salary_vouchers --apply      # write open-case vouchers, one transaction, rows locked
+    python manage.py rechip_salary_vouchers --apply      # write open pre-award vouchers, one transaction, locked
 Count and dry-run run in ONE transaction marked READ ONLY on PostgreSQL (transaction-scoped, never session-level:
 safe through the Supabase pooler) and rolled back. Idempotent: a written row is no longer `not_salary`.
 """
@@ -36,14 +41,17 @@ from django.utils import timezone
 
 from apps.scholarship import ocr_keep
 from apps.scholarship.genuineness.salary_doc import MODEL_VERSION, salary_genuineness
+from apps.scholarship.income_declaration import _past_award
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.services.decline import CASE_CLOSED_STATES
 from apps.scholarship.vision.authenticity import _family_auth
 
 NO_TEXT, UNKNOWN_MODEL = 'no stored text', 'unknown model'
 ALREADY = f'already read by {MODEL_VERSION} (left as it is)'
-COST_LINE = ('{n} documents on {m} open cases would move to informal; each then gets one paid approval re-read '
-             'in the hourly sweep (about 1 Vision + 2 Gemini calls each)')
+COST_LINE = ('{n} documents on {m} open cases before award would move to informal; each then gets one paid '
+             'approval re-read in the hourly sweep (about 1 Vision + 2 Gemini calls each)')
+INFORMAL_LINE = ('stored informal rows that would now read not_salary (never written by this command; owner '
+                 'decision): {n}')
 
 
 def _model_tuple(raw) -> tuple:
@@ -73,6 +81,11 @@ def is_open(doc) -> bool:
     return doc.application.status not in CASE_CLOSED_STATES
 
 
+def is_writable(doc) -> bool:
+    """An open case before award (review round 2: a funded case never pays for an approval re-read)."""
+    return is_open(doc) and not _past_award(doc)
+
+
 def outcome(doc, text):
     """(the new family label, the new stored authenticity or None). Only a voucher re-chip carries one."""
     version = _model_tuple(_auth(doc).get('model_version'))
@@ -96,16 +109,27 @@ def voucher_candidates():
     qs = ApplicantDocument.live(ApplicantDocument.objects.filter(
         doc_type='salary_slip', vision_fields__authenticity__status='not_salary'))
     docs = (qs.select_related('application')
-            .only('id', 'doc_type', 'superseded_at', 'vision_fields', 'application_id', 'application__status')
+            .only('id', 'doc_type', 'superseded_at', 'vision_fields', 'application_id', 'application__status',
+                  'application__active_at')
             .order_by('id'))
     return [d for d in docs if in_scope(d)]
 
 
 def survey():
-    """Read-only: [(doc, label, auth, open)] for every candidate. Writes nothing."""
+    """Read-only: [(doc, label, auth, open, past_award)] for every candidate. Writes nothing."""
     docs = voucher_candidates()
     texts = ocr_keep.kept_texts([d.id for d in docs]) if docs else {}
-    return [(doc, *outcome(doc, texts.get(doc.id)), is_open(doc)) for doc in docs]
+    return [(doc, *outcome(doc, texts.get(doc.id)), is_open(doc), _past_award(doc)) for doc in docs]
+
+
+def informal_now_not_salary() -> int:
+    """Read-only COUNT (review round 2): live salary slips stored suspect/informal that the 1.4.0 scorer, on
+    their stored OCR text, now reads not_salary. Never written by this command (owner decision)."""
+    ids = list(ApplicantDocument.live(ApplicantDocument.objects.filter(
+        doc_type='salary_slip', vision_fields__authenticity__status='suspect',
+        vision_fields__authenticity__doc_seen='informal')).order_by('id').values_list('id', flat=True))
+    texts = ocr_keep.kept_texts(ids) if ids else {}
+    return sum(1 for t in texts.values() if t and t.strip() and salary_genuineness(t).get('status') == 'not_salary')
 
 
 def _write_rechips(ids):
@@ -117,7 +141,7 @@ def _write_rechips(ids):
         rows = (ApplicantDocument.objects.select_for_update(of=('self',)).select_related('application')
                 .filter(pk__in=ids).order_by('id'))
         for doc in rows:
-            if not (in_scope(doc) and is_open(doc)):
+            if not (in_scope(doc) and is_writable(doc)):
                 continue
             _, auth = outcome(doc, texts.get(doc.id))
             if auth is None:
@@ -133,17 +157,17 @@ def _read_only_survey():
         if connection.vendor == 'postgresql':
             with connection.cursor() as cur:
                 cur.execute('SET TRANSACTION READ ONLY')
-        rows = survey()
+        rows, informal = survey(), informal_now_not_salary()
         transaction.set_rollback(True)
-    return rows
+    return rows, informal
 
 
 class Command(BaseCommand):
     help = ('Request #88 Part 2: re-chip stored not_salary salary slips that are payment vouchers (informal) '
-            'from stored OCR text, on open cases only. Count only by default (read-only); --dry-run lists ids '
-            '(read-only); --apply writes. The command itself makes no AI call, sends nothing and re-runs no '
-            'verdict; each moved document then gets one paid approval re-read in the hourly sweep, and the '
-            "case's asks follow on its next open.")
+            'from stored OCR text, on open cases before award only. Count only by default (read-only); '
+            '--dry-run lists ids (read-only); --apply writes. The command itself makes no AI call, sends '
+            'nothing and re-runs no verdict; each moved document then gets one paid approval re-read in the '
+            "hourly sweep, and the case's asks follow on its next open.")
 
     def add_arguments(self, parser):
         mode = parser.add_mutually_exclusive_group()
@@ -153,18 +177,23 @@ class Command(BaseCommand):
                           help='Write the open-case voucher re-chips in one transaction.')
 
     def handle(self, *args, **opts):
-        rows = survey() if opts['apply'] else _read_only_survey()
-        counts, rechip, closed, cases = Counter(), [], [], set()
-        for doc, label, auth, open_case in rows:
+        rows, informal = (survey(), informal_now_not_salary()) if opts['apply'] else _read_only_survey()
+        counts, rechip, closed, funded, cases = Counter(), [], [], [], set()
+        for doc, label, auth, open_case, past_award in rows:
             counts[label] += 1
-            if auth is not None and open_case:
+            if auth is None:
+                say = ' (left as it is)'
+            elif not open_case:
+                closed.append(doc.id)
+                say = ' (closed case, never written)'
+            elif past_award:
+                funded.append(doc.id)
+                say = ' (case at or past award, never written)'
+            else:
                 rechip.append(doc.id)
                 cases.add(doc.application_id)
-            elif auth is not None:
-                closed.append(doc.id)
+                say = ' (re-chip)'
             if opts['dry_run']:
-                say = (' (re-chip)' if open_case else ' (closed case, never written)') if auth is not None \
-                    else ' (left as it is)'
                 self.stdout.write(f'  document {doc.id} (application {doc.application_id}): {label}{say}')
         mode = 'APPLY' if opts['apply'] else ('DRY-RUN' if opts['dry_run'] else 'COUNT ONLY')
         self.stdout.write(f'rechip_salary_vouchers: {mode}; model {MODEL_VERSION}; selected={len(rows)} '
@@ -172,9 +201,11 @@ class Command(BaseCommand):
         for label, n in sorted(counts.items()):
             self.stdout.write(f'  {label}: {n}')
         self.stdout.write('  ' + COST_LINE.format(n=len(rechip), m=len(cases)))
-        self.stdout.write(f'  open cases affected (upper bound for knock-on ask emails, on each case\'s next '
-                          f'open): {len(cases)}')
+        self.stdout.write(f'  open cases before award affected (upper bound for knock-on ask emails, on each '
+                          f'case\'s next open): {len(cases)}')
         self.stdout.write(f'  vouchers on closed cases (never written): {len(closed)}')
+        self.stdout.write(f'  vouchers on cases at or past award (never written): {len(funded)}')
+        self.stdout.write('  ' + INFORMAL_LINE.format(n=informal))
         if opts['apply']:
             self.stdout.write(f'  written={_write_rechips(rechip) if rechip else 0}')
         else:

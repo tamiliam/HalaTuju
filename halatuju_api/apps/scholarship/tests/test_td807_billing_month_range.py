@@ -66,16 +66,28 @@ RANGES = [
     ('Mei 2026 - Mei 2026', (2026, 5)),
 ]
 
-# Review round 1: a span wider than 2 months keeps the OLD reading, so a range can never read a month
-# far ahead and hide a stale document. The first five read up to 11 months AHEAD with a 12-month cap.
+# Review round 1: a span wider than 2 months never reads its end, so a range can never read a month
+# far ahead and hide a stale document. These three read up to 11 months AHEAD with a 12-month cap; their
+# start month is also the old reading.
 WIDE = [
-    ('Feb 2026 - Jan', (2026, 1)),                      # was Jan 2027
-    ('Mac 2026 - Feb', (2026, 2)),                      # was Feb 2027
     ('Jan - Dis 2026', (2026, 1)),                      # was Dec 2026
     ('Jan 2026 - Dis 2026', (2026, 1)),                 # was Dec 2026
     ('Mac 2026 - Mac 2027', (2026, 3)),                 # was Mar 2027
-    ('November to February 2026', (2026, 2)),           # span 3
     ('Jan 2024 - Dis 2025', (2024, 1)),
+]
+
+# Request #88 Part 2 (review round 2): the cap holds on the REAL span, across a year end too. A span wider than
+# the cap reads its START month with that month's own year (never the end, never a wrong-year pair). The old
+# parser read some of these one month later (the second name, the calendar-first) or with the wrong year.
+WIDE_START = [
+    ('Feb 2026 - Jan', (2026, 2)),                      # old: Jan 2026
+    ('Mac 2026 - Feb', (2026, 3)),                      # old: Feb 2026
+    ('November to February 2026', (2025, 11)),          # span 3; old: Feb 2026 (read the end)
+    ('Okt - Jan 2026', (2025, 10)),                     # span 3, no year on the start
+    ('Okt 2025 - Feb 2026', (2025, 10)),                # span 4; old: Feb 2025 (wrong-year pair)
+    ('Jul 2025 - Jan 2026', (2025, 7)),                 # span 6; round 1 leaked Jan 2026
+    ('Nov 2025 - Feb 2026', (2025, 11)),                # span 3; round 1 leaked Feb 2026
+    ('Jul 1, 2025 - Jan 31, 2026', (2025, 7)),          # a day between month and year: still capped
 ]
 
 # Request #88 Part 2, Rule 4 (review round 1, `_parse_billing_month`): these read the old way under TD-807 and
@@ -93,9 +105,7 @@ REVIEW_88 = [
     ('Dis 2025 hingga ke Jan 2026', (2026, 1)),
     ('Dis 2025 \u2011 Jan 2026', (2026, 1)),   # non-breaking hyphen U+2011
     ('Dis 2025 -- Jan 2026', (2026, 1)),
-    ('Okt 2025 - Feb 2026', (2026, 2)),                 # span 4: still not a range; Feb with its own year
     ('Okt, Nov, Dis 2025', (2025, 12)),
-    ('03.05.2026 02.06.2026', (2026, 6)),
     ('01.12.2025 - 31.01.2026', (2026, 1)),
 ]
 
@@ -108,6 +118,10 @@ UNCHANGED = [
     ('05/2026', (2026, 5)),
     ('2026-05', (2026, 5)),
     ('15.05.2026', (2026, 5)),
+    # Review round 2 (N1): two numeric dates with no range word between them are not a range.
+    ('03.05.2026 02.06.2026', (2026, 5)),
+    ('03/2026 dibayar 05/04/2026', (2026, 3)),
+    ('31.12.2025 printed 05.01.2026', (2025, 12)),        # an EPF line and its print date
     # Two month names but no range word between them: not a range.
     ('Mei 2026 dibayar 5 Jun 2026', (2026, 5)),
     # A backwards range is not read as a range (a wide span: see WIDE).
@@ -133,6 +147,19 @@ class TestRangeParse(SimpleTestCase):
             with self.subTest(text):
                 self.assertEqual(_parse_billing_month(text), expected)
                 self.assertEqual(_old_parse(text), expected)     # the frozen pre-TD-807 parser agrees
+
+    def test_request_88_a_wider_span_reads_its_start_month(self):
+        for text, expected in WIDE_START:
+            with self.subTest(text):
+                self.assertEqual(_parse_billing_month(text), expected)
+
+    def test_request_88_a_backwards_pair_reads_the_scan_with_each_months_own_year(self):
+        # Pinned (review round 2): a bill month followed by an OLDER arrears month is a backwards span, so it
+        # is not a range and the scan reads the calendar-first name, Jan, with ITS own year: Jan 2025. Main
+        # read Jan 2026 (Jan with the bill's year); both miss the bill month. The fixed reading is the older
+        # one, so at worst the bill reads stale and is asked again: it never hides a stale bill.
+        self.assertEqual(_parse_billing_month('Bil Mac 2026 tunggakan Jan 2025'), (2025, 1))
+        self.assertEqual(_old_parse('Bil Mac 2026 tunggakan Jan 2025'), (2026, 1))
 
     def test_request_88_reads_the_later_end_or_the_months_own_year(self):
         for text, expected in REVIEW_88:

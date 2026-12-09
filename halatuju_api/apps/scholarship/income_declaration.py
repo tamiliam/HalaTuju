@@ -329,10 +329,12 @@ def is_informal(doc) -> bool:
 def _read_as_voucher(doc) -> bool:
     """Request #88 Part 2 (review round 1): a slip the salary model read as a PAYMENT VOUCHER (salary_doc 1.4.0,
     `markers.voucher`) is always informal: a government letterhead never lifts it out of the approval rule (an
-    aid voucher printed by a Jabatan is not an official payslip)."""
+    aid voucher printed by a Jabatan is not an official payslip). Review round 2: so is ANY informal read of a
+    voucher-TITLED document (`markers.voucher_title`, stored on every 1.4.0 read): one printing a wage label
+    (ELAUN) takes the wage-label path, not the voucher rule, and must not escape the approval rule either."""
     from .genuineness.bands import stored_authenticity
     markers = stored_authenticity(getattr(doc, 'vision_fields', None)).get('markers')
-    return isinstance(markers, dict) and markers.get('voucher') is True
+    return isinstance(markers, dict) and (markers.get('voucher') is True or markers.get('voucher_title') is True)
 
 
 #: Hotfix 2026-10-28: a printed payslip / pension statement whose letterhead (read off the IMAGE) names a
