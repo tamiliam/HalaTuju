@@ -551,7 +551,7 @@ export const roleOrgAdmin: ManualChapter = {
         <>When a student gives their own phone number as their parent&rsquo;s, the applicant page says
         <strong> &ldquo;Shared phone: call parent&rdquo;</strong>. It is not an accusation &mdash; many
         families share a phone &mdash; it asks for a reasonable, recorded step: call, then press the <strong>phone
-        icon</strong> beside Parent phone in the Contact box (the pencil icon beside it edits the parent contact)
+        icon</strong> beside the parent phone in Family &amp; finances (the pencil icon beside it edits the parent contact)
         and choose the outcome, whether the parent was told about the bursary and agreed, the name
         they gave, and a note &mdash; choose Yes or No for consent; nothing is pre-selected. A confirmed call with
         consent clears the flag; until then the award good-news email waits, and so does signing the bursary

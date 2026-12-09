@@ -220,6 +220,12 @@ def chained_link(child: dict) -> str:
     return link_band(child, _PARENT_BY_CHAIN)
 
 
+def chained_rows(child: dict) -> dict:
+    """`chained_link` with its two rows, in `mother_link`'s shape (request #90: the reason line
+    reads the colours of the rows the decision used, never a second scoring)."""
+    return {'child': child, 'parent': dict(_PARENT_BY_CHAIN), 'link': chained_link(child)}
+
+
 def link_status(band: str) -> str:
     """The decision's word for a link band: GREEN → 'match' (the relationship is confirmed),
     RED → 'mismatch' (the only state that asks the student to act), anything else → 'pending'

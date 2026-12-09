@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
+
+- New `halatuju_api/docs/card-points-system.html`: the versioned KEY document for chip weights, points, card bands and what blocks consent (owner, 9 Dec). Version 1.2 adds: every red card blocks before submit with no exceptions (owner Q1-Q3 "a"); the 50-case replay gate before any Phase 2 band change goes live (owner "a"); the Academic Rule not met boundary, ic_service_down as a system block, and the SPM/STPM slip IC rule until the reads capture it (lead).
+- Pointers: `halatuju_api/CLAUDE.md` (Read before you...) and `halatuju_api/docs/document-chip-standard.md`.
+
+### fix: Request #90 phase 1 - the BC stamp guard, an honest STR + BC reason, and no submit block for blue / amber (2026-12-08, branch fix/req90-bc-stamp, not live)
+
+- Birth-certificate reader (`bc_parse.py`, new `BC_READER_VERSION` 2026-12-08.1, stamped on each read as `_bc_reader_version`): the certified-copy stamp ("DISAHKAN SALINAN ..." and the officer's name under it) is cut out of the child band by geometry before the child name and date of birth are read. A band holding only the stamp gives no name (an honest failure, not the officer's name). Mono and bilingual certificates share the code.
+- Income card (`verdict_income_str.py`): STR verified, mother earner, a means-tested gift, and the certificate link blue / amber is the only gap -> new item `str_verified_bc_eye_check`. Green + blue with an exact IC number is Probable; every other blue / amber mix is Unsure. Red is unchanged. Strings in en / ms / ta (halatuju-web) and the reviewer gloss.
+- Submit gate (`income_engine/advice.py`): `income_rel_doc_unreadable` (and so `income_document_unreadable`) only when the relationship document read nothing or is the wrong type. A read certificate with a blue / amber link no longer blocks (decisions.md #78). A pure narrowing.
+- Verdict engine 2026-12-08.1 (note in model_versions/verdict_engine.json).
+- Tests: tests/test_req90_bc_link_honest.py (new), TestCertifiedCopyStamp in tests/test_bc_parse.py.
+- By design: the income interview talking point (`_NEEDS_INTERVIEW_AMBERS`) drops for these households, because the income is STR-verified and the certificate name eye-check is a reviewer check, not an interview question. Interviews code unchanged.
+- Review fix round 1 (same day, versions kept, unshipped):
+  - The new reason needs the STR to vouch for the EARNER: this year's, resolved to the earner, name AND IC number both matching. A name-only match keeps the old line.
+  - It reads the decision's own rows (no second scoring) and answers only for a link the decision called 'pending' before TD-390, with the earner's card fully read; a red link softened by a deferred card keeps today's answer.
+  - Father earner: covered through the IC-number chain only (the chain's child row + green parent row). His patronymic and certificate fallback row are names alone, outside the bands, so they have no blue. Guardian stays out (TD).
+  - Submit gate: a link that reads GREY with the earner's card read (the mother's rows blank, the father's read) still gives `income_rel_doc_unreadable`.
+  - Reader: only an ALL-CAPS header starts a stamp box; a box cutting through a name gives no child name (defer). The Gemini fallback's fields carry `_bc_reader_version` too (prompt unchanged). `_row` renamed `_bc_row`.
+  - Malay string says "secara visual"; Tamil string checked against the style guide (no change).
+  - Tests: TestFatherThroughTheChain, TestEyeCheckReadsTheDecisionsOwnRows and new cases in tests/test_req90_bc_link_honest.py; TestStampZoneEdges in tests/test_bc_parse.py.
+- Review fix round 2 (same day, versions kept, unshipped): the Gemini fallback read is stamped with `_bc_reader_version` only when a real field is filled, so a blank fallback read stays 'wrong_doc' (the stamp alone made it 'ok'; `judge.BOOKKEEPING_FIELDS` left as is, no other model moves); the submit gate also blocks a partly read certificate (a GREY row, not waiting, among the decision's own link rows, `advice._decision_link_rows`) as it did before #90; known limits of the stamp guard written down in `bc_parse.py`; verdict engine 2026-12-08.1 digest refreshed (advice.py changed). Tests: new cases in tests/test_req90_bc_link_honest.py and tests/test_bc_parse.py; tests/test_ocr11_empty_read.py is unchanged and still pins the bookkeeping-fields list.
+
 ### feat: S6c sprint - the Finance and QC labels are retired; leftover rows read as Admin and Reviewer (2026-12-09, branch access-s6c, not live)
 
 ACCESS-BY-SWITCHES S6c. Brief `docs/plans/2026-12-06-s6-membership-brief.md`; deploy order `docs/plans/s6c-deploy-order.md`. Commits 08829594b, 5b692a300, f461baa3f, 42f47e88b, 677897a2e (server), f0be36e0d, 832001af1 (web).
@@ -58,6 +81,46 @@ ACCESS-BY-SWITCHES S6c. Brief `docs/plans/2026-12-06-s6-membership-brief.md`; de
   - Files: pdf_object_identity.py, model_versions/offer_parse.json, model_versions/results_doc.json, model_versions/offer_reader.json, tests/test_td952_resaved_render.py.
 - TD-958 (same day, no behaviour change, unshipped): `pdf_render_check.py` (690 lines) and `pdf_pages.py` (606) split under the 600-line standard by a pure move. The caps went to `pdf_render_caps.py`, the TD-952 copy route to `pdf_render_copy.py`, and the page renders and raster bounds to `pdf_page_render.py`. Every name is re-exported from its old module. offer_parse 2.10.12 digest refreshed, no version bump; three test patches of `pdfium_copy` now target `pdf_render_copy`.
 - Review round 4 (final, Opus): PASS WITH FIXES, LOW only, both fixed. The same TD-952 also_ok note row now sits under the current version of semester_reader 1.2.0, ic 1.2.0, supporting_doc 1.2.0 and sample_stamp 1.1.0 (no file of those models changed; no bump), as on results_doc and offer_reader. The `pdf_page_render.py` docstring now says only public names are re-exported for `patch()`: patch a private helper or a raster constant on `pdf_page_render`, not on `pdf_pages`. Docstrings are outside the digest, so offer_parse 2.10.12 is unchanged.
+
+### fix: the TD-962 phone-row fix - case page: the parent phone and its two icons sit on one line on a phone (2026-12-08)
+
+On a phone the parent phone row of the Family & finances card had a big empty space, and the call icon was on its own line. The cause: the pencil and Record-call buttons were two 44 px boxes in a narrow column. Owner ruling (8 Dec 2026): the icons look and sit as on desktop; the phone stays in its one column; no second line. Web only, phone only; the desktop row is unchanged.
+
+- `ICON_BUTTON_FIRST` (the pencil) and `ICON_BUTTON_LAST` (Record call) in `GuardianCorrect.tsx`: on a phone each button is still a 44 x 44 px tap target, and negative margins give all the padding back. The icon takes only its own 16 px of room. This is the Mobile Standard rule 3 house pattern (the same way as the header fact icons, TD-963). No guard, baseline or rule text changed.
+- On a phone the gaps of the row are 4 px (`max-md:gap-x-1`). The row needs about 127 px for a 10-digit number and 135 px for an 11-digit number; the column is 140 px at 360 wide. The owner chose this (option 1) over the first build (24 px boxes, 8 px gaps), which did not fit at 360.
+- The two icons are 4 px apart on a phone, so each tap box is pushed away from the other icon: the pencil's reaches left over the number, the call icon's reaches right into the page margin.
+- The grey hover box shows only from `md` (a mouse).
+- The dialogs' Cancel and Save buttons are unchanged.
+- Tests: `view.aboutCards.test.tsx` (one new test: the classes of both buttons, the 16 px icon, the row is in one column).
+- Decision record: `docs/decisions.md`, 2026-12-08, "The parent phone row on a phone". Debt register: a follow-up note on TD-962.
+
+### fix: TD-963 - case page: the phone header is compact and matches the board (2026-12-08)
+
+On a phone the case header was too high: each fact row was 44 px, the partner tag sat in the facts grid as a big box, and the reviewer was alone on the last row. The owner: "It needs to be compact. Not to take half the screen." Web only, phone only; the desktop header is unchanged. Board: "Phone (390)".
+
+- The partner tag is in the same row as the status tag, under the name. It reads the partner's full name. The desktop tag stays in the facts line.
+- The order of the facts is NRIC (full row), Born beside the reviewer, then Submitted beside Applied (after a recommendation: the lifecycle steps).
+- The fact rows are one line of text high, 10 px apart, with 13 px text and 16 px icons. Each icon is still a 44 x 44 px tap target: the padding is cancelled by a negative margin, the same way as the verified tick.
+- A fact with no value has no cell, so it adds no empty row.
+- Tests: the tag place and the order (`CaseHeader.test.tsx`, `HeaderFacts.test.tsx`), the tap target (`IconFact.test.tsx`). `view.referral.test.tsx` now finds the desktop tag by its test id, because a phone has its own copy.
+- Debt register: TD-963 (resolved).
+
+### fix: TD-962 - case page: About cards as before, Contact box removed (2026-12-08)
+
+The new case header had moved the email, the parent phone and the Support required card into a Contact box under the header. The owner wants the About cards unchanged (option B, picture approved 8 Dec). Web only.
+
+- The Contact box is removed. The email is back on the About card.
+- The parent phone is back on the Family & finances card, with its pencil icon (edit) and phone icon (record a call) for a super or org admin, and the needs-call note.
+- The Support required card is back as the last card of the right column, under Academic.
+- Words: the line in the Support required card now reads "Scholarship(s) applied for/awarded" (ms "Biasiswa dipohon/dianugerahkan", ta "விண்ணப்பித்த/வழங்கப்பட்ட கல்வியுதவிகள்"). The data is the same. The word key `admin.scholarship.header.contact` is removed in the three languages.
+- Family answers: the "Household earners" line shows only when the student answered and nobody earns. When somebody earns, the "Earns" tags already say who. The tick warnings are unchanged.
+- Guide and FAQ: the parent phone icons are described in Family & finances again; the Contact box sentence is removed.
+- Tests: `view.aboutCards.test.tsx` replaces `ContactBox.test.tsx` and `view.contactBox.test.tsx` (the role checks for the two icon buttons are kept). Four new tests for the "Household earners" line.
+- Debt register: TD-962 (resolved), TD-961 (closed, not needed).
+
+### fix: TD-960 - case page: Back and Previous / Next sit above the header card (2026-12-08)
+
+On a desktop the Back link and the Previous / position / Next steps were inside the white header card. They now sit in their own row above the card, as in mockup v4. On a phone nothing moves (the header is not a card there). No words changed. One regression test. Debt register: TD-960 (resolved).
 
 ### fix: TD-948 - one row grammar for every cross-reference table, offer_parse 2.10.11 (2026-12-07)
 

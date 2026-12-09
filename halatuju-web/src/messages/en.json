@@ -4797,12 +4797,11 @@
       "uncertaintyReasons": "Still-deciding reasons",
       "helpUniversity": "University application",
       "helpScholarship": "Scholarship application",
-      "scholarshipAppliedHold": "Scholarship applied for/hold",
+      "scholarshipAppliedHold": "Scholarship(s) applied for/awarded",
       "header": {
         "nric": "NRIC",
         "born": "Born",
         "assignedTo": "Assigned reviewer",
-        "contact": "Contact",
         "editParentPhone": "Edit parent phone",
         "backShort": "Back"
       },
@@ -4917,6 +4916,7 @@
           "results_slip_unreadable": "The results slip could not be read — ask for a clearer copy.",
           "grades_unverified": "Grades not yet auto-checked against the slip — confirm them by eye.",
           "str_present_unverified": "STR document present but not yet matched to the household — confirm.",
+          "str_verified_bc_eye_check": "STR verified. A name or IC number on the birth certificate is not an exact match — check the certificate by eye.",
           "income_proof_missing": "No STR document uploaded — this household is on the STR route, so request the STR, or income documents for the earner instead (a recent salary slip or EPF statement is also accepted).",
           "income_earner_undeclared": "The student hasn't said whose income they're showing (the income wizard is incomplete) — we can't check the documents until they do.",
           "earner_ic_missing": "No IC uploaded for: {members} — we can't confirm the income documents belong to the family. Request it.",

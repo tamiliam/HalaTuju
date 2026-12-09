@@ -80,6 +80,7 @@ DOUBT_CODES = frozenset({
     'results_slip_is_higher', 'results_slip_missing', 'results_slip_name_mismatch',
     'results_slip_name_near', 'results_slip_name_ok', 'results_slip_unreadable',
     'str_not_current', 'str_present_unverified', 'str_recipient_mismatch', 'str_verified',
+    'str_verified_bc_eye_check',
     'unemployment_epf_corroborated',
     'utility_hardship', 'utility_percapita_b40', 'utility_percapita_high',
 })

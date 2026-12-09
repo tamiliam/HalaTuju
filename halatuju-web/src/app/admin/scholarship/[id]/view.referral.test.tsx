@@ -19,13 +19,19 @@ type Org = { id: number; code: string; name: string } | null
 
 /** Mount with this referral, and return the pill that reads `text`. The api serves the
  *  application's source under `source` (sources Sprint C); the old `referred_by_org` key for the
- *  same value was served one release and left in Sprint D. */
+ *  same value was served one release and left in Sprint D.
+ *
+ *  TD-963: the pill is the desktop one (`partner-chip`, in the facts line). A phone has its own copy
+ *  beside the status chip (`partner-chip-phone`) that reads the full name, so a by-text look-up can
+ *  find two; the test id names the one this file pins. */
 const pill = async (referral_source: string, source: Org, text: string) => {
   renderCockpit({ role: 'super', writes: true, app: buildApplicationDetail('interviewing', {
     referral_source, source,
   }) })
   await screen.findByText('Test Student 07')
-  return screen.getByText(text)
+  const el = screen.getByTestId('partner-chip')
+  expect(el.textContent).toBe(text)
+  return el
 }
 
 describe("the referral pill reads THIS application's source (sources Sprint C)", () => {
