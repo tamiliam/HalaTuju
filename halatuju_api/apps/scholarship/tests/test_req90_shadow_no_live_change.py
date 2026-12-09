@@ -14,10 +14,14 @@ Two proofs, synthetic data only:
 2. Static. No module under ``halatuju_api/`` (tests and the shadow modules themselves aside) imports a
    shadow module, names one in a string (an ``import_module`` / ``call_command`` by name) or reaches one as
    a package attribute (``scholarship.card_points``), so a live module cannot hold a reference taken before
-   the poison (review r1 nit 7 widened the scan from ``apps/`` and added the attribute check).
+   the poison (review r1 nit 7 widened the scan from ``apps/`` and added the attribute check). Review r2
+   nit n1 added: a string under a shadow module's dotted name (``mock.patch`` / ``import_string``), a
+   relative ``import_module('.card_points', 'apps.scholarship')``, and any use of the live chip modules'
+   ``v11_*`` functions (only the shadow modules may call them).
 """
 import ast
 import importlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -67,6 +71,49 @@ class _Poisoned:
 
 
 _MISSING = object()
+
+
+def _v11_names():
+    """The v1.1 chip functions (``v11_*``) of the live chip modules: only the shadow modules may call them
+    (review r2 nit n1). Read from the modules, so a new one is scanned without editing this test."""
+    from apps.scholarship import doc_chips_academic, doc_chips_identity, doc_chips_offer
+    return frozenset(n for m in (doc_chips_academic, doc_chips_identity, doc_chips_offer) for n in vars(m)
+                     if n.startswith('v11_') and callable(getattr(m, n)))
+
+
+V11_NAMES = _v11_names()
+
+
+def _is_shadow_name(name):
+    """A shadow module's dotted name, or a dotted name under one (``apps.scholarship.card_chips.x``)."""
+    return any(name == s or name.startswith(s + '.') for s in SHADOW)
+
+
+def _shadow_string(value, leaves):
+    """A string that names a shadow module: exact, a dotted name under one (as ``mock.patch`` /
+    ``import_string`` take it), a bare leaf (``call_command``), or a relative leaf (``'.card_points'``)."""
+    if _is_shadow_name(value) or value in leaves:
+        return True
+    if value.startswith('.'):
+        rel = value.lstrip('.')
+        return any(rel == leaf or rel.startswith(leaf + '.') for leaf in leaves)
+    return False
+
+
+def _relative_import_module(call):
+    """The absolute name a relative ``import_module(name, package)`` call resolves to, when both are string
+    literals (an absolute name is caught by the string check); else None."""
+    args = list(call.args)
+    if not args or not isinstance(args[0], ast.Constant) or not isinstance(args[0].value, str):
+        return None
+    name = args[0].value
+    pkg = args[1] if len(args) > 1 else next((k.value for k in call.keywords if k.arg == 'package'), None)
+    if not name.startswith('.') or not (isinstance(pkg, ast.Constant) and isinstance(pkg.value, str)):
+        return None
+    try:
+        return importlib.util.resolve_name(name, pkg.value)
+    except (ImportError, ValueError):
+        return None
 
 
 def _dotted(node):
@@ -274,9 +321,20 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
                     full = f'{base}.{a.name}'
                     if base in SHADOW or full in SHADOW:
                         found.append(full if full in SHADOW else base)
+                    elif a.name in V11_NAMES:
+                        found.append(f'import {full}')
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if node.value in SHADOW or node.value in leaves:
+                if _shadow_string(node.value, leaves) or node.value in V11_NAMES:
                     found.append(f'string {node.value!r}')
+            elif isinstance(node, ast.Call) and _dotted(node.func).rpartition('.')[2] == 'import_module':
+                # Review r2 nit n1: import_module('.card_points', 'apps.scholarship'), resolved.
+                name = _relative_import_module(node)
+                if name and _is_shadow_name(name):
+                    found.append(f'import_module {name}')
+            elif isinstance(node, ast.Name) and node.id in V11_NAMES:
+                found.append(f'name {node.id}')
+            elif isinstance(node, ast.Attribute) and node.attr in V11_NAMES:
+                found.append(f'attribute {_dotted(node.value)}.{node.attr}')
             elif isinstance(node, ast.Attribute) and node.attr in leaves:
                 # Review r1 nit 7: ``scholarship.card_points`` (a module reached as an attribute of its
                 # package, never imported by name). Only ``self.`` / ``cls.`` attributes are let through.
@@ -302,6 +360,50 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
             hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
         self.assertEqual(sorted(hits), ['attribute apps.scholarship.academic_document_rule',
                                         'attribute scholarship.card_points'])
+
+    def test_the_scan_sees_dotted_and_relative_strings_and_v11_names(self):
+        """Review r2 nit n1: every new form, on a synthetic source (no real file)."""
+        src = ("from unittest import mock\n"
+               "import importlib\n"
+               "from django.utils.module_loading import import_string\n"
+               "from apps.scholarship.doc_chips_offer import v11_offer_rows\n"
+               "from apps.scholarship import doc_chips_identity as I\n"
+               "p = mock.patch('apps.scholarship.card_chips.x')\n"
+               "f = import_string('apps.scholarship.card_points.card_score')\n"
+               "m = importlib.import_module('.card_points', 'apps.scholarship')\n"
+               "n = importlib.import_module('.commands.band_shift_report', package='apps.scholarship.management')\n"
+               "r = v11_offer_rows({}, {})\n"
+               "s = I.v11_ic_rows({})\n")
+        with mock.patch.object(Path, 'read_text', return_value=src):
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+        for hit in ("string 'apps.scholarship.card_chips.x'",
+                    "string 'apps.scholarship.card_points.card_score'",
+                    "string '.card_points'",
+                    'import_module apps.scholarship.card_points',
+                    'import_module apps.scholarship.management.commands.band_shift_report',
+                    'import apps.scholarship.doc_chips_offer.v11_offer_rows',
+                    'name v11_offer_rows',
+                    'attribute I.v11_ic_rows'):
+            with self.subTest(hit=hit):
+                self.assertIn(hit, hits)
+
+    def test_the_scan_lets_near_names_through(self):
+        """No false alarm: a name that only shares a prefix, a non-v11 chip function, an absolute non-shadow
+        import_module."""
+        src = ("import importlib\n"
+               "a = 'apps.scholarship.card_chipsx'\n"
+               "b = 'apps.scholarship.card_points_extra.y'\n"
+               "c = importlib.import_module('.doc_chips_offer', 'apps.scholarship')\n"
+               "from apps.scholarship.doc_chips_offer import offer_rows\n"
+               "d = offer_rows({}, {})\n")
+        with mock.patch.object(Path, 'read_text', return_value=src):
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+        self.assertEqual(hits, [])
+
+    def test_the_v11_names_are_read_from_the_chip_modules(self):
+        self.assertTrue({'v11_ic_rows', 'v11_slip_rows', 'v11_higher_rows', 'v11_offer_rows',
+                         'v11_wholly_unreadable'} <= V11_NAMES, V11_NAMES)
+        self.assertFalse({n for n in V11_NAMES if not n.startswith('v11_')})
 
     def test_the_scan_covers_all_of_halatuju_api(self):
         scanned = {p.relative_to(API_DIR).parts[0] for p in self._live_files()}

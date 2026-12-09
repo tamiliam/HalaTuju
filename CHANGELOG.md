@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #90 phase 2 review round 2 follow-up (2026-12-10, branch fix/req90-p2-r1, shadow only, not live)
+
+- band_shift_report: an offer letter where only the Name cannot be read and the IC No is green (blocks today on offer_letter_unreadable; v1.1 gives Probable, no block, lead ruling 10 Dec) is counted and listed as an EXPECTED loss with its reason, apart from the unexpected losses; it never sets exit 1. Any case that raises an error now sets exit 1, and the submitted ones that errored are listed by id (submitted_errors).
+- Tests only beyond that: pin tests for both Name-only unreadable offer cases (IC No green: 3 points, Probable, no block; no IC printed: Name weight 2, 6 points, Can't verify, the block stays); the no-live-change scan also catches dotted shadow-module strings, a relative import_module and any use of the v11_* chip functions; a test for the chosen_pathway normalising. No engine, chip or live code changed.
+
 ### fix: Request #90 phase 2 review round 1 fixes (2026-12-09, branch fix/req90-p2-r1, shadow only, not live)
 
 - After submit the shadow block list is today's list exactly (nothing added, nothing dropped), and band_shift_report now also counts submitted cases that lost a code (submitted_lost_blocks, exit 1 when above 0); an offer letter that cannot be read at all counts as missing (all chips red, Can't verify); no Academic Rule not met while a document is still being read; chosen_pathway normalised; helper names made unique; the no-live-change scan now covers all of halatuju_api and attribute access.

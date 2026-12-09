@@ -3,11 +3,12 @@ with no storage, URL or network call (the offline replay runs it under netguard)
 import socket
 from unittest import mock
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.scholarship import card_chips as C
+from apps.scholarship.card_blocks import PATHWAY_UNVERIFIABLE
 from apps.scholarship.doc_chips_academic import V11_RULE_NOT_MET
-from apps.scholarship.fact_bands import BANDS, RULE_NOT_MET, UNVERIFIABLE
+from apps.scholarship.fact_bands import BANDS, PROBABLE, RULE_NOT_MET, UNVERIFIABLE
 from apps.scholarship.tests.factories import create_document, make_application, make_cohort
 
 #: A gift whose own rule asks for five SPM credits (synthetic).
@@ -133,6 +134,95 @@ class WhollyUnreadableOfferTests(TestCase):
         entry, score = self._pathway()
         self.assertFalse(entry['missing'])
         self.assertTrue(entry['waiting'])
+
+
+def _name_only_payload(ic):
+    """A read offer letter (synthetic): only the Name cannot be read; Type hidden (no genuineness word),
+    Course green, Reporting date official."""
+    check = {'name': 'unreadable', 'ic': ic, 'pathway': 'match', 'programme': 'DIPLOMA SAMPLE',
+             'institution': 'POLITEKNIK SAMPLE', 'reporting_date': '1 Jul 2099', 'reporting_official': True}
+    return {'doc_type': 'offer_letter', 'vision_fields': {'student_verdict': 'ok'}, 'pathway_check': check,
+            'authenticity': None}
+
+
+def _pathway_card(payload):
+    """The Pathway card of ONE offer letter: (rows by key, score, block), through the v1.1 chips, the
+    points and the card block, exactly as ``card_chips.offer_entry`` / ``shadow_scores`` chain them."""
+    from apps.scholarship import card_points, doc_chips_offer
+    from apps.scholarship.card_blocks import card_block
+    c = payload['pathway_check']
+    assert not doc_chips_offer.v11_wholly_unreadable(payload, c)
+    rows = doc_chips_offer.v11_offer_rows(payload, c)
+    score = card_points.card_score([[{'track': 'offer', 'rows': rows, 'missing': False, 'waiting': False}]])
+    return {r[0]: r[1:3] for r in rows}, score, card_block('pathway', score)
+
+
+class NameOnlyUnreadableOfferPinTests(SimpleTestCase):
+    """Lead ruling, 10 Dec (key document v1.1: a red card blocks, a red chip does not). Pins BOTH cases of an
+    offer letter where only the Name cannot be read."""
+
+    def test_a_ic_no_green_is_3_points_probable_no_block(self):
+        rows, score, block = _pathway_card(_name_only_payload('match'))
+        self.assertEqual(rows['name'], ('not', 'unreadable'))
+        self.assertEqual(rows['ic_no'][0], 'verified')
+        self.assertEqual((score['points'], score['band']), (3, PROBABLE))   # Name red x weight 1
+        self.assertIsNone(block)
+
+    def test_b_no_ic_printed_is_name_weight_2_6_points_cant_verify_block_stays(self):
+        """Key document row "Name red, no IC printed": the IC No chip grey, so Name carries weight 2."""
+        rows, score, block = _pathway_card(_name_only_payload('not_printed'))
+        self.assertEqual(rows['name'], ('not', 'unreadable'))
+        self.assertEqual(rows['ic_no'], ('unknown', ''))                    # grey, no reason
+        self.assertEqual((score['points'], score['band']), (6, UNVERIFIABLE))
+        self.assertEqual(block, PATHWAY_UNVERIFIABLE)
+
+
+class NameOnlyUnreadableOfferEndToEndTests(TestCase):
+    """The same two cases on stored reads (synthetic), against today's gate: both block today
+    (``offer_letter_unreadable``); under v1.1 (a) no longer blocks, (b) still does."""
+
+    def _gate(self, app):
+        from apps.scholarship.card_blocks import shadow_consent_blockers
+        from apps.scholarship.services import consent_blockers
+        from apps.scholarship.verdict_engine import build_verdict
+        old = list(consent_blockers(app))
+        score = C.shadow_scores(app, build_verdict(app))['pathway']
+        new = shadow_consent_blockers(app, {'pathway': score}, old)
+        return old, score, new
+
+    def test_a_ic_no_green(self):
+        app = make_application('shortlisted')
+        read_offer(app, {'candidate_nric': app.profile.nric, 'programme': 'DIPLOMA SAMPLE',
+                         'institution': 'POLITEKNIK SAMPLE'})
+        rows = {r[0]: r[1:3] for r in C.card_inputs(app)['pathway']['routes'][0][0]['rows']}
+        self.assertEqual((rows['name'], rows['ic_no'][0]), (('not', 'unreadable'), 'verified'))
+        old, score, new = self._gate(app)
+        self.assertIn('offer_letter_unreadable', old)                       # blocks today
+        self.assertEqual(score['band'], PROBABLE)
+        self.assertNotIn(PATHWAY_UNVERIFIABLE, new)                         # v1.1: no block
+
+    def test_b_no_ic_printed(self):
+        app = make_application('shortlisted')
+        read_offer(app, {'programme': 'IJAZAH SARJANA MUDA SAMPLE', 'institution': 'UNIVERSITI UTARA MALAYSIA'})
+        rows = {r[0]: r[1:3] for r in C.card_inputs(app)['pathway']['routes'][0][0]['rows']}
+        self.assertEqual((rows['name'], rows['ic_no'][0]), (('not', 'unreadable'), 'unknown'))
+        old, score, new = self._gate(app)
+        self.assertIn('offer_letter_unreadable', old)                       # blocks today
+        self.assertEqual(score['band'], UNVERIFIABLE)
+        self.assertIn(PATHWAY_UNVERIFIABLE, new)                            # the block stays
+
+    def test_the_report_flags_a_as_an_expected_loss_and_not_b(self):
+        from apps.scholarship.management.commands import band_shift_report as R
+        a = make_application('shortlisted')
+        read_offer(a, {'candidate_nric': a.profile.nric, 'programme': 'DIPLOMA SAMPLE',
+                       'institution': 'POLITEKNIK SAMPLE'})
+        b = make_application('shortlisted')
+        read_offer(b, {'programme': 'IJAZAH SARJANA MUDA SAMPLE', 'institution': 'UNIVERSITI UTARA MALAYSIA'})
+        rows = [R.compare_case(a), R.compare_case(b)]
+        self.assertEqual([r[R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN] for r in rows], [True, False])
+        t = R.band_shift_tally(rows)
+        self.assertEqual(t['expected_lose'][R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN], [a.id])
+        self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 0)    # b keeps its block: no loss
 
 
 def card_points_missing():

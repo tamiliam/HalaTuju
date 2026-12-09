@@ -8,11 +8,14 @@ New side: the shadow cards (``card_chips.shadow_scores`` -> ``card_points``) and
 Per card it prints an old x new band count matrix, split into open cases (``profile_completed_at`` IS
 NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the two new blocks
 (owner rulings Q2 and Q3: every red card blocks) counted on their own lines, and every open Academic
-Rule not met on its own line. Submitted: how many have a changed card, and the lines
-``submitted_added_blocks=N`` and ``submitted_lost_blocks=M`` (a submitted case's shadow list must equal
-today's list exactly); the command exits 1 when N or M > 0 (a submitted student blocked anew, or freed
-from a block today's gate keeps, must never happen). Both parts: the Academic cards that are Probable only because Name carries
-weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``).
+Rule not met on its own line. A lost block the lead has ruled intended (``EXPECTED_LOSSES``, each with its
+reason) is counted and listed on its own line, apart from the unexpected losses. Submitted: how many have
+a changed card, and the lines ``submitted_added_blocks=N`` and ``submitted_lost_blocks=M`` (a submitted
+case's shadow list must equal today's list exactly); the command exits 1 when N or M > 0 (a submitted
+student blocked anew, or freed from a block today's gate keeps, must never happen), and when any case
+raised an error (review r2 nit n2: an errored case is in no check; the submitted ones are listed by id).
+An expected loss never sets exit 1. Both parts: the Academic cards that are Probable only because Name
+carries weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``).
 
 PRIVACY: counts and application ids only. Never a name, an IC, an email, a phone or document text.
 READ-ONLY: ONE read-only transaction, always rolled back, with every write, storage and AI door shut
@@ -39,6 +42,16 @@ WAITING = 'waiting'   # report display only, never stored, never a band (ruling 
 
 _STPM = 'stpm'
 
+#: The open block losses the lead has ruled INTENDED under v1.1 (key document: a red card blocks, a red chip
+#: does not), each with the reason the report prints. Counted and listed apart from the unexpected losses.
+#: Lead, 10 Dec: an offer letter where ONLY the Name cannot be read and the IC No is green blocks today
+#: (``offer_letter_unreadable``); v1.1 scores Name red = 3 points = Probable, no block.
+OFFER_NAME_ONLY_UNREADABLE_IC_GREEN = 'offer_name_only_unreadable_ic_green'
+EXPECTED_LOSSES = {
+    OFFER_NAME_ONLY_UNREADABLE_IC_GREEN:
+        'v1.1: Name-only unreadable offer letter, IC No green -> Probable, no block',
+}
+
 
 def compare_case(app) -> dict:
     """One case, old side against new side. Reads only; the caller holds the read-only transaction."""
@@ -58,12 +71,50 @@ def compare_case(app) -> dict:
         stpm_red = pathway == _STPM and bool(scores.get('pathway', {}).get('type_red'))
         new_codes = shadow_consent_blockers(app, scores, old_codes, stpm_offer_type_red=stpm_red)
         unguarded = shadow_consent_blockers(_Open(), scores, old_codes, stpm_offer_type_red=stpm_red)
+        name_only = 'pathway' in scores and offer_name_only_unreadable_ic_green(app)
     acad = scores.get('academic') or {}
     return {'id': app.id, 'submitted': app.profile_completed_at is not None,
             'old_bands': {c: old_bands.get(c) for c in CARDS},
             'new_bands': {c: _shown_band(scores.get(c)) for c in CARDS},
             'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded,
-            'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift'))}
+            'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift')),
+            OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only}
+
+
+def _word(value) -> str:
+    return str(value or '').strip().lower()
+
+
+def offer_name_only_unreadable_ic_green(app) -> bool:
+    """True when the latest offer letter's STORED read has Name 'unreadable' and IC No 'match' (green), and
+    the letter is not wholly unreadable. The same words the chips and today's gate read (the serializer's
+    ``pathway_check``). Report only: it changes no band and no block."""
+    from apps.scholarship.doc_chips_offer import v11_wholly_unreadable
+    from apps.scholarship.document_snapshot import latest_doc
+    from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+    doc = latest_doc(app, 'offer_letter')
+    if doc is None:
+        return False
+    c = ApplicantDocumentSerializer().get_pathway_check(doc)
+    if not isinstance(c, dict):
+        return False
+    vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
+    if v11_wholly_unreadable({'vision_fields': vf}, c):
+        return False
+    return _word(c.get('name')) == 'unreadable' and _word(c.get('ic')) == 'match'
+
+
+def expected_loss(row, card):
+    """The ``EXPECTED_LOSSES`` key of an open case's lost block on this card, or None (an unexpected loss).
+    Name-only unreadable offer letter: the Pathway card, the flag set, the new band exactly Probable, and
+    ``offer_letter_unreadable`` the ONLY Pathway code today's gate held (any other lost reason is
+    unexpected)."""
+    if card != 'pathway' or not row.get(OFFER_NAME_ONLY_UNREADABLE_IC_GREEN):
+        return None
+    if row['new_bands'].get(card) != PROBABLE:
+        return None
+    held = {c for c in row['old_codes'] if c in _old_codes_of(card)}
+    return OFFER_NAME_ONLY_UNREADABLE_IC_GREEN if held == {'offer_letter_unreadable'} else None
 
 
 def _shown_band(score):
@@ -90,6 +141,7 @@ def band_shift_tally(cases) -> dict:
     t = {'cases': 0, 'open': 0, 'submitted': 0,
          'matrix': {(card, part): Counter() for card in CARDS for part in ('open', 'submitted')},
          'gain': Counter(), 'lose': Counter(), 'gain_reason': Counter(), 'lose_reason': Counter(),
+         'expected_lose': {k: [] for k in EXPECTED_LOSSES},
          'new_block': {c: [] for c in NEW_BLOCKS}, 'academic_rule_not_met': [], 'changed': Counter(),
          'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []}}
     for row in cases:
@@ -130,6 +182,10 @@ def _tally_open_card(t, row, card):
                 if code in NEW_BLOCKS:
                     t['new_block'][code].append(row['id'])
     elif was and not now:
+        expected = expected_loss(row, card)
+        if expected:                    # ruled intended: its own line, never in the unexpected counts
+            t['expected_lose'][expected].append(row['id'])
+            return
         t['lose'][card] += 1
         for code in row['old_codes']:
             if code in _old_codes_of(card):
@@ -153,9 +209,13 @@ def render_report(t) -> list:
             if any(cells):
                 lines.append(f"  {old:<13}" + ' '.join(f"{n:>5}" for n in cells))
     lines.append('open gain_block ' + _key_counts(t['gain'], CARDS))
-    lines.append('open lose_block ' + _key_counts(t['lose'], CARDS))
+    lines.append('open lose_block (unexpected) ' + _key_counts(t['lose'], CARDS))
     lines.append('open gain_block_by_reason ' + _key_counts(t['gain_reason'], sorted(t['gain_reason'])))
-    lines.append('open lose_block_by_reason ' + _key_counts(t['lose_reason'], sorted(t['lose_reason'])))
+    lines.append('open lose_block_by_reason (unexpected) '
+                 + _key_counts(t['lose_reason'], sorted(t['lose_reason'])))
+    for key, ids in t['expected_lose'].items():
+        lines.append(f"open expected_lose_block {key}={len(ids)} ids=" + _comma_ids(ids)
+                     + f" reason: {EXPECTED_LOSSES[key]}")
     for code, ids in t['new_block'].items():
         lines.append(f"open {NEW_BLOCKS[code]} ({code})={len(ids)} ids=" + _comma_ids(ids))
     ids = t['academic_rule_not_met']
@@ -202,7 +262,7 @@ class Command(BaseCommand):
         from apps.scholarship.eval.offer_s4_dry_run import read_only_rollback
         from apps.scholarship.models import ScholarshipApplication
         ids = [int(x) for x in (opts['ids'] or '').split(',') if x.strip()]
-        rows, errors = [], []
+        rows, errors, submitted_errors = [], [], []
         with read_only_rollback(allow_sqlite=opts['allow_sqlite']):
             qs = ScholarshipApplication.objects.filter(
                 Q(status='shortlisted') | Q(profile_completed_at__isnull=False))
@@ -214,6 +274,8 @@ class Command(BaseCommand):
                         rows.append(compare_case(app))
                 except Exception as exc:   # one bad case never stops the report; the class only, no text
                     errors.append(f"{app.id}:{type(exc).__name__}")
+                    if app.profile_completed_at is not None:
+                        submitted_errors.append(app.id)
         if ids:
             for row in rows:
                 for line in case_lines(row):
@@ -222,5 +284,8 @@ class Command(BaseCommand):
         for line in render_report(t):
             self.stdout.write(line)
         self.stdout.write(f"errors={len(errors)}" + (' ' + ','.join(errors) if errors else ''))
-        if t['added_ids'] or t['lost_ids']:
+        # Review r2 nit n2: an errored case is in none of the checks above, so a submitted one is named and
+        # any error fails the run.
+        self.stdout.write(f"submitted_errors={len(submitted_errors)} ids=" + _comma_ids(submitted_errors))
+        if t['added_ids'] or t['lost_ids'] or errors:
             sys.exit(1)
