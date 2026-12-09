@@ -50,10 +50,19 @@ QUERY_FUNCS = {'filter', 'exclude', 'get', 'Q'}
 CLASSES = {'DISPLAY', 'OVERRIDE', 'GATE-LEFT', 'GATE-UNPLANNED'}
 
 
+#: S6c: the one reader of a leftover retired label (`staff_permissions.label_of`). `label_of(x.role) == ...` is
+#: still a label read, so a comparison through it counts exactly as a bare `x.role ==` would.
+LABEL_READERS = {'label_of'}
+
+
 def _is_role(node):
     if (isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'getattr' and len(node.args) >= 2
             and isinstance(node.args[1], ast.Constant) and node.args[1].value == 'role'):
         return True  # getattr(x, 'role', default) is a role read too
+    if isinstance(node, ast.Call) and node.args:
+        fn = node.func
+        if (fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, 'id', '')) in LABEL_READERS:
+            return _is_role(node.args[0])   # label_of(x.role) / sp.label_of(role): the label, read through
     return ((isinstance(node, ast.Attribute) and node.attr == 'role')
             or (isinstance(node, ast.Name) and node.id == 'role'))
 
@@ -167,14 +176,25 @@ ALLOWLIST = {
         'S6b D2 data step: a row already bare (member, no keys) has nothing to do (a write, not a gate)'),
     'scholarship/management/commands/prune_never_signed_in.py::_apply_plan': ('DISPLAY', 'account kind',
         'S6b D2 data step: re-checks the locked row is still a team kind, then writes it bare (a write, not a gate)'),
+    'scholarship/management/commands/retire_legacy_labels.py::_legacy_rows': ('DISPLAY', 'S6c D3',
+        'D3 data step: finds the rows still carrying a retired label in order to relabel them (a write, not a gate)'),
+    'scholarship/management/commands/retire_legacy_labels.py::_open_invitations': ('DISPLAY', 'S6c D3',
+        'D3 data step: finds the open invitations carrying a retired label to relabel them (a write, not a gate)'),
+    'scholarship/management/commands/retire_legacy_labels.py::joins_admins': ('DISPLAY', 'S6c D3',
+        'D3 data step: a finance member with no open Admins row joins Admins (a write by label, not a gate)'),
+    'scholarship/management/commands/retire_legacy_labels.py::totals': ('DISPLAY', 'S6c D3',
+        'D3 data step: counts the plan by retired label for the dry run and the --expect-* check'),
+    'scholarship/management/commands/retire_legacy_labels.py::_relabel': ('DISPLAY', 'S6c D3',
+        'D3 data step: the guarded update matches the old label so a moved row refuses (a write, not a gate)'),
+    'scholarship/management/commands/retire_legacy_labels.py::_apply_plan': ('DISPLAY', 'S6c D3',
+        'D3 data step: re-checks under the lock that the label is the one planned (a write, not a gate)'),
     'courses/referral_links.py::mark_refusal': ('DISPLAY', 'account kind',
         'the label says which kind of account this is (table / sign-in / recipient), not what it may do'),
     'courses/staff_permissions.py::org_staff': ('DISPLAY', 'T5a catalogue',
         'the staff `holders` filters by key (A1.13b: moved out of holders); never a super'),
     'courses/staff_permissions.py::is_custom': ('DISPLAY', 'T5a catalogue',
         'preset vs custom set'),
-    'courses/staff_permissions.py::is_lead_tier': ('OVERRIDE', 'owner override',
-        'defines the lead tier'),
+    # S6c (TD-632): `is_lead_tier` reads the open org_admin membership row, no label; its entry is DELETED.
     'courses/staff_permissions.py::lead_reviews': ('OVERRIDE', 'owner override',
         'lead tier reviewing switch'),
     'courses/staff_permissions.py::preset_for': ('DISPLAY', 'T5a catalogue',
@@ -416,6 +436,15 @@ def test_scanner_catches_a_role_gate(tmp_path):
     src = ("def f(admin):\n    return admin.role == 'finance'\n"
            "def g(qs):\n    return qs.filter(role__in=['a'])\n"
            "def h(admin):\n    return admin.is_super\n")
+    (tmp_path / 'm.py').write_text(src)
+    assert sorted(site_counts(str(tmp_path))) == ['m.py::f', 'm.py::g']
+
+
+def test_scanner_reads_a_label_through_label_of(tmp_path):
+    """S6c: a comparison through `label_of` is still a label read (the allowlist keeps counting it)."""
+    src = ("def f(admin):\n    return sp.label_of(admin.role) in sp.TEAM_ROLES\n"
+           "def g(role):\n    return label_of(role) == 'admin'\n"
+           "def h(admin):\n    return label_of(admin.name) == 'x'\n")
     (tmp_path / 'm.py').write_text(src)
     assert sorted(site_counts(str(tmp_path))) == ['m.py::f', 'm.py::g']
 

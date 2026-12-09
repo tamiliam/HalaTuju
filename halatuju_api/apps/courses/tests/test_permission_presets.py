@@ -42,6 +42,12 @@ offered only to someone who could be HANDED a case (`services.may_pause`: in Rev
 target), so the Admin preset, an organisation admin outside Reviewers and a super are no longer
 "pausable". Same shape as `s2`: `today` is the new truth, `was` the old.
 
+⚠ S6c (TD-663, 2026-12-09) CHANGED ONLY THE ROWS MARKED `s6c`: the Finance and QC labels are retired, so the
+role switch INTO them, and the two refusals that guarded it (`switch_refused_*`), are gone. Same shape as `s2`:
+`today` is the new truth (nobody is refused, there is no such switch), `was` the old. The `finance` and `qc`
+people below are LEFTOVER rows (a label the D3 data step `retire_legacy_labels` has not yet relabelled): every
+other row's `today` did not move for them, which is the "no lock-out, no gain before D3" promise.
+
 The reverse sweep (`ReverseSweep`) holds the vocabulary: every catalogue key reaches at least one row,
 every stored role resolves, and no row names a key the catalogue does not have.
 """
@@ -60,7 +66,8 @@ from apps.scholarship.tests.factories import make_admin
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 
-#: Every person the table asks about: the five presets, plus the two platform roles.
+#: Every person the table asks about: the presets, the two platform roles, and (S6c) the two RETIRED labels
+#: as leftover rows before D3 (`staff_permissions.LEGACY_LABELS`): they must answer every gate as before.
 ROLES = ('super', 'org_admin', 'admin', 'finance', 'qc', 'reviewer', 'partner')
 
 #: Owner ruling quoted by every `s2` row.
@@ -85,6 +92,10 @@ T1_RULING = ('T1 (owner D7, 2026-11-09): a case is ASSIGNED only to someone in t
 
 
 #: Sprint LABELS review round. Quoted by every `labels` row (the `s2` pattern).
+#: S6c (TD-663). Quoted by every `s6c` row (the `s2` pattern).
+S6C_RULING = ('S6c (TD-663): Finance and QC are no longer labels; the role switch into them, and the refusals '
+              'that guarded it, are gone. A money checker or approver is an Admin with the Payments switches.')
+
 LABELS_RULING = ('LABELS review round (owner: the role is only a label, permission keys decide): '
                  'pausing follows hand-a-case eligibility (services.may_pause = in Reviewers and '
                  'is_review_target), so a person nobody could hand a case to is never "pausable".')
@@ -328,18 +339,21 @@ GOLDEN = {
         'where': 'staff_lifecycle.plan_role_change run_in_progress (X made / signed an unfinished '
                  'run and is switched to its role pair)',
         'keys': ('payments_approve',),
-        'today': _t('admin'),
+        'today': _t(),
         'was': _t('admin'),
         'rule': lambda a, c: c.pair_preset_holds(a, ('payments_approve',)),
         's2': S2_RULING + ' — "cannot check their own run" becomes "cannot approve their own run" '
                           '(the pair preset then holds payments_approve).',
+        's6c': S6C_RULING,
     },
     'switch_refused_with_open_cases': {
         'where': 'staff_lifecycle.plan_role_change has_open_cases (X holds an in-play case and is '
                  'switched to its role pair) — the refusal the S4 PATCH reuses',
         'keys': ('review', 'see_all'),
-        'today': _t('admin'),
+        'today': _t(),
+        'was': _t('admin'),
         'rule': lambda a, c: c.pair_preset_lacks(a, ('review', 'see_all')),
+        's6c': S6C_RULING,
     },
     'assignable_list_for_org_admin': {
         'where': 'views_admin/lifecycle.py AdminAssignableAdminsView (listed), read by an org_admin',
@@ -632,7 +646,7 @@ class GoldenTable(TestCase):
 
     def _plan_switch(self, a, open_cases, runs):
         from apps.scholarship import staff_lifecycle as sl
-        to = sl.ROLE_PAIRS.get(a.role, 'finance')
+        to = sl.ROLE_PAIRS.get(a.role, 'finance')   # S6c: no pair but a retired label's -> not switchable
         with mock.patch.object(sl, 'open_cases', return_value=open_cases), \
                 mock.patch.object(sl, 'runs_in_progress', return_value=runs):
             try:
@@ -641,20 +655,13 @@ class GoldenTable(TestCase):
                 return e.code
         return None
 
-    # Team tables T2 (review 2026-11-03): a switch INTO finance is refused FIRST, as `label_retired`, so
-    # nobody reaches the finance role holding a run or a case. The gate's answer does not move: the same
-    # people are refused the switch, by the earlier door.
-    def _refused_into_finance(self, a, code, open_cases, runs):
-        from apps.scholarship import staff_lifecycle as sl
-        got = self._plan_switch(a, open_cases, runs)
-        into = sl.ROLE_PAIRS.get(a.role, 'finance')
-        return got == code or (into == 'finance' and got == 'label_retired')
-
+    # S6c: the switch INTO finance is gone (before: refused first as `label_retired`, T2); the only switch
+    # left is OUT of a retired label, which strands nothing, so nobody is refused for a run or a case.
     def probe_switch_refused_for_unfinished_run(self, a):
-        return self._refused_into_finance(a, 'run_in_progress', 0, 1)
+        return self._plan_switch(a, 0, 1) == 'run_in_progress'
 
     def probe_switch_refused_with_open_cases(self, a):
-        return self._refused_into_finance(a, 'has_open_cases', 1, 0)
+        return self._plan_switch(a, 1, 0) == 'has_open_cases'
 
     def probe_assignable_list_for_org_admin(self, a):
         r = self._http(self.people['org_admin'], 'get', '/api/v1/admin/scholarship/assignable-admins/')
@@ -756,7 +763,9 @@ class ReverseSweep(TestCase):
         # nothing, which is asserted here instead of in every golden row.
         # Student maintenance S7a (2026-10-31): `mentor` likewise (`test_mentor_denied_everywhere.py`).
         # Sprint M1a (2026-11-10): `member` ("No group") likewise (`test_m1a_member_access.py`).
-        self.assertEqual(sorted(set(roles) - {'source_partner', 'mentor', 'member'}), sorted(ROLES))
+        # S6c: `finance` / `qc` are no choice any more; ROLES still asks them as LEFTOVER rows (pinned below).
+        self.assertEqual(sorted(set(roles) - {'source_partner', 'mentor', 'member'}),
+                         sorted(set(ROLES) - set(sp.LEGACY_LABELS)))
         self.assertEqual(PartnerAdmin(role='source_partner').permission_set, ())
         self.assertEqual(PartnerAdmin(role='mentor').permission_set, ())
         self.assertEqual(PartnerAdmin(role='member').permission_set, ())
@@ -770,13 +779,35 @@ class ReverseSweep(TestCase):
             sorted(set(sp.TEAM_ROLES) | {'org_admin', 'super', 'partner', 'source_partner', 'mentor', 'member'}),
             sorted(roles))
 
+    def test_the_legacy_labels_are_pinned_on_purpose(self):
+        """S6c: the two retired labels, what each is read as, and what a NULL leftover row held (frozen).
+        Moving either is a change to the D3 window's "no lock-out, no gain" promise, never a tidy-up."""
+        self.assertEqual(sp.LEGACY_LABELS, {'finance': 'admin', 'qc': 'reviewer'})
+        self.assertEqual(sp.LEGACY_PRESETS, {'finance': ('payments_approve',), 'qc': ('see_all', 'qc')})
+        self.assertNotIn('finance', sp.TEAM_ROLES)
+        self.assertNotIn('qc', sp.TEAM_ROLES)
+        for label, held in sp.LEGACY_PRESETS.items():
+            with self.subTest(label=label):
+                self.assertEqual(sp.label_of(label), sp.LEGACY_LABELS[label])
+                self.assertEqual(set(sp.on_record(PartnerAdmin(role=label))), set(held))
+                self.assertNotIn(label, dict(PartnerAdmin.ROLE_CHOICES))
+
+    def test_the_s6c_rows_are_exactly_the_retired_switch(self):
+        self.assertEqual(sorted(g for g, row in GOLDEN.items() if 's6c' in row),
+                         ['switch_refused_for_unfinished_run', 'switch_refused_with_open_cases'])
+        for row in GOLDEN.values():
+            if 's6c' in row:
+                self.assertEqual(row['s6c'], S6C_RULING)
+
     def test_every_s2_row_names_the_ruling_and_keeps_what_it_was(self):
         for gate, row in GOLDEN.items():
-            if 's2' not in row and 't1' not in row and 'labels' not in row:
+            if 's2' not in row and 't1' not in row and 'labels' not in row and 's6c' not in row:
                 self.assertNotIn('was', row, gate)
                 continue
             with self.subTest(gate=gate):
-                if 's2' in row:
+                if 's6c' in row and 's2' not in row:
+                    self.assertEqual(row['s6c'], S6C_RULING)
+                elif 's2' in row:
                     self.assertTrue(row['s2'].startswith(S2_RULING))
                 elif 't1' in row:
                     self.assertEqual(row['t1'], T1_RULING)

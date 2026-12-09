@@ -370,6 +370,9 @@ def team_holding(keys, *, with_lead=False):
     for key in wanted:
         holds(None, key)                   # validates the key, so a typo raises here too
     preset_roles = [r for r in TEAM_ROLES if wanted & set(preset_for(r))]
+    # S6c: a leftover retired label with NO stored list reads what that label held (`LEGACY_PRESETS`,
+    # as `on_record`), so a NULL qc row stays on the lists it was on before D3 (no lock-out).
+    preset_roles += [r for r, held in LEGACY_PRESETS.items() if wanted & set(held)]
     # Team tables T2: ``with_lead`` also answers the ORGANISATION ADMINS who joined the Reviewers table
     # (`lead_reviews`) when `review` is asked — read in the SAME query (the Reviewers list's budget).
     team = (*TEAM_ROLES, *LEGACY_LABELS)   # S6c: a leftover retired label is read by its stored list

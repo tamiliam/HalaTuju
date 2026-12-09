@@ -66,6 +66,8 @@ SHAPES = {
     'admin':                {'role': 'admin'},
     'admin_inactive':       {'role': 'admin', 'is_active': False},
     'admin_see_all_spending': {'role': 'admin', 'permissions': ['see_all', 'scholars', 'spending']},
+    # S6c: `finance` / `qc` are RETIRED labels (TD-663); these shapes now stand for a LEFTOVER row before the
+    # D3 data step (`retire_legacy_labels`) relabels it. Kept on purpose: no cell of theirs may move (`LEFTOVER`).
     'finance':              {'role': 'finance'},
     'qc':                   {'role': 'qc'},
     'reviewer':             {'role': 'reviewer'},
@@ -85,6 +87,10 @@ SHAPES = {
     'reviewer_mentor':      {'role': 'reviewer', 'mentor': True},
     'admin_mentor':         {'role': 'admin', 'mentor': True},
 }
+#: S6c: the plain shapes carrying a retired label (a leftover row before D3). S6c moves none of their cells: they
+#: read as the successor role with their stored keys (`staff_permissions.label_of`), no lock-out and no gain.
+#: (`qc_spending` / `finance_custom` are leftovers too; their declared cells are T1's, 2026-11-03, none S6c's.)
+LEFTOVER = ('finance', 'qc')
 #: The shapes whose BEFORE rows live in `MIXED_FIXTURE`.
 MIXED_SHAPES = ('qc_spending', 'reviewer_payments_check', 'finance_custom', 'reviewer_mentor', 'admin_mentor')
 
@@ -443,6 +449,8 @@ class AccessMatrix(TestCase):
         from apps.courses import staff_tables as st
         # T5c P1: T1's role lists are restated here (the gate now reads v2 keys, `staff_tables.opens`), and an
         # INACTIVE row opens no door (sign-in refuses it first, so no cell moves — the fixture proves it).
+        # S6c: `finance` stays in the READ list as the LEFTOVER row it now stands for: its 0097 keys open the read
+        # pages, never its label (`label_of` reads it as an Admin with its stored keys, which hold no WORK key).
         org_read_roles, admin_work_roles = ('org_admin', 'admin', 'finance'), ('org_admin', 'admin')
         for shape, person in self.people.items():
             by_role = person.is_super or person.role in org_read_roles
@@ -471,6 +479,11 @@ class AccessMatrix(TestCase):
         self.assertEqual(st.tables(self.people['qc_spending']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['reviewer_payments_check']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['finance_custom']), ('admins', 'reviewers'))
+        # S6c: a leftover retired-label row sits where its successor would, and DECLARES no moved cell.
+        self.assertEqual(st.tables(self.people['finance']), ('admins',))
+        self.assertEqual(st.tables(self.people['qc']), ('reviewers',))
+        for shape in LEFTOVER:
+            self.assertNotIn(shape, EXPECTED_CHANGES, shape)
         # S6b (owner 6 Dec: only members hold roles): a shape that never signed in sits at Mentors only once
         # signed in (`mentors_now`); S6b A2 signs the shapes in, so the row is read unsigned first (copies per test).
         for shape, tables in (('reviewer_mentor', ('reviewers', 'mentors')), ('admin_mentor', ('admins', 'mentors'))):
