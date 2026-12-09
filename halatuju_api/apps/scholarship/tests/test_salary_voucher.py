@@ -290,3 +290,89 @@ class NonMonthlyWagePaymentsAreNotVouchers(SimpleTestCase):
         for text in (_EN, _MS, _NUMERIC, _RECEIVED, _DASH_MONTH):
             with self.subTest(text[:30]):
                 self.assertTrue(salary_genuineness(text)['markers']['voucher'])
+
+
+# Review round 3: a WAGE title skips the aid gate; PEMBAYARAN and a bare VOUCHER heading are voucher titles.
+_WAGE_TITLE_LOAN = ('BAUCAR GAJI Bulan Mac 2026 Bayar kepada: Ali Gaji Pokok RM1800 Potongan Pinjaman RM100 '
+                    'Gaji Bersih RM1700')
+_WAGE_TITLE_ADVANCE = ('SALARY VOUCHER March 2026 Pay to: Ali Basic Salary 1800 Allowance 200 Deduction: Advance 100 '
+                       'KWSP 198 Net Pay 1700')
+_PEMBAYARAN_AID = ('BAUCAR PEMBAYARAN Jabatan Pendidikan Negeri Bayar kepada: Siti Bantuan Awal Persekolahan '
+                   'Elaun RM150 Mac 2026')
+_PEMBAYARAN_WAGE = 'BAUCER PEMBAYARAN\nBayar kepada: Ali\nBayaran gaji bulan Mac 2026\nJumlah RM1,200.00'
+_GOVT_HEADER = 'KEMENTERIAN PENDIDIKAN MALAYSIA'
+
+
+class WageTitlesAndNewVoucherTitles(TestCase):
+    def _doc(self, text, fields):
+        return create_document(application=make_application('submitted'), doc_type='salary_slip',
+                               household_member='father', storage_path='x/w1', request_code='rw',
+                               vision_fields={'authenticity': _family_auth(salary_genuineness(text)),
+                                              'fields': fields})
+
+    def test_a_wage_titled_voucher_with_a_loan_or_advance_deduction_is_informal(self):
+        for name, text in (('baucar_gaji_pinjaman', _WAGE_TITLE_LOAN), ('salary_voucher_advance', _WAGE_TITLE_ADVANCE)):
+            with self.subTest(name):
+                r = salary_genuineness(text)
+                self.assertEqual((r['status'], r['family']), ('suspect', 'informal'), r['reason'])
+                self.assertTrue(r['markers']['voucher_title'])
+                doc = self._doc(text, {'issuer_header': '', 'has_stamp_or_signature': 'no',
+                                       'approver_name': '', 'approver_title': ''})
+                self.assertTrue(is_informal(doc))
+                self.assertEqual(approval_missing(doc), ('header', 'approver'))
+                gov = self._doc(text, {'issuer_header': _GOVT_HEADER, 'has_stamp_or_signature': 'no'})
+                self.assertTrue(is_informal(gov))             # a letterhead never lifts it out of the approval rule
+                self.assertTrue(proof_flagged(gov, 'salary_slip'))
+
+    def test_a_generic_voucher_title_with_the_same_deduction_line_is_still_not_salary(self):
+        """Only a WAGE title skips the gate: the same loan line under BAUCAR BAYARAN reads not_salary, as before."""
+        r = salary_genuineness(_WAGE_TITLE_LOAN.replace('BAUCAR GAJI', 'BAUCAR BAYARAN'))
+        self.assertEqual((r['status'], r['family']), ('not_salary', 'not_salary'), r['reason'])
+
+    def test_a_pembayaran_aid_voucher_is_not_salary_under_a_government_letterhead(self):
+        r = salary_genuineness(_PEMBAYARAN_AID)
+        self.assertEqual((r['status'], r['family']), ('not_salary', 'not_salary'), r['reason'])
+        self.assertTrue(r['markers']['voucher_title'])
+        doc = self._doc(_PEMBAYARAN_AID, {'issuer_header': 'JABATAN PENDIDIKAN NEGERI PUTRAJAYA',
+                                          'has_stamp_or_signature': 'stamp'})
+        self.assertTrue(proof_flagged(doc, 'salary_slip'))          # never salary proof
+
+    def test_a_pembayaran_wage_voucher_is_informal_and_needs_approval_under_a_government_letterhead(self):
+        r = salary_genuineness(_PEMBAYARAN_WAGE)
+        self.assertEqual((r['status'], r['family']), ('suspect', 'informal'), r['reason'])
+        self.assertTrue(r['markers']['voucher'])
+        doc = self._doc(_PEMBAYARAN_WAGE, {'issuer_header': _GOVT_HEADER, 'has_stamp_or_signature': 'no'})
+        self.assertTrue(is_informal(doc))
+        self.assertTrue(proof_flagged(doc, 'salary_slip'))
+
+    def test_a_bare_voucher_heading_is_a_voucher_title(self):
+        r = salary_genuineness('VOUCHER\nPay to: Ali\nBeing payment of salary for March 2026\nRM1,200.00')
+        self.assertEqual((r['status'], r['family']), ('suspect', 'informal'), r['reason'])
+        self.assertTrue(r['markers']['voucher'])
+        for word in ('VOUCHERS', 'EVOUCHER', 'PREVOUCHER'):
+            with self.subTest(word):
+                self.assertFalse(salary_genuineness(f'{word}\nGaji Pokok 1,500.00')['markers']['voucher_title'])
+
+
+class OrdinaryPayslipsPrintingVoucherStayAsTheyWere(SimpleTestCase):
+    """Review round 3: a bare VOUCHER word on an ordinary payslip (a footer "Voucher No", a "Meal Voucher" line)
+    never makes it a voucher, so the aid gate cannot turn a normal slip into not_salary."""
+
+    def test_a_payslip_with_statutory_lines_and_a_voucher_word_stays_private(self):
+        text = ('SLIP GAJI Syarikat Contoh\nGaji Pokok 1800\nElaun 200\nPotongan: Pendahuluan 100\n'
+                'KWSP 198 PERKESO 9 EIS 3\nGaji Bersih 1500\nVoucher No: PV-12')
+        r = salary_genuineness(text)
+        self.assertEqual((r['status'], r['family']), ('genuine', 'private'), r['reason'])
+        self.assertFalse(r['markers']['voucher_title'])
+        # even if the footer were read as a title, the statutory scaffold keeps the aid gate shut
+        r = salary_genuineness(text.replace('Voucher No: PV-12', 'VOUCHER'))
+        self.assertEqual((r['status'], r['family']), ('genuine', 'private'), r['reason'])
+
+    def test_an_informal_payslip_with_a_voucher_reference_or_benefit_line_stays_informal(self):
+        for text in ('SLIP GAJI\nGaji Pokok 1800\nTravel Claim 100\nGaji Bersih 1900\nVoucher No: PV-12',
+                     'SLIP GAJI\nGaji Pokok 1800\nPendahuluan 100\nGaji Bersih 1700\nVoucher Date 31/03/2026',
+                     'SLIP GAJI\nGaji Pokok 1800\nMeal Voucher 50\nPendahuluan 100\nGaji Bersih 1750'):
+            with self.subTest(text[-20:]):
+                r = salary_genuineness(text)
+                self.assertEqual((r['status'], r['family']), ('suspect', 'informal'), r['reason'])
+                self.assertFalse(r['markers']['voucher_title'])
