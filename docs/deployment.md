@@ -299,11 +299,39 @@ commands is ids, counts and roles only.
    silently in the 7 days, and a re-opened ask keeps its first date, so those students are in that group
    too and had no email. The default is to catch up BOTH groups.
    **Also set `FAMILY_TICKS_KEPT_BEFORE`** (same file; owner ruling "old b", 8 Dec 2026) to the moment the release is CUT, in UTC, as a new `datetime(...)` literal: never the end of the day, never later than `FAMILY_EARNERS_LIVE_AT`. It must be timezone-aware (UTC) too, with `tzinfo=_tz.utc`; the process refuses to start in production with a naive date. Production will not start while it is the placeholder.
-1. **Migrations, by hand, before the API deploy.** Scholarship `0221_family_sibling_split`,
-   `0222_earners_frozen_at`, `0223_family_catch_up_at` and `0225_first_submitted_at`, and courses
-   `0104_family_sibling_split`, each
-   with **the owner's yes** (the DDL and the ledger row are in each file's docstring). Skip any already
-   in the ledger. The new image reads these columns, so they come first.
+1. **Migrations, by hand, before the API deploy.** Six migrations, in this order, in ONE transaction,
+   each with its ledger row, after **the owner's yes**. The lead applies them. Skip any already in the
+   ledger. The new image reads these columns, so they come first. Check the DDL against the postgresql
+   schema editor before the run (each file's docstring holds the same SQL).
+
+   ```sql
+   BEGIN;
+   -- scholarship 0221_family_sibling_split
+   ALTER TABLE "scholarship_applications" ADD COLUMN "siblings_finished_tertiary" smallint NULL CHECK ("siblings_finished_tertiary" >= 0);
+   ALTER TABLE "scholarship_applications" ADD COLUMN "siblings_finished_away" smallint NULL CHECK ("siblings_finished_away" >= 0);
+   ALTER TABLE "scholarship_applications" ADD COLUMN "family_roster_version" smallint NULL CHECK ("family_roster_version" >= 0);
+   INSERT INTO django_migrations (app, name, applied) VALUES ('scholarship', '0221_family_sibling_split', now());
+   -- scholarship 0222_earners_frozen_at
+   ALTER TABLE "scholarship_applications" ADD COLUMN "earners_frozen_at" timestamp with time zone NULL;
+   INSERT INTO django_migrations (app, name, applied) VALUES ('scholarship', '0222_earners_frozen_at', now());
+   -- scholarship 0223_family_catch_up_at
+   ALTER TABLE "scholarship_applications" ADD COLUMN "family_catch_up_at" timestamp with time zone NULL;
+   INSERT INTO django_migrations (app, name, applied) VALUES ('scholarship', '0223_family_catch_up_at', now());
+   -- scholarship 0224_profession_choices_job_split: choices only, no SQL; the ledger row alone
+   INSERT INTO django_migrations (app, name, applied) VALUES ('scholarship', '0224_profession_choices_job_split', now());
+   -- scholarship 0225_first_submitted_at (depends on 0224; schema only, no backfill)
+   ALTER TABLE "scholarship_applications" ADD COLUMN "first_submitted_at" timestamp with time zone NULL;
+   INSERT INTO django_migrations (app, name, applied) VALUES ('scholarship', '0225_first_submitted_at', now());
+   -- courses 0104_family_sibling_split
+   ALTER TABLE "api_student_profiles" ADD COLUMN "siblings_finished_tertiary" smallint NULL CHECK ("siblings_finished_tertiary" >= 0);
+   ALTER TABLE "api_student_profiles" ADD COLUMN "siblings_finished_away" smallint NULL CHECK ("siblings_finished_away" >= 0);
+   ALTER TABLE "api_student_profiles" ADD COLUMN "family_roster_version" smallint NULL CHECK ("family_roster_version" >= 0);
+   INSERT INTO django_migrations (app, name, applied) VALUES ('courses', '0104_family_sibling_split', now());
+   COMMIT;
+   ```
+
+   Every column is new, nullable and has no backfill, so a rollback of the image is safe (the old image
+   ignores them).
 2. **Deploy the API first, never the web first.** Check the new revision serves (it is the one taking
    traffic and answers on the health route), and check the job image matches the service image, before
    step 3.

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: family list - one engine version entry and the full migration list (2026-12-09)
+
+Lead ruling. The verdict engine version log (`model_versions/verdict_engine.json`) lists only versions that ship: the three family entries that never shipped (2026-12-06.1, 2026-12-06.2, 2026-12-07.1) are folded, word for word, into the one entry 2026-12-08.2, after Request #90's 2026-12-08.1. `docs/deployment.md` (family list go-live, step 1) now lists every migration of this release in order, each with its SQL and its ledger row: scholarship 0221, 0222, 0223, 0224 (choices only, no SQL), 0225 and courses 0104. No code change.
+
 ### feat: family list - old cases show the OLD job words on officer screens (API + web) (2026-12-09)
 
 Owner ruling S4 = A. Words only: nothing changes who earns or what counts. On a case first submitted before the job-list split (`family_earners.submitted_before_cut_off`), the three re-worded jobs (retired, unemployed, unable) read in the old words ("Retired / pensioner", "Unemployed", "Unable to work (illness / disability)"), as on live. One home for the old words: new module `family_old_words.py` (`family.py` unchanged in size; `parents_occupation_summary` takes a label function). The stored parents-job summary (`services/details.py`) keeps the old words on an old case at every save, also after a send-back. The pension question's `jobs` text uses the old words (the question exists only on an old case or the dry run's "before"). The officer detail payload gains a read-only `family_old_words` flag (student payloads unchanged); the cockpit's Family answers panel uses new message keys `cardA.profOld.*` (en/ms/ta copied from 068754c55) when it is true. The earner card keeps its existing kept-label wording. The student Profile list stays on the new words. Manual: one sentence each in the reviewer guide and FAQ. Tests: `test_family_old_words.py` and `FamilyAnswers.oldWords.test.tsx` (new); `test_gift_context.py` names the new payload key.
