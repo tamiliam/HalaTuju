@@ -725,6 +725,20 @@
    "note": "object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
+   "route": "api/v1/admin/mentors/<int:pk>/switches/",
+   "method": "patch",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "mentor_obj_a",
+   "flags": [],
+   "note": "S6d: the Mentors page's own door (_target), as gifts/. object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
    "route": "api/v1/admin/mentors/staff/",
    "method": "get",
    "allow": [
