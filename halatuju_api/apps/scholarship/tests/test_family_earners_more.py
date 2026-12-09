@@ -1,7 +1,8 @@
 """Family list P2: the plan's test list (section 5) items that ``test_family_earners.py`` and
 ``test_family_earners_freeze.py`` do not already cover. Invented names only.
 
-* a retired member reaches the salary blocks like any earner (owner ruling 8 Dec 2026);
+* a retired member on a pension reaches the salary blocks like any earner (owner ruling 8 Dec
+  2026; 'retired_pension' since the job-list split of 9 Dec 2026); a plain retired one does not;
 * the STR route reads exactly as before, end to end;
 * archive and re-list: a person taken off Your story has their papers archived; put back, the
   papers count again;
@@ -42,12 +43,20 @@ def _hash(app):
                                 intake_values(app), app.status)
 
 
-class TestRetiredReachesTheSalaryBlocksLikeAnyEarner(TestCase):
-    def test_a_retired_parent_is_asked_like_any_earner(self):
-        # owner ruling 8 Dec 2026: a retired parent has the normal earner card and slots
-        app = _case(father_occupation='retired', mother_occupation='clerk')
+class TestARetiredParentAndTheSalaryBlocks(TestCase):
+    def test_a_retired_parent_with_a_pension_is_asked_like_any_earner(self):
+        # owner ruling 8 Dec 2026: a retired parent has the normal earner card and slots. Since the
+        # job-list split (owner 9 Dec 2026) that is "Retired, gets a pension" ('retired_pension').
+        app = _case(father_occupation='retired_pension', mother_occupation='clerk')
         self.assertEqual(evidence_roles(app), ['father', 'mother'])
         self.assertEqual(_owed(app), ['father', 'mother'])
+
+    def test_a_plain_retired_parent_is_not_asked_even_when_ticked(self):
+        # job-list split (owner 9 Dec 2026): plain 'retired' (no pension) has no earner card and no
+        # salary block on a new case, though the stored ticks name him
+        app = _case(father_occupation='retired', mother_occupation='clerk')
+        self.assertEqual(evidence_roles(app), ['mother'])
+        self.assertEqual(_owed(app), ['mother'])
 
 
 class TestTheStrRouteIsUntouched(TestCase):

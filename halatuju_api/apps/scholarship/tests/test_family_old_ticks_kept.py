@@ -5,17 +5,21 @@ retired/unable members; the new rule applies to new and draft cases only."
 strictly before ``family_asks.FAMILY_TICKS_KEPT_BEFORE``, or a legacy row with no stamp past the
 draft statuses) a retired or unable member (``family.BENEFIT_OCC``) is on the earner list only when
 live names him (the stored ticks, or live's own fall-back when they are empty). His tagged papers are
-not archived and count as on live, before and after the decision. New cases and drafts keep the
-37a8ee990 rule: every retired or unable member is an earner.
+not archived and count as on live, before and after the decision. New cases and drafts follow the
+current rule (job-list split, owner 9 Dec 2026): a plain retired or unable member ("Retired, no
+pension", "Unable to work, no allowance") is never an earner there, ticked or not, and a member on
+"Retired, gets a pension" (``retired_pension``) or "Unable to work, gets an allowance"
+(``unable_allowance``) is an earner like any worker.
 
 What this file pins (brief items 4a to 4i, and the two additions):
 
 * 4a: an old un-ticked member with no paper reads exactly as ``derivation_off()``;
 * 4b: old ticks that name him keep him, and the live case shape holds on an old case;
 * 4c: papers as live on an old case (parity per paper type, the empty-ticks fall-back, a stamped
-  row) against a new case of the same shape, where he is listed;
-* 4d, 4e, 4i: new cases, drafts and the boundary keep the new rule, in parity with the ticked
-  live path;
+  row) against a new case of the same shape, where a plain retired father is not listed (his paper
+  is archived) and a father with a pension is;
+* 4d, 4e, 4i: new cases, drafts and the boundary follow the current rule; a pension or allowance
+  earner on a new case reads as the ticked live path;
 * 4f: the freeze; 4g: a complete case is never sent back, old or new;
 * legacy rows (no stamp, status past the drafts) are old; a draft or a sent-back case is new.
 
@@ -216,12 +220,12 @@ class TestOldTicksThatNameHimKeepHim(_CutOff):
         check(row)
 
 
-def _papered(when, doc_type, stage='profile_complete'):
-    """Un-ticked retired father with one paper of ``doc_type`` and no IC; the brother works and is
-    ticked."""
+def _papered(when, doc_type, stage='profile_complete', father='retired'):
+    """Un-ticked retired father (occupation ``father``) with one paper of ``doc_type`` and no IC;
+    the brother works and is ticked."""
     declared = {'father': 900} if doc_type == 'income_support_doc' else None
-    app = _worker(_case(when, ticks=['brother'], stage=stage, others=[('brother', 'factory')],
-                        declared=declared), 'brother')
+    app = _worker(_case(when, ticks=['brother'], stage=stage, father=father,
+                        others=[('brother', 'factory')], declared=declared), 'brother')
     _paper(app, doc_type, 'father')
     return _fresh(app)
 
@@ -261,8 +265,21 @@ class TestPapersCountAsOnLive(_CutOff):
         self.assertEqual(household_income_reconciliation(row), before)
         self.assertEqual(effective_working_members(row), ['brother'])
 
-    def test_a_new_case_of_the_same_shape_lists_him(self):
+    def test_a_new_case_of_the_same_shape_does_not_list_him(self):
+        """Job-list split (owner 9 Dec 2026): on a new case a plain retired father ("Retired, no
+        pension") is not an earner, so his payslip is archived and does not count; on the old case
+        above the same paper is kept and counts as on live."""
         app = _papered(NEW, 'salary_slip')
+        self.assertFalse(submitted_before_cut_off(app))
+        self.assertEqual(kept_as_live(app), set())
+        self.assertEqual(evidence_roles(app), ['brother'])
+        self.assertNotIn('father', paper_roles(app))
+        self.assertNotIn('earner_ic_missing', _tickets(app))
+        self.assertEqual([row['role'] for row in archived_earners(app)], ['father'])
+
+    def test_a_new_case_with_a_pension_lists_him(self):
+        """The same shape with the father on "Retired, gets a pension": an earner like any other."""
+        app = _papered(NEW, 'salary_slip', father='retired_pension')
         self.assertEqual(kept_as_live(app), set())
         self.assertEqual(evidence_roles(app), ['father', 'brother'])
         self.assertIn('earner_ic_missing', _tickets(app))
@@ -270,27 +287,44 @@ class TestPapersCountAsOnLive(_CutOff):
 
 
 class TestNewCasesAndDraftsKeepTheNewRule(_CutOff):
-    """4d, 4e and addition 1 (b), (c)."""
+    """4d, 4e and addition 1 (b), (c). The current rule on a new case or a draft (job-list split,
+    owner 9 Dec 2026): a plain retired father (no pension) is not listed, ticked or not; a father
+    on ``retired_pension`` is, like any worker. An old case reads him as live does."""
+
+    def _new_rule(self, app):
+        self.assertFalse(submitted_before_cut_off(app))
+        self.assertEqual(kept_as_live(app), set())
+        self.assertEqual(evidence_roles(app), ['brother'])
 
     def _listed(self, app):
         self.assertFalse(submitted_before_cut_off(app))
         self.assertEqual(kept_as_live(app), set())
         self.assertEqual(evidence_roles(app), ['father', 'brother'])
 
-    def test_a_new_case_and_a_draft_list_him(self):
+    def test_a_new_case_and_a_draft_follow_the_current_rule(self):
         for label, when, stage in (('new', NEW, 'profile_complete'),
                                    ('new interviewing', NEW, 'interviewing'),
                                    ('draft', None, 'shortlisted'),
                                    ('draft, never released', None, 'submitted')):
             with self.subTest(case=label):
-                self._listed(_case(when, ticks=['brother'], stage=stage,
+                self._new_rule(_case(when, ticks=['brother'], stage=stage,
+                                     others=[('brother', 'factory')]))
+                self._listed(_case(when, ticks=['brother'], stage=stage, father='retired_pension',
                                    others=[('brother', 'factory')]))
 
     def test_the_boundary_is_the_new_rule(self):
-        self._listed(_case(CUT, ticks=['brother'], others=[('brother', 'factory')]))
+        self._new_rule(_case(CUT, ticks=['brother'], others=[('brother', 'factory')]))
+        self._new_rule(_case(CUT, ticks=['father', 'brother'],        # a tick does not list him
+                             others=[('brother', 'factory')]))
+        self._listed(_case(CUT, ticks=['brother'], father='retired_pension',
+                           others=[('brother', 'factory')]))
         just_before = _case(CUT - timedelta(microseconds=1), ticks=['brother'],
                             others=[('brother', 'factory')])
         self.assertEqual(kept_as_live(just_before), {'father'})
+        ticked_just_before = _case(CUT - timedelta(microseconds=1), ticks=['father', 'brother'],
+                                   others=[('brother', 'factory')])
+        self.assertTrue(submitted_before_cut_off(ticked_just_before))
+        self.assertEqual(evidence_roles(ticked_just_before), ['father', 'brother'])   # as on live
 
     def test_a_case_sent_back_to_the_wizard_is_a_draft(self):
         """Addition 1 (c): an old case ``revert_if_profile_incomplete`` sends back (status
@@ -300,21 +334,24 @@ class TestNewCasesAndDraftsKeepTheNewRule(_CutOff):
         self.assertTrue(revert_if_profile_incomplete(app))      # the bare fixture is incomplete
         row = _fresh(app)
         self.assertEqual((row.status, row.profile_completed_at), ('shortlisted', None))
-        self._listed(row)
+        self._new_rule(row)
 
 
-#: 4d and 4i (S1, S6): a new case with the retired or unable member un-ticked, against the live case
-#: where the student ticked everyone on the list. ``(label, roster, live ticks, papers)``.
+#: 4d and 4i (S1, S6): a new case with the pension or allowance member un-ticked, against the live
+#: case where the student ticked everyone on the list. ``(label, roster, live ticks, papers)``. Since
+#: the job-list split (owner 9 Dec 2026) these are ``retired_pension`` and ``unable_allowance``; a
+#: plain retired or unable member is not an earner on a new case (TestNewCasesAndDraftsKeepTheNewRule).
 _PARITY = (
-    ('retired mother', dict(father='driver', mother='retired'), ['father', 'mother'],
+    ('retired mother', dict(father='driver', mother='retired_pension'), ['father', 'mother'],
      [('parent_ic', 'father'), ('salary_slip', 'father')]),
-    ('retired guardian', dict(father='driver', others=[('guardian', 'retired')]),
+    ('retired guardian', dict(father='driver', others=[('guardian', 'retired_pension')]),
      ['father', 'guardian'], [('parent_ic', 'father'), ('salary_slip', 'father')]),
-    ('unable father with papers', dict(father='unable'), ['father'],
+    ('unable father with papers', dict(father='unable_allowance'), ['father'],
      [('parent_ic', 'father'), ('salary_slip', 'father'), ('epf', 'father')]),
-    ('two retired parents', dict(father='retired', mother='retired'), ['father', 'mother'],
-     [('salary_slip', 'father')]),
-    ('retired father and a working brother', dict(others=[('brother', 'factory')]),
+    ('two retired parents', dict(father='retired_pension', mother='retired_pension'),
+     ['father', 'mother'], [('salary_slip', 'father')]),
+    ('retired father and a working brother',
+     dict(father='retired_pension', others=[('brother', 'factory')]),
      ['father', 'brother'], [('parent_ic', 'brother'), ('salary_slip', 'brother')]),
 )
 
@@ -368,10 +405,12 @@ class TestTheFreezeOnAnOldCase(_CutOff):
         self.assertEqual(set(row.income_working_members), {'father', 'brother'})
 
 
-def complete_salary_case(when, stage='profile_complete'):
+def complete_salary_case(when, stage='profile_complete', father='retired'):
     """A complete case (every part of ``services.application_completeness``): the brother works and
-    is ticked with his IC and payslip, the retired father is not ticked and has no paper."""
-    app = _worker(_case(when, ticks=['brother'], stage=stage, others=[('brother', 'factory')],
+    is ticked with his IC and payslip, the retired father (occupation ``father``: plain 'retired',
+    or 'retired_pension' for an earner on a new case) is not ticked and has no paper."""
+    app = _worker(_case(when, ticks=['brother'], stage=stage, father=father,
+                        others=[('brother', 'factory')],
                         complete_profile=True, aspirations='Sample answer', plans='Sample answer',
                         daily_life='Sample answer', fears='Sample answer'), 'brother')
     FundingNeed.objects.create(application=app, categories=['living'], programme_months=36)
@@ -430,8 +469,8 @@ class TestEmptyTicksOnAnOldCaseReadAsLiveEverywhere(_CutOff):
     own empty-ticks path (``working_members`` gives ``[]``); every reader must too
     (``family_earners.reads_as_live``)."""
 
-    def _empty(self, when, stage='profile_complete'):
-        app = _case(when, ticks=[], stage=stage, others=[('brother', 'factory')])
+    def _empty(self, when, stage='profile_complete', father='retired'):
+        app = _case(when, ticks=[], stage=stage, father=father, others=[('brother', 'factory')])
         return _worker(app, 'brother')
 
     def assertEveryReaderAsLive(self, app):
@@ -472,15 +511,23 @@ class TestEmptyTicksOnAnOldCaseReadAsLiveEverywhere(_CutOff):
         self.assertFalse(submitted_before_cut_off(app))
         self.assertFalse(reads_as_live(app))
         self.assertTrue(derives(app))
-        self.assertEqual(evidence_roles(app), ['father', 'brother'])
-        self.assertEqual(working_members(app), ['father', 'brother'])
+        self.assertEqual(evidence_roles(app), ['brother'])         # job-list split: no pension, no card
+        self.assertEqual(working_members(app), ['brother'])
+        pension = self._empty(None, stage='shortlisted', father='retired_pension')
+        self.assertTrue(derives(pension))
+        self.assertEqual(evidence_roles(pension), ['father', 'brother'])
+        self.assertEqual(working_members(pension), ['father', 'brother'])
 
     def test_a_new_case_with_empty_ticks_keeps_the_new_rule(self):
         from apps.scholarship.family_earners import reads_as_live
         app = self._empty(NEW)
         self.assertFalse(reads_as_live(app))
         self.assertTrue(derives(app))
-        self.assertEqual(working_members(app), ['father', 'brother'])
+        self.assertEqual(working_members(app), ['brother'])        # job-list split: no pension, no card
+        pension = self._empty(NEW, father='retired_pension')
+        self.assertFalse(reads_as_live(pension))
+        self.assertTrue(derives(pension))
+        self.assertEqual(working_members(pension), ['father', 'brother'])
 
     def test_an_old_case_without_a_retired_member_keeps_the_new_rule(self):
         from apps.scholarship.family_earners import reads_as_live
@@ -531,8 +578,13 @@ class TestMoreOldCaseShapesReadAsLive(_CutOff):
         self.assertEqual([p['role'] for p in household_earners(app)], ['mother'])
 
     def test_the_mixed_shape_on_a_new_case_keeps_the_new_rule(self):
+        # Job-list split (owner 9 Dec 2026): on a new case neither a plain retired father (no
+        # pension) nor a homemaker earns, ticked or not; a father with a pension does.
         app = _worker(_case(NEW, ticks=['mother'], father='retired', mother='homemaker'), 'mother')
-        self.assertEqual(evidence_roles(app), ['father'])
+        self.assertEqual(evidence_roles(app), [])
+        pension = _worker(_case(NEW, ticks=['mother'], father='retired_pension',
+                                mother='homemaker'), 'mother')
+        self.assertEqual(evidence_roles(pension), ['father'])
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -588,9 +640,19 @@ class TestTheRouteSwitchOnAnOldCase(_CutOff):
         self.assertEqual(row.income_working_members, [])
 
     def test_a_new_case_is_unchanged(self):
-        app = self._str_case(NEW)
+        """A new case is judged on its worked-out list and the browser's ticks are not read. Job-list
+        split (owner 9 Dec 2026): a father with a pension is on that list; a plain retired father
+        (no pension) is not, so with the mother at home the switch is refused, even with him ticked."""
+        app = self._str_case(NEW, father='retired_pension')
         r = self._post(app, ['mother'])
         self.assertEqual(r.status_code, 200, r.content[:300])
         row = _fresh(app)
         self.assertEqual(row.income_working_members, [])       # the stored value is kept
         self.assertEqual(evidence_roles(row), ['father'])
+        plain = self._str_case(NEW)
+        r = self._post(plain, ['father'])
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('Your family details list no one who works', r.content.decode())
+        row = _fresh(plain)
+        self.assertEqual(row.income_route, 'str')
+        self.assertEqual(row.income_working_members, [])

@@ -1,21 +1,27 @@
 """Owner ruling 8 Dec 2026: "A retired parent is NOT a separate track. Treat a retired member exactly
 like any other earner. Use the exact templates that exist today."
 
-So a retired or unable member (``family.BENEFIT_OCC``) is on the worked-out earner list
+Since the job-list split (owner 9 Dec 2026) that ruling is carried by the "not working, has
+income" codes: a member on "Retired, gets a pension" (``retired_pension``) or "Unable to work, gets
+an allowance" (``unable_allowance``) is on the worked-out earner list
 (``family_earners.evidence_roles``) like any worker: the same card, slots and rules. The served
-``kind`` ('work' | 'pension') is a display label only.
+``kind`` ('work' | 'pension') is a display label only. Plain 'retired' and 'unable' (no pension,
+no allowance) are not earners on a new case; ``test_family_job_split.py`` pins card or no card for
+every code.
 
 What this file pins:
 
-* PARITY: a worked-out case with a retired father reads exactly like the live case where the
-  student ticked the father (derivation off, stored ticks ["father"]), paper by paper;
+* PARITY: a worked-out case with a retired father on a pension reads exactly like the live case
+  where the student ticked the father (derivation off, stored ticks ["father"]), paper by paper;
 * the live case shape: a cash amount + a read supporting letter clears income, before and after
   the decision stamps the row;
-* unable is on the list as 'work'; homemaker / unemployed / deceased / no_contact are not;
+* unable with an allowance is on the list as 'work'; homemaker / unemployed / deceased /
+  no_contact are not;
 * no earner and no STR still cannot submit;
 * the freeze: the decision stamps the retired father in and the answers stop moving;
-* a NEW submitted case whose retired parent was never ticked: what newly appears. An OLD one (owner
-  ruling "old b", 8 Dec 2026) reads exactly as live: ``test_family_old_ticks_kept.py``.
+* a NEW submitted case whose retired parent on a pension was never ticked: what newly appears; a
+  plain retired parent (no pension) adds no one. An OLD one (owner ruling "old b", 8 Dec 2026)
+  reads exactly as live: ``test_family_old_ticks_kept.py``.
 
 Invented names and numbers only.
 """
@@ -63,7 +69,7 @@ def _doc(app, doc_type, member='', vision_fields=None, **kw):
 def _case(stage='interviewing', ticks=(), declared=None, **kw):
     fields = dict(income_route='salary', income_working_members=list(ticks),
                   income_declared=dict(declared or {}),
-                  father_name=FATHER, father_occupation='retired',
+                  father_name=FATHER, father_occupation='retired_pension',
                   mother_name=MOTHER, mother_occupation='homemaker',
                   other_family_members=[], siblings_in_school=0, siblings_in_tertiary=0)
     fields.update(kw)
@@ -155,12 +161,12 @@ class TestTheLiveCaseShape(TestCase):
 
 
 class TestWhoIsOnTheList(TestCase):
-    def test_unable_is_an_earner_with_the_work_label(self):
-        app = _case(father_occupation='unable')
+    def test_unable_with_an_allowance_is_an_earner_with_the_work_label(self):
+        app = _case(father_occupation='unable_allowance')
         self.assertEqual(evidence_roles(app), ['father'])
         self.assertEqual(household_earners(app), [{'role': 'father', 'name': FATHER, 'kind': 'work'}])
 
-    def test_retired_carries_the_pension_label_only(self):
+    def test_retired_with_a_pension_carries_the_pension_label_only(self):
         app = _case()
         self.assertEqual(evidence_roles(app), ['father'])
         self.assertEqual(household_earners(app),
@@ -173,9 +179,9 @@ class TestWhoIsOnTheList(TestCase):
                 app = _case(father_occupation=code)
                 self.assertEqual(evidence_roles(app), [])
 
-    def test_a_retired_sibling_is_kept_when_a_sibling_studies(self):
+    def test_a_retired_sibling_with_a_pension_is_kept_when_a_sibling_studies(self):
         app = _case(father_occupation='homemaker', siblings_in_school=1,
-                    other_family_members=[{'role': 'brother', 'occupation': 'retired',
+                    other_family_members=[{'role': 'brother', 'occupation': 'retired_pension',
                                            'name': BROTHER}])
         self.assertEqual(evidence_roles(app), ['brother'])
 
@@ -209,12 +215,14 @@ class TestTheFreeze(TestCase):
 class TestANewCaseWithAnUntickedRetiredParent(TestCase):
     """A NEW submitted case (owner ruling "old b", 8 Dec 2026: submitted on or after
     ``family_asks.FAMILY_TICKS_KEPT_BEFORE``, which the suite pins far in the past): the brother
-    works and was ticked, the retired father was not and has no papers. Reading the ticks
-    (``derivation_off``) gives the brother alone; the worked-out list adds the father. An OLD case
-    of this shape keeps the brother alone (``test_family_old_ticks_kept.py``)."""
+    works and was ticked, the retired father on a pension was not and has no papers. Reading the
+    ticks (``derivation_off``) gives the brother alone; the worked-out list adds the father. A plain
+    retired father (no pension, job-list split of 9 Dec 2026) adds no one. An OLD case of this shape
+    keeps the brother alone (``test_family_old_ticks_kept.py``)."""
 
-    def _old(self, stage='profile_complete', brother_ic=True, declared=None):
-        app = _case(stage, ticks=['brother'], declared=declared,
+    def _old(self, stage='profile_complete', brother_ic=True, declared=None,
+             father='retired_pension'):
+        app = _case(stage, ticks=['brother'], declared=declared, father_occupation=father,
                     other_family_members=[{'role': 'brother', 'occupation': 'factory',
                                            'name': BROTHER}])
         if brother_ic:
@@ -231,6 +239,13 @@ class TestANewCaseWithAnUntickedRetiredParent(TestCase):
         app = self._old()
         before, after = self._both(app, working_members)
         self.assertEqual((before, after), (['brother'], ['father', 'brother']))
+
+    def test_a_plain_retired_father_without_a_pension_adds_no_one(self):
+        app = self._old(father='retired')
+        before, after = self._both(app, working_members)
+        self.assertEqual((before, after), (['brother'], ['brother']))
+        before, after = self._both(app, lambda a: set(_ticketable_unresolved(a)))
+        self.assertNotIn('earner_ic_missing', after - before)
 
     def test_check2_raises_nothing_new_without_a_declared_amount(self):
         before, after = self._both(self._old(), lambda a: set().union(*_gap_sets(a)))
@@ -258,7 +273,7 @@ class TestANewCaseWithAnUntickedRetiredParent(TestCase):
         self.assertTrue(before[1])
 
     def test_a_submitted_case_reads_as_complete_as_before_and_is_not_sent_back(self):
-        app = complete_salary_case(timezone.now())          # S4: a complete fixture, no restore
+        app = complete_salary_case(timezone.now(), father='retired_pension')   # S4: no restore
         self.assertEqual(evidence_roles(app), ['father', 'brother'])
         before, after = self._both(app, services.application_completeness)
         self.assertEqual(after, before)

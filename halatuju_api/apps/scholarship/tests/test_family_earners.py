@@ -72,11 +72,13 @@ class TestDerives(SimpleTestCase):
 
 
 class TestTheList(SimpleTestCase):
-    def test_a_retired_member_is_an_earner_like_any_other(self):
+    def test_a_retired_member_with_a_pension_is_an_earner_like_any_other(self):
         # owner ruling 8 Dec 2026: a retired member is on the one earner list; 'pension' is a label.
+        # Since the job-list split (owner 9 Dec 2026) that is "Retired, gets a pension"
+        # ('retired_pension'); plain 'retired' (no pension) is not an earner on a new case.
         # A NEW case (stamped after the cut-off): an unstamped interviewing row is an old case under
         # owner ruling "old b" and keeps its ticks (test_family_old_ticks_kept.py).
-        row = stand_in(mother_occupation='retired',
+        row = stand_in(mother_occupation='retired_pension',
                        profile_completed_at=datetime(2026, 12, 10, tzinfo=timezone.utc))
         self.assertEqual(evidence_roles(row), ['father', 'mother'])
         self.assertEqual(working_members(row), ['father', 'mother'])
@@ -84,9 +86,16 @@ class TestTheList(SimpleTestCase):
         self.assertEqual(household_earners(row), [
             {'role': 'father', 'name': 'Sample Name A', 'kind': 'work'},
             {'role': 'mother', 'name': 'Sample Name B', 'kind': 'pension'}])
+        plain = stand_in(mother_occupation='retired',
+                         profile_completed_at=datetime(2026, 12, 10, tzinfo=timezone.utc))
+        self.assertEqual(evidence_roles(plain), ['father'])
+        self.assertEqual(working_members(plain), ['father'])
+        self.assertEqual(household_earners(plain), [
+            {'role': 'father', 'name': 'Sample Name A', 'kind': 'work'}])
 
     def test_non_earning_codes_are_skipped(self):
-        # 'unable' left this list on the owner ruling of 8 Dec 2026: it is an earner now
+        # plain 'retired' and 'unable' (no pension, no allowance) are skipped too on a new case since
+        # the job-list split (owner 9 Dec 2026): test_family_job_split.py pins them
         for code in ('homemaker', 'unemployed', 'deceased', 'no_contact', ''):
             with self.subTest(code=code):
                 row = stand_in(father_occupation=code)
@@ -177,13 +186,23 @@ class TestDatabaseReaders(TestCase):
             {'role': 'mother', 'name': 'Sample Name B', 'document_ids': sorted([slip.id, ic.id])}])
         self.assertEqual(_income_earning_members(app), ['father'])
 
-    def test_a_retired_members_paper_is_not_archived_and_counts(self):
+    def test_a_pensioners_paper_is_not_archived_and_counts(self):
         # owner ruling 8 Dec 2026: a retired member is an earner like any other, so her paper
-        # counts on the worked-out case, as it would on a ticked one; it is not archived
-        app = self.make(mother_occupation='retired')
+        # counts on the worked-out case, as it would on a ticked one; it is not archived. Since the
+        # job-list split (owner 9 Dec 2026) that is "Retired, gets a pension" ('retired_pension').
+        app = self.make(mother_occupation='retired_pension')
         create_document(app, 'epf', storage_path='p/1', household_member='mother')
         self.assertEqual(archived_earners(app), [])
         self.assertEqual(_income_earning_members(app), ['father', 'mother'])
+
+    def test_a_plain_retired_members_paper_is_archived_even_when_ticked(self):
+        # job-list split (owner 9 Dec 2026): plain 'retired' (no pension) is not an earner on a new
+        # case, so her tagged EPF is archived and does not count, though the stored ticks name her
+        app = self.make(mother_occupation='retired')
+        epf = create_document(app, 'epf', storage_path='p/1', household_member='mother')
+        self.assertEqual(archived_earners(app), [
+            {'role': 'mother', 'name': 'Sample Name B', 'document_ids': [epf.id]}])
+        self.assertEqual(_income_earning_members(app), ['father'])
 
     def test_a_superseded_paper_is_not_archived(self):
         from django.utils import timezone

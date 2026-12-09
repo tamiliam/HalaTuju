@@ -45,11 +45,19 @@ class TestTheDryRun(TestCase):
         # B, C, D, F: nobody works in Your story.
         cls.empty = make_application('interviewing', income_working_members=['father'],
                                      father_occupation='unemployed', mother_occupation='homemaker', **base)
-        # B, C, E, G: a retired father is on the list like any earner (owner ruling 8 Dec 2026). Only
-        # the working mother is ticked, so on this NEW case (the suite pins the "old b" cut-off far
-        # in the past) the father joins the list. An OLD case: TestTheDryRunForOldB.
-        cls.retired = make_application('interviewing', income_working_members=['mother'],
-                                       father_occupation='retired', mother_occupation='clerk', **base)
+        # B, C, E: a retired father on a pension is on the list like any earner (owner ruling 8 Dec
+        # 2026; "Retired, gets a pension" since the job-list split of 9 Dec 2026). Only the working
+        # mother is ticked, so on this NEW case (the suite pins the "old b" cut-off far in the past)
+        # the father joins the list. Not G: G counts a plain retired or unable member on the list,
+        # which only an old case can have. An OLD case: TestTheDryRunForOldB.
+        cls.pension = make_application('interviewing', income_working_members=['mother'],
+                                       father_occupation='retired_pension', mother_occupation='clerk',
+                                       **base)
+        # B only: the same shape with a plain retired father (no pension). On a new case he is not an
+        # earner (job-list split), so the list is the ticked mother: no change, no G.
+        cls.plain_retired = make_application('interviewing', income_working_members=['mother'],
+                                             father_occupation='retired', mother_occupation='clerk',
+                                             **base)
         # A only: the STR route; and H: a brother on "other".
         cls.str_case = make_application(
             'interviewing', income_route='str', income_earner='father', father_name='Sample Name A',
@@ -61,14 +69,14 @@ class TestTheDryRun(TestCase):
 
     def test_the_buckets(self):
         text = _dry_run()
-        b = sorted([self.swap.id, self.empty.id, self.retired.id])
-        self.assertIn(f'B n=3 ids=[{",".join(map(str, b))}]', text)
-        c = sorted([self.swap.id, self.empty.id, self.retired.id])
+        b = sorted([self.swap.id, self.empty.id, self.pension.id, self.plain_retired.id])
+        self.assertIn(f'B n=4 ids=[{",".join(map(str, b))}]', text)
+        c = sorted([self.swap.id, self.empty.id, self.pension.id])
         self.assertIn(f'C n=3 ids=[{",".join(map(str, c))}]', text)
         self.assertIn(f'D n=2 ids=[{",".join(map(str, sorted([self.swap.id, self.empty.id])))}]', text)
-        self.assertIn(f'E n=2 ids=[{",".join(map(str, sorted([self.swap.id, self.retired.id])))}]', text)
+        self.assertIn(f'E n=2 ids=[{",".join(map(str, sorted([self.swap.id, self.pension.id])))}]', text)
         self.assertIn(f'F n=1 ids=[{self.empty.id}]', text)
-        self.assertIn(f'G n=1 ids=[{self.retired.id}]', text)
+        self.assertIn('G n=0 ids=[]', text)                  # new cases only: G is an old-case bucket
         self.assertIn(f'H n=1 ids=[{self.str_case.id}]', text)
         self.assertIn(f'I n=2 ids=[{",".join(map(str, sorted([self.slip.id, self.ic.id])))}]', text)
         self.assertIn(f'J n=1 ids=[{self.slip.id}]', text)
@@ -81,6 +89,12 @@ class TestTheDryRun(TestCase):
         for part in ('buckets=[C,D,E]', 'stored=[mother]', 'derived=[father]',
                      'owed_before=[mother]', 'owed_after=[father]', 'archived_papers=2',
                      'asks_before=[', 'asks_after=[', 'income_verdict='):
+            self.assertIn(part, line)
+
+    def test_a_plain_retired_father_on_a_new_case_changes_nothing(self):
+        line = _line(_dry_run(), f'id={self.plain_retired.id} ')
+        for part in ('buckets=[]', 'stored=[mother]', 'derived=[mother]', 'owed_before=[mother]',
+                     'owed_after=[mother]', 'archived_papers=0'):
             self.assertIn(part, line)
 
     def test_it_writes_nothing(self):
@@ -117,7 +131,7 @@ class TestTheDryRun(TestCase):
     def test_no_personal_data_is_printed(self):
         text = _dry_run()
         self.assertNotIn('Sample Name', text)
-        for app in (self.swap, self.empty, self.retired, self.str_case):
+        for app in (self.swap, self.empty, self.pension, self.plain_retired, self.str_case):
             p = app.profile
             for value in (p.name, p.nric, getattr(p, 'contact_email', ''), getattr(p, 'contact_phone', ''),
                           app.notify_email):
@@ -125,9 +139,9 @@ class TestTheDryRun(TestCase):
                     self.assertNotIn(str(value), text)
 
     def test_ids_narrow_the_run_and_bad_ids_are_refused(self):
-        text = _dry_run('--ids', str(self.retired.id))
-        self.assertIn(f'A n=1 ids=[{self.retired.id}]', text)
-        self.assertIn(f'C n=1 ids=[{self.retired.id}]', text)
+        text = _dry_run('--ids', str(self.pension.id))
+        self.assertIn(f'A n=1 ids=[{self.pension.id}]', text)
+        self.assertIn(f'C n=1 ids=[{self.pension.id}]', text)
         self.assertIn('D n=0 ids=[]', text)
         with self.assertRaises(CommandError):
             _dry_run('--ids', 'x')
@@ -144,8 +158,10 @@ _CUT = datetime(2026, 12, 8, 4, 0, 0, tzinfo=_tz.utc)
 class TestTheDryRunForOldB(TestCase):
     """Owner ruling "old b" (8 Dec 2026): buckets L, M (old cases kept as on live), N (a new student
     ticket that is not a family ask) and O, P (drafts: the submit blockers before and after). The
-    cut-off is patched between the old and the new cases. Every case has a retired father; all but
-    the covered draft have a working mother, ticked."""
+    cut-off is patched between the old and the new cases. Every case has a retired father: a plain
+    retired one on the old cases, one on a pension on the new case and the drafts (since the
+    job-list split of 9 Dec 2026 a plain retired father is not an earner on a new case or a draft;
+    the two plain twins pin that). All but the covered draft have a working mother, ticked."""
 
     @classmethod
     def setUpTestData(cls):
@@ -167,13 +183,19 @@ class TestTheDryRunForOldB(TestCase):
         cls.old_paper = case(old)                                   # L, M: his payslip
         create_document(cls.old_paper, 'salary_slip', storage_path='o/f', household_member='father')
         cls.old_ticked = case(old, income_working_members=['father', 'mother'])     # G: named
-        cls.new = case(new)                                         # G, N: his IC is now asked
+        # N: his IC is now asked. Not G: a pensioner is an ordinary earner.
+        cls.new = case(new, father_occupation='retired_pension')
+        # Neither G nor N: a plain retired father on a new case is not an earner.
+        cls.new_plain = case(new)
         # O, P: a draft with no complete earner gains the father's blockers.
-        cls.draft = case(None, stage='shortlisted', mother_papers=False)
+        cls.draft = case(None, stage='shortlisted', mother_papers=False,
+                         father_occupation='retired_pension')
+        # Not O: the same draft with a plain retired father lists the mother only, as before.
+        cls.draft_plain = case(None, stage='shortlisted', mother_papers=False)
         # O only: a draft whose working brother's cluster is complete (one clean cluster is enough
         # to submit; his IC reads as linked in the draft tests), so the gate is covered. Mother at
-        # home, brother ticked, retired father.
-        cls.draft_ok = complete_salary_case(None, stage='shortlisted')
+        # home, brother ticked, retired father on a pension.
+        cls.draft_ok = complete_salary_case(None, stage='shortlisted', father='retired_pension')
 
     def _text(self, linked=False):
         """``linked``: every IC and payslip read links to the student (the pattern of
@@ -195,9 +217,18 @@ class TestTheDryRunForOldB(TestCase):
         text = self._text()
         self.assertIn(f'L n=2 ids=[{self._ids(self.old_kept, self.old_paper)}]', text)
         self.assertIn(f'M n=1 ids=[{self.old_paper.id}]', text)
-        self.assertIn(f'G n=4 ids=[{self._ids(self.old_ticked, self.new, self.draft, self.draft_ok)}]',
-                      text)
+        # G: only the old case whose live ticks name the plain retired father (job-list split)
+        self.assertIn(f'G n=1 ids=[{self.old_ticked.id}]', text)
         self.assertIn('(owner ruling old b)', _line(text, 'L n='))
+
+    def test_a_plain_retired_father_on_a_new_case_or_a_draft_changes_nothing(self):
+        text = self._text()
+        for app in (self.new_plain, self.draft_plain):
+            line = _line(text, f'id={app.id} ')
+            for part in ('buckets=[]', 'stored=[mother]', 'derived=[mother]'):
+                self.assertIn(part, line)
+            self.assertNotIn(f'O id={app.id} ', text)
+            self.assertNotIn(f'N id={app.id} ', text)
 
     def test_an_old_kept_case_reads_as_before(self):
         line = _line(self._text(), f'id={self.old_kept.id} ')
@@ -256,7 +287,8 @@ class TestTheDryRunForOldB(TestCase):
     def test_no_personal_data_is_printed(self):
         text = self._text()
         self.assertNotIn('Sample Name', text)
-        for app in (self.old_kept, self.old_paper, self.old_ticked, self.new, self.draft, self.draft_ok):
+        for app in (self.old_kept, self.old_paper, self.old_ticked, self.new, self.new_plain, self.draft,
+                    self.draft_plain, self.draft_ok):
             p = app.profile
             for value in (p.name, p.nric, getattr(p, 'contact_email', ''), getattr(p, 'contact_phone', ''),
                           app.notify_email):
