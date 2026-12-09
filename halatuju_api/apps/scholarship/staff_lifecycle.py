@@ -23,13 +23,13 @@ login alone, so the person keeps an account that simply no longer opens the cons
 from django.db import transaction
 from django.db.models import Q
 
-from apps.courses.staff_permissions import LEGACY_LABELS as _LEGACY_LABELS
+from apps.courses.public import staff_permissions as _staff_permissions
 
 #: The only switches this screen makes: OUT of a retired label into its successor (finance -> admin,
 #: qc -> reviewer), keeping the person's resolved keys EXACTLY. S6c (TD-663): the labels are retired and the
 #: switches INTO them (and their steps) are gone; D3 relabels every leftover row, so after it this screen
 #: switches nobody. The one home of the two spellings is `staff_permissions.LEGACY_LABELS`.
-ROLE_PAIRS = _LEGACY_LABELS
+ROLE_PAIRS = _staff_permissions.LEGACY_LABELS
 
 FINANCE_CHECK_ON = 'finance_check_on'
 FINANCE_CHECK_OFF = 'finance_check_off'

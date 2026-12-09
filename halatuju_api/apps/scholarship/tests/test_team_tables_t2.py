@@ -519,7 +519,7 @@ class PaymentChainUnchanged(TestCase):
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class ChangeRoleUnderT2(TestCase):
     """Review 2026-11-03 (lead ruling, revising Q3): the kept change-role endpoint may not route around T2.
-    No switch INTO `finance` or `qc` (409 `label_retired`); a switch OUT keeps the resolved keys exactly."""
+    No switch INTO `finance` or `qc` (S6c: no choice any more, 400 `role_not_switchable`; before: 409 `label_retired`); a switch OUT keeps the resolved keys exactly."""
 
     def setUp(self):
         self.org = make_org()
@@ -535,7 +535,7 @@ class ChangeRoleUnderT2(TestCase):
             stored = person.permissions
             for dry in (True, False):
                 r = self.switch(person, into, dry_run=dry)
-                self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'), (start, dry))
+                self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'), (start, dry))
             person.refresh_from_db()
             self.assertEqual((person.role, person.permissions), (start, stored))
 

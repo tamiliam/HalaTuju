@@ -398,14 +398,14 @@ class TestTheWaysOut(_Base):
         self.assertNotIn(mentor.pk, listed)
 
     def test_admin_to_finance_is_refused_and_mentoring_is_untouched(self):
-        # Team tables T2 (review 2026-11-03): no switch INTO finance any more (`label_retired`), so this
+        # Team tables T2 (review 2026-11-03): no switch INTO finance any more (S6c: 400 `role_not_switchable`; before: 409 `label_retired`), so this
         # way out of mentoring is gone; the staff mentor keeps mentoring.
         mentor = self.added(self.officer)
         self.assign(mentor)
         url = f'/api/v1/admin/admins/{self.officer.pk}/role/'
         for dry in (True, False):
             r = authed_client(self.lead).patch(url, {'role': 'finance', 'dry_run': dry}, format='json')
-            self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'))
+            self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'))
         self.officer.refresh_from_db()
         self.assertEqual(self.officer.role, 'admin')
         self.assertTrue(self.officer.mentors_now)
@@ -436,7 +436,7 @@ class TestFinanceIsNeverAnActiveMentor(_Base):
         mentor = self.added(self.officer)
         r = authed_client(self.lead).patch(f'/api/v1/admin/admins/{self.officer.pk}/role/', {'role': 'finance'},
                                            format='json')
-        self.assertEqual(r.json()['code'], 'label_retired')
+        self.assertEqual(r.json()['code'], 'role_not_switchable')
         staff_mentor.leave(self.officer, by='legacy')
         PartnerAdmin.objects.filter(pk=self.officer.pk).update(role='finance')
         mentor.refresh_from_db()

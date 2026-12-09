@@ -486,7 +486,7 @@ class TestChangeRoleResets(TestCase):
     def test_a_switch_into_qc_is_refused(self):
         target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         r = self._role(target, 'qc')
-        self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'))
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'))
         self.assertFalse(StaffPermissionChange.objects.exists())
 
 
@@ -612,7 +612,7 @@ class TestReviewFixes(TestCase):
         # Team tables T2: the switch keeps the keys, so the payment chain does not move; since TD-475
         # (A1.10a) neither does the CREDIT check (the key payments_approve). Into finance is refused.
         adm = make_admin('admin', owning_org=self.org, first_seen_at=SEEN)
-        self.assertEqual(self._role(adm, 'finance').json()['code'], 'label_retired')
+        self.assertEqual(self._role(adm, 'finance').json()['code'], 'role_not_switchable')
         fin = make_admin('finance', owning_org=self.org, first_seen_at=SEEN)
         body = self._role(fin, 'admin').json()
         self.assertEqual(body['consequences'], [])
