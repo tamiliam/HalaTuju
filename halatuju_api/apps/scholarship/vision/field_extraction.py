@@ -296,7 +296,7 @@ def _read_birth_certificate(doc, ocr, image_fn, pre_words):
     the version (bilingual / mono), and reads each field from its label brackets — and returns
     None for a cropped/odd doc (so it can't invent a missing section, #27). On None → the gated
     Gemini-image fallback; OCR-text only if the image can't be fetched."""
-    from ..bc_parse import parse_bc
+    from ..bc_parse import BC_READER_VERSION, parse_bc
     image = image_fn()
     if pre_words is not None:
         wd = {'words': pre_words, 'error': None}
@@ -312,6 +312,12 @@ def _read_birth_certificate(doc, ocr, image_fn, pre_words):
         r = ocr if ocr is not None else _v.ocr_document(doc)
         ex = _v.extract_document_fields(r.get('text', ''), doc.doc_type)
         ex['capture'] = 'ai'
+    # Request #90 review F7: the fallback read carries the deterministic reader's version too — it is
+    # that reader's deferral which sent the document here. Only on a read with a real field filled
+    # (review r2): the stamp is not in `judge.BOOKKEEPING_FIELDS`, so on a blank answer it would make
+    # `_any_field_filled` true and turn the stored 'wrong_doc' into 'ok'. A blank read stays unstamped.
+    if parsed is None and isinstance(ex.get('fields'), dict) and _any_field_filled(ex['fields']):
+        ex['fields']['_bc_reader_version'] = BC_READER_VERSION
     return ex
 
 

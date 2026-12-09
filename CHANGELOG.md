@@ -80,6 +80,24 @@ Review round 3 fix. A family member without a name is now counted the same way i
 
 A move with no behaviour change. `IncomeWizard.tsx` (597 lines) gave its STR-route block, its salary-route block and its small shared pieces (`Pills`, `Question`, `CLUSTER_COACH_DOCS`) to `IncomeStrRoute.tsx`, `IncomeSalaryRoute.tsx` and `incomeWizardParts.tsx`, and fell to 451 lines. `apps/courses/serializers.py` (600 lines) gave `ProfileUpdateSerializer` to `serializers_profile.py` and re-exports it, falling to 300 lines. No test, ledger or message changed.
 
+### fix: Request #90 phase 1 - the BC stamp guard, an honest STR + BC reason, and no submit block for blue / amber (2026-12-08, branch fix/req90-bc-stamp, not live)
+
+- Birth-certificate reader (`bc_parse.py`, new `BC_READER_VERSION` 2026-12-08.1, stamped on each read as `_bc_reader_version`): the certified-copy stamp ("DISAHKAN SALINAN ..." and the officer's name under it) is cut out of the child band by geometry before the child name and date of birth are read. A band holding only the stamp gives no name (an honest failure, not the officer's name). Mono and bilingual certificates share the code.
+- Income card (`verdict_income_str.py`): STR verified, mother earner, a means-tested gift, and the certificate link blue / amber is the only gap -> new item `str_verified_bc_eye_check`. Green + blue with an exact IC number is Probable; every other blue / amber mix is Unsure. Red is unchanged. Strings in en / ms / ta (halatuju-web) and the reviewer gloss.
+- Submit gate (`income_engine/advice.py`): `income_rel_doc_unreadable` (and so `income_document_unreadable`) only when the relationship document read nothing or is the wrong type. A read certificate with a blue / amber link no longer blocks (decisions.md #78). A pure narrowing.
+- Verdict engine 2026-12-08.1 (note in model_versions/verdict_engine.json).
+- Tests: tests/test_req90_bc_link_honest.py (new), TestCertifiedCopyStamp in tests/test_bc_parse.py.
+- By design: the income interview talking point (`_NEEDS_INTERVIEW_AMBERS`) drops for these households, because the income is STR-verified and the certificate name eye-check is a reviewer check, not an interview question. Interviews code unchanged.
+- Review fix round 1 (same day, versions kept, unshipped):
+  - The new reason needs the STR to vouch for the EARNER: this year's, resolved to the earner, name AND IC number both matching. A name-only match keeps the old line.
+  - It reads the decision's own rows (no second scoring) and answers only for a link the decision called 'pending' before TD-390, with the earner's card fully read; a red link softened by a deferred card keeps today's answer.
+  - Father earner: covered through the IC-number chain only (the chain's child row + green parent row). His patronymic and certificate fallback row are names alone, outside the bands, so they have no blue. Guardian stays out (TD).
+  - Submit gate: a link that reads GREY with the earner's card read (the mother's rows blank, the father's read) still gives `income_rel_doc_unreadable`.
+  - Reader: only an ALL-CAPS header starts a stamp box; a box cutting through a name gives no child name (defer). The Gemini fallback's fields carry `_bc_reader_version` too (prompt unchanged). `_row` renamed `_bc_row`.
+  - Malay string says "secara visual"; Tamil string checked against the style guide (no change).
+  - Tests: TestFatherThroughTheChain, TestEyeCheckReadsTheDecisionsOwnRows and new cases in tests/test_req90_bc_link_honest.py; TestStampZoneEdges in tests/test_bc_parse.py.
+- Review fix round 2 (same day, versions kept, unshipped): the Gemini fallback read is stamped with `_bc_reader_version` only when a real field is filled, so a blank fallback read stays 'wrong_doc' (the stamp alone made it 'ok'; `judge.BOOKKEEPING_FIELDS` left as is, no other model moves); the submit gate also blocks a partly read certificate (a GREY row, not waiting, among the decision's own link rows, `advice._decision_link_rows`) as it did before #90; known limits of the stamp guard written down in `bc_parse.py`; verdict engine 2026-12-08.1 digest refreshed (advice.py changed). Tests: new cases in tests/test_req90_bc_link_honest.py and tests/test_bc_parse.py; tests/test_ocr11_empty_read.py is unchanged and still pins the bookkeeping-fields list.
+
 ### fix: TD-952 - a PDF saved again is drawn as a picture, not refused, offer_parse 2.10.12 (2026-12-08, branch td952-render, not live)
 
 - Owner decision 8 Dec (option A): keep Job 1 (refuse a PDF whose text layer can differ from what is drawn, and every crash and cost guard). Replace Job 2 (refusing a file only because it was re-saved, updated or joined).

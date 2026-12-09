@@ -65,6 +65,8 @@ _CODE_GLOSS = {
     'str_verified': 'a current, approved STR whose recipient is the declared earner',
     'str_recipient_mismatch': 'the STR recipient is not the declared earner ({members})',
     'str_present_unverified': 'an STR is present but its recipient could not be confirmed',
+    'str_verified_bc_eye_check': ('the STR is verified; a name or IC number on the birth certificate '
+                                  'is not an exact match, so check the certificate by eye'),
     'income_proof_missing': 'no STR document was uploaded (this household is on the STR route)',
     # earner identity + relationship
     'earner_ic_present': "the earner's IC is on file: {name}",

@@ -48,8 +48,8 @@ from .relationships import (
     _MEMBER_ORDER, _PATRONYMIC_MEMBERS, _PATRONYMIC_RE, _RELATIONSHIP_DOC, _bc_link,
     effective_working_members, father_link, father_name_from_ic,
     father_relationship, father_via_bc, guardian_link, guardian_relationship, letter_names,
-    link_numbers, marker_out_of_place, member_relationship_status, mother_relationship,
-    relationship_doc_for, student_name_for_link, working_members
+    link_numbers, marker_out_of_place, member_relationship_status, mother_link_rows,
+    mother_relationship, relationship_doc_for, student_name_for_link, working_members
 )
 from .salary_figures import (
     _AMOUNT_RE, _EPF_CONTRIB_RATE, _NET_OVER_GROSS_TOL, _SLIP_EPF_HI, _SLIP_EPF_LO,
@@ -59,7 +59,8 @@ from .salary_figures import (
 from .identity_checks import (
     _RESOLVABLE_INCOME_DOCS, _bc_anchorable, _bc_doc, _bc_parent_identity, _cluster_docs,
     _cluster_proof_identity, _doc_person_name, _member_ic_doc, _name_matched_members,
-    _proof_member, _roster_candidates, chain_link_status, chain_verified_earner, implied_single_member,
+    _proof_member, _roster_candidates, chain_link_rows, chain_link_status, chain_verified_earner,
+    implied_single_member,
     name_contradicts_tag, parent_ic_reference, resolved_member_for,
     student_income_ic_check,
     student_income_proof_check

@@ -172,12 +172,21 @@ def mother_relationship(bc_child_name: str, bc_mother_name: str,
     GREEN → 'match'; RED → 'mismatch'; anything else → 'pending' (the officer looks). ``nums``
     (`link_numbers`) carries the IC numbers and the student's typed name; without a number a row
     is judged on its name alone, exactly as before #78 (owner ruling 23 Nov 2026)."""
-    from .match_bands import link_status, mother_link
+    from .match_bands import link_status
+    return link_status(mother_link_rows(bc_child_name, bc_mother_name, student_name,
+                                        earner_ic_name, nums)['link'])
+
+
+def mother_link_rows(bc_child_name: str, bc_mother_name: str,
+                     student_name: str, earner_ic_name: str, nums=None) -> dict:
+    """The child + mother rows `mother_relationship` decides on, and their link
+    (`match_bands.mother_link`). Request #90 reads their colours for the reason line; ONE scoring,
+    shared with the decision."""
+    from .match_bands import mother_link
     n = nums or {}
-    rows = mother_link(bc_child_name, n.get('child', ''), bc_mother_name, n.get('mother', ''),
+    return mother_link(bc_child_name, n.get('child', ''), bc_mother_name, n.get('mother', ''),
                        (student_name, n.get('student_name', '')), n.get('student', ''),
                        earner_ic_name, n.get('ic', ''))
-    return link_status(rows['link'])
 
 
 def father_via_bc(bc_child_name: str, bc_father_name: str,
