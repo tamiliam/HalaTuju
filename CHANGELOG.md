@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: a signed-out visitor to /scholarship/application stays and signs in (2026-12-10, branch fix-signed-out-application, not live)
+
+- The reminder emails link to `/scholarship/application`. A signed-out visitor (for example an expired session) was sent to `/scholarship/apply`, which shows the one programme open now: students of a closed cohort read it as a broken link. They now stay on the page and see "Sign in to see your application" with the apply page's own Google button (the sign-in gate, new reason `application`).
+- After sign-in they return to `/scholarship/application`: a fixed path in `AuthGateModal` and `/auth/callback`, never read from the URL or storage (no open redirect).
+- Unchanged: signed-in students with a token; signed in but no IC yet (needs-nric) still goes to the apply page, where the IC step lives.
+- Strings in en / ms / ta (`scholarship.application.signInTitle`, `signInBody`, `authGate.applicationReason`). Tests: `page.signedout.test.tsx`, a callback test and `AuthGateModal.applicationReturn.test.tsx`.
+
 ### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
 
 - New `halatuju_api/docs/card-points-system.html`: the versioned KEY document for chip weights, points, card bands and what blocks consent (owner, 9 Dec). Version 1.2 adds: every red card blocks before submit with no exceptions (owner Q1-Q3 "a"); the 50-case replay gate before any Phase 2 band change goes live (owner "a"); the Academic Rule not met boundary, ic_service_down as a system block, and the SPM/STPM slip IC rule until the reads capture it (lead).

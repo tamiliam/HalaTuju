@@ -2002,6 +2002,8 @@
     },
     "application": {
       "title": "Your application",
+      "signInTitle": "Sign in to see your application",
+      "signInBody": "Use the same Google account you applied with. You will come straight back to your application.",
       "none": "You haven't applied yet.",
       "applyCta": "Start your application",
       "receivedTitle": "Application received",
@@ -2954,6 +2956,7 @@
   },
   "authGate": {
     "applyReason": "Sign in and verify your identity to apply for B40 assistance.",
+    "applicationReason": "Sign in to see your application.",
     "title": "Create Your Free Student Account",
     "quizReason": "Create a free account to get personalised course rankings based on your interests.",
     "saveReason": "Create a free account to save your shortlist and access it from any device.",
