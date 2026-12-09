@@ -6,8 +6,24 @@ from unittest import mock
 from django.test import TestCase
 
 from apps.scholarship import card_chips as C
-from apps.scholarship.fact_bands import BANDS, UNVERIFIABLE
-from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.doc_chips_academic import V11_RULE_NOT_MET
+from apps.scholarship.fact_bands import BANDS, RULE_NOT_MET, UNVERIFIABLE
+from apps.scholarship.tests.factories import create_document, make_application, make_cohort
+
+#: A gift whose own rule asks for five SPM credits (synthetic).
+FIVE_CREDITS = {'all': [{'section': 'results', 'own': [
+    {'route': 'spm', 'all': [{'test': 'grade_count', 'at_least': 5, 'grade_or_better': 'C'}]}]}]}
+SUBJECTS = ('BAHASA MELAYU', 'BAHASA INGGERIS', 'MATEMATIK', 'SEJARAH', 'SAINS', 'FIZIK')
+
+
+def read_slip(app, grades):
+    """A results slip read in full (six rows, the printed total six), synthetic."""
+    from django.utils import timezone
+    fields = {'candidate_name': app.profile.name, '_debug_rows': ['JUMLAH MATA PELAJARAN : ENAM'],
+              'results': [{'subject': s, 'grade': g} for s, g in zip(SUBJECTS, grades)]}
+    return create_document(app, 'results_slip', storage_path='test/slip.jpg', vision_run_at=timezone.now(),
+                           vision_name_match='match',
+                           vision_fields={'fields': fields, 'warnings': [], 'student_verdict': 'ok', 'error': ''})
 
 
 def _boom(*_a, **_k):
@@ -57,3 +73,42 @@ class AdapterTests(TestCase):
         self.assertEqual(C.higher_track(mock.Mock(results_kind='stpm')), 'stpm')
         for kind in ('matric', 'asasi', 'diploma', ''):
             self.assertEqual(C.higher_track(mock.Mock(results_kind=kind)), 'higher')
+
+
+class AcademicRuleFromTheDocumentTests(TestCase):
+    """P2b1: Academic Rule not met comes from what the slip SHOWS (``academic_document_rule``)."""
+
+    def _app(self):
+        return make_application('shortlisted', cohort=make_cohort(criteria=FIVE_CREDITS))
+
+    def test_a_slip_that_shows_no_credit_is_rule_not_met_and_its_results_row_red(self):
+        app = self._app()
+        read_slip(app, ['D'] * 6)
+        acad = C.card_inputs(app)['academic']
+        self.assertTrue(acad['rule_not_met'])
+        rows = acad['routes'][0][0]['rows']
+        self.assertIn(('results', 'not', V11_RULE_NOT_MET), [r[:3] for r in rows])
+        self.assertEqual(C.shadow_scores(app, [])['academic']['band'], RULE_NOT_MET)
+
+    def test_a_slip_that_passes_is_not_rule_not_met(self):
+        app = self._app()
+        read_slip(app, ['A'] * 6)
+        acad = C.card_inputs(app)['academic']
+        self.assertFalse(acad['rule_not_met'])
+        self.assertNotIn(V11_RULE_NOT_MET, [r[2] for r in acad['routes'][0][0]['rows']])
+
+    def test_a_slip_not_read_or_not_there_is_never_rule_not_met(self):
+        app = self._app()
+        self.assertFalse(C.card_inputs(app)['academic']['rule_not_met'])          # missing
+        create_document(app, 'results_slip', storage_path='test/slip.jpg')         # not read yet
+        self.assertFalse(C.card_inputs(app)['academic']['rule_not_met'])
+
+    def test_the_helper_is_asked_with_the_built_rows(self):
+        app = self._app()
+        read_slip(app, ['D'] * 6)
+        with mock.patch('apps.scholarship.academic_document_rule.document_rule_answer',
+                        return_value=None) as ask:
+            self.assertFalse(C.card_inputs(app)['academic']['rule_not_met'])
+        _app, slip_doc, higher_doc, rows = ask.call_args.args
+        self.assertEqual((slip_doc.doc_type, higher_doc), ('results_slip', None))
+        self.assertTrue(rows)

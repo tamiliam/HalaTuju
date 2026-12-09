@@ -14,7 +14,7 @@ every chip red (``missing``).
 """
 from __future__ import annotations
 
-from . import card_points, requirements
+from . import academic_document_rule, card_points, requirements
 from .card_blocks import CARDS
 from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_rows, v11_slip_rows
 from .doc_chips_identity import v11_ic_rows
@@ -72,21 +72,48 @@ def higher_track(doc) -> str:
     return 'stpm' if getattr(doc, 'results_kind', '') == 'stpm' else 'higher'
 
 
-def slip_entry(doc, s):
+def slip_entry(doc, s, rule_broken=False):
     if doc is None:
         return _missing('spm_slip')
     p = doc_payload(doc, s)
     c = read_check(p)
-    return _entry('spm_slip', [] if c is None else v11_slip_rows(p, c), c is None)
+    return _entry('spm_slip', [] if c is None else v11_slip_rows(p, c, rule_broken=rule_broken), c is None)
 
 
-def higher_entry(doc, s):
+def higher_entry(doc, s, rule_broken=False):
     if doc is None:
         return _missing('higher')
     track = higher_track(doc)
     p = doc_payload(doc, s)
     c = read_check(p)
-    return _entry(track, [] if c is None else v11_higher_rows(p, c, stpm=track == 'stpm'), c is None)
+    rows = [] if c is None else v11_higher_rows(p, c, rule_broken=rule_broken, stpm=track == 'stpm')
+    return _entry(track, rows, c is None)
+
+
+def _academic_entries(required, s, slip_doc, higher_doc, rule_broken):
+    acad = []
+    if 'results_slip' in required:
+        acad.append(slip_entry(slip_doc, s, rule_broken))
+    if 'higher_results' in required:
+        acad.append(higher_entry(higher_doc, s, rule_broken))
+    return acad
+
+
+def academic_card_input(application, required, s) -> dict | None:
+    """The Academic card's input, or None when no results document is asked for. P2b1: Rule not met only
+    when what the DOCUMENT SHOWS fails the gift's own rule (``academic_document_rule``, True); the chips are
+    then rebuilt with ``rule_broken`` so the results row is red (key document v1.1, request #90)."""
+    slip_doc = latest_doc(application, 'results_slip') if 'results_slip' in required else None
+    higher_doc = latest_doc(application, 'higher_results') if 'higher_results' in required else None
+    acad = _academic_entries(required, s, slip_doc, higher_doc, False)
+    if not acad:
+        return None
+    rows = [r for e in acad for r in e['rows']]
+    broken = academic_document_rule.document_rule_answer(application, slip_doc, higher_doc, rows) is True
+    if broken:
+        acad = _academic_entries(required, s, slip_doc, higher_doc, True)
+    return {'routes': [acad], 'waiting': any(e['waiting'] for e in acad), 'rule_not_met': broken,
+            'type_red': False}
 
 
 def offer_entry(doc, s, course_breaks_rule=False):
@@ -104,7 +131,8 @@ def offer_entry(doc, s, course_breaks_rule=False):
 def card_inputs(application, rule_codes=frozenset()) -> dict:
     """``{card: {'routes', 'waiting', 'rule_not_met', 'type_red'}}`` for the cards this application is
     asked for (a card with no required document is left out). ``rule_codes`` are the live verdict's
-    disqualifier codes (P2a: Rule not met comes from the live engine; P2b reads the documents)."""
+    disqualifier codes (Pathway Rule not met still comes from the live engine; Academic Rule not met
+    reads the documents since P2b1, ``academic_card_input``)."""
     s = _serializer()
     out = {}
     with snapshot_unless_open(application):
@@ -113,14 +141,9 @@ def card_inputs(application, rule_codes=frozenset()) -> dict:
             e = ic_entry(latest_doc(application, 'ic'), s)
             out['identity'] = {'routes': [[e]], 'waiting': e['waiting'], 'rule_not_met': False,
                                'type_red': False}
-        acad = []
-        if 'results_slip' in required:
-            acad.append(slip_entry(latest_doc(application, 'results_slip'), s))
-        if 'higher_results' in required:
-            acad.append(higher_entry(latest_doc(application, 'higher_results'), s))
-        if acad:
-            out['academic'] = {'routes': [acad], 'waiting': any(e['waiting'] for e in acad),
-                               'rule_not_met': False, 'type_red': False}
+        acad = academic_card_input(application, required, s)
+        if acad is not None:
+            out['academic'] = acad
         if 'offer_letter' in required:
             rules = set(rule_codes) & PATHWAY_RULE_CODES
             e, type_red = offer_entry(latest_doc(application, 'offer_letter'), s,

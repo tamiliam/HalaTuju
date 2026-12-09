@@ -1,0 +1,284 @@
+"""Request #90 Phase 2 is SHADOW ONLY: the key document v1.1 card modules change nothing a student, an
+officer or the gate sees. Key document: halatuju_api/docs/card-points-system.html, key document v1.1
+(request #90).
+
+Two proofs, synthetic data only:
+
+1. Run-time. Synthetic applications (Identity, Academic and Pathway documents; green, amber and red reads;
+   open and submitted) are put through every live door: ``build_verdict``, ``fact_bands``,
+   ``consent_blockers``, the four ``services.blockers`` gates and the officer cockpit payload
+   (``AdminApplicationDetailSerializer``, which carries the detail blocks). Then the five shadow modules
+   are POISONED (``sys.modules[name] = None`` and the attribute dropped from the parent package, so any
+   import of them raises) and the same doors are called again on freshly loaded rows. The outputs must be
+   equal. A test first proves the poison bites: importing each poisoned module raises.
+2. Static. No module under ``apps/`` (tests and the shadow modules themselves aside) imports a shadow
+   module or names one in a string (an ``import_module`` / ``call_command`` by name), so a live module
+   cannot hold a reference taken before the poison.
+"""
+import ast
+import importlib
+import json
+import sys
+from pathlib import Path
+from unittest import mock
+
+from django.db import transaction
+from django.test import TestCase
+from django.utils import timezone
+
+from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
+from apps.scholarship.tests.factories import make_application, make_cohort, make_student
+
+SHADOW = ('apps.scholarship.card_points', 'apps.scholarship.card_blocks', 'apps.scholarship.card_chips',
+          'apps.scholarship.academic_document_rule',
+          'apps.scholarship.management.commands.band_shift_report')
+APPS_DIR = Path(__file__).resolve().parents[2]          # halatuju_api/apps
+FAKE_URL = 'https://storage.invalid/signed'
+
+
+class _Poisoned:
+    """Context manager: every shadow module unimportable while inside, restored on exit."""
+
+    def __enter__(self):
+        self.saved = {}
+        for name in SHADOW:
+            parent, _, leaf = name.rpartition('.')
+            pkg = sys.modules.get(parent)
+            self.saved[name] = (sys.modules.get(name, _MISSING), pkg,
+                                getattr(pkg, leaf, _MISSING) if pkg is not None else _MISSING)
+            sys.modules[name] = None
+            if pkg is not None and hasattr(pkg, leaf):
+                delattr(pkg, leaf)
+        return self
+
+    def __exit__(self, *exc):
+        for name, (mod, pkg, attr) in self.saved.items():
+            if mod is _MISSING:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = mod
+            if pkg is not None and attr is not _MISSING:
+                setattr(pkg, name.rpartition('.')[2], attr)
+        return False
+
+
+_MISSING = object()
+
+
+def _plain(value):
+    """A comparable, JSON-shaped copy (dates and decimals as text)."""
+    return json.loads(json.dumps(value, default=str, sort_keys=True))
+
+
+def _differing_paths(a, b, path=''):
+    """Where two JSON-shaped values differ (for the failure message only)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return [p for k in sorted(set(a) | set(b)) for p in _differing_paths(a.get(k), b.get(k), f'{path}.{k}')]
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        return [p for n, (x, y) in enumerate(zip(a, b)) for p in _differing_paths(x, y, f'{path}[{n}]')]
+    return [] if a == b else [path or '.']
+
+
+def _live_outputs(app_id):
+    """Every live door, on a freshly loaded row (no cached state carried over)."""
+    from apps.scholarship.fact_bands import fact_bands
+    from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
+    from apps.scholarship.services import blockers, consent_blockers
+    from apps.scholarship.verdict_engine import build_verdict
+
+    def fresh():
+        return ScholarshipApplication.objects.select_related('profile', 'cohort').get(pk=app_id)
+
+    verdict = build_verdict(fresh())
+    return _plain({
+        'verdict': verdict,
+        'fact_bands': fact_bands(verdict),
+        'consent_blockers': list(consent_blockers(fresh())),
+        'ic_identity_blockers': blockers.ic_identity_blockers(fresh()),
+        'income_doc_blockers': blockers.income_doc_blockers(fresh()),
+        'document_red_blockers': blockers.document_red_blockers(fresh()),
+        'document_red_blockers_per_doc': blockers.document_red_blockers(fresh(), per_doc=True),
+        'document_unreadable_blockers': blockers.document_unreadable_blockers(fresh()),
+        'document_unreadable_blockers_per_doc': blockers.document_unreadable_blockers(fresh(), per_doc=True),
+        'cockpit': AdminApplicationDetailSerializer(fresh(), context={}).data,
+    })
+
+
+def _ic(app, *, nric, name, run=True):
+    return ApplicantDocument.objects.create(
+        application=app, doc_type='ic', storage_path=f'{app.id}/ic/x', vision_nric=nric, vision_name=name,
+        vision_run_at=timezone.now() if run else None)
+
+
+def _read(app, doc_type, fields, *, verdict='ok', name_match=''):
+    return ApplicantDocument.objects.create(
+        application=app, doc_type=doc_type, storage_path=f'{app.id}/{doc_type}/x',
+        vision_fields={'fields': fields, 'warnings': [], 'student_verdict': verdict, 'error': ''},
+        vision_name_match=name_match, vision_run_at=timezone.now())
+
+
+def _slip_fields(name, grades):
+    subjects = ('BAHASA MELAYU', 'BAHASA INGGERIS', 'MATEMATIK', 'SEJARAH', 'SAINS', 'FIZIK')
+    return {'candidate_name': name, 'results': [{'subject': s, 'grade': g} for s, g in zip(subjects, grades)],
+            '_debug_rows': ['JUMLAH MATA PELAJARAN : ENAM']}
+
+
+def _stpm_fields(name, pngk, label='PNGK'):
+    return {'candidate_name': name, 'results_kind_detected': 'stpm', 'cgpa': pngk, 'cgpa_label': label}
+
+
+def _offer_fields(name, official=True):
+    return {'candidate_name': name, 'institution': 'UNIVERSITI CONTOH', 'programme': 'IJAZAH SARJANA MUDA',
+            'is_official_offer': official}
+
+
+GRADE_TREE = {'all': [{'section': 'results', 'own': [
+    {'route': 'spm', 'all': [{'test': 'grade_count', 'at_least': 5, 'grade_or_better': 'C'}]},
+    {'route': 'post_spm', 'all': [{'test': 'min_pngk', 'value': 3.0}]}]}]}
+
+
+class ShadowChangesNothingLiveTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cohort = make_cohort(criteria=GRADE_TREE)
+        cls.ids = []
+
+        def app(stage, **student):
+            s = make_student(nric=student.pop('nric', '030303-14-0211'), **student)
+            a = make_application(stage, cohort=cohort, student=s)
+            cls.ids.append(a.id)
+            return a, s
+
+        # 1. Open, SPM: IC green, slip red (no credits: the shadow Academic card is Rule not met).
+        a, s = app('shortlisted', name='ANIS A/P RAMAN', grades={'bm': 'A', 'eng': 'A'})
+        _ic(a, nric=s.nric, name=s.name)
+        _read(a, 'results_slip', _slip_fields(s.name, ['D'] * 6), name_match='match')
+        _read(a, 'offer_letter', _offer_fields(s.name), name_match='match')
+        # 2. Open, STPM: IC number differs (amber), PNGK below the floor, offer not official (red Type).
+        a, s = app('shortlisted', name='BALA A/L SIVA', nric='000101-14-0223', results_exam_type='stpm',
+                   completed_qualifications=['stpm'])
+        _ic(a, nric='000101-14-0299', name=s.name)
+        _read(a, 'higher_results', _stpm_fields(s.name, '2.50'), name_match='match')
+        _read(a, 'offer_letter', _offer_fields(s.name, official=False), name_match='partial')
+        # 3. Open: IC name disjoint (red), slip all A (green), a semester GPA only.
+        a, s = app('shortlisted', name='CHITRA A/P MANI')
+        _ic(a, nric=s.nric, name='SOMEONE ELSE ENTIRELY')
+        _read(a, 'results_slip', _slip_fields(s.name, ['A'] * 6), name_match='mismatch')
+        # 4. Submitted: IC not read yet (waiting), slip read with a blank grade, offer read.
+        a, s = app('profile_complete', name='DEVI A/P KUMAR', nric='030303-14-0235')
+        _ic(a, nric='', name='', run=False)
+        _read(a, 'results_slip', _slip_fields(s.name, ['A', 'B', '', 'C', 'A', 'B']), name_match='match')
+        _read(a, 'offer_letter', _offer_fields(s.name), name_match='match')
+        # 5. Submitted: nothing uploaded; 6. Open: a slip the reader could not read.
+        app('profile_complete', name='EZHIL A/L RAJ', nric='000101-14-0247')
+        a, s = app('shortlisted', name='FARAH A/P GOPAL', nric='030303-14-0259')
+        _read(a, 'results_slip', {}, verdict='unreadable')
+
+    def _all_outputs(self):
+        """Both runs read the same clock (the cockpit's query SLA counts time from now) and the same rows: a
+        live door may stamp a row as it reads (the cockpit does), so each run is rolled back after it."""
+        with transaction.atomic():
+            out = self._outputs_once()
+            transaction.set_rollback(True)
+        return out
+
+    def _outputs_once(self):
+        with mock.patch('django.utils.timezone.now', return_value=self.clock), \
+                mock.patch('apps.scholarship.storage.create_signed_download_url', return_value=FAKE_URL), \
+                mock.patch('apps.scholarship.storage.create_signed_download_urls',
+                           side_effect=lambda paths, *a, **k: {p: FAKE_URL for p in paths}):
+            return {i: _live_outputs(i) for i in self.ids}
+
+    def test_the_poison_bites(self):
+        for name in SHADOW:
+            importlib.import_module(name)                       # importable before
+        with _Poisoned():
+            for name in SHADOW:
+                with self.subTest(module=name), self.assertRaises(ImportError):
+                    importlib.import_module(name)
+            with self.assertRaises(ImportError):
+                from apps.scholarship import card_chips  # noqa: F401
+            with self.assertRaises(ImportError):
+                from apps.scholarship.card_points import card_score  # noqa: F401
+            with self.assertRaises(ImportError):
+                from apps.scholarship.management.commands import band_shift_report  # noqa: F401
+        for name in SHADOW:
+            self.assertIsNotNone(importlib.import_module(name))  # restored after
+
+    def test_the_cases_cover_open_and_submitted_and_every_card(self):
+        apps = ScholarshipApplication.objects.filter(pk__in=self.ids)
+        self.assertEqual({a.profile_completed_at is None for a in apps}, {True, False})
+        kinds = set(ApplicantDocument.objects.filter(application_id__in=self.ids).values_list('doc_type', flat=True))
+        self.assertTrue({'ic', 'results_slip', 'higher_results', 'offer_letter'} <= kinds)
+        from apps.scholarship.card_chips import shadow_scores
+        from apps.scholarship.verdict_engine import build_verdict
+        bands = set()
+        for a in apps:
+            for card, score in shadow_scores(a, build_verdict(a)).items():
+                bands.add((card, score['band']))
+        self.assertGreater(len({b for _c, b in bands}), 2, bands)       # more than two bands seen
+
+    def test_every_live_door_is_the_same_with_the_shadow_modules_gone(self):
+        self.clock = timezone.now()
+        before = self._all_outputs()
+        with _Poisoned():
+            after = self._all_outputs()
+        for i in self.ids:
+            for door in before[i]:
+                with self.subTest(application=i, door=door):
+                    self.assertEqual(after[i][door], before[i][door],
+                                     _differing_paths(before[i][door], after[i][door]))
+        self.assertTrue(all(before[i]['cockpit'] for i in self.ids))   # a real payload, not an empty one
+
+
+class NoLiveModuleImportsTheShadowTests(TestCase):
+    """Static: a live module never imports a shadow module (and never names one in a string)."""
+
+    SHADOW_FILES = {APPS_DIR / (name.split('.', 1)[1].replace('.', '/') + '.py') for name in SHADOW}
+
+    @staticmethod
+    def _package_of(path):
+        rel = path.relative_to(APPS_DIR.parent).with_suffix('')
+        parts = list(rel.parts)
+        return '.'.join(parts[:-1] if parts[-1] != '__init__' else parts[:-1])
+
+    def _hits(self, path):
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        pkg = self._package_of(path)
+        leaves = {n.rpartition('.')[2] for n in SHADOW}
+        found = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                found += [a.name for a in node.names if any(a.name == s or a.name.startswith(s + '.')
+                                                             for s in SHADOW)]
+            elif isinstance(node, ast.ImportFrom):
+                base = node.module or ''
+                if node.level:
+                    root = pkg.split('.')
+                    root = root[:len(root) - (node.level - 1)]
+                    base = '.'.join(root + ([node.module] if node.module else []))
+                for a in node.names:
+                    full = f'{base}.{a.name}'
+                    if base in SHADOW or full in SHADOW:
+                        found.append(full if full in SHADOW else base)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if node.value in SHADOW or node.value in leaves:
+                    found.append(f'string {node.value!r}')
+        return found
+
+    def test_the_scan_sees_a_shadow_import(self):
+        hits = self._hits(APPS_DIR / 'scholarship' / 'management' / 'commands' / 'band_shift_report.py')
+        self.assertIn('apps.scholarship.card_blocks', hits)
+        self.assertIn('apps.scholarship.card_chips', hits)
+        hits = self._hits(APPS_DIR / 'scholarship' / 'card_chips.py')
+        self.assertIn('apps.scholarship.card_points', hits)
+
+    def test_no_live_module_imports_a_shadow_module(self):
+        offenders = {}
+        for path in sorted(APPS_DIR.rglob('*.py')):
+            if 'tests' in path.relative_to(APPS_DIR).parts or path in self.SHADOW_FILES:
+                continue
+            hits = self._hits(path)
+            if hits:
+                offenders[str(path.relative_to(APPS_DIR))] = hits
+        self.assertEqual(offenders, {}, 'a live module reaches a shadow module (request #90 is shadow only)')

@@ -132,6 +132,18 @@ class CommandTests(TestCase):
                     self.assertNotIn(value, text)
         self.assertNotIn('ic.jpg', text)
 
+    def test_an_open_slip_that_fails_the_gift_rule_is_counted(self):
+        from apps.scholarship.tests.factories import make_cohort
+        from apps.scholarship.tests.test_card_chips import FIVE_CREDITS, read_slip
+        failing = make_application('shortlisted', cohort=make_cohort(criteria=FIVE_CREDITS))
+        passing = make_application('shortlisted', cohort=failing.cohort)
+        read_slip(failing, ['D'] * 6)
+        read_slip(passing, ['A'] * 6)
+        text = self._run('--ids', f'{failing.id},{passing.id}')
+        self.assertIn(f'open {ACADEMIC_RULE_NOT_MET}=1 ids={failing.id}', text)
+        self.assertIn('errors=0', text)
+        self.assertIn('submitted_added_blocks=0', text)
+
     def test_exit_1_when_a_submitted_case_would_be_blocked_anew(self):
         done = make_application('profile_complete')
         fake = row(done.id, submitted=True, new_codes=[IDENTITY_UNVERIFIABLE])
