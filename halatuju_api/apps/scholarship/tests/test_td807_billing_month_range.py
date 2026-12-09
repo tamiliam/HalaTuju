@@ -74,22 +74,29 @@ WIDE = [
     ('Jan - Dis 2026', (2026, 1)),                      # was Dec 2026
     ('Jan 2026 - Dis 2026', (2026, 1)),                 # was Dec 2026
     ('Mac 2026 - Mac 2027', (2026, 3)),                 # was Mar 2027
-    ('Okt 2025 - Feb 2026', (2025, 2)),                 # span 4
     ('November to February 2026', (2026, 2)),           # span 3
     ('Jan 2024 - Dis 2025', (2024, 1)),
 ]
 
-# Review round 1: forms the fix does NOT reach (a day written between a month and its year, or a day
-# with a suffix after the range word). They keep the old reading, Jan of the FIRST year.
-NOT_COVERED = [
-    ('Dec 1, 2025 - Jan 31, 2026', (2025, 1)),
-    ('1hb Dis 2025 - 31hb Jan 2026', (2025, 1)),
-    ('1 Dis 2025 - 31hb Jan 2026', (2025, 1)),
-    ('1st Dec 2025 to 31st Jan 2026', (2025, 1)),
-    ('Dis 2025 sehingga ke Jan 2026', (2025, 1)),
-    ('Dis 2025 hingga ke Jan 2026', (2025, 1)),
-    ('Dis 2025 \u2011 Jan 2026', (2025, 1)),   # non-breaking hyphen U+2011
-    ('Dis 2025 -- Jan 2026', (2025, 1)),
+# Request #88 Part 2, Rule 4 (review round 1, `_parse_billing_month`): these read the old way under TD-807 and
+# now read their LATER end, or pair a month with its OWN year; never an older month than before.
+#   * a month is paired with the year that follows it, so a wide or day-bearing range no longer reads the second
+#     month with the FIRST year (was Jan 2025 / Feb 2025);
+#   * a list of month names sharing one year, in order, within the 2-month cap;
+#   * a numeric pair, in order, within the 2-month cap (a dd.mm.yyyy billing period reads its end month).
+REVIEW_88 = [
+    ('Dec 1, 2025 - Jan 31, 2026', (2026, 1)),
+    ('1hb Dis 2025 - 31hb Jan 2026', (2026, 1)),
+    ('1 Dis 2025 - 31hb Jan 2026', (2026, 1)),
+    ('1st Dec 2025 to 31st Jan 2026', (2026, 1)),
+    ('Dis 2025 sehingga ke Jan 2026', (2026, 1)),
+    ('Dis 2025 hingga ke Jan 2026', (2026, 1)),
+    ('Dis 2025 \u2011 Jan 2026', (2026, 1)),   # non-breaking hyphen U+2011
+    ('Dis 2025 -- Jan 2026', (2026, 1)),
+    ('Okt 2025 - Feb 2026', (2026, 2)),                 # span 4: still not a range; Feb with its own year
+    ('Okt, Nov, Dis 2025', (2025, 12)),
+    ('03.05.2026 02.06.2026', (2026, 6)),
+    ('01.12.2025 - 31.01.2026', (2026, 1)),
 ]
 
 # (text, expected) - read exactly as before the fix (not a single clear named range).
@@ -101,14 +108,11 @@ UNCHANGED = [
     ('05/2026', (2026, 5)),
     ('2026-05', (2026, 5)),
     ('15.05.2026', (2026, 5)),
-    ('03.05.2026 02.06.2026', (2026, 5)),               # numeric ranges are not touched
-    ('01.12.2025 - 31.01.2026', (2025, 12)),
     # Two month names but no range word between them: not a range.
     ('Mei 2026 dibayar 5 Jun 2026', (2026, 5)),
     # A backwards range is not read as a range (a wide span: see WIDE).
     ('Jan 2026 - Dis 2025', (2026, 1)),
-    # A third month name, or a year before its month, is ambiguous.
-    ('Okt, Nov, Dis 2025', (2025, 10)),
+    # A year before its month is ambiguous.
     ('2025 Dis - 2026 Jan', (2025, 1)),
     ('', None),
     ('this month', None),
@@ -125,10 +129,16 @@ class TestRangeParse(SimpleTestCase):
                 self.assertEqual(_parse_billing_month(text), expected)
 
     def test_everything_else_reads_as_before(self):
-        for text, expected in UNCHANGED + WIDE + NOT_COVERED:
+        for text, expected in UNCHANGED + WIDE:
             with self.subTest(text):
                 self.assertEqual(_parse_billing_month(text), expected)
                 self.assertEqual(_old_parse(text), expected)     # the frozen pre-TD-807 parser agrees
+
+    def test_request_88_reads_the_later_end_or_the_months_own_year(self):
+        for text, expected in REVIEW_88:
+            with self.subTest(text):
+                self.assertEqual(_parse_billing_month(text), expected)
+                self.assertGreater(expected, _old_parse(text))    # never an older month than before
 
     def test_a_range_reads_the_same_or_a_later_month_than_before(self):
         for text, _ in RANGES:

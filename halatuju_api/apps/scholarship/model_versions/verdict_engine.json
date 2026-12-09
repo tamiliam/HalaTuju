@@ -175,5 +175,10 @@
     "also_ok": [
       {"digest": "87b5850f0b61f0c52e7954e291f50275b257a1cd76801d9c1b09d616e76dfd4f", "note": "TD-NEW-SEM320 review r1 (2026-12-06): income_engine/occupation._has_read_doc reads the stored verdict through semester_status.stored_verdict, which changes only a semester_result read the semester reader now calls the wrong document (an exam-body final). Only epf_evidence.semester_result_gap asks _has_read_doc about a semester_result, and only check2_queries (the semester ask) calls that; nothing on the verdict path does. Every other document type reads exactly as before, so no verdict, eligibility or money answer changes."}
     ]
+  },
+  "2026-12-09.1": {
+    "digest": "8aa8d472fc2c6452c057c9bff7ee057b1320f82e6c36c876ce5d5bbc7fb917c7",
+    "note": "Request #88 Part 2 (2026-12-09): a salary payment voucher now reads as informal (salary_doc 1.4.0), which moves family blockers and bands the way any informal slip does (income_declaration.is_informal also keeps a voucher informal under a government letterhead); and income_engine/utilities._parse_billing_month reads each month with its own year (a wider name range such as 'Oct 2025 - Mar 2026' no longer pairs a month with the wrong year) and reads a two-pair numeric range ('01/2026 - 03/2026', '2026-01 to 2026-03') and a month-name list ('Jan, Feb, Mar 2026') as the latest month, within the TD-807 two-month cap only; wider spans keep the old reading (follow-up TD).",
+    "also_ok": []
   }
 }

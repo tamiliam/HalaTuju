@@ -10,8 +10,8 @@
     "also_ok": []
   },
   "1.4.0": {
-    "digest": "6b7fed58b520e79c69c835d0eb6a4e2dd841e7470755294fc1f0b4d621c68bfd",
-    "note": "Request #88 Part 2, Rule 1 (2026-12-08): a salary PAYMENT VOUCHER (a voucher title, a salary/wage word, a payee label, a month and an amount, and none of the EPF statement / STR / bank / utility bill / invoice / official receipt markers) is read as suspect/informal on the no-wage-label branch, after the MyKad reject and the statutory rule, so only not_salary -> informal moves. Never a formal family, never an EPF statement. The approval rule (income_declaration) is unchanged. Stored rows re-chip via rechip_salary_vouchers from stored OCR text, no read.",
+    "digest": "5e71e8ff087ab22d843cea20a62c133ad29b4354c1425326de75a19c32c7f5a8",
+    "note": "Request #88 Part 2, Rule 1 (2026-12-08): a salary PAYMENT VOUCHER (a voucher title, a salary/wage word, a payee label, a month and an amount, and none of the EPF statement / STR / bank / utility bill / invoice / official receipt markers) is read as suspect/informal on the no-wage-label branch, after the MyKad reject and the statutory rule, so only not_salary -> informal moves. Never a formal family, never an EPF statement. The approval rule (income_declaration) is unchanged. Stored rows re-chip via rechip_salary_vouchers from stored OCR text, no read. Review round 1 (same unreleased version, the 6b7fed58 digest never shipped): no bare name label counts as a payee; the wage word must sit in the payment description; a full dd/mm/yyyy date is not a pay month; aid, claim, advance, loan, bank transfer, JomPAY, payment-successful and statement-of-account papers are never vouchers; markers.voucher is stored so the approval rule keeps a voucher informal.",
     "also_ok": []
   }
 }

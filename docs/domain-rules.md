@@ -269,9 +269,15 @@ income, in a stable code (`not_salary` · `no_value` · `letter_unread` · `no_d
 **A payment voucher is an informal payslip** (request #88 Part 2, salary_doc 1.4.0,
 `genuineness/salary_doc.voucher_markers`): a voucher title, a salary/wage word, a payee, a month and an
 amount, with no EPF statement / STR / bank / utility bill / invoice / official receipt marker, reads
-`suspect` / `informal`, so the informal approval rule (`income_declaration`) applies. It is never a formal
-family and never an EPF statement. A multi-month period is dated by its latest month
-(`income_engine.utilities._parse_billing_month`, TD-807).
+`suspect` / `informal`, so the informal approval rule (`income_declaration`) applies, even under a
+government letterhead. It is never a formal family and never an EPF statement. The wage word must sit in
+the payment description, the month must be a month-year (never a full date), a bare name label is not a
+payee, and aid, claim, advance, loan and bank-receipt papers are never vouchers. `rechip_salary_vouchers`
+re-chips stored slips on OPEN cases only: the command itself sends nothing and re-runs no verdict; each
+moved document then gets one paid approval re-read in the hourly sweep, and any asks follow on the case's
+next open. A multi-month period is dated by its latest month within the TD-807 two-month cap
+(`income_engine.utilities._parse_billing_month`: named ranges, numeric ranges and month-name lists;
+each month name with its own year); wider spans keep the old reading (a follow-up TD).
 
 **⚠ AN STR IS NEVER A PER-EARNER WAY.** An STR is evidence about the HOUSEHOLD: it clears the
 submission gate and settles the verdict by precedence, and a working adult's income proof is

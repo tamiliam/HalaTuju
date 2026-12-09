@@ -130,19 +130,32 @@ _MYKAD = ['WARGANEGARA', 'PENGARAH PENDAFTARAN', 'PENDAFTARAN NEGARA']
 # A small employer often pays a wage against a voucher, not a payslip: "PAYMENT VOUCHER / BAUCAR BAYARAN,
 # Pay to: <name>, Gaji bulan Mac 2026, RM1,200.00". It carries none of the wage labels above, so 1.3.0 called
 # it not_salary. It is read as informal when ALL of these hold (whole words / phrases on the normalised text):
-#   * a voucher TITLE (`_VOUCHER_TITLE`), and a salary/wage WORD (`_VOUCHER_PAY`): what was paid is a wage;
-#   * a PAYEE label (`_VOUCHER_PAYEE`): it names the person (the Name chip then matches the name itself);
-#   * a MONTH (`_VOUCHER_MONTH`: a month name, or a numeric month/year);
+#   * a voucher TITLE (`_VOUCHER_TITLE`);
+#   * a PAYEE label (`_VOUCHER_PAYEE`, or "received from ... the sum of"): it names the person paid. Review
+#     round 1: a bare NAMA / NAME / PENERIMA is on almost every form, so it no longer counts;
+#   * a WAGE PAID, in the payment DESCRIPTION (`_VOUCHER_DESC`): a salary/wage word right after a description
+#     cue ("being payment of", "bayaran", "for", "untuk", "bagi" ...), or followed by its month ("Gaji bulan
+#     Mac 2026", "Salary for March 2026"). A wage word elsewhere (an account name "Salaries & Wages", a staff
+#     "No. Gaji") does not count;
+#   * a MONTH-YEAR (`_VOUCHER_MONTH`: a month name with its year or after BULAN / MONTH OF, or MM/YYYY,
+#     MM-YYYY); a full dd/mm/yyyy date is not a pay month;
 #   * an AMOUNT (`_VOUCHER_AMOUNT`: RM + digits, RINGGIT, or an amount label followed by digits);
 #   * and NONE of the other payment documents' markers (`_VOUCHER_NOT`): an EPF statement, STR, a bank
-#     transfer / statement, a utility bill, an invoice or an official receipt never becomes a payslip.
-# The voucher is ALWAYS family 'informal' (suspect): never private/govt/singapore/gig, never an EPF statement.
+#     transfer / receipt / statement, a utility bill, an invoice, an official receipt, an aid payment
+#     (BANTUAN), a claim, an advance or a loan never becomes a payslip.
+# ELAUN (allowance) is not a NOT marker: a wage voucher often lists an allowance beside the wage, and an
+# allowance-only voucher has no wage word in its description, so it is already not a voucher.
+# The voucher is ALWAYS family 'informal' (suspect): never private/govt/singapore/gig, never an EPF statement,
+# and its stored `markers.voucher` keeps a government letterhead from making it formal (`income_declaration`).
 # The approval rule (letterhead + stamp, or signature + named approver) is `income_declaration`'s, unchanged.
 _VOUCHER_TITLE = ['PAYMENT VOUCHER', 'PAY VOUCHER', 'SALARY VOUCHER', 'CASH VOUCHER', 'BAUCAR BAYARAN',
                   'BAUCER BAYARAN', 'BAUCAR GAJI', 'BAUCER GAJI', 'BAUCAR TUNAI', 'BAUCER TUNAI']
 _VOUCHER_PAY = ['SALARY', 'GAJI', 'UPAH', 'WAGE', 'WAGES']
-_VOUCHER_PAYEE = ['PAY TO', 'PAID TO', 'PAYEE', 'BAYAR KEPADA', 'DIBAYAR KEPADA', 'BAYARAN KEPADA', 'NAMA',
-                  'NAME', 'PENERIMA', 'RECEIVED BY', 'DITERIMA OLEH']
+_VOUCHER_PAYEE = ['PAY TO', 'PAID TO', 'PAYEE', 'BAYAR KEPADA', 'DIBAYAR KEPADA', 'BAYARAN KEPADA',
+                  'RECEIVED BY', 'DITERIMA OLEH']
+_DESC_CUES = ['BEING PAYMENT OF', 'BEING PAYMENT FOR', 'PAYMENT OF', 'PAYMENT FOR', 'BAYARAN', 'FOR', 'UNTUK',
+              'BAGI', 'PERKARA', 'BUTIRAN', 'DESCRIPTION', 'PARTICULARS']
+_MONTH_LINK = ['BULAN', 'FOR', 'OF', 'BAGI', 'UNTUK', 'MONTH', 'MONTH OF', 'FOR THE MONTH OF', 'FOR MONTH']
 _MONTH_WORDS = ['JAN', 'JANUARY', 'JANUARI', 'FEB', 'FEBRUARY', 'FEBRUARI', 'MAR', 'MARCH', 'MAC', 'APR',
                 'APRIL', 'MAY', 'MEI', 'JUN', 'JUNE', 'JUL', 'JULY', 'JULAI', 'AUG', 'AUGUST', 'OGOS', 'SEP',
                 'SEPT', 'SEPTEMBER', 'OCT', 'OCTOBER', 'OKT', 'OKTOBER', 'NOV', 'NOVEMBER', 'DEC', 'DECEMBER',
@@ -151,22 +164,40 @@ _VOUCHER_NOT = ['PENYATA AHLI', 'MEMBER STATEMENT', 'MEMBER S STATEMENT', 'CARUM
                 'SUMBANGAN TUNAI RAHMAH', 'BANTUAN KELUARGA MALAYSIA', 'DUITNOW', 'INTERBANK', 'IBG',
                 'FUND TRANSFER', 'PEMINDAHAN DANA', 'TRANSFER SUCCESSFUL', 'TRANSAKSI BERJAYA', 'BANK STATEMENT',
                 'PENYATA AKAUN', 'TENAGA NASIONAL', 'BIL ELEKTRIK', 'BIL AIR', 'ELECTRICITY BILL', 'WATER BILL',
-                'KWH', 'INVOICE', 'INVOIS', 'OFFICIAL RECEIPT', 'RESIT RASMI']
+                'KWH', 'INVOICE', 'INVOIS', 'OFFICIAL RECEIPT', 'RESIT RASMI',
+                # review round 1: aid, claims, advances, loans, bank receipts and account statements
+                'BANTUAN', 'CLAIM', 'CLAIMS', 'TUNTUTAN', 'ADVANCE', 'PENDAHULUAN', 'PINJAMAN', 'LOAN',
+                'TRANSACTION SUCCESSFUL', 'INSTANT TRANSFER', 'JOMPAY', 'PAYMENT SUCCESSFUL',
+                'STATEMENT OF ACCOUNT']
+
+
+def _alt(tokens):
+    return '(?:' + '|'.join(re.escape(_norm_fold_upper_alnum(t)) for t in sorted(tokens, key=len, reverse=True)) + ')'
 
 
 def _words_re(tokens):
-    return re.compile(r'\b(?:' + '|'.join(re.escape(_norm_fold_upper_alnum(t)) for t in tokens) + r')\b')
+    return re.compile(r'\b' + _alt(tokens) + r'\b')
 
 
-_VOUCHER_TITLE_RE, _VOUCHER_PAY_RE = _words_re(_VOUCHER_TITLE), _words_re(_VOUCHER_PAY)
-_VOUCHER_PAYEE_RE, _VOUCHER_NOT_RE = _words_re(_VOUCHER_PAYEE), _words_re(_VOUCHER_NOT)
-_VOUCHER_MONTH = re.compile(_words_re(_MONTH_WORDS).pattern + r'|\b(?:0?[1-9]|1[0-2]) (?:19|20)\d{2}\b')
+_YEAR = r'(?:19|20)\d{2}'
+#: A month-year: "MAC 2026", "BULAN MAC", "MONTH OF MARCH", or a numeric MM YYYY not preceded by a day number
+#: (the normaliser turns 15/01/2026 into "15 01 2026"; the look-behind keeps that full date out).
+_MONTH_YEAR = (r'(?:\b' + _alt(_MONTH_WORDS) + r' ' + _YEAR + r'\b|\b(?:BULAN|MONTH OF) ' + _alt(_MONTH_WORDS)
+               + r'\b|(?<!\d )\b(?:0?[1-9]|1[0-2]) ' + _YEAR + r'\b)')
+_PAY = r'(?<!\bNO )(?<!NOMBOR )\b' + _alt(_VOUCHER_PAY) + r'\b'
+_VOUCHER_TITLE_RE, _VOUCHER_NOT_RE = _words_re(_VOUCHER_TITLE), _words_re(_VOUCHER_NOT)
+_VOUCHER_PAYEE_RE = re.compile(_words_re(_VOUCHER_PAYEE).pattern
+                               + r'|\bRECEIVED FROM(?: [A-Z0-9]+){1,10} THE SUM OF\b'
+                               + r'|\bTERIMA DARIPADA(?: [A-Z0-9]+){1,10} (?:WANG )?SEBANYAK\b')
+_VOUCHER_DESC = re.compile(r'\b' + _alt(_DESC_CUES) + r'(?: [A-Z]+){0,2} ' + _PAY
+                           + r'|' + _PAY + r'(?: ' + _alt(_MONTH_LINK) + r')? ' + _MONTH_YEAR)
+_VOUCHER_MONTH = re.compile(_MONTH_YEAR)
 _VOUCHER_AMOUNT = re.compile(r'\bRM ?\d|\bRINGGIT\b|\b(?:AMOUNT|JUMLAH|AMAUN)\b(?: [A-Z]+){0,3} \d')
 
 
 def voucher_markers(tn) -> bool:
     """True when the normalised text `tn` is a salary PAYMENT VOUCHER (1.4.0, the rule above). Pure."""
-    return bool(_VOUCHER_TITLE_RE.search(tn) and _VOUCHER_PAY_RE.search(tn) and _VOUCHER_PAYEE_RE.search(tn)
+    return bool(_VOUCHER_TITLE_RE.search(tn) and _VOUCHER_PAYEE_RE.search(tn) and _VOUCHER_DESC.search(tn)
                 and _VOUCHER_MONTH.search(tn) and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn))
 
 

@@ -95,21 +95,32 @@ def _parse_billing_month(period):
     end = _named_range_end(t)
     if end:
         return end
+    # #88 Part 2 Rule 4: month names sharing ONE trailing year ('Jan, Feb, Mar 2026'), in order, within the
+    # TD-807 cap, read as the latest; a numeric pair ('01/2026 - 03/2026', '2026-01 to 2026-03') likewise.
+    names, years = list(_RANGE_MONTH_RE.finditer(t)), list(_RANGE_YEAR_RE.finditer(t))
+    if (len(names) >= 2 and len(years) == 1 and years[0].start() > names[-1].end()
+            and _RANGE_GLUE_RE.fullmatch(t[names[-1].end():years[0].start()])
+            and all(re.fullmatch(r'[\s,.&/\-]*(?:and|dan)?[\s,.&/\-]*', t[a.end():b.start()])
+                    for a, b in zip(names, names[1:]))):
+        ms = [_UTILITY_MONTHS[m.group(1)] for m in names]
+        if ms == sorted(ms) and ms[-1] - ms[0] <= _RANGE_MAX_SPAN:
+            return int(years[0].group(1)), ms[-1]
     ym = re.search(r'(20\d{2})', t)
     year = int(ym.group(1)) if ym else None
     month = None
     for name, num in _UTILITY_MONTHS.items():
         if name in t:
             month = num
+            after = _RANGE_YEAR_RE.search(t, t.index(name))   # #88: the month's OWN year ('Oct 2025 - Mar 2026')
+            year = int(after.group(1)) if after else year
             break
     if month is None:                                  # numeric month
-        m = re.search(r'\b(\d{1,2})[/\-.](20\d{2})\b', t)
-        if m:
-            month, year = int(m.group(1)), int(m.group(2))
-        else:
-            m = re.search(r'\b(20\d{2})[/\-.](\d{1,2})\b', t)
-            if m:
-                year, month = int(m.group(1)), int(m.group(2))
+        pairs = ([(int(y), int(mo)) for mo, y in re.findall(r'\b(\d{1,2})[/\-.](20\d{2})\b', t)]
+                 or [(int(y), int(mo)) for y, mo in re.findall(r'\b(20\d{2})[/\-.](\d{1,2})\b', t)])
+        if pairs:
+            year, month = pairs[0]
+            if len(pairs) == 2 and 0 <= (pairs[1][0] - year) * 12 + pairs[1][1] - month <= _RANGE_MAX_SPAN:
+                year, month = pairs[1]                 # #88 Part 2 Rule 4: a numeric range, its later end
     if not year or not month or not (1 <= month <= 12):
         return None
     return year, month
