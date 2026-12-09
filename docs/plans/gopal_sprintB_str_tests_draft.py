@@ -30,6 +30,15 @@ Design these tests assume (proposed; the builder may rename):
     separate GENUINENESS check (vision_fields['authenticity'].status). They are two signals, and
     the second can be missing ('' = unscored, flag off, or deferred) or 'suspect'. The owner's table
     does not cover those, so FALLBACK_PROPOSED below needs the owner's word before the build.
+
+KNOWN LIMIT (lead, read off the running services about 00:15 on 10 Dec 2026): GENUINENESS_MODEL is
+NOT SET on halatuju-api or the release-decisions job, and DOC_GENUINENESS_CHECK_ENABLED=1. So live STR
+genuineness runs the 2.5 path (on_38 False) with the default 1.1.0 prompt, which still lists "the
+wrong form" as not the expected type. A SALINAN can therefore score not_str and gets the not_an_str
+action ("upload the Semakan Status page"), not the salary route. This is a two-step route, not harm:
+the new page reads not_approved and the salary advice follows. These tests are written for that LIVE
+path. If the service moves to 3.8, a SALINAN scores genuine and gets str_page_no_approval directly;
+no test here changes, only which subcode a SALINAN lands in.
 """
 import re
 
@@ -77,7 +86,15 @@ class TestSubcodeFromFacts(TestCase):
     def test_wrong_type_not_str_is_not_an_str_page(self):
         self.assertEqual(help_engine.str_subcode('wrong_type', 'not_str'), 'not_an_str')
 
+    def test_live_path_salinan_scored_not_str_is_asked_for_the_status_page(self):
+        # KNOWN LIMIT (module docstring): on the live 1.1.0 prompt a SALINAN may score not_str. The
+        # subcode follows the stored fact; it never guesses "SALINAN" from anything else.
+        self.assertEqual(help_engine.str_subcode('wrong_type', 'not_str'), 'not_an_str')
+        self.assertIn('Semakan Status', help_engine.STR_SUBCODE_ACTION['not_an_str'])
+        self.assertIsNone(_SALARY.search(help_engine.STR_SUBCODE_ACTION['not_an_str']))
+
     def test_wrong_type_with_no_clear_authenticity_uses_the_fallback(self):
+        # FALLBACK_PROPOSED stays pinned until the owner rules (lead asking, 10 Dec).
         # NEEDS THE OWNER'S WORD (see FALLBACK_PROPOSED).
         for auth in ('suspect', ''):
             with self.subTest(auth=auth):
