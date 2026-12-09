@@ -243,19 +243,13 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         before = staff_permissions.on_record(target)
         # T2 (review 2026-11-03): the person's resolved keys are KEPT exactly (S6a: always as a list, never
         # NULL). A switch never gives or takes a key.
-        # M2b: the stored v2 keys are kept too, and a switch TO `admin` stores `ADMIN_PRESET_V2` — the
-        # admin work pages the `admin` label opened by itself before M2b, so the switch does what it did.
-        # S6c (TD-663) — the ONE exception: out of a leftover retired label into its own successor (finance ->
-        # admin, qc -> reviewer) the switch is a PURE RELABEL, as D3's: the row already reads as its successor
-        # (`label_of`) with its own stored keys, so it adds nothing (ADMIN_PRESET_V2 there would be a gain the
-        # D3 relabel never gives).
-        relabel = plan['from'] in staff_permissions.LEGACY_LABELS and \
-            staff_permissions.label_of(plan['from']) == new_role
+        # S6c (TD-663): `plan_role_change` accepts ONLY a switch out of a leftover retired label into its own
+        # successor (finance -> admin, qc -> reviewer: `ROLE_PAIRS`), so every switch is a PURE RELABEL, as D3's:
+        # the row already reads as its successor (`label_of`) with its own stored keys, so it adds nothing (the
+        # M2b `ADMIN_PRESET_V2` a switch TO `admin` once stored would be a gain the D3 relabel never gives).
+        # The ordinary-switch branches went in review round 1 (unreachable: `test_every_switch_is_a_relabel`).
         held = staff_permissions_admin.history_held(target)
-        v2 = staff_permissions_admin._v2()
-        v2_before = v2.stored_v2(target)
-        v2_after = v2.v2_order({*v2_before, *(v2.ADMIN_PRESET_V2 if new_role == 'admin' and not relabel else ())})
-        kept = [*before, *v2_after]   # S6a: an explicit list, the preset too (never NULL)
+        kept = [*before, *staff_permissions_admin._v2().stored_v2(target)]   # S6a: an explicit list, never NULL
         fields = {'role': new_role, 'permissions': kept}   # a pause is KEPT (both sides may hold work)
         PartnerAdmin.objects.filter(pk=target.pk, role=plan['from'], is_active=True).update(**fields)
         invitations.open_only(Invitation.objects.filter(
@@ -269,16 +263,11 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         if target.is_staff_mentor and new_role not in PartnerAdmin.STAFF_MENTOR_ROLES:
             from . import staff_mentor
             staff_mentor.leave(target, by=getattr(by, 'email', '') or '')
-        if relabel:
-            # S6c: the same history row D3's relabel writes — ONE 'role_change', `role` = the retired label,
-            # `before` = `after` = what they hold (by whoever pressed, where D3's is the data step).
-            staff_permissions_admin.record_relabel(
-                target, plan['from'], held, by_email=getattr(by, 'email', ''),
-                by_role='super' if getattr(by, 'is_super', False) else getattr(by, 'role', ''))
-        elif plan['permissions_reset'] or v2_after != v2_before:
-            staff_permissions_admin.record(target, [*before, *v2_before],
-                                           [*staff_permissions.on_record(target), *v2_after],
-                                           by=by, kind='role_change')
+        # S6c: the same history row D3's relabel writes — ONE 'role_change', `role` = the retired label,
+        # `before` = `after` = what they hold (by whoever pressed, where D3's is the data step).
+        staff_permissions_admin.record_relabel(
+            target, plan['from'], held, by_email=getattr(by, 'email', ''),
+            by_role='super' if getattr(by, 'is_super', False) else getattr(by, 'role', ''))
     return target, plan
 
 

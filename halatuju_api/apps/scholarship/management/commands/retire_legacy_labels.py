@@ -10,8 +10,10 @@ as its successor (`staff_permissions.label_of`): an `admin` / `reviewer` with it
 WHAT IT CHANGES (`staff_permissions.LEGACY_LABELS`, the one home of the two spellings): LABELS ONLY.
   * a `finance` row -> label `admin`; a `qc` row -> label `reviewer`. Every row, archived and never signed in
     included (a Restore or a first sign-in must never meet a retired label). The KEYS ARE NOT TOUCHED.
-  * an OPEN staff invitation carrying `finance` -> `admin`, `qc` -> `reviewer` (an accepted or lapsed one is
-    history and stays as it was).
+  * NOT the invitations (review round 1, F2): an OPEN staff invitation carrying `finance` / `qc` is LEFT as it is.
+    It joins under the successor label holding its OWN label's starting keys (`staff_tables.join_permissions`,
+    what S6b gave on arrival); relabelled, it would join with the successor's, a change. The dry run lists and
+    counts them; `--expect-invitations` is that count, a check only (nothing is written to an invitation).
 WHAT IT NEVER CHANGES: the tables. Since S6b a person's tables ARE their open memberships, and D1 seated every
 signed-in row by the derived rule; a `finance` member with no open Admins membership today was taken off it by
 an organisation admin, so D3 joins nobody to any table and leaves nobody (lead's correction, S6c part 2b; Q5 /
@@ -25,10 +27,11 @@ SAFETY. Dry run by default. The WHOLE run refuses, writing nothing, and ends in 
 dry run too) when any row: is a super; has NULL keys (it reads `LEGACY_PRESETS`, so the relabel would change what
 it holds: D1 wrote every team row out as a list, so production has none) or keys that are not a list; or would
 hold different keys once relabelled. `--apply` needs `--expect-finance`, `--expect-qc` and `--expect-invitations`
-matching the plan. The writes are ONE transaction: the organisations' org admins, then the rows, then the
-invitations are locked (the order Revoke takes), every check is made again under the locks, and what each person
+matching the plan. The writes are ONE transaction: the rows, then the open invitations are locked (a retired-label
+row is never an org admin, so Revoke's org-admin lock, `lock_org_admins_of`, would take nothing and is not taken),
+every check is made again under the locks, and what each person
 holds (`resolve`, the stored and page keys, the tables) is read again after the write: any difference, or any
-change since the plan, rolls it all back. A second run finds nothing and changes nothing (0 / 0).
+change since the plan, rolls it all back. A second run finds no row and changes nothing.
 """
 import logging
 from dataclasses import dataclass, field
@@ -36,7 +39,7 @@ from dataclasses import dataclass, field
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.courses.public import PartnerAdmin, lock_org_admins_of, staff_tables
+from apps.courses.public import PartnerAdmin, staff_tables
 from apps.courses.public import staff_permissions as sp
 from apps.scholarship import invitations, staff_permissions_admin
 from apps.scholarship.models import Invitation
@@ -126,12 +129,10 @@ def _relabel(admin):
 
 
 def _apply_plan(rows, invites):
-    """ONE transaction: org admins, rows, invitations locked; every check made again; returns the AUDIT lines."""
+    """ONE transaction: the rows and the open invitations locked; every check made again; returns the AUDIT lines."""
     audit = []
     with transaction.atomic():
         pks = sorted(r.admin.pk for r in rows)
-        for pk in pks:
-            lock_org_admins_of(pk)
         locked = {a.pk: a for a in PartnerAdmin.objects.select_for_update().filter(pk__in=pks).order_by('pk')}
         open_now = list(invitations.open_only(Invitation.objects.select_for_update().filter(
             audience='staff', role__in=LEGACY)).order_by('id'))
@@ -146,10 +147,7 @@ def _apply_plan(rows, invites):
             if found := row_refusals(admin):
                 _refuse_run(f'row {admin.pk} changed since the plan ({", ".join(found)})')
             audit.append(_relabel(admin))
-        for inv in open_now:
-            Invitation.objects.filter(pk=inv.pk).update(role=sp.label_of(inv.role))
-            audit.append(('AUDIT d3_invitation_relabelled invitation=%s from=%s to=%s',
-                          (inv.pk, inv.role, sp.label_of(inv.role))))
+        # the open invitations are locked and checked only, never relabelled (F2: see the module docstring)
     return audit
 
 
@@ -160,7 +158,8 @@ def retire(*, apply, expect=None, out=print):
     for row in rows:
         out(line(row))
     for inv in invites:
-        out(f'invitation id={inv.pk} role={inv.role} -> {sp.label_of(inv.role)}')
+        out(f'invitation id={inv.pk} role={inv.role} left as it is '
+            f'(signs in as {sp.label_of(inv.role)} with its own starting keys)')
     count = totals(rows, invites)
     out('totals: ' + ' '.join(f'{k}={n}' for k, n in count.items()))
     refused = [r for r in rows if r.refusals]
@@ -183,7 +182,7 @@ EXPECT = ('finance', 'qc', 'invitations')
 
 
 class Command(BaseCommand):
-    help = 'D3: relabel the finance / qc rows and open invitations (dry run unless --apply).'
+    help = 'D3: relabel the finance / qc rows; report the open invitations, left as they are (dry run unless --apply).'
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true', help='Write (default: a dry run).')

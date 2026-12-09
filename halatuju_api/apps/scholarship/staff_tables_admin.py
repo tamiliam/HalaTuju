@@ -82,7 +82,7 @@ NOT_ARRIVED = 'not_arrived'       # M1a: "No group" only for somebody who has si
 REVOKED_NOT_ARRIVED = 'not_arrived_revoked'   # the row's tip only: revoked before ever signing in
 
 #: T3: the staff roles that may leave their last STAFF table and stay on as a mentor login. Never
-#: `org_admin` (the lead never leaves Admins), never `finance` (it cannot mentor: `mentors_now` is false).
+#: `org_admin` (the lead never leaves Admins); a leftover `finance` row is not listed, as at S6b (unchanged).
 TO_MENTOR_ROLES = ('admin', 'reviewer', 'qc')
 
 Refused = PermissionChangeRefused
@@ -287,9 +287,9 @@ def _plan_remove(target, table, open_n, to_no_group=False):
 
 def _v2_part(target, table, action, out):
     """M2b D8: the stored v2 page keys a table change leaves, appended to the plan's `before` / `after`
-    (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin`,
-    adds `ADMIN_PRESET_V2`; leaving Admins (a Remove from it, or becoming a mentor login / "No group")
-    strips every v2 key; anything else keeps them. The lead tier stores none. S6a: a team role always
+    (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin` (S6c: not a
+    leftover `finance` row, already read as `admin`, where it is only a relabel), adds `ADMIN_PRESET_V2`; leaving
+    Admins (a Remove from it, or becoming a mentor login / "No group") strips every v2 key; anything else keeps them. The lead tier stores none. S6a: a team role always
     stores the list; NULL only for a mentor login or "No group" (no key at all). True when the admin work
     pages become stored (the confirm's `opens_admin_pages`)."""
     from apps.courses import staff_permissions as sp
@@ -300,7 +300,7 @@ def _v2_part(target, table, action, out):
     before_v2 = [] if (target.is_mentor or target.is_member) else list(v2.stored_v2(target))
     if out.get('to_mentor') or out.get('to_member') or (action == 'remove' and table == ADMINS):
         after_v2 = []
-    elif (action == 'add' and table == ADMINS) or (out['role'] == 'admin' and out['role'] != target.role):
+    elif (action == 'add' and table == ADMINS) or (out['role'] == 'admin' != sp.label_of(target.role)):
         after_v2 = list(v2.v2_order({*before_v2, *v2.ADMIN_PRESET_V2}))
     else:
         after_v2 = before_v2

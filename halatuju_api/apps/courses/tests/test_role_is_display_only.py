@@ -179,7 +179,7 @@ ALLOWLIST = {
     'scholarship/management/commands/retire_legacy_labels.py::_legacy_rows': ('DISPLAY', 'S6c D3',
         'D3 data step: finds the rows still carrying a retired label in order to relabel them (a write, not a gate)'),
     'scholarship/management/commands/retire_legacy_labels.py::_open_invitations': ('DISPLAY', 'S6c D3',
-        'D3 data step: finds the open invitations carrying a retired label to relabel them (a write, not a gate)'),
+        'D3 data step: finds the open invitations carrying a retired label to report and count them (never relabelled)'),
     'scholarship/management/commands/retire_legacy_labels.py::totals': ('DISPLAY', 'S6c D3',
         'D3 data step: counts the plan by retired label for the dry run and the --expect-* check'),
     'scholarship/management/commands/retire_legacy_labels.py::_relabel': ('DISPLAY', 'S6c D3',

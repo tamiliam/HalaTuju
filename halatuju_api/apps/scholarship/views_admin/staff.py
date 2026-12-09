@@ -137,7 +137,8 @@ class AdminStaffPermissionsView(_AdminBase):
                          'email': target.email, 'created_at': target.created_at,
                          'signed_in': target.first_seen_at is not None,
                          'paused': target.paused_at is not None,
-                         'preset': list(sp.preset_for(target.role)), 'manageable': manageable,
+                         # S6c: a leftover finance / qc row shows the preset it held at S6b, as `is_custom`
+                         'preset': list(sp.old_preset(target.role)), 'manageable': manageable,
                          # M1a (owner O12, addendum): each table's own preset, for that table's "Custom".
                          'table_presets': staff_tables_admin.table_presets(target),
                          'permissions': list(sp.on_record(target)),

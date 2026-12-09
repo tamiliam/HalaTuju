@@ -1,4 +1,6 @@
-"""S6c D3 (TD-663): `retire_legacy_labels` relabels the leftover `finance` / `qc` rows and open invitations.
+"""S6c D3 (TD-663): `retire_legacy_labels` relabels the leftover `finance` / `qc` rows; it LEAVES the open
+invitations as they are (review round 1, F2: relabelled, one would join with the successor's starting keys) and
+only lists and counts them.
 
 Dry run by default; `--apply` needs the three expected counts; the whole run refuses (nothing written, non-zero
 exit) on a super, NULL or non-list keys, or a plan that moved; a second run changes nothing. Each changed person
@@ -88,7 +90,7 @@ class DryRun(_World):
         self.assertNotIn(f'id={self.untouched.pk} ', out)
         self.assertIn(f'id={self.finance.pk} role=finance -> admin', out)
         self.assertNotIn('join', out)                    # D3 joins nobody: there is nothing to report
-        self.assertIn(f'invitation id={self.open_inv.pk} role=finance -> admin', out)
+        self.assertIn(f'invitation id={self.open_inv.pk} role=finance left as it is', out)
         self.assertNotIn(f'invitation id={self.lapsed_inv.pk}', out)
         self.assertIn('totals: finance=3 qc=2 invitations=1', out)
         self.assertNotIn('@', out)   # ids only
@@ -118,9 +120,9 @@ class Apply(_World):
         self.assertNotIn(sm.ADMIN, sm.open_roles(self.invitee))
         self.open_inv.refresh_from_db()
         self.lapsed_inv.refresh_from_db()
-        self.assertEqual((self.open_inv.role, self.lapsed_inv.role), ('admin', 'qc'))
+        self.assertEqual((self.open_inv.role, self.lapsed_inv.role), ('finance', 'qc'))   # F2: left as they are
         self.assertEqual(sum('d3_label_retired' in m for m in logs.output), 5)
-        self.assertEqual(sum('d3_invitation_relabelled' in m for m in logs.output), 1)
+        self.assertFalse(any('invitation' in m for m in logs.output))
         self.assertFalse(any('@' in m for m in logs.output))
         self.assertFalse(StaffPermissionChange.objects.filter(target=self.untouched).exists())
 
@@ -128,8 +130,8 @@ class Apply(_World):
         self.apply()
         before = self.snapshot()
         out = self.run_cmd()
-        self.assertIn('totals: finance=0 qc=0 invitations=0', out)
-        self.apply(0, 0, 0)
+        self.assertIn('totals: finance=0 qc=0 invitations=1', out)   # the open invitation is left: still counted
+        self.apply(0, 0, 1)
         self.assertEqual(self.snapshot(), before)
 
 

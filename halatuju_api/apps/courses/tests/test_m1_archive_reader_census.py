@@ -106,8 +106,9 @@ CENSUS = {
         'S6c D3: a fresh copy of the row in hand, relabelled in memory to compare what it holds'),
     S + 'management/commands/retire_legacy_labels.py::_relabel': (2, 'OWN_ROW',
         'S6c D3: the guarded relabel of the locked row in hand, then its re-read'),
-    S + 'management/commands/retire_legacy_labels.py::_apply_plan': (3, 'OWN_ROW',
-        'S6c D3: locks the planned rows and open invitations, archived rows included on purpose'),
+    S + 'management/commands/retire_legacy_labels.py::_apply_plan': (2, 'OWN_ROW',
+        'S6c D3: locks the planned rows and open invitations, archived rows included on purpose (review round 1: '
+        'the invitations are checked, never rewritten, so their write site went)'),
     S + 'management/commands/send_review_nudges.py::Command.handle.escalation_recipients':
         (1, 'ACTIVE', 'active org admins'),
     S + 'mentor_archive.py::archive': (1, 'ARCHIVE', 'the mentor archive itself'),

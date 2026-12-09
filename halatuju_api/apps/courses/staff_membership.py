@@ -264,10 +264,12 @@ def join_invited(admin, invitation):
     ``(joined, left)``."""
     if invitation is None or not admin.is_active or admin.archived_at is not None:
         return [], []
-    role = sp.label_of(getattr(invitation, 'role', '') or '')   # S6c: an old finance / qc invitation joins its successor
+    invited = getattr(invitation, 'role', '') or ''
+    role = sp.label_of(invited)   # S6c: an old finance / qc invitation joins its successor...
     if not (admin.role == staff_tables.BARE_ROLE and staff_tables.joins_at_sign_in(role)):
         return sync(admin, by=getattr(invitation, 'invited_by', None), invitation=invitation)
-    admin.role, admin.permissions = role, staff_tables.invite_permissions(role)
+    # ...holding its OWN label's starting keys, as at S6b (`join_permissions`; review round 1, F2)
+    admin.role, admin.permissions = role, staff_tables.join_permissions(invited)
     admin.save(update_fields=['role', 'permissions'])
     joined = of_label(role)
     opened = join(admin, joined, by=getattr(invitation, 'invited_by', None), invitation=invitation)

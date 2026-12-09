@@ -21,7 +21,7 @@ rulings and the lead's two data rulings in docs/decisions.md the same day). The 
   (`courses.views_staff.AdminRevokeView`), a staff invitation's Cancel (it switches the account off,
   `views_admin/invitations.py`), People → Delete (`AdminDeleteView`; refused anyway once they have
   mentored anybody — `staff_footprint` counts it, lead ruling) and a role change to a role that may not
-  mentor (Admin → Finance, `staff_lifecycle.change_role`). The LINK IS KEPT on every way out (lead ruling
+  mentor (`staff_lifecycle.change_role`; none since S6c, when a switch is only ever a relabel). The LINK IS KEPT on every way out (lead ruling
   2026-11-01: the mentor's name lives on this login and every scholar's history reads it; courses 0091
   lets a finance row keep it). Nothing brings mentoring back by itself — not a Restore, not a role change
   back: only `resume` (Team → Mentors → Add Mentor, which offers a removed staff mentor as "Mentored
@@ -34,8 +34,9 @@ rulings and the lead's two data rulings in docs/decisions.md the same day). The 
 - OWNER O18 (2026-11-10): People → Suspend (Revoke) is REFUSED `has_scholars` too while they mentor
   anybody (`courses.staff_archive.has_scholars_refusal`, counted under the Mentor lock): it never ends
   mentoring. With nobody mentored, `leave` still stamps the mentor deactivated (it ends nothing).
-- A FINANCE ROW IS NEVER AN ACTIVE MENTOR: `add` and `resume` refuse it, the role change deactivates, and
-  every reader asks `PartnerAdmin.mentors_now` (never "mentor_id is set").
+- S6c (owner choice A, 9 Dec 2026): the 1 Nov 2026 "a finance row is never an active mentor" rule ended with
+  the Finance label. A leftover finance row reads as `admin` (`label_of`), so `eligible` lets `add` and `resume`
+  take it; every reader still asks `PartnerAdmin.mentors_now` (never "mentor_id is set").
 """
 import logging
 

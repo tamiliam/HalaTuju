@@ -23,6 +23,8 @@ probe below is read-only (`BEGIN READ ONLY ... COMMIT;`), counts only, from a sc
 1. **Read-only probes, BEFORE the publish** (plain SQL; no image needed).
    - (a) and (b) are the counts D3 will report (its dry run in step 4 must agree). (c) must be 0, or the owner
      decides first: D3 refuses the whole run on any such row.
+   - (d) to (g) must each read **0**, and the lead re-runs all four RIGHT BEFORE the publish (S6c review
+     round 1). If one is not 0, stop and show the owner the count; do not publish.
 
 ```sql
 -- (a) leftover finance / qc rows, by label and active state
@@ -55,6 +57,55 @@ SELECT count(*) AS would_refuse
    AND (permissions IS NULL
         OR jsonb_typeof(permissions) <> 'array');
 COMMIT;
+
+-- (d) an org_admin label (not archived; a super is never labelled org_admin) with NO open org_admin
+-- membership: since S6c the lead tier reads the membership, so such a person would lose the lead pages.
+-- Must be 0 (live on 9 Dec 2026: 0 of 2). The Django admin can make one: TD-NEW-django-admin-membership.
+BEGIN READ ONLY;
+SELECT count(*) AS label_without_membership
+  FROM partner_admins pa
+ WHERE pa.role = 'org_admin'
+   AND pa.archived_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM team_role_memberships m
+                    WHERE m.partner_admin_id = pa.id
+                      AND m.role = 'org_admin'
+                      AND m.left_at IS NULL);
+COMMIT;
+
+-- (e) an open org_admin membership on a row whose label is NOT org_admin: such a person would gain the
+-- lead pages from S6c. Must be 0.
+BEGIN READ ONLY;
+SELECT count(*) AS membership_without_label
+  FROM team_role_memberships m
+  JOIN partner_admins pa ON pa.id = m.partner_admin_id
+ WHERE m.role = 'org_admin'
+   AND m.left_at IS NULL
+   AND pa.role <> 'org_admin';
+COMMIT;
+
+-- (f) open finance / qc staff invitations, at any expiry and superseded or not. Must be 0 (read on 9 Dec
+-- 2026: 0). One that is open joins at first sign-in as admin / reviewer with the retired label's own
+-- starting keys (review round 1, F2); 0 means nobody is waiting on that path at the publish.
+BEGIN READ ONLY;
+SELECT count(*) AS open_retired_invitations
+  FROM invitations
+ WHERE role IN ('finance', 'qc')
+   AND accepted_at IS NULL
+   AND revoked_at IS NULL;
+COMMIT;
+
+-- (g) finance- or qc-labelled rows that hold an OPEN Reviewers membership: the shape review round 1's F1
+-- fixed (a Remove from Reviewers). Must be 0 (read on 9 Dec 2026: 0). Finance rows on Admins (1 on 9 Dec)
+-- are expected and are not a probe.
+BEGIN READ ONLY;
+SELECT count(*) AS retired_label_in_reviewers
+  FROM partner_admins pa
+ WHERE pa.role IN ('finance', 'qc')
+   AND EXISTS (SELECT 1 FROM team_role_memberships m
+                WHERE m.partner_admin_id = pa.id
+                  AND m.role = 'reviewer'
+                  AND m.left_at IS NULL);
+COMMIT;
 ```
 
    The dry run in step 4 is the authority on what D3 will do. If (c) is not 0, stop and show the owner those row ids; D3 will not touch them.
@@ -72,24 +123,31 @@ COMMIT;
 4. **D3 on the owner's own yes, after the publish.** On the `release-decisions` job (it follows the api
    image, so after step 2 it is the S6c image).
    - **Dry run first (read-only, the default).** It prints one line per row by id and the totals; any refusal
-     makes the execution FAIL (non-zero exit, a dry run too):
+     makes the execution FAIL (non-zero exit, a dry run too). It lists the open invitations with a retired
+     label too, each as "left as it is":
      `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account tamiliam@gmail.com
      --project gen-lang-client-0871147736 --args=manage.py,retire_legacy_labels`.
      Live count on 9 Dec 2026: **1 active finance, 0 qc**. Read the totals line against probes (a) and (b).
    - **Apply only on the owner's yes**, with N taken from the dry run:
      `--args=manage.py,retire_legacy_labels,--apply,--expect-finance,N,--expect-qc,N,--expect-invitations,N`
-     (same command otherwise). If the counts differ from the plan, or anything moved since the plan, it
-     writes nothing and the execution fails.
+     (same command otherwise). `--expect-invitations` is a count check only: the invitations are never
+     rewritten. If the counts differ from the plan, or anything moved since the plan, it writes nothing and the
+     execution fails.
    - **What it writes:** labels only. A `finance` row becomes `admin`, a `qc` row becomes `reviewer` (archived
      and never-signed-in rows too, so a Restore or a first sign-in never meets a retired label). An OPEN staff
-     invitation with a retired label gets the successor label (accepted or lapsed ones are history and stay).
+     invitation with a retired label is LEFT AS IT IS (review round 1, F2): rewritten, it would join with the
+     successor's starting keys, a gain for finance and a loss for qc. Left, it joins at first sign-in as the
+     successor with the retired label's own starting keys, exactly as before S6c.
      One `role_change` history record per person, by the data-step actor 'migration'. Switches (keys) are not
      touched. No table is joined or left: a person's tables are their open memberships, and D3 changes none.
-   - It is one transaction: the organisation admins, the rows and the invitations are locked, every check is
-     made again, and what each person holds is read again after the write. Any difference rolls it all back.
-   - **A second run changes 0** (0 / 0 / 0).
-5. **Later, its own train: TD-973** (narrow the mentor-link DB CHECK, which still allows `finance` and `qc`).
-   Only after D3 has run and a probe shows 0 leftover retired labels (probes (a) and (b) both empty).
+   - It is one transaction: the rows and the open invitations are locked (the organisation admins are not:
+     a retired-label row is never one), every check is made again, and what each person holds is read again
+     after the write. Any difference rolls it all back.
+   - **A second run changes no row** (finance 0, qc 0; the invitations count is still reported, as they are
+     never rewritten).
+5. **Later, its own train: TD-NEW-s6c-mentor-check** (narrow the mentor-link DB CHECK, which still allows
+   `finance` and `qc`). Only after D3 has run and probe (a) shows 0 leftover retired labels on staff rows (an
+   open invitation never writes its label onto a row, so (b) does not hold it up).
 
 ## Without D3 (S6c live, D3 not yet run)
 

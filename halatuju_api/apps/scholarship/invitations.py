@@ -102,9 +102,10 @@ MENTOR_AUDIENCE = 'mentor'
 
 #: kind → the roles INVITABLE from this page. Note `org_admin`'s absence; see above.
 #: ⚠ TEAM TABLES T2 (owner rulings 4 and 8), retired in S6c (TD-663): ONE Admin and ONE Reviewer. A money
-#: checker or approver is an Admin with the Payments switches, a QC person a Reviewer with `qc`. D3 relabels
-#: an OLD open finance / qc invitation (`retire_legacy_labels`); until it runs one still accepts, joining its
-#: successor (`staff_membership.join_invited`), and may be cancelled (`KIND_CANCELLABLE_ROLES`).
+#: checker or approver is an Admin with the Payments switches, a QC person a Reviewer with `qc`. An OLD open
+#: finance / qc invitation is never relabelled (D3 `retire_legacy_labels` leaves it): it still accepts, joining its
+#: successor with its OWN label's starting keys (`staff_membership.join_invited`, `staff_tables.join_permissions`),
+#: and may be cancelled (`KIND_CANCELLABLE_ROLES`).
 KIND_INVITABLE_ROLES = {
     KIND_ADMINS: ('admin',),
     KIND_REVIEWERS: ('reviewer',),

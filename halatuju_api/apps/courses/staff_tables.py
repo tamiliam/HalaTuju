@@ -309,3 +309,15 @@ def invite_permissions(role):
     if start is None:
         return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None
     return [*start, *v2.ADMIN_PRESET_V2] if role == 'admin' else list(start)
+
+
+def join_permissions(invited):
+    """The `permissions` a bare invitee is written with at the first sign-in (`staff_membership.join_invited`),
+    for the role their invitation names. S6c (review round 1, F2; owner Q7): an old open invitation carrying a
+    RETIRED label (`staff_permissions.LEGACY_LABELS`) joins under its successor WITH THAT LABEL'S OWN STARTING
+    KEYS (`LEGACY_PRESETS` plus `LEGACY_V2_PRESETS`), never the successor's: what S6b gave a finance or qc
+    invitee on arrival, so the retirement changes no one's access. Any other role: `invite_permissions`."""
+    if invited in sp.LEGACY_PRESETS:
+        from . import staff_permissions_v2 as v2
+        return [*sp.LEGACY_PRESETS[invited], *v2.LEGACY_V2_PRESETS.get(invited, ())]
+    return invite_permissions(invited)

@@ -269,7 +269,7 @@ def is_custom(admin):
     if not (admin is not None and not admin.is_super and label_of(admin.role) in PRESETS
             and getattr(admin, 'permissions', None) is not None):
         return False
-    stored, preset = admin.permissions, _old_preset(admin.role)
+    stored, preset = admin.permissions, old_preset(admin.role)
     if isinstance(stored, (list, tuple)) and len(stored) == len(preset) and set(stored) == set(preset):
         return False      # S6a: the preset written out as a list
     old, v2_held, v2_preset = _two_parts(admin)
@@ -278,9 +278,10 @@ def is_custom(admin):
     return not ((admin.role == 'admin' or admin.role in LEGACY_LABELS) and old == preset and v2_held == v2_preset)
 
 
-def _old_preset(role):
+def old_preset(role):
     """The old-key preset a row is weighed against: its role's; S6c: a leftover retired label's frozen
-    `LEGACY_PRESETS` (what it held, as at S6b), never its successor's — display only, no key moves."""
+    `LEGACY_PRESETS` (what it held, as at S6b), never its successor's — display only, no key moves. Public since
+    S6c review round 1: the person page's `preset` serves it too (`views_admin/staff.py`)."""
     legacy = LEGACY_PRESETS.get(role)     # a lookup by label, as `preset_for`; the branch on it is `is_custom`'s
     return _ordered(legacy) if legacy is not None else preset_for(role)
 
@@ -299,7 +300,7 @@ def preset_diff(admin):
     if not is_custom(admin):
         return [], []
     held, v2_held, v2_preset = _two_parts(admin)
-    preset = _old_preset(admin.role)
+    preset = old_preset(admin.role)
     return ([k for k in held if k not in preset] + [k for k in v2_held if k not in v2_preset],
             [k for k in preset if k not in held] + [k for k in v2_preset if k not in v2_held])
 

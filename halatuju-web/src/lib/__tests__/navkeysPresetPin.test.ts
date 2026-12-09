@@ -175,3 +175,12 @@ describe('NAVKEYS review: the Programmes row is no dead end for a key holder', (
     expect(mayOpen('/admin/organisation/programmes', given)).toBe(true)
   })
 })
+
+describe('S6c review round 1: a leftover finance / qc login gets exactly its successor\'s menus', () => {
+  // The server serves a leftover row's own label until D3 relabels it; the same keys and tables must give the
+  // same menus, routes and landing as the admin / reviewer it reads as (no lockout, no gain).
+  it.each([['finance', 'admin'], ['qc', 'reviewer']])('a leftover %s login answers as %s', (old, successor) => {
+    const served = preset(successor)
+    expect(measure({ ...served, role: old })).toEqual(measure(served))
+  })
+})
