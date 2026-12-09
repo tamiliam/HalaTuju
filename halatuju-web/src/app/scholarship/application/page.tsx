@@ -23,7 +23,8 @@ import { PHONE_GUTTER, PHONE_SECTION } from '@/lib/phoneSection'   // rule 15 (o
 /**
  * The post-submission home for an applicant. A shortlisted student completes
  * their follow-up (quiz, deeper info, documents, consent) here; anyone else
- * sees a neutral "received" status. Unauthenticated visitors are sent to apply.
+ * sees a neutral "received" status. A signed-out visitor stays and sees a sign-in card
+ * (td-new-application-link-signed-out-bounce); signed in with no IC yet is sent to apply.
  *
  * Wrapped in the standard AppHeader/AppFooter so it never looks like a dead-end
  * page — the student keeps full site navigation after submitting.
@@ -51,8 +52,14 @@ export default function ScholarshipApplicationPage() {
     let active = true
     if (status === 'loading') return
     // A signed-out visitor STAYS: the reminder emails link here, and the apply page would show them
-    // a different programme (TD-new application-link-signed-out-bounce). The card below signs them in.
-    if (status === 'anonymous') return
+    // a different programme (td-new-application-link-signed-out-bounce). The card below signs them in.
+    // Signed out WHILE here (another tab, a failed refresh): drop every piece of the last student's
+    // state first (TD-458 shared phone), and show "loading" again so a next account never sees it.
+    if (status === 'anonymous') {
+      setApp(null); setSeveralCount(0); setFinished(false); setAnyOpen(false)
+      setAward(null); setAcceptanceEnabled(false); setBursary(null); setLoading(true)
+      return
+    }
     // Signed in but no IC yet: unchanged. The apply page is where the IC step lives.
     if (status === 'needs-nric' || !token) {
       router.replace('/scholarship/apply')
@@ -100,29 +107,33 @@ export default function ScholarshipApplicationPage() {
 
   // The shortlisted view needs the extra width for the desktop step-rail.
   // Other status cards (received/accepted/none) keep the narrower max-w-2xl.
-  const isShortlisted = app?.status === 'shortlisted'
+  // Signed out: the shell shows NOTHING of the last student (the effect clears her state one render
+  // later; this covers that render). TD-458 shared phone, td-new-application-link-signed-out-bounce.
+  const out = status === 'anonymous'
+  const shown = out ? null : app
+  const isShortlisted = shown?.status === 'shortlisted'
 
   function wrap(children: React.ReactNode) {
     return (
       <div className="flex min-h-screen flex-col">
         <AppHeader />
         <main className={`container mx-auto w-full flex-1 ${PHONE_GUTTER} py-10 ${isShortlisted ? 'max-w-2xl lg:max-w-4xl' : 'max-w-2xl'}`}>
-          <h1 className={`${app?.cohort_name ? 'mb-1' : 'mb-6'} text-2xl font-bold text-ground-900`}>{t('scholarship.application.title')}</h1>
+          <h1 className={`${shown?.cohort_name ? 'mb-1' : 'mb-6'} text-2xl font-bold text-ground-900`}>{t('scholarship.application.title')}</h1>
           {/* Which gift (round) this application is for — served on the application itself. */}
-          {app?.cohort_name && (
+          {shown?.cohort_name && (
             <p className="mb-6 text-sm text-ground-500" data-testid="application-gift-line">
               {t('scholarship.application.giftLabel')}{' '}
-              <span className="font-medium text-ground-700">{app.cohort_name}</span>
+              <span className="font-medium text-ground-700">{shown.cohort_name}</span>
             </p>
           )}
           {/* TD-352 (owner): an application in process stops a new one until it is closed. */}
-          {app && !finished && (
+          {shown && !finished && (
             <p className="-mt-4 mb-6 text-sm text-ground-500" data-testid="application-one-at-a-time">
               {t('scholarship.application.oneAtATime')}
             </p>
           )}
-          <AwardPanels award={award} acceptanceEnabled={acceptanceEnabled} bursary={bursary}
-            status={app?.status || ''} onboardedAt={app?.onboarded_at} />
+          {!out && <AwardPanels award={award} acceptanceEnabled={acceptanceEnabled} bursary={bursary}
+            status={app?.status || ''} onboardedAt={app?.onboarded_at} />}
           {children}
         </main>
         <AppFooter />
@@ -157,7 +168,7 @@ export default function ScholarshipApplicationPage() {
 
   // Signed out: say so, with the apply page's own Google button. `showAuthGate('application')` returns
   // her HERE after sign-in (a fixed path in AuthGateModal and /auth/callback, nothing taken from the URL).
-  if (status === 'anonymous') {
+  if (out) {
     return wrap(
       <div className={PHONE_SECTION} data-testid="application-signin">
         <h2 className="mb-2 font-semibold text-ground-900">{t('scholarship.application.signInTitle')}</h2>

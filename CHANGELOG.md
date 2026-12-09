@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - After sign-in they return to `/scholarship/application`: a fixed path in `AuthGateModal` and `/auth/callback`, never read from the URL or storage (no open redirect).
 - Unchanged: signed-in students with a token; signed in but no IC yet (needs-nric) still goes to the apply page, where the IC step lives.
 - Strings in en / ms / ta (`scholarship.application.signInTitle`, `signInBody`, `authGate.applicationReason`). Tests: `page.signedout.test.tsx`, a callback test and `AuthGateModal.applicationReturn.test.tsx`.
+- Review round 1 (TD-458 shared phone): signed out WHILE on the page (another tab, or a failed token refresh) now clears every piece of the last student's state and shows "loading" again, and the sign-in card draws none of it (no gift line, award offer or agreement link); a next account sees "loading", never the last student. Two tests in `page.signedout.test.tsx` (both fail on the round-0 commit). `/scholarship/application` 209.942 kB against its 210 kB line.
 
 ### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
 

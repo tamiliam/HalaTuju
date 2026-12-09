@@ -27,6 +27,16 @@ jest.mock('@/components/AppFooter', () => () => null)
 jest.mock('@/components/ScholarshipNextSteps', () => () => null)
 jest.mock('@/components/ActionCentre', () => () => null)
 jest.mock('@/components/scholarship/LazyInterviewBookingPanel', () => () => null)
+// Draws a marker for the award offer and the agreement link whenever the page hands it either.
+jest.mock('@/components/scholarship/LazyApplicationAwardPanels', () => ({
+  __esModule: true,
+  default: (p: { award: unknown; bursary: { pdf_url?: string } | null }) => (
+    <>
+      {p.award ? <div data-testid="award-panel">award</div> : null}
+      {p.bursary?.pdf_url ? <a href={p.bursary.pdf_url}>agreement-pdf</a> : null}
+    </>
+  ),
+}))
 jest.mock('@/lib/api')
 const mockApi = api as jest.Mocked<typeof api>
 type AppsReply = Awaited<ReturnType<typeof api.getMyScholarshipApplications>>
@@ -59,6 +69,61 @@ it('signed in with a token: unchanged — the application loads, no sign-in card
   expect(await screen.findByText('scholarship.application.receivedTitle')).toBeTruthy()
   expect(screen.queryByText('scholarship.application.signInTitle')).toBeNull()
   expect(replace).not.toHaveBeenCalled()
+})
+
+// TD-458 shared phone (review round 1): signed out WHILE on the page — another tab, or a failed
+// token refresh (both fire SIGNED_OUT). She is no longer redirected away, so the card must not
+// draw on top of the last student's gift line, award offer or agreement link.
+type BursaryReply = Awaited<ReturnType<typeof api.getBursaryAgreement>>
+function loadStudentA() {
+  mockApi.getMyScholarshipApplications.mockResolvedValue({
+    applications: [{ id: 1, status: 'submitted', cohort_name: 'Synthetic Gift A' }],
+  } as unknown as AppsReply)
+  mockApi.getStudentAward.mockResolvedValue({
+    offer: { id: 9, status: 'offered' }, acceptance_enabled: true, agreement_enabled: true, is_minor: false,
+  } as unknown as AwardReply)
+  mockApi.getBursaryAgreement.mockResolvedValue({ pdf_url: 'https://example.test/agreement-a.pdf' } as unknown as BursaryReply)
+}
+
+async function renderLoadedA() {
+  loadStudentA()
+  authState = { status: 'ready', token: 'tok-a', profile: null }
+  const view = render(<ScholarshipApplicationPage />)
+  expect(await screen.findByTestId('application-gift-line')).toBeTruthy()
+  expect(await screen.findByTestId('award-panel')).toBeTruthy()
+  expect(await screen.findByText('agreement-pdf')).toBeTruthy()
+  return view
+}
+
+it('td-new-application-link-signed-out-bounce: signed out while loaded shows the sign-in card and nothing of the last student', async () => {
+  const { rerender } = await renderLoadedA()
+  authState = { status: 'anonymous', token: null, profile: null }
+  rerender(<ScholarshipApplicationPage />)
+  expect(await screen.findByText('scholarship.application.signInTitle')).toBeTruthy()
+  expect(screen.queryByTestId('application-gift-line')).toBeNull()
+  expect(screen.queryByText(/Synthetic Gift A/)).toBeNull()
+  expect(screen.queryByTestId('application-one-at-a-time')).toBeNull()
+  expect(screen.queryByTestId('award-panel')).toBeNull()
+  expect(screen.queryByText('agreement-pdf')).toBeNull()
+  expect(replace).not.toHaveBeenCalled()
+})
+
+it('td-new-application-link-signed-out-bounce: signed out, then another account signs in on the tab: loading, never the last student', async () => {
+  const { rerender } = await renderLoadedA()
+  authState = { status: 'anonymous', token: null, profile: null }
+  rerender(<ScholarshipApplicationPage />)
+  await screen.findByText('scholarship.application.signInTitle')
+  // Student B's answers have not come back yet.
+  mockApi.getMyScholarshipApplications.mockReturnValue(new Promise(() => {}) as ReturnType<typeof api.getMyScholarshipApplications>)
+  mockApi.getStudentAward.mockReturnValue(new Promise(() => {}) as ReturnType<typeof api.getStudentAward>)
+  authState = { status: 'ready', token: 'tok-b', profile: null }
+  rerender(<ScholarshipApplicationPage />)
+  expect(await screen.findByText('scholarship.apply.loading')).toBeTruthy()
+  expect(screen.queryByTestId('application-gift-line')).toBeNull()
+  expect(screen.queryByText('scholarship.application.receivedTitle')).toBeNull()
+  expect(screen.queryByTestId('award-panel')).toBeNull()
+  expect(screen.queryByText('agreement-pdf')).toBeNull()
+  expect(mockApi.getMyScholarshipApplications).toHaveBeenLastCalledWith({ token: 'tok-b' })
 })
 
 it('needs-nric: unchanged — still sent to the apply page, where the IC step lives', async () => {
