@@ -5052,7 +5052,7 @@
         "owes": "Pelajar ini masih perlu menyediakan:",
         "stuck": "Pelajar ini kini tersekat pada langkah {step}.",
         "awaitingConsent": "Semuanya lengkap — pelajar hanya perlu memberi persetujuan, langkah terakhir.",
-        "none": "Tiada perkara tertunggak.",
+        "none": "Semuanya lengkap. Pelajar hanya perlu menekan butang Hantar permohonan.",
         "nudge": {
           "send": "Hantar e-mel peringatan",
           "again": "Hantar peringatan lagi",

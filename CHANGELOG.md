@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #80 - the Blockers box says what the student still has to do (2026-12-10, branch misc-req80, not live)
+
+- Key `admin.scholarship.blockers.none` (the box state where nothing is owed and consent is given). It used to read "Nothing outstanding."; an organisation admin did not know what that meant. English now reads: "Everything is in. The student only needs to press Submit."
+- Malay and Tamil are drafts for the translator to read later; the Tamil uses the same button word the student sees.
+- Not changed: `admin.scholarship.outstanding.empty` (a different box), billing text, closed cases, and all logic in `BlockersPanel.tsx` and `blockers.ts`. One line changed in each message file.
+- Tests: new `BlockersPanel.test.tsx` (the three states, no box for a status other than shortlisted, the real English line, and the wording of all three languages).
+
 ### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
 
 - New `halatuju_api/docs/card-points-system.html`: the versioned KEY document for chip weights, points, card bands and what blocks consent (owner, 9 Dec). Version 1.2 adds: every red card blocks before submit with no exceptions (owner Q1-Q3 "a"); the 50-case replay gate before any Phase 2 band change goes live (owner "a"); the Academic Rule not met boundary, ic_service_down as a system block, and the SPM/STPM slip IC rule until the reads capture it (lead).
