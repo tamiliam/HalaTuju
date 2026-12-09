@@ -92,6 +92,11 @@ Review round 3 fix. A family member without a name is now counted the same way i
 
 A move with no behaviour change. `IncomeWizard.tsx` (597 lines) gave its STR-route block, its salary-route block and its small shared pieces (`Pills`, `Question`, `CLUSTER_COACH_DOCS`) to `IncomeStrRoute.tsx`, `IncomeSalaryRoute.tsx` and `incomeWizardParts.tsx`, and fell to 451 lines. `apps/courses/serializers.py` (600 lines) gave `ProfileUpdateSerializer` to `serializers_profile.py` and re-exports it, falling to 300 lines. No test, ledger or message changed.
 
+### docs: Card Points System key document v1.2 in the repo (2026-12-09, docs only, nothing builds)
+
+- New `halatuju_api/docs/card-points-system.html`: the versioned KEY document for chip weights, points, card bands and what blocks consent (owner, 9 Dec). Version 1.2 adds: every red card blocks before submit with no exceptions (owner Q1-Q3 "a"); the 50-case replay gate before any Phase 2 band change goes live (owner "a"); the Academic Rule not met boundary, ic_service_down as a system block, and the SPM/STPM slip IC rule until the reads capture it (lead).
+- Pointers: `halatuju_api/CLAUDE.md` (Read before you...) and `halatuju_api/docs/document-chip-standard.md`.
+
 ### fix: Request #90 phase 1 - the BC stamp guard, an honest STR + BC reason, and no submit block for blue / amber (2026-12-08, branch fix/req90-bc-stamp, not live)
 
 - Birth-certificate reader (`bc_parse.py`, new `BC_READER_VERSION` 2026-12-08.1, stamped on each read as `_bc_reader_version`): the certified-copy stamp ("DISAHKAN SALINAN ..." and the officer's name under it) is cut out of the child band by geometry before the child name and date of birth are read. A band holding only the stamp gives no name (an honest failure, not the officer's name). Mono and bilingual certificates share the code.
