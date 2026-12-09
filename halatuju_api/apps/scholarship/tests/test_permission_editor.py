@@ -519,7 +519,9 @@ class TestPeopleChipsAndPause(TestCase):
                 authed_client(self.org_admin).get('/api/v1/admin/reviewers/').json()['reviewers']}
         self.assertEqual(rows[self.checker.pk]['permissions_added'], ['see_all', 'qc'])
         self.assertEqual(rows[self.checker.pk]['permissions_removed'], ['review'])
-        self.assertEqual(rows[self.fin.pk]['permissions_added'], ['review'])
+        # S6c: the leftover finance row is weighed against the Admin preset it reads as (before: its own finance
+        # preset, `payments_approve`). The chips only; its keys are unchanged, and D3's relabel shows the same.
+        self.assertEqual(rows[self.fin.pk]['permissions_added'], ['review', 'payments_approve'])
 
     def test_pausable_follows_the_pause_endpoint(self):
         client = authed_client(self.org_admin)

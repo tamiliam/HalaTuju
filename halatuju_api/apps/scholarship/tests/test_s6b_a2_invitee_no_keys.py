@@ -7,12 +7,15 @@ doors, `resolve` (the old keys `has_perm` and the B40 scope read) and `staff_per
 (the page doors), answer nothing unless the row is a MEMBER (`staff_permissions.may_hold_roles`: signed in,
 not archived). A super is exempt and keeps everything. Synthetic "ZZ" names and example.test only.
 """
+import datetime
+
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.courses import staff_membership, staff_permissions as sp, staff_permissions_v2 as sp2
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import invitations
+from apps.scholarship.models import Invitation
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort,
 )
@@ -39,6 +42,11 @@ class AnInviteeHoldsNoKeysTest(TestCase):
         """A pre-S6b invitee: labelled, its preset keys NULL (the label's preset), never signed in."""
         row = self.person(role, first_seen_at=None)
         PartnerAdmin.objects.filter(pk=row.pk).update(permissions=None)
+        # S6c (TD-632): with its open invitation, as a real one has: the first sign-in joins through it (D1's
+        # rule, `staff_membership.join_invited`), and the lead tier is that membership row, not the label.
+        Invitation.objects.create(audience='staff', email=row.email, name=row.name, role=role, partner_admin=row,
+                                  organisation=self.org, code=f'a2-{row.pk}',
+                                  expires_at=timezone.now() + datetime.timedelta(days=7))
         return PartnerAdmin.objects.get(pk=row.pk)
 
     def test_a_labelled_invitee_is_refused_the_applications_and_holds_no_keys(self):
@@ -92,11 +100,18 @@ class AnInviteeHoldsNoKeysTest(TestCase):
                 self.assertIn('see_all', sp.on_record(row))
                 self.assertEqual(sp.resolve(row), ())
         row = self.invitee('org_admin')
-        self.assertTrue(sp.org_admin_powers_on_record(row))
+        # S6c (TD-632): the lead tier is the open Organisation admin membership, which an invitee has not got
+        # until the first sign-in joins it, so the record shows no powers yet (before S6c: the label, True).
+        # Every door is shut as before; the sign-in brings the powers, on the record and at the door.
+        self.assertFalse(sp.org_admin_powers_on_record(row))
         self.assertFalse(sp.holds_org_admin_powers(row))
         self.assertFalse(credit_steps.may_approve(row))
         self.assertFalse(payments_chain.may_prepare(row))
         self.assertFalse(surface_gates.may_correct_vircle_id(row))
+        self.assertTrue(invitations.arrive(row))
+        row = PartnerAdmin.objects.get(pk=row.pk)
+        self.assertTrue(sp.org_admin_powers_on_record(row))
+        self.assertTrue(sp.holds_org_admin_powers(row))
 
     def test_the_member_test_has_one_home(self):
         self.assertIs(staff_membership.may_hold_roles, sp.may_hold_roles)

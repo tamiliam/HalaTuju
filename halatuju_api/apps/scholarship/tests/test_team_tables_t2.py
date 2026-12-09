@@ -231,12 +231,13 @@ class Remove(_Base):
         self.assertEqual((adm.role, adm.permissions), ('reviewer', ['review']))
         self.assertFalse(st.may_do_admin_work(adm))
 
-    def test_an_admin_with_qc_leaves_admins_and_becomes_qc_keeping_see_all_for_qc(self):
+    def test_an_admin_with_qc_leaves_admins_and_becomes_a_reviewer_keeping_see_all_and_qc(self):
+        # S6c (TD-663): no writer gives the retired `qc` label; the same keys sit on a Reviewer (before: label `qc`).
         adm = make_admin('admin', owning_org=self.org,
                          permissions=['see_all', 'qc', 'spending', 'payments_prepare'], first_seen_at=None)
         self.assertEqual(self.act(self.lead, 'admins', adm, 'remove').status_code, 200)
         adm = self.fresh(adm)
-        self.assertEqual((adm.role, adm.permissions), ('qc', ['see_all', 'qc']))
+        self.assertEqual((adm.role, adm.permissions), ('reviewer', ['see_all', 'qc']))
 
     def test_the_last_table_is_refused_revoke_instead(self):
         adm = make_admin('admin', owning_org=self.org, first_seen_at=None)
@@ -463,7 +464,9 @@ class Invitations(TestCase):
     def test_only_an_admin_starts_below_its_preset(self):
         self.assertEqual(st.invite_permissions('admin'), ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
         self.assertEqual(st.invite_permissions('reviewer'), ['review'])   # S6a: the preset as a list
-        self.assertEqual(st.invite_permissions('finance'), ['payments_approve'])
+        # S6c (TD-663): `finance` is no team role, so no new invitation writes it (before: ['payments_approve']);
+        # an old open finance invitation joins as its successor (`staff_membership.join_invited`, `label_of`).
+        self.assertIsNone(st.invite_permissions('finance'))
 
     def test_an_old_pending_finance_or_qc_invitation_still_accepts_onto_todays_preset(self):
         for role in ('finance', 'qc', 'admin'):
@@ -480,8 +483,11 @@ class Invitations(TestCase):
             self.assertEqual(account.permissions,
                              [*sp.preset_for(role), *v2.ADMIN_PRESET_V2, 'scholars.approve'] if role == 'admin'
                              else None, role)
-            self.assertEqual(sp.resolve(account), sp.preset_for(role), role)
-            self.assertEqual(r.json()['permissions'], list(sp.preset_for(role)), role)
+            # S6c: a leftover NULL row reads what its retired label held (`LEGACY_PRESETS`, frozen): the same
+            # keys as before the label was retired, so no one gains or loses.
+            held = sp.LEGACY_PRESETS.get(role, sp.preset_for(role))
+            self.assertEqual(sp.resolve(account), held, role)
+            self.assertEqual(r.json()['permissions'], list(held), role)
             inv.refresh_from_db()
             self.assertEqual(invitations.status_of(inv), 'accepted', role)
 
@@ -547,11 +553,14 @@ class ChangeRoleUnderT2(TestCase):
         self.assertEqual(r.json()['consequences'], [])
         # TD-475 (A1.10a): the credit check is the KEY now, which the switch keeps, so nothing moves.
         self.assertIsNone(r.json()['consequence'])
+        pages = v2.effective_v2_on_record(fin)
         self.assertEqual(self.switch(fin, 'admin').status_code, 200)
         fin.refresh_from_db()
-        # M2b: the switch stores ADMIN_PRESET_V2, the admin work pages the label opened before M2b.
-        self.assertEqual((fin.role, fin.permissions), ('admin', ['payments_approve', *v2.ADMIN_PRESET_V2]))
+        # S6c: the leftover row already reads as the Admin it becomes, so the switch stores nothing more (before
+        # S6c it also stored ADMIN_PRESET_V2, a gain of the admin work pages that the D3 relabel never gives).
+        self.assertEqual((fin.role, fin.permissions), ('admin', ['payments_approve']))
         self.assertEqual(sp.resolve(fin), ('payments_approve',))       # no gain (no see_all), no loss
+        self.assertEqual(v2.effective_v2_on_record(fin), pages)       # no page key gained or lost
 
     def test_qc_to_reviewer_keeps_see_all_and_qc(self):
         qc = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'spending'], first_seen_at=None)
@@ -559,15 +568,17 @@ class ChangeRoleUnderT2(TestCase):
         qc.refresh_from_db()
         self.assertEqual((qc.role, qc.permissions), ('reviewer', ['see_all', 'qc', 'spending']))
 
-    def test_a_switch_out_equal_to_the_new_preset_is_the_preset_on_both_parts(self):
-        # M2b (D7): NULL needs an empty v2 part, so an Admin on its preset stores both parts, not Custom.
+    def test_a_switch_out_keeps_both_parts_as_stored(self):
+        # S6c: the old keys and the stored v2 part are both kept as they are (before S6c the v2 part grew to
+        # ADMIN_PRESET_V2, so this row turned into the Admin preset; that was a gain of the admin work pages).
+        # The row reads as an Admin already, so its Custom badge is the same on both sides of the switch.
         fin = make_admin('finance', owning_org=self.org, pre_s4=True,      # S4: the list as the preset holds it
                          permissions=['see_all', 'scholars', 'spending', 'payments_prepare'], first_seen_at=None)
+        stored, custom, pages = list(fin.permissions), sp.is_custom(fin), v2.effective_v2_on_record(fin)
         self.assertEqual(self.switch(fin, 'admin').status_code, 200)
         fin.refresh_from_db()
-        self.assertEqual((fin.role, fin.permissions),
-                         ('admin', [*sp.preset_for('admin'), *v2.ADMIN_PRESET_V2]))
-        self.assertFalse(sp.is_custom(fin))
+        self.assertEqual((fin.role, fin.permissions), ('admin', stored))
+        self.assertEqual((sp.is_custom(fin), v2.effective_v2_on_record(fin)), (custom, pages))
 
 
 class MayActOnTheLockedRow(_Base):

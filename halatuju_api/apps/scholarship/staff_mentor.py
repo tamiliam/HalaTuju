@@ -3,9 +3,11 @@ rulings and the lead's two data rulings in docs/decisions.md the same day). The 
 `views_admin/mentors.py`.
 
 - WHO MAY BE ADDED (`eligible`): an ACTIVE staff member of the organisation in role org_admin, admin,
-  reviewer or qc (`PartnerAdmin.STAFF_MENTOR_ROLES`), not a mentor yet. Never finance, a super, a partner,
-  a source user, a pure `mentor` login or a revoked / switched-off row. WHO ADDS: a super or the
-  organisation admin of that organisation (`mentor_invite.may_invite` / `manageable` — the 7a actors).
+  reviewer (`PartnerAdmin.STAFF_MENTOR_ROLES`), not a mentor yet. S6c: a leftover retired label is read as its
+  successor (`staff_permissions.label_of`: qc as reviewer, finance as admin), as D3 will relabel it, so D3
+  changes no one. Never a super, a partner, a source user, a pure `mentor` login or a revoked / switched-off
+  row. WHO ADDS: a super or the organisation admin of that organisation (`mentor_invite.may_invite` /
+  `manageable` — the 7a actors).
 - ADDING (`add`) makes a `Mentor` for the staff member's organisation and links their login to it
   (`PartnerAdmin.mentor`). The person keeps role, permissions and every page; they gain My students (the
   7c desk, `mentor_desk.mentor_of`) and the profile's mentoring bits. NO EMAIL ("tell them yourself").
@@ -41,6 +43,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
+from apps.courses.public import staff_permissions as _staff_permissions
 
 from . import mentoring
 from .models import Mentor
@@ -49,6 +52,10 @@ from .models import Mentor
 logger = logging.getLogger('apps.scholarship.views_admin')
 
 STAFF_MENTOR_ROLES = PartnerAdmin.STAFF_MENTOR_ROLES
+#: S6c: the stored labels that may mentor — the roles above plus a leftover retired label whose successor is one
+#: of them (`staff_permissions.LEGACY_LABELS`), so a leftover row is neither locked out nor given more before D3.
+_MAY_MENTOR_LABELS = (*STAFF_MENTOR_ROLES, *(label for label, successor in _staff_permissions.LEGACY_LABELS.items()
+                                             if successor in STAFF_MENTOR_ROLES))
 
 #: M1a: the refusal a Remove from Mentors meets while they mentor somebody (owner O5).
 HAS_SCHOLARS = 'has_scholars'
@@ -69,7 +76,8 @@ def eligible(login):
     """May this STAFF login mentor (be added, or mentor again)? See the module docstring."""
     # S6b-2c (owner Q1): MEMBERS only. An invitee (never signed in) is not a member and is never offered or added.
     return (login is not None and login.is_active and not login.is_super and login.first_seen_at is not None
-            and login.role in STAFF_MENTOR_ROLES and login.owning_organisation_id is not None)
+            and _staff_permissions.label_of(login.role) in STAFF_MENTOR_ROLES
+            and login.owning_organisation_id is not None)
 
 
 def mentored_before_joining(login):
@@ -102,8 +110,8 @@ def candidates(organisation_ids=None):
     Name order."""
     from django.db.models import F, Q
     qs = PartnerAdmin.objects.filter(
-        Q(role__in=STAFF_MENTOR_ROLES, mentor__isnull=True)
-        | Q(role__in=STAFF_MENTOR_ROLES, mentor__deactivated_at__lt=F('created_at'),
+        Q(role__in=_MAY_MENTOR_LABELS, mentor__isnull=True)
+        | Q(role__in=_MAY_MENTOR_LABELS, mentor__deactivated_at__lt=F('created_at'),
             mentor__organisation_id=F('owning_organisation_id'))
         | Q(role=PartnerAdmin.MEMBER_ROLE),
         is_active=True, owning_organisation__isnull=False, first_seen_at__isnull=False)   # S6b-2c Q1: members only
@@ -252,7 +260,7 @@ def stop(caller, mentor, login):
 
 def resume(caller, mentor, login):
     """Team → Mentors → Add Mentor → a "Mentored before" staff member. ``error`` or None: `not_staff`, `active` (not stopped),
-    `not_eligible` (the login is revoked, or its role may not mentor — finance). No email; the staff
+    `not_eligible` (the login is revoked, or its role may not mentor). No email; the staff
     login untouched; no assignment comes back."""
     if login is None or not login.is_staff_mentor:
         return 'not_staff'

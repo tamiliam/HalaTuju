@@ -280,13 +280,15 @@ class TestReinviteRestoresTheSameRow(_Base):
     def test_qc_separation_survives_archive_and_restore(self):
         target, app = self._archived()
         app = ScholarshipApplication.objects.get(pk=app.pk)
-        r = self.invite(self.super, target.email, role='qc')
+        # S6c (TD-663): no invite gives the retired `qc` label any more (a super's request for it falls to the
+        # Reviewer default), and the separation reads the person's history, whatever the label: so a Reviewer.
+        r = self.invite(self.super, target.email, role='reviewer')
         self.assertEqual(r.status_code, 201, r.content)
         row = PartnerAdmin.objects.get(pk=target.pk)
         self.assertEqual(row.role, 'member')                       # S6b: the restore is bare until sign-in
         self.assertEqual(authed_client(row).get('/api/v1/admin/role/').status_code, 200)   # the join
         row.refresh_from_db()
-        self.assertEqual(row.role, 'qc')
+        self.assertEqual(row.role, 'reviewer')
         self.assertEqual(qc_separation.refusal(row, app), qc_separation.SELF_REVIEW)
         self.assertIn(app.pk, qc_separation.barred_ids(row, ScholarshipApplication.objects.all()))
 

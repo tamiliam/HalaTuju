@@ -5,8 +5,8 @@
 - NULL only when the old part is the role's preset AND no v2 key is held; an Admin on its preset on both
   parts is not "Custom"; a save that changes nothing writes nothing.
 - A tab opened before M2b (no `v2: true`) keeps the stored v2 keys; the GET draws them by group.
-- Add to Admins applies ADMIN_PRESET_V2; leaving Admins strips every v2 key; Change role into `admin`
-  stores ADMIN_PRESET_V2.
+- Add to Admins applies ADMIN_PRESET_V2; leaving Admins strips every v2 key; Change role into `admin` (out of
+  a leftover `finance`) keeps the stored v2 keys as they are (S6c; before, it stored ADMIN_PRESET_V2).
 """
 from django.test import TestCase, override_settings
 
@@ -121,7 +121,10 @@ class Save(TestCase):
         self.assertTrue(sp.is_custom(a))
         self.assertEqual(sp.preset_diff(a), ([], ['surveys.edit']))
         fin = make_admin('finance', owning_org=self.org, permissions=['payments_approve'])   # + ORG_READ (0097)
-        self.assertEqual(sp.preset_diff(fin), ([], []))
+        # S6c: a leftover finance row is weighed against the Admin preset it reads as (before: its own `finance`
+        # preset, no chips). The chips only; its keys are unchanged, and D3's relabel shows the same chips.
+        self.assertEqual(sp.preset_diff(fin), (['payments_approve'], [*sp.preset_for('admin'), *(
+            k for k in v2.ADMIN_PRESET_V2 if k not in v2.ORG_READ_V2)]))
         rev = make_admin('reviewer', owning_org=self.org, permissions=['review', 'team.view'])
         self.assertEqual(sp.preset_diff(rev), (['team.view'], []))
 
@@ -211,15 +214,18 @@ class ChangeRole(TestCase):
         return authed_client(self.lead).patch(f'/api/v1/admin/admins/{target.pk}/role/', {'role': role},
                                               format='json')
 
-    def test_finance_to_admin_stores_the_admin_preset_and_records_it(self):
-        fin = make_admin('finance', owning_org=self.org, permissions=['payments_approve'])
+    def test_finance_to_admin_keeps_the_stored_v2_keys_and_records_nothing(self):
+        # S6c (TD-663): a leftover finance row already reads as the Admin it becomes, with its own stored keys,
+        # so the switch changes no key, as the D3 relabel. Before S6c it stored ADMIN_PRESET_V2 and recorded
+        # ORG_READ_V2 -> ADMIN_PRESET_V2: a gain of the admin work pages, now gone.
+        fin = make_admin('finance', owning_org=self.org, permissions=['payments_approve'])   # + ORG_READ (0097)
+        pages = v2.effective_v2_on_record(fin)
         self.assertEqual(self.switch(fin, 'admin').status_code, 200)
         fin.refresh_from_db()
-        self.assertEqual(fin.permissions, ['payments_approve', *v2.ADMIN_PRESET_V2])
+        self.assertEqual(fin.permissions, ['payments_approve', *v2.ORG_READ_V2])
         self.assertEqual(sp.resolve(fin), ('payments_approve',))
-        row = StaffPermissionChange.objects.get(target=fin, kind='role_change')
-        self.assertEqual((row.before, row.after),
-                         (['payments_approve', *v2.ORG_READ_V2], ['payments_approve', *v2.ADMIN_PRESET_V2]))
+        self.assertEqual(v2.effective_v2_on_record(fin), pages)
+        self.assertFalse(StaffPermissionChange.objects.filter(target=fin).exists())
 
     def test_qc_to_reviewer_keeps_its_v2_keys(self):
         qc = make_admin('qc', owning_org=self.org, permissions=['see_all', 'qc', 'team.view'])
