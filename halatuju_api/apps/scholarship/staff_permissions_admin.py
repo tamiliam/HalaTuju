@@ -508,11 +508,87 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
         # #39 S4 review fix 10: "changed" means what the person can DO changed. A list that resolves
         # to the same keys (a reordered or hand-written one) writes nothing and records nothing.
         plan['changed'] = plan['before'] != plan['after']
+        plan['stored'] = keep_mentor_part(target.permissions, plan['stored'])   # S6d: never moved by this save
         if dry_run or not plan['changed']:
             return target, plan
         PartnerAdmin.objects.filter(pk=target.pk, role=target.role, is_active=True).update(
             permissions=plan['stored'])
         target.permissions = plan['stored']
         # S6b (owner Q8): the editor changes SWITCHES only, never membership — no join, no leave.
+        record(target, plan['before'], plan['after'], by=by, kind='edit')
+    return target, plan
+
+
+# ── S6d (owner Q6, TD-919): the Mentor switches ──────────────────────────────────────────────────────────
+def keep_mentor_part(old_stored, new_stored):
+    """`staff_permissions.keep_mentor_part`, for the writers in this app that rebuild a row's list."""
+    from apps.courses import staff_permissions as sp
+    return sp.keep_mentor_part(old_stored, new_stored)
+
+
+def mentor_editor(target):
+    """The Permissions tab's Mentor box (S6d): ``{'keys': MENTOR_KEYS, 'held': [the ones on]}`` for a person on
+    Mentors (`staff_tables.in_mentors`), else None. Read off the record (`mentor_switches_on_record`)."""
+    from apps.courses import staff_permissions as sp
+    from apps.courses import staff_tables
+    if not staff_tables.in_mentors(target):
+        return None
+    return {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.mentor_switches_on_record(target))}
+
+
+def _refuse_mentor_target(target, by):
+    """Who may change a person's Mentor switches: the permission editor's own rules (`_refuse_target`, behind the
+    view's `manage_team` fence); a mentor's own login (never staff) answers only its own and active checks.
+    Only for a person on Mentors."""
+    from apps.courses import staff_tables
+    if not target.is_mentor:
+        _refuse_target(target, by)
+    elif by is not None and target.pk == by.pk:
+        raise PermissionChangeRefused('own_permissions', 403, 'You cannot change your own permissions.')
+    elif not target.is_active:
+        raise PermissionChangeRefused('not_active', 400, 'This access is revoked. Restore it first.')
+    if not staff_tables.in_mentors(target):
+        raise PermissionChangeRefused(
+            MENTOR_NOT_ON_MENTORS, 400, 'The Mentor switches are only for a person on Mentors.')
+
+
+def _materialised(target):
+    """S6d: ``target``'s list as stored, a NULL one written out as its record (`on_record`), so storing a Mentor
+    switch never changes a key; a row whose record holds no key (a mentor login) stays NULL."""
+    from apps.courses import staff_permissions as sp
+    if isinstance(target.permissions, (list, tuple)):
+        return list(target.permissions)
+    return list(sp.on_record(target)) or None
+
+
+MENTOR_NOT_ON_MENTORS = 'not_a_mentor'   # S6d: Mentor switches sent for a person not on Mentors
+
+
+def change_mentor_switches(target_id, asked, *, by, dry_run=False):
+    """S6d: save ``asked`` (the Mentor switches to be ON, a list drawn from `MENTOR_KEYS`) for a person on
+    Mentors. Returns ``(target, plan)``, ``plan = {'before', 'after', 'changed'}`` (each a list of the keys
+    on). Refusals (`PermissionChangeRefused`): bad_request, unknown_permission, not_found, own_permissions,
+    not_editable, not_active, not_a_mentor. Once saved the row holds the marker, so an off switch stays off."""
+    from apps.courses import staff_permissions as sp
+    from apps.courses.models import PartnerAdmin
+    if not isinstance(asked, (list, tuple)) or not all(isinstance(k, str) for k in asked):
+        raise PermissionChangeRefused('bad_request', 400, 'mentor_switches must be a list of switch names.')
+    unknown = sorted({k for k in asked if k not in sp.MENTOR_KEYS})
+    if unknown:
+        raise PermissionChangeRefused(
+            'unknown_permission', 400, f'Unknown permission: {", ".join(unknown)}.', unknown=unknown)
+    with transaction.atomic():
+        target = PartnerAdmin.objects.select_for_update().filter(pk=target_id, archived_at=None).first()
+        if target is None:
+            raise PermissionChangeRefused('not_found', 404, 'Admin not found')
+        _refuse_mentor_target(target, by)
+        before = sp.mentor_switches_on_record(target)
+        after = tuple(k for k in sp.MENTOR_KEYS if k in set(asked))
+        plan = {'before': list(before), 'after': list(after), 'changed': before != after}
+        if dry_run or not plan['changed']:
+            return target, plan
+        stored = sp.with_mentor_switches(_materialised(target), after, may_be_null=False)
+        PartnerAdmin.objects.filter(pk=target.pk, is_active=True).update(permissions=stored)
+        target.permissions = stored
         record(target, plan['before'], plan['after'], by=by, kind='edit')
     return target, plan

@@ -22,7 +22,8 @@ from .. import mentor_desk
 from ..mentoring import MentoringError
 from .base import _AdminBase
 
-_STATUS = {'not_found': status.HTTP_404_NOT_FOUND, 'file_closed': status.HTTP_409_CONFLICT}
+_STATUS = {'not_found': status.HTTP_404_NOT_FOUND, 'file_closed': status.HTTP_409_CONFLICT,
+           mentor_desk.SWITCHED_OFF: status.HTTP_403_FORBIDDEN}   # S6d
 
 
 class _MentorBase(_AdminBase):

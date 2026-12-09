@@ -197,6 +197,73 @@ def org_admin_powers_on_record(admin):
     return not isinstance(stored, (list, tuple)) or ORG_ADMIN_KEY in stored
 
 
+#: S6d (owner Q6, 6 Dec; TD-919): the Mentor role's two switches. Reading their own scholars' files comes with
+#: the Mentor role and NO switch gates it. Each switch acts only ON TOP OF a current mentor assignment: holding a
+#: key never grants anything by itself (`mentor_desk.log_own_session`, `views_admin.note_rights` ask both).
+#: Spelt `mentor.*`, never `mentoring.*`: `mentoring` is the staff Mentoring tab's v2 PAGE, and a `mentoring.*`
+#: key would read as one of its tiers (`staff_permissions_v2.IMPLIES` would bring `mentoring.view`). Outside
+#: every catalogue (`clean`, `stored_v2` and the grids drop them), like `ORG_ADMIN_KEY`.
+MENTOR_LOG = 'mentor.log'          # "Log meetings and concerns" (a concern rides on a meeting)
+MENTOR_NOTES = 'mentor.notes'      # "Add activity notes" (a plain note on the scholar file's log)
+MENTOR_KEYS = (MENTOR_LOG, MENTOR_NOTES)
+#: The marker that a row's Mentor switches are STORED (D4 `store_mentor_switches`, the editor, a join). With it, a
+#: key that is missing is OFF and stays off; without it (never stored: before D4, a NULL row, a later joiner) both
+#: read ON, which is what every mentor could do before S6d. So "switched off" is never mistaken for "not stored".
+MENTOR_STORED = 'mentor.stored'
+MENTOR_ENTRIES = (MENTOR_STORED, *MENTOR_KEYS)
+
+
+def mentor_switches_on_record(admin):
+    """THE ONE READER of the Mentor switches on the row (S6d), never a door: the `MENTOR_KEYS` it reads as ON.
+    No marker stored (or a NULL / non-list row) -> both on; marker stored -> exactly the keys stored. Says
+    nothing about whether the person mentors (the gates ask the assignment first, `mentor_may`)."""
+    stored = getattr(admin, 'permissions', None) if admin is not None else None
+    if not isinstance(stored, (list, tuple)) or MENTOR_STORED not in stored:
+        return MENTOR_KEYS
+    return tuple(k for k in MENTOR_KEYS if k in stored)
+
+
+def mentor_may(admin, key):
+    """S6d: is the Mentor switch `key` on for `admin`? ONLY ever asked AFTER the caller found a current mentor
+    assignment (the assignment is the power; this can only take it away). An unknown key RAISES."""
+    if key not in MENTOR_KEYS:
+        raise KeyError(f'unknown Mentor switch {key!r}')
+    return key in mentor_switches_on_record(admin)
+
+
+def without_mentor_part(stored):
+    """`stored` with every Mentor entry taken out (leaving Mentors), order kept. NULL / non-list: unchanged."""
+    if not isinstance(stored, (list, tuple)):
+        return stored
+    return [k for k in stored if k not in MENTOR_ENTRIES]
+
+
+def with_mentor_switches(stored, on, *, may_be_null):
+    """`stored` with its Mentor part REPLACED: the marker plus the keys of `on` (in `MENTOR_KEYS` order). A NULL
+    row stays NULL when every switch is on and ``may_be_null`` (a team row's NULL is its preset: writing a
+    list would change its keys); a mentor login's NULL becomes the Mentor part alone."""
+    on = tuple(k for k in MENTOR_KEYS if k in set(on))
+    if not isinstance(stored, (list, tuple)):
+        if may_be_null and on == MENTOR_KEYS:
+            return stored
+        if may_be_null:
+            raise ValueError('a NULL team row cannot store a Mentor switch off')
+        stored = []
+    return [*without_mentor_part(stored), MENTOR_STORED, *on]
+
+
+def keep_mentor_part(old_stored, new_stored):
+    """A writer that rebuilds a row's list from its keys (a table Add / Remove, a role relabel, a permission
+    save) carries the row's stored Mentor part across UNCHANGED, so only joining or leaving Mentors (or the
+    Mentor switches themselves) moves it. A NULL ``new_stored`` stays NULL when nothing is stored to carry."""
+    part = [k for k in old_stored if k in MENTOR_ENTRIES] if isinstance(old_stored, (list, tuple)) else []
+    if MENTOR_STORED not in part:
+        part = []        # keys without the marker mean nothing: never carry them
+    if not isinstance(new_stored, (list, tuple)):
+        return list(part) if part else new_stored
+    return [*without_mentor_part(new_stored), *part]
+
+
 def may_hold_roles(admin):
     """THE MEMBER TEST, its one home (owner, 6 Dec: Invite > Sign-in > Membership > Role; only members hold
     roles or keys): a row that has SIGNED IN (`first_seen_at`), is not archived and is never a super. Whether
@@ -269,7 +336,7 @@ def is_custom(admin):
     if not (admin is not None and not admin.is_super and label_of(admin.role) in PRESETS
             and getattr(admin, 'permissions', None) is not None):
         return False
-    stored, preset = admin.permissions, old_preset(admin.role)
+    stored, preset = without_mentor_part(admin.permissions), old_preset(admin.role)   # S6d: the Mentor part is not a preset
     if isinstance(stored, (list, tuple)) and len(stored) == len(preset) and set(stored) == set(preset):
         return False      # S6a: the preset written out as a list
     old, v2_held, v2_preset = _two_parts(admin)

@@ -145,6 +145,8 @@ class AdminStaffPermissionsView(_AdminBase):
                          'custom': sp.is_custom(target), 'keys': list(spa.editable_keys()),
                          # M2b D9: the v2 page keys by group (`v2_keys`) and the stored ones (`v2_held`).
                          **spa.v2_editor(target, admin),
+                         # S6d (owner Q6): the Mentor box, {keys, held}, for a person on Mentors; else null.
+                         'mentor': spa.mentor_editor(target),
                          # Team tables T3 (owner): the Permissions tab shows one section per table the
                          # person sits in (Admin permissions, Reviewer permissions). Read-only.
                          'tables': list(staff_tables.tables(target)),
@@ -156,14 +158,46 @@ class AdminStaffPermissionsView(_AdminBase):
 
 
     def patch(self, request, admin_id):
-        from .. import staff_permissions_admin as spa
         admin, target, err = self._target(request, admin_id)
         if err:
             return err
         body = request.data if isinstance(request.data, dict) else None
+        if body is not None and 'mentor_switches' in body:
+            return self._patch_with_mentor(admin, target, body)
         if body is None or 'permissions' not in body:
             return Response({'error': 'permissions must be a list of permission names.',
                              'code': 'bad_request'}, status=status.HTTP_400_BAD_REQUEST)
+        return self._patch_permissions(admin, target, body)
+
+    def _patch_with_mentor(self, admin, target, body):
+        """S6d: ``mentor_switches`` (the Mentor switches to be ON) saved after ``permissions`` (when sent), in
+        ONE transaction: a refusal of either writes neither. The answer adds ``mentor_switches`` (those on)."""
+        from django.db import transaction
+        from .. import staff_permissions_admin as spa
+        dry_run = body.get('dry_run') is True
+        try:
+            with transaction.atomic():
+                out = None
+                if 'permissions' in body:
+                    out = self._patch_permissions(admin, target, body, raise_refusal=True)
+                    if out.status_code != status.HTTP_200_OK:
+                        return out
+                target, plan = spa.change_mentor_switches(target.pk, body['mentor_switches'], by=admin,
+                                                          dry_run=dry_run)
+        except spa.PermissionChangeRefused as refused:
+            return Response({'error': refused.message, 'code': refused.code, **refused.extra},
+                            status=refused.status)
+        if not dry_run and plan['changed']:
+            logger.info('AUDIT staff_mentor_switches_changed by=%s target=%s before=%s after=%s',
+                        admin.email or '', target.pk, ','.join(plan['before']) or '-', ','.join(plan['after']) or '-')
+        data = dict(out.data) if out is not None else {'id': target.pk, 'role': target.role, 'dry_run': dry_run,
+                                                       'changed': False}
+        data['changed'] = data['changed'] or plan['changed']
+        data['mentor_switches'] = plan['after']
+        return Response(data)
+
+    def _patch_permissions(self, admin, target, body, raise_refusal=False):
+        from .. import staff_permissions_admin as spa
         dry_run = body.get('dry_run') is True          # S4 review fix 10: only a JSON true
         try:
             # M2b: a tab that predates v2 keys does not send `v2: true` — its save keeps the stored ones;
@@ -172,6 +206,8 @@ class AdminStaffPermissionsView(_AdminBase):
                                                   dry_run=dry_run, with_v2=body.get('v2') is True,
                                                   with_powers=body.get('powers') is True)
         except spa.PermissionChangeRefused as refused:
+            if raise_refusal:
+                raise
             return Response({'error': refused.message, 'code': refused.code, **refused.extra},
                             status=refused.status)
         if not dry_run and plan['changed']:

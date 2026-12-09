@@ -184,14 +184,30 @@ def _modules(app):
     return mentor_rows(app)
 
 
+#: S6d (owner Q6): the refusal when the caller's "Log meetings and concerns" switch is off (403). Asked only after
+#: the assignment is found, so another mentor's student still answers the one 404.
+SWITCHED_OFF = 'mentor_switched_off'
+
+
+def may_log(login):
+    """S6d (owner Q6, TD-919): is the caller's Mentor switch "Log meetings and concerns" on? It gates a meeting
+    and the concern that rides on it, ON TOP OF the assignment (`assignment_for`, asked first); reading the
+    student's page is the Mentor role's and no switch gates it."""
+    from apps.courses.public import staff_permissions as sp
+    return sp.mentor_may(login, sp.MENTOR_LOG)
+
+
 def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes='', next_step='',
                     concern=False):
     """The MENTOR logs one meeting with their current student. Refusals (`MentoringError`): not_found
     (not their current student, now or by the time the lock is held), file_closed, and 7b's bad_date,
-    future_date, bad_mode, bad_minutes, notes_required, too_long, before_assignment. Returns the row."""
+    future_date, bad_mode, bad_minutes, notes_required, too_long, before_assignment; S6d `mentor_switched_off`
+    (their "Log meetings and concerns" switch is off). Returns the row."""
     assignment = assignment_for(login, application_id)
     if assignment is None:
         raise MentoringError('not_found')
+    if not may_log(login):
+        raise MentoringError(SWITCHED_OFF)
     meeting = mentoring.clean_meeting(met_on=met_on, mode=mode, minutes=minutes, notes=notes,
                                       next_step=next_step)
     by = (login.email or '')[:254]
