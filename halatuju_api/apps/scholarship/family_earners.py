@@ -33,8 +33,13 @@ EARNER_ROLES = ('father', 'mother', 'guardian', 'brother', 'sister')
 #: The papers that can be archived when their person leaves the earner list.
 ARCHIVE_PAPER_TYPES = ('salary_slip', 'epf', 'income_support_doc', 'parent_ic')
 #: The one occupation served with the display label 'pension' (the web shows "(Retired)"). A label
-#: only: a retired member is an earner like any other (owner ruling 8 Dec 2026).
-PENSION_OCCUPATION = 'retired'
+#: only: since the job-list split (owner 9 Dec 2026) it is "Retired, gets a pension", an earner like
+#: any other. Plain 'retired' ("Retired, no pension") is not an earner.
+PENSION_OCCUPATION = 'retired_pension'
+#: The kind a plain retired or unable member (``family.BENEFIT_OCC``) carried before the job-list
+#: split. Read only on a case submitted before go-live whose live ticks name him (owner ruling
+#: "old b"), so such a case reads exactly as before.
+_OLD_BENEFIT_KIND = {'retired': 'pension', 'unable': 'work'}
 
 _DERIVATION_OFF = ContextVar('family_earners_derivation_off', default=False)
 
@@ -132,13 +137,15 @@ def paper_roles(app):
 
 
 def _earner_kind(code):
-    """'work', 'pension' or '' (not an earner) for one occupation code. Retired and unable
-    (``family.BENEFIT_OCC``) earn like anyone else (owner ruling 8 Dec 2026). The kind is a
-    display label only: 'pension' for retired (the web shows "(Retired)"), 'work' for the rest."""
-    from .family import BENEFIT_OCC, NON_EARNING
+    """'work', 'pension' or '' (not an earner) for one occupation code. Job-list split (owner
+    9 Dec 2026): every code outside ``family.NON_EARNING`` earns, the three "not working, has
+    income" codes included; plain 'retired' and 'unable' (no pension, no allowance) do not. The
+    kind is a display label only: 'pension' for ``retired_pension`` (the web shows "(Retired)"),
+    'work' for the rest, ``unable_allowance`` and ``unemployed_recent`` included."""
+    from .family import NON_EARNING
     if code == PENSION_OCCUPATION:
         return 'pension'
-    if code and (code not in NON_EARNING or code in BENEFIT_OCC):
+    if code and code not in NON_EARNING:
         return 'work'
     return ''
 
@@ -165,10 +172,18 @@ def _people(app, kept=None):
         kept, named = _old_reading(app)
     else:
         named = set()
+    def kind_of(role, code):
+        # Job-list split: a plain retired or unable member is not an earner, save on an old case
+        # whose live ticks name him (owner ruling "old b"): there he keeps the kind he had before.
+        kind = _earner_kind(code)
+        if not kind and code in BENEFIT_OCC and role in named and role not in kept:
+            return _OLD_BENEFIT_KIND[code]
+        return kind
+
     out = []
     for role in ('father', 'mother'):
         code = _stripped(getattr(app, f'{role}_occupation', ''))
-        kind = _earner_kind(code)
+        kind = kind_of(role, code)
         if kind and not (code in BENEFIT_OCC and role in kept):
             out.append((role, _stripped(getattr(app, f'{role}_name', '')), kind))
     for role in ('guardian', 'brother', 'sister'):
@@ -176,7 +191,7 @@ def _people(app, kept=None):
         codes = [_entry_code(e) for e in entries]
         studies = _studying_sibling_on_other(app, role, codes)
         for entry, code in zip(entries, codes):
-            kind = _earner_kind(code)
+            kind = kind_of(role, code)
             if code == 'other' and studies and not _has_pay_paper(app, role):
                 continue
             if kind and not (code in BENEFIT_OCC and role in kept):

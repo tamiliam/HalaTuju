@@ -71,11 +71,16 @@ PROFESSION_CHOICES = (
     ('agent', 'Insurance / sales agent'),
     ('odd_jobs', 'Odd jobs / daily wage'),
     ('self_employed', 'Self-employed / freelance'),
-    # Not working / other
+    # Not working, has income (job-list split, owner 9 Dec 2026): earners, with the normal card
+    ('retired_pension', 'Retired, gets a pension'),
+    ('unable_allowance', 'Unable to work, gets an allowance (JKM / PERKESO)'),
+    ('unemployed_recent', 'Unemployed, job ended in the last 12 months'),
+    # Not working, no income: never earners, no card. The three old codes keep their stored value;
+    # only their labels changed (no row is rewritten).
     ('homemaker', 'Homemaker'),
-    ('retired', 'Retired / pensioner'),
-    ('unemployed', 'Unemployed'),
-    ('unable', 'Unable to work (illness / disability)'),
+    ('retired', 'Retired, no pension'),
+    ('unemployed', 'Unemployed for more than 12 months, no income'),
+    ('unable', 'Unable to work, no allowance'),
     ('deceased', 'Passed away'),
     ('no_contact', 'Not in contact'),
     ('other', 'Other'),
@@ -83,16 +88,22 @@ PROFESSION_CHOICES = (
 PROFESSION_LABELS = dict(PROFESSION_CHOICES)
 PROFESSION_CODES = frozenset(PROFESSION_LABELS)
 
-#: Earning professions — used in Phase 2 (roster → income earners). NOT wired yet.
+#: The codes that never earn: no earner card, no payslip ask. The three "not working, has income"
+#: codes of the job-list split (``retired_pension``, ``unable_allowance``, ``unemployed_recent``)
+#: are NOT here: they earn like any worker (owner 9 Dec 2026).
 NON_EARNING = frozenset({'homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact'})
 
-#: Benefit-drawing statuses (#117, owner 2026-07-14): not employed, but may draw a RECURRING
-#: benefit — a pension (retired) or a disability/hardship allowance (unable to work). These sit in
-#: NON_EARNING too (membership left intact so nothing re-bands), but this narrower lens says: don't
-#: demand a payslip, yet DO ask what they draw and, if they draw something, ask for the statement —
-#: the ask-first→proof pattern (#126). A retired parent was otherwise invisible to the means test
-#: (classed non-earning → never asked → the pension neither requested nor counted).
+#: Benefit-drawing statuses (#117, owner 2026-07-14): the plain 'retired' ("Retired, no pension")
+#: and 'unable' ("Unable to work, no allowance") codes. They sit in NON_EARNING (no card), but the
+#: #117 safety net still asks once whether they draw something after all, and only on a YES asks for
+#: the statement — the ask-first→proof pattern (#126). The has-income codes (``retired_pension``,
+#: ``unable_allowance``) are not here: they already have a card. Also the set of roles owner ruling
+#: "old b" keeps as on live on a case submitted before go-live (``family_earners.kept_as_live``).
 BENEFIT_OCC = frozenset({'retired', 'unable'})
+
+#: Job-list split (owner 9 Dec 2026): the one code whose old payslip may still count, for up to
+#: ``income_engine.freshness.RECENTLY_UNEMPLOYED_SLIP_MONTHS`` months.
+RECENTLY_UNEMPLOYED = 'unemployed_recent'
 
 #: Self-employed / informal earners — the "Self-employed / informal" block above (own-account,
 #: daily-wage, freelance). These typically have NO payslip and do NOT contribute to EPF, so the

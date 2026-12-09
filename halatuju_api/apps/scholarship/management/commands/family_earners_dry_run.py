@@ -42,7 +42,8 @@ BUCKETS = (
     ('D', 'of B: someone ticked today leaves the list (their pay stops counting)'),
     ('E', 'of B: someone not ticked today joins the list (new upload slots)'),
     ('F', 'of B: the worked-out list is empty (income_incomplete at submit)'),
-    ('G', 'of B: a retired or unable person is on the list (an earner like any other)'),
+    ('G', 'of B: a plain retired or unable person (no pension, no allowance) is on the list '
+          '(old case, live ticks name him)'),
     ('H', 'of A: a brother or sister on "other"'),
     ('I', 'of B: papers that would be archived (n counts papers)'),
     ('J', 'of I: payslips and EPF, which move the income sum (n counts papers)'),
@@ -112,12 +113,13 @@ def _draft_change(app):
     return earners_before, earners_after, blockers_before, income_doc_blockers(row)
 
 
-def _benefit_earner(app, kept=()):
-    """True when a retired or unable member (``family.BENEFIT_OCC``) is on the earner list. Every
-    such member on the roster is (owner ruling 8 Dec 2026), except one kept as on live on a case
-    submitted before the cut-off (``kept``: ``family_earners.kept_as_live``, owner ruling "old b")."""
+def _benefit_earner(app, derived=()):
+    """True when a plain retired or unable member (``family.BENEFIT_OCC``) is on the earner list
+    (``derived``). Since the job-list split (owner 9 Dec 2026) that happens only on a case submitted
+    before the cut-off whose live ticks name him (owner ruling "old b"); "Retired, gets a pension"
+    and "Unable to work, gets an allowance" are ordinary earners and do not mark this bucket."""
     from apps.scholarship.family_earners import _benefit_roles
-    return bool(_benefit_roles(app) - set(kept))
+    return bool(_benefit_roles(app) & set(derived))
 
 
 def _sibling_on_other(app):
@@ -165,7 +167,7 @@ class Command(BaseCommand):
             marks = []
             for key, hit in (('C', set(stored) != set(derived)), ('D', set(stored) - set(derived)),
                              ('E', set(derived) - set(stored)), ('F', not derived),
-                             ('G', _benefit_earner(app, kept))):
+                             ('G', _benefit_earner(app, derived))):
                 if hit:
                     found[key].append(app.id)
                     marks.append(key)

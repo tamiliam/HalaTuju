@@ -27,6 +27,16 @@ from .utilities import _parse_billing_month, _reconciled_holder_name, _utility_n
 # handled by _str_currency → 'stale'; EPF statements are often annual, so this targets
 # salary slips only — exactly the reviewer behaviour.)
 _INCOME_DOC_CURRENT_MONTHS = 3
+#: Job-list split (owner 9 Dec 2026): a member on "Unemployed, job ended in the last 12 months"
+#: (``family.RECENTLY_UNEMPLOYED``) may hold only his last slip, from before the job ended. A slip
+#: not older than this many months is usable income paper for him and counts in the normal way;
+#: an older one is not usable. Applies to that member only.
+RECENTLY_UNEMPLOYED_SLIP_MONTHS = 12
+
+
+def _today():
+    """Today's date. One seam, so tests fix the day and never read the real clock."""
+    return datetime.date.today()
 
 
 def _salary_period_age_months(f, today):
@@ -39,13 +49,45 @@ def _salary_period_age_months(f, today):
     return (today.year - year) * 12 + (today.month - month)
 
 
+def recently_unemployed(application, member):
+    """True when the family details hold *member* and every occupation they hold for that role is
+    ``family.RECENTLY_UNEMPLOYED``. A role shared with another code (two brothers, one working)
+    is not, so the 12-month reading never reaches a working member's slip."""
+    from ..family import RECENTLY_UNEMPLOYED, _roster_occupations
+    codes = _roster_occupations(application, (member or '').strip()) if member else None
+    return bool(codes) and all(code == RECENTLY_UNEMPLOYED for code in codes)
+
+
+def recent_slip_age(application, doc, today=None):
+    """The pay-period age in months of *doc*, a slip tagged to a recently unemployed member
+    (``recently_unemployed``); None for any other slip, or when the period cannot be read."""
+    member = (getattr(doc, 'household_member', '') or '').strip()
+    if not recently_unemployed(application, member):
+        return None
+    return _salary_period_age_months(_doc_fields(doc), today or _today())
+
+
+def slip_too_old_for_member(application, doc, today=None):
+    """True when *doc* is a slip of a recently unemployed member whose pay period is older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS``: it is not usable income paper, as if it were missing.
+    A slip whose period cannot be read is never rejected by age; every other member's slip is
+    untouched (False)."""
+    age = recent_slip_age(application, doc, today)
+    return age is not None and age > RECENTLY_UNEMPLOYED_SLIP_MONTHS
+
+
 def stale_income_proof(application, today=None):
     """True when a salary slip is on file but NONE is current (every readable one is older
     than ~3 months) — the student should upload a recent slip. False when there is a current
     slip, no salary slip at all, or no slip period could be read (never guess from an
-    unreadable date). Pure; tolerant of a test double without `.documents`."""
+    unreadable date). Pure; tolerant of a test double without `.documents`.
+
+    Job-list split: a recently unemployed member's slip no older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS`` is left out of the reading (his last slip is all he has),
+    so it never raises this ask by itself; it does not count as current either, so every other
+    member's old slip still raises it as before. His slip older than that stays in, as before."""
     if today is None:
-        today = datetime.date.today()
+        today = _today()
     docs = getattr(application, 'documents', None)
     if docs is None:
         return False
@@ -54,6 +96,9 @@ def stale_income_proof(application, today=None):
         return False
     ages = []
     for s in slips:
+        recent = recent_slip_age(application, s, today)
+        if recent is not None and recent <= RECENTLY_UNEMPLOYED_SLIP_MONTHS:
+            continue
         age = _salary_period_age_months(_doc_fields(s), today)
         if age is not None:
             ages.append(age)

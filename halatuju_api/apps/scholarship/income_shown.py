@@ -186,6 +186,10 @@ def income_shown(application, member) -> IncomeShown:
 
     slips = list(ie._cluster_docs(application, member, 'salary_slip'))
     wrong_type = [d for d in slips if not ie._salary_slip_not_wrongtype(d)]
+    # Job-list split: a recently unemployed member's slip older than 12 months is not usable
+    # paper (freshness.slip_too_old_for_member); it reads as missing, so the ask stays.
+    from .income_engine.freshness import slip_too_old_for_member
+    slips = [d for d in slips if not slip_too_old_for_member(application, d)]
     usable_slips = [d for d in slips if not proof_flagged(d, 'salary_slip')]       # TD-410
     unusable += _unusable(wrong_type, 'salary_slip', REASON_NOT_SALARY)
     unusable += _flagged([d for d in slips if d not in usable_slips and d not in wrong_type], 'salary_slip')
