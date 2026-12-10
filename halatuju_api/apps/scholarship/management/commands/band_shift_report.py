@@ -250,6 +250,58 @@ def case_lines(row) -> list:
             f"\tnew_block={int(_new_blocked(row['new_codes'], card))}" for card in CARDS]
 
 
+# ── request #90 P2f1: the INCOME-CHIP section (key document v1.2), counts only ──────────────────────────
+_COLOURS = ('green', 'amber', 'red', 'grey', '-')
+
+
+def income_case(app) -> dict:
+    """One case's income chips: per income document, today's chip colour against the v1.2 colour, per chip
+    key. Stored reads through the serializer (the ``card_chips`` pass-through), inside the caller's read-only
+    transaction. Returns ``{'id', 'submitted', 'cells': Counter((doc_type, key, old, new))}``; '-' = no chip.
+    Report only: it changes no chip, no band and no block."""
+    from apps.scholarship.card_chips import (INCOME_DOC_TYPES, _serializer, income_chip_rows,
+                                             income_doc_payload)
+    from apps.scholarship.document_snapshot import live_docs, snapshot_unless_open
+    cells = Counter()
+    s = _serializer()
+    with snapshot_unless_open(app):
+        for dt in INCOME_DOC_TYPES:
+            for doc in live_docs(app, dt):
+                rows = income_chip_rows(income_doc_payload(doc, s))
+                old, new = dict(rows['old']), dict(rows['new'])
+                for key in list(old) + [k for k in new if k not in old]:
+                    cells[(dt, key, old.get(key, '-'), new.get(key, '-'))] += 1
+    return {'id': app.id, 'submitted': app.profile_completed_at is not None, 'cells': cells}
+
+
+def income_tally(cases) -> dict:
+    """``{(doc_type, part, key): Counter((old, new))}`` from ``income_case`` rows, open and submitted apart.
+    Pure."""
+    t = {}
+    for row in cases:
+        part = 'submitted' if row['submitted'] else 'open'
+        for (dt, key, old, new), n in row['cells'].items():
+            t.setdefault((dt, part, key), Counter())[(old, new)] += n
+    return t
+
+
+def render_income(t) -> list:
+    """The income-chip lines: an old (rows) x v1.2 (columns) colour matrix per document type, part and chip
+    key, in the order of the income document types. Counts only."""
+    from apps.scholarship.card_chips import INCOME_DOC_TYPES
+    lines = ['income_chips key document v1.2 (request #90 P2f1): old chip colour (rows) x v1.2 chip colour '
+             '(columns): ' + ' '.join(_COLOURS)]
+    order = {dt: i for i, dt in enumerate(INCOME_DOC_TYPES)}
+    for dt, part, key in sorted(t, key=lambda k: (order.get(k[0], 99), k[1] != 'open', k[2])):
+        m = t[(dt, part, key)]
+        lines.append(f"[income {dt}] {part} {key}:")
+        for old in _COLOURS:
+            cells = [m.get((old, new), 0) for new in _COLOURS]
+            if any(cells):
+                lines.append(f"  {old:<6}" + ' '.join(f"{n:>5}" for n in cells))
+    return lines
+
+
 class Command(BaseCommand):
     help = "Band-shift report for the key document v1.1 cards (read-only; counts and ids only)."
 
@@ -263,6 +315,7 @@ class Command(BaseCommand):
         from apps.scholarship.models import ScholarshipApplication
         ids = [int(x) for x in (opts['ids'] or '').split(',') if x.strip()]
         rows, errors, submitted_errors = [], [], []
+        income_rows, income_failed = [], []     # P2f1: the income chips, apart (never the exit code)
         with read_only_rollback(allow_sqlite=opts['allow_sqlite']):
             qs = ScholarshipApplication.objects.filter(
                 Q(status='shortlisted') | Q(profile_completed_at__isnull=False))
@@ -276,6 +329,11 @@ class Command(BaseCommand):
                     errors.append(f"{app.id}:{type(exc).__name__}")
                     if app.profile_completed_at is not None:
                         submitted_errors.append(app.id)
+                try:
+                    with transaction.atomic():    # its own savepoint: never touches the checks above
+                        income_rows.append(income_case(app))
+                except Exception:   # counted and listed by id only; it never sets the exit code
+                    income_failed.append(app.id)
         if ids:
             for row in rows:
                 for line in case_lines(row):
@@ -287,5 +345,9 @@ class Command(BaseCommand):
         # Review r2 nit n2: an errored case is in none of the checks above, so a submitted one is named and
         # any error fails the run.
         self.stdout.write(f"submitted_errors={len(submitted_errors)} ids=" + _comma_ids(submitted_errors))
+        # P2f1: the income-chip section comes AFTER every existing line, so those lines are unchanged.
+        for line in render_income(income_tally(income_rows)):
+            self.stdout.write(line)
+        self.stdout.write(f"income_chip_failed={len(income_failed)} ids=" + _comma_ids(income_failed))
         if t['added_ids'] or t['lost_ids'] or errors:
             sys.exit(1)
