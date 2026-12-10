@@ -130,11 +130,13 @@ class TestAGiftThatAsks(TestCase):
         self.assertTrue(student_slip_check(_doc(app, 'results_slip', STPM_CERT_READ))['move_offered'])
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
-    def test_submitted_slot_cap_and_ask(self):
+    def test_submitted_slot_and_ask(self):
         app = _submitted(asks=True)
         self.assertEqual(higher_owed.owed_kind(app), 'stpm')
         self.assertEqual(higher_owed.ask_codes(app), {higher_owed.ASK_CODE})
-        self.assertEqual(_academic(app)['status'], 'recommend')   # Unsure (owner 2026-11-06)
+        # P2b2: owed after submit = Certain + reason, no block (docs/decisions.md:5; owner ruling 5,
+        # 10 Dec 2026 17:29 ('Follow the key document'); key doc v1.2 lines 617 and 623).
+        self.assertEqual(_academic(app)['status'], 'verified')
 
 
 class TestFrozenSnapshotsAreKept(TestCase):

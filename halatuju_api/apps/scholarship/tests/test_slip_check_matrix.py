@@ -417,16 +417,17 @@ class SlipCheckMatrix(TestCase):
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
 class Q5UnscoredHigherResults(TestCase):
-    """Q5 (keep, owner 2026-11-13): Asasi and a non-polytechnic Diploma can never be scored, so even a
-    clean read stops at Probable, with "not checked" said on the card."""
+    """Q5 (owner 2026-11-13): Asasi and a non-polytechnic Diploma can never be scored, so "not
+    checked" is said on the card. P2b2: the unscored floor is gone, so a clean read is Certain."""
 
-    def test_unscored_asasi_and_diploma_stop_at_probable(self):
+    def test_unscored_asasi_and_diploma_reach_certain_with_not_checked(self):
         for held, kind, cgpa in ((ASASI_HELD, 'asasi', '3.40'), (DIPLOMA_HELD, 'diploma', '3.20')):
             with self.subTest(kind):
                 app = _app({**held, 'higher_institution_type': 'private'}, DEGREE)
                 _doc(app, 'higher_results', cgpa_read(kind, cgpa))
                 fact = _academic(app)
-                self.assertEqual(fact['status'], PROBABLE)
+                # TD-114 unscored floor replaced (docs/decisions.md:21988; key doc line 343).
+                self.assertEqual(fact['status'], CERTAIN)
                 self.assertIn('higher_results_not_checked', {i['code'] for i in fact['evidence']})
 
 
