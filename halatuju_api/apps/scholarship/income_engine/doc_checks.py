@@ -47,22 +47,33 @@ def relationship_doc_unreadable(doc) -> bool:
     return not any((f.get(k) or '').strip() for k in fields)
 
 
-def _bc_looks_like(app, child_row, child_name, child_nric) -> str:
+def _bc_looks_like(app, rows, f, mic) -> str:
     """Request #87: whose OWN birth certificate this looks like, when it is not the student's.
 
     Conservative on purpose: only when the CHILD row is RED against the student AND that same
     child row is GREEN against a parent's IC on file (name + number as the bands score them) do we
     say 'father' / 'mother'. Anything less, or both at once, is '' (no claim). A fact for the coach
     only: it changes no row, no link and no verdict."""
-    if child_row.get('band') != RED or not (child_name or '').strip():
+    child_name = (f.get('bc_child_name', '') or '').strip()
+    if rows['child'].get('band') != RED or not child_name:
+        return ''
+    # Review r2: a parent's own certificate names THEIR parents, never that parent. A certificate that
+    # names a parent on file AS a parent (a misread child row, a sibling's) is no claim: telling the
+    # student to upload the certificate they already uploaded is a dead end.
+    pics = {'father': _member_ic_doc(app, 'father'), 'mother': mic}
+    fic = pics['father']
+    if fic is not None and _name_bucket(f.get('bc_father_name', ''),
+                                        getattr(fic, 'vision_name', '') or '') == 'match':
+        return ''
+    if rows['parent'].get('band') == GREEN:
         return ''
     # Review r1: a parent's own certificate is usually decades old and prints no MyKad number, or an
     # old-format one; only a full 12-digit number may speak, anything else is no number (name decides).
-    number = child_nric or ''
+    number = f.get('bc_child_nric', '') or ''
     number = number if len(''.join(ch for ch in number if ch.isdigit())) == 12 else ''
     hits = []
     for parent in ('father', 'mother'):
-        pic = _member_ic_doc(app, parent)
+        pic = pics[parent]
         if pic is None or ic_second_opinion_deferred(pic):    # TD-390: a half-read card proves nothing
             continue
         row = score_row(child_name, number, (getattr(pic, 'vision_name', '') or '',),
@@ -105,7 +116,7 @@ def student_bc_check(doc):
         if mother_status == 'mismatch':
             mother_status = 'no_ref'     # TD-390: a card our outage left half-read proves no clash
         link = GREY if link == RED else link
-    looks_like = _bc_looks_like(app, rows['child'], child_name, f.get('bc_child_nric', ''))
+    looks_like = _bc_looks_like(app, rows, f, mic)
     father_name = (f.get('bc_father_name', '') or '').strip()
     father_status = _name_bucket(father_name, father_name_from_ic(student))
     if father_status != 'match' and _newly_derived(student):

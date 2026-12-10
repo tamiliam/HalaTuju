@@ -113,6 +113,35 @@ class FatherOwnCertificateTests(_Base):
         self.assertFalse(student_bc_check(latest_doc(app, 'birth_certificate'))['not_own'])
         self.assertEqual(income_cluster_advice(app, 'father'), 'income_relationship_mismatch')
 
+    def _names_the_father_as_parent(self, child, mother=''):
+        """Review r2: a certificate whose FATHER row names the father on file is not his own."""
+        app = self._app('father')
+        _doc(app, 'parent_ic', 'father', name=FATHER, nric=FATHER_IC)
+        _doc(app, 'salary_slip', 'father', fields={'name': FATHER, 'nric': FATHER_IC})
+        self._bc(app, child, '', father=FATHER, mother=mother)
+        from apps.scholarship.document_snapshot import latest_doc
+        return app, student_bc_check(latest_doc(app, 'birth_certificate'))
+
+    def test_a_misread_own_certificate_is_no_claim(self):
+        """The student's own certificate with the father's name misread into the child row."""
+        app, chk = self._names_the_father_as_parent(FATHER)
+        self.assertFalse(chk['not_own'])
+        self.assertNotEqual(income_cluster_advice(app, 'father'), 'bc_not_own')
+
+    def test_a_siblings_certificate_is_no_claim(self):
+        """A sibling named after the grandfather: word order aside, the name scores like the father's."""
+        app, chk = self._names_the_father_as_parent('SELVAM KUMAR')
+        self.assertFalse(chk['not_own'])
+        self.assertNotEqual(income_cluster_advice(app, 'father'), 'bc_not_own')
+
+    def test_the_mother_named_as_mother_is_no_claim(self):
+        app = self._app('father')
+        _doc(app, 'parent_ic', 'father', name=FATHER, nric=FATHER_IC)
+        _doc(app, 'parent_ic', 'mother', name=MOTHER, nric=MOTHER_IC)
+        self._bc(app, FATHER, '', father=GRANDFATHER, mother=MOTHER, mother_nric=MOTHER_IC)
+        from apps.scholarship.document_snapshot import latest_doc
+        self.assertFalse(student_bc_check(latest_doc(app, 'birth_certificate'))['not_own'])
+
 
 class OtherCertificateTests(_Base):
 
