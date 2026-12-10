@@ -2,7 +2,11 @@
 
 Pinned here:
   * WHEN: only from 08:00 Malaysia time, once a Malaysian day. The marker ('digest:new-document') is claimed
-    BEFORE any send, so a same-day retry sends nothing; the next day sends only the rows made since.
+    BEFORE any send, so a same-day retry sends nothing; the next day sends only the rows made since. A run
+    before 08:00 fails its health row (a wrong schedule), never the host's.
+  * CATCH-UP (review round 1): a holder the cap, a failed send, a crash or a missing email address stopped
+    gets everything since their last good send the next day (one email, at most 7 days back, the cap and
+    the drop-off still applying); a holder who got theirs is never sent the same window twice.
   * WHAT: the holder's UNSEEN rows on cases they hold now, never at a drop-off status
     (`DIGEST_DROP_STATUSES`, which also takes the case off the bell count and the list mark); grouped by
     case; uploads vs explanations (a decline is an explanation). One email per holder, To = that holder.
@@ -31,6 +35,10 @@ from apps.scholarship.models.staff_notifications import NEW_DOCUMENT
 from apps.scholarship.resolution import resolve_item
 from apps.scholarship.tests.factories import make_admin, make_application, make_cohort, make_org, make_student
 from apps.scholarship.views.cron import CronRunView
+
+
+def _res(holders, sent, held=0, failed=0, no_email=0):
+    return {'holders': holders, 'sent': sent, 'held': held, 'failed': failed, 'no_email': no_email}
 
 
 def _myt(hour, minute=0, days=0):
@@ -95,8 +103,9 @@ class WhenTest(_Base):
         first, second = self.app, self._case()
         self._answer(first, at=_myt(7, 0))
         result = self._run(_myt(8, 0))
-        self.assertEqual(result, {'holders': 1, 'sent': 1, 'held': 0})
-        self.assertEqual(self._marker(), {'day': _myt(8).date().isoformat(), 'window_end': _myt(8).isoformat()})
+        self.assertEqual(result, _res(1, 1))
+        end = (_myt(8) - digest.END_LAG).isoformat()
+        self.assertEqual(self._marker(), {'day': _myt(8).date().isoformat(), 'last_run_end': end, 'holder_end': {}})
         self.assertIn(f'Case #{first.pk}', mail.outbox[0].body)
         # A Scheduler retry, or a second run the same day, sends nothing, even with a new row.
         self._answer(second, at=_myt(9, 0))
@@ -120,15 +129,51 @@ class WhenTest(_Base):
 
     def test_the_claim_comes_before_the_send(self):
         self._answer(at=_myt(7, 0))
-        with mock.patch('apps.scholarship.emails.send_new_document_digest',
-                        side_effect=RuntimeError('boom')), self.assertRaises(RuntimeError):
-            self._run(_myt(8, 0))
+        with mock.patch('apps.scholarship.emails.send_new_document_digest', side_effect=RuntimeError('boom')):
+            self.assertEqual(self._run(_myt(8, 0)), _res(1, 0, failed=1))   # one failed send is logged, no crash
         self.assertEqual(self._marker()['day'], _myt(8).date().isoformat())   # claimed: a retry sends nothing
         self.assertEqual(self._run(_myt(8, 5)), {'skipped': 'already_ran_today'})
         self.assertEqual(len(mail.outbox), 0)
+        self._run(_myt(8, 0, days=1))                                        # ...and the next day catches up
+        self.assertIn(f'Case #{self.app.pk}', mail.outbox[0].body)
+
+    def test_two_runs_on_one_day_send_one_email(self):
+        self._answer(at=_myt(7, 0))
+        self._run(_myt(8, 0))
+        self._answer(self._case(), at=_myt(8, 30))
+        self._run(_myt(10, 0))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_the_first_claim_creates_the_row_before_the_locked_read(self):
+        """Two first-ever runs at once: the row exists before `_apply`'s select_for_update, so the second
+        waits on the lock and finds the day claimed (it can never read 'no row' and claim too)."""
+        seen, real = [], store._apply
+
+        def spy(key, mutate):
+            seen.append(SystemHealthStatus.objects.filter(key=key).exists())
+            return real(key, mutate)
+        with mock.patch.object(store, '_apply', side_effect=spy):
+            self.assertEqual(store.claim_day('digest:test', '2026-12-10', 'x')[0], True)
+            self.assertEqual(store.claim_day('digest:test', '2026-12-10', 'x'), (False, None))
+        self.assertEqual(seen, [True, True])
+
+    def test_the_window_is_start_exclusive_and_end_inclusive_and_ends_two_minutes_early(self):
+        start, end = _myt(8) - digest.FIRST_LOOK_BACK, _myt(8) - digest.END_LAG
+        at_start, at_end, late = self._case(), self._case(), self._case()
+        self._answer(at_start, at=start)
+        self._answer(at_end, at=end)
+        self._answer(late, at=end + timedelta(seconds=30))   # still being committed at the run: read tomorrow
+        self._run(_myt(8, 0))
+        body = mail.outbox[0].body
+        self.assertIn(f'Case #{at_end.pk}', body)
+        self.assertNotIn(f'Case #{at_start.pk}', body)
+        self.assertNotIn(f'Case #{late.pk}', body)
+        self._run(_myt(8, 0, days=1))
+        self.assertIn(f'Case #{late.pk}', mail.outbox[1].body)
+        self.assertNotIn(f'Case #{at_end.pk}', mail.outbox[1].body)
 
     def test_an_empty_day_sends_nothing(self):
-        self.assertEqual(self._run(_myt(8, 0)), {'holders': 0, 'sent': 0, 'held': 0})
+        self.assertEqual(self._run(_myt(8, 0)), _res(0, 0))
         self.assertEqual(len(mail.outbox), 0)
         self.assertIsNotNone(self._marker())
 
@@ -228,7 +273,7 @@ class QcDropTest(_Base):
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(StaffNotification.objects.filter(kind=NEW_DOCUMENT, seen_at__isnull=True).count(), 1)
 
-    def test_a_reopen_back_before_qc_brings_them_back(self):
+    def test_a_reopen_before_qc_shows_them_on_the_bell_the_mark_and_an_unsent_window(self):
         self._answer(at=_myt(7, 0))
         ScholarshipApplication.objects.filter(pk=self.app.pk).update(status='interviewed')
         self.assertFalse(self._mark())
@@ -260,7 +305,7 @@ class CapTest(_Base):
         self._two_holders()
         with self.assertLogs('apps.scholarship.new_document_digest', level='INFO') as cm:
             result = self._run(_myt(8, 0))
-        self.assertEqual(result, {'holders': 2, 'sent': 1, 'held': 1})
+        self.assertEqual(result, _res(2, 1, held=1))
         self.assertEqual(len(mail.outbox), 1)
         held = [line for line in cm.output if 'daily cap' in line]
         self.assertEqual(len(held), 1)
@@ -289,6 +334,132 @@ class CapTest(_Base):
                               ({'NEW_DOCUMENT_EMAIL_DAILY_CAP': ''}, 40)):
                 with self.subTest(env), mock.patch.dict('os.environ', env):
                     self.assertEqual(digest.daily_cap(), want)
+
+
+class CatchUpTest(_Base):
+    """Review round 1: what stops one holder's email (the cap, a failed send, a crash, no email address) never
+    loses their rows; they catch up the next day, once, and nobody is sent the same window twice."""
+
+    def setUp(self):
+        super().setUp()
+        self.other = make_admin('reviewer', owning_org=self.org, email='rev74h@example.test',
+                                first_seen_at=timezone.now())
+        self.theirs = self._case(reviewer=self.other)
+
+    def _to(self, email):
+        return [m for m in mail.outbox if m.to == [email]]
+
+    @override_settings(NEW_DOCUMENT_EMAIL_DAILY_CAP=1)
+    def test_the_cap_holds_a_holder_who_catches_up_next_day_first_with_both_days(self):
+        self._answer(at=_myt(7, 0))                         # mine (lower id: first today)
+        held_case = self.theirs
+        self._answer(held_case, at=_myt(7, 0))               # theirs, held today
+        self.assertEqual(self._run(_myt(8, 0)), _res(2, 1, held=1))
+        self.assertEqual(len(self._to('oa74d@example.test') + self._to('rev74h@example.test')), 0)
+        self.assertEqual(len(self._to('rev74d@example.test')), 1)
+        start = (_myt(8) - digest.FIRST_LOOK_BACK).isoformat()
+        self.assertEqual(self._marker()['holder_end'], {str(self.other.pk): start})
+        second = self._case(reviewer=self.other)
+        self._answer(second, at=_myt(9, 0))                  # theirs, a new day's row
+        self._answer(self._case(), at=_myt(9, 0))            # mine, a new day's row
+        # Next day: they waited longest, so they go first and take the one slot; I am held this time.
+        self.assertEqual(self._run(_myt(8, 0, days=1)), _res(2, 1, held=1))
+        caught = self._to('rev74h@example.test')
+        self.assertEqual(len(caught), 1)
+        body = caught[0].body
+        self.assertIn(f'Case #{held_case.pk}', body)
+        self.assertIn(f'Case #{second.pk}', body)
+        self.assertIn('New on your cases: 2 students', caught[0].subject)
+        day = timezone.localtime(_myt(8) - digest.FIRST_LOOK_BACK, digest.MYT).date()
+        self.assertIn(f'Since {day.day} {day:%b}, 2 students on your cases sent something new.', body)
+        self.assertEqual(set(self._marker()['holder_end']), {str(self.reviewer.pk)})
+
+    def test_an_smtp_failure_for_one_holder_leaves_the_others_and_catches_up_next_day(self):
+        from apps.scholarship import emails
+        real = emails.send_new_document_digest
+        self._answer(at=_myt(7, 0))
+        self._answer(self.theirs, at=_myt(7, 0))
+
+        def flaky(to, **kw):
+            return False if to == 'rev74d@example.test' else real(to, **kw)
+        with mock.patch('apps.scholarship.emails.send_new_document_digest', side_effect=flaky):
+            self.assertEqual(self._run(_myt(8, 0)), _res(2, 1, failed=1))
+        self.assertEqual([m.to for m in mail.outbox], [['rev74h@example.test']])
+        self._run(_myt(8, 0, days=1))
+        self.assertEqual([m.to for m in mail.outbox[1:]], [['rev74d@example.test']])
+        self.assertIn(f'Case #{self.app.pk}', mail.outbox[1].body)
+
+    def test_a_crash_after_one_good_send_never_resends_it_and_the_rest_catch_up(self):
+        self._answer(at=_myt(7, 0))
+        self._answer(self.theirs, at=_myt(7, 0))
+        with mock.patch.object(digest, '_billing_org', side_effect=[self.org.pk, RuntimeError('boom')]), \
+                self.assertRaises(RuntimeError):
+            self._run(_myt(8, 0))
+        self.assertEqual([m.to for m in mail.outbox], [['rev74d@example.test']])
+        marker = self._marker()
+        self.assertEqual(marker['holder_end'], {str(self.reviewer.pk): (_myt(8) - digest.END_LAG).isoformat()})
+        self.assertEqual(marker['last_run_end'], (_myt(8) - digest.FIRST_LOOK_BACK).isoformat())  # not moved
+        mine_new = self._case()
+        self._answer(mine_new, at=_myt(10, 0))
+        self._run(_myt(8, 0, days=1))
+        mine = self._to('rev74d@example.test')[1].body
+        self.assertIn(f'Case #{mine_new.pk}', mine)
+        self.assertNotIn(f'Case #{self.app.pk}', mine)            # already sent: never twice
+        self.assertIn(f'Case #{self.theirs.pk}', self._to('rev74h@example.test')[0].body)
+        self.assertEqual(self._marker()['holder_end'], {})
+
+    @override_settings(NEW_DOCUMENT_EMAIL_DAILY_CAP=1)
+    def test_a_case_that_reaches_awaiting_qc_before_the_catch_up_is_dropped(self):
+        self._answer(at=_myt(7, 0))
+        self._answer(self.theirs, at=_myt(7, 0))
+        self._run(_myt(8, 0))                                     # theirs held by the cap
+        ScholarshipApplication.objects.filter(pk=self.theirs.pk).update(status='interviewed')
+        self.assertEqual(self._run(_myt(8, 0, days=1)), _res(0, 0))
+        self.assertEqual(len(self._to('rev74h@example.test')), 0)
+        self.assertEqual(self._marker()['holder_end'], {})        # nothing left to catch up
+
+    def test_a_holder_with_no_email_is_skipped_and_catches_up_when_one_appears(self):
+        type(self.other).objects.filter(pk=self.other.pk).update(email='')
+        self._answer(self.theirs, at=_myt(7, 0))
+        self.assertEqual(self._run(_myt(8, 0)), _res(1, 0, no_email=1))
+        self.assertEqual(len(mail.outbox), 0)
+        type(self.other).objects.filter(pk=self.other.pk).update(email='rev74h@example.test')
+        self._run(_myt(8, 0, days=1))
+        self.assertIn(f'Case #{self.theirs.pk}', self._to('rev74h@example.test')[0].body)
+
+    def test_the_catch_up_reaches_back_7_days_at_most(self):
+        SystemHealthStatus.objects.create(key=digest.DIGEST_KEY, data={
+            'day': '2000-01-01', 'last_run_end': (_myt(8) - timedelta(days=10)).isoformat(), 'holder_end': {}})
+        too_old, kept = self._case(), self._case()
+        self._answer(too_old, at=_myt(8) - timedelta(days=8))
+        self._answer(kept, at=_myt(8) - timedelta(days=6))
+        self._run(_myt(8, 0))
+        body = mail.outbox[0].body
+        self.assertIn(f'Case #{kept.pk}', body)
+        self.assertNotIn(f'Case #{too_old.pk}', body)
+        day = timezone.localtime(_myt(8) - digest.MAX_LOOK_BACK, digest.MYT).date()
+        self.assertIn(f'Since {day.day} {day:%b}, 1 student on your cases', body)
+
+    def test_a_re_armed_old_row_counts_again_in_the_next_window(self):
+        item = self._answer(at=_myt(9, 0, days=-2))
+        self._run(_myt(8, 0, days=-1))
+        self.assertEqual(len(mail.outbox), 1)
+        with mock.patch('django.utils.timezone.now', return_value=_myt(10, 0, days=-1)):
+            staff_notifications.student_answered(self.app, [item.pk])   # answered again ("Ask again")
+        self.assertEqual(StaffNotification.objects.filter(kind=NEW_DOCUMENT).count(), 1)
+        self._run(_myt(8, 0))
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn(f'Case #{self.app.pk}', mail.outbox[1].body)
+        self.assertIn('Since yesterday, 1 student', mail.outbox[1].body)
+
+    @override_settings(NEW_DOCUMENT_EMAIL_DAILY_CAP=1)
+    def test_the_run_counts_its_own_sends_when_the_meter_fails(self):
+        self._answer(at=_myt(7, 0))
+        self._answer(self.theirs, at=_myt(7, 0))
+        with mock.patch('apps.scholarship.usage.record_usage', side_effect=RuntimeError('meter down')):
+            self.assertEqual(self._run(_myt(8, 0)), _res(2, 1, held=1))
+        self.assertFalse(UsageEvent.objects.filter(source=digest.DIGEST_SOURCE).exists())
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class WordingTest(_Base):
@@ -320,6 +491,13 @@ class WordingTest(_Base):
         self.assertEqual(one, 'New on your cases: 1 student (3 Jan)')
         self.assertEqual(counts_line(0, 1), '1 explanation')
         self.assertEqual(counts_line(3, 0), '3 uploads')
+
+    def test_a_long_catch_up_names_its_first_day(self):
+        _, text, html = build_new_document_digest([(7, 1, 0)], datetime(2026, 12, 10).date(),
+                                                  since=datetime(2026, 12, 7).date())
+        for part in (text, html):
+            self.assertIn('Since 7 Dec, 1 student on your cases sent something new.', part)
+            self.assertNotIn('Since yesterday', part)
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', CRON_SECRET='shared', CRON_FAMILY_SECRETS={})
@@ -375,6 +553,35 @@ class ChainTest(TestCase):
             run.side_effect = [{'job': 'results-overdue-flag', 'output': ''}, RuntimeError('boom')]
             resp = self.client.post(self.URL, HTTP_X_CRON_SECRET='shared')
         self.assertEqual((resp.status_code, resp.data), (200, {'job': 'results-overdue-flag', 'output': ''}))
+
+    def _post_real_digest(self, at):
+        """The host is faked; the digest command runs for real at ``at`` (Malaysia time)."""
+        real_send, real_call = digest.send_daily, call_command
+
+        def fake(command, *args, **kw):
+            if command == 'send_new_document_digest':
+                return real_call(command, *args, **kw)
+            kw['stdout'].write(f'{command} ok')
+        with mock.patch.object(cron_health, 'call_command', side_effect=fake), \
+                mock.patch.object(digest, 'send_daily', side_effect=lambda: real_send(now=at)), \
+                self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.URL, HTTP_X_CRON_SECRET='shared')
+
+    def test_a_run_before_eight_fails_the_digest_row_and_never_the_host(self):
+        resp = self._post_real_digest(_myt(7, 30))
+        self.assertEqual((resp.status_code, resp.data),
+                         (200, {'job': 'results-overdue-flag', 'output': 'flag_results_overdue ok'}))
+        self.assertEqual(self._row('results-overdue-flag')['consecutive_errors'], 0)
+        row = self._row('new-document-digest')
+        self.assertEqual((row['consecutive_errors'], row['last_error']), (1, 'CommandError'))
+        self.assertNotIn('last_ok_at', row)
+
+    def test_an_already_sent_today_run_stays_green(self):
+        self._post_real_digest(_myt(9, 0))
+        self._post_real_digest(_myt(9, 30))
+        row = self._row('new-document-digest')
+        self.assertEqual(row['consecutive_errors'], 0)
+        self.assertIn('last_ok_at', row)
 
     def test_other_jobs_chain_nothing(self):
         with mock.patch.object(cron_health, 'call_command') as cc:

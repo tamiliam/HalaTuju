@@ -6,7 +6,8 @@ Two choke-points call in here, and nothing else does:
     Django's one configured backend, so recording there sees every send (`record_email`);
   * `cron_health.run_job`, the body of `CronRunView` — every Cloud Scheduler job (`record_cron`).
 
-One more writer, not a recorder: `claim_day`, the once-a-day marker of a daily job (request #74's digest).
+Two more writers, not recorders: `claim_day` and `update_now`, the once-a-day marker of a daily job and
+its progress (request #74's digest).
 
 ⚠ A RECORDER MUST NEVER BREAK WHAT IT WATCHES. Every write is (1) deferred with
 `transaction.on_commit`, so it never takes a row lock inside the caller's transaction (an email sent
@@ -105,26 +106,38 @@ def record_cron(job: str, ok: bool, error: str = ''):
     _record(CRON_PREFIX + job, mutate)
 
 
-def claim_day(key: str, day: str, window_end: str):
-    """Once-a-day marker for a daily job (request #74, the new-document digest, key 'digest:new-document').
+def claim_day(key: str, day: str, first_start: str):
+    """Once-a-day claim for a daily job (request #74, the new-document digest, key 'digest:new-document').
 
-    Under `_apply`'s row lock: when the row's ``day`` is already ``day``, nothing changes and this returns
-    ``(False, None)`` (a Scheduler retry or a second run the same day does nothing). Otherwise the row
-    becomes ``{day, window_end}`` and this returns ``(True, <the previous window_end or None>)``.
+    The row is created first (`get_or_create`, empty), so the locked read below always finds a row to
+    lock: two first-ever runs at once queue on the lock and only one claims. Under `_apply`'s row lock:
+    when the row's ``day`` is already ``day``, nothing changes and this returns ``(False, None)`` (a
+    Scheduler retry or a second run the same day does nothing). Otherwise ``day`` is set and this returns
+    ``(True, <a copy of the row's data>)``. The claim never moves the job's window: only
+    ``last_run_end`` is filled in, with ``first_start``, when the row has none yet (the first run), so a
+    first run that stops half-way is caught up from that start.
     ⚠ CLAIM FIRST, THEN SEND: the caller sends only after a ``True``. Unlike the recorders this RAISES
-    (no marker, no send) and runs at once, never deferred: the caller needs the answer."""
+    (no claim, no send) and runs at once, never deferred: the caller needs the answer."""
+    from .models import SystemHealthStatus
+    SystemHealthStatus.objects.get_or_create(key=key, defaults={'data': {}})
     taken = {}
 
     def mutate(d):
         if d.get('day') == day:
             return
-        taken['previous_end'] = d.get('window_end')
         d['day'] = day
-        d['window_end'] = window_end
+        d.setdefault('last_run_end', first_start)
+        taken['data'] = {k: (dict(v) if isinstance(v, dict) else v) for k, v in d.items()}
     _apply(key, mutate)
-    if 'previous_end' not in taken:
+    if 'data' not in taken:
         return False, None
-    return True, taken['previous_end']
+    return True, taken['data']
+
+
+def update_now(key: str, mutate):
+    """A daily job's own small write to its marker row (#74: the digest's per-holder progress), under the
+    same row lock as `claim_day`. At once, never deferred, and it RAISES: the caller must know it held."""
+    _apply(key, mutate)
 
 
 def load_all() -> dict:

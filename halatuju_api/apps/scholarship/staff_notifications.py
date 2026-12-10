@@ -40,9 +40,11 @@ who held a case before T1 keeps it, #73 re-check 2 L-A), on top of the recipient
 REQUEST #74 (2026-12-10): a second kind, `NEW_DOCUMENT` ("New document"): a student answered an outstanding
 item (`ResolutionItem`) on the case after the first submit: an upload that matches an OPEN document request
 (`after_student_upload`, from the upload door right after `record_upload`), a typed answer or a confirm
-(`resolution.resolve_item` with by='student' and no document), or "I don't have this" (`optional_asks.decline`).
+(`resolution.resolve_item` with by='student' and no document), "I don't have this" (`optional_asks.decline`),
+or a later upload that answers a declined request (`optional_asks.supersede_on_upload`, after the read).
 Never a 'system' or admin resolve. `source_id` is the item id; a second answer on the same item (after an
-admin's "Ask again") RE-ARMS the same row (unseen again, `created_at` now), never a second row.
+admin's "Ask again", or an upload after a decline) RE-ARMS the same row (unseen again, `created_at` now),
+never a second row.
   * WHO: the case holder only (`case_holder`). No holder: no row and no email.
   * CLEARS when the holder opens the student's page (the admin detail GET); the notes keep clearing only
     note rows. At assignment the rows of anyone who no longer holds the case are deleted
@@ -236,8 +238,9 @@ def unseen_counts(admin):
 
 #: A case at one of these statuses leaves the "New document" mark, the bell count and the daily digest,
 #: and stays off at every later stage (owner, #74): 'interviewed' (Awaiting QC) plus `family.DECIDED_STATUSES`
-#: (recommended, the post-award stages and every end status). Status-based: a case moved back before QC
-#: gets them back. The rows stay. Change the set here, nowhere else.
+#: (recommended, the post-award stages and every end status). Status-based: when a case is moved back before
+#: QC, the bell and the mark show all its unseen rows again, and NEW answers reach the digest again (a
+#: digest window already sent is not sent twice). The rows stay. Change the set here, nowhere else.
 DIGEST_DROP_STATUSES = frozenset({'interviewed'}) | DECIDED_STATUSES
 #: The other side: the case is still with the reviewer. Every status is in exactly one of the two sets
 #: (a test pins it, so a new status fails until someone classifies it).
@@ -246,7 +249,8 @@ DIGEST_KEEP_STATUSES = frozenset({'submitted', 'shortlisted', 'profile_complete'
 
 def case_holder(application):
     """The one person who hears of a student's answer: the admin holding the case, if active and signed in
-    (a never-signed-in invitee is not working staff yet, as `org_admin_side`). None when nobody qualifies."""
+    (a never-signed-in invitee is not a working team member yet, as `org_admin_side`). None when nobody
+    qualifies."""
     person = application.assigned_to if application.assigned_to_id else None
     if person is None or not person.is_active:
         return None
@@ -363,13 +367,14 @@ def new_document_count(admin):
 
 
 def new_document_digest_rows(start, end):
-    """The daily digest's read (`new_document_digest`): ``(recipient_id, application_id, source_id)`` of every
-    UNSEEN new-document row created in ``(start, end]`` whose recipient holds the case NOW, on a case not at a
-    drop-off status (`DIGEST_DROP_STATUSES`). A row the holder cleared by opening the case is seen, so it is
-    not here. Reads only; ids only."""
+    """The daily digest's read (`new_document_digest`): ``(recipient_id, application_id, source_id,
+    created_at)`` of every UNSEEN new-document row created in ``(start, end]`` whose recipient holds the case
+    NOW, on a case not at a drop-off status (`DIGEST_DROP_STATUSES`). A row the holder cleared by opening the
+    case is seen, so it is not here. ``created_at`` lets the digest give each holder their own window. Reads
+    only; ids only."""
     return list(StaffNotification.objects.filter(
         kind=NEW_DOCUMENT, seen_at__isnull=True, created_at__gt=start, created_at__lte=end,
         application__assigned_to_id=F('recipient_id'),
     ).exclude(application__status__in=DIGEST_DROP_STATUSES)
         .order_by('recipient_id', 'application_id', 'source_id')
-        .values_list('recipient_id', 'application_id', 'source_id'))
+        .values_list('recipient_id', 'application_id', 'source_id', 'created_at'))

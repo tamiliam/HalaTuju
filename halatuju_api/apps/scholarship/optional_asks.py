@@ -161,11 +161,13 @@ def supersede_on_upload(application, doc, request_code='', member=''):
     type; the household member; SPM vs a higher result). The decline is superseded: the upload is attached
     as ``resolution_doc`` and the reason, note and list are dropped (``SUPERSEDED`` stamped), so the
     reviewer no longer reads "Student declined" and no sync re-asks it (not even when the upload is later
-    deleted). The item stays closed: no status, verdict or stage moves. Returns the count."""
+    deleted). The item stays closed: no status, verdict or stage moves. #74: the upload is a new answer,
+    so each superseded item re-arms its "New document" notice (`staff_notifications.student_answered`:
+    one row per item, the holder only, nothing before the first submit). Returns the count."""
     from .results_requests import answers
     qs = application.resolution_items.filter(status='resolved', kind='doc', params__has_key='declined_reason')
     qs = qs.filter(code=request_code) if request_code else qs.filter(doc_type=doc.doc_type)
-    done = 0
+    done = []
     for item in qs:
         item_member = ((item.params or {}).get('household_member') or '').strip()
         if item_member and member and item_member != member:
@@ -177,5 +179,8 @@ def supersede_on_upload(application, doc, request_code='', member=''):
         item.params = params
         item.resolution_doc = doc
         item.save(update_fields=['params', 'resolution_doc'])
-        done += 1
-    return done
+        done.append(item.id)
+    if done:
+        from . import staff_notifications
+        staff_notifications.student_answered(application, done)
+    return len(done)

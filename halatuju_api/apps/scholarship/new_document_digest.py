@@ -1,21 +1,39 @@
-"""The "New on your cases" daily digest (request #74, 2026-12-10): what students sent since yesterday, one
-email per case holder, at 08:00 Malaysia time. It replaced the instant per-case email.
+"""The "New on your cases" daily digest (request #74, 2026-12-10): what students sent since that holder's last
+digest, one email per case holder, at 08:00 Malaysia time. It replaced the instant per-case email.
 
-WHEN: `run` sends only when the Malaysian time is 08:00 or later AND today's (Malaysian date) digest has not
-run. The marker is ONE `SystemHealthStatus` row, ``DIGEST_KEY``, data ``{day, window_end}``, CLAIMED under
-the store's row lock BEFORE any send (`system_health_store.claim_day`). So a Scheduler retry or a second run
-the same day sends nothing. ``seen_at`` is never the marker.
+WHEN: `send_daily` sends only when the Malaysian time is 08:00 or later AND today's (Malaysian date) digest
+has not run. Before 08:00 it sends nothing and says so (`{'skipped': 'before_08_00'}`; the command turns that
+into a failed run on the System health light: the host job is daily at 08:00, so an earlier run means a
+wrong schedule). The marker is ONE `SystemHealthStatus` row, ``DIGEST_KEY``, CLAIMED for the day under the
+store's row lock BEFORE any send (`system_health_store.claim_day`). So a Scheduler retry or a second run the
+same day sends nothing. ``seen_at`` is never the marker.
 
-WINDOW: the rows created after the previous run's ``window_end``, up to now (first run ever: the last 24 h).
+THE MARKER: ``{day, last_run_end, holder_end: {admin id: iso}}``.
+  * ``day``: the Malaysian date last claimed.
+  * ``last_run_end``: the end of the last run that went all the way through (filled with the first window's
+    start at the first claim, never moved by a claim).
+  * ``holder_end``: a holder whose window differs from ``last_run_end``: after a good send their window end
+    (written at once, its own small locked write, so a crash later never resends it); after a run that
+    missed them (the cap, a failed send, no email address) the start they would have used, so they catch
+    up the next day. Pruned when a run completes: an entry at or after ``last_run_end`` means the same as
+    none, and a holder with nothing in their window has nothing to catch up.
 
-WHAT: per holder, the UNSEEN `new_document` rows in the window, on cases they hold now (active, signed in:
-`staff_notifications.case_holder`), not at a drop-off status (`staff_notifications.DIGEST_DROP_STATUSES`),
-grouped by case. An item is an UPLOAD when it is a document request (kind 'doc') the student did not
-decline (no ``params.declined_reason``); everything else (a decline, a typed answer, a confirm) is an
-EXPLANATION. To = that holder only. Nothing new: no email.
+WINDOW, per holder: rows created in ``(start, end]``. ``start`` = ``holder_end[id]``, else
+``last_run_end``, else 24 h ago, and never more than 7 days back. ``end`` = now less 2 minutes, so a row
+still being committed is read the next day, not lost. One email covers the whole window.
+
+WHAT: per holder, the UNSEEN `new_document` rows in their window, on cases they hold now (active, signed in:
+`staff_notifications.case_holder`), not at a drop-off status (`staff_notifications.DIGEST_DROP_STATUSES`,
+catch-up rows included), grouped by case. An item is an UPLOAD when it is a document request (kind 'doc')
+the student did not decline (no ``params.declined_reason``); everything else (a decline, a typed answer, a
+confirm) is an EXPLANATION. To = that holder only. Nothing new: no email.
 
 CAP: at most ``NEW_DOCUMENT_EMAIL_DAILY_CAP`` digests a Malaysian day (setting, else env, else 40), counted
-from the email meter (`usage_events`, source ``DIGEST_SOURCE``). Past it: the rest are skipped, one log line.
+from the email meter (`usage_events`, source ``DIGEST_SOURCE``) AND from this run's own good sends (the meter
+can fail quietly). Past it: the rest are held (one log line) and catch up the next day. Holders whose window
+starts earliest go first, so the same people are not always the ones held.
+
+ONE FAILED SEND never stops the others: it is logged (ids only) and that holder catches up the next day.
 
 ⚠ IDS AND COUNTS ONLY, in the email and in every log line.
 """
@@ -42,6 +60,12 @@ SEND_FROM_HOUR = 8
 DEFAULT_DAILY_CAP = 40
 #: The first run ever looks back this far.
 FIRST_LOOK_BACK = timedelta(hours=24)
+#: No window starts further back than this, however long a holder has been missed.
+MAX_LOOK_BACK = timedelta(days=7)
+#: The window ends this long before the run, so a row still being committed is read the next day.
+END_LAG = timedelta(minutes=2)
+#: A window that starts within this of the run reads "Since yesterday"; a longer one names its first day.
+YESTERDAY_SPAN = timedelta(hours=30)
 
 
 def _myt_day_start(now):
@@ -75,20 +99,23 @@ def is_upload(kind, params):
     return kind == 'doc' and not (params or {}).get('declined_reason')
 
 
-def collect(start, end):
+def collect(start, end, starts=None):
     """``{holder: [(application_id, uploads, explanations), ...]}`` for the window ``(start, end]``, cases in
-    id order. A row counts only when its recipient is the case's holder by `case_holder` (active, signed
-    in). An item that no longer exists counts as an explanation."""
+    id order. ``starts`` (``{holder id: start}``) gives a holder their own window ``(starts[id], end]``. A
+    row counts only when its recipient is the case's holder by `case_holder` (active, signed in). An item
+    that no longer exists counts as an explanation."""
     from .models import ResolutionItem, ScholarshipApplication
-    rows = staff_notifications.new_document_digest_rows(start, end)
+    starts = starts or {}
+    rows = [r for r in staff_notifications.new_document_digest_rows(min([start, *starts.values()]), end)
+            if r[3] > starts.get(r[0], start)]
     if not rows:
         return {}
     cases = {a.pk: a for a in ScholarshipApplication.objects.select_related('assigned_to')
-             .filter(pk__in={app_id for _, app_id, _ in rows})}
+             .filter(pk__in={app_id for _, app_id, _, _ in rows})}
     kinds = {pk: (kind, params) for pk, kind, params in ResolutionItem.objects
-             .filter(pk__in={source_id for _, _, source_id in rows}).values_list('pk', 'kind', 'params')}
+             .filter(pk__in={source_id for _, _, source_id, _ in rows}).values_list('pk', 'kind', 'params')}
     holders, counts = {}, {}
-    for recipient_id, app_id, source_id in rows:
+    for recipient_id, app_id, source_id, _ in rows:
         case = cases.get(app_id)
         holder = staff_notifications.case_holder(case) if case is not None else None
         if holder is None or holder.id != recipient_id:
@@ -110,36 +137,91 @@ def _billing_org(holder, cases):
     return getattr(holder, 'owning_organisation_id', None)
 
 
+def _iso_time(value):
+    """A stored ISO time, else None (a missing or unreadable value)."""
+    try:
+        return datetime.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _window_starts(marker, now):
+    """``(default start, {holder id: start})`` from the claimed marker, each clamped to `MAX_LOOK_BACK`."""
+    floor = now - MAX_LOOK_BACK
+    default = max(_iso_time(marker.get('last_run_end')) or now - FIRST_LOOK_BACK, floor)
+    per_holder = {}
+    for key, value in (marker.get('holder_end') or {}).items():
+        when = _iso_time(value)
+        if when is not None and str(key).isdigit():
+            per_holder[int(key)] = max(when, floor)
+    return default, per_holder
+
+
+def _sent_to(holder_id, end_iso):
+    """A good send: that holder's window is done, recorded at once (a crash later never resends it)."""
+    def mutate(d):
+        d['holder_end'] = {**(d.get('holder_end') or {}), str(holder_id): end_iso}
+    system_health_store.update_now(DIGEST_KEY, mutate)
+
+
+def _complete(end, missed):
+    """The run went all the way through: ``last_run_end`` = ``end``; a missed holder (``{id: start}``) keeps
+    an existing entry, else gets the start they used; everything else in ``holder_end`` goes (a good send
+    ends at ``end``, the same as no entry; a holder with nothing in their window has nothing to catch up)."""
+    def mutate(d):
+        old = d.get('holder_end') or {}
+        kept = {}
+        for hid, start in missed.items():
+            value = old.get(str(hid)) or start.isoformat()
+            when = _iso_time(value)
+            if when is not None and when < end:
+                kept[str(hid)] = value
+        d['holder_end'] = kept
+        d['last_run_end'] = end.isoformat()
+    system_health_store.update_now(DIGEST_KEY, mutate)
+
+
 def send_daily(now=None):
     """The daily digest. Returns a short summary dict (counts only). See the module docstring."""
     now = now or timezone.now()
     local = timezone.localtime(now, MYT)
     if local.hour < SEND_FROM_HOUR:
         return {'skipped': 'before_08_00'}
-    claimed, previous_end = system_health_store.claim_day(DIGEST_KEY, local.date().isoformat(), now.isoformat())
+    claimed, marker = system_health_store.claim_day(
+        DIGEST_KEY, local.date().isoformat(), (now - FIRST_LOOK_BACK).isoformat())
     if not claimed:
         return {'skipped': 'already_ran_today'}
-    start = None
-    if previous_end:
-        try:
-            start = datetime.fromisoformat(previous_end)
-        except (TypeError, ValueError):
-            start = None
-    if start is None:
-        start = now - FIRST_LOOK_BACK
-    digests = collect(start, now)
+    end = now - END_LAG
+    default, per_holder = _window_starts(marker, now)
+    digests = collect(default, end, starts=per_holder)
     from .emails import send_new_document_digest
-    cap, sent, held = daily_cap(), 0, 0
-    order = sorted(digests, key=lambda h: h.id)
-    for i, holder in enumerate(order):
-        cases = digests[holder]
+    cap, sent, held, failed, no_email = daily_cap(), 0, 0, 0, 0
+    start_of = {h.id: per_holder.get(h.id, default) for h in digests}
+    missed = {}   # {holder id: the start they used}: they catch up the next day
+    for holder in sorted(digests, key=lambda h: (start_of[h.id], h.id)):   # the longest wait first
         if not holder.email:
+            no_email += 1
+            missed[holder.id] = start_of[holder.id]
             continue
-        if digests_sent_today(now) >= cap:
-            held = len(order) - i
-            logger.info('new-document digest held: daily cap %s reached, %s holder(s) skipped', cap, held)
-            break
+        if held or max(digests_sent_today(now), sent) >= cap:   # the meter, or this run's own count
+            held += 1
+            missed[holder.id] = start_of[holder.id]
+            continue
+        cases, since = digests[holder], start_of[holder.id]
+        since_day = timezone.localtime(since, MYT).date() if now - since > YESTERDAY_SPAN else None
         with usage.usage_context(organisation_id=_billing_org(holder, cases)):
-            if send_new_document_digest(holder.email, cases=cases, day=local.date()):
-                sent += 1
-    return {'holders': len(digests), 'sent': sent, 'held': held}
+            try:
+                ok = send_new_document_digest(holder.email, cases=cases, day=local.date(), since=since_day)
+            except Exception as exc:   # one failed send never stops the others
+                logger.warning('new-document digest send failed: admin id=%s (%s)', holder.id, type(exc).__name__)
+                ok = False
+        if ok:
+            sent += 1
+            _sent_to(holder.id, end.isoformat())
+        else:
+            failed += 1
+            missed[holder.id] = since
+    if held:
+        logger.info('new-document digest held: daily cap %s reached, %s holder(s) skipped', cap, held)
+    _complete(end, missed)
+    return {'holders': len(digests), 'sent': sent, 'held': held, 'failed': failed, 'no_email': no_email}

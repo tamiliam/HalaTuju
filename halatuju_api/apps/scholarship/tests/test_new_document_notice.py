@@ -249,6 +249,47 @@ class StudentDoorsTest(_Base):
         self._answer(item, text='')
         self.assertEqual(self._unseen(self.reviewer), 1)
 
+    def test_an_upload_after_a_decline_re_arms_the_one_notice(self):
+        """Review round 1 (g): "I don't have this", then the holder opens the case, then a later upload that
+        answers the declined request (it supersedes the decline after the read). The same row is unseen
+        again with a fresh time: one row, not two."""
+        from datetime import timedelta
+        from apps.scholarship.resolution import resolve_doc_items_for_upload
+        from apps.scholarship.tests.factories import create_document
+        item = self._item()
+        reason = next(k for k in optional_asks.reasons_for(item) if k != optional_asks.OTHER)
+        self.assertIsNone(optional_asks.decline(item, reason))
+        staff_notifications.mark_seen(self.reviewer, self.app, kinds=[NEW_DOCUMENT])
+        old = timezone.now() - timedelta(days=2)
+        self._rows(self.reviewer).update(created_at=old)
+        doc = create_document(self.app, 'salary_slip', household_member='father',
+                              storage_path=f'{self.app.id}/salary_slip/x')
+        with mock.patch('apps.scholarship.resolution.doc_match_verdict', return_value='ok'):
+            self.assertEqual(resolve_doc_items_for_upload(self.app, doc), 'ok')
+        item.refresh_from_db()
+        self.assertIn(optional_asks.SUPERSEDED, item.params)
+        row = self._rows(self.reviewer).get()
+        self.assertEqual((row.source_id, row.seen_at), (item.pk, None))
+        self.assertGreater(row.created_at, old)
+        self.assertEqual(len(mail.outbox), 0)
+        # A second upload has no decline left to supersede: nothing more.
+        again = row.created_at
+        self.assertEqual(optional_asks.supersede_on_upload(self.app, doc, '', 'father'), 0)
+        self.assertEqual(self._rows().get().created_at, again)
+
+    def test_an_upload_after_a_decline_before_the_first_submit_makes_no_row(self):
+        from apps.scholarship.tests.factories import create_document
+        item = self._item()
+        reason = next(k for k in optional_asks.reasons_for(item) if k != optional_asks.OTHER)
+        self.assertIsNone(optional_asks.decline(item, reason))
+        self._rows().delete()
+        ScholarshipApplication.objects.filter(pk=self.app.pk).update(first_submitted_at=None,
+                                                                    profile_completed_at=None)
+        doc = create_document(self.app, 'salary_slip', household_member='father',
+                              storage_path=f'{self.app.id}/salary_slip/x')
+        self.assertEqual(optional_asks.supersede_on_upload(self.app, doc, '', 'father'), 1)
+        self.assertFalse(self._rows().exists())
+
     def test_never_a_system_resolve(self):
         with self.captureOnCommitCallbacks(execute=True):
             resolve_item(self._item(), by='system')
