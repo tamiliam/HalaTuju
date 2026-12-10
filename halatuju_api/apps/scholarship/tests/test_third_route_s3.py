@@ -583,16 +583,18 @@ class TestTheAcademicCard(TestCase):
         self.assertEqual(f['status'], 'verified')
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
-    def test_not_checked_holds_the_card_at_probable(self):
+    def test_a_read_cgpa_whose_grades_give_no_pngk_is_amber_not_red(self):
+        # Key document v1.2 line 254 (owner 9 Dec; owner 10 Dec 21:13): red only when NO CGPA on the
+        # document can be read. Here the printed CGPA 3.78 WAS read, but the document's three grade rows
+        # (and her typed list) cannot give a PNGK to check it against: CGPA amber, never red.
+        from apps.scholarship import card_chips
         app = _app(STPM_HELD, DEGREE)
-        _doc(app, 'higher_results', STPM_READ)
-        # Lead ruling 5 (#90 P2b2): the STPM CGPA could not be worked out from her grades, so the CGPA
-        # chip is RED (key document card-points-system.html: an unreadable value is a red chip; STPM
-        # table, CGPA weight 1) = 3 points = Probable.
+        doc = _doc(app, 'higher_results', STPM_READ)
+        rows = card_chips.served_card_chips(doc, card_chips._serializer())['rows']
+        cgpa = {r['key']: (r['status'], r['reason']) for r in rows}['cgpa']
+        self.assertEqual(cgpa, ('partial', 'cgpa_not_worked_out'))
         f = self._academic(app)
-        self.assertEqual(f['status'], 'review')
-        self.assertEqual(f['band'], 'probable')
-        self.assertEqual(f['points'], 3)
+        self.assertEqual((f['status'], f['band'], f['points']), ('verified', 'certain', 1))
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
     def test_her_short_typed_list_makes_the_cgpa_amber_not_red(self):

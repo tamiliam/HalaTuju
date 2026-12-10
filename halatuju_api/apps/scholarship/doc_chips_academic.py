@@ -241,13 +241,11 @@ def v11_slip_rows(doc, c, ic_status='', rule_broken=False):
     return _v11(slip_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED)
 
 
-#: Key document v1.2, "Grade and CGPA chips: colour by consequence" (owner 9 Dec); lead ruling 5 narrowed
-#: 10 Dec. The STPM CGPA we check the slip against could not be worked out (the engine needs Pengajian Am
-#: + three graded subjects, ``higher_results._entered_cgpa``). The colour follows the cause:
-#: - RED when the DOCUMENT's own grades cannot give it (its read rows hold fewer than Pengajian Am + three
-#:   graded subjects): a value we need cannot be read off the document.
-#: - AMBER when the document's grades do give it and only her own typed list is short (she left a subject
-#:   out): something she can fix, like a typed grade that differs.
+#: Key document v1.2 line 254, "Grade and CGPA chips: colour by consequence" (owner 9 Dec); lead ruling 5
+#: as read 10 Dec. The STPM CGPA we check the slip against could not be worked out from HER typed grades
+#: (the engine needs Pengajian Am + three graded subjects, ``higher_results._entered_cgpa``), but the
+#: document's printed CGPA WAS read. Red is only for "no CGPA on the document can be read" (reason
+#: 'unreadable', ``_v11_value``), so this one is AMBER: something she can fix, like a typed grade that differs.
 V11_CGPA_NOT_WORKED_OUT = 'cgpa_not_worked_out'
 
 
@@ -259,29 +257,15 @@ def _v11_stpm_cgpa_not_worked_out(c) -> bool:
             and _get(c, 'cgpa_slip') is not None and not _kind_undeclared(c))
 
 
-def _v11_document_gives_cgpa(doc) -> bool:
-    """Do the document's OWN read STPM rows hold enough grades (Pengajian Am + three others) to work out
-    a PNGK? The same matcher (``higher_results.stpm_rows``) and the same rule
-    (``pngk_from_grades``) the typed side uses, so the two sides cannot disagree on "enough"."""
-    from apps.courses import public as courses_public
-    from .higher_results import stpm_rows
-    fields = _get(_get(doc, 'vision_fields'), 'fields')
-    if not isinstance(fields, dict):
-        return False
-    grades = {key: grade for _name, key, grade in stpm_rows(fields) if grade}
-    return courses_public.pngk_from_grades(grades) is not None
-
-
 def v11_higher_rows(doc, c, ic_status='', rule_broken=False, stpm=False):
     """The higher results' rows under key document v1.1 (see above). ``stpm``: an STPM result, whose IC
     number is printed but not kept by our read ('slip_ic_not_captured'); any other kind keeps 'not_read'.
-    An STPM CGPA that could not be worked out is reason 'cgpa_not_worked_out': RED when the document's own
-    grades cannot give it, AMBER when only her typed list is short (key document v1.2, see above)."""
+    An STPM CGPA that could not be worked out from her typed grades, with the printed CGPA read, is AMBER,
+    reason 'cgpa_not_worked_out' (key document v1.2 line 254, see above)."""
     rows = _v11(higher_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED if stpm else 'not_read')
     if not (stpm and _v11_stpm_cgpa_not_worked_out(c)):
         return rows
-    colour = 'partial' if _v11_document_gives_cgpa(doc) else 'not'
-    return [(f, colour, V11_CGPA_NOT_WORKED_OUT, False) if f == 'cgpa' and not capped and st == 'unknown'
+    return [(f, 'partial', V11_CGPA_NOT_WORKED_OUT, False) if f == 'cgpa' and not capped and st == 'unknown'
             else (f, st, why, capped) for f, st, why, capped in rows]
 
 
