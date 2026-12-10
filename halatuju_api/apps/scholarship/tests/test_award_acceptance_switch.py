@@ -170,11 +170,29 @@ SETTINGS_DIR = Path(__file__).resolve().parents[3] / 'halatuju' / 'settings'
 SWITCH = 'AWARD_ACCEPTANCE_ENABLED'
 
 
+def _names_in(target):
+    """Every plain name a (possibly tuple or list) assignment target binds."""
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return [n for elt in target.elts for n in _names_in(elt)]
+    return []
+
+
 def _assigns_switch(path):
-    """True when one settings file assigns ``AWARD_ACCEPTANCE_ENABLED`` at top level."""
+    """True when one settings file assigns ``AWARD_ACCEPTANCE_ENABLED`` anywhere.
+
+    It walks the whole file (inside ``if``/``try``/``with`` blocks too) and counts plain, typed and
+    augmented assignments, plus any mention of the name as a string (``globals()['...']``, setattr)."""
     tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
-    return any(isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == SWITCH
-                                                    for t in node.targets) for node in tree.body)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(SWITCH in _names_in(t) for t in node.targets):
+            return True
+        if isinstance(node, (ast.AnnAssign, ast.AugAssign)) and SWITCH in _names_in(node.target):
+            return True
+        if isinstance(node, ast.Constant) and node.value == SWITCH:
+            return True
+    return False
 
 
 def test_award_acceptance_live_default_is_off(monkeypatch):
@@ -189,10 +207,12 @@ def test_award_acceptance_live_default_is_off(monkeypatch):
     fresh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fresh)
     assert fresh.AWARD_ACCEPTANCE_ENABLED is False
-    # Production and development take base.py's value unchanged: neither may set the switch itself.
+    # Every other settings layer takes base.py's value unchanged: none may set the switch itself.
     assert _assigns_switch(SETTINGS_DIR / 'base.py')
-    for name in ('production.py', 'development.py', '__init__.py'):
-        assert not _assigns_switch(SETTINGS_DIR / name), f'settings/{name} sets {SWITCH}'
+    others = sorted(p for p in SETTINGS_DIR.glob('*.py') if p.name != 'base.py')
+    assert others, 'no other settings files found; the path is wrong'
+    for path in others:
+        assert not _assigns_switch(path), f'settings/{path.name} sets {SWITCH}'
 
 
 def test_suite_fixture_saw_the_switch_off(_award_acceptance_on):
@@ -200,6 +220,6 @@ def test_suite_fixture_saw_the_switch_off(_award_acceptance_on):
 
     It is the real loaded setting, so it follows this machine's env: when the env var is set, that value
     is the env's (honestly not the default), the test skips and the source guard above is the proof."""
-    if SWITCH in os.environ:
+    if os.environ.get(SWITCH, '').lower() in ('1', 'true', 'yes'):
         pytest.skip(f'{SWITCH} is set in this env; the default is proven by the source guard')
     assert _award_acceptance_on is False
