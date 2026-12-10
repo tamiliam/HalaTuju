@@ -84,6 +84,10 @@ SCHOLAR_CALLERS = ('admin_invited_a', 'scholars_viewer_a', 'scholars_manager_a')
 #: `review` (the test assigns app_a to it). Not manifest columns: `test_money_past_the_award_needs_view_scholars`
 #: holds them refused on every money act on app_a's file.
 MONEY_CALLERS = ('see_all_prepare_a', 'review_prepare_a')
+#: TD-921: Manage applications (`students.manage`) alone. Not a manifest column. It brings no Applications read
+#: (`b40_scope` asks `see_all` / `review` / `qc`), so, like the writers above, it writes nowhere: the case-stage
+#: replay sweeps it, and `test_td921_no_widening` holds it to the close and reopen doors.
+MANAGE_APP_CALLERS = ('apps_manage_only_a',)
 
 #: S3 / M4b: the wallet-credit seats, by key and not by label. Not manifest columns: `test_access_matrix` holds
 #: them to the credit routes and drives one credit through the chain (`test_a_credit_runs_by_switch`).
@@ -406,6 +410,7 @@ def build_world():
     w.see_all_prepare_a = make_admin('admin', owning_org=w.org_a, permissions=['see_all', 'payments_prepare'])
     w.review_prepare_a = make_admin('reviewer', owning_org=w.org_a, permissions=['review', 'payments_prepare'])
     w.approve_only_a = make_admin('admin', owning_org=w.org_a, permissions=['students.approve'])
+    w.apps_manage_only_a = make_admin('admin', owning_org=w.org_a, permissions=['students.manage'])
     w.qc_a = make_admin('qc', owning_org=w.org_a)
     w.reviewer_a = make_admin('reviewer', owning_org=w.org_a, gifts=[w.gift_a])
     w.reviewer_a2 = make_admin('reviewer', owning_org=w.org_a, gifts=[w.gift_a])
@@ -568,6 +573,7 @@ def build_world():
     for role in SECRET_ROLES:
         w.clients[role] = APIClient(raise_request_exception=False)
     for role in ('admin_granted_a', *WRITERS_WITHOUT_A_READ, *PAYMENT_CALLERS, *CREDIT_CALLERS, *SCHOLAR_CALLERS,
-                 *MONEY_CALLERS, *PENDING_CALLERS, KEYS_NO_JOIN, *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
+                 *MONEY_CALLERS, *MANAGE_APP_CALLERS, *PENDING_CALLERS, KEYS_NO_JOIN,
+                 *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
         w.clients[role] = authed_client(getattr(w, role), APIClient(raise_request_exception=False))
     return w

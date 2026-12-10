@@ -409,10 +409,7 @@ ALLOWLIST = {
         'super-only action (has_role super): a super holds every key; the override stays'),
     'scholarship/views_admin/theme.py::AdminOrganisationThemeView._organisation_for': ('OVERRIDE', 'owner override',
         'super-only action (has_role super): a super holds every key; the override stays'),
-    'scholarship/views_admin/verdict.py::AdminCancelReopenView.post': ('OVERRIDE', 'owner override',
-        'super-only action (has_role super): a super holds every key; the override stays'),
-    'scholarship/views_admin/verdict.py::AdminReopenDecisionView.post': ('OVERRIDE', 'owner override',
-        'super-only action (has_role super): a super holds every key; the override stays'),
+    # TD-921: AdminCancelReopenView.post and AdminReopenDecisionView.post left (they ask `manage_gates.may_reopen`).
 }
 
 

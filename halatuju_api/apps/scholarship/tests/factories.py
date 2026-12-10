@@ -310,12 +310,16 @@ _M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')
 _M0099 = import_module('apps.courses.migrations.0099_grant_scholars_approve')
 _M0100 = import_module('apps.courses.migrations.0100_store_org_admin_powers')
 _M0101 = import_module('apps.courses.migrations.0101_grant_scholars_manage')
+_M0106 = import_module('apps.courses.migrations.0106_grant_students_manage')
 #: M3c: the list a live organisation admin row stored after 0098 then 0099 (0099 APPENDS
 #: `scholars.approve`, so it sits last, not in catalogue order). `make_admin(..., pre_m4a=True)` makes it.
 ORG_ADMIN_PRE_M4A = (*_M0098.PLANNED[0], _M0099.KEY)
 #: M4a: the list a live organisation admin row stores after 0100 too (0100 APPENDS `organisation.admin`
-#: last). `make_admin('org_admin')` makes it.
-ORG_ADMIN_MIGRATED = (*ORG_ADMIN_PRE_M4A, _M0100.KEY)
+#: last). `make_admin('org_admin', pre_td921=True)` makes it.
+ORG_ADMIN_PRE_TD921 = (*ORG_ADMIN_PRE_M4A, _M0100.KEY)
+#: TD-921: and after 0106 (it inserts `students.manage` before any mentor part, so last on a row without one).
+#: `make_admin('org_admin')` makes it.
+ORG_ADMIN_MIGRATED = (*ORG_ADMIN_PRE_TD921, _M0106.KEY)
 #: M4a (owner 2026-11-19): the ONE owner-ruled change to what an organisation admin's v2 keys READ. The four
 #: money switches become display-only for them (their gates read the old `payments_*` keys and the powers)
 #: and the powers key itself is read. The "nobody changes" tests apply it to the old read and to nothing else.
@@ -329,7 +333,7 @@ def m4a_display(keys):
 
 
 def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False, uid=None, pre_m2b=False,
-               pre_m3=False, pre_m4a=False, pre_s4=False, joined=True, **kw):
+               pre_m3=False, pre_m4a=False, pre_s4=False, pre_td921=False, joined=True, **kw):
     """A ``PartnerAdmin``. ``role`` is any of ``PartnerAdmin.ROLE_CHOICES``; ``super_admin=True``
     sets the platform-super flag (which most permission code reads instead of the role).
 
@@ -361,6 +365,10 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     (``pre_m4a`` implies it): the row as it stood before 0101, which is ALSO the shape of a team member newly
     invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off). S6b A2:
     the row has SIGNED IN (`first_seen_at` now; only a member holds keys): ``first_seen_at=None`` is an invitee.
+
+    ⚠ TD-921: then 0106 gives "Manage applications" (`students.manage`) to every list holding
+    `students.approve` (`0106.plan_row`), as every live stored list holds it after the data step.
+    ``pre_td921=True`` stops before 0106 (the earlier ``pre_*`` flags imply it): a holder of approve alone.
 
     ⚠ S6b: the TABLES READ STORED MEMBERSHIP. A labelled team row is made JOINED — the open
     `TeamRoleMembership` rows the D1 seed gives that label and keys (`staff_membership.seat_roles`), as a
@@ -404,10 +412,10 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
             admin.permissions = plan[1]
     if not (pre_m2b or pre_m3) and not super_admin:
         steps = (_M0098, _M0099) if pre_m4a else (_M0098, _M0099, _M0100) if pre_s4 \
-            else (_M0098, _M0099, _M0100, _M0101)
+            else (_M0098, _M0099, _M0100, _M0101) if pre_td921 else (_M0098, _M0099, _M0100, _M0101, _M0106)
         for step in steps:
             plan = step.plan_row(admin.role, admin.permissions)
-            if plan is not None:            # 0098-0100: (before, after); 0101: (kind, before, after)
+            if plan is not None:            # 0098-0100: (before, after); 0101, 0106: (kind, before, after)
                 PartnerAdmin.objects.filter(pk=admin.pk).update(permissions=plan[-1])
                 admin.permissions = plan[-1]
     if gifts:

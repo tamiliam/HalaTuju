@@ -29,6 +29,7 @@ from ..status_lock import StatusRefused, lock_application_for
 
 from .applications import _detail_payload
 from .base import _AdminBase
+from .manage_gates import may_reopen   # TD-921: reopen and cancel-reopen
 from .verdict_metrics import AdminVerdictMetricsView  # moved (TD-921 P0), re-exported
 from .qc_checks import _accept_absolute_stop, _not_awaiting_qc, _overall
 
@@ -205,20 +206,20 @@ class AdminRecordVerdictView(_AdminBase):
 
 
 class AdminReopenDecisionView(_AdminBase):
-    """POST .../<pk>/reopen-decision/ {reason} — SUPER-ONLY. Reverse a recorded
-    decision to correct a reviewer error: holds the sponsor profile from the pool
-    (unpublishes), opens a DecisionReopen audit row attributed to the assigned
-    reviewer, and unlocks the decision panel + reviewer dropdown. A reason is
-    required (a reopen asserts a reviewer error)."""
+    """POST .../<pk>/reopen-decision/ {reason} — reverse a recorded decision to correct a
+    reviewer error: holds the sponsor profile from the pool (unpublishes), opens a DecisionReopen
+    audit row attributed to the assigned reviewer, and unlocks the decision panel + reviewer
+    dropdown. A reason is required (a reopen asserts a reviewer error).
+    WHO (TD-921, owner "921 ok"; was super only): the case read first (`_scoped_application`: 404
+    cross-org, 403 out of scope), then `manage_gates.may_reopen` (a super, or "Manage applications"
+    in the own organisation), else 403. The QC send-back reopen is another door, untouched."""
     def post(self, request, pk):
-        admin = self.get_admin(request)
-        if not admin:
-            return self._deny()
-        if not self.has_role(admin, 'super'):
-            return self._deny_role()
         app, _err = self._scoped_application(request, pk)
         if _err:
             return _err
+        admin = self.get_admin(request)
+        if not may_reopen(admin, app):
+            return self._deny_role()
         try:
             reopen_service.reopen_decision(
                 app, by_admin=admin, reason=request.data.get('reason'))
@@ -483,18 +484,17 @@ class AdminQcDecisionView(_AdminBase):
 
 
 class AdminCancelReopenView(_AdminBase):
-    """POST .../<pk>/cancel-reopen/ — SUPER-ONLY. Close a reopen with NO change:
-    restore the profile to its prior published state and re-lock the panel. Does
-    NOT count as a reviewer correction (counting model B)."""
+    """POST .../<pk>/cancel-reopen/ — close a reopen with NO change: restore the profile to
+    its prior published state and re-lock the panel. Does NOT count as a reviewer correction
+    (counting model B). WHO: the reopen's own rule (TD-921: it goes with reopen), in the same
+    order — `_scoped_application`, then `manage_gates.may_reopen`, else 403."""
     def post(self, request, pk):
-        admin = self.get_admin(request)
-        if not admin:
-            return self._deny()
-        if not self.has_role(admin, 'super'):
-            return self._deny_role()
         app, _err = self._scoped_application(request, pk)
         if _err:
             return _err
+        admin = self.get_admin(request)
+        if not may_reopen(admin, app):
+            return self._deny_role()
         try:
             reopen_service.cancel_reopen(app)
         except reopen_service.ReopenError as e:

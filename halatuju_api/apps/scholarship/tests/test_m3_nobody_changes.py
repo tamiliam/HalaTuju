@@ -38,6 +38,7 @@ from apps.scholarship.tests.factories import (
 M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')
 M0099 = import_module('apps.courses.migrations.0099_grant_scholars_approve')   # M3c: run after 0098
 M0100 = import_module('apps.courses.migrations.0100_store_org_admin_powers')    # M4a: run after 0099
+M0106 = import_module('apps.courses.migrations.0106_grant_students_manage')     # TD-921: run after 0100
 REAL_RESOLVE = sp.resolve
 REAL_EFFECTIVE = v2.effective_v2
 #: The old keys whose holders the payment, withdrawal and review gates count.
@@ -204,11 +205,13 @@ class NobodyChanges(TestCase):
     def migrate(self, a):
         # M3c (D5): 0099 appends `scholars.approve` (the senior letters, until then by role) after 0098.
         # M4a: 0100 appends `organisation.admin` (the powers, until then by role) after 0099.
-        for step in (M0098, M0099, M0100):
+        # TD-921 (owner "921 ok"): 0106 inserts `students.manage` (the lead's new switch) after 0100.
+        # `plan[-1]` is the "after" list in both plan shapes.
+        for step in (M0098, M0099, M0100, M0106):
             a = self.load(a)
             plan = step.plan_row(a.role, a.permissions)
             if plan is not None:
-                PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
+                PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[-1])
         return self.load(a)
 
     def read(self, a):
@@ -260,7 +263,10 @@ class NobodyChanges(TestCase):
         self.assertEqual(self.org_reads(), _a2_org(org_before, gone))
 
     def test_the_two_live_shapes_become_the_planned_lists(self):
-        full = [*sp.ORG_ADMIN_KEYS, *M0098.V2_KEYS, M0099.KEY, M0100.KEY]
+        # TD-921 (owner "921 ok"): `migrate` now ends with 0106, which inserts `students.manage` where its
+        # `with_key` says (the 0106 test pins that place); was the 0100 list as it stood.
+        full = M0106.with_key([*sp.ORG_ADMIN_KEYS, *M0098.V2_KEYS, M0099.KEY, M0100.KEY])
+        self.assertIn('students.manage', full)
         self.assertEqual(self.migrate(self.shapes['org_admin, NULL (live shape 1)']).permissions, full)
         self.assertEqual(self.migrate(self.shapes['org_admin, ["review"] (live shape 2)']).permissions,
                          ['review', *full])

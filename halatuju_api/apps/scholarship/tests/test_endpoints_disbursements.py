@@ -285,13 +285,22 @@ class TestCloseApplication(_FundedCase):
 
     def test_a_tranche_left_scheduled_at_closure_can_no_longer_be_paid(self):
         leftover = self._tranche()
-        self.assertEqual(self._close('withdrawn').status_code, 200)
+        # TD-921 (owner "921 ok"): closing is "Manage applications" (`students.manage`); the org admin holds it.
+        self.assertEqual(self._close('withdrawn', client=authed_client(self.org_admin)).status_code, 200)
         r = self._act(leftover, 'release')
         self.assertEqual((r.status_code, r.json()['error']), (400, 'not_in_programme'))
 
     def test_an_unknown_reason_is_refused_and_the_case_stays_open(self):
-        r = self._close('moved_away')
+        r = self._close('moved_away', client=authed_client(self.org_admin))     # TD-921: the key holder
         self.assertEqual((r.status_code, r.json()['error']), (400, 'bad_reason'))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.status, 'active')
+
+    def test_the_file_manager_without_manage_applications_may_not_close(self):
+        # TD-921 (owner "921 ok"): the `admin` preset (Scholars + Manage scholar files) closed a funded case
+        # before; now only a `students.manage` holder does. Nothing moves.
+        r = self._close('graduated')
+        self.assertEqual(r.status_code, 403, r.content)
         self.app.refresh_from_db()
         self.assertEqual(self.app.status, 'active')
 
@@ -299,8 +308,8 @@ class TestCloseApplication(_FundedCase):
         # TD-352: a never-funded case in play CAN now be closed (test_close_stalled.py); a
         # finished one still cannot.
         declined = make_application('rejected', cohort=self.cohort, reviewer=self.reviewer)
-        # A case that ended before the award is written by a `students.approve` holder (owner,
-        # 18 Nov), so the org admin asks: the refusal is then the closure service's own.
+        # A case that ended before the award is written by a `students.manage` holder (owner,
+        # 18 Nov; TD-921 moved it from `students.approve`), so the org admin asks: the refusal is then the closure service's own.
         r = authed_client(self.org_admin).post(f'{API}applications/{declined.id}/close/',
                                                {'closure_reason': 'withdrawn'}, format='json')
         self.assertEqual((r.status_code, r.json()['error']), (400, 'not_closeable'))

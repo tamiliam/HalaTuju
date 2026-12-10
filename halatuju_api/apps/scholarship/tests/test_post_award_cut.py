@@ -221,7 +221,9 @@ class AReopenedFundedCaseIsNotOpen(_World):
 
 class ACaseThatEndedBeforeTheAward(_World):
     """Owner 18 Nov: a case rejected, withdrawn, expired or closed before the award is written by
-    "Those with 'Reject or close applications' permissions" — `students.approve` — or a super."""
+    "Those with 'Reject or close applications' permissions" — `students.approve` — or a super.
+    TD-921: the key moved to "Manage applications" (`students.manage`); the factory runs courses 0106, which
+    gives it to every `students.approve` holder, so the callers below answer as before."""
 
     def ended(self):
         closed = self.case('recommended')

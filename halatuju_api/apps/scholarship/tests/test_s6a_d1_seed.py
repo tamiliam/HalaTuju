@@ -285,7 +285,8 @@ class DeployOrderSqlTest(TestCase):
         # S6c (TD-663): D1's SQL also spelt the two retired labels; they are compared with their frozen copy
         # (`LEGACY_PRESETS`, what D1 wrote for them), never edited out of the history.
         want.update({role: list(keys) for role, keys in sp.LEGACY_PRESETS.items()})
-        want[sp.LEAD_ROLE] = list(v2.ORG_ADMIN_FULL)
+        # TD-921 ("921 ok"): `students.manage` joined the lead set after D1 ran; D1's history is never edited.
+        want[sp.LEAD_ROLE] = [k for k in v2.ORG_ADMIN_FULL if k != 'students.manage']
         self.assertEqual({role: json.loads(keys) for role, keys in found.items()}, want)
         self.assertIn("'edit_null'", text)
         self.assertIn("'migration'", text)

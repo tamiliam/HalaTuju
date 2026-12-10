@@ -458,7 +458,7 @@ class AdminOrgRejectView(_AdminBase):
             return err
         # Narrow _require_app_write's set (super/org_admin/qc/assignee) to the two org-super
         # roles. Mirrors the vircle_id correction guard in AdminApplicationFlagsView.
-        if not surface_gates.may_decide(admin):   # students.approve (M3b G5)
+        if not surface_gates.may_decide(admin):   # students.approve (M3b G5); TD-921: reject only, unchanged
             return self._deny_role()
         try:
             org_admin_reject(app, admin, request.data.get('comments'))

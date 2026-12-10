@@ -16,6 +16,7 @@ from decimal import Decimal
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses.models import PartnerAdmin
 from apps.scholarship import activity, maintenance
 from apps.scholarship.models import Disbursement, SemesterResult, StudentActivity
 from apps.scholarship.models.activity import EVENT_SUBSTATE_CHANGED
@@ -348,6 +349,12 @@ class TestFileControls(_Scholars):
 
     def test_an_unassigned_scholars_holder_is_offered_the_controls(self):
         c = self._controls(self.officer, self.bala)      # not assigned; POST-AWARD-CUT: `scholars` writes
+        # TD-921 (owner "921 ok"; was (True, True)): closing a file is "Manage applications" now. The file
+        # manager without the switch keeps every other control and is offered no close.
+        self.assertEqual((c['can_set_substate'], 'graduated' in c['close_reasons']), (True, False))
+        PartnerAdmin.objects.filter(pk=self.officer.pk).update(
+            permissions=[*self.officer.permissions, 'students.manage'])
+        c = self._controls(PartnerAdmin.objects.get(pk=self.officer.pk), self.bala)
         self.assertEqual((c['can_set_substate'], 'graduated' in c['close_reasons']), (True, True))
 
     def test_a_reader_who_cannot_write_is_offered_nothing(self):

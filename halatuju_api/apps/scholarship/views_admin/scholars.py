@@ -27,7 +27,7 @@ from rest_framework.response import Response
 
 from apps.courses import public as courses_public
 
-from .. import activity, activity_people, mentor_desk, mentoring, scholars
+from .. import activity, activity_people, mentor_desk, mentoring, scholars, surface_gates
 from ..maintenance_scope import has_file, is_in_maintenance
 from ..models import SemesterResult, StudentActivity
 from .base import LOOK_UP, _AdminBase, may_hold, note_rights, scholars_scope
@@ -181,8 +181,10 @@ class AdminScholarFileView(_ScholarsBase):
             body = {k: v for k, v in body.items() if k not in ('mentor', 'asked_for_help')}
         writes = not as_mentor
         notes = self._note_rights(admin, app)       # S5: the activity POST's own rule, a mentor's too
+        can_write = writes and self._can_review_app(admin, app)
         return Response({**body, 'mentor_view': as_mentor, 'controls': scholars.controls(
-            app, can_write=writes and self._can_review_app(admin, app),
+            app, can_write=can_write,
+            can_close=can_write and surface_gates.may_manage_applications(admin),   # TD-921: the close door
             can_hold=writes and may_hold(admin, app),            # S4: the offer equals the door
             can_review_results=writes and self._may_write_file(admin, app),
             can_write_activity=bool(notes.kinds), can_mark_staff_only=notes.may_mark_staff_only)})

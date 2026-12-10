@@ -127,7 +127,7 @@
       "super",
       "org_admin_a"
      ],
-     "why": "TD-352: a pre-award close is an organisation admin's or a super's"
+     "why": "TD-352, TD-921: a pre-award close needs Manage applications (students.manage), which an organisation admin holds (0106) and a super passes"
     },
     "POST api/v1/admin/scholarship/applications/<int:pk>/reject-before-interview/": {
      "allow": [
@@ -189,6 +189,13 @@
     "admin_a"
    ],
    "except": {
+    "POST api/v1/admin/scholarship/applications/<int:pk>/close/": {
+     "allow": [
+      "super",
+      "org_admin_a"
+     ],
+     "why": "TD-921: a close past the award needs Manage applications (students.manage) as well as the write rule, so admin_a (Manage scholar files, no students.manage) is refused 403"
+    },
     "POST api/v1/admin/scholarship/applications/<int:pk>/finalise-profile/": {
      "allow": [
       "super",
@@ -1167,27 +1174,29 @@
    "route": "api/v1/admin/scholarship/applications/<int:pk>/cancel-reopen/",
    "method": "post",
    "allow": [
-    "super"
-   ],
-   "hide": [],
-   "object": null,
-   "flags": [],
-   "note": ""
-  },
-  {
-   "route": "api/v1/admin/scholarship/applications/<int:pk>/close/",
-   "method": "post",
-   "allow": [
     "super",
-    "org_admin_a",
-    "admin_a"
+    "org_admin_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a; refused to qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "TD-921: Manage applications (students.manage) reopens, inside the organisation fence (was super only); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/close/",
+   "method": "post",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "TD-921: a close needs Manage applications (students.manage) at every stage, so admin_a (Manage scholar files, no students.manage) no longer closes the active app_a; object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/disbursements/",
@@ -1580,12 +1589,15 @@
    "route": "api/v1/admin/scholarship/applications/<int:pk>/reopen-decision/",
    "method": "post",
    "allow": [
-    "super"
+    "super",
+    "org_admin_a"
    ],
-   "hide": [],
-   "object": null,
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
    "flags": [],
-   "note": ""
+   "note": "TD-921: Manage applications (students.manage) reopens, inside the organisation fence (was super only); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/reporting-date/",
