@@ -20,7 +20,7 @@ ACCEPTANCE_DISABLED = 'award_acceptance_disabled'
 
 
 def award_acceptance_enabled():
-    """The AWARD_ACCEPTANCE_ENABLED switch, read the same way the award view's GET reads it."""
+    """The AWARD_ACCEPTANCE_ENABLED switch: the one reader (the award view's GET and POST both call it)."""
     from django.conf import settings as _settings
     return getattr(_settings, 'AWARD_ACCEPTANCE_ENABLED', False)
 

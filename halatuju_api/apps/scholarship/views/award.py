@@ -247,13 +247,15 @@ class StudentAwardView(APIView):
                 finalising = True
                 app = app or pend
         from django.conf import settings as _award_settings
+        from ..sponsorship.acceptance import award_acceptance_enabled
         payload = {
             'offer': StudentAwardSerializer(offer).data if offer else None,
             'finalising': finalising,
             'is_minor': is_minor(app.profile) if (app and app.profile) else False,
             # Gates the "View my award" panel on /scholarship/application. OFF = the accept +
-            # onboarding flow isn't exposed yet (the student is invited by email later).
-            'acceptance_enabled': getattr(_award_settings, 'AWARD_ACCEPTANCE_ENABLED', False),
+            # onboarding flow isn't exposed yet (the student is invited by email later). Read through
+            # the same helper the POST refuses with, so the panel and the refusal cannot drift.
+            'acceptance_enabled': award_acceptance_enabled(),
             # TD-291: the page asks for the signed agreement only when this is on; the agreement
             # route 404s while it is off, and every page load used to ask it anyway.
             'agreement_enabled': getattr(_award_settings, 'BURSARY_AGREEMENT_ENABLED', False),

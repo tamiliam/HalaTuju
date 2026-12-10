@@ -7,10 +7,18 @@ the award views' other switched-off refusals, ``bursary_disabled``) and again in
 it. A refusal writes nothing: the sponsorship row, the case status, the pool, the sponsor's balance,
 the consents and the mail outbox are all as they were. With the switch on, accept and decline work as
 before. The suite runs with the switch ON (``conftest._award_acceptance_on``); these tests turn it off.
+The guard ``test_award_acceptance_live_default_is_off`` proves the REAL default (``settings/base.py``,
+read with the env var removed) is OFF, so the suite's fixture can never hide a flipped default.
 
 Synthetic data only (helpers from ``test_sponsorship``).
 """
+import ast
+import importlib.util
+import os
 from decimal import Decimal
+from pathlib import Path
+
+import pytest
 
 from django.core import mail
 from django.test import TestCase, override_settings
@@ -154,3 +162,44 @@ class TestSwitchOnUnchanged(_OfferedAward):
         Donation.objects.create(sponsor=sponsor2, amount=Decimal('3000'), programme=_gift())
         svc.fund_student(sponsor2, other)
         self.assertEqual(svc.respond_to_award(other, action='decline').status, 'lapsed')
+
+
+# --- The live default is OFF (lead ruling: the suite's session fixture turns it ON, so prove the real one) ---
+
+SETTINGS_DIR = Path(__file__).resolve().parents[3] / 'halatuju' / 'settings'
+SWITCH = 'AWARD_ACCEPTANCE_ENABLED'
+
+
+def _assigns_switch(path):
+    """True when one settings file assigns ``AWARD_ACCEPTANCE_ENABLED`` at top level."""
+    tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+    return any(isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == SWITCH
+                                                    for t in node.targets) for node in tree.body)
+
+
+def test_award_acceptance_live_default_is_off(monkeypatch):
+    """The guard: ``settings/base.py`` itself, loaded fresh with the env var REMOVED, sets the switch False.
+
+    It reads a fresh copy of base.py (a throwaway module, never ``django.conf.settings``, where the
+    suite's fixture turns the switch on), with ``AWARD_ACCEPTANCE_ENABLED`` deleted from this process's
+    env, so a machine that sets it can neither pass nor fail this test. Fails if anyone flips the
+    default to on (``'1'`` as the fallback, ``= True``, or a truthy list that accepts the empty string)."""
+    monkeypatch.delenv(SWITCH, raising=False)
+    spec = importlib.util.spec_from_file_location('_award_default_probe_base', SETTINGS_DIR / 'base.py')
+    fresh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fresh)
+    assert fresh.AWARD_ACCEPTANCE_ENABLED is False
+    # Production and development take base.py's value unchanged: neither may set the switch itself.
+    assert _assigns_switch(SETTINGS_DIR / 'base.py')
+    for name in ('production.py', 'development.py', '__init__.py'):
+        assert not _assigns_switch(SETTINGS_DIR / name), f'settings/{name} sets {SWITCH}'
+
+
+def test_suite_fixture_saw_the_switch_off(_award_acceptance_on):
+    """The value the settings held before ``conftest._award_acceptance_on`` turned the switch on.
+
+    It is the real loaded setting, so it follows this machine's env: when the env var is set, that value
+    is the env's (honestly not the default), the test skips and the source guard above is the proof."""
+    if SWITCH in os.environ:
+        pytest.skip(f'{SWITCH} is set in this env; the default is proven by the source guard')
+    assert _award_acceptance_on is False
