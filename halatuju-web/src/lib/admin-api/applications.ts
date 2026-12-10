@@ -314,7 +314,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   rejected_by_unassigned?: boolean | null
   // TD-483 / S1: the doors' answers for THIS viewer, on the detail read and every write reply carrying the
   // case (`_detail_payload`). qc_refusal: the QC door's refusal code (null = may decide, or not a QC case).
-  qc_refusal?: string | null; can_qc?: boolean; can_close_pre_award?: boolean
+  qc_refusal?: string | null; can_qc?: boolean; can_close_pre_award?: boolean; can_reopen_decision?: boolean
   can_write?: boolean; can_cancel_decline?: boolean; can_tranche?: boolean; case_stage?: 'open' | 'past_award' | 'pre_award_end'
   // A1.13b: the case's latest award-withdrawal request and this viewer's step (`award_withdrawal_chain.
   // payload_for`). Null (or absent) unless the case is awarded or recommended and there is something to show.

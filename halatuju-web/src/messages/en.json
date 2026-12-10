@@ -9140,12 +9140,16 @@
         "desc": "Never to yourself."
       },
       "approveAwards": {
-        "name": "Reject or close applications",
-        "desc": "Stop an application before an award."
+        "name": "Reject applications",
+        "desc": "Turn down a shortlisted applicant before an award."
+      },
+      "manageApplications": {
+        "name": "Manage applications",
+        "desc": "Close an application before or after an award, reopen a recorded decision, and let a student upload more copies of a document."
       },
       "scholarsApprove": {
         "name": "Manage scholar files",
-        "desc": "Review results, add activity notes, decide thank-you messages, send and withdraw letters (suspension and termination included), and update or close a scholar's file. Brings View scholars."
+        "desc": "Review results, add activity notes, decide thank-you messages, send and withdraw letters (suspension and termination included), and update a scholar's file. Brings View scholars."
       }
     },
     "permV2": {

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * The Decision card's header control for a super: Reopen a recorded decision — or, while a
+ * The Decision card's header control for whoever the server lets reopen (can_reopen_decision): Reopen a recorded decision — or, while a
  * decline's email is still embargoed, the existing "cancel the pending decline" in its place,
  * because the api refuses that reopen (`decline_pending`, TD-349). The rule is
  * `decisionReopenOffer`; this only draws it.
@@ -12,18 +12,18 @@ import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import type { T } from './shared'
 
 export function ReopenHeaderControl({
-  app, t, busy, decisionLocked, isSuper, hidden, onReopen, onCancelDecline,
+  app, t, busy, decisionLocked, canReopen, hidden, onReopen, onCancelDecline,
 }: {
   app: AdminScholarshipDetail
   t: T
   busy: string
   decisionLocked: boolean
-  isSuper: boolean
+  canReopen: boolean
   hidden: boolean
   onReopen: () => void
   onCancelDecline: () => void
 }) {
-  const offer = decisionReopenOffer({ decisionLocked, isSuper, declinePending: isDeclinePending(app) })
+  const offer = decisionReopenOffer({ decisionLocked, canReopen, declinePending: isDeclinePending(app) })
   if (offer === 'cancelPendingDecline') {
     return (
       <button onClick={onCancelDecline} disabled={busy === 'cooloff'}

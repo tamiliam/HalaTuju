@@ -46,6 +46,8 @@ export const DOOR_KEYS = {
   assign: ['students.edit'],
   students_write: ['students.edit'],
   decide: ['students.approve'],
+  // TD-921: Manage applications, the close / reopen switch (API `staff_tables.DOOR_KEYS`).
+  manage_applications: ['students.manage'],
   sponsor_vet: ['sponsors.approve'],
   billing_read: ['billing.view'],
   billing_write: ['billing.edit'],

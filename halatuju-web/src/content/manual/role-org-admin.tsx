@@ -426,8 +426,8 @@ export const roleOrgAdmin: ManualChapter = {
         (organisation admins and super admins) has two columns: <strong>Reviewer score</strong>, how often the AI agreed with
         the reviewer&rsquo;s own call, and <strong>QC score</strong>, how often the AI agreed with the final
         recorded call after QC. Both score the AI, not the person. Only cases QC accepted count for the QC score
-        (a case sent back or rejected does not, nor do QC checks made before this record began; if a super admin
-        reopens a decided case and no new verdict is recorded, the earlier QC accept still counts), so it shows a
+        (a case sent back or rejected does not, nor do QC checks made before this record began; if a decided case is
+        reopened and no new verdict is recorded, the earlier QC accept still counts), so it shows a
         dash until QC has accepted one of that reviewer&rsquo;s cases. An <strong>AI score</strong> card (the score and how many
         applications it covers) is the last card with the Applications figures here, and the last card in the
         row at the top of the Programmes page. Super admins, organisation admins, admins who see every case and
@@ -564,13 +564,28 @@ export const roleOrgAdmin: ManualChapter = {
       ),
     },
     {
+      anchor: 'org-admin-manage-applications',
+      title: 'Manage applications',
+      body: (
+        <>The <strong>Manage applications</strong> switch (Team, then Permissions, under Applications) lets
+        someone:
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li><strong>Close an application</strong>, before the award or after it.</li>
+            <li><strong>Reopen a recorded decision</strong>, and <strong>cancel that reopen</strong>.</li>
+            <li><strong>Allow a student extra uploads</strong> for one document &mdash; up to 4 at a time, and 8 in
+            total for that document.</li>
+          </ul>
+        You hold it, and you can give it to a team member. <strong>Reject applications</strong> is a separate
+        switch that only turns down a shortlisted applicant.</>
+      ),
+    },
+    {
       anchor: 'org-admin-what-stays-platform',
       title: 'What stays with the platform',
       body: (
         <>So expectations are clear, a few powers are deliberately kept with the HalaTuju platform team (not any
         organisation role):
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li><strong>Reopening a recorded decision</strong> (and cancelling a reopen).</li>
             <li><strong>Setting the award amount</strong> — a reviewer recommends; the amount is fixed by
             pathway. (The <strong>Approve payment runs</strong> switch approves payment runs —
             it does not set award amounts.)</li>

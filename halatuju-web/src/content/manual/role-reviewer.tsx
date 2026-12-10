@@ -328,7 +328,7 @@ export const roleReviewer: ManualChapter = {
         SPACE breaks the rule for every gift).</span>
           <span className="mt-2 block rounded-lg border border-caution-200 bg-caution-50 p-3"><strong>Save is a
           one-way step from your side.</strong> It records the decision and sends the case on for QC; only a
-          super-admin can reopen it afterwards. Check the facts before you save.</span>
+          someone with <em>Manage applications</em> can reopen it afterwards. Check the facts before you save.</span>
           <span className="mt-2 block">A <strong>Recommend</strong> goes on to QC only if the application is
         complete enough. Once the student has submitted and the case is with you for interview, that means three
         things the student can still fix in the Action Centre: the <strong>documents</strong>, the

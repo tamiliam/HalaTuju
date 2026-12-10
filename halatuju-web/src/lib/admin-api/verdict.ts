@@ -151,7 +151,7 @@ export interface QcDecisionPayload {
   fact_checks?: Record<string, 'agreed' | 'disagreed'>
 }
 
-/** Reverse a recorded decision (super-only): holds the sponsor profile from the pool
+/** Reverse a recorded decision (needs Manage applications): holds the sponsor profile from the pool
  *  and unlocks the decision panel. `reason` is required (a reopen asserts a reviewer error). */
 export async function reopenDecision(id: number, reason: string, options?: ApiOptions) {
   return adminMutate<AdminScholarshipDetail>(

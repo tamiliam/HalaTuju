@@ -93,7 +93,7 @@
    "basics-confidentiality:confidentiality,your-account,my-activity,getting-help",
    "role-reviewer:reviewer-overview,reviewer-profile,reviewer-your-applicants,reviewer-scholars,reviewer-working-a-case,reviewer-profile-card,reviewer-queries,reviewer-scheduling,reviewer-interview-stage,reviewer-decision,reviewer-pause",
    "role-qc:qc-what-it-is,qc-overview,qc-accept-reopen,qc-gap-floor,qc-review-all,qc-no-conflict",
-   "role-org-admin:org-admin-overview,org-admin-scholars,org-admin-team,org-admin-permissions,org-admin-assigning,org-admin-acting,org-admin-sponsors,org-admin-sponsor-record,org-admin-sponsor-emails,org-admin-administration,org-admin-timings,org-admin-apply-link,org-admin-payments,org-admin-payments-signing,org-admin-guardian-contact,org-admin-parent-call,org-admin-what-stays-platform",
+   "role-org-admin:org-admin-overview,org-admin-scholars,org-admin-team,org-admin-permissions,org-admin-assigning,org-admin-acting,org-admin-sponsors,org-admin-sponsor-record,org-admin-sponsor-emails,org-admin-administration,org-admin-timings,org-admin-apply-link,org-admin-payments,org-admin-payments-signing,org-admin-guardian-contact,org-admin-parent-call,org-admin-manage-applications,org-admin-what-stays-platform",
    "role-admin-general:admin-general-remit,admin-general-what-you-see,admin-general-scholars,admin-general-overview,admin-general-spending,admin-general-money,admin-general-why-no-buttons",
    "role-finance:finance-remit,finance-where,finance-checking,finance-not-right,finance-three-signers,finance-funding-summary,finance-overview,finance-cannot",
    "help-getting-help:help-faq,help-contact"
@@ -209,7 +209,7 @@
    "basics-confidentiality:confidentiality,your-account,my-activity,getting-help",
    "role-reviewer:reviewer-overview,reviewer-profile,reviewer-your-applicants,reviewer-scholars,reviewer-working-a-case,reviewer-profile-card,reviewer-queries,reviewer-scheduling,reviewer-interview-stage,reviewer-decision,reviewer-pause",
    "role-qc:qc-what-it-is,qc-overview,qc-accept-reopen,qc-gap-floor,qc-review-all,qc-no-conflict",
-   "role-org-admin:org-admin-overview,org-admin-scholars,org-admin-team,org-admin-permissions,org-admin-assigning,org-admin-acting,org-admin-sponsors,org-admin-sponsor-record,org-admin-sponsor-emails,org-admin-administration,org-admin-timings,org-admin-apply-link,org-admin-payments,org-admin-payments-signing,org-admin-guardian-contact,org-admin-parent-call,org-admin-what-stays-platform",
+   "role-org-admin:org-admin-overview,org-admin-scholars,org-admin-team,org-admin-permissions,org-admin-assigning,org-admin-acting,org-admin-sponsors,org-admin-sponsor-record,org-admin-sponsor-emails,org-admin-administration,org-admin-timings,org-admin-apply-link,org-admin-payments,org-admin-payments-signing,org-admin-guardian-contact,org-admin-parent-call,org-admin-manage-applications,org-admin-what-stays-platform",
    "role-admin-general:admin-general-remit,admin-general-what-you-see,admin-general-scholars,admin-general-overview,admin-general-spending,admin-general-money,admin-general-why-no-buttons",
    "role-finance:finance-remit,finance-where,finance-checking,finance-not-right,finance-three-signers,finance-funding-summary,finance-overview,finance-cannot",
    "help-getting-help:help-faq,help-contact"
@@ -328,7 +328,7 @@
    "basics-confidentiality:confidentiality,your-account,my-activity,getting-help",
    "role-reviewer:reviewer-overview,reviewer-profile,reviewer-your-applicants,reviewer-scholars,reviewer-working-a-case,reviewer-profile-card,reviewer-queries,reviewer-scheduling,reviewer-interview-stage,reviewer-decision,reviewer-pause",
    "role-qc:qc-what-it-is,qc-overview,qc-accept-reopen,qc-gap-floor,qc-review-all,qc-no-conflict",
-   "role-org-admin:org-admin-overview,org-admin-scholars,org-admin-team,org-admin-permissions,org-admin-assigning,org-admin-acting,org-admin-sponsors,org-admin-sponsor-record,org-admin-sponsor-emails,org-admin-administration,org-admin-timings,org-admin-apply-link,org-admin-payments,org-admin-payments-signing,org-admin-guardian-contact,org-admin-parent-call,org-admin-what-stays-platform",
+   "role-org-admin:org-admin-overview,org-admin-scholars,org-admin-team,org-admin-permissions,org-admin-assigning,org-admin-acting,org-admin-sponsors,org-admin-sponsor-record,org-admin-sponsor-emails,org-admin-administration,org-admin-timings,org-admin-apply-link,org-admin-payments,org-admin-payments-signing,org-admin-guardian-contact,org-admin-parent-call,org-admin-manage-applications,org-admin-what-stays-platform",
    "role-admin-general:admin-general-remit,admin-general-what-you-see,admin-general-scholars,admin-general-overview,admin-general-spending,admin-general-money,admin-general-why-no-buttons",
    "role-finance:finance-remit,finance-where,finance-checking,finance-not-right,finance-three-signers,finance-funding-summary,finance-overview,finance-cannot",
    "help-getting-help:help-faq,help-contact"

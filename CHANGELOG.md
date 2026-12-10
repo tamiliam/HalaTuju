@@ -49,6 +49,10 @@ Bug Fix (money). `AWARD_ACCEPTANCE_ENABLED` (off on live) used to hide only the 
 
 Test default (lead ruling): the suite's switch-on fixture is test-only and the live default stays OFF; the guard `test_award_acceptance_live_default_is_off` loads a fresh copy of `settings/base.py` with the env var removed and fails if the default is ever flipped to on, every test of OFF behaviour sets OFF itself, and the award GET now reads the switch through the same `award_acceptance_enabled()` helper as the POST.
 
+### feat: TD-921 sprint P2 - web for Manage applications (2026-12-10, branch td921, not live)
+
+- **Web follows the served flags.** New switch `students.manage` ("Manage applications") in Team > Permissions, door `manage_applications`; "Reject or close applications" is now "Reject applications" (en/ms/ta); Reopen, Cancel reopen and the Close card (both stages) draw only from the served `can_reopen_decision` / `can_close_pre_award`, never the role; Guide and FAQ updated; a caller from another organisation now gets 404 (not 403) on reopen and cancel-reopen, by design (the web shows only the server's message, nothing branches on the status).
+
 ### feat: S6d sprint part 1 - the Mentor switches and D4 (2026-12-09, branch access-s6d, not live)
 
 ACCESS-BY-SWITCHES S6d, owner ruling Q6 (6 Dec); closes TD-919. Brief `docs/plans/2026-12-06-s6-membership-brief.md`; deploy order `docs/plans/s6d-deploy-order.md`. Server only; the Mentor box on the Permissions tab is part 2. No migration.

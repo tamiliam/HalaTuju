@@ -204,7 +204,7 @@ export function useVerdict(ctx: CockpitCtx, genLang: string) {
     }
   }
 
-  // Reverse a recorded decision (super-only). Reopening HOLDS the sponsor profile from
+  // Reverse a recorded decision (served can_reopen_decision). Reopening HOLDS the sponsor profile from
   // the pool and unlocks the panel; a reason is required (it asserts a reviewer error).
   const doReopenDecision = async () => {
     if (!token || !reopenReason.trim()) return

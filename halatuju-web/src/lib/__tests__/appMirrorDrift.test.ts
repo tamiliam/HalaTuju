@@ -162,7 +162,7 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
     // One classification (`staff_lifecycle.case_stage`): open, past the award, or ended before it.
     expect(rule).toContain('stage = case_stage(app, status)')
     expect(rule).toContain('return may_write_file(admin, app)')
-    expect(rule).toContain('return surface_gates.may_decide(admin)')
+    expect(rule).toContain('return surface_gates.may_manage_applications(admin) and reads_application(admin, app)')   // TD-921: was may_decide
     // The cancel-decline door (owner 17 Nov) and the tranche door are served too, beside `can_write`.
     expect(rule).toContain('return may_write_case(admin, app, status=back_to)')
     expect(rule).toContain('can_write = may_write_case(admin, app)')
@@ -173,12 +173,13 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
     // The tranche door refuses on the same predicate the flag serves.
     expect(readApi('apps/scholarship/views_admin/lifecycle.py')).toContain('if tranche_key_held(admin, app):')
     const view = web('src/app/admin/scholarship/[id]/view.tsx')
-    expect(view).toContain("served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, caseOpen: app.case_stage === 'open' }")
+    expect(view).toContain("served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, caseOpen: app.case_stage === 'open' }")
     expect(view).toContain('const canWrite = served.current.write, canTranche = served.current.tranche, canQc = served.current.qc')
     // S1 (TD-664 a-c): the QC door, the pre-award close door and the case's stage are served beside them,
     // and every write reply that carries the case serves them too (`_detail_payload`).
     expect(rule).toContain("'can_qc': may_qc(admin)")
-    expect(rule).toContain("'can_close_pre_award': can_write and surface_gates.may_decide(admin)")
+    expect(rule).toContain("'can_close_pre_award': can_write and surface_gates.may_manage_applications(admin)")
+    expect(rule).toContain("'can_reopen_decision': may_reopen(admin, app)")
     expect(rule).toContain("'case_stage': case_stage(app)}")
     expect(view).not.toContain("hasPerm(role, 'qc')")
     expect(view).not.toContain("holdsDoor(role, 'decide')")

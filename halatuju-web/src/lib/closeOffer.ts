@@ -37,14 +37,15 @@ export interface CloseOffer {
 }
 
 /**
- * `canClosePreAward` — the server's served `can_close_pre_award` (S1, TD-664 a): the same
- * `surface_gates.may_decide` the close door (`AdminCloseApplicationView`) asks before a PRE-award close.
- * For anyone else the card is not offered there at all rather than showing a button that answers 403.
+ * `canClose` — the server's served `can_close_pre_award` (S1, TD-664 a; TD-921: the write rule AND the
+ * Manage applications key): the one answer the close door asks, before AND after an award. It gates BOTH
+ * stages, so the card is never key-blind. For anyone else the card is not offered rather than showing a
+ * button that answers 403.
  */
-export function closeOffer(status: string, canClosePreAward: boolean): CloseOffer {
+export function closeOffer(status: string, canClose: boolean): CloseOffer {
   if ((PRE_AWARD_STATUSES as readonly string[]).includes(status)) {
     // TD-488: shortlisted / profile_complete / interviewing / interviewed are declined, not closed.
-    return canClosePreAward && (PRE_AWARD_CLOSEABLE as readonly string[]).includes(status)
+    return canClose && (PRE_AWARD_CLOSEABLE as readonly string[]).includes(status)
       ? { show: true, preAward: true, reasons: PRE_AWARD_REASONS }
       : { show: false, preAward: true, reasons: [] }
   }
@@ -53,7 +54,8 @@ export function closeOffer(status: string, canClosePreAward: boolean): CloseOffe
   // not offered rather than show a button that always refuses (TD-363).
   if (status === 'awarded') return { show: false, preAward: false, reasons: [] }
   if ((POST_AWARD_STATUSES as readonly string[]).includes(status)) {
-    return { show: true, preAward: false, reasons: POST_AWARD_REASONS }
+    return canClose ? { show: true, preAward: false, reasons: POST_AWARD_REASONS }
+      : { show: false, preAward: false, reasons: [] }
   }
   return { show: false, preAward: false, reasons: [] }
 }

@@ -208,7 +208,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
     {
       q: <>Can I undo a decision after I Save?</>,
       a: <>Not as a reviewer — <strong>Save is final from your side</strong>. If something needs changing, contact
-        the HalaTuju team (<strong>help@halatuju.xyz</strong>); a super-admin can reopen the case. Check the facts
+        the HalaTuju team (<strong>help@halatuju.xyz</strong>); someone with <em>Manage applications</em> can reopen the case. Check the facts
         before you save.</>,
     },
     {

@@ -1,5 +1,5 @@
 /**
- * TD-349 — the Decision card never offers a super a Reopen the api refuses.
+ * TD-349 — the Decision card never offers anyone a Reopen the api refuses.
  *
  * The rule (`decisionReopenOffer`). The DRIFT half — the api's refusal read from `reopen.py` — is
  * `decisionReopenOfferDrift.test.ts`.
@@ -22,22 +22,22 @@ describe('isDeclinePending — either marker, as the api reads it', () => {
 
 describe('decisionReopenOffer', () => {
   const cases: Array<[boolean, boolean, boolean, ReturnType<typeof decisionReopenOffer>]> = [
-    // decisionLocked, isSuper, declinePending → offer
+    // decisionLocked, canReopen, declinePending → offer
     [true, true, false, 'reopen'],
     [true, true, true, 'cancelPendingDecline'],   // the api would refuse the reopen
-    [true, false, false, null],                    // reopen is super-only
+    [true, false, false, null],                    // reopen needs the served can_reopen_decision
     [true, false, true, null],                     // (the header banner still offers the cancel)
     [false, true, false, null],                    // nothing recorded / already reopened
     [false, true, true, null],
   ]
-  test.each(cases)('locked=%s super=%s pending=%s → %s', (decisionLocked, isSuper, declinePending, want) => {
-    expect(decisionReopenOffer({ decisionLocked, isSuper, declinePending })).toBe(want)
+  test.each(cases)('locked=%s canReopen=%s pending=%s → %s', (decisionLocked, canReopen, declinePending, want) => {
+    expect(decisionReopenOffer({ decisionLocked, canReopen, declinePending })).toBe(want)
   })
 
   test('a pending decline never yields a Reopen, whoever asks', () => {
     for (const decisionLocked of [true, false]) {
-      for (const isSuper of [true, false]) {
-        expect(decisionReopenOffer({ decisionLocked, isSuper, declinePending: true })).not.toBe('reopen')
+      for (const canReopen of [true, false]) {
+        expect(decisionReopenOffer({ decisionLocked, canReopen, declinePending: true })).not.toBe('reopen')
       }
     }
   })

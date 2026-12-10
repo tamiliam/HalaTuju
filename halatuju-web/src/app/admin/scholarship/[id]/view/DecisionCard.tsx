@@ -21,7 +21,7 @@ import { decisionBarShows } from './DecisionBar'
 import { AlertLine, DECISION_ALERT_EVENT, DecisionMissingList } from './DecisionMissing'
 
 export function DecisionCard({
-  app, t, busy, canWrite, caseOpen, isSuper, error, decisionLocked, decisionReopened, decisionRecorded, reopenOpen, setReopenOpen, reopenReason, setReopenReason, doReopenDecision, doCancelReopen, doCancelDecline, verdictReason, setVerdictReason, reviewerName, reviewerDate, hasQc, qcName, qcDate, recordedOutcome, doReject, stuckAfterVerdict, officerVerdict, selectApprove, selectDecline, approveReady, decisionReady, missing, hasAssistance, doSave, canSave, verdictMsg, verdictMsgTone,
+  app, t, busy, canWrite, caseOpen, canReopen, error, decisionLocked, decisionReopened, decisionRecorded, reopenOpen, setReopenOpen, reopenReason, setReopenReason, doReopenDecision, doCancelReopen, doCancelDecline, verdictReason, setVerdictReason, reviewerName, reviewerDate, hasQc, qcName, qcDate, recordedOutcome, doReject, stuckAfterVerdict, officerVerdict, selectApprove, selectDecline, approveReady, decisionReady, missing, hasAssistance, doSave, canSave, verdictMsg, verdictMsgTone,
 }: {
   app: AdminScholarshipDetail
   t: T
@@ -29,7 +29,7 @@ export function DecisionCard({
   canWrite: boolean
   /** The served `case_stage === 'open'` (S1): the verdict door's own stage answer. */
   caseOpen: boolean
-  isSuper: boolean
+  canReopen: boolean
   error: string
   decisionLocked: boolean
   decisionReopened: boolean
@@ -106,15 +106,15 @@ export function DecisionCard({
       <div id="decision-section" className="scroll-mt-16 border-b border-ground-100 py-4 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold tracking-tight text-ground-900">{t('admin.scholarship.decision.title')}</h2>
-          {/* Reopen = REVERSE a recorded decision (super-only; asks for a reason first). A pending
+          {/* Reopen = REVERSE a recorded decision (served can_reopen_decision; asks for a reason first). A pending
               decline offers its cancel instead — the api refuses that reopen (TD-349). */}
-          <ReopenHeaderControl app={app} t={t} busy={busy} decisionLocked={decisionLocked} isSuper={isSuper}
+          <ReopenHeaderControl app={app} t={t} busy={busy} decisionLocked={decisionLocked} canReopen={canReopen}
             hidden={reopenOpen} onReopen={() => { setReopenOpen(true); setReopenReason('') }} onCancelDecline={doCancelDecline} />
         </div>
 
         {/* The "why are you reopening?" prompt — a reopen asserts a reviewer error, so a
             reason is required (logged + counted against the reviewer once a change is saved). */}
-        {decisionLocked && isSuper && reopenOpen && (
+        {decisionLocked && canReopen && reopenOpen && (
           <ReasonBox
             title={t('admin.scholarship.recordVerdict.reopenTitle')}
             hint={t('admin.scholarship.recordVerdict.reopenHint')}
@@ -136,7 +136,7 @@ export function DecisionCard({
                 <span className="font-medium">{t('admin.scholarship.recordVerdict.reopenReasonLabel')}:</span> {app.decision_reopen_reason}
               </p>
             )}
-            {isSuper && (
+            {canReopen && (
               <button onClick={doCancelReopen} disabled={!!busy}
                 className="px-3 py-1.5 border border-caution-400 text-caution-900 rounded-lg text-xs hover:bg-caution-100 disabled:opacity-50 max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center">
                 {busy === 'reopen' ? t('common.loading') : t('admin.scholarship.recordVerdict.cancelReopen')}
