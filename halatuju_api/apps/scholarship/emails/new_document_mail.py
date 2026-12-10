@@ -1,7 +1,7 @@
 """The "New on your cases" daily digest to the admin who holds the cases (request #74, 2026-12-10).
 
-Sent once a day (08:00 Malaysia time) by `new_document_digest.run`, ONE email per holder, To = that holder
-only. It replaced the instant per-case email.
+Sent once a day (08:00 Malaysia time) by `new_document_digest.send_daily`, ONE email per holder, To = that
+holder only. It replaced the instant per-case email.
 
 ⚠ IDS AND COUNTS ONLY. No student name, no document, no typed answer: each row says "Case #id", how many
 uploads and explanations, and links to the case, where the reader must sign in.
@@ -51,13 +51,16 @@ def all_cases_link():
     return f'{_P.frontend_url}/admin/scholarship?assigned=me'
 
 
-def build_new_document_digest(cases, day):
-    """``cases`` = ``[(application_id, uploads, explanations), ...]``; ``day`` = the Malaysian date.
-    → ``(subject, text_body, html_body)``. Ids and counts only."""
+def build_new_document_digest(cases, day, since=None):
+    """``cases`` = ``[(application_id, uploads, explanations), ...]``; ``day`` = the Malaysian date;
+    ``since`` = the Malaysian date a catch-up window starts (a holder missed on an earlier day), else None
+    for the usual one-day window ("Since yesterday"). → ``(subject, text_body, html_body)``. Ids and counts
+    only."""
     n = len(cases)
     students = _plural(n, 'student')
     subject = f'New on your cases: {students} ({_day_label(day)})'
-    intro = f'Since yesterday, {students} on your cases sent something new.'
+    when = f'Since {_day_label(since)}' if since else 'Since yesterday'
+    intro = f'{when}, {students} on your cases sent something new.'
 
     text_rows = [f'Case #{app_id}: {counts_line(up, ex)}\n{case_link(app_id)}' for app_id, up, ex in cases]
     text_body = '\n\n'.join(['Good morning', intro, *text_rows,
@@ -99,7 +102,7 @@ def build_new_document_digest(cases, day):
     return subject, text_body, html_body
 
 
-def send_new_document_digest(to_email, *, cases, day):
+def send_new_document_digest(to_email, *, cases, day, since=None):
     """One holder's daily digest. To = that holder only. Best-effort → bool."""
-    subject, text_body, html_body = build_new_document_digest(cases, day)
+    subject, text_body, html_body = build_new_document_digest(cases, day, since)
     return _send_html(to_email, subject, text_body, html_body)
