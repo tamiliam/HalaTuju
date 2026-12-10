@@ -56,6 +56,7 @@ class Command(BaseCommand):
             # and route email to the in-memory backend so we can read it back.
             stack.enter_context(override_settings(
                 BURSARY_AGREEMENT_ENABLED=True,
+                AWARD_ACCEPTANCE_ENABLED=True,   # the accept step is refused while it is off
                 EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
                 FOUNDATION_NOTIFY_EMAIL='foundation.officer@example.test',
                 TWILIO_ACCOUNT_SID='sid', TWILIO_AUTH_TOKEN='tok',

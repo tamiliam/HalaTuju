@@ -74,6 +74,18 @@ def _family_live_at_pinned(monkeypatch):
     yield
 
 
+#: TD-NEW award-decline-after-paid-unguarded: `respond_to_award` and the award POST now refuse accept and
+#: decline while AWARD_ACCEPTANCE_ENABLED is off (its default, and live). The suite's many accept/decline
+#: fixtures and tests walk the switched-ON flow, so the switch is ON for every test, exactly as those tests
+#: behaved before. The tests of the refusal switch it off themselves (`test_award_acceptance_switch.py`).
+#: Session scope, so it is already on when a TestCase's setUpTestData accepts an award.
+@pytest.fixture(autouse=True, scope='session')
+def _award_acceptance_on():
+    from django.test import override_settings
+    with override_settings(AWARD_ACCEPTANCE_ENABLED=True):
+        yield
+
+
 @pytest.fixture(autouse=True, scope='session')
 def _s6b_fixture_rows_are_joined():
     """S6b: the Admins and Reviewers tables read STORED membership. A labelled team row a fixture CREATES

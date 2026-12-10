@@ -304,6 +304,13 @@ class StudentAwardView(APIView):
         return Response(payload)
 
     def post(self, request):
+        from ..sponsorship.acceptance import ACCEPTANCE_DISABLED, award_acceptance_enabled
+        # TD-NEW award-decline-after-paid-unguarded: the switch refuses accept AND decline on the
+        # server, not only in the UI (respond_to_award refuses again for any other caller).
+        disabled = Response({'error': ACCEPTANCE_DISABLED, 'code': ACCEPTANCE_DISABLED},
+                            status=status.HTTP_403_FORBIDDEN)
+        if not award_acceptance_enabled():
+            return disabled
         app = _award_application(request.user_id)
         if app is None:
             return Response({'error': 'no_offer'}, status=status.HTTP_403_FORBIDDEN)
@@ -326,6 +333,8 @@ class StudentAwardView(APIView):
                 guarantor_relationship=request.data.get('guarantor_relationship', '') or '',
             )
         except sponsorship_service.SponsorshipError as e:
+            if e.code == ACCEPTANCE_DISABLED:   # switched off between the check above and the call
+                return disabled
             return Response({'error': e.code}, status=status.HTTP_400_BAD_REQUEST)
         return Response(StudentAwardSerializer(sponsorship).data)
 
