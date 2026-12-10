@@ -70,6 +70,16 @@ class DocumentHelpView(APIView):
         return Response(result)
 
 
+def _bc_looks_like_label(app) -> str:
+    """Request #87: 'father' / 'mother' when the latest birth certificate looks like that parent's
+    own (`student_bc_check`'s ``looks_like``); '' otherwise."""
+    from ..document_snapshot import latest_doc
+    from ..income_engine import student_bc_check
+    bc = latest_doc(app, 'birth_certificate')
+    chk = student_bc_check(bc) if bc is not None else None
+    return (chk or {}).get('looks_like', '') or ''
+
+
 class IncomeClusterHelpView(APIView):
     """GET the SINGLE "Cikgu Gopal" message for one earner's whole income cluster.
 
@@ -140,11 +150,13 @@ class IncomeClusterHelpView(APIView):
             'income_doc': income_doc,
             'rel_doc': (_DOC_LABEL.get(rel_doc, '') if verdict in (
                 'income_rel_doc_needed', 'income_rel_doc_unreadable',
-                'income_relationship_mismatch') else ''),
+                'income_relationship_mismatch', 'bc_not_own') else ''),
             'ic_matches_income_doc': (ic_matches_income_doc
                                       and verdict == 'income_relationship_mismatch'),
             'income_proof_optional': (_route == 'str'
                                       and verdict == 'income_proof_person_mismatch'),
+            # Request #87: whose own certificate it looks like (the coach names that parent).
+            'bc_looks_like': _bc_looks_like_label(app) if verdict == 'bc_not_own' else '',
         }
         from .. import branding as _branding, help_cache
         from .. import usage as _usage

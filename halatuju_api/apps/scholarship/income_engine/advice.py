@@ -53,7 +53,7 @@ def income_cluster_advice(application, member):
     icc = student_income_ic_check(ic)
     if icc:
         if icc['name_status'] == 'mismatch':
-            return 'income_relationship_mismatch'
+            return _bc_not_own(application, member, ic) or 'income_relationship_mismatch'
         if getattr(ic, 'vision_run_at', None) and not icc['readable'] and not icc.get('deferred'):
             return 'unreadable'                  # (TD-390: never for a read our outage left half-done)
     if str_doc is not None:
@@ -120,6 +120,26 @@ def income_cluster_advice(application, member):
                 and _rel_doc_reads_nothing(rel_obj, application, member, ic, icc)):
             return 'income_rel_doc_unreadable'
     return ''
+
+
+def _bc_not_own(application, member, ic) -> str:
+    """Request #87: 'bc_not_own' when this member's link is a 'mismatch' ONLY through the birth
+    certificate, and that certificate is a parent's own (its child row names the father or
+    mother on file, not the student: `student_bc_check`'s ``not_own``). Then the one fix is the
+    student's OWN certificate, not the parent's MyKad. '' otherwise, so a real IC mismatch keeps
+    'income_relationship_mismatch'. Only the coach code changes: the link stays 'mismatch' and
+    no blocker reads this code (`blockers` acts on 'income_rel_doc_unreadable' alone)."""
+    from .doc_checks import student_bc_check
+    from .relationships import father_relationship, student_name_for_link
+    if member == 'father':
+        ic_name = (getattr(ic, 'vision_name', '') or '').strip()
+        if father_relationship(student_name_for_link(application), ic_name) != 'unknown':
+            return ''                              # the patronymic decided: the BC played no part
+    elif member != 'mother':
+        return ''                                  # siblings / guardian never read the BC
+    bc = latest_doc(application, 'birth_certificate')
+    chk = student_bc_check(bc) if bc is not None else None
+    return 'bc_not_own' if chk and chk.get('not_own') else ''
 
 
 def _rel_doc_reads_nothing(doc, application=None, member='', ic=None, icc=None) -> bool:

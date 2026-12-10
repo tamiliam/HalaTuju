@@ -8,7 +8,8 @@ from __future__ import annotations
 from ..read_errors import ic_second_opinion_deferred
 from .buckets import _name_bucket
 from .identity_checks import _member_ic_doc, chain_verified_earner
-from .match_bands import GREY, RED, chained_link, chip_status, guardian_link_rows, mother_link
+from .match_bands import (GREEN, GREY, RED, chained_link, chip_status, guardian_link_rows,
+                          mother_link, score_row)
 from .relationships import _newly_derived, father_name_from_ic, student_name_for_link
 from .salary_figures import _doc_fields
 
@@ -46,6 +47,42 @@ def relationship_doc_unreadable(doc) -> bool:
     return not any((f.get(k) or '').strip() for k in fields)
 
 
+def _bc_looks_like(app, rows, f, mic) -> str:
+    """Request #87: whose OWN birth certificate this looks like, when it is not the student's.
+
+    Conservative on purpose: only when the CHILD row is RED against the student AND that same
+    child row is GREEN against a parent's IC on file (name + number as the bands score them) do we
+    say 'father' / 'mother'. Anything less, or both at once, is '' (no claim). A fact for the coach
+    only: it changes no row, no link and no verdict."""
+    child_name = (f.get('bc_child_name', '') or '').strip()
+    if rows['child'].get('band') != RED or not child_name:
+        return ''
+    # Review r2: a parent's own certificate names THEIR parents, never that parent. A certificate that
+    # names a parent on file AS a parent (a misread child row, a sibling's) is no claim: telling the
+    # student to upload the certificate they already uploaded is a dead end.
+    pics = {'father': _member_ic_doc(app, 'father'), 'mother': mic}
+    fic = pics['father']
+    if fic is not None and _name_bucket(f.get('bc_father_name', ''),
+                                        getattr(fic, 'vision_name', '') or '') == 'match':
+        return ''
+    if rows['parent'].get('band') == GREEN:
+        return ''
+    # Review r1: a parent's own certificate is usually decades old and prints no MyKad number, or an
+    # old-format one; only a full 12-digit number may speak, anything else is no number (name decides).
+    number = f.get('bc_child_nric', '') or ''
+    number = number if len(''.join(ch for ch in number if ch.isdigit())) == 12 else ''
+    hits = []
+    for parent in ('father', 'mother'):
+        pic = pics[parent]
+        if pic is None or ic_second_opinion_deferred(pic):    # TD-390: a half-read card proves nothing
+            continue
+        row = score_row(child_name, number, (getattr(pic, 'vision_name', '') or '',),
+                        getattr(pic, 'vision_nric', '') or '')
+        if row['band'] == GREEN:
+            hits.append(parent)
+    return hits[0] if len(hits) == 1 else ''
+
+
 def student_bc_check(doc):
     """Birth certificate: it links the student to their MOTHER (the income earner). Three
     rows: CHILD = the student (name + NRIC); MOTHER = the mother's IC (name + NRIC);
@@ -79,6 +116,7 @@ def student_bc_check(doc):
         if mother_status == 'mismatch':
             mother_status = 'no_ref'     # TD-390: a card our outage left half-read proves no clash
         link = GREY if link == RED else link
+    looks_like = _bc_looks_like(app, rows, f, mic)
     father_name = (f.get('bc_father_name', '') or '').strip()
     father_status = _name_bucket(father_name, father_name_from_ic(student))
     if father_status != 'match' and _newly_derived(student):
@@ -89,6 +127,9 @@ def student_bc_check(doc):
         'link': link,                    # #78: the child + mother link (green/amber/red/grey)
         'father_name': father_name, 'father_status': father_status,
         'bc_number': (f.get('bc_number', '') or '').strip(),
+        # Request #87: a parent's OWN certificate in the student's slot (the child row names the
+        # father or mother on file, not the student). Facts for the coach; nothing else reads them.
+        'not_own': bool(looks_like), 'looks_like': looks_like,
         # Nothing read at all → the officer must see ONE amber, not three greys that look like
         # an absent optional document (#23). The three row statuses stay as they are; the
         # surface decides what to draw.

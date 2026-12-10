@@ -48,6 +48,10 @@ export function identityChecksFor(src: AcademicSource, chips: DocChipData[] = sr
       { labelKey: 'checks.academic.comparedWith', field, value: '', valueKey: 'checks.identity.theProof' }])
     pair('name', doc(str(c.name)))
     pair('ic_no', doc(nric(c.nric)))
+    // Request #87 (b): a hint only, never a link (owner: no green from the name pattern).
+    if (c.display_name_pattern && !capped) {
+      groups.push([{ labelKey: 'checks.identity.namePattern', value: '', valueKey: 'checks.identity.namePatternFits' }])
+    }
   }
   return { docType: d.doc_type, groups }
 }

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #87 - a parent's own birth certificate is named as such (2026-12-10, branch req87, not live)
+
+- The case: a student with no connector in their name (so the father cannot be linked by the patronymic) uploaded the father's OWN birth certificate. Its child row named the father, the link went red, and the coach blamed the father's MyKad.
+- Birth certificate card (en / ms / ta): asks for the student's OWN birth certificate, the one that names them as the child, to link the father or mother. Still optional; it never blocks Submit.
+- `income_engine/doc_checks.student_bc_check`: two new facts, `not_own` and `looks_like` ('father' / 'mother' / ''), set only when the child row is RED against the student and GREEN against exactly one parent's IC on file (the same `match_bands.score_row`). No row, link or status changes.
+- `income_engine/advice.income_cluster_advice`: new coach code `bc_not_own` when the link is 'mismatch' through that certificate (a mother, or a father with no connector). One cause, one action: "upload YOUR birth certificate, the one that names you as the child". A real IC mismatch keeps `income_relationship_mismatch`. The link stays 'mismatch'; no blocker reads the code.
+- Coach: `help_engine` guidance + fix hint, the cluster help view names the parent, web `HELP_VERDICTS` + fallback copy (en / ms / ta).
+- Owner rulings kept: no green from the name pattern, no verdict rule changes, no block lifted, `relationship_doc_for` unchanged (the certificate is asked for, not required).
+- Verdict engine 2026-12-10.2 (on top of the 11:00 join, 2026-12-10.1) (note in model_versions/verdict_engine.json).
+- Tests: tests/test_req87_parent_bc.py (new); request #87 cases in src/lib/__tests__/incomeWizard.test.ts and documentHelp.test.ts.
+- Part (b), the lead's Option A: on the father's IC, the officer's Checks panel shows one extra line, "Name pattern: The last word of the student's name is the first word of the name on this card. A hint only: it does not prove they are father and child." It is served as `display_name_pattern` by `link_display.income_ic_display` (display only, outside the verdict engine's files). It shows only for a father card whose link is not 'match', when the student's name has no connector (`father_relationship` 'unknown') and the card's first word is the student's last word. Officer only: the student serializer drops it. No chip, no tick, no link and no verdict reads it (owner: no green from the name pattern). Strings en / ms / ta (`checks.identity.namePattern`, `namePatternFits`; Sol reviews ms / ta).
+- Review round 1: the not_own claim reads the certificate's child number only when it has 12 digits (a parent's own certificate is decades old, so it has no MyKad number or an old one; the name decides), and skips a half-read parent card (TD-390); the coach hint names the parent only when it knows who; helper renamed to `_pattern_words` (one rule, one home). Officer case page measured at 35 queries with and without this change (cap 38).
+- Review round 2: no not_own claim when the certificate names a parent on file AS a parent (its father row matches the father's card, or its mother row is green against the mother's card), so a misread own certificate or a sibling's never tells the student to upload the certificate they already uploaded. `VERDICT_ENGINE_VERSION` stays 2026-12-10.2 (never live); its digest and note are updated. Three new tests in `test_req87_parent_bc.py`.
+- Logged, not fixed: TD-NEW-req87-father-bc-verdict-wording, TD-NEW-req87-vocab-bc-not-own.
+
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
 - On the three pages where a student enters results (`onboarding/grades`, `onboarding/stpm-grades`, `onboarding/higher-grades`), subject names now always show in Bahasa Melayu, whatever language the reader chose, and every subject list is sorted A to Z by the Bahasa Melayu name. Headings, hints and buttons still follow the reader's language. The shared SPM block's elective list was not sorted before; now it is.

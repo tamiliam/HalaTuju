@@ -1492,7 +1492,7 @@
         "photo": "A recent photo of yourself.",
         "parent_ic": "A photo of your father/mother/guardian's MyKad. We use it to verify supporting documents such as STR that are usually issued in their name.",
         "guardianship_letter": "A photo or PDF of a court-issued guardianship order or a written authorisation letter from your parent, showing that you are under their care.",
-        "birth_certificate": "A photo/PDF of your birth certificate, linking your mother to you.",
+        "birth_certificate": "A photo/PDF of your OWN birth certificate, the one that names you as the child. We use it to link your father or mother to you.",
         "coachLabel": "{personaName} · Helper",
         "editProfileName": "Edit your name in your profile",
         "adjustGrades": "Adjust my grades",
@@ -1521,6 +1521,7 @@
           "income_ic_needed": "You've uploaded an income document for this family member, but not that person's MyKad yet. The IC is required — please add it to complete your application, so we can confirm the income document belongs to them.",
           "income_rel_doc_needed": "This family member's IC is in and matches the income document. The last required step is the document that links them to you — a birth certificate for a mother, or a guardianship letter for a guardian. Please upload it to complete your application.",
           "income_rel_doc_unreadable": "You've uploaded your birth certificate (or guardianship letter), but we couldn't read the names on it that link this family member to you — it may be unclear, or the wrong document. Please check it's a clear photo or PDF of the actual document and upload it again to complete your application.",
+          "bc_not_own": "This looks like your parent's own birth certificate, not yours. Please upload YOUR birth certificate, the one that names you as the child.",
           "str_not_current": "We couldn't confirm this STR shows it was approved. To prove your family qualifies, upload your STR showing “Lulus” — a MySTR “Semakan Status” screenshot showing the status “Lulus” (with your parent's name and IC), or your official STR approval letter. A plain screenshot that shows “Lulus” is enough. Please make sure it's your STR (Sumbangan Tunai Rahmah) — a SARA letter is a different aid and isn't accepted on its own. No current STR? You can show your family's income with a salary slip / EPF instead. If your STR is from this year, we may have misread it — upload a clearer copy or the Semakan Status page.",
           "generic": "Something didn't look right with this upload. Have another look, then try uploading again."
         },
@@ -5580,7 +5581,9 @@
             "theAppIc": "the IC number on the application"
           },
           "identity": {
-            "theProof": "their income document"
+            "theProof": "their income document",
+            "namePattern": "Name pattern",
+            "namePatternFits": "The last word of the student's name is the first word of the name on this card. A hint only: it does not prove they are father and child."
           }
         },
         "pill": {
