@@ -139,7 +139,12 @@ def frozen_earners_as_if_salary(app):
     route, in the income step's order; [] on a row that is not stamped. Read only by the route-follow
     check (``income_route_follow``), so a stamped row moved to STR can come back to salary once its
     salary papers are complete. Read-only: every other reader of a stamped STR row (``working_members``,
-    ``paper_roles``, the verdict) still reads nobody (``frozen_off_salary``)."""
+    ``paper_roles``, the verdict) still reads nobody (``frozen_off_salary``).
+
+    It leaves out ``kept_as_live`` on purpose: it answers "who must have salary papers", not "whose
+    papers count". It asks ``earners_frozen`` (not ``derives``), so it also reads inside
+    ``derivation_off``, the same as ``frozen_off_salary``. A stored [] (the family had no earner) reads
+    [], and the route-follow check never moves a row to salary on an empty list."""
     stored = getattr(app, 'income_working_members', None)
     if not earners_frozen(app) or not isinstance(stored, (list, tuple)):
         return []

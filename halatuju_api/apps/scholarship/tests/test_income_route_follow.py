@@ -240,6 +240,22 @@ class TestStampedRow(TestCase):
         self.assertEqual(row.income_route, 'salary')
         self.assertEqual((row.income_working_members, row.earners_frozen_at), frozen)
 
+    def test_an_empty_frozen_list_never_moves_the_row_to_salary(self):
+        """A stamped row whose family had no earner stores []: "salary papers complete" is not true by
+        default (no all() over nothing), so the row stays where it is."""
+        app = make_application('interviewing', income_route='str', income_working_members=['father'])
+        stamped_at = timezone.now()
+        ScholarshipApplication.objects.filter(pk=app.pk).update(
+            income_working_members=[], earners_frozen_at=stamped_at)
+        app = _row(app)
+        self.assertEqual(frozen_earners_as_if_salary(app), [])
+
+        _signals(self, str_status=NO_STR, complete=True)
+        follow_documents(app, 'salary_slip')
+        row = _row(app)
+        self.assertEqual(row.income_route, 'str')
+        self.assertEqual((row.income_working_members, row.earners_frozen_at), ([], stamped_at))
+
     def test_the_helper_reads_nobody_on_an_unstamped_row(self):
         app = make_application('interviewing', income_route='str', income_working_members=['father'])
         self.assertEqual(frozen_earners_as_if_salary(app), [])
