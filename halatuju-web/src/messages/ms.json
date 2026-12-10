@@ -1491,7 +1491,7 @@
         "offer_letter": "Gambar atau PDF surat tawaran anda untuk pengajian lanjutan di universiti, kolej, atau institusi lain pilihan anda.",
         "parent_ic": "Gambar MyKad bapa/ibu/penjaga anda. Kami menggunakannya untuk mengesahkan dokumen sokongan seperti STR yang biasanya dikeluarkan atas nama mereka.",
         "guardianship_letter": "Gambar atau PDF perintah penjagaan dari mahkamah atau surat kebenaran bertulis daripada ibu bapa anda, menunjukkan bahawa anda berada di bawah jagaan mereka.",
-        "birth_certificate": "Gambar/PDF sijil kelahiran anda, mengaitkan ibu anda dengan anda.",
+        "birth_certificate": "Gambar/PDF sijil kelahiran anda SENDIRI, iaitu sijil yang menamakan anda sebagai anak. Kami menggunakannya untuk mengaitkan bapa atau ibu anda dengan anda.",
         "photo": "Gambar terkini anda.",
         "coachLabel": "{personaName} · Pembantu",
         "editProfileName": "Betulkan nama anda dalam profil",

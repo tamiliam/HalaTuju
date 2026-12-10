@@ -1492,7 +1492,7 @@
         "photo": "A recent photo of yourself.",
         "parent_ic": "A photo of your father/mother/guardian's MyKad. We use it to verify supporting documents such as STR that are usually issued in their name.",
         "guardianship_letter": "A photo or PDF of a court-issued guardianship order or a written authorisation letter from your parent, showing that you are under their care.",
-        "birth_certificate": "A photo/PDF of your birth certificate, linking your mother to you.",
+        "birth_certificate": "A photo/PDF of your OWN birth certificate, the one that names you as the child. We use it to link your father or mother to you.",
         "coachLabel": "{personaName} · Helper",
         "editProfileName": "Edit your name in your profile",
         "adjustGrades": "Adjust my grades",
