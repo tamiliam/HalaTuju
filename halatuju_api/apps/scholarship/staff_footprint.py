@@ -111,6 +111,7 @@ EMAIL_STAMPS = (
     ('organisation_layouts', 'scholarship', 'OrganisationOverviewLayout', ('updated_by_email',)),
     ('programme_layouts', 'scholarship', 'ProgrammeOverviewLayout', ('updated_by_email',)),
     ('staff_archived', 'courses', 'PartnerAdmin', ('archived_by_email',)),   # M1a: who archived whom
+    ('upload_grants_stamped', 'scholarship', 'DocumentSlotGrant', ('granted_by_email',)),   # TD-921 [H]
 )
 
 #: The email stamps older than TD-443, kept under their first keys (the People tooltip reads them).
@@ -154,6 +155,8 @@ FK_TRACES = (
     ('invitations_sent', 'scholarship', 'Invitation', ('invited_by',), None),
     ('analyses_approved', 'scholarship', 'OrgRequestAnalysis', ('approved_by',), None),
     ('agreements_witnessed', 'scholarship', 'BursaryAgreement', ('witness_admin',), None),
+    # TD-921 [H]: who allowed a student more uploads (SET_NULL; the trail must keep naming them).
+    ('uploads_allowed', 'scholarship', 'DocumentSlotGrant', ('granted_by',), None),
 )
 
 #: The `StaffActivity` verbs a person does only to THEMSELVES: arriving is not work.
