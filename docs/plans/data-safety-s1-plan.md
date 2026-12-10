@@ -155,3 +155,25 @@ save, and every other grade is still there. Plus the second-browser sign-in chec
 
 Trailers: `Phone-check: results pages show saved results from all three entry points and a save keeps every
 other grade` / `Migration: none` / `Services: both` / `TD: TD-NEW-results-edit-shows-saved`.
+
+### Review outcome and follow-ups (10 Dec 2026)
+
+Adversarial review (fresh Opus): round 1 not ready (move-up sign-in lost; SPM-block stream change resurrected
+old grades), round 2 not ready (stale sign-in after a switch to SPM; legacy row promoted; legacy blank-section
+wipe on the SPM-only page, 703 live rows), round 3 SHIP-READY. All proved findings fixed with failing-first
+tests. Follow-ups (TD numbers from the lead at landing):
+
+- **Legacy row with electives:** stream_subjects empty, elective_subjects filled; a core-plus-elective save
+  on the SPM-only page drops the hidden stream grades, and removing the only elective brings it back. Live
+  read-only count 10 Dec: 1 row, 0 submitted. Fix idea: on a legacy row, keep stored non-core keys that are
+  not in the stored elective_subjects.
+- **A stored 0.0 stpm_koko / stpm_cgpa blocks a genuine move up** (`profile_sync_rule.py` ~241). No loss: the
+  web keeps its copy and the next STPM page save writes it.
+- **results_completed_at is browser-supplied:** only a clock set ahead or a deliberate fake on one's own
+  account passes the switch-stamp check. Low.
+- **Unmarked page saves after Submit are refused silently** (old cached bundles only; transition risk).
+- **In-page sign-in** on a results page does not refill the form; **dashboard `useCachedResults`** has the old
+  timing gap; **onboarding/grades** still hides stream slots when its stored stream is missing (left alone:
+  the owner reports the SPM-only page works).
+- **Nit:** `_completed_after_stamp` imports inside the function.
+- **Owed after landing:** read-only count of live students who may already have lost SPM grades (plan item 7).
