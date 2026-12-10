@@ -63,20 +63,24 @@ export const PILL_STATE: Record<ChipPillWord, ChipState> = {
 const INTL_LOCALE: Record<string, string> = { en: 'en-GB', ms: 'ms-MY', ta: 'ta-IN' }
 
 /** "25 Nov, 09:12" in the active language, with the year ("25 Nov 2026, 09:12") only when it is not
- *  the current year; `full` always shows the year. null / unparseable -> ''. Local time, 24-hour. */
+ *  the current year; `full` always shows the year. null / unparseable -> ''. Local time, 24-hour (or `timeZone`, e.g. Malaysia time for #74). */
 export function formatReadTime(
   iso: string | null | undefined,
-  opts: { full?: boolean; now?: Date; locale?: string } = {},
+  opts: { full?: boolean; now?: Date; locale?: string; timeZone?: string } = {},
 ): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const tag = INTL_LOCALE[opts.locale ?? 'en'] ?? 'en-GB'
-  const showYear = opts.full || d.getFullYear() !== (opts.now ?? new Date()).getFullYear()
+  // With a `timeZone` the year is the year IN that zone, for the date and for "now" (31 Dec 23:30 UTC is 1 Jan in Malaysia).
+  const yearOf = (x: Date) => opts.timeZone
+    ? Number(new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone: opts.timeZone }).format(x))
+    : x.getFullYear()
+  const showYear = opts.full || yearOf(d) !== yearOf(opts.now ?? new Date())
   // ta-IN prints "25 நவ., 2025" (a comma after the month): drop it, so the join adds the only comma.
-  const date = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', ...(showYear ? { year: 'numeric' } : {}) })
+  const date = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', ...(opts.timeZone ? { timeZone: opts.timeZone } : {}), ...(showYear ? { year: 'numeric' } : {}) })
     .format(d).replace(/,\s*(?=\d{4}$)/, ' ')
-  const time = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
+  const time = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(opts.timeZone ? { timeZone: opts.timeZone } : {}) }).format(d)
   return `${date}, ${time}`
 }
 
@@ -85,3 +89,6 @@ export function formatReadTime(
 export function servedChip(doc: ServedChips, key: string): DocChipData | undefined {
   return doc.chips?.length ? doc.chips.find((c) => c.key === key && c.kind === 'fact') : undefined
 }
+
+/** Request #74: times the reviewer reads on a case are Malaysia time, whatever the laptop says. */
+export const MY_TIME_ZONE = 'Asia/Kuala_Lumpur'

@@ -357,4 +357,13 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         last opened the page. The student and sponsors never see the notes, and they are not used in the
         AI-written profile.</>,
     },
+    {
+      q: <>What is the <strong>New document</strong> mark, and when does it go?</>,
+      a: <>A student has answered something you asked for (an upload, a typed answer, a confirmation or
+        &ldquo;I don&rsquo;t have this&rdquo;) on a case you hold. The mark shows by the name in your list, with a
+        line in the bell, and clears when you open the case. A case drops off once it reaches Awaiting QC and stays off at every later stage. At
+        08:00 each day you get one email, only on days with something new, with case numbers and counts only.
+        In Documents each file shows its upload and read times, and in Outstanding each item shows when it was
+        asked and when the student uploaded or answered. All times are Malaysia time.</>,
+    },
 ]

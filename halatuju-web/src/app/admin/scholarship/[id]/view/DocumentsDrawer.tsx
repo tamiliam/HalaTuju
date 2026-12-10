@@ -25,7 +25,7 @@ import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
-import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, readTimeShows, drawerChips, drawerPill } from './docChipRow'
+import { ACADEMIC_DOC_TYPES, ChipLine, DocTimes, NotesIcon, drawerChips, drawerPill } from './docChipRow'
 
 /** The AI's free-text warnings for a document (any type), blanks dropped. Counted on the row, read in the Checks panel (TD-817). */
 const warningsOf = (d: AdminApplicantDocument): string[] =>
@@ -56,7 +56,6 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
         {(() => {
           const groups = groupDocumentsByFact(app.documents)
           const sectionKeys = ['identity', 'academic', 'pathway', 'income', 'additional', 'other'] as const
-          const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
           // Standard, student-independent label per doc type (the actual filename is shown
           // muted in brackets below). parent_ic → "Mother's IC" etc. when the earner is known.
           const TYPE_KEYS = new Set(['ic', 'parent_ic', 'results_slip', 'offer_letter', 'str',
@@ -189,13 +188,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       )
                     })()}
                   </div>
-                  {(d.original_filename || d.read_at !== undefined) && (
-                    <p className="text-xs md:text-[11px] text-ground-400 break-all" title={d.original_filename || undefined}>
-                      {d.original_filename && <>({trunc(d.original_filename, 30)})</>}
-                      {d.original_filename && readTimeShows(d.read_at) && ' · '}
-                      <ReadTime readAt={d.read_at} t={t} />
-                    </p>
-                  )}
+                  <DocTimes doc={d} t={t} />
                   <ChipLine chips={chips} t={t} />
                   {/* TD-157: a Singapore payslip is counted in ringgit — say at what, and at which rate. */}
                   {d.sgd_conversion && (

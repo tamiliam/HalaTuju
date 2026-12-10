@@ -8,7 +8,7 @@ import { DocChip, DocPill } from '@/components/DocChip'
 import { REASON_WORDS } from '@/lib/reasonWords'
 import DocChecksPanel from '@/components/DocChecksPanel'
 import {
-  ChipLine, NO_CHIPS_PILL, NotesIcon, ReadTime, drawerChips, drawerPill, readTimeShows,
+  ChipLine, NO_CHIPS_PILL, NotesIcon, drawerChips, drawerPill,
 } from '../../app/admin/scholarship/[id]/view/docChipRow'
 import { OfferLetterChecklist } from '@/components/ScholarshipDocuments/checklistsPathway'
 
@@ -71,17 +71,13 @@ describe('read time', () => {
     expect(formatReadTime(null)).toBe('')
     expect(formatReadTime('nope')).toBe('')
   })
-  test('the drawer says not read yet when read_at is null', () => {
-    render(<ReadTime readAt={null} t={t} />)
-    expect(screen.getByText('readAtNone')).toBeTruthy()
-  })
-  test('nothing is shown when read_at is absent (an old payload) or does not parse', () => {
-    expect(render(<ReadTime readAt={undefined} t={t} />).container.innerHTML).toBe('')
-    expect(render(<ReadTime readAt="nope" t={t} />).container.innerHTML).toBe('')
-  })
-  test('the read time does not wrap', () => {
-    render(<ReadTime readAt={new Date(2026, 10, 25, 9, 12).toISOString()} t={t} now={new Date(2026, 10, 28)} />)
-    expect((document.querySelector('[data-read-at]') as HTMLElement).className).toContain('whitespace-nowrap')
+  test('with a time zone, the year is the year in that zone (31 Dec 23:30 UTC is 1 Jan in Malaysia)', () => {
+    const iso = '2026-12-31T23:30:00Z'
+    const my = { timeZone: 'Asia/Kuala_Lumpur' }
+    // 1 Jan 2027, 07:30 in Malaysia: a different year from "now" (Dec 2026), so the year shows.
+    expect(formatReadTime(iso, { ...my, now: new Date('2026-12-31T12:00:00Z') })).toBe('1 Jan 2027, 07:30')
+    // The same moment against a "now" that is already 1 Jan 2027 in Malaysia (still 31 Dec in UTC): no year.
+    expect(formatReadTime(iso, { ...my, now: new Date('2026-12-31T20:00:00Z') })).toBe('1 Jan, 07:30')
   })
   test('the month follows the language', () => {
     const iso = new Date(2026, 10, 25, 9, 12).toISOString()
@@ -166,12 +162,6 @@ describe('round 2 review fixes', () => {
     const all = document.querySelectorAll('[data-chip]')
     expect(all[0].querySelector('[data-chip-state]')?.textContent).toBe('amber')
     expect(all[1].querySelector('[data-chip-state]')).not.toBeNull()
-  })
-  test('the separator before the read time shows only when the time shows', () => {
-    expect(readTimeShows(undefined)).toBe(false)
-    expect(readTimeShows('nope')).toBe(false)
-    expect(readTimeShows(null)).toBe(true)
-    expect(readTimeShows(new Date(2026, 10, 25, 9, 12).toISOString())).toBe(true)
   })
   test('the Tamil date has no double comma, with or without the year', () => {
     const iso = new Date(2025, 10, 25, 9, 12).toISOString()
