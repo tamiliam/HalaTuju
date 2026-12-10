@@ -13,8 +13,8 @@ const t = (key: string, vars?: Record<string, string>) => {
   const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
   return typeof v === 'string' ? v.replace(/\{(\w+)\}/g, (_, k) => vars?.[k] ?? '') : key
 }
-const ITEM = (id: number, kind: string, answered_at: string | null, status = 'resolved') => ({
-  id, fact: 'income', code: 'x', params: {}, prompt: 'Please say', kind, doc_type: 'salary_slip', status,
+const ITEM = (id: number, kind: string, answered_at: string | null, status = 'resolved', params: Record<string, unknown> = {}) => ({
+  id, fact: 'income', code: 'x', params, prompt: 'Please say', kind, doc_type: 'salary_slip', status,
   source: 'officer', resolution_text: '', created_at: '2026-12-02T02:15:00Z', resolved_at: answered_at, answered_at,
 }) as unknown as AdminResolutionItem
 
@@ -42,4 +42,14 @@ it('an open item, or one an admin or the system closed, shows Asked alone', () =
   const out = lines([ITEM(1, 'doc', null, 'open'), ITEM(2, 'doc', null, 'resolved')])
   expect(out).toHaveLength(2)
   for (const o of out) { expect(o).toMatch(/^Asked 2 Dec/); expect(o).not.toMatch(/Uploaded|Answered/) }
+})
+
+it('an "I do not have this" decline on a document request reads Answered, not Uploaded', () => {
+  const [out] = lines([ITEM(1, 'doc', '2026-12-09T13:47:00Z', 'resolved', { declined_reason: 'x' })])
+  expect(out).toContain('Answered')
+  expect(out).not.toContain('Uploaded')
+})
+it('a document request with no declined_reason (an upload that replaced a decline) reads Uploaded', () => {
+  const [out] = lines([ITEM(1, 'doc', '2026-12-09T13:47:00Z', 'resolved', {})])
+  expect(out).toContain('Uploaded')
 })
