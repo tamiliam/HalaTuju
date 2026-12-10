@@ -543,11 +543,25 @@ class V11P2b2RulingsTests(SimpleTestCase):
                          ('partial', 'to_confirm'))
         self.assertEqual(F.v11_offer_student_action('pathway', 'amber', 'to_confirm', False), 'fix_entry')
 
-    def test_a_course_already_read_is_left_as_it_is(self):
-        d = offer(auth='genuine')
+    def test_a_green_course_turns_amber_when_she_must_confirm_it(self):
+        # Key document v1.2 line 370: Course is green only when it matches what she DECLARED. A read
+        # that matched while the verdict still asks her to confirm the course is amber, 'to_confirm'.
+        for kw in ({}, {'pathway': 'unknown', 'pathway_set_by_offer': True}):
+            with self.subTest(**kw):
+                d = offer(auth='genuine', **kw)
+                c = d['pathway_check']
+                self.assertEqual(self._st(F.v11_offer_rows(d, c))['pathway'][0], 'verified')
+                self.assertEqual(self._st(F.v11_offer_rows(d, c, course_to_confirm=True))['pathway'],
+                                 ('partial', 'to_confirm'))
+
+    def test_an_amber_or_red_course_keeps_its_own_reason(self):
+        d = offer(auth='genuine', pathway='mismatch')
         c = d['pathway_check']
         self.assertEqual(self._st(F.v11_offer_rows(d, c, course_to_confirm=True))['pathway'],
                          self._st(F.v11_offer_rows(d, c))['pathway'])
+        d = offer(auth='genuine')
+        rows = self._st(F.v11_offer_rows(d, d['pathway_check'], course_breaks_rule=True, course_to_confirm=True))
+        self.assertEqual(rows['pathway'], ('not', 'rule_not_met'))
 
     def test_never_under_a_red_type(self):
         d = offer(auth='not_offer_letter', pathway='unknown')

@@ -246,7 +246,9 @@ def v11_offer_rows(doc, c, course_breaks_rule=False, course_to_confirm=False):
             status = 'not'
         elif key == 'pathway' and course_breaks_rule and status != 'unknown':
             status, reason = 'not', V11_RULE_NOT_MET
-        elif key == 'pathway' and course_to_confirm and status == 'unknown' and not type_red:
+        # Key document v1.2 line 370: Course is green ONLY when it matches what the student declared; an
+        # undeclared / still-to-confirm course (the verdict's ask) is amber even when the read matched.
+        elif key == 'pathway' and course_to_confirm and status in ('unknown', 'verified') and not type_red:
             status, reason = 'partial', V11_COURSE_TO_CONFIRM
         elif key == 'reportingDate' and reason == 'not_shown':
             status = 'unknown'

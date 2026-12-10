@@ -270,6 +270,20 @@ class HearingTest(_Tertiary):
     def test_an_autofilled_record_with_a_diploma_letter_is_asked(self):
         self._autofilled_is_asked('DIPLOMA SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001')
 
+    def test_an_undeclared_course_is_an_amber_course_chip_and_a_probable_card(self):
+        # Request #90 P2b2, key document v1.2 line 370: Course is green only when it matches what she
+        # declared. The letter's code is linked (a 'match' read) but the verdict still asks her to pick
+        # her course (pathway_undeclared): Course amber (2 points), the card Probable ('review').
+        from apps.scholarship import card_chips
+        from apps.scholarship.models import ApplicantDocument as Doc
+        self._autofilled_is_asked('DIPLOMA SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001')
+        f = self.pathway()
+        self.assertEqual((f['status'], f['points'], f['band']), ('review', 2, 'probable'))
+        doc = Doc.objects.get(application=self.app, doc_type='offer_letter')
+        rows = {r['key']: (r['status'], r['reason']) for r in card_chips.served_card_chips(
+            doc, card_chips._serializer())['rows']}
+        self.assertEqual(rows['pathway'], ('partial', 'to_confirm'))
+
     def test_states_another_level(self):
         from apps.scholarship.offer_course_match import states_another_level
         self.assertFalse(states_another_level('SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001', 'US6310001'))
