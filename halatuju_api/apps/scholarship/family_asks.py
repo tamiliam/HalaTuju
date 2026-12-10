@@ -35,7 +35,8 @@ FAMILY_EARNERS_LIVE_AT_PLACEHOLDER = datetime(2026, 12, 7, 15, 59, 59, tzinfo=_t
 #: commit before deploy (docs/deployment.md, "Family list go-live", step 0). A case whose FIRST
 #: submit date (``family_raise_is_silent``) is BEFORE this moment is an OLD case: for ``FAMILY_QUIET_DAYS`` after it,
 #: a newly raised family ask does not clear its notify stamp. (Pattern: ``offer_sync.PICKER_COMPLETE_AT``.)
-FAMILY_EARNERS_LIVE_AT = FAMILY_EARNERS_LIVE_AT_PLACEHOLDER
+#: Deploy step 0, 11:00 train (10 Dec 2026): 23:59:59 MYT on the train day.
+FAMILY_EARNERS_LIVE_AT = datetime(2026, 12, 10, 15, 59, 59, tzinfo=_tz.utc)
 
 #: The placeholder cut-off for owner ruling "old b" (8 Dec 2026). Not later than the
 #: ``FAMILY_EARNERS_LIVE_AT`` placeholder. Production refuses to start while
@@ -48,7 +49,8 @@ FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER = datetime(2026, 12, 7, 0, 0, 0, tzinfo=_tz
 #: before the API goes live, as a NEW ``datetime(...)`` literal; never to the end of the day (that is
 #: ``FAMILY_EARNERS_LIVE_AT``), or a case submitted on the new site after the deploy would count as
 #: old. Read at call time through this module, so a test can patch it.
-FAMILY_TICKS_KEPT_BEFORE = FAMILY_TICKS_KEPT_BEFORE_PLACEHOLDER
+#: Deploy step 0, 11:00 train (10 Dec 2026): 11:00 MYT, the release cut.
+FAMILY_TICKS_KEPT_BEFORE = datetime(2026, 12, 10, 3, 0, 0, tzinfo=_tz.utc)
 
 #: How long after go-live an old case stays silent. From go-live + this, every ask emails as today.
 FAMILY_QUIET_DAYS = timedelta(days=7)
