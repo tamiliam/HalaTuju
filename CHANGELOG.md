@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #87 - a parent's own birth certificate is named as such (2026-12-10, branch req87, not live)
+
+- The case: a student with no connector in their name (so the father cannot be linked by the patronymic) uploaded the father's OWN birth certificate. Its child row named the father, the link went red, and the coach blamed the father's MyKad.
+- Birth certificate card (en / ms / ta): asks for the student's OWN birth certificate, the one that names them as the child, to link the father or mother. Still optional; it never blocks Submit.
+- `income_engine/doc_checks.student_bc_check`: two new facts, `not_own` and `looks_like` ('father' / 'mother' / ''), set only when the child row is RED against the student and GREEN against exactly one parent's IC on file (the same `match_bands.score_row`). No row, link or status changes.
+- `income_engine/advice.income_cluster_advice`: new coach code `bc_not_own` when the link is 'mismatch' through that certificate (a mother, or a father with no connector). One cause, one action: "upload YOUR birth certificate, the one that names you as the child". A real IC mismatch keeps `income_relationship_mismatch`. The link stays 'mismatch'; no blocker reads the code.
+- Coach: `help_engine` guidance + fix hint, the cluster help view names the parent, web `HELP_VERDICTS` + fallback copy (en / ms / ta).
+- Owner rulings kept: no green from the name pattern, no verdict rule changes, no block lifted, `relationship_doc_for` unchanged (the certificate is asked for, not required).
+- Verdict engine 2026-12-10.2 (on top of the 11:00 join, 2026-12-10.1) (note in model_versions/verdict_engine.json).
+- Tests: tests/test_req87_parent_bc.py (new); request #87 cases in src/lib/__tests__/incomeWizard.test.ts and documentHelp.test.ts.
+- Not in this change: the grey officer "name pattern fits" hint on the parent IC (part b), handed back to the lead.
+
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
 - On the three pages where a student enters results (`onboarding/grades`, `onboarding/stpm-grades`, `onboarding/higher-grades`), subject names now always show in Bahasa Melayu, whatever language the reader chose, and every subject list is sorted A to Z by the Bahasa Melayu name. Headings, hints and buttons still follow the reader's language. The shared SPM block's elective list was not sorted before; now it is.
