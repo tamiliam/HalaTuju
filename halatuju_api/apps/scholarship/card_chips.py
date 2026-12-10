@@ -1,7 +1,10 @@
 """The ONE chip adapter of the card points (ruling Q7, one source of truth): it builds the key document v1.1
 (request #90) chips of the Identity, Academic and Pathway cards from the documents' STORED reads, through
 the same serializer words and chip modules the screens use, and hands them to ``card_points``.
-Key document: halatuju_api/docs/card-points-system.html. SHADOW in P2a: only the band-shift report calls it.
+Key document: halatuju_api/docs/card-points-system.html. LIVE since P2b2: ``verdict_ladder`` reads the
+Identity, Academic and Pathway bands through ``card_scores`` (a lazy import, so importing an engine never
+loads a chip module), and the document serializer serves the same chips (``served_card_chips``, officer
+payload only). The band-shift report still calls ``shadow_scores``.
 
 No storage, no URL, no network: it never calls the serializer's ``get_download_url`` (a signed storage URL)
 and never re-reads a document, so the offline replay (netguard) can run it. It calls only the serializer's
@@ -15,7 +18,7 @@ every chip red (``missing``).
 from __future__ import annotations
 
 from . import academic_document_rule, card_points, requirements
-from .card_blocks import CARDS
+from .card_points import CARDS        # not card_blocks: that is the consent gate's (P2c), still shadow
 from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_rows, v11_slip_rows
 from .doc_chips_identity import v11_ic_rows
 from .doc_chips_offer import is_empty, is_unread, v11_offer_rows, v11_wholly_unreadable
@@ -91,30 +94,83 @@ def higher_entry(doc, s, rule_broken=False):
 
 
 def _academic_entries(required, s, slip_doc, higher_doc, rule_broken):
-    acad = []
-    if 'results_slip' in required:
-        acad.append(slip_entry(slip_doc, s, rule_broken))
-    if 'higher_results' in required:
-        acad.append(higher_entry(higher_doc, s, rule_broken))
-    return acad
+    """``(slip entry or None, higher entry or None)``: one entry per results document asked for."""
+    slip = slip_entry(slip_doc, s, rule_broken) if 'results_slip' in required else None
+    higher = higher_entry(higher_doc, s, rule_broken) if 'higher_results' in required else None
+    return slip, higher
+
+
+def results_shape(application):
+    """``(mode, routes)`` of the gift's results rule: the mode ('own' / 'any' / 'all', or None when there is
+    no results rule or no readable rule) and the set of groups it names ('spm', 'post_spm'). Reads the same
+    ``criteria.tree_of`` the gate reads; a refused tree or no intake reads as no rule."""
+    from . import criteria
+    cohort = getattr(application, 'cohort', None)
+    if cohort is None:
+        return None, frozenset()
+    try:
+        tree = criteria.tree_of(cohort)
+    except criteria.StoredTreeRefused:
+        return None, frozenset()
+    sec = criteria.section(tree, 'results')
+    if not sec:
+        return None, frozenset()
+    mode, groups = criteria._mode(sec)
+    return mode, frozenset(g.get('route') for g in (groups or ()) if isinstance(g, dict))
+
+
+def _holds_tertiary(application) -> bool:
+    from apps.courses import public as courses_public
+    return courses_public.is_tertiary(academic_document_rule._held_of(application))
+
+
+def academic_routes(application, slip, higher) -> list:
+    """Ruling Q3 (lead, 10 Dec; key document "Which results document counts"): the Academic card checks the
+    ONE document the results decision rests on, never a sum of an either-or pair.
+
+    - Both ('all' naming both groups): both documents, their points add up (one route of two).
+    - Either ('any' naming both groups): two routes, one document each; the card takes the fewer points.
+    - A rule naming one group only: that group's document.
+    - Each on their own result ('own') or no results rule: the student's highest result (the higher
+      results for a tertiary holder, else the SPM slip).
+    Only the documents asked for are ever in a route; with one asked for, that one is the route."""
+    present = [e for e in (slip, higher) if e is not None]
+    if len(present) < 2:
+        return [present] if present else []
+    mode, groups = results_shape(application)
+    both = {'spm', 'post_spm'} <= groups
+    if mode == 'all' and both:
+        return [[slip, higher]]
+    if mode == 'any' and both:
+        return [[slip], [higher]]
+    if groups == {'spm'}:
+        return [[slip]]
+    if groups == {'post_spm'}:
+        return [[higher]]
+    return [[higher]] if _holds_tertiary(application) else [[slip]]
 
 
 def academic_card_input(application, required, s) -> dict | None:
     """The Academic card's input, or None when no results document is asked for. P2b1: Rule not met only
     when what the DOCUMENT SHOWS fails the gift's own rule (``academic_document_rule``, True); the chips are
-    then rebuilt with ``rule_broken`` so the results row is red (key document v1.1, request #90)."""
+    then rebuilt with ``rule_broken`` so the results row is red (key document v1.1, request #90). P2b2: the
+    routes follow ruling Q3 (``academic_routes``)."""
     slip_doc = latest_doc(application, 'results_slip') if 'results_slip' in required else None
     higher_doc = latest_doc(application, 'higher_results') if 'higher_results' in required else None
-    acad = _academic_entries(required, s, slip_doc, higher_doc, False)
-    if not acad:
+    slip, higher = _academic_entries(required, s, slip_doc, higher_doc, False)
+    routes = academic_routes(application, slip, higher)
+    if not routes:
         return None
-    rows = [r for e in acad for r in e['rows']]
-    waiting = any(e['waiting'] for e in acad)
-    broken = academic_document_rule.document_rule_answer(application, slip_doc, higher_doc, rows,
-                                                         waiting=waiting) is True
+    entries = [e for e in (slip, higher) if e is not None]
+    rows = [r for e in entries for r in e['rows']]
+    waiting = any(e['waiting'] for route in routes for e in route)     # the card's display flag
+    # The rule is judged only once EVERY results document asked for is read (review r1 nit 3, P2b1).
+    broken = academic_document_rule.document_rule_answer(
+        application, slip_doc, higher_doc, rows, waiting=any(e['waiting'] for e in entries)) is True
     if broken:
-        acad = _academic_entries(required, s, slip_doc, higher_doc, True)
-    return {'routes': [acad], 'waiting': waiting, 'rule_not_met': broken,
+        slip, higher = _academic_entries(required, s, slip_doc, higher_doc, True)
+        routes = academic_routes(application, slip, higher)
+    return {'routes': routes, 'waiting': waiting, 'rule_not_met': broken,
             'type_red': False}
 
 
@@ -193,14 +249,40 @@ def slip_ic_name_shift(routes, score) -> bool:
     return card_points.points_band(alt) == card_points.CERTAIN
 
 
-def shadow_scores(application, verdict) -> dict:
-    """``{card: card_points.card_score + 'type_red'}`` for Identity, Academic and Pathway; the Academic
-    card also carries ``slip_ic_name_shift`` (report only)."""
+def card_scores(application, rule_codes=frozenset(), *, with_report=False) -> dict:
+    """``{card: card_points.card_score + 'type_red'}`` for Identity, Academic and Pathway: the bands the
+    live verdict reads since P2b2 (``verdict_ladder``). ``with_report`` adds the Academic card's
+    ``slip_ic_name_shift`` (the band-shift report's count line, never a band)."""
     out = {}
-    for card, inp in card_inputs(application, verdict_rule_codes(verdict)).items():
+    for card, inp in card_inputs(application, rule_codes).items():
         score = card_points.card_score(inp['routes'], rule_not_met=inp['rule_not_met'], waiting=inp['waiting'])
         if score is not None and card in CARDS:
             out[card] = dict(score, type_red=inp['type_red'])
-            if card == 'academic':
+            if with_report and card == 'academic':
                 out[card]['slip_ic_name_shift'] = slip_ic_name_shift(inp['routes'], score)
     return out
+
+
+def shadow_scores(application, verdict) -> dict:
+    """``card_scores`` from a built verdict's rule codes, with the report's count line (band-shift report)."""
+    return card_scores(application, verdict_rule_codes(verdict), with_report=True)
+
+
+#: The document types the card points read, and the entry builder of each (the serializer's v1.1 chips).
+_SERVED_ENTRY = {'ic': ic_entry, 'results_slip': slip_entry, 'higher_results': higher_entry}
+
+
+def served_card_chips(doc, serializer) -> dict | None:
+    """The v1.1 chips (key document) of ONE stored document, as the document serializer serves them
+    (request #90 P2b2, ruling Q7 a: the same adapter the verdict reads, so the screen and the band never
+    disagree on a colour). ``{'track', 'rows': [{'key', 'status', 'reason'}], 'missing', 'waiting'}``, or
+    None for a document type the card points do not read. Per document: a card-level rule (a results rule
+    the slip fails, a private course) is the verdict's, not shown here. No storage URL is built."""
+    if doc.doc_type == 'offer_letter':
+        entry, _type_red = offer_entry(doc, serializer)
+    elif doc.doc_type in _SERVED_ENTRY:
+        entry = _SERVED_ENTRY[doc.doc_type](doc, serializer)
+    else:
+        return None
+    rows = [{'key': r[0], 'status': r[1], 'reason': r[2] if len(r) > 2 else ''} for r in entry['rows']]
+    return {'track': entry['track'], 'rows': rows, 'missing': entry['missing'], 'waiting': entry['waiting']}

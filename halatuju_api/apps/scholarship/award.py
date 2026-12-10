@@ -93,7 +93,11 @@ def course_start_unknown(application):
 # does not accept, `start_year`) is one too, on the same terms: the flag only, the amount unchanged.
 # IPTS offers (owner 2026-11-18): `pathway_offer_private` (an offer from a private college / university
 # or a private wing, `offer_private`) is one too: the flag only, the amount unchanged, no submit block.
-CONFIDENT_DISQUALIFIERS = ('offer_not_official', 'income_above_b40_line', 'pathway_funded_or_abroad',
+# Request #90 P2b2 (owner, 10 Dec; key document v1.2): `offer_not_official` is NO LONGER one. A letter
+# that is not an official offer is a red Type chip on the Pathway card, so the card reads Can't verify,
+# never Rule not met. No STPM exception (owner). The caveat line stays on the tile; it just stops
+# defaulting the proposal. The web keeps the same list (cockpitVerdict.ts, pinned by disqualifier-drift).
+CONFIDENT_DISQUALIFIERS = ('income_above_b40_line', 'pathway_funded_or_abroad',
                            'pathway_start_year_outside', 'pathway_offer_private')
 
 

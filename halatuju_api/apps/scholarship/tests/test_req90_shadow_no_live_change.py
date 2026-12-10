@@ -1,23 +1,27 @@
-"""Request #90 Phase 2 is SHADOW ONLY: the key document v1.1 card modules change nothing a student, an
-officer or the gate sees. Key document: halatuju_api/docs/card-points-system.html, key document v1.1
-(request #90).
+"""Request #90 Phase 2 after the switch (P2b2): what the card points changed, and what they did NOT.
+Key document: halatuju_api/docs/card-points-system.html (request #90).
 
-Two proofs, synthetic data only:
+Since P2b2 the card points (``card_points``, ``card_chips``, ``academic_document_rule``: the LIVE card
+modules) set the Identity, Academic and Pathway bands of ``build_verdict``. Everything else must be as
+before, and two modules stay SHADOW: ``card_blocks`` (the consent gate's v1.1 rules, P2c) and the
+``band_shift_report`` command.
+
+Proofs, synthetic data only:
 
 1. Run-time. Synthetic applications (Identity, Academic and Pathway documents; green, amber and red reads;
-   open and submitted) are put through every live door: ``build_verdict``, ``fact_bands``,
-   ``consent_blockers``, the four ``services.blockers`` gates and the officer cockpit payload
-   (``AdminApplicationDetailSerializer``, which carries the detail blocks). Then the five shadow modules
-   are POISONED (``sys.modules[name] = None`` and the attribute dropped from the parent package, so any
-   import of them raises) and the same doors are called again on freshly loaded rows. The outputs must be
-   equal. A test first proves the poison bites: importing each poisoned module raises.
-2. Static. No module under ``halatuju_api/`` (tests and the shadow modules themselves aside) imports a
-   shadow module, names one in a string (an ``import_module`` / ``call_command`` by name) or reaches one as
-   a package attribute (``scholarship.card_points``), so a live module cannot hold a reference taken before
-   the poison (review r1 nit 7 widened the scan from ``apps/`` and added the attribute check). Review r2
-   nit n1 added: a string under a shadow module's dotted name (``mock.patch`` / ``import_string``), a
-   relative ``import_module('.card_points', 'apps.scholarship')``, and any use of the live chip modules'
-   ``v11_*`` functions (only the shadow modules may call them).
+   open and submitted) are put through the live doors twice: once as live, once with the card path cut
+   (``verdict_ladder.card_point_scores`` returns nothing, so every card takes the old ladder). The two
+   shadow modules are POISONED in both runs (``sys.modules[name] = None`` and the attribute dropped from
+   the parent package, so any import of them raises). The Income fact, every other non-card fact,
+   ``consent_blockers`` and the four ``services.blockers`` gates must be equal across the two runs; the
+   Identity, Academic and Pathway bands must sit inside ``fact_bands.BANDS`` and be the card points' own.
+2. Static. No module under ``halatuju_api/`` (tests and the shadow modules aside) imports a shadow module,
+   names one in a string (an ``import_module`` / ``call_command`` by name) or reaches one as a package
+   attribute. The live card modules are reached only by their listed importers (``LIVE_CARD_IMPORTERS``),
+   and only the card modules (live or shadow) call the chip modules' ``v11_*`` functions.
+3. The key document's example tables, pinned through the live chain: chip rows, then points, then band,
+   then the verdict fact (``_set_card_band``) and ``fact_bands``. And ruling Q3 (which results document
+   the Academic card reads), on ``card_chips.academic_routes``.
 """
 import ast
 import importlib
@@ -28,15 +32,24 @@ from pathlib import Path
 from unittest import mock
 
 from django.db import transaction
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 
-SHADOW = ('apps.scholarship.card_points', 'apps.scholarship.card_blocks', 'apps.scholarship.card_chips',
-          'apps.scholarship.academic_document_rule',
-          'apps.scholarship.management.commands.band_shift_report')
+#: Still shadow after P2b2: the consent gate's v1.1 rules (P2c) and the band-shift report.
+SHADOW = ('apps.scholarship.card_blocks', 'apps.scholarship.management.commands.band_shift_report')
+#: LIVE since P2b2: the card points set the Identity, Academic and Pathway bands.
+LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_chips',
+             'apps.scholarship.academic_document_rule')
+#: The only live modules (beyond the card modules themselves) that may reach a live card module, with why.
+LIVE_CARD_IMPORTERS = {
+    'apps/scholarship/verdict_ladder.py': 'the verdict reads the I/A/P bands from the card points (lazy import)',
+    'apps/scholarship/serializers/documents.py': 'serves the v1.1 chips (card_chips) to the officer (ruling Q7 a)',
+    'apps/scholarship/model_table.py': 'names the card files as strings so the verdict digest moves',
+}
+CARDS = ('identity', 'academic', 'pathway')
 APPS_DIR = Path(__file__).resolve().parents[2]          # halatuju_api/apps
 API_DIR = APPS_DIR.parent                                # halatuju_api (the static scan's root)
 #: Folders the static scan skips: tests, and anything that is not our source.
@@ -84,15 +97,15 @@ def _v11_names():
 V11_NAMES = _v11_names()
 
 
-def _is_shadow_name(name):
-    """A shadow module's dotted name, or a dotted name under one (``apps.scholarship.card_chips.x``)."""
-    return any(name == s or name.startswith(s + '.') for s in SHADOW)
+def _is_shadow_name(name, modules=SHADOW):
+    """One of ``modules``' dotted names, or a dotted name under one (``apps.scholarship.card_chips.x``)."""
+    return any(name == s or name.startswith(s + '.') for s in modules)
 
 
-def _shadow_string(value, leaves):
-    """A string that names a shadow module: exact, a dotted name under one (as ``mock.patch`` /
+def _shadow_string(value, leaves, modules=SHADOW):
+    """A string that names one of ``modules``: exact, a dotted name under one (as ``mock.patch`` /
     ``import_string`` take it), a bare leaf (``call_command``), or a relative leaf (``'.card_points'``)."""
-    if _is_shadow_name(value) or value in leaves:
+    if _is_shadow_name(value, modules) or value in leaves:
         return True
     if value.startswith('.'):
         rel = value.lstrip('.')
@@ -140,7 +153,8 @@ def _differing_paths(a, b, path=''):
 
 
 def _live_outputs(app_id):
-    """Every live door, on a freshly loaded row (no cached state carried over)."""
+    """The live doors, on a freshly loaded row (no cached state carried over). ``CARD_DOORS`` (the I/A/P
+    facts and bands) may differ between the runs; every other key must not."""
     from apps.scholarship.fact_bands import fact_bands
     from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
     from apps.scholarship.services import blockers, consent_blockers
@@ -150,9 +164,14 @@ def _live_outputs(app_id):
         return ScholarshipApplication.objects.select_related('profile', 'cohort').get(pk=app_id)
 
     verdict = build_verdict(fresh())
+    bands = fact_bands(verdict)
     return _plain({
-        'verdict': verdict,
-        'fact_bands': fact_bands(verdict),
+        'cards': [f for f in verdict if f.get('fact') in CARDS],
+        'card_bands': {k: v for k, v in bands.items() if k in CARDS},
+        'fact_names': [f.get('fact') for f in verdict],
+        'other_facts': [f for f in verdict if f.get('fact') not in CARDS],     # Income, and any other
+        'other_fact_bands': {k: v for k, v in bands.items() if k not in CARDS},
+        'cockpit_present': bool(AdminApplicationDetailSerializer(fresh(), context={}).data),
         'consent_blockers': list(consent_blockers(fresh())),
         'ic_identity_blockers': blockers.ic_identity_blockers(fresh()),
         'income_doc_blockers': blockers.income_doc_blockers(fresh()),
@@ -160,8 +179,11 @@ def _live_outputs(app_id):
         'document_red_blockers_per_doc': blockers.document_red_blockers(fresh(), per_doc=True),
         'document_unreadable_blockers': blockers.document_unreadable_blockers(fresh()),
         'document_unreadable_blockers_per_doc': blockers.document_unreadable_blockers(fresh(), per_doc=True),
-        'cockpit': AdminApplicationDetailSerializer(fresh(), context={}).data,
     })
+
+
+#: The doors the switch may change; every other door of ``_live_outputs`` must not move.
+CARD_DOORS = ('cards', 'card_bands')
 
 
 def _ic(app, *, nric, name, run=True):
@@ -197,7 +219,7 @@ GRADE_TREE = {'all': [{'section': 'results', 'own': [
     {'route': 'post_spm', 'all': [{'test': 'min_pngk', 'value': 3.0}]}]}]}
 
 
-class ShadowChangesNothingLiveTests(TestCase):
+class SwitchChangesOnlyTheCardsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cohort = make_cohort(criteria=GRADE_TREE)
@@ -209,7 +231,7 @@ class ShadowChangesNothingLiveTests(TestCase):
             cls.ids.append(a.id)
             return a, s
 
-        # 1. Open, SPM: IC green, slip red (no credits: the shadow Academic card is Rule not met).
+        # 1. Open, SPM: IC green, slip red (no credits: the Academic card is Rule not met).
         a, s = app('shortlisted', name='ANIS A/P RAMAN', grades={'bm': 'A', 'eng': 'A'})
         _ic(a, nric=s.nric, name=s.name)
         _read(a, 'results_slip', _slip_fields(s.name, ['D'] * 6), name_match='match')
@@ -249,6 +271,15 @@ class ShadowChangesNothingLiveTests(TestCase):
                            side_effect=lambda paths, *a, **k: {p: FAKE_URL for p in paths}):
             return {i: _live_outputs(i) for i in self.ids}
 
+    def _both_runs(self):
+        """(live, card path cut), the shadow modules poisoned in both."""
+        self.clock = timezone.now()
+        with _Poisoned():
+            live = self._all_outputs()
+            with mock.patch('apps.scholarship.verdict_ladder.card_point_scores', return_value={}):
+                cut = self._all_outputs()
+        return live, cut
+
     def test_the_poison_bites(self):
         for name in SHADOW:
             importlib.import_module(name)                       # importable before
@@ -257,11 +288,10 @@ class ShadowChangesNothingLiveTests(TestCase):
                 with self.subTest(module=name), self.assertRaises(ImportError):
                     importlib.import_module(name)
             with self.assertRaises(ImportError):
-                from apps.scholarship import card_chips  # noqa: F401
-            with self.assertRaises(ImportError):
-                from apps.scholarship.card_points import card_score  # noqa: F401
+                from apps.scholarship import card_blocks  # noqa: F401
             with self.assertRaises(ImportError):
                 from apps.scholarship.management.commands import band_shift_report  # noqa: F401
+            from apps.scholarship.card_chips import card_scores  # noqa: F401   the live path still loads
         for name in SHADOW:
             self.assertIsNotNone(importlib.import_module(name))  # restored after
 
@@ -278,23 +308,62 @@ class ShadowChangesNothingLiveTests(TestCase):
                 bands.add((card, score['band']))
         self.assertGreater(len({b for _c, b in bands}), 2, bands)       # more than two bands seen
 
-    def test_every_live_door_is_the_same_with_the_shadow_modules_gone(self):
-        self.clock = timezone.now()
-        before = self._all_outputs()
-        with _Poisoned():
-            after = self._all_outputs()
+    def test_income_consent_and_the_gates_do_not_move_with_the_switch(self):
+        """Income (and any other non-card fact), consent_blockers and the four services.blockers gates are
+        the same with the card points live and with the card path cut (the old ladder)."""
+        live, cut = self._both_runs()
         for i in self.ids:
-            for door in before[i]:
+            for door in live[i]:
+                if door in CARD_DOORS:
+                    continue
                 with self.subTest(application=i, door=door):
-                    self.assertEqual(after[i][door], before[i][door],
-                                     _differing_paths(before[i][door], after[i][door]))
-        self.assertTrue(all(before[i]['cockpit'] for i in self.ids))   # a real payload, not an empty one
+                    self.assertEqual(cut[i][door], live[i][door], _differing_paths(live[i][door], cut[i][door]))
+        self.assertTrue(all(live[i]['cockpit_present'] for i in self.ids))   # a real payload
+        self.assertTrue(any(f.get('fact') == 'income' for i in self.ids for f in live[i]['other_facts']))
+
+    def test_the_switch_bites_and_stays_inside_the_bands(self):
+        """The card facts carry the card points (band + points) when live, and none when cut; every card
+        band is one of fact_bands.BANDS and matches its fact's status word."""
+        from apps.scholarship.fact_bands import BANDS
+        from apps.scholarship.verdict_ladder import STATUS_OF_BAND
+        live, cut = self._both_runs()
+        scored = 0
+        for i in self.ids:
+            for fact in live[i]['cards']:
+                with self.subTest(application=i, card=fact['fact']):
+                    self.assertIn(live[i]['card_bands'][fact['fact']], BANDS)
+                    if 'points' in fact:
+                        scored += 1
+                        self.assertEqual(live[i]['card_bands'][fact['fact']], fact['band'])
+                        self.assertEqual(fact['status'], STATUS_OF_BAND[fact['band']])
+            for fact in cut[i]['cards']:
+                self.assertNotIn('points', fact)
+                self.assertNotIn('band', fact)
+                self.assertIn(cut[i]['card_bands'][fact['fact']], BANDS)
+        self.assertGreater(scored, 5)
+        self.assertNotEqual([live[i]['card_bands'] for i in self.ids], [cut[i]['card_bands'] for i in self.ids])
+
+    def test_the_verdict_band_is_the_adapters_band(self):
+        """The live verdict's I/A/P band is exactly ``card_chips.card_scores``' band (one source of truth)."""
+        from apps.scholarship.card_chips import card_scores, verdict_rule_codes
+        from apps.scholarship.fact_bands import fact_bands
+        from apps.scholarship.verdict_engine import build_verdict
+        for a in ScholarshipApplication.objects.filter(pk__in=self.ids).select_related('profile', 'cohort'):
+            verdict = build_verdict(a)
+            bands = fact_bands(verdict)
+            for card, score in card_scores(a, verdict_rule_codes(verdict)).items():
+                with self.subTest(application=a.id, card=card):
+                    self.assertEqual(bands.get(card), score['band'])
 
 
 class NoLiveModuleImportsTheShadowTests(TestCase):
-    """Static: a live module never imports a shadow module (and never names one in a string)."""
+    """Static: a live module never imports a shadow module (and never names one in a string); the live
+    card modules are reached only by ``LIVE_CARD_IMPORTERS``."""
 
     SHADOW_FILES = {APPS_DIR / (name.split('.', 1)[1].replace('.', '/') + '.py') for name in SHADOW}
+    LIVE_CARD_FILES = {APPS_DIR / (name.split('.', 1)[1].replace('.', '/') + '.py') for name in LIVE_CARD}
+    #: The synthetic-source tests scan for both families (the scan's forms, whatever the module's status).
+    ALL_CARD = SHADOW + LIVE_CARD
 
     @staticmethod
     def _package_of(path):
@@ -302,15 +371,16 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
         parts = list(rel.parts)
         return '.'.join(parts[:-1] if parts[-1] != '__init__' else parts[:-1])
 
-    def _hits(self, path):
+    def _hits(self, path, modules=SHADOW, v11=True):
+        """Every way ``path`` reaches one of ``modules`` (and, with ``v11``, a ``v11_*`` chip function)."""
         tree = ast.parse(path.read_text(encoding='utf-8'))
         pkg = self._package_of(path)
-        leaves = {n.rpartition('.')[2] for n in SHADOW}
+        leaves = {n.rpartition('.')[2] for n in modules}
+        v11_names = V11_NAMES if v11 else frozenset()
         found = []
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                found += [a.name for a in node.names if any(a.name == s or a.name.startswith(s + '.')
-                                                             for s in SHADOW)]
+                found += [a.name for a in node.names if _is_shadow_name(a.name, modules)]
             elif isinstance(node, ast.ImportFrom):
                 base = node.module or ''
                 if node.level:
@@ -319,21 +389,21 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
                     base = '.'.join(root + ([node.module] if node.module else []))
                 for a in node.names:
                     full = f'{base}.{a.name}'
-                    if base in SHADOW or full in SHADOW:
-                        found.append(full if full in SHADOW else base)
-                    elif a.name in V11_NAMES:
+                    if base in modules or full in modules:
+                        found.append(full if full in modules else base)
+                    elif a.name in v11_names:
                         found.append(f'import {full}')
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if _shadow_string(node.value, leaves) or node.value in V11_NAMES:
+                if _shadow_string(node.value, leaves, modules) or node.value in v11_names:
                     found.append(f'string {node.value!r}')
             elif isinstance(node, ast.Call) and _dotted(node.func).rpartition('.')[2] == 'import_module':
                 # Review r2 nit n1: import_module('.card_points', 'apps.scholarship'), resolved.
                 name = _relative_import_module(node)
-                if name and _is_shadow_name(name):
+                if name and _is_shadow_name(name, modules):
                     found.append(f'import_module {name}')
-            elif isinstance(node, ast.Name) and node.id in V11_NAMES:
+            elif isinstance(node, ast.Name) and node.id in v11_names:
                 found.append(f'name {node.id}')
-            elif isinstance(node, ast.Attribute) and node.attr in V11_NAMES:
+            elif isinstance(node, ast.Attribute) and node.attr in v11_names:
                 found.append(f'attribute {_dotted(node.value)}.{node.attr}')
             elif isinstance(node, ast.Attribute) and node.attr in leaves:
                 # Review r1 nit 7: ``scholarship.card_points`` (a module reached as an attribute of its
@@ -344,10 +414,11 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
         return found
 
     def test_the_scan_sees_a_shadow_import(self):
-        hits = self._hits(APPS_DIR / 'scholarship' / 'management' / 'commands' / 'band_shift_report.py')
+        hits = self._hits(APPS_DIR / 'scholarship' / 'management' / 'commands' / 'band_shift_report.py',
+                          self.ALL_CARD)
         self.assertIn('apps.scholarship.card_blocks', hits)
         self.assertIn('apps.scholarship.card_chips', hits)
-        hits = self._hits(APPS_DIR / 'scholarship' / 'card_chips.py')
+        hits = self._hits(APPS_DIR / 'scholarship' / 'card_chips.py', LIVE_CARD)
         self.assertIn('apps.scholarship.card_points', hits)
 
     def test_the_scan_sees_attribute_access(self):
@@ -357,7 +428,7 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
                'y = apps.scholarship.academic_document_rule\n'
                'z = self.card_chips\n')
         with mock.patch.object(Path, 'read_text', return_value=src):
-            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py', self.ALL_CARD)
         self.assertEqual(sorted(hits), ['attribute apps.scholarship.academic_document_rule',
                                         'attribute scholarship.card_points'])
 
@@ -375,7 +446,7 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
                "r = v11_offer_rows({}, {})\n"
                "s = I.v11_ic_rows({})\n")
         with mock.patch.object(Path, 'read_text', return_value=src):
-            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py', self.ALL_CARD)
         for hit in ("string 'apps.scholarship.card_chips.x'",
                     "string 'apps.scholarship.card_points.card_score'",
                     "string '.card_points'",
@@ -397,7 +468,7 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
                "from apps.scholarship.doc_chips_offer import offer_rows\n"
                "d = offer_rows({}, {})\n")
         with mock.patch.object(Path, 'read_text', return_value=src):
-            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py', self.ALL_CARD)
         self.assertEqual(hits, [])
 
     def test_the_v11_names_are_read_from_the_chip_modules(self):
@@ -417,9 +488,164 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
             yield path
 
     def test_no_live_module_imports_a_shadow_module(self):
+        """The live card modules may call the v1.1 chip functions (they are the card points' input); no
+        live module reaches card_blocks or the band-shift report."""
         offenders = {}
         for path in self._live_files():
-            hits = self._hits(path)
+            hits = self._hits(path, SHADOW, v11=path not in self.LIVE_CARD_FILES)
             if hits:
                 offenders[str(path.relative_to(API_DIR))] = hits
-        self.assertEqual(offenders, {}, 'a live module reaches a shadow module (request #90 is shadow only)')
+        self.assertEqual(offenders, {}, 'a live module reaches a shadow module (P2c is still shadow)')
+
+    def test_only_the_listed_modules_reach_a_live_card_module(self):
+        """P2b2: the verdict (lazily), the document serializer and the model table, nothing else. Each
+        listed importer must still reach one, so the list cannot rot."""
+        reached = set()
+        for path in self._live_files():
+            if path in self.LIVE_CARD_FILES:
+                continue
+            if self._hits(path, LIVE_CARD, v11=False):
+                reached.add(path.relative_to(API_DIR).as_posix())
+        self.assertEqual(reached, set(LIVE_CARD_IMPORTERS))
+
+
+def _rows(track, **not_green):
+    """A document's chip rows on ``track``: every weighted chip green except those named
+    (``name='not'``, ``ic_no='unknown'``...)."""
+    from apps.scholarship.card_points import WEIGHTS
+    return [(k, not_green.get(k, 'verified')) for k in WEIGHTS[track]]
+
+
+def _entry(track, missing=False, **not_green):
+    return {'track': track, 'rows': [] if missing else _rows(track, **not_green), 'missing': missing}
+
+
+#: Key document v1.2 example tables (Academic, Pathway; a few Identity rows; the 27-row Identity table is
+#: pinned in test_card_points_identity_table): (label, routes, rule not met, points, band).
+KEY_DOCUMENT_EXAMPLES = (
+    # Academic: SPM slip
+    ('SPM none', [[_entry('spm_slip')]], False, 0, 'certain'),
+    ('SPM name amber', [[_entry('spm_slip', name='partial')]], False, 1, 'certain'),
+    ('SPM results amber', [[_entry('spm_slip', results='partial')]], False, 2, 'probable'),
+    ('SPM name red, IC green', [[_entry('spm_slip', name='not')]], False, 3, 'probable'),
+    ("SPM a friend's slip", [[_entry('spm_slip', name='not', ic='not')]], False, 6, 'unverifiable'),
+    ('SPM subjects red', [[_entry('spm_slip', subjects='not')]], False, 3, 'probable'),
+    ('SPM type + results amber', [[_entry('spm_slip', type='partial', results='partial')]], False, 4, 'unsure'),
+    ('SPM subjects red + results amber', [[_entry('spm_slip', subjects='not', results='partial')]], False, 5,
+     'unsure'),
+    ('SPM results red', [[_entry('spm_slip', results='not')]], False, 6, 'unverifiable'),
+    ('SPM typed 5 A, slip 4 A', [[_entry('spm_slip', results='not')]], True, 6, 'ruleNotMet'),
+    # Academic: higher results
+    ('Diploma CGPA amber', [[_entry('higher', cgpa='partial')]], False, 2, 'probable'),
+    ('STPM CGPA + results amber', [[_entry('stpm', cgpa='partial', results='partial')]], False, 2, 'probable'),
+    ('STPM CGPA amber, rule still met', [[_entry('stpm', cgpa='partial')]], False, 1, 'certain'),
+    ('STPM CGPA + results red', [[_entry('stpm', cgpa='not', results='not')]], False, 6, 'unverifiable'),
+    ('Qualification red', [[_entry('stpm', kind='not')]], False, 3, 'probable'),
+    ('Higher results missing', [[_entry('higher', missing=True)]], False, 21, 'unverifiable'),
+    ('Diploma, no IC printed, name red', [[_entry('higher', ic='unknown', name='not')]], False, 6,
+     'unverifiable'),
+    # Academic: ruling Q3 (Both adds up; Either takes the fewer points)
+    ('Both: SPM name amber + STPM CGPA amber', [[_entry('spm_slip', name='partial'),
+                                                 _entry('stpm', cgpa='partial')]], False, 2, 'probable'),
+    ('Either: SPM name amber or STPM CGPA amber', [[_entry('spm_slip', name='partial')],
+                                                   [_entry('stpm', cgpa='partial', name='not')]], False, 1,
+     'certain'),
+    # Pathway
+    ('Offer none', [[_entry('offer')]], False, 0, 'certain'),
+    ('Offer IC not printed', [[_entry('offer', ic_no='unknown')]], False, 0, 'certain'),
+    ('Offer reporting date not shown', [[_entry('offer', reportingDate='unknown')]], False, 0, 'certain'),
+    ('Offer course amber', [[_entry('offer', pathway='partial')]], False, 2, 'probable'),
+    ('Offer name red, IC green', [[_entry('offer', name='not')]], False, 3, 'probable'),
+    ("Offer name red, no IC (someone else's)", [[_entry('offer', name='not', ic_no='unknown')]], False, 6,
+     'unverifiable'),
+    ('Offer type + course amber', [[_entry('offer', type='partial', pathway='partial')]], False, 4, 'unsure'),
+    ('Offer name red + course amber', [[_entry('offer', name='not', pathway='partial')]], False, 5, 'unsure'),
+    ('Offer name + IC red', [[_entry('offer', name='not', ic_no='not')]], False, 6, 'unverifiable'),
+    ('Offer course red (private)', [[_entry('offer', pathway='not')]], True, 6, 'ruleNotMet'),
+    ('Offer reporting date outside the intake', [[_entry('offer')]], True, 0, 'ruleNotMet'),
+    ('Offer not official (type red): no longer a disqualifier', [[_entry('offer', type='not')]], False, 6,
+     'unverifiable'),
+    ('No offer letter', [[_entry('offer', missing=True)]], False, 18, 'unverifiable'),
+    # Identity (a few; the full 27 rows: test_card_points_identity_table)
+    ('IC all green', [[_entry('ic')]], False, 0, 'certain'),
+    ('IC name + IC No amber', [[_entry('ic', name='partial', ic_no='partial')]], False, 2, 'probable'),
+    ('IC type red', [[_entry('ic', type='not')]], False, 6, 'unverifiable'),
+    ('IC missing', [[_entry('ic', missing=True)]], False, 12, 'unverifiable'),
+)
+
+
+class KeyDocumentExampleBandTests(SimpleTestCase):
+    """The key document's example tables, through the LIVE chain: rows -> points -> band -> the verdict fact
+    (``verdict_ladder._set_card_band``) -> ``fact_bands.fact_band``."""
+
+    def test_the_examples_through_the_verdict_fact(self):
+        from apps.scholarship.card_points import card_score
+        from apps.scholarship.fact_bands import BANDS, fact_band
+        from apps.scholarship.verdict_ladder import STATUS_OF_BAND, _set_card_band
+        for label, routes, rule_not_met, points, band in KEY_DOCUMENT_EXAMPLES:
+            with self.subTest(label):
+                score = card_score(routes, rule_not_met=rule_not_met)
+                self.assertEqual((score['points'], score['band']), (points, band))
+                fact = {'fact': 'academic', 'status': 'verified', 'evidence': [], 'unresolved': []}
+                _set_card_band(fact, score)
+                self.assertIn(fact_band(fact), BANDS)
+                self.assertEqual(fact_band(fact), band)
+                self.assertEqual(fact['status'], STATUS_OF_BAND[band])
+
+    def test_a_card_band_beats_an_old_disqualifier_code_on_the_fact(self):
+        """offer_not_official on a fact used to force Rule not met; the card band now decides."""
+        from apps.scholarship.card_points import card_score
+        from apps.scholarship.fact_bands import fact_band
+        from apps.scholarship.verdict_ladder import _set_card_band
+        fact = {'fact': 'pathway', 'status': 'gap', 'evidence': [],
+                'unresolved': [{'code': 'offer_not_official'}]}
+        _set_card_band(fact, card_score([[_entry('offer', type='not')]]))
+        self.assertEqual(fact_band(fact), 'unverifiable')
+
+    def test_the_status_of_every_band(self):
+        from apps.scholarship.fact_bands import BANDS
+        from apps.scholarship.verdict_ladder import STATUS_OF_BAND
+        self.assertEqual(set(STATUS_OF_BAND), set(BANDS))
+        self.assertEqual(STATUS_OF_BAND, {'certain': 'verified', 'probable': 'review', 'unsure': 'recommend',
+                                          'unverifiable': 'gap', 'ruleNotMet': 'gap'})
+
+
+class AcademicRouteQ3Tests(SimpleTestCase):
+    """Ruling Q3 on ``card_chips.academic_routes``: the ONE document the results decision rests on."""
+    SLIP, HIGHER = {'doc': 'slip'}, {'doc': 'higher'}
+
+    def _routes(self, mode, groups, tertiary=False, slip=SLIP, higher=HIGHER):
+        from apps.scholarship import card_chips
+        with mock.patch.object(card_chips, 'results_shape', return_value=(mode, frozenset(groups))), \
+                mock.patch.object(card_chips, '_holds_tertiary', return_value=tertiary):
+            return card_chips.academic_routes(object(), slip, higher)
+
+    def test_both_adds_the_two_documents(self):
+        self.assertEqual(self._routes('all', {'spm', 'post_spm'}), [[self.SLIP, self.HIGHER]])
+
+    def test_either_gives_two_routes_one_document_each(self):
+        self.assertEqual(self._routes('any', {'spm', 'post_spm'}), [[self.SLIP], [self.HIGHER]])
+
+    def test_one_group_reads_its_own_document(self):
+        self.assertEqual(self._routes('all', {'spm'}, tertiary=True), [[self.SLIP]])
+        self.assertEqual(self._routes('any', {'post_spm'}), [[self.HIGHER]])
+
+    def test_own_or_no_rule_reads_the_highest_result(self):
+        for mode, groups in (('own', {'spm', 'post_spm'}), (None, set())):
+            with self.subTest(mode=mode):
+                self.assertEqual(self._routes(mode, groups, tertiary=True), [[self.HIGHER]])
+                self.assertEqual(self._routes(mode, groups, tertiary=False), [[self.SLIP]])
+
+    def test_one_document_asked_for_is_the_route_whatever_the_rule(self):
+        self.assertEqual(self._routes('all', {'spm', 'post_spm'}, higher=None), [[self.SLIP]])
+        self.assertEqual(self._routes('any', {'spm'}, slip=None), [[self.HIGHER]])
+        self.assertEqual(self._routes('all', {'spm'}, slip=None, higher=None), [])
+
+    def test_never_a_sum_of_an_either_pair(self):
+        from apps.scholarship.card_points import card_score
+        slip, higher = _entry('spm_slip', name='partial'), _entry('stpm', name='not')
+        with mock.patch('apps.scholarship.card_chips.results_shape',
+                        return_value=('any', frozenset({'spm', 'post_spm'}))):
+            from apps.scholarship import card_chips
+            routes = card_chips.academic_routes(object(), slip, higher)
+        self.assertEqual(card_score(routes)['points'], 1)        # the slip's 1, not 1 + 3

@@ -233,7 +233,9 @@ class TestAutoApplyOnVerdict(TestCase):
         _add_not_genuine_offer(app)
         data = AdminApplicationDetailSerializer(app).data
         self.assertEqual(data['proposed_award_amount'], '2000')
-        self.assertEqual(data['award_disqualifier'], 'offer_not_official')
+        # Request #90 P2b2: a not-genuine offer is Can't verify, no longer a confident disqualifier
+        # (offer_not_official left CONFIDENT_DISQUALIFIERS in award.py and cockpitVerdict.ts).
+        self.assertFalse(data['award_disqualifier'])
 
 
     def test_the_engine_version_is_stamped_with_the_snapshot(self):

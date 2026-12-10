@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 P2b2 - the card points set the Identity, Academic and Pathway bands (2026-12-10, branch req90-rest, not live)
+
+- `build_verdict` takes the Identity, Academic and Pathway bands from the card points of the v1.1 chips (key document `halatuju_api/docs/card-points-system.html` v1.2), read through the one adapter `card_chips` (lazy import in `verdict_ladder`). The genuineness ladder, the TD-114 floor and "Probable needs a green" no longer set these three bands. Each card fact carries `band`, `points` and `waiting`; `status` is mapped from the band; `fact_bands` reads `band` first. Income is unchanged.
+- A not-official offer letter is Can't verify (red Type), not Rule not met: `offer_not_official` left `award.CONFIDENT_DISQUALIFIERS` (API) and the web `cockpitVerdict.ts` list. No STPM exception.
+- Academic Rule not met comes only from what the document shows (`academic_document_rule`); `criteria.results_ok` is unchanged. Ruling Q3: Either and "each on their own" read the one document the decision rests on (fewer points wins), Both adds the two documents.
+- The document serializer serves the same v1.1 rows to the officer as `card_chips` (track, rows, missing, waiting); no storage URL.
+- `VERDICT_ENGINE_VERSION` 2026-12-10.1 to 2026-12-10.2; the model table lists the card and v1.1 chip files.
+- Unchanged, and proven by `test_req90_shadow_no_live_change.py` (now: live vs card path cut): Income, `consent_blockers`, the four `services.blockers` gates. `card_blocks` and the band-shift report stay shadow (P2c).
+- Tests: the reworked no-live-change test (key-document example pins, ruling Q3 routes, the adapter's band equals the verdict's), import fence lock 6 (`AdapterRoadTests`), `test_fact_bands.py` (four disqualifiers; a card band on the fact is read as it is).
+
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
 - On the three pages where a student enters results (`onboarding/grades`, `onboarding/stpm-grades`, `onboarding/higher-grades`), subject names now always show in Bahasa Melayu, whatever language the reader chose, and every subject list is sorted A to Z by the Bahasa Melayu name. Headings, hints and buttons still follow the reader's language. The shared SPM block's elective list was not sorted before; now it is.

@@ -82,6 +82,24 @@ def _served_chips(instance, data, audience='student'):
         return [], 'unread'
 
 
+def _served_card_chips(instance, serializer):
+    """Request #90 P2b2: the key document v1.1 chips of this document (officer payload only), built by the
+    ONE adapter the verdict's card points read (``card_chips``, ruling Q7 a), so the band and the colours
+    the officer sees come from one source. Display only, so it can never break the read: any raise serves
+    None, counted and logged like ``_served_chips`` (the exception TYPE name only, never a value)."""
+    try:
+        from ..card_chips import served_card_chips
+        return served_card_chips(instance, serializer)
+    except Exception as exc:
+        CHIP_FALLBACKS['count'] += 1
+        kind = type(exc).__name__
+        if kind not in _CHIP_FALLBACK_LOGGED:
+            _CHIP_FALLBACK_LOGGED.add(kind)
+            logger.error('card chips failed for document %s (%s); serving none',
+                         getattr(instance, 'pk', None), kind)
+        return None
+
+
 def _read_at(instance):
     """The later of the two read stamps, or None (also None, never a raise, on anything odd)."""
     try:
@@ -238,6 +256,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)
+        if self.chip_audience == 'officer':
+            data['card_chips'] = _served_card_chips(instance, self)
         data['read_at'] = _read_at(instance)
         return data
 
