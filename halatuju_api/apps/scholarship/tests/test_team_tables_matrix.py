@@ -251,6 +251,8 @@ def i4_added_cells(shape):
 #: (a staff mentor's too; its `staff_mentor` refusal is gone) and the Team editor takes none: no cell moves, since
 #: the fence is unchanged and the probe's mentor has no login. Part 3b: ONE switch ("Mentor assigned students");
 #: its refusals (`has_scholars`, a staff target's `not_editable`) sit behind the same fence, so no cell moves.
+#: Part 3c: a second key, "Super mentor" (`mentor.super`, default off, not active yet), on the same door and fence:
+#: no cell moves, and nothing reads the key, so no other door's cell moves either.
 S6D_ADDED = 'PATCH api/v1/admin/mentors/<int:pk>/switches/'
 
 

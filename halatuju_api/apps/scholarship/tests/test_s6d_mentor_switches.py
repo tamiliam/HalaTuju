@@ -44,17 +44,17 @@ class TestTheSwitchesOnARecord(TestCase):
     def test_unstored_reads_as_on(self):
         for stored in (None, [], ['scholars.view']):
             row = PartnerAdmin(role='mentor', permissions=stored)
-            self.assertEqual(sp.mentor_switches_on_record(row), sp.MENTOR_KEYS)
+            self.assertEqual(sp.mentor_switches_on_record(row), sp.MENTOR_DEFAULT_ON)
 
     def test_with_the_marker_a_missing_key_is_off(self):
-        self.assertEqual(sp.MENTOR_KEYS, ('mentor.assigned',))
+        self.assertEqual(sp.MENTOR_DEFAULT_ON, ('mentor.assigned',))
         self.assertTrue(sp.mentor_assigned_on(PartnerAdmin(role='mentor', permissions=None)))
         self.assertTrue(sp.mentor_assigned_on(PartnerAdmin(role='mentor', permissions=[sp.MENTOR_STORED,
                                                                                        sp.MENTOR_ASSIGNED])))
         self.assertFalse(sp.mentor_assigned_on(PartnerAdmin(role='mentor', permissions=[sp.MENTOR_STORED])))
 
     def test_a_null_row_all_on_stays_null_and_never_loses_its_preset(self):
-        self.assertIsNone(sp.with_mentor_switches(None, sp.MENTOR_KEYS, may_be_null=True))
+        self.assertIsNone(sp.with_mentor_switches(None, sp.MENTOR_DEFAULT_ON, may_be_null=True))
         with self.assertRaises(ValueError):
             sp.with_mentor_switches(None, (), may_be_null=True)
 
@@ -112,7 +112,7 @@ class TestNobodyChanges(_Base):
         self.assertEqual(self.log().status_code, 201)
         self.assertEqual(self.note().status_code, 201)
         self.assertEqual(authed_client(self.login).get(f'{DESK}{self.app.id}/').status_code, 200)
-        self.assertEqual(msa.mentor_editor(self.reload())['held'], list(sp.MENTOR_KEYS))
+        self.assertEqual(msa.mentor_editor(self.reload())['held'], list(sp.MENTOR_DEFAULT_ON))
 
 
 class TestTheSwitchGates(_Base):
@@ -125,7 +125,8 @@ class TestTheSwitchGates(_Base):
     def test_off_with_none_held(self):
         self.free()
         _, plan = self.switch([])
-        self.assertEqual(plan, {'before': list(sp.MENTOR_KEYS), 'after': [], 'changed': True, 'affected_scholars': 0})
+        self.assertEqual(plan, {'before': list(sp.MENTOR_DEFAULT_ON), 'after': [], 'changed': True,
+                                'affected_scholars': 0})
         self.assertEqual(authed_client(self.login).get(DESK).status_code, 403)
 
     def test_keys_without_an_assignment_grant_nothing(self):
@@ -137,7 +138,8 @@ class TestTheSwitchGates(_Base):
     def test_the_editor_serves_the_box(self):
         self.free()
         self.switch([])
-        self.assertEqual(msa.mentor_editor(self.reload()), {'keys': list(sp.MENTOR_KEYS), 'held': []})
+        self.assertEqual(msa.mentor_editor(self.reload()), {'keys': list(sp.MENTOR_KEYS), 'held': [],
+                                                       'inactive': list(sp.MENTOR_INACTIVE)})
 
 
 class TestAnOffSwitchStaysOff(_Base):
@@ -179,7 +181,7 @@ class TestTheEditorRefuses(_Base):
         self.assertEqual(self.refused([], by=self.login), 'own_permissions')
         r = authed_client(self.login).patch(door(self.login), {'mentor_switches': []}, format='json')
         self.assertEqual(r.status_code, 403)
-        self.assertEqual(sp.mentor_switches_on_record(self.reload()), sp.MENTOR_KEYS)
+        self.assertEqual(sp.mentor_switches_on_record(self.reload()), sp.MENTOR_DEFAULT_ON)
 
 
 class TestWithoutTheMentorPart(_Base):
@@ -210,7 +212,7 @@ class TestD4(_Base):
         expect = {k: totals[k] for k in d4.EXPECT}
         d4.store(apply=True, expect=expect, out=lambda *_: None)
         once = self.reload().permissions
-        self.assertEqual(sp.mentor_switches_on_record(self.reload()), sp.MENTOR_KEYS)
+        self.assertEqual(sp.mentor_switches_on_record(self.reload()), sp.MENTOR_DEFAULT_ON)
         self.assertEqual(self.log().status_code, 201)
         again = d4.store(apply=False, out=lambda *_: None)
         d4.store(apply=True, expect={k: again[k] for k in d4.EXPECT}, out=lambda *_: None)
@@ -241,7 +243,8 @@ class TestAStaffMentorsOffSwitchSurvives(_Base):
         row = PartnerAdmin.objects.get(pk=pk)
         self.assertIn(sp.MENTOR_STORED, row.permissions)
         self.assertEqual(sp.mentor_switches_on_record(row), ())
-        self.assertEqual(msa.mentor_editor(row), {'keys': list(sp.MENTOR_KEYS), 'held': []})
+        self.assertEqual(msa.mentor_editor(row), {'keys': list(sp.MENTOR_KEYS), 'held': [],
+                                                       'inactive': list(sp.MENTOR_INACTIVE)})
         self.assertFalse(set(sp.MENTOR_ENTRIES) & set(sp.resolve(row)))     # never a page or old key
 
     def test_add_and_remove_on_admins_and_reviewers(self):
@@ -291,8 +294,8 @@ class TestLeaveThenJoinAgain(_Base):
         mentor.refresh_from_db()
         self.assertIsNone(staff_mentor.resume(self.org_admin, mentor, left))
         back = PartnerAdmin.objects.get(pk=row.pk)
-        self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_KEYS)
-        self.assertEqual(msa.mentor_editor(back)['held'], list(sp.MENTOR_KEYS))
+        self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_DEFAULT_ON)
+        self.assertEqual(msa.mentor_editor(back)['held'], list(sp.MENTOR_DEFAULT_ON))
 
     def test_a_staff_mentor_who_leaves_through_a_door_then_is_added(self):
         from apps.scholarship import staff_mentor
@@ -300,7 +303,7 @@ class TestLeaveThenJoinAgain(_Base):
         self.switch([], target=row)
         staff_mentor.leave(row, by='')
         self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, ['review'])
-        self.assertEqual(sp.mentor_switches_on_record(PartnerAdmin.objects.get(pk=row.pk)), sp.MENTOR_KEYS)
+        self.assertEqual(sp.mentor_switches_on_record(PartnerAdmin.objects.get(pk=row.pk)), sp.MENTOR_DEFAULT_ON)
 
     def test_a_mentor_login_leaves_to_no_group_then_joins_again(self):
         from apps.scholarship import staff_mentor
@@ -314,8 +317,8 @@ class TestLeaveThenJoinAgain(_Base):
         self.assertIsNone(err)
         back = PartnerAdmin.objects.get(pk=login.pk)
         self.assertEqual((back.role, back.permissions), ('mentor', None))
-        self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_KEYS)
-        self.assertEqual(msa.mentor_editor(back)['held'], list(sp.MENTOR_KEYS))
+        self.assertEqual(sp.mentor_switches_on_record(back), sp.MENTOR_DEFAULT_ON)
+        self.assertEqual(msa.mentor_editor(back)['held'], list(sp.MENTOR_DEFAULT_ON))
 
 
 class TestTheTeamEditorHasNoMentorBox(_Base):

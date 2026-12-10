@@ -89,21 +89,21 @@ class TestWhoMayChange(_Door):
         other = make_admin('org_admin', owning_org=make_org())
         r = self.put([], by=other)
         self.assertEqual((r.status_code, r.json()['code']), (404, 'not_found'))
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
 
     def test_an_admin_label_without_invitations_edit_is_403(self):
         admin = make_admin('admin', owning_org=self.org)
         self.assertEqual(self.put([], by=admin).status_code, 403)
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
 
     def test_a_reviewer_is_403(self):
         self.assertEqual(self.put([], by=make_admin('reviewer', owning_org=self.org)).status_code, 403)
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
 
     def test_a_mentor_holds_no_door_even_for_themselves(self):
         r = self.put([], by=self.login)
         self.assertEqual(r.status_code, 403)
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
         self.assertEqual(authed_client(self.login).get(self.detail()).status_code, 403)
 
 
@@ -116,13 +116,13 @@ class TestRefusals(_Door):
         self.assertEqual(self.put('mentor.assigned').json()['code'], 'bad_request')
         r = self.put(['mentor.everything'])
         self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_permission'))
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
 
     def test_a_revoked_login_is_not_active(self):
         PartnerAdmin.objects.filter(pk=self.login.pk).update(is_active=False)
         r = self.put([])
         self.assertEqual((r.status_code, r.json()['code']), (400, 'not_active'))
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
 
     def test_an_archived_login_is_out_of_reach(self):
         PartnerAdmin.objects.filter(pk=self.login.pk).update(is_active=False, archived_at=timezone.now())
@@ -137,7 +137,7 @@ class TestRefusals(_Door):
         self.free()
         r = self.put([], dry_run=True)
         self.assertEqual((r.status_code, r.json()['changed'], r.json()['dry_run']), (200, True, True))
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
         self.assertIsNone(PartnerAdmin.objects.get(pk=self.login.pk).permissions)
 
 
@@ -148,7 +148,7 @@ class TestTheReviewerMirror(_Door):
     def refused(self, dry_run):
         r = self.put([], dry_run=dry_run)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_scholars'), r.content)
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
         self.assertIsNone(PartnerAdmin.objects.get(pk=self.login.pk).permissions)
         self.assertNotIn('@', r.content.decode())                # a count only: no scholar is named
         self.assertEqual(set(r.json()), {'error', 'code', 'affected_scholars', 'scholars_now'})
@@ -172,18 +172,18 @@ class TestTheReviewerMirror(_Door):
         r = self.put([])
         self.assertEqual((r.status_code, r.json()['affected_scholars']), (200, 0), r.content)
         self.assertEqual(self.held(), ())
-        r = self.put(list(sp.MENTOR_KEYS))                       # switching ON is never blocked
+        r = self.put(list(sp.MENTOR_DEFAULT_ON))                       # switching ON is never blocked
         self.assertEqual((r.status_code, r.json()['changed']), (200, True))
 
     def test_none_held_is_zero_and_back_on_restores(self):
         self.free()
-        for keys, n in (([], 0), (list(sp.MENTOR_KEYS), 0), (list(sp.MENTOR_KEYS), 0)):
+        for keys, n in (([], 0), (list(sp.MENTOR_DEFAULT_ON), 0), (list(sp.MENTOR_DEFAULT_ON), 0)):
             r = self.put(keys, dry_run=True)
             self.assertEqual((r.status_code, r.json()['affected_scholars']), (200, n))
             r = self.put(keys)
             self.assertEqual((r.status_code, r.json()['affected_scholars']), (200, n))
-        self.assertEqual(self.held(), sp.MENTOR_KEYS)
-        self.assertFalse(self.put(list(sp.MENTOR_KEYS)).json()['changed'])
+        self.assertEqual(self.held(), sp.MENTOR_DEFAULT_ON)
+        self.assertFalse(self.put(list(sp.MENTOR_DEFAULT_ON)).json()['changed'])
 
     def test_the_audit_line_carries_ids_only(self):
         self.free()
@@ -206,12 +206,14 @@ class TestTheDetailRead(_Door):
         self.free()
         self.put([])
         self.assertEqual(self.switches(self.org_admin),
-                         {'keys': list(sp.MENTOR_KEYS), 'held': [], 'may_change': True})
+                         {'keys': list(sp.MENTOR_KEYS), 'held': [], 'inactive': list(sp.MENTOR_INACTIVE),
+                          'may_change': True})
         self.assertTrue(self.switches(make_admin('super', super_admin=True))['may_change'])
 
     def test_a_reader_without_the_door_sees_them_read_only(self):
         box = self.switches(make_admin('admin', owning_org=self.org))
-        self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_KEYS), 'may_change': False})
+        self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_DEFAULT_ON),
+                               'inactive': list(sp.MENTOR_INACTIVE), 'may_change': False})
 
     def test_a_revoked_login_shows_no_box(self):
         PartnerAdmin.objects.filter(pk=self.login.pk).update(is_active=False)
@@ -245,8 +247,8 @@ class TestEveryMentorOnTheOneDoor(_Staff):
                 row, mentor = self.staff_mentor(role, keys)
                 keys = list(row.permissions)          # as stored (a lead row is written out in full)
                 box = authed_client(by).get(self.detail(mentor)).json()['switches']
-                self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_KEYS),
-                                       'may_change': True})
+                self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_DEFAULT_ON),
+                                       'inactive': list(sp.MENTOR_INACTIVE), 'may_change': True})
                 r = self.put([], dry_run=True, mentor=mentor, by=by)
                 self.assertEqual((r.status_code, r.json()['changed'], r.json()['dry_run']), (200, True, True))
                 self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, keys)
@@ -262,7 +264,7 @@ class TestEveryMentorOnTheOneDoor(_Staff):
         row, mentor = self.staff_mentor('reviewer', assign=True)
         r = self.put([], mentor=mentor)
         self.assertEqual((r.status_code, r.json()['code'], r.json()['affected_scholars']), (409, 'has_scholars', 1))
-        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(row), sp.MENTOR_DEFAULT_ON)
 
     def test_an_org_admin_may_not_change_a_fellow_org_admins_switch(self):
         """3b point 8, the reviewer mirror: the same code as for their `review` key (`not_editable`); a super may."""
@@ -274,7 +276,7 @@ class TestEveryMentorOnTheOneDoor(_Staff):
             spa.change_permissions(row.pk, [], by=self.org_admin)
         self.assertEqual(review.exception.code, r.json()['code'])
         self.assertFalse(authed_client(self.org_admin).get(self.detail(mentor)).json()['switches']['may_change'])
-        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(row), sp.MENTOR_DEFAULT_ON)
         self.assertEqual(self.put([], mentor=mentor, by=make_admin('super', super_admin=True)).status_code, 200)
         self.assertEqual(self.held(row), ())
 
@@ -282,7 +284,7 @@ class TestEveryMentorOnTheOneDoor(_Staff):
         row, mentor = self.staff_mentor('org_admin')
         r = self.put([], by=row, mentor=mentor)
         self.assertEqual((r.status_code, r.json()['code']), (403, 'own_permissions'))
-        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(row), sp.MENTOR_DEFAULT_ON)
         box = authed_client(row).get(self.detail(mentor)).json()['switches']
         self.assertFalse(box['may_change'])
 
@@ -303,8 +305,8 @@ class TestEveryMentorOnTheOneDoor(_Staff):
         totals = d4.store(apply=False, out=lambda *_: None)
         d4.store(apply=True, expect={k: totals[k] for k in d4.EXPECT}, out=lambda *_: None)
         self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, ['review', sp.MENTOR_STORED,
-                                                                           *sp.MENTOR_KEYS])
-        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
+                                                                           *sp.MENTOR_DEFAULT_ON])
+        self.assertEqual(self.held(row), sp.MENTOR_DEFAULT_ON)
 
 
 class TestTheTeamEditorHasNoMentorSwitches(_Staff):
@@ -317,7 +319,7 @@ class TestTheTeamEditorHasNoMentorSwitches(_Staff):
         r = client.patch(editor(row), {'permissions': ['review'], 'mentor_switches': []}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertNotIn('mentor_switches', r.json())
-        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
+        self.assertEqual(self.held(row), sp.MENTOR_DEFAULT_ON)
         self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, ['review'])
 
 
@@ -344,7 +346,7 @@ class TestTheChangesCard(_Staff):
         self.put([])
         _, rows = self.history(self.org_admin)
         self.assertEqual([(h['before'], h['after'], h['by_super']) for h in rows],
-                         [(list(sp.MENTOR_KEYS), [], False)])
+                         [(list(sp.MENTOR_DEFAULT_ON), [], False)])
 
     def test_a_supers_address_never_reaches_an_organisation(self):
         sup = make_admin('super', super_admin=True, email='hq@example.test')

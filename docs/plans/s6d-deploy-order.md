@@ -16,6 +16,11 @@ students list and page, file reads, meetings, concerns, activity notes). The swi
 asked on top of a current assignment, so holding the key without an assignment grants nothing. Nobody's access
 changes when S6d is published, while D4 runs, or after D4, until someone deliberately switches a mentor off.
 
+A second key, **"Super mentor"** (`mentor.super`; part 3c, owner ruling 10 Dec 2026), sits after it and is
+OFF by default. It is the mentor's equivalent of the reviewer's `qc`. It is **not active yet**: it grants no power
+anywhere (no scope, door, list filter or escalation code reads it; the powers come in S6e / S6f). Only the
+Mentors editor, the Changes history and the access matrices read it.
+
 ## Part 3b: the reviewer mirror (owner, 10 Dec 2026: "mentoring similar to reviewing; consistency is key")
 
 What happens to a reviewer today, and what the mentor now does:
@@ -39,16 +44,44 @@ What happens to a reviewer today, and what the mentor now does:
 - The web words `has_scholars` from en/ms/ta strings (`admin.mentors.switches.error.has_scholars.{one,many,some}`); the reviewer's Permissions tab shows the server's English sentence. The UI is part 4.
 - The menu still shows My students to a mentor switched off (`/me`'s `mentoring` flag reads Mentors membership): part 4.
 
+## Part 3c: the Super mentor key (owner, 10 Dec 2026; switch only, no powers yet)
+
+- **Key** `mentor.super`, in `staff_permissions.MENTOR_KEYS` after `mentor.assigned`. Label "Super mentor"; hint
+  "See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. Off by
+  default."; tag "Not active yet" with the line "It does nothing yet: it starts working when this feature is
+  built." (en/ms/ta under `admin.mentors.switches`; ta not marked reviewed).
+- **Read rule:** no marker means OFF (`MENTOR_DEFAULT_ON` is `mentor.assigned` alone); with the marker it reads
+  what is stored. The opposite of `mentor.assigned`, where no marker means ON.
+- **Not active yet flag:** the box on `GET admin/mentors/<id>/` carries `inactive: ["mentor.super"]`
+  (`staff_permissions.MENTOR_INACTIVE`), so the web can mark it "Not active yet". The UI is part 4.
+- **Switching it off is never blocked.** The `has_scholars` block and `affected_scholars` stay tied to
+  `mentor.assigned` only. The same refusals otherwise, and the same `not_stored` fail-closed rule.
+- **It never moves another key**, and a NULL row stays NULL only for the defaults (assigned on, super off).
+- **Grants nothing (tested):** with it on, another mentor's scholar still answers 404 on every mentor door and
+  stays out of My students and the Scholars list; with `mentor.assigned` off and super on, every door still
+  answers 403.
+- **A note for part 4:** a full-set PATCH from a client that sends only `mentor.assigned` stores super OFF (every
+  key not sent is stored off). No client sends that today; the part 4 editor must send both keys.
+
+**Deviations from the reviewer, part 3c** (one line each):
+- `qc` implies `see_all`; `mentor.super` implies nothing (it is outside `IMPLIES` and every catalogue).
+- `qc` is live; `mentor.super` is not active yet and grants no power (the powers come in S6e / S6f).
+- Reviewer keys come from the preset; `mentor.super` is OFF by default (no marker reads off), unlike `mentor.assigned`.
+- Taking `qc` away can be refused by its own separation rules; switching `mentor.super` off is never refused.
+- `qc` sits in the reviewer's box on the Team editor's Permissions tab; `mentor.super` lives on the Mentors door only.
+- The box serves an `inactive` list; the reviewer's box has no such flag.
+
 ## Where the switches live, and why old images stay safe
 
 - **No migration.** No schema change. The switches are stored in the person's existing
-  `PartnerAdmin.permissions` list (`partner_admins.permissions`, jsonb), as three entries:
+  `PartnerAdmin.permissions` list (`partner_admins.permissions`, jsonb), as up to three entries:
   - `mentor.assigned`: the switch, when ON (part 3b; part 1's `mentor.log` / `mentor.notes` are gone and were
     never stored live: D4 has not run);
+  - `mentor.super`: the Super mentor switch, when ON (part 3c; not active yet);
   - `mentor.stored`: the marker that this row's switches are stored.
 - **The read rule** (`staff_permissions.mentor_switches_on_record`, the one reader): no marker (a NULL row, a
-  list without `mentor.stored`, a row never touched since before D4, a later joiner) reads the switch ON, which is what
-  every mentor could do before S6d. With the marker, a missing key is OFF and stays off. So "switched off" is
+  list without `mentor.stored`, a row never touched since before D4, a later joiner) reads `mentor.assigned` ON, which is what
+  every mentor could do before S6d, and `mentor.super` OFF (part 3c). With the marker, a missing key is OFF and stays off. So "switched off" is
   never mistaken for "not stored yet".
 - **Old images stay safe.** The S6c image never reads these entries. The `mentor.*` keys sit outside every
   catalogue (`CATALOGUE_V2`, `V2_KEYS`, the old keys), and the readers drop what they do not know, so a row D4
@@ -59,7 +92,7 @@ What happens to a reviewer today, and what the mentor now does:
 - **ONE door changes every mentor's switch (S6d part 3).** The Mentors door, for a mentor-only login AND a
   mentor also on Admins or Reviewers alike; it calls the one write helper (`mentor_switches_admin.change_mentor_switches`, moved
   out of `staff_permissions_admin` in part 3b; its only caller).
-  - Read: `GET admin/mentors/<id>/` serves `switches` (`{keys, held, may_change}`; null only for a mentor with
+  - Read: `GET admin/mentors/<id>/` serves `switches` (`{keys, held, inactive, may_change}`; null only for a mentor with
     no live login or no longer on Mentors) and `history` (the Changes card: the Team editor's own
     `_permission_history` rows, same shape; `[]` when `switches` is null; a super's address never reaches an
     organisation viewer).
@@ -178,8 +211,8 @@ COMMIT;
      (same command otherwise; replace each number with the dry run's). If any count differs from the plan, or
      anything moved since the plan, it writes nothing and the execution fails.
    - **What it writes:** for every current mentor whose row does not hold the marker yet, the Mentor part with
-     the switch on: `mentor.stored`, `mentor.assigned` in `PartnerAdmin.permissions`. A mentor login's NULL
-     becomes exactly those two entries; the list of a mentor also on Admins or Reviewers keeps every key it had and gets them
+     the switch on: `mentor.stored`, `mentor.assigned` in `PartnerAdmin.permissions`, with `mentor.super` stored
+     OFF (part 3c: not written). A mentor login's NULL becomes exactly those two entries; the list of a mentor also on Admins or Reviewers keeps every key it had and gets them
      appended. Nothing else: no role, no table, no membership, no page key.
    - It is one transaction: the rows are locked, the plan is made again under the lock and must be the same, and
      each row's keys, page keys, tables, switches and Custom flag are read again after its write. Any difference
@@ -201,6 +234,6 @@ COMMIT;
 
 ## Without D4 (S6d live, D4 not yet run)
 
-Safe. D4 only writes down what is already read: a row with no marker reads the switch on, exactly what every
+Safe. D4 only writes down what is already read: a row with no marker reads `mentor.assigned` on and `mentor.super` off, exactly what every
 mentor could do before S6d. The first time someone changes a mentor's switch on the Mentors door, that row gets the
 marker anyway. So nobody is locked out and nobody gains anything; the owner can run D4 on a later day.

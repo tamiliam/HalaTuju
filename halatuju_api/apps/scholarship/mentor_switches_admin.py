@@ -10,6 +10,11 @@ never moved. So switching "Mentor assigned students" OFF for a mentor who holds 
 409 `has_scholars` (`affected_scholars=n`, and `scholars_now=n` as the Remove / Revoke `has_scholars` refusal
 carries; a dry run too); the assignments are never moved. Hand the scholars to another mentor first. Once off, every mentor door refuses (`mentor_desk.mentor_of`) and no new scholar may be
 assigned (`mentoring.refusal_for_mentor`: `mentor_switched_off`).
+
+S6d 3c (owner, 10 Dec 2026): a SECOND key, "Super mentor" (`mentor.super`), the mentor's `qc`. Default OFF (no
+marker reads it off), NOT ACTIVE YET (served in the box's `inactive`; it grants nothing until S6f), and switching
+it off is never refused: it holds no scholars of its own, so `_refuse_mentor_stranding` asks `mentor.assigned`
+only and `affected_scholars` counts for that key alone.
 """
 from django.db import transaction
 
@@ -24,14 +29,17 @@ MENTOR_HAS_SCHOLARS = 'has_scholars'
 
 
 def mentor_editor(target):
-    """The Mentor box (S6d): ``{'keys': MENTOR_KEYS, 'held': [the ones on]}`` for a person on Mentors
-    (`staff_tables.in_mentors`), else None. Read off the record (`mentor_switches_on_record`). Served by the ONE
-    Mentors door (`views_admin.mentor_switches.switches_box`, S6d part 3)."""
+    """The Mentor box (S6d): ``{'keys': MENTOR_KEYS, 'held': [the ones on], 'inactive': [the keys not active
+    yet]}`` for a person on Mentors (`staff_tables.in_mentors`), else None. Read off the record
+    (`mentor_switches_on_record`). ``inactive`` (S6d 3c, `MENTOR_INACTIVE`) lists the keys that are switchable but
+    do nothing yet (`mentor.super`), so the screen can tag them "Not active yet". Served by the ONE Mentors door
+    (`views_admin.mentor_switches.switches_box`, S6d part 3)."""
     from apps.courses.public import staff_permissions as sp
     from apps.courses.public import staff_tables
     if not staff_tables.in_mentors(target):
         return None
-    return {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.mentor_switches_on_record(target))}
+    return {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.mentor_switches_on_record(target)),
+            'inactive': list(sp.MENTOR_INACTIVE)}
 
 
 def _refuse_mentor_target(target, by):
@@ -56,7 +64,8 @@ def _refuse_mentor_stranding(target, before, after):
     """The reviewer's `_refuse_stranding` for a mentor: switching "Mentor assigned students" OFF while the mentor
     holds current scholars (open assignments, `mentoring.scholars_now`) is refused 409 `has_scholars` with
     ``affected_scholars=n`` — a count only, nobody named. Else 0 (switching on, no change, nobody held): the
-    plan's ``affected_scholars``. One count query, only on a switch-off."""
+    plan's ``affected_scholars``. One count query, only on a switch-off. S6d 3c: it asks `mentor.assigned` ONLY;
+    "Super mentor" holds no scholars of its own, so switching it off (or on) is never refused and counts 0."""
     from apps.courses.public import staff_permissions as sp
     from . import mentoring
     if sp.MENTOR_ASSIGNED not in before or sp.MENTOR_ASSIGNED in after or target.mentor_id is None:
@@ -71,7 +80,8 @@ def _refuse_mentor_stranding(target, before, after):
 
 
 def change_mentor_switches(target_id, asked, *, by, dry_run=False):
-    """S6d: save ``asked`` (the Mentor switch to be ON, a list drawn from `MENTOR_KEYS`) for a person on Mentors.
+    """S6d: save ``asked`` (the Mentor switches to be ON, a list drawn from `MENTOR_KEYS`) for a person on Mentors.
+    Every key not asked is stored OFF; a missing key is never read as its default once saved (the marker).
     Returns ``(target, plan)``, ``plan = {'before', 'after', 'changed', 'affected_scholars'}`` (``before``/
     ``after`` lists of the keys on; ``affected_scholars`` the count of current scholars the change touches).
     Refusals (`PermissionChangeRefused`): bad_request, unknown_permission, not_found, own_permissions,

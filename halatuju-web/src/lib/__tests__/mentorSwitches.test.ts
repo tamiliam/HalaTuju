@@ -6,8 +6,9 @@
 import { patchMentorSwitches } from '@/lib/admin-api'
 import { saveStaffPermissions } from '@/lib/admin-api/admins'
 import {
-  MENTOR_SWITCH_I18N, MENTOR_SWITCH_KEYS, MENTOR_SWITCH_REFUSAL_CODES, mentorSwitchConsequence,
-  mentorSwitchHintKey, mentorSwitchRefusalText,
+  MENTOR_SWITCH_DEFAULT_ON, MENTOR_SWITCH_I18N, MENTOR_SWITCH_KEYS, MENTOR_SWITCH_NOT_ACTIVE_LINE,
+  MENTOR_SWITCH_NOT_ACTIVE_TAG, MENTOR_SWITCH_REFUSAL_CODES, mentorSwitchConsequence, mentorSwitchHintKey,
+  mentorSwitchInactive, mentorSwitchRefusalText,
 } from '@/lib/mentorSwitches'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
@@ -92,6 +93,29 @@ describe('mentorSwitchRefusalText', () => {
   })
 })
 
+describe('the two keys (part 3c: Super mentor, the reviewer\'s Quality check)', () => {
+  it('lists them in the reviewer\'s order, Super mentor second', () => {
+    expect(MENTOR_SWITCH_KEYS).toEqual(['mentor.assigned', 'mentor.super'])
+  })
+  it('defaults Mentor assigned students ON and Super mentor OFF', () => {
+    expect(MENTOR_SWITCH_DEFAULT_ON).toEqual(['mentor.assigned'])
+    expect(MENTOR_SWITCH_DEFAULT_ON).not.toContain('mentor.super')
+  })
+  it('reads "not active yet" off the served box only', () => {
+    const box = { keys: [...MENTOR_SWITCH_KEYS], held: ['mentor.assigned'], inactive: ['mentor.super'] }
+    expect(mentorSwitchInactive(box, 'mentor.super')).toBe(true)
+    expect(mentorSwitchInactive(box, 'mentor.assigned')).toBe(false)
+    expect(mentorSwitchInactive({}, 'mentor.super')).toBe(false)     // an api from before 3c: no inactive list
+    expect(mentorSwitchInactive(null, 'mentor.super')).toBe(false)
+  })
+  it('sends Super mentor in the PATCH body like any other key', async () => {
+    respond(200, { id: 7, admin_id: 9, dry_run: false, changed: true,
+      mentor_switches: ['mentor.assigned', 'mentor.super'], affected_scholars: 0 })
+    await patchMentorSwitches(7, ['mentor.assigned', 'mentor.super'], { dryRun: false }, { token: 'tok' })
+    expect(call().body).toEqual({ mentor_switches: ['mentor.assigned', 'mentor.super'], dry_run: false })
+  })
+})
+
 describe('mentorSwitchConsequence', () => {
   const t = (key: string, p?: Record<string, string | number>) => (p ? `T:${key}(${p.n})` : `T:${key}`)
   it.each([[0, 'T:admin.mentors.switches.affects.none'], [1, 'T:admin.mentors.switches.affects.one(1)'],
@@ -112,6 +136,8 @@ describe('strings', () => {
       expect(typeof dig(m, mentorSwitchHintKey(key))).toBe('string')
     }
     expect(typeof dig(m, 'admin.mentors.switches.note')).toBe('string')
+    expect(typeof dig(m, MENTOR_SWITCH_NOT_ACTIVE_TAG)).toBe('string')
+    expect(typeof dig(m, MENTOR_SWITCH_NOT_ACTIVE_LINE)).toBe('string')
     for (const n of ['none', 'one', 'many']) expect(typeof dig(m, `admin.mentors.switches.affects.${n}`)).toBe('string')
     for (const n of ['one', 'many', 'some']) {
       expect(typeof dig(m, `admin.mentors.switches.error.has_scholars.${n}`)).toBe('string')
@@ -131,6 +157,13 @@ describe('strings', () => {
       'Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.',
       'On by default. Switching it off stops everything this mentor does with the scholars assigned to them.'])
     expect(sw.error.has_scholars.many).toContain('hand the scholars to another mentor first')
+    expect([sw.super, sw.superHint, sw.notActiveYet, sw.notActiveYetLine]).toEqual(['Super mentor',
+      'See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. '
+        + 'Off by default.',
+      'Not active yet', 'It does nothing yet: it starts working when this feature is built.'])
+  })
+  it.each(Object.entries(locales))('%s never says "staff" in the Mentor switches\' words (owner, 10 Dec)', (_n, m) => {
+    expect(JSON.stringify(dig(m, 'admin.mentors.switches')).toLowerCase()).not.toContain('staff')
   })
   it.each(Object.entries(locales))('%s no longer words a staff_mentor refusal (every mentor uses this door)', (_n, m) => {
     expect(dig(m, 'admin.mentors.switches.error.staff_mentor')).toBeUndefined()

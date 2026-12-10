@@ -44,7 +44,7 @@ class _Base(TestCase):
         to write while scholars are held."""
         row = PartnerAdmin.objects.get(pk=(row or self.login).pk)
         PartnerAdmin.objects.filter(pk=row.pk).update(
-            permissions=sp.stored_with_switches(row, sp.MENTOR_KEYS if on else ()))
+            permissions=sp.stored_with_switches(row, sp.MENTOR_DEFAULT_ON if on else ()))
 
     def reads(self, pk):
         return {

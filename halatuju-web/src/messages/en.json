@@ -9552,6 +9552,10 @@
       "switches": {
         "assigned": "Mentor assigned students",
         "assignedHint": "Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.",
+        "super": "Super mentor",
+        "superHint": "See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. Off by default.",
+        "notActiveYet": "Not active yet",
+        "notActiveYetLine": "It does nothing yet: it starts working when this feature is built.",
         "note": "On by default. Switching it off stops everything this mentor does with the scholars assigned to them.",
         "affects": {
           "none": "This affects no current scholars.",

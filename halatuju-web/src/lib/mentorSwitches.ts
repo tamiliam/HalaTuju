@@ -1,17 +1,36 @@
 /**
- * S6d: the Mentor switch's shared words — the one switch key (part 3b: "Mentor assigned students", the
- * reviewer's "Review assigned students" for mentors), its strings, the count line and what to say when a change
- * is refused. The rules are the server's (`staff_permissions.MENTOR_KEYS`); the screen only draws them.
+ * S6d: the Mentor switches' shared words — the two keys in the reviewer's order (part 3b: "Mentor assigned
+ * students", the reviewer's "Review assigned students"; part 3c: "Super mentor", the reviewer's "Quality check"),
+ * their strings, the count line and what to say when a change is refused. The rules are the server's
+ * (`staff_permissions.MENTOR_KEYS`, `MENTOR_DEFAULT_ON`, `MENTOR_INACTIVE`); the screen only draws them.
  */
-export const MENTOR_SWITCH_KEYS = ['mentor.assigned'] as const
+export const MENTOR_SWITCH_KEYS = ['mentor.assigned', 'mentor.super'] as const
 export type MentorSwitchKey = (typeof MENTOR_SWITCH_KEYS)[number]
+
+/** Part 3c: the keys an unstored row reads as ON (the server's `MENTOR_DEFAULT_ON`): "Mentor assigned students"
+ *  defaults ON, "Super mentor" defaults OFF. Words only (the "On by default" / "Off by default" lines); what a
+ *  person holds is always the served `held`. */
+export const MENTOR_SWITCH_DEFAULT_ON: readonly MentorSwitchKey[] = ['mentor.assigned']
 
 /** Switch key -> the string naming it; its hint is the same key with `Hint` appended. */
 export const MENTOR_SWITCH_I18N: Record<MentorSwitchKey, string> = {
   'mentor.assigned': 'admin.mentors.switches.assigned',
+  'mentor.super': 'admin.mentors.switches.super',
 }
 
 export const mentorSwitchHintKey = (key: MentorSwitchKey) => `${MENTOR_SWITCH_I18N[key]}Hint`
+
+/** Part 3c: the "Not active yet" tag and its line ("It does nothing yet ..."), for a key the box serves in
+ *  `inactive` (today `mentor.super`: switchable and stored, but it grants nothing until its feature is built). */
+export const MENTOR_SWITCH_NOT_ACTIVE_TAG = 'admin.mentors.switches.notActiveYet'
+export const MENTOR_SWITCH_NOT_ACTIVE_LINE = 'admin.mentors.switches.notActiveYetLine'
+
+/** Part 3c: is ``key`` served as not active yet? Read off the box's `inactive` only; an api from before 3c (no
+ *  `inactive`) marks nothing. */
+export function mentorSwitchInactive(box: { inactive?: readonly string[] | null } | null | undefined,
+                                     key: string): boolean {
+  return !!box?.inactive?.includes(key)
+}
 
 /** The refusal codes the Mentors door answers with that have their own words (one door for every mentor).
  *  `has_scholars` is counted (`mentorSwitchRefusalText` reads the 409's count). */

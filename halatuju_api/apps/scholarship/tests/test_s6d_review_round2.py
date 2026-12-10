@@ -75,14 +75,14 @@ class TestANullStaffRowIsRefused(_Base):
         self.assertTrue(sp.holds_org_admin_powers(row))
         self.assertRefused(row, self.super)
         self.assertTrue(sp.holds_org_admin_powers(reload(row)))
-        self.assertEqual(sp.mentor_switches_on_record(reload(row)), sp.MENTOR_KEYS)
+        self.assertEqual(sp.mentor_switches_on_record(reload(row)), sp.MENTOR_DEFAULT_ON)
 
     def test_an_admin_label_staff_mentor_on_a_null_row(self):
         self.assertRefused(self.null_staff_mentor('admin'), self.org_admin)
 
     def test_saving_it_on_changes_nothing_and_is_not_refused(self):
         row = self.null_staff_mentor('admin')
-        _, plan = msa.change_mentor_switches(row.pk, list(sp.MENTOR_KEYS), by=self.org_admin)
+        _, plan = msa.change_mentor_switches(row.pk, list(sp.MENTOR_DEFAULT_ON), by=self.org_admin)
         self.assertFalse(plan['changed'])
         self.assertIsNone(reload(row).permissions)
 
@@ -102,7 +102,7 @@ class TestTheInvariant(_Base):
     def test_the_leaf_refuses_a_null_staff_row_and_a_non_list(self):
         for role, stored in (('admin', None), ('org_admin', None), ('admin', 'review'), ('mentor', 'x')):
             with self.subTest(role=role, stored=stored), self.assertRaises(ValueError):
-                sp.stored_with_switches(PartnerAdmin(pk=1, role=role, permissions=stored), sp.MENTOR_KEYS)
+                sp.stored_with_switches(PartnerAdmin(pk=1, role=role, permissions=stored), sp.MENTOR_DEFAULT_ON)
 
     def test_the_leaf_keeps_every_other_key(self):
         row = PartnerAdmin(pk=1, role='reviewer', permissions=['review', sp.MENTOR_STORED, sp.MENTOR_ASSIGNED])
@@ -129,7 +129,7 @@ class TestAMentorOnlyLoginRejoinsWithBothOn(_Base):
     def assertBothOn(self):
         row = reload(self.login)
         self.assertFalse(set(sp.MENTOR_ENTRIES) & set(row.permissions or []), row.permissions)
-        self.assertEqual(sp.mentor_switches_on_record(row), sp.MENTOR_KEYS)
+        self.assertEqual(sp.mentor_switches_on_record(row), sp.MENTOR_DEFAULT_ON)
 
     def test_off_then_deactivate_then_reactivate(self):
         msa.change_mentor_switches(self.login.pk, [], by=self.org_admin)

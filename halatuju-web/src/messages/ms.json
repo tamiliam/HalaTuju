@@ -9552,6 +9552,10 @@
       "switches": {
         "assigned": "Bimbing pelajar yang ditugaskan",
         "assignedHint": "Bertemu dan menyokong penerima biasiswa yang ditugaskan kepadanya: membuka fail mereka, mencatat pertemuan dan kebimbangan, menambah nota aktiviti.",
+        "super": "Mentor utama",
+        "superHint": "Lihat bimbingan setiap penerima biasiswa dalam organisasi, serta semak dan ambil tindakan atas perkara yang dibawa naik oleh mentor. Dimatikan secara lalai.",
+        "notActiveYet": "Belum aktif",
+        "notActiveYetLine": "Ia belum berfungsi lagi: ia akan mula berfungsi apabila ciri ini siap dibina.",
         "note": "Dihidupkan secara lalai. Mematikannya menghentikan semua yang dilakukan mentor ini dengan penerima biasiswa yang ditugaskan kepadanya.",
         "affects": {
           "none": "Ini tidak melibatkan mana-mana penerima biasiswa semasa.",

@@ -205,8 +205,22 @@ def org_admin_powers_on_record(admin):
 #: Mentoring tab's v2 PAGE, and a `mentoring.*` key would read as one of its tiers (`staff_permissions_v2.IMPLIES`
 #: would bring `mentoring.view`). Outside every catalogue (`clean`, `stored_v2` and the grids drop it), like
 #: `ORG_ADMIN_KEY`.
+#:
+#: S6d part 3c (owner, 10 Dec 2026): a SECOND key, "Super mentor" (`mentor.super`), the mentor's `qc`: it sits
+#: after `mentor.assigned` as `qc` sits after `review` in the reviewer's box. In S6f it will let a person see the
+#: mentoring of every scholar in the organisation and act on what mentors escalate. TODAY IT GRANTS NOTHING: no
+#: scope, door, list or escalation reads it (only the Mentors door's editor, the Changes history and the
+#: matrices), so it is served as NOT ACTIVE YET (`MENTOR_INACTIVE`). It implies nothing (`qc` implies `see_all`).
+#: Its default is OFF: an unstored row reads it off (`MENTOR_DEFAULT_ON`), the opposite of `mentor.assigned`.
 MENTOR_ASSIGNED = 'mentor.assigned'    # "Mentor assigned students"
-MENTOR_KEYS = (MENTOR_ASSIGNED,)
+MENTOR_SUPER = 'mentor.super'          # "Super mentor" (S6d 3c; not active yet, no powers)
+MENTOR_KEYS = (MENTOR_ASSIGNED, MENTOR_SUPER)
+#: THE DEFAULT READ RULE, per key (S6d 3c): what a row with NO marker reads as ON. `mentor.assigned` defaults ON
+#: (what every mentor could do before S6d); `mentor.super` defaults OFF (nobody held it before). A row with the
+#: marker reads exactly what is stored, either key.
+MENTOR_DEFAULT_ON = (MENTOR_ASSIGNED,)
+#: The keys served as "Not active yet" (the Mentor box's `inactive`): switchable and stored, but read by nothing.
+MENTOR_INACTIVE = (MENTOR_SUPER,)
 #: The marker that a row's Mentor switch is STORED (D4 `store_mentor_switches`, the Mentors door, a join). With it,
 #: a key that is missing is OFF and stays off; without it (never stored: before D4, a NULL row, a later joiner) the
 #: switch reads ON, which is what every mentor could do before S6d. So "switched off" is never mistaken for "not
@@ -216,12 +230,13 @@ MENTOR_ENTRIES = (MENTOR_STORED, *MENTOR_KEYS)
 
 
 def mentor_switches_on_record(admin):
-    """THE ONE READER of the Mentor switch on the row (S6d), never a door: the `MENTOR_KEYS` it reads as ON.
-    No marker stored (or a NULL / non-list row) -> on; marker stored -> exactly the keys stored. Says nothing
-    about whether the person mentors (`mentor_assigned_on`'s callers ask the mentor record)."""
+    """THE ONE READER of the Mentor switches on the row (S6d), never a door: the `MENTOR_KEYS` it reads as ON.
+    No marker stored (or a NULL / non-list row) -> the defaults (`MENTOR_DEFAULT_ON`: `mentor.assigned` on,
+    `mentor.super` OFF, S6d 3c); marker stored -> exactly the keys stored. Says nothing about whether the person
+    mentors (`mentor_assigned_on`'s callers ask the mentor record)."""
     stored = getattr(admin, 'permissions', None) if admin is not None else None
     if not isinstance(stored, (list, tuple)) or MENTOR_STORED not in stored:
-        return MENTOR_KEYS
+        return MENTOR_DEFAULT_ON
     return tuple(k for k in MENTOR_KEYS if k in stored)
 
 
@@ -243,14 +258,15 @@ def without_mentor_part(stored):
 
 def with_mentor_switches(stored, on, *, may_be_null):
     """`stored` with its Mentor part REPLACED: the marker plus the keys of `on` (in `MENTOR_KEYS` order). A NULL
-    row stays NULL when the switch is on and ``may_be_null`` (a team row's NULL is its preset: writing a
-    list would change its keys); a mentor login's NULL becomes the Mentor part alone."""
+    row stays NULL when ``on`` is what an unstored row already reads (`MENTOR_DEFAULT_ON`) and ``may_be_null`` (a
+    team row's NULL is its preset: writing a list would change its keys); a mentor login's NULL becomes the
+    Mentor part alone."""
     on = tuple(k for k in MENTOR_KEYS if k in set(on))
     if not isinstance(stored, (list, tuple)):
-        if may_be_null and on == MENTOR_KEYS:
+        if may_be_null and on == MENTOR_DEFAULT_ON:
             return stored
         if may_be_null:
-            raise ValueError('a NULL team row cannot store a Mentor switch off')
+            raise ValueError('a NULL team row cannot store Mentor switches other than the defaults')
         stored = []
     return [*without_mentor_part(stored), MENTOR_STORED, *on]
 

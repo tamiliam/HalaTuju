@@ -164,7 +164,7 @@ export interface MentorDetail {
   /** I4: the gifts this mentor may be given — every gift of THEIR organisation, ended ones marked.
    *  Absent on an older api: then the details box shows the gifts but offers no edit. */
   programmes?: AdminReviewerGift[]
-  /** S6d: a mentor's Mentor switch (part 3b: the one `mentor.assigned`) — every mentor, a mentor-only login or
+  /** S6d: a mentor's Mentor switches (`mentor.assigned`; 3c: `mentor.super`) — every mentor, a mentor-only login or
    *  a staff mentor: the keys offered, those ON, and whether THIS caller may change them. Null for a mentor
    *  with no live login or no longer on Mentors. Absent on an api from before S6d. */
   switches?: MentorSwitchesBox | null
@@ -174,8 +174,13 @@ export interface MentorDetail {
 }
 
 export interface MentorSwitchesBox {
+  /** The keys offered, in order: `mentor.assigned`, then (part 3c) `mentor.super`. */
   keys: string[]
+  /** The keys ON, as stored; an unstored row holds the defaults (`mentor.assigned` on, `mentor.super` off). */
   held: string[]
+  /** Part 3c: the keys that are switchable but do nothing yet (today `['mentor.super']`), to tag "Not active
+   *  yet". Absent on an api from before 3c: nothing is marked. */
+  inactive?: string[]
   may_change: boolean
 }
 
@@ -201,10 +206,11 @@ export interface MentorSwitchesPlan {
   admin_id: number
   dry_run: boolean
   changed: boolean
-  /** The switches ON after the change (or after it, on a dry run). */
+  /** The switches ON after the change (or after it, on a dry run). Every key not listed is OFF. */
   mentor_switches: string[]
   /** Part 3b: how many current scholars the change touches — a count only, nobody named. A switch-off while
-   *  any are held is refused (409 `has_scholars`), so a plan answers 0 today. */
+   *  any are held is refused (409 `has_scholars`), so a plan answers 0 today. Part 3c: it counts for
+   *  `mentor.assigned` only; switching "Super mentor" is never refused. */
   affected_scholars: number
 }
 
