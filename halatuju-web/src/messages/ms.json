@@ -2024,6 +2024,8 @@
     },
     "application": {
       "title": "Permohonan anda",
+      "signInTitle": "Log masuk untuk melihat permohonan anda",
+      "signInBody": "Gunakan akaun Google yang sama semasa anda memohon. Anda akan kembali terus ke permohonan anda.",
       "none": "Anda belum memohon lagi.",
       "applyCta": "Mulakan permohonan anda",
       "receivedTitle": "Permohonan diterima",
@@ -2976,6 +2978,7 @@
   },
   "authGate": {
     "applyReason": "Log masuk dan sahkan identiti anda untuk memohon bantuan B40.",
+    "applicationReason": "Log masuk untuk melihat permohonan anda.",
     "title": "Cipta Akaun Pelajar Percuma Anda",
     "quizReason": "Cipta akaun percuma untuk mendapatkan kedudukan kursus yang diperibadikan berdasarkan minat anda.",
     "saveReason": "Cipta akaun percuma untuk menyimpan senarai pendek anda dan mengaksesnya dari mana-mana peranti.",

@@ -123,7 +123,9 @@ export default function AuthGateModal() {
               ? 'loadmoreReason'
               : authGateReason === 'apply'
                 ? 'applyReason'
-                : 'reportReason'
+                : authGateReason === 'application'
+                  ? 'applicationReason'
+                  : 'reportReason'
 
   const formatPhone = (raw: string) => {
     let formatted = raw.trim()
@@ -216,6 +218,9 @@ export default function AuthGateModal() {
     } else if (reason === 'apply') {
       // Back to the form for the SAME gift — a bare /scholarship/apply asks afresh.
       router.push(applyPagePath())
+    } else if (reason === 'application') {
+      // Fixed path, never read from storage or the URL: a reminder-email link lands here signed out.
+      router.push('/scholarship/application')
     } else if (reason === 'profile') {
       setPendingProfileRedirect(true)
     }
