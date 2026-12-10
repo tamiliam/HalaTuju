@@ -1,8 +1,10 @@
-"""Data Safety S1: after Submit, POST /profile/sync/ fills empty fields and never replaces a saved one.
+"""Data Safety S1 v2 (option B): the sign-in resend fills only; a page save goes as typed; an
+unmarked sync keeps option A (after Submit it fills empty fields and never replaces a saved one).
 
-The rule is `apps/courses/profile_sync_rule.py`; the plan is `docs/plans/data-safety-s1-plan.md`.
-Unit tests drive `filter_sync` for EVERY fill-only field; the view tests drive the real sync and PUT
-doors with factory-built students and applications.
+The rule is `apps/courses/profile_sync_rule.py`; the plan is `docs/plans/data-safety-s1-plan.md`
+("S1 v2" section). Unit tests drive `filter_sync` for EVERY fill-only field; the view tests drive the
+real sync and PUT doors with factory-built students and applications. The grade-map backstop has its
+own file, `test_grade_map_backstop.py`.
 """
 import logging
 import re
@@ -33,8 +35,22 @@ def _call(view, method, data, uid):
     return getattr(view(), method)(request)
 
 
-def _sync(data, uid):
-    return _call(ProfileSyncView, 'post', dict(data), uid)
+def _sync(data, uid, source=None):
+    data = dict(data, **({rule.SOURCE_KEY: source} if source is not None else {}))
+    return _call(ProfileSyncView, 'post', data, uid)
+
+
+@pytest.fixture
+def kept_lines(caplog):
+    """The `profile_sync_kept` lines. The `apps` logger does not propagate (settings LOGGING), so
+    caplog's handler is attached to the rule's own logger."""
+    rule.logger.addHandler(caplog.handler)
+    caplog.handler.setLevel(logging.INFO)
+    level = rule.logger.level
+    rule.logger.setLevel(logging.INFO)
+    yield lambda: [r.getMessage() for r in caplog.records if 'profile_sync_kept' in r.getMessage()]
+    rule.logger.removeHandler(caplog.handler)
+    rule.logger.setLevel(level)
 
 
 def _reload(student):
@@ -280,23 +296,24 @@ class TestDoorsThatStayOpen:
 
 
 @pytest.mark.django_db
-def test_log_line_carries_names_only(caplog):
+@pytest.mark.parametrize('source,named', [(None, 'unmarked'), ('signin', 'signin')])
+def test_log_line_carries_source_and_names_only(kept_lines, source, named):
     student = _submitted(grades=GRADES, contact_phone='0123456789', name='Kavitha Raj')
     secret = {'bm': 'ZZQ-SENTINEL'}
-    with caplog.at_level(logging.INFO, logger='apps.courses.profile_sync_rule'):
-        _sync({'grades': secret, 'contact_phone': '0199999999', 'name': 'Other Name'}, student.pk)
-    lines = [r.getMessage() for r in caplog.records if 'profile_sync_kept' in r.getMessage()]
-    assert lines == ['profile_sync_kept fields=contact_phone,grades']
+    _sync({'grades': secret, 'contact_phone': '0199999999', 'name': 'Other Name'}, student.pk,
+          source)
+    lines = kept_lines()
+    assert lines == [f'profile_sync_kept source={named} fields=contact_phone,grades']
     for value in ('ZZQ', '0199999999', '0123456789', 'Kavitha', 'Other', student.nric, student.pk):
         assert value not in lines[0]
 
 
 @pytest.mark.django_db
-def test_no_log_line_when_nothing_refused(caplog):
+def test_no_log_line_when_nothing_refused(kept_lines):
     student = _submitted(grades=GRADES)
-    with caplog.at_level(logging.INFO, logger='apps.courses.profile_sync_rule'):
-        _sync({'grades': dict(GRADES), 'gender': 'female'}, student.pk)
-    assert not [r for r in caplog.records if 'profile_sync_kept' in r.getMessage()]
+    _sync({'grades': dict(GRADES), 'gender': 'female'}, student.pk)
+    _sync({'grades': STALE_GRADES}, student.pk, 'page')
+    assert kept_lines() == []
 
 
 # ── PUT /profile/ is untouched ──────────────────────────────────────────────────────────────
@@ -328,3 +345,96 @@ def test_third_route_fill_and_keep():
     assert refused == [] and data == {'higher_cgpa': 3.5, 'higher_institution_type': 'public'}
     student.higher_cgpa = 3.2
     assert rule.filter_sync(student, {'higher_cgpa': 3.9})[1] == ['higher_cgpa']
+
+
+# ── S1 v2: the sync_source marker ───────────────────────────────────────────────────────────
+@pytest.mark.parametrize('marker,source', [
+    ('signin', 'signin'), ('page', 'page'), (None, 'unmarked'), ('PAGE', 'unmarked'),
+    ('other', 'unmarked'), ({'page': 1}, 'unmarked'), (['signin'], 'unmarked'), (1, 'unmarked')])
+def test_source_of_pops_the_marker(marker, source):
+    data = {'gender': 'female', rule.SOURCE_KEY: marker}
+    assert rule.source_of(data) == source
+    assert data == {'gender': 'female'}                  # never left for the serializer
+
+
+@pytest.mark.django_db
+class TestSyncSource:
+    def test_signin_fills_only_before_submit(self):
+        student = make_student(grades=GRADES, gender='female')            # no application
+        _sync({'grades': STALE_GRADES, 'gender': 'male', 'preferred_state': 'Johor'}, student.pk,
+              'signin')
+        p = _reload(student)
+        assert (p.grades, p.gender, p.preferred_state) == (GRADES, 'female', 'Johor')
+
+    def test_signin_fills_only_after_submit(self):
+        student = _submitted(grades=GRADES, gender='female')
+        _sync({'grades': STALE_GRADES, 'gender': 'male'}, student.pk, 'signin')
+        p = _reload(student)
+        assert (p.grades, p.gender) == (GRADES, 'female')
+
+    def test_signin_opens_no_door(self):
+        """An open Check-2 results ask is answered on a page ('page'), never by a resend."""
+        from apps.scholarship.models import ResolutionItem
+        student = make_student(exam_type='stpm', results_exam_type='stpm', stpm_grades=STPM,
+                               completed_qualifications=['stpm'])
+        app = make_application('profile_complete', student=student)
+        ResolutionItem.objects.create(application=app, code='stpm_grades_incomplete',
+                                      source='check2', fact='academic', status='open')
+        _sync({'stpm_grades': {**STPM, 'BIO': 'B'}}, student.pk, 'signin')
+        assert _reload(student).stpm_grades == STPM
+
+    def test_signin_on_a_fresh_profile_brings_the_guest_results_in(self):
+        """GET /profile/ made the row with its defaults (exam_type 'spm', nationality, ...)."""
+        student = StudentProfile.objects.create(supabase_user_id='fresh-signin-uid')
+        sent = {'exam_type': 'stpm', 'results_exam_type': 'stpm', 'stpm_grades': STPM,
+                'completed_qualifications': ['stpm'], 'nationality': 'Bukan Warganegara',
+                'whatsapp_opt_in': False, 'gender': 'female'}
+        assert _sync(sent, student.pk, 'signin').status_code == 200
+        p = _reload(student)
+        assert (p.exam_type, p.stpm_grades, p.nationality, p.whatsapp_opt_in, p.gender) == (
+            'stpm', STPM, 'Bukan Warganegara', False, 'female')
+
+    def test_signin_keeps_defaults_once_results_are_on_file(self):
+        student = make_student(grades=GRADES)                 # exam_type 'spm' by default
+        data, refused = rule.filter_sync(student, {'exam_type': 'stpm'}, rule.SIGNIN)
+        assert (data, refused) == ({}, ['exam_type'])
+
+    def test_page_save_writes_after_submit(self):
+        student = _submitted(grades=GRADES, gender='female', muet_band=3)
+        assert _sync({'grades': STALE_GRADES, 'gender': 'male', 'muet_band': 5}, student.pk,
+                     'page').status_code == 200
+        p = _reload(student)
+        assert (p.grades, p.gender, p.muet_band) == (STALE_GRADES, 'male', 5)
+
+    def test_page_save_still_runs_every_guard(self):
+        student = make_student(exam_type='stpm', results_exam_type='stpm', stpm_grades=STPM,
+                               completed_qualifications=['stpm'], name='Kavitha Raj',
+                               student_signals={'field_interest': {'field_health': 3}})
+        make_application('profile_complete', student=student)
+        name = _reload(student).name
+        resp = _sync({'clear_held_results': True, 'results_exam_type': 'spm', 'grades': GRADES},
+                     student.pk, 'page')
+        assert resp.status_code == 400 and 'clear_held_results' in resp.data   # the switch's lock
+        _sync({'name': 'kav 1204', 'student_signals': {}, 'stpm_grades': {'PA': 'A'}}, student.pk,
+              'page')
+        p = _reload(student)
+        assert p.name == name                                  # seed-only name
+        assert p.student_signals == {'field_interest': {'field_health': 3}}   # quiz keep_saved
+        assert p.stpm_grades == {**STPM, 'PA': 'A'}            # grade-map backstop
+
+    @pytest.mark.parametrize('marker', [None, 'other', ''])
+    def test_unmarked_is_option_a(self, marker):
+        before = make_student(grades=GRADES)                   # no submit: written
+        _sync({'grades': STALE_GRADES}, before.pk, marker)
+        assert _reload(before).grades == STALE_GRADES
+        after = _submitted(grades=GRADES)                      # submitted: fill only
+        _sync({'grades': STALE_GRADES}, after.pk, marker)
+        assert _reload(after).grades == GRADES
+
+    def test_sync_source_is_never_stored_nor_refused(self):
+        student = make_student()
+        resp = _sync({'gender': 'female'}, student.pk, 'page')
+        assert resp.status_code == 200
+        assert _reload(student).gender == 'female'
+        assert not hasattr(StudentProfile, rule.SOURCE_KEY)
+        assert rule.SOURCE_KEY not in ProfileUpdateSerializer().fields

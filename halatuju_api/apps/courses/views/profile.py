@@ -392,15 +392,16 @@ class ProfileSyncView(APIView):
         # re-sign-in through the auth gate must not clobber it back to the Google handle.
         # Explicit edits still go through PUT /profile/, which is unaffected.
         data = request.data.copy()
+        source = profile_sync_rule.source_of(data)      # S1 v2: 'signin' / 'page' / 'unmarked'
         if (profile.name or '').strip():
             data.pop('name', None)
         elif 'name' in data:
             # #67 scope 3 (D3): a locked name is held to the card (silently, as above).
             if not _scholarship_public().identity.name_change_allowed(profile, data.get('name')):
                 data.pop('name', None)
-        # Data Safety S1: after Submit the sync fills empty fields only, never replaces a saved one.
-        data, kept = profile_sync_rule.filter_sync(profile, data)
-        profile_sync_rule.log_kept(kept)
+        # Data Safety S1 v2: the sign-in resend fills only; a page save goes as typed; unmarked = A.
+        data, kept = profile_sync_rule.filter_sync(profile, data, source)
+        profile_sync_rule.log_kept(kept, source)
 
         serializer = ProfileUpdateSerializer(profile, data=data, partial=True)
         if not serializer.is_valid():

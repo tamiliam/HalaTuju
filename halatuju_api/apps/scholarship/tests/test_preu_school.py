@@ -265,9 +265,10 @@ class TestTheClearedResultsStayCleared(TestCase):
     def test_a_never_switched_student_needs_no_completion_time(self):
         p = make_student(**STPM_HOLDER)
         self.assertIsNone(p.held_results_cleared_at)
+        # Carries a non-PA subject: a PA-only map now keeps the stored subjects (S1 v2 backstop).
         p = _save(p, {'results_exam_type': 'stpm', 'completed_qualifications': ['spm', 'stpm'],
-                      'stpm_grades': {'PA': 'B'}, 'stpm_cgpa': 3.0})
-        self.assertEqual((p.stpm_grades, p.stpm_cgpa), ({'PA': 'B'}, 3.0))
+                      'stpm_grades': {'PA': 'B', 'MATH_T': 'B'}, 'stpm_cgpa': 3.0})
+        self.assertEqual((p.stpm_grades, p.stpm_cgpa), ({'PA': 'B', 'MATH_T': 'B'}, 3.0))
         self.assertIsNone(p.held_results_cleared_at)
 
     def test_an_spm_student_with_no_history_moves_to_stpm_as_before(self):

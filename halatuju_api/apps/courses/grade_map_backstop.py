@@ -1,0 +1,71 @@
+"""Data Safety S1 v2: a save never wipes a whole GROUP of stored grades by leaving it out.
+
+THE DELETION PATH (confirmed in the web code, 10 Dec 2026): a results page that mounted before the
+server profile reached the browser shows the 4 compulsory SPM grades and BLANK stream / elective
+slots. The form lets the student save with only the compulsory four, and that 4-key map used to
+replace the stored 8: every stream and elective grade was gone, and with it eligibility and merit.
+
+THE RULE (`keep_stored_groups`, ONE home; runs in `ProfileUpdateSerializer.validate` FIRST, so it
+covers `POST /profile/sync/` from every source AND `PUT /profile/`, and every later rule - the switch
+to SPM's clear, one higher qualification at a time, the stale-resend drops - still has the last
+word). Each grade map has a protected group:
+
+* ``grades`` and ``spm_prereq_grades`` (SPM): the subjects OUTSIDE the four compulsory ones
+  (`SPM_CORE_KEYS`: stream / aliran and electives);
+* ``stpm_grades``: the subjects other than Pengajian Am (`stpm_subjects.PENGAJIAN_AM`).
+
+If the incoming map is NOT EMPTY and carries NONE of the protected group while the stored map holds
+some, the stored protected entries are merged back in (the incoming core / PA grades still win).
+If the incoming map carries ANY protected key, it replaces as typed: a deliberate swap or drop of one
+subject (STPM 4 -> 3 included) still saves. An EMPTY map is a deliberate whole clear (the existing
+demotion door, `_never_demote_held_results`; the forms never send one) and passes as typed.
+
+THE LISTS THAT NAME THE GROUP stay with it: when a map's group is merged back, an EMPTY
+``stream_subjects`` / ``elective_subjects`` (beside ``grades``) or ``spm_elective_subjects`` /
+``spm_stream`` (beside ``spm_prereq_grades``) in the same write is dropped, so the stored lists stand
+and merit keeps reading the same stream (an empty stream list sends it back to a guess).
+
+`SPM_CORE_KEYS` mirrors the web's `SPM_PREREQ_COMPULSORY` / `subjects.ts` ``core: true``; the test
+`tests/test_grade_map_backstop.py` reads that file and fails on any difference.
+"""
+from .profile_sync_rule import is_empty
+from .stpm_subjects import PENGAJIAN_AM
+
+#: The four compulsory SPM subjects, profile keys (web `subjects.ts`; pinned by the drift test).
+SPM_CORE_KEYS = frozenset({'bm', 'eng', 'math', 'hist'})
+
+#: field -> (is this key in the PROTECTED group?, the lists that name that group)
+_MAPS = {
+    'grades': (lambda k: k not in SPM_CORE_KEYS, ('stream_subjects', 'elective_subjects')),
+    'spm_prereq_grades': (lambda k: k not in SPM_CORE_KEYS, ('spm_elective_subjects', 'spm_stream')),
+    'stpm_grades': (lambda k: k != PENGAJIAN_AM, ()),
+}
+
+
+def _carried(value):
+    """A key counts as sent only with a grade beside it."""
+    return value not in (None, '')
+
+
+def keep_stored_groups(instance, attrs):
+    """Merge back a stored protected group the incoming map left out (see the module note).
+    Changes ``attrs`` in place; returns the names of the maps it merged into (for tests)."""
+    if instance is None or getattr(instance, 'pk', None) is None:
+        return []
+    merged = []
+    for field, (protected, companions) in _MAPS.items():
+        incoming = attrs.get(field)
+        stored = getattr(instance, field, None)
+        if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict):
+            continue
+        if any(protected(k) and _carried(v) for k, v in incoming.items()):
+            continue                                  # the group was sent: as typed
+        kept = {k: v for k, v in stored.items() if protected(k) and _carried(v)}
+        if not kept:
+            continue
+        attrs[field] = {**incoming, **kept}           # no protected grade was sent to lose
+        merged.append(field)
+        for name in companions:
+            if name in attrs and is_empty(attrs[name]):
+                attrs.pop(name)
+    return merged

@@ -1,11 +1,23 @@
-"""Data Safety S1 (owner decision A, 10 Dec 2026): after Submit, the sign-in sync FILLS, never replaces.
+"""Data Safety S1 v2 (owner, 10 Dec 2026; option B): the sign-in resend FILLS, never replaces.
 
 `POST /profile/sync/` carries what a browser remembers (grades, STPM, MUET, gender and more). A
 browser holding an old copy used to write it over what is on file, and could quietly change a
-submitted student's grades, and with them eligibility and merit. Once the student has SUBMITTED
-an application (`applies`), the sync may only fill a field that is EMPTY on the server
-(`filter_sync`); a saved value is kept. Before any Submit nothing changes. `PUT /profile/` is not
-touched: it is the student's own deliberate edit and never passes through here.
+student's grades, and with them eligibility and merit. The same door is also the save button of
+the onboarding results pages, so the web now says which caller it is (``sync_source``, never a
+profile field: the view strips it before the serializer and nothing stores it):
+
+* ``'signin'`` - the sign-in resend: FILL-ONLY ALWAYS, submitted or not (`filter_sync`): every
+  fill-only field the server already holds is dropped; results move as a set. No door is open.
+  On a FRESH profile (no results on file) a column still at its model default counts as empty
+  (`_fillable`), so a new student's first sign-in still brings in what she typed as a guest.
+* ``'page'`` - a deliberate save on a page the student typed into: NO fill-only filter, after Submit
+  too. Every serializer guard and lock still runs on it (quiz, name, school, family lists, the
+  switch's lock, the no-demote and stale-resend rules, and the grade-map backstop
+  `grade_map_backstop`, which runs for every source and for `PUT /profile/`).
+* anything else or nothing - UNMARKED (an old cached web bundle): the option A rule below, the safe
+  default: after Submit (`applies`) the sync may only fill a field that is EMPTY on the server.
+
+`PUT /profile/` never passes through here.
 
 THE TABLE (`RULES`) names EVERY field `ProfileUpdateSerializer` can write, and
 `tests/test_profile_sync_rule.py` fails when a new serializer field has no entry:
@@ -32,7 +44,7 @@ values).
 RESULTS MOVE AS A SET (`RESULTS_FIELDS`): if any results field is refused, every results field in
 that payload is refused too, so the server never holds a half-new, half-old set.
 
-TWO DOORS STAY AS TODAY for the results set (the rest of the payload is still fill-only):
+UNMARKED ONLY - TWO DOORS STAY AS TODAY for the results set (the rest is still fill-only):
 * the officer's Check-2 asks a student answers on an onboarding results page (`RESULTS_ASK_CODES`,
   the web's `ONBOARDING_ASKS`) - while one is OPEN on any of her applications the results fields
   are left to their own guards, so she can add STPM subjects, confirm her co-curriculum score or
@@ -47,6 +59,7 @@ standard).
 """
 import logging
 
+from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Q
 from rest_framework.fields import BooleanField
 
@@ -54,6 +67,10 @@ logger = logging.getLogger(__name__)
 
 FILL_ONLY = 'fill_only'
 OWN_GUARD = 'own_guard'
+
+#: The web's marker on `POST /profile/sync/` (see the module note); `source_of` reads it.
+SIGNIN, PAGE, UNMARKED = 'signin', 'page', 'unmarked'
+SOURCE_KEY = 'sync_source'
 
 _FILL_ONLY_FIELDS = (
     # About her
@@ -136,18 +153,50 @@ def _is_switch(data):
         return False
 
 
-def filter_sync(profile, data):
+def source_of(data):
+    """Pop the ``sync_source`` marker off ``data`` (never stored) and name the caller: 'signin',
+    'page', or 'unmarked' for anything else or nothing."""
+    marker = data.pop(SOURCE_KEY, None)
+    return marker if isinstance(marker, str) and marker in (SIGNIN, PAGE) else UNMARKED
+
+
+#: The results a profile can hold; with none of them on file the profile is FRESH (see `_fillable`).
+_RESULTS_ON_FILE = ('grades', 'spm_prereq_grades', 'stpm_grades', 'stpm_cgpa', 'higher_cgpa')
+
+
+def _is_fresh(profile):
+    return all(is_empty(getattr(profile, f, None)) for f in _RESULTS_ON_FILE)
+
+
+def _model_default(profile, field):
+    try:
+        return profile._meta.get_field(field).get_default()
+    except FieldDoesNotExist:
+        return None
+
+
+def _fillable(profile, field, saved, fresh):
+    """Nothing on file. For a FRESH profile under the sign-in marker, a column still at its model
+    default counts as nothing too: GET /profile/ creates the row with ``exam_type='spm'``,
+    ``nationality``, ``whatsapp_opt_in`` and the rest at their defaults before the sign-in resend
+    arrives, and a new STPM student's first sign-in must still bring her results in."""
+    return is_empty(saved) or (fresh and saved == _model_default(profile, field))
+
+
+def filter_sync(profile, data, source=UNMARKED):
     """``(data, refused_names)``: ``data`` without the fill-only fields the server already holds
-    (see the module note). Only ever REMOVES keys; never writes. Before any Submit, unchanged."""
-    if not applies(profile):
+    (see the module note). Only ever REMOVES keys; never writes. 'page': unchanged; unmarked
+    before any Submit: unchanged; 'signin': fill-only whatever the stage, no door open."""
+    if source == PAGE or (source != SIGNIN and not applies(profile)):
         return data, []
-    results_free = _is_switch(data) or _results_ask_open(profile)
+    results_free = source != SIGNIN and (_is_switch(data) or _results_ask_open(profile))
+    fresh = source == SIGNIN and _is_fresh(profile)
     refused = []
     for field in list(data.keys()):
         if RULES.get(field) != FILL_ONLY or (results_free and field in RESULTS_FIELDS):
             continue
         saved = getattr(profile, field, None)
-        if is_empty(saved):
+        if _fillable(profile, field, saved, fresh):
             continue                              # nothing on file: the sync may fill it
         if data[field] != saved:
             refused.append(field)
@@ -159,7 +208,8 @@ def filter_sync(profile, data):
     return data, sorted(set(refused))
 
 
-def log_kept(refused):
-    """The ONE log line of a sync that refused anything: field NAMES only, never a value."""
+def log_kept(refused, source=UNMARKED):
+    """The ONE log line of a sync that refused anything: the source and field NAMES only, never a
+    value."""
     if refused:
-        logger.info('profile_sync_kept fields=%s', ','.join(refused))
+        logger.info('profile_sync_kept source=%s fields=%s', source, ','.join(refused))

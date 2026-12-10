@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from rest_framework import serializers
 
-from . import angka_giliran as ag_index, quiz_signals, results_switch
+from . import angka_giliran as ag_index, grade_map_backstop, quiz_signals, results_switch
 from .exam_questions import QUALIFICATIONS, THIRD_ROUTE, is_tertiary, results_held
 from .models import StudentProfile
 
@@ -77,6 +77,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         student's whole profile sync over it would trade a display fault for a data-loss one.
         """
         inst = self.instance
+        grade_map_backstop.keep_stored_groups(inst, attrs)   # S1 v2: FIRST, so the clears below win
         switched = results_switch.apply_spm_switch(inst, attrs)   # before every rule below
         results_switch.ignore_stale_held_resend(inst, attrs)      # cleared results stay cleared
         self._refuse_third_route_while_closed(attrs)
