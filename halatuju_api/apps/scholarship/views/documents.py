@@ -375,4 +375,6 @@ class DocumentDetailView(APIView):
         # TD-079: re-open the resolved ticket whose gap this deletion brought back, then sync.
         from ..resolution import after_document_deleted
         after_document_deleted(application, doc.doc_type)
+        from ..income_route_follow import follow_documents   # request #88 Part 2: a Remove re-checks the route
+        follow_documents(application, doc.doc_type)
         return Response({'status': 'deleted'})

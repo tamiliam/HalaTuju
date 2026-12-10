@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: request #88 Part 2 R3 - the income route follows the documents (2026-12-10, branch req88-r3, not live)
+
+- New `apps/scholarship/income_route_follow.py`, the one home of the route rule: a valid STR moves the route to STR (both hold: STR); else complete salary papers for the earners in Your story move it to salary; neither: no change. With no route yet: STR, else salary, else it stays empty.
+- Runs at consent (`reconcile_income_route` now delegates to it; on the salary route a valid STR now wins there too) and each time an income document finishes reading or is removed, at every stage: upload judge, Re-run, the deferred re-read, the bulk re-extract commands, a promoted Re-run copy, and the student's Remove.
+- A switch writes the consent switch's log line, never changes the status, sends no email about itself; asks it raises email as usual (3c). Row lock, no re-entry, no-op on closed, rejected, withdrawn, expired and at or past award; a failure is logged, never raised.
+- Stamped rows are judged on the frozen list whatever the route (new `family_earners.frozen_earners_as_if_salary`, read only by this check). `VERDICT_ENGINE_VERSION` 2026-12-11.1 (digest only; the verdict reads no new input).
+- Part 1's guard is kept as it is. No migration. Tests: `tests/test_income_route_follow.py`.
+
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
 - On the three pages where a student enters results (`onboarding/grades`, `onboarding/stpm-grades`, `onboarding/higher-grades`), subject names now always show in Bahasa Melayu, whatever language the reader chose, and every subject list is sorted A to Z by the Bahasa Melayu name. Headings, hints and buttons still follow the reader's language. The shared SPM block's elective list was not sorted before; now it is.

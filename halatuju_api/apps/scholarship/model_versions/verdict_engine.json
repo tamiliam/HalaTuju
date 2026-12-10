@@ -195,5 +195,10 @@
     "digest": "2fdeead24d8ba821a0342ca9486c6467628844c9c4cbded3459a7701b4d396f7",
     "note": "Release join (11:00 batch, 2026-12-10): Family list P1 to P6 (2026-12-08.2) and Request #88 Part 2 (2026-12-09.1) merged; each was recorded on its own branch on top of Request #90 (2026-12-08.1) and neither shipped on its own, so no decided row carries either id. Their entries above stay as each branch wrote them and say what each change does. The two changes touch different code (the family list: family_earners, household, relationships, pension, family_old_words and income_declaration.member_approval_state; #88: salary_doc, income_declaration.is_informal and income_engine/utilities._parse_billing_month; income_declaration.py was changed by both, in different functions, and joined without a conflict), so this version is exactly both behaviours together, with no new rule of its own. The only text conflict in the engine was the version line. No limit, band, ladder or award rule changed.",
     "also_ok": []
+  },
+  "2026-12-11.1": {
+    "digest": "b2c5ed901cdc0cb47414844b5fc70e433b9bb978dd52ab2a805ea8de4c5a3690",
+    "note": "Request #88 Part 2, Rule 3 (owner 2026-12-09): the income route follows the documents at every stage. New function family_earners.frozen_earners_as_if_salary(app): a stamped row's frozen list read as if the row were on the salary route ([] on a row that is not stamped). It is read ONLY by the route-follow check (income_route_follow), which judges 'complete salary' on a stamped row against the frozen list whatever the route; every reader the verdict uses (working_members, paper_roles, effective_working_members) is unchanged and a stamped STR row still reads nobody there (frozen_off_salary). The verdict reads no new input; no limit, band, ladder or award rule changed. Sits on 2026-12-10.1; renumbers at rebase if 2026-12-10.2 lands first.",
+    "also_ok": []
   }
 }

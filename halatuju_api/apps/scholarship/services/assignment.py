@@ -569,32 +569,10 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
 
 
 def reconcile_income_route(application, *, by='auto'):
-    """Silently align ``income_route`` with whichever evidence ACTUALLY cleared the income gate,
-    called at consent (income is established by then, or consent would have been blocked). Fixes
-    the route-vs-evidence mismatch at the source so the officer's verdict reads the correct route
-    — a student who declared STR but documented salary (or vice versa) is relabelled here instead
-    of surfacing a red route-mismatch downstream.
-
-      STR route  + no valid STR + a complete salary cluster → switch to 'salary'.
-      salary route + no complete salary cluster + a valid STR → switch to 'str'.
-      both hold, or the declared route already matches the evidence → no change.
-
-    Reuses ``switch_income_route`` (which audit-logs and recomputes the resolution queue without
-    ever re-blocking a submission). Idempotent + no-op-safe. Returns the resulting route."""
-    from ..income_engine import (household_str_status, salary_income_satisfied,
-                                 effective_working_members, member_cluster_complete,
-                                 cluster_income_matched)
-    route = (getattr(application, 'income_route', '') or '').strip()
-    str_grade, str_member = household_str_status(application)
-    str_ok = str_grade is not None
-    # TD-402: the gate's reading — a cluster carried only by an STR no card matched cleared nothing.
-    salary_ok = salary_income_satisfied(application, str_must_match=True)
-    if route == 'str' and not str_ok and salary_ok:
-        members = [m for m in effective_working_members(application, any_route=True)
-                   if member_cluster_complete(application, m) and cluster_income_matched(application, m)]
-        switch_income_route(application, route='salary', members=members, by=by)
-        return 'salary'
-    if route == 'salary' and not salary_ok and str_ok:
-        switch_income_route(application, route='str', earner=str_member or '', by=by)
-        return 'str'
-    return route
+    """The consent-time call of the ONE route rule (request #88 Part 2, Rule 3): the route follows the
+    documents, a valid STR first, else complete salary documents, else no change. The rule, and the
+    same check run when an income document is read or removed, live in ``income_route_follow``.
+    Writes only through ``switch_income_route`` (audit line, asks re-synced, never re-blocks).
+    Idempotent. Returns the resulting route."""
+    from ..income_route_follow import align_route_to_documents
+    return align_route_to_documents(application, by=by)

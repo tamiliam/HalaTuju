@@ -108,4 +108,6 @@ def reextract_document(doc, *, reslot=False, fresh=True) -> bool:
                 logger.warning('autofill_pathway_from_offer failed for app %s', app.id, exc_info=True)
     else:
         return False
+    from .income_route_follow import follow_documents   # request #88 Part 2: every re-read, any stage
+    follow_documents(app, doc.doc_type)
     return True

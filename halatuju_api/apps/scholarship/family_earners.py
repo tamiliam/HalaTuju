@@ -134,6 +134,18 @@ def frozen_off_salary(app):
     return earners_frozen(app) and _stripped(getattr(app, 'income_route', '')) != 'salary'
 
 
+def frozen_earners_as_if_salary(app):
+    """Request #88 Part 2, Rule 3: a stamped row's frozen list read as if the row were on the salary
+    route, in the income step's order; [] on a row that is not stamped. Read only by the route-follow
+    check (``income_route_follow``), so a stamped row moved to STR can come back to salary once its
+    salary papers are complete. Read-only: every other reader of a stamped STR row (``working_members``,
+    ``paper_roles``, the verdict) still reads nobody (``frozen_off_salary``)."""
+    stored = getattr(app, 'income_working_members', None)
+    if not earners_frozen(app) or not isinstance(stored, (list, tuple)):
+        return []
+    return [role for role in EARNER_ROLES if role in stored]
+
+
 def no_paper_fallback(app):
     """True when an empty earner list stays empty (no fall-back to tagged papers): a worked-out
     case, or a stamped one. An old decided row (no stamp) keeps the fall-back."""

@@ -456,6 +456,21 @@ is why this half alone does not bump `VERDICT_ENGINE_VERSION`. Pinned in §12.
 `_str_precedence_verdict` returns before the route split is reached. Removing it reddens five
 tests; do not "simplify" the fall-through past it.
 
+### The income route follows the documents (request #88 Part 2, Rule 3, owner 2026-12-09)
+
+`apps/scholarship/income_route_follow.py` is the ONE home of the route rule. `align_route_to_documents`
+runs at consent (`assignment.reconcile_income_route` delegates to it) and `follow_documents` runs each
+time an income document finishes reading (upload judge, Re-run, the deferred re-read, the bulk
+re-extract commands, a promoted Re-run copy) or the student removes one, at every stage: a valid
+STR moves the route to STR (both hold: STR); else complete salary papers for the earners named in Your
+story move it to salary; neither: no change. A stamped (decided-then-reopened) row is judged on its
+frozen list whatever the route (`family_earners.frozen_earners_as_if_salary`, read only here). A
+switch writes the consent switch's log line, never changes the status or un-submits, sends no email
+about itself (the asks it raises email as usual), takes the row lock, never runs inside itself, does
+nothing on finished cases or at or past award, and a failure is logged, never raised into the read.
+Part 1's guard (`income_route_guard.py`) is kept as it is: a tap to STR after consent stands until
+the next income read moves it.
+
 ### Only the family's own STR opens the submission gate
 
 **`apps/scholarship/income_str_ownership.py`** (TD-262 F8, owner 2026-09-19) holds
