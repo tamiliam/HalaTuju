@@ -112,7 +112,9 @@ class ChipDryRunTests(TestCase):
 
     def test_the_guard_covers_every_public_chip_function_not_only_chips_for(self):
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips),
-                         ['chips_for', 'fact_chips', 'fact_status', 'pill_for', 'year_chip'])
+                         ['chips_for', 'fact_chips', 'fact_status', 'pill_for', 'v11_income_proof_rows',
+                          'v11_str_rows', 'v11_support_doc_rows', 'v11_within_limit',   # request #90 P2f1
+                          'year_chip'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_student),
                          ['chips_for', 'genuineness_note_key', 'pill_for'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_offer),            # chip S7
@@ -134,6 +136,24 @@ class ChipDryRunTests(TestCase):
                 getattr(doc_chips_offer, name)(*args)                    # really runs, no raise
                 with self.assertRaises(chip_dry_run.ChipsRefused), chip_dry_run._chips_refused():
                     getattr(doc_chips_offer, name)(*args)
+
+    def test_the_guard_really_refuses_the_v11_income_functions_with_real_arguments(self):
+        """Request #90 P2f1: the four v1.2 income functions run for real outside the guard, and are refused
+        inside it, called through the module with real arguments (invented values only)."""
+        slip = {'doc_type': 'salary_slip', 'income_proof_check': {'name_status': 'match'}}
+        str_doc = {'doc_type': 'str', 'str_check': {'name_status': 'match', 'current_status': 'current'}}
+        support = {'doc_type': 'income_support_doc', 'vision_fields': {},
+                   'support_doc_check': {'read_status': 'read', 'name': 'Invented Name'}}
+        calls = {'v11_income_proof_rows': (slip,), 'v11_str_rows': (str_doc,),
+                 'v11_support_doc_rows': (support,),
+                 'v11_within_limit': ([{'amount': 1000, 'state': 'read'}], 5000)}
+        self.assertEqual(set(calls), {n for n in chip_dry_run.public_chip_functions(doc_chips)
+                                      if n.startswith('v11_')})
+        for name, args in calls.items():
+            with self.subTest(name):
+                self.assertTrue(getattr(doc_chips, name)(*args))          # really runs, no raise, rows out
+                with self.assertRaises(chip_dry_run.ChipsRefused), chip_dry_run._chips_refused():
+                    getattr(doc_chips, name)(*args)
 
     def test_the_guard_trips_when_a_verdict_path_calls_year_chip(self):
         from apps.scholarship import verdict_engine

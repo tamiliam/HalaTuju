@@ -5400,6 +5400,7 @@
         "usefulTip": "Optional for the student: they may upload it or tell us they do not have it. While it is open it still holds the case, like any other ask."
       },
       "docsDrawer": {
+        "noteGreen": "Accepted, with a note: {note}",
         "reason": {
           "notWaterBill": "Not a water bill.",
           "notElectricityBill": "Not an electricity bill.",
@@ -5628,7 +5629,8 @@
           "school": "School",
           "behaviour": "Behaviour",
           "type": "Type",
-          "institution": "Institution"
+          "institution": "Institution",
+          "withinLimit": "Within limit"
         },
         "billValue": {
           "amount": "Amount",

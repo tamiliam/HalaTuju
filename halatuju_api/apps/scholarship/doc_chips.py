@@ -462,3 +462,182 @@ def pill_for(chips):
     if any(c['state'] == 'red' and c['kind'] == 'fact' for c in counted):
         return 'problem'
     return 'verified' if all(c['state'] == 'green' for c in counted) else 'check'
+
+
+# ── request #90 P2f1: the key document v1.2 income chips, SHADOW ONLY ───────────────────────
+# Key document: halatuju_api/docs/card-points-system.html v1.2. Nothing live calls these (the band-shift
+# report reads them through ``card_chips``; P2f2 wires them into the card points). A row is
+# ``(key, status, reason, capped)`` with the OFFICER chip key, like the other v11 rows.
+
+#: v1.2 Date (payslip / EPF statement, key document lines 74-130 and 412-581): green up to 3 months old,
+#: amber 4 to 12, red after 12 (red costs 3: Probable, never a block on its own).
+V12_DATE_GREEN_MONTHS = 3
+V12_DATE_AMBER_MONTHS = 12
+TOO_OLD_REASON = 'stale'          # a Date more than 12 months old (red)
+NOT_SERVED_REASON = 'not_compared'    # the fact the rule needs is not in the served check (grey)
+NOT_PRINTED_REASON = 'not_printed'  # the document prints no IC number (grey; Name then takes weight 2)
+UNREADABLE_REASON = 'unreadable'
+
+
+def _v12_date_status(value, uploaded=None):
+    """(status, reason) of a v1.2 Date chip from a served date text. Green 0-3 months, amber 4-12 ('older'),
+    red 13 or more ('stale', the catalogued word for an old date). No date or one that cannot be parsed: AMBER 'unknown' (the key document
+    lists the Date nowhere among the must-have values that turn red, line 660, so a person looks). A date
+    more than ``SLIP_FUTURE_MONTHS`` after the upload month: amber 'future' (TD-806, kept). "Today" is
+    ``_slip_today`` so a test can fix it."""
+    from .income_engine.utilities import _parse_billing_month
+    ym = _parse_billing_month(value) if isinstance(value, str) else None
+    if not ym:
+        return 'partial', 'unknown'
+    up = _upload_month(uploaded)
+    if up and (ym[0] - up[0]) * 12 + (ym[1] - up[1]) > SLIP_FUTURE_MONTHS:
+        return 'partial', 'future'
+    today = _slip_today()
+    age = (today.year - ym[0]) * 12 + (today.month - ym[1])
+    if age <= V12_DATE_GREEN_MONTHS:
+        return 'verified', 'current'
+    return ('partial', 'older') if age <= V12_DATE_AMBER_MONTHS else ('not', TOO_OLD_REASON)
+
+
+def _v12_type_row(gf):
+    return [] if gf is None else [('type', gf['status'], gf['reason'], False)]
+
+
+def v11_income_proof_rows(doc):
+    """SHADOW (request #90 P2f1): the salary slip / EPF statement under key document v1.2 (lines 412-581,
+    656-706). Type (the genuineness chip, when not genuine), Name, IC No, Date. A pension statement is
+    served in the salary-slip slot as ``salary_slip`` (``family_earners._earner_kind`` 'pension'), so it
+    takes these rows unchanged.
+
+    - Name and IC No show but score 0 here: the tie is scored ONCE, on the earner's IC (line 523). The
+      colours are today's (display word first).
+    - IC No: no number printed (nothing read) is GREY 'not_printed' (the earner's IC then gives Name weight
+      2). A slip that read nothing at all (unreadable / wrong_doc) stays amber as today.
+    - Date (payslip: the pay period; EPF: the statement date, now aged too): ``_v12_date_status``.
+    - A wrong type caps Name and IC No red (read off the wrong document); the Date keeps its own colour.
+    The copied amount / contribution are values, not chips, and are left out. [] when no check is served."""
+    dt = _get(doc, 'doc_type')
+    gf = _genuineness_chip(doc)
+    cap = gf is not None and gf['status'] == 'not'
+    c = _check_obj(doc, 'income_proof_check')
+    if c is None:
+        return _v12_type_row(gf)
+    rows = _v12_type_row(gf)
+    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+    rows.append(('name', 'not', gf['reason'], True) if cap else ('name', fact_status(ns), _word(ns) or '', False))
+    ic = _income_ic_status(doc, c, cap)
+    if cap:
+        rows.append(('ic_no', 'not', gf['reason'], True))
+    elif ic is None:
+        rows.append(('ic_no', 'unknown', NOT_PRINTED_REASON, False))
+    else:
+        rows.append(('ic_no', ic[0], '' if ic[1] is None else str(ic[1]), False))
+    date = _income_point(c, 'period') if dt == 'salary_slip' else _income_point(c, 'statementDate')
+    rows.append(('date', *_v12_date_status(date, _get(doc, 'uploaded_at')), False))
+    return rows
+
+
+# v1.2 STR (lines 412-581): an old Year is RED; a Year not printed or not readable is AMBER; a Status that
+# cannot be read is RED (line 660). 'future' (a later year's page, never the family's fault) stays amber.
+_V12_STR_STATUS = dict(_STR_STATUS, unreadable='not')
+_V12_STR_YEAR = {'current': 'verified', 'stale': 'not', 'unconfirmed': 'partial', 'unreadable': 'partial',
+                 'future': 'partial'}
+
+
+def v11_str_rows(doc):
+    """SHADOW (request #90 P2f1): the STR under key document v1.2 (lines 412-581, 656-706). Keys as the
+    officer drawer: type, recipient (Name), ic_no, status, current (Year).
+
+    - Status: ``_STR_STATUS`` with ONE change: 'unreadable' (no status read, no current date) is RED.
+    - Year: current green; stale (an earlier year) RED; unconfirmed (approved, no date printed) and
+      unreadable AMBER; future amber; not an approval (rejected / wrong_type / not_approved) grey as today.
+    - Name and IC No show (score 0: the tie is scored once, on the earner's IC, line 523), today's colours.
+      No IC number printed: IC No GREY 'not_printed' (today the row is left out).
+    - A wrong type caps Name, IC No and Status red; the Year keeps its own colour (as today)."""
+    gf = _genuineness_chip(doc)
+    cap = gf is not None and gf['status'] == 'not'
+    c = _check_obj(doc, 'str_check')
+    rows = _v12_type_row(gf)
+    if c is None:
+        return rows
+    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+    nr = _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))
+    cur = _word(_get(c, 'current_status')) or ''
+    own = [('recipient', fact_status(ns), _word(ns) or ''),
+           ('ic_no', fact_status(nr), _word(nr) or '') if _trim(_get(c, 'nric'))
+           else ('ic_no', 'unknown', NOT_PRINTED_REASON),
+           ('status', _V12_STR_STATUS.get(cur, 'unknown'), cur)]
+    rows += [(k, 'not', gf['reason'], True) if cap else (k, st, why, False) for k, st, why in own]
+    rows.append(('current', _V12_STR_YEAR.get(cur, 'unknown'), cur, False))
+    return rows
+
+
+def v11_support_doc_rows(doc):
+    """SHADOW (request #90 P2f1): the income support document under key document v1.2 (lines 412-581, 660).
+    Type, Name, IC No replace today's single Evidence chip; the amount is a value, not a chip.
+
+    - Not read (``read_status`` not 'read'): Type, Name and IC No all RED 'unreadable' (line 660 lists the
+      support document among the must-have values that turn red).
+    - Type: the genuineness chip when one is served. Otherwise GREY 'not_compared': v1.2 makes a letter with
+      no stamp or signature red, but no stamp / signature fact is served (needs a served field).
+    - Name: no name read is RED 'unreadable'; a name read is GREY 'not_compared' (no name status against the
+      earner is served). Scores 0 either way (the tie is scored once, on the earner's IC, line 523).
+    - IC No: the read number from the served ``vision_fields``; none: GREY 'not_printed'; one read: GREY
+      'not_compared' (no IC No status is served). Scores 0."""
+    c = _check_obj(doc, 'support_doc_check')
+    if c is None:
+        return []
+    gf = _genuineness_chip(doc)
+    if _get(c, 'read_status') != 'read':
+        return [(k, 'not', UNREADABLE_REASON, False) for k in ('type', 'name', 'ic_no')]
+    rows = _v12_type_row(gf) or [('type', 'unknown', NOT_SERVED_REASON, False)]
+    rows.append(('name', 'unknown', NOT_SERVED_REASON, False) if _trim(_get(c, 'name'))
+                else ('name', 'not', UNREADABLE_REASON, False))
+    nric = _trim(_get(_get(doc, 'vision_fields'), 'nric'))
+    rows.append(('ic_no', 'unknown', NOT_SERVED_REASON if nric else NOT_PRINTED_REASON, False))
+    return rows
+
+
+#: v1.2 Within limit (officer only): the reason words of the ONE household chip.
+WITHIN_LIMIT_REASONS = ('ok', 'uncertain', 'unreadable', 'over_limit')
+
+
+def _amount(v):
+    """A served amount as a float, or None (a bool or junk is not an amount)."""
+    if isinstance(v, bool):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def v11_within_limit(items, limit):
+    """SHADOW (request #90 P2f1), PURE: the household Within limit chip, officer only, key document v1.2
+    (lines 412-581). ``items`` = one dict per amount the household sum needs: ``amount`` (the figure read),
+    ``state`` ('read' / 'unsure' / 'unreadable') and, for an unsure read, ``worst`` (the highest reading).
+    ``limit`` = the income limit. ON the limit passes (``<=``, as ``criteria`` and ``shortlisting``).
+
+    Returns ``{'row': ('withinLimit', status, reason, False), 'over_limit': bool}``:
+    - over the limit on the amounts read: red 'over_limit', ``over_limit`` True. Over the limit is "Rule not
+      met"; this helper only raises the flag and decides no band.
+    - an amount the sum needs cannot be read: red 'unreadable'.
+    - a read is unsure but even the worst reading stays under: amber 'uncertain'.
+    - a read is unsure and the worst reading goes over (the key document does not say): red
+      'uncertain' (we cannot show it is under; asked of the lead).
+    - every amount read and the sum under: green 'ok'."""
+    limit = _amount(limit)
+    items = [i for i in (items or ()) if isinstance(i, dict)]
+    if limit is None:
+        return {'row': ('withinLimit', 'unknown', NOT_SERVED_REASON, False), 'over_limit': False}
+    read = [_amount(i.get('amount')) for i in items if i.get('state') != 'unreadable']
+    if sum(a for a in read if a is not None) > limit:
+        return {'row': ('withinLimit', 'not', 'over_limit', False), 'over_limit': True}
+    if any(i.get('state') == 'unreadable' or _amount(i.get('amount')) is None for i in items):
+        return {'row': ('withinLimit', 'not', 'unreadable', False), 'over_limit': False}
+    if any(i.get('state') == 'unsure' for i in items):
+        worst = sum(_coalesce(_amount(i.get('worst')), _amount(i.get('amount'))) for i in items)
+        if worst <= limit:
+            return {'row': ('withinLimit', 'partial', 'uncertain', False), 'over_limit': False}
+        return {'row': ('withinLimit', 'not', 'uncertain', False), 'over_limit': False}
+    return {'row': ('withinLimit', 'verified', 'ok', False), 'over_limit': False}

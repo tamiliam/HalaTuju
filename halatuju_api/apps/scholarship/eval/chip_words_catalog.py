@@ -139,10 +139,14 @@ def _families():
                ('current', 'unconfirmed', 'stale', 'future', 'wrong_type', 'not_approved', 'rejected')),
             [S + k for k in ('type', 'recipient', 'icNo', 'status', 'year')]),
         'income_proof': _fam(
-            ('type', 'name', 'ic_no', 'date', 'amount', 'contribution', 'statementDate') + _GEN_KEYS,
+            # withinLimit: the household Within-limit row (doc_chips.v11_within_limit; shadow, request #90 P2f1)
+            ('type', 'name', 'ic_no', 'date', 'amount', 'contribution', 'statementDate', 'withinLimit') + _GEN_KEYS,
             ('type', 'name', 'icNo', 'date') + _INCOME_POINTS,
             # doc_chips._slip_date_status: current / older / future / unknown; figure_refused (officer amount chip)
-            _s(_ENGINE, gen, ('current', 'older', 'future', 'unknown', 'figure_refused', 'wrong_doc')),
+            # shadow, request #90 P2f1 (v1.2 income chips): stale (an old Date), the Within-limit words
+            # (doc_chips.WITHIN_LIMIT_REASONS: ok / uncertain / unreadable / over_limit)
+            _s(_ENGINE, gen, ('current', 'older', 'future', 'unknown', 'figure_refused', 'wrong_doc'),
+               ('stale',), doc_chips.WITHIN_LIMIT_REASONS),
             [I + k for k in ('type', 'name', 'icNo', 'date') + _INCOME_POINTS] + [_D + 'incomeProofCheck.fromDoc']),
         # doc_chips_student._supporting_checklist: the soft chip of EVERY other listed document. assist =
         # vision_fields.student_verdict (vision/judge.py: ok / name_mismatch / address_mismatch /
@@ -166,7 +170,10 @@ def _families():
             tuple(rel_keys) + _GEN_KEYS, rel_keys,
             # doc_chips_relationship: NO_FATHER_REASON, unreadable (nothing read), the match words
             _s(_ENGINE, gen, (doc_chips_relationship.NO_FATHER_REASON, 'unreadable', 'check_near',
-                              'check_name', 'check_one', 'check_both', 'no_ref', 'not_read')),
+                              'check_name', 'check_one', 'check_both', 'no_ref', 'not_read'),
+               # shadow, request #90 P2f1 (v1.2 relationship bands): doc_chips_relationship.V12_REL_RANK
+               # (match / close / uncertain / cannot_verify / not_found ...)
+               doc_chips_relationship.V12_REL_RANK),
             [_D + 'relCheck.' + k for k in rel_keys]),
         'academic': _fam(
             # institution: the semester method's Institution row (doc_chips_academic._semester_detail_rows)

@@ -275,6 +275,7 @@
         "name",
         "statementDate",
         "type",
+        "withinLimit",
         "wrongType"
       ],
       "reasons": [
@@ -325,6 +326,7 @@
         "not_water_bill",
         "ok",
         "older",
+        "over_limit",
         "partial",
         "pending",
         "read",
@@ -563,6 +565,7 @@
       ],
       "reasons": [
         "",
+        "cannot_verify",
         "check",
         "check_both",
         "check_name",

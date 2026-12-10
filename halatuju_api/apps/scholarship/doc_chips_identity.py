@@ -109,3 +109,75 @@ def ic_student_action(key, state, reason, capped):
     if reason == WRONG_CARD_REASON:
         return 'we_check'                                     # the earner is confirmed another way
     return 'fix_entry' if state == 'red' else 'we_check'      # mismatch: check what you entered
+
+
+# ── request #90 P2f1: the earner's IC under key document v1.2, SHADOW ONLY ──────────────────
+# Nothing live calls it. Inside this module a v11 function never calls another v11 function by name (the
+# shadow scan, ``tests/test_req90_shadow_no_live_change.py``, reads every ``v11_*`` name of this module).
+NOT_PRINTED_REASON = 'not_printed'   # the income document prints no IC number: grey, Name then weight 2
+NAME_LINK_REASON = 'match'       # the father / brother / sister name link holds
+NO_NAME_LINK_REASON = 'mismatch'
+_SIBLING = frozenset({'brother', 'sister'})
+
+
+def _v12_proof_word(c, display, raw):
+    """The tie word. v1.2 "show on both, score once" (line 523): a raw mismatch is a mismatch here even
+    where today's display word softens it; otherwise the display word first, as today."""
+    w = _word(_get(c, raw))
+    return 'mismatch' if w == 'mismatch' else _word(_coalesce(_get(c, display), _get(c, raw)))
+
+
+def _v12_link_row(c):
+    """Relationship row of a father / brother / sister's card, from the patronymic name link
+    (``name_status``). Father with no birth certificate: the link is his relationship proof, worth 2, so no
+    link is RED ('mismatch'). Brother / sister: worth 0, no link is AMBER "please check", never red.
+    Not worked out yet (unknown / pending / anything else): grey."""
+    member = _word(_get(c, 'member'))
+    ns = _word(_get(c, 'name_status'))
+    if ns == 'match':
+        return ('relationship', 'verified', NAME_LINK_REASON, False)
+    if ns == 'mismatch':
+        return ('relationship', 'partial' if member in _SIBLING else 'not', NO_NAME_LINK_REASON, False)
+    return ('relationship', 'unknown', ns or '', False)
+
+
+def v11_parent_ic_rows(doc, c, officer=False):
+    """SHADOW (request #90 P2f1): an earner's IC under key document v1.2 (lines 412-581 the income chips,
+    483-536 Relationship, 523 show on both / score once, 656-706 line 660 unreadable = red).
+
+    - Type: the genuineness chip, as today; a red Type caps Name and IC No red.
+    - Name and IC No against the STR or the income document (``proof_kind``). Before that document is
+      uploaded (no ``proof_kind``): both GREY 'no_ref' (nothing to compare yet).
+    - A must-have value that cannot be read is RED 'not_readable' (today amber): the card not readable,
+      or no IC number read on it.
+    - A mismatch is RED on both documents (the raw ``proof_*`` word, even where today's display word is not
+      red); it is scored once, here.
+    - The income document prints no IC number (``proof_nric_status`` 'no_ref' with a proof): IC No GREY
+      'not_printed'. The card points then give Name weight 2 (a grey IC No row, as ``slip_ic_not_captured``).
+    - Wrong card: AMBER 'wrong_card', as today.
+    - Relationship (officer, as today: no Type chip, not a wrong card, a father / brother / sister): the name
+      link (``_v12_link_row``). For a father with a birth certificate, the certificate's chip is the one the
+      card uses (``doc_chips_relationship``), the better of the two papers."""
+    gf, cap, rows = _type(doc)
+    readable = _truthy(_get(c, 'readable'))
+    wrong = wrong_card(c)
+    no_number = 'nric' in c and not _trim(_get(c, 'nric'))
+    proof = _word(_get(c, 'proof_kind'))
+    for key, display, raw in _PROOF_FIELDS:
+        if cap:
+            rows.append((key, 'not', gf['reason'], True))
+        elif not readable or (key == 'ic_no' and no_number):
+            rows.append((key, 'not', NOT_READABLE_REASON, False))
+        elif wrong:
+            rows.append((key, 'partial', WRONG_CARD_REASON, False))
+        elif not proof:
+            rows.append((key, 'unknown', 'no_ref', False))
+        else:
+            w = _v12_proof_word(c, display, raw)
+            if key == 'ic_no' and w == 'no_ref':
+                rows.append((key, 'unknown', NOT_PRINTED_REASON, False))
+            else:
+                rows.append((key, _PROOF.get(w, 'unknown'), w or '', False))
+    if officer and gf is None and not wrong and _word(_get(c, 'member')) in _PATRONYMIC_MEMBER:
+        rows.append(_v12_link_row(c))
+    return rows
