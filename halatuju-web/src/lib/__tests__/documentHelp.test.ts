@@ -4,6 +4,9 @@ import {
   clusterAnchorKey, clusterDocKey, type StorageLike, type CachedHelp,
 } from '@/lib/documentHelp'
 import type { ApplicantDocument } from '@/lib/api'
+import en from '@/messages/en.json'
+import ms from '@/messages/ms.json'
+import ta from '@/messages/ta.json'
 
 /** Map-backed fake of the small Storage surface the cache uses (node env, no DOM). */
 function fakeStorage(): StorageLike & { map: Map<string, string> } {
@@ -223,5 +226,21 @@ describe('helpSignal + advice cache (Gopal sticks, only re-fires after a re-uplo
     expect(readHelpCache(7, 'sig-A', s)).toBeNull()
     s.map.set('halatuju_doc_help_7_sig-B', JSON.stringify({ source: 'bogus' }))
     expect(readHelpCache(7, 'sig-B', s)).toBeNull()
+  })
+})
+
+describe('request #87: bc_not_own', () => {
+  const fb = (m: unknown) =>
+    (m as { scholarship: { docs: { help: { fallback: Record<string, string> } } } })
+      .scholarship.docs.help.fallback.bc_not_own
+  it('is a coach verdict with fallback copy in en, ms and ta', () => {
+    expect(HELP_VERDICTS).toContain('bc_not_own')
+    for (const m of [en, ms, ta]) expect(fb(m)).toBeTruthy()
+  })
+  it('gives one action: the student\'s OWN birth certificate, no "or"', () => {
+    expect(fb(en)).toMatch(/YOUR birth certificate, the one that names you as the child/)
+    expect(fb(en)).not.toMatch(/\bor\b/)
+    expect(fb(ms)).not.toMatch(/\batau\b/)
+    expect(fb(ta)).not.toMatch(/அல்லது/)
   })
 })
