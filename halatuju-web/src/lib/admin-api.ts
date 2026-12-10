@@ -180,6 +180,10 @@ export {
 export { reRunVision, addReferee, deleteReferee } from './admin-api/documents'
 export type { AdminApplicantDocument, AdminReferee } from './admin-api/documents'
 
+// TD-921 [H]: allow a document slot more uploads (the slots and the limits are served).
+export { getAllowMoreSlots, allowMoreUploads } from './admin-api/uploadGrants'
+export type { UploadSlot, UploadGrantLine, AllowMoreSlots, AllowMoreGrant, AllowMoreBody } from './admin-api/uploadGrants'
+
 // Asking the student for more, and what comes back.
 export { raiseResolutionItem, actionResolutionItem } from './admin-api/resolution'
 export type { AdminResolutionItem } from './admin-api/resolution'

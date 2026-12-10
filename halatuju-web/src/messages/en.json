@@ -5400,6 +5400,35 @@
         "useful": "Useful",
         "usefulTip": "Optional for the student: they may upload it or tell us they do not have it. While it is open it still holds the case, like any other ask."
       },
+      "allowMore": {
+        "title": "Allow more uploads",
+        "button": "Allow more uploads",
+        "confirm": "Allow {n} more",
+        "confirmOne": "Allow 1 more",
+        "limitReached": "Upload limit reached. The student cannot send this document again.",
+        "openAgain": "Open again. The student has {n} uploads left.",
+        "openAgainOne": "Open again. The student has 1 upload left.",
+        "noneLeft": "No extra uploads left for this document.",
+        "given": "Extra uploads given so far: {granted} of {total}",
+        "used": "{granted} of {total} extra uploads used for this document.",
+        "trail": "Case trail",
+        "trailLine": "{name} allowed {n} more uploads",
+        "trailLineOne": "{name} allowed 1 more upload",
+        "howMany": "How many more uploads?",
+        "reason": "Reason",
+        "reasonHint": "At least {min} characters. The reason is kept in the case trail.",
+        "noMessage": "No message goes to the student. Tell the student that the document is open again.",
+        "refusal": {
+          "badExtra": "Choose one of the numbers offered.",
+          "reasonRequired": "Write a reason that is long enough.",
+          "badSlot": "This document is not on this case. Reload the page.",
+          "caseClosed": "This case is closed, so uploads cannot be opened again.",
+          "documentsLocked": "The student's documents are locked at this stage, so more uploads would not help.",
+          "capReached": "The limit of extra uploads for this document has been reached.",
+          "capReachedLeft": "Only {left} more extra uploads can be given for this document.",
+          "other": "Could not save. Please try again."
+        }
+      },
       "docsDrawer": {
         "reason": {
           "notWaterBill": "Not a water bill.",
@@ -10596,10 +10625,10 @@
     "actionCentre": {
       "takePhoto": "Take a photo",
       "replace": "Replace",
-      "replacesLeft": "You can replace this {n} more times.",
-      "replacesLeftOne": "You can replace this 1 more time.",
-      "replaceLimit": "You have used all 3 replaces for this document. If it is still wrong, your reviewer will ask you for what is needed.",
-      "replaceLimitSupport": "You have sent this document as many times as we can take before you submit. Please write to us at {supportEmail} and we will help.",
+      "replacesLeft": "{n} uploads left",
+      "replacesLeftOne": "1 upload left",
+      "replaceLimit": "You have used every upload for this document. Ask your reviewer if you need to send it again.",
+      "replaceLimitSupport": "You have used every upload for this document before you submit. Please write to us at {supportEmail} and we will help.",
       "section": {
         "sent": "Sent, we are checking",
         "done": "Done"

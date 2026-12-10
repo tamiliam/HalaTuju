@@ -173,7 +173,7 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
     // The tranche door refuses on the same predicate the flag serves.
     expect(readApi('apps/scholarship/views_admin/lifecycle.py')).toContain('if tranche_key_held(admin, app):')
     const view = web('src/app/admin/scholarship/[id]/view.tsx')
-    expect(view).toContain("served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, caseOpen: app.case_stage === 'open' }")
+    expect(view).toContain("served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, grantUploads: app.can_grant_uploads === true, caseOpen: app.case_stage === 'open' }")
     expect(view).toContain('const canWrite = served.current.write, canTranche = served.current.tranche, canQc = served.current.qc')
     // S1 (TD-664 a-c): the QC door, the pre-award close door and the case's stage are served beside them,
     // and every write reply that carries the case serves them too (`_detail_payload`).

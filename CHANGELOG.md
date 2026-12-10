@@ -49,6 +49,13 @@ Bug Fix (money). `AWARD_ACCEPTANCE_ENABLED` (off on live) used to hide only the 
 
 Test default (lead ruling): the suite's switch-on fixture is test-only and the live default stays OFF; the guard `test_award_acceptance_live_default_is_off` loads a fresh copy of `settings/base.py` with the env var removed and fails if the default is ever flipped to on, every test of OFF behaviour sets OFF itself, and the award GET now reads the switch through the same `award_acceptance_enabled()` helper as the POST.
 
+### feat: TD-921 sprint P4 - web: Allow more uploads on the cockpit document row (2026-12-10, branch td921, not live)
+
+- **What changed, in plain words.** When the case detail serves `can_grant_uploads`, a document row that has used every upload shows "Allow more uploads" (a yellow limit line, a 1..N picker from the served caps, a reason of at least 10 characters, and the trail of earlier grants). The browser derives no rule: the flag, the slots and every refusal come from the API. Student upload-limit messages now say how many uploads are left (en/ms/ta).
+- **Files.** `view/AllowMoreDialog.tsx` (+ test), `DocumentsDrawer.tsx`, `lib/admin-api/uploadGrants.ts`, `view.tsx` (`served.grantUploads`), messages en/ms/ta, harness `renderCockpit` serves `can_grant_uploads`.
+- **Pin moved on purpose.** `appMirrorDrift`: the `served.current = {...}` string now carries `grantUploads: app.can_grant_uploads === true`.
+- **Tests.** `AllowMoreDialog.test.tsx`, and a new block in `td921Parity.test.ts` (role matrix, route and flag parity with the API source, no role check in the drawer).
+
 ### feat: TD-921 sprint P3 - allow more uploads, logged and capped (2026-12-10, branch td921, not live)
 
 API only; closes TD-780. Migration `scholarship 0227_document_slot_grants` (additive, NOT applied; hand SQL with RLS and a `service_role` policy in its docstring; depends on 0225 until Bug Fix #74's 0226 lands).

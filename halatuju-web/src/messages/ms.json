@@ -5400,6 +5400,35 @@
         "useful": "Berguna",
         "usefulTip": "Pilihan bagi pelajar: mereka boleh memuat naiknya atau memberitahu kami mereka tiada. Selagi ia terbuka, ia masih menahan kes seperti permintaan lain."
       },
+      "allowMore": {
+        "title": "Benarkan lebih banyak muat naik",
+        "button": "Benarkan lebih banyak muat naik",
+        "confirm": "Benarkan {n} lagi",
+        "confirmOne": "Benarkan 1 lagi",
+        "limitReached": "Had muat naik dicapai. Pelajar tidak boleh menghantar dokumen ini lagi.",
+        "openAgain": "Dibuka semula. Pelajar ada {n} muat naik lagi.",
+        "openAgainOne": "Dibuka semula. Pelajar ada 1 muat naik lagi.",
+        "noneLeft": "Tiada muat naik tambahan lagi untuk dokumen ini.",
+        "given": "Muat naik tambahan yang diberi setakat ini: {granted} daripada {total}",
+        "used": "{granted} daripada {total} muat naik tambahan telah digunakan untuk dokumen ini.",
+        "trail": "Jejak kes",
+        "trailLine": "{name} membenarkan {n} lagi muat naik",
+        "trailLineOne": "{name} membenarkan 1 lagi muat naik",
+        "howMany": "Berapa banyak lagi muat naik?",
+        "reason": "Sebab",
+        "reasonHint": "Sekurang-kurangnya {min} aksara. Sebab disimpan dalam jejak kes.",
+        "noMessage": "Tiada mesej dihantar kepada pelajar. Beritahu pelajar bahawa dokumen telah dibuka semula.",
+        "refusal": {
+          "badExtra": "Pilih salah satu nombor yang ditawarkan.",
+          "reasonRequired": "Tulis sebab yang cukup panjang.",
+          "badSlot": "Dokumen ini tiada dalam kes ini. Muat semula halaman.",
+          "caseClosed": "Kes ini telah ditutup, jadi muat naik tidak boleh dibuka semula.",
+          "documentsLocked": "Dokumen pelajar dikunci pada peringkat ini, jadi muat naik tambahan tidak membantu.",
+          "capReached": "Had muat naik tambahan untuk dokumen ini telah dicapai.",
+          "capReachedLeft": "Hanya {left} muat naik tambahan lagi boleh diberi untuk dokumen ini.",
+          "other": "Tidak dapat disimpan. Sila cuba lagi."
+        }
+      },
       "docsDrawer": {
         "reason": {
           "notWaterBill": "Bukan bil air.",
@@ -10634,10 +10663,10 @@
       },
       "stillChecking": "Kami telah menerima muat naik anda dan sedang menyemaknya — tunggu sebentar, kemudian muat semula halaman ini.",
       "replace": "Replace",
-      "replacesLeft": "You can replace this {n} more times.",
-      "replacesLeftOne": "You can replace this 1 more time.",
-      "replaceLimit": "You have used all 3 replaces for this document. If it is still wrong, your reviewer will ask you for what is needed.",
-      "replaceLimitSupport": "You have sent this document as many times as we can take before you submit. Please write to us at {supportEmail} and we will help.",
+      "replacesLeft": "Tinggal {n} muat naik",
+      "replacesLeftOne": "Tinggal 1 muat naik",
+      "replaceLimit": "Anda telah menggunakan semua muat naik untuk dokumen ini. Tanya penyemak anda jika anda perlu menghantarnya semula.",
+      "replaceLimitSupport": "Anda telah menggunakan semua muat naik untuk dokumen ini sebelum anda menghantar permohonan. Sila tulis kepada kami di {supportEmail} dan kami akan membantu.",
       "setAside": "Diketepikan",
       "setAsideNote": "Ini sebahagian daripada semakan permohonan anda. Kini setelah anda menerima bursari, anda tidak perlu menjawabnya.",
       "retry": {
