@@ -519,78 +519,8 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
     return target, plan
 
 
-# ── S6d (owner Q6, TD-919): the Mentor switches ──────────────────────────────────────────────────────────
+# ── S6d (owner Q6, TD-919): the Mentor switch lives in `mentor_switches_admin` (part 3b) ──────────────────────────
 def keep_mentor_part(old_stored, new_stored):
     """`staff_permissions.keep_mentor_part`, for the writers in this app that rebuild a row's list."""
     from apps.courses import staff_permissions as sp
     return sp.keep_mentor_part(old_stored, new_stored)
-
-
-def mentor_editor(target):
-    """The Mentor box (S6d): ``{'keys': MENTOR_KEYS, 'held': [the ones on]}`` for a person on Mentors
-    (`staff_tables.in_mentors`), else None. Read off the record (`mentor_switches_on_record`). Served by the ONE
-    Mentors door (`views_admin.mentor_switches.switches_box`, S6d part 3)."""
-    from apps.courses import staff_permissions as sp
-    from apps.courses.public import staff_tables
-    if not staff_tables.in_mentors(target):
-        return None
-    return {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.mentor_switches_on_record(target))}
-
-
-def _refuse_mentor_target(target, by):
-    """Who may change a person's Mentor switches, behind the Mentors door's own fence (`_MentorsBase._target`:
-    `invitations.edit` and a mentor this caller manages). S6d part 3 (owner, 10 Dec: "Mentor is a role ... only
-    one category"): ONE rule for EVERY mentor, a mentor login or staff on other tables alike — never your own,
-    never a revoked login, only a person on Mentors. The staff editor's rules (`_refuse_target`) do not apply:
-    the switches move no other key (`staff_permissions.stored_with_switches` fails closed)."""
-    from apps.courses.public import staff_tables
-    if by is not None and target.pk == by.pk:
-        raise PermissionChangeRefused('own_permissions', 403, 'You cannot change your own permissions.')
-    if not target.is_active:
-        raise PermissionChangeRefused('not_active', 400, 'This access is revoked. Restore it first.')
-    if not staff_tables.in_mentors(target):
-        raise PermissionChangeRefused(
-            MENTOR_NOT_ON_MENTORS, 400, 'The Mentor switches are only for a person on Mentors.')
-
-
-MENTOR_NOT_ON_MENTORS = 'not_a_mentor'   # S6d: Mentor switches sent for a person not on Mentors
-#: S6d review 2: a STAFF row whose keys are NULL (its full preset) or not a list: no Mentor switch is stored there
-#: (`staff_permissions.stored_with_switches` fails closed), as D4 refuses one. A mentor login's NULL is fine.
-MENTOR_NOT_STORED = 'not_stored'
-
-
-def change_mentor_switches(target_id, asked, *, by, dry_run=False):
-    """S6d: save ``asked`` (the Mentor switches to be ON, a list drawn from `MENTOR_KEYS`) for a person on
-    Mentors. Returns ``(target, plan)``, ``plan = {'before', 'after', 'changed'}`` (each a list of the keys
-    on). Refusals (`PermissionChangeRefused`): bad_request, unknown_permission, not_found, own_permissions,
-    not_active, not_a_mentor, 409 not_stored (`MENTOR_NOT_STORED`, a dry run too). Once saved the row
-    holds the marker, so an off switch stays off."""
-    from apps.courses import staff_permissions as sp
-    from apps.courses.models import PartnerAdmin
-    if not isinstance(asked, (list, tuple)) or not all(isinstance(k, str) for k in asked):
-        raise PermissionChangeRefused('bad_request', 400, 'mentor_switches must be a list of switch names.')
-    unknown = sorted({k for k in asked if k not in sp.MENTOR_KEYS})
-    if unknown:
-        raise PermissionChangeRefused(
-            'unknown_permission', 400, f'Unknown permission: {", ".join(unknown)}.', unknown=unknown)
-    with transaction.atomic():
-        target = PartnerAdmin.objects.select_for_update().filter(pk=target_id, archived_at=None).first()
-        if target is None:
-            raise PermissionChangeRefused('not_found', 404, 'Admin not found')
-        _refuse_mentor_target(target, by)
-        before = sp.mentor_switches_on_record(target)
-        after = tuple(k for k in sp.MENTOR_KEYS if k in set(asked))
-        plan = {'before': list(before), 'after': list(after), 'changed': before != after}
-        if not plan['changed']:
-            return target, plan
-        try:
-            stored = sp.stored_with_switches(target, after)       # the ONE write value; fails closed
-        except ValueError:
-            raise PermissionChangeRefused(MENTOR_NOT_STORED, 409, "This person's permissions are not stored as a "
-                                          'list, so their Mentor switches cannot be saved. Nothing changed.') from None
-        if dry_run:
-            return target, plan
-        PartnerAdmin.objects.filter(pk=target.pk, is_active=True).update(permissions=stored)
-        target.permissions = stored
-        record(target, plan['before'], plan['after'], by=by, kind='edit')
-    return target, plan

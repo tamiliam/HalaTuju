@@ -6,7 +6,7 @@
    (`staff_permissions.stored_with_switches`, the Mentors door and D4) fails closed when the keys outside the
    Mentor part would move. S6d part 3: refused on the ONE Mentors door (`PATCH admin/mentors/<id>/switches/`).
 2. A MENTOR-ONLY login leaving Mentors (Deactivate, Revoke) clears its switches; rejoining (Reactivate, a
-   re-invite) reads both on, as the staff path does.
+   re-invite) reads the switch on, as the staff path does.
 3. (S6d part 3: the staff editor's combined save is gone with its door; its AUDIT-after-commit pins went too.)
 """
 from unittest.mock import patch
@@ -18,7 +18,7 @@ from django.utils import timezone
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin
-from apps.scholarship import mentor_invite, mentoring, staff_mentor, staff_permissions_admin as spa
+from apps.scholarship import mentor_invite, mentor_switches_admin as msa, mentoring, staff_mentor, staff_permissions_admin as spa
 from apps.scholarship.management.commands import store_mentor_switches as d4
 from apps.scholarship.models import StaffPermissionChange
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin
@@ -64,9 +64,9 @@ class TestANullStaffRowIsRefused(_Base):
         before, history = holds(row), StaffPermissionChange.objects.filter(target_id=row.pk).count()
         for dry_run in (True, False):
             with self.subTest(dry_run=dry_run):
-                r = authed_client(by).patch(door(row), {'mentor_switches': [sp.MENTOR_LOG], 'dry_run': dry_run},
+                r = authed_client(by).patch(door(row), {'mentor_switches': [], 'dry_run': dry_run},
                                             format='json')
-                self.assertEqual((r.status_code, r.json()['code']), (409, spa.MENTOR_NOT_STORED), r.content)
+                self.assertEqual((r.status_code, r.json()['code']), (409, msa.MENTOR_NOT_STORED), r.content)
                 self.assertEqual(holds(row), before)
         self.assertEqual(StaffPermissionChange.objects.filter(target_id=row.pk).count(), history)
 
@@ -80,17 +80,17 @@ class TestANullStaffRowIsRefused(_Base):
     def test_an_admin_label_staff_mentor_on_a_null_row(self):
         self.assertRefused(self.null_staff_mentor('admin'), self.org_admin)
 
-    def test_saving_both_on_changes_nothing_and_is_not_refused(self):
+    def test_saving_it_on_changes_nothing_and_is_not_refused(self):
         row = self.null_staff_mentor('admin')
-        _, plan = spa.change_mentor_switches(row.pk, list(sp.MENTOR_KEYS), by=self.org_admin)
+        _, plan = msa.change_mentor_switches(row.pk, list(sp.MENTOR_KEYS), by=self.org_admin)
         self.assertFalse(plan['changed'])
         self.assertIsNone(reload(row).permissions)
 
     def test_a_mentor_login_null_row_still_stores_the_mentor_part_alone(self):
         login = mentoring._login(make_mentor(self.org, 'Test Mentor', email='r2-mentor@example.test'))
         self.assertIsNone(reload(login).permissions)
-        spa.change_mentor_switches(login.pk, [sp.MENTOR_LOG], by=self.org_admin)
-        self.assertEqual(reload(login).permissions, [sp.MENTOR_STORED, sp.MENTOR_LOG])
+        msa.change_mentor_switches(login.pk, [], by=self.org_admin)
+        self.assertEqual(reload(login).permissions, [sp.MENTOR_STORED])
 
     def test_d4_refuses_the_same_rows(self):
         self.null_staff_mentor('org_admin')
@@ -105,19 +105,18 @@ class TestTheInvariant(_Base):
                 sp.stored_with_switches(PartnerAdmin(pk=1, role=role, permissions=stored), sp.MENTOR_KEYS)
 
     def test_the_leaf_keeps_every_other_key(self):
-        row = PartnerAdmin(pk=1, role='reviewer', permissions=['review', sp.MENTOR_STORED, sp.MENTOR_LOG])
-        self.assertEqual(sp.stored_with_switches(row, [sp.MENTOR_NOTES]), ['review', sp.MENTOR_STORED,
-                                                                            sp.MENTOR_NOTES])
+        row = PartnerAdmin(pk=1, role='reviewer', permissions=['review', sp.MENTOR_STORED, sp.MENTOR_ASSIGNED])
+        self.assertEqual(sp.stored_with_switches(row, []), ['review', sp.MENTOR_STORED])
 
     def test_a_result_that_moves_another_key_fails_closed(self):
         login = mentoring._login(make_mentor(self.org, 'Test Mentor', email='r2-inv@example.test'))
-        bad = [sp.MENTOR_STORED, sp.MENTOR_LOG, 'review']
+        bad = [sp.MENTOR_STORED, sp.MENTOR_ASSIGNED, 'review']
         with patch('apps.courses.staff_permissions.with_mentor_switches', return_value=bad):
             with self.assertRaises(ValueError):
-                sp.stored_with_switches(reload(login), [sp.MENTOR_LOG])
+                sp.stored_with_switches(reload(login), [])
             with self.assertRaises(spa.PermissionChangeRefused) as caught:
-                spa.change_mentor_switches(login.pk, [sp.MENTOR_LOG], by=self.org_admin)
-        self.assertEqual(caught.exception.code, spa.MENTOR_NOT_STORED)
+                msa.change_mentor_switches(login.pk, [], by=self.org_admin)
+        self.assertEqual(caught.exception.code, msa.MENTOR_NOT_STORED)
         self.assertIsNone(reload(login).permissions)
 
 
@@ -133,7 +132,7 @@ class TestAMentorOnlyLoginRejoinsWithBothOn(_Base):
         self.assertEqual(sp.mentor_switches_on_record(row), sp.MENTOR_KEYS)
 
     def test_off_then_deactivate_then_reactivate(self):
-        spa.change_mentor_switches(self.login.pk, [], by=self.org_admin)
+        msa.change_mentor_switches(self.login.pk, [], by=self.org_admin)
         self.assertEqual(sp.mentor_switches_on_record(reload(self.login)), ())
         self.assertEqual(mentor_invite.deactivate(self.org_admin, self.mentor, reload(self.login)), (True, None))
         self.assertBothOn()
@@ -151,7 +150,7 @@ class TestAMentorOnlyLoginRejoinsWithBothOn(_Base):
 
     def test_off_then_revoke_then_reinvite(self):
         PartnerAdmin.objects.filter(pk=self.login.pk).update(
-            first_seen_at=None, supabase_user_id=None, permissions=[sp.MENTOR_STORED])   # invited, both off
+            first_seen_at=None, supabase_user_id=None, permissions=[sp.MENTOR_STORED])   # invited, switched off
         self.assertEqual(mentor_invite.revoke_invite(self.org_admin, self.mentor, reload(self.login)), (True, None))
         self.assertBothOn()
         PartnerAdmin.objects.filter(pk=self.login.pk).update(permissions=[sp.MENTOR_STORED])

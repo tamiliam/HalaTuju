@@ -7487,6 +7487,7 @@
         "error": {
           "mentor_not_found": "That mentor cannot be found in this organisation.",
           "mentor_inactive": "That mentor has been deactivated.",
+          "mentor_switched_off": "That mentor's \"Mentor assigned students\" switch is off, so they cannot be given scholars.",
           "own_application": "A mentor cannot be assigned to their own application.",
           "already_assigned": "That mentor is already this scholar's mentor.",
           "file_closed": "This file is closed, so nothing can be changed.",
@@ -9549,12 +9550,21 @@
       "nav": "Mentors",
       "title": "Mentors",
       "switches": {
-        "log": "Log meetings and concerns",
-        "notes": "Add activity notes",
-        "logHint": "Record meetings and raise concerns for their own scholars",
-        "notesHint": "Write activity notes on their own scholars' files",
-        "note": "Both are on by default. Switching one off only takes that action away; reading their scholars' files does not change.",
+        "assigned": "Mentor assigned students",
+        "assignedHint": "Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.",
+        "note": "On by default. Switching it off stops everything this mentor does with the scholars assigned to them.",
+        "affects": {
+          "none": "This affects no current scholars.",
+          "one": "This affects 1 current scholar.",
+          "many": "This affects {n} current scholars."
+        },
         "error": {
+          "has_scholars": {
+            "one": "They have 1 current scholar assigned. Switching this off would leave them unable to support that scholar, so hand the scholar to another mentor first.",
+            "many": "They have {n} current scholars assigned. Switching this off would leave them unable to support those scholars, so hand the scholars to another mentor first.",
+            "some": "They have current scholars assigned. Switching this off would leave them unable to support those scholars, so hand the scholars to another mentor first."
+          },
+          "not_editable": "This person's permissions are fixed and cannot be changed here.",
           "unknown_permission": "One of those switches is not known. Reload the page and try again.",
           "bad_request": "The switches could not be read. Reload the page and try again.",
           "not_active": "This sign-in is revoked. Restore it first, then change the switches.",

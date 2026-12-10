@@ -164,7 +164,7 @@ export interface MentorDetail {
   /** I4: the gifts this mentor may be given — every gift of THEIR organisation, ended ones marked.
    *  Absent on an older api: then the details box shows the gifts but offers no edit. */
   programmes?: AdminReviewerGift[]
-  /** S6d: a mentor's two Mentor switches (`mentor.log`, `mentor.notes`) — every mentor, a mentor-only login or
+  /** S6d: a mentor's Mentor switch (part 3b: the one `mentor.assigned`) — every mentor, a mentor-only login or
    *  a staff mentor: the keys offered, those ON, and whether THIS caller may change them. Null for a mentor
    *  with no live login or no longer on Mentors. Absent on an api from before S6d. */
   switches?: MentorSwitchesBox | null
@@ -186,7 +186,9 @@ export async function getMentorDetail(id: number, options?: ApiOptions) {
 
 /** S6d: set any mentor's Mentor switches (the ONE door) — `mentorSwitches` is the keys to be ON; `dryRun` asks
  *  what it would do. Refusals arrive as `code`: `unknown_permission`, `bad_request`, `not_active`,
- *  `not_a_mentor` (400), `not_stored` (409), `own_permissions` (403); 403 no power; 404 not manageable. */
+ *  `not_a_mentor`, `not_editable` (400), `not_stored` (409), `has_scholars` (409, part 3b: switching off a mentor
+ *  who holds current scholars, on a dry run too; the body carries `affected_scholars`, a count only),
+ *  `own_permissions` (403); 403 no power; 404 not manageable. */
 export async function patchMentorSwitches(
   mentorId: number, mentorSwitches: string[], { dryRun }: { dryRun: boolean }, options?: ApiOptions,
 ) {
@@ -201,6 +203,9 @@ export interface MentorSwitchesPlan {
   changed: boolean
   /** The switches ON after the change (or after it, on a dry run). */
   mentor_switches: string[]
+  /** Part 3b: how many current scholars the change touches — a count only, nobody named. A switch-off while
+   *  any are held is refused (409 `has_scholars`), so a plan answers 0 today. */
+  affected_scholars: number
 }
 
 /** Invitations I4: set the WHOLE list of gifts a mentor mentors in (super; org_admin of their own

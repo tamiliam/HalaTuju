@@ -6,8 +6,8 @@
 import { patchMentorSwitches } from '@/lib/admin-api'
 import { saveStaffPermissions } from '@/lib/admin-api/admins'
 import {
-  MENTOR_SWITCH_I18N, MENTOR_SWITCH_KEYS, MENTOR_SWITCH_REFUSAL_CODES, mentorSwitchHintKey,
-  mentorSwitchRefusalText,
+  MENTOR_SWITCH_I18N, MENTOR_SWITCH_KEYS, MENTOR_SWITCH_REFUSAL_CODES, mentorSwitchConsequence,
+  mentorSwitchHintKey, mentorSwitchRefusalText,
 } from '@/lib/mentorSwitches'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
@@ -29,13 +29,13 @@ const call = () => {
 
 describe('patchMentorSwitches', () => {
   it.each([true, false])('PATCHes the switches path with dry_run %s', async (dryRun) => {
-    respond(200, { id: 7, admin_id: 9, dry_run: dryRun, changed: true, mentor_switches: ['mentor.log'] })
-    const out = await patchMentorSwitches(7, ['mentor.log'], { dryRun }, { token: 'tok' })
+    respond(200, { id: 7, admin_id: 9, dry_run: dryRun, changed: true, mentor_switches: ['mentor.assigned'], affected_scholars: 0 })
+    const out = await patchMentorSwitches(7, ['mentor.assigned'], { dryRun }, { token: 'tok' })
     const { url, method, body } = call()
     expect(url).toMatch(/\/api\/v1\/admin\/mentors\/7\/switches\/$/)
     expect(method).toBe('PATCH')
-    expect(body).toEqual({ mentor_switches: ['mentor.log'], dry_run: dryRun })
-    expect(out.mentor_switches).toEqual(['mentor.log'])
+    expect(body).toEqual({ mentor_switches: ['mentor.assigned'], dry_run: dryRun })
+    expect(out.mentor_switches).toEqual(['mentor.assigned'])
   })
 
   it('throws with the status and code of a refusal', async () => {
@@ -62,6 +62,20 @@ describe('mentorSwitchRefusalText', () => {
     expect(mentorSwitchRefusalText({ status: 400, code, message: 'server' }, t))
       .toBe(`T:admin.mentors.switches.error.${code}`)
   })
+  it('words has_scholars with its count (part 3b: the reviewer\'s has_open_cases, for mentors)', () => {
+    const tn = (key: string, p?: Record<string, string | number>) => (p ? `T:${key}(${p.n})` : `T:${key}`)
+    const refused = (n?: unknown) => mentorSwitchRefusalText(
+      { status: 409, code: 'has_scholars', message: 'server', body: n === undefined ? {} : { affected_scholars: n } }, tn)
+    expect(refused(1)).toBe('T:admin.mentors.switches.error.has_scholars.one(1)')
+    expect(refused(3)).toBe('T:admin.mentors.switches.error.has_scholars.many(3)')
+    expect(refused()).toBe('T:admin.mentors.switches.error.has_scholars.some')
+  })
+  it('the patch throws has_scholars with the count kept on the body', async () => {
+    respond(409, { error: 'x', code: 'has_scholars', affected_scholars: 2, scholars_now: 2 })
+    const err = await patchMentorSwitches(7, [], { dryRun: true }, { token: 'tok' })
+      .then(() => null, (e: unknown) => e as { status?: number; code?: string; body?: Record<string, unknown> })
+    expect([err?.status, err?.code, err?.body?.affected_scholars]).toEqual([409, 'has_scholars', 2])
+  })
   it('says a dropped connection could not be sent', () => {
     expect(mentorSwitchRefusalText({ status: 0, code: 'network_failure' }, t)).toBe('T:admin.mentors.switches.error.network')
     expect(mentorSwitchRefusalText(new Error('Load failed'), t)).toBe('T:admin.mentors.switches.error.network')
@@ -78,6 +92,17 @@ describe('mentorSwitchRefusalText', () => {
   })
 })
 
+describe('mentorSwitchConsequence', () => {
+  const t = (key: string, p?: Record<string, string | number>) => (p ? `T:${key}(${p.n})` : `T:${key}`)
+  it.each([[0, 'T:admin.mentors.switches.affects.none'], [1, 'T:admin.mentors.switches.affects.one(1)'],
+    [4, 'T:admin.mentors.switches.affects.many(4)']])('words %s current scholars', (n, said) => {
+    expect(mentorSwitchConsequence({ affected_scholars: n as number }, t)).toBe(said)
+  })
+  it('says none for a plan without a count', () => {
+    expect(mentorSwitchConsequence(null, t)).toBe('T:admin.mentors.switches.affects.none')
+  })
+})
+
 describe('strings', () => {
   const dig = (o: unknown, path: string) => path.split('.').reduce<unknown>((a, k) => (a as Record<string, unknown>)?.[k], o)
   const locales = { en, ms, ta }
@@ -87,9 +112,25 @@ describe('strings', () => {
       expect(typeof dig(m, mentorSwitchHintKey(key))).toBe('string')
     }
     expect(typeof dig(m, 'admin.mentors.switches.note')).toBe('string')
+    for (const n of ['none', 'one', 'many']) expect(typeof dig(m, `admin.mentors.switches.affects.${n}`)).toBe('string')
+    for (const n of ['one', 'many', 'some']) {
+      expect(typeof dig(m, `admin.mentors.switches.error.has_scholars.${n}`)).toBe('string')
+    }
+    expect(dig(m, 'admin.mentors.switches.error.has_scholars.many')).toContain('{n}')
+    expect(dig(m, 'admin.mentors.switches.affects.many')).toContain('{n}')
+    expect(typeof dig(m, 'admin.scholars.mentoring.error.mentor_switched_off')).toBe('string')
+    expect(dig(m, 'admin.mentors.switches.log')).toBeUndefined()        // part 3b: one switch, not two
+    expect(dig(m, 'admin.mentors.switches.notes')).toBeUndefined()
     for (const code of [...MENTOR_SWITCH_REFUSAL_CODES, 'forbidden', 'generic', 'network']) {
       expect(typeof dig(m, `admin.mentors.switches.error.${code}`)).toBe('string')
     }
+  })
+  it('en carries the owner\'s words (10 Dec 2026)', () => {
+    const sw = en.admin.mentors.switches
+    expect([sw.assigned, sw.assignedHint, sw.note]).toEqual(['Mentor assigned students',
+      'Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.',
+      'On by default. Switching it off stops everything this mentor does with the scholars assigned to them.'])
+    expect(sw.error.has_scholars.many).toContain('hand the scholars to another mentor first')
   })
   it.each(Object.entries(locales))('%s no longer words a staff_mentor refusal (every mentor uses this door)', (_n, m) => {
     expect(dig(m, 'admin.mentors.switches.error.staff_mentor')).toBeUndefined()

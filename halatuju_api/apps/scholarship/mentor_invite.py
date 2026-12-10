@@ -113,9 +113,12 @@ def manageable(caller, mentor):
             and mentor.organisation_id == caller.owning_organisation_id)
 
 
-def login_of(mentor):
-    """The mentor's sign-in row (exactly one: the invite writes it with the mentor)."""
-    return PartnerAdmin.objects.filter(mentor=mentor).order_by('id').first()
+def login_of(mentor, *, lock=False):
+    """The mentor's sign-in row (exactly one: the invite writes it with the mentor). ``lock`` (S6d part 3b,
+    `mentoring.assign`): read it under its row lock, the same query, so an assign and a switch-off of
+    "Mentor assigned students" (`change_mentor_switches` locks this row) are serialised."""
+    rows = PartnerAdmin.objects.select_for_update() if lock else PartnerAdmin.objects
+    return rows.filter(mentor=mentor).order_by('id').first()
 
 
 def _newest_invitation(login):

@@ -22,13 +22,13 @@ from .. import mentor_desk
 from ..mentoring import MentoringError
 from .base import _AdminBase
 
-_STATUS = {'not_found': status.HTTP_404_NOT_FOUND, 'file_closed': status.HTTP_409_CONFLICT,
-           mentor_desk.SWITCHED_OFF: status.HTTP_403_FORBIDDEN}   # S6d
+_STATUS = {'not_found': status.HTTP_404_NOT_FOUND, 'file_closed': status.HTTP_409_CONFLICT}
 
 
 class _MentorBase(_AdminBase):
     def _mentor(self, request):
-        """`(login, error)`: the caller's own mentor login, or 401/403 for anyone else."""
+        """`(login, error)`: the caller's own mentor login, or 401/403 for anyone else — a mentor whose switch
+        "Mentor assigned students" is off included (`mentor_desk.mentor_of`, S6d part 3b: the reviewer's 403)."""
         admin = self.get_admin(request)
         if not admin:
             return None, self._deny()

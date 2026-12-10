@@ -1,13 +1,16 @@
 """Sprint S6d part 1c, and part 3 (owner 10 Dec 2026: "Mentor is a role ... only one category: mentors"): EVERY
-mentor's two switches on the ONE Mentors door — a mentor login, or staff on Admins / Reviewers too.
+mentor's ONE switch (part 3b, owner 10 Dec 2026: "Mentor assigned students", `mentor.assigned`) on the ONE
+Mentors door — a mentor login, or staff on Admins / Reviewers too.
 
 - READ: `GET admin/mentors/<id>/` serves `switches` `{keys, held, may_change}` for any login on Mentors;
   `may_change` only where `_MentorsBase._target` passes. Beside it `history`, the Team editor's own "Changes" rows
   (`staff._permission_history`), only with a box.
 - WRITE: `PATCH admin/mentors/<id>/switches/` `{mentor_switches: [the keys ON], dry_run?}` behind `_target`
   (`invitations.edit`: a super, or the mentor's own organisation's admin; another organisation's 404; no power
-  403), through the ONE write helper (`staff_permissions_admin.change_mentor_switches`).
-- The switch really gates: log off stops `log_own_session` (403 `mentor_switched_off`); notes off stops a note.
+  403), through the ONE write helper (`mentor_switches_admin.change_mentor_switches`). The answer carries
+  `affected_scholars`; switching off a mentor who holds current scholars is refused 409 `has_scholars` (the
+  reviewer's `has_open_cases`, a dry run too). Staff on other tables also pass the Team editor's rule (3b).
+- Every mentor door refuses a switched-off mentor: `test_s6d3b_mentor_assigned`.
 - The Team editor (`admin/admins/<id>/permissions/`) serves and accepts no Mentor switch (part 3).
 - The staff fence (`apps/courses/staff_fence.py`) is untouched.
 """
@@ -19,7 +22,7 @@ from apps.courses import staff_permissions as sp
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import mentoring, staff_mentor
 from apps.scholarship.management.commands import store_mentor_switches as d4
-from apps.scholarship.models import MentoringSession
+from apps.scholarship.models import MentorAssignment, MentoringSession
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
 
@@ -50,6 +53,10 @@ class _Door(TestCase):
         return authed_client(by or self.org_admin).patch(self.url(mentor), {'mentor_switches': keys, **extra},
                                                          format='json')
 
+    def free(self, mentor=None):
+        """End ``mentor``'s current assignments (a direct write), so the switch may go off (`has_scholars`)."""
+        MentorAssignment.objects.filter(mentor=mentor or self.mentor, ended_at=None).update(ended_at=timezone.now())
+
     def held(self, row=None):
         return sp.mentor_switches_on_record(PartnerAdmin.objects.get(pk=(row or self.login).pk))
 
@@ -65,13 +72,15 @@ class _Door(TestCase):
 
 class TestWhoMayChange(_Door):
     def test_own_org_admin_changes_them(self):
-        r = self.put([sp.MENTOR_LOG])
+        self.free()
+        r = self.put([])
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json(), {'id': self.mentor.pk, 'admin_id': self.login.pk, 'dry_run': False,
-                                    'changed': True, 'mentor_switches': [sp.MENTOR_LOG]})
-        self.assertEqual(self.held(), (sp.MENTOR_LOG,))
+                                    'changed': True, 'mentor_switches': [], 'affected_scholars': 0})
+        self.assertEqual(self.held(), ())
 
     def test_a_super_changes_them(self):
+        self.free()
         r = self.put([], by=make_admin('super', super_admin=True))
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(self.held(), ())
@@ -100,11 +109,11 @@ class TestWhoMayChange(_Door):
 
 class TestRefusals(_Door):
     def test_bad_bodies_and_unknown_keys(self):
-        for body in ({}, {'mentor_switches': [sp.MENTOR_LOG], 'permissions': []}):
+        for body in ({}, {'mentor_switches': [sp.MENTOR_ASSIGNED], 'permissions': []}):
             with self.subTest(body=body):
                 r = authed_client(self.org_admin).patch(self.url(), body, format='json')
                 self.assertEqual((r.status_code, r.json()['code']), (400, 'bad_request'))
-        self.assertEqual(self.put('mentor.log').json()['code'], 'bad_request')
+        self.assertEqual(self.put('mentor.assigned').json()['code'], 'bad_request')
         r = self.put(['mentor.everything'])
         self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_permission'))
         self.assertEqual(self.held(), sp.MENTOR_KEYS)
@@ -125,35 +134,61 @@ class TestRefusals(_Door):
         self.assertEqual((r.status_code, r.json()['code']), (400, 'not_a_mentor'))
 
     def test_a_dry_run_writes_nothing(self):
+        self.free()
         r = self.put([], dry_run=True)
         self.assertEqual((r.status_code, r.json()['changed'], r.json()['dry_run']), (200, True, True))
         self.assertEqual(self.held(), sp.MENTOR_KEYS)
         self.assertIsNone(PartnerAdmin.objects.get(pk=self.login.pk).permissions)
 
 
-class TestTheSwitchBites(_Door):
-    def test_log_off_stops_the_log_only(self):
-        self.assertEqual(self.put([sp.MENTOR_NOTES]).status_code, 200)
-        r = self.log()
-        self.assertEqual((r.status_code, r.json()['code']), (403, 'mentor_switched_off'))
-        self.assertEqual(MentoringSession.objects.count(), 0)
-        self.assertEqual(self.note().status_code, 201)
+class TestTheReviewerMirror(_Door):
+    """Switching off a mentor who holds current scholars is refused, as taking `review` from a reviewer who holds
+    open cases is (409 `has_open_cases`, `open_cases=n`): 409 `has_scholars`, `affected_scholars=n`, a count only."""
 
-    def test_notes_off_stops_a_note_only(self):
-        self.assertEqual(self.put([sp.MENTOR_LOG]).status_code, 200)
-        self.assertIn(self.note().status_code, {403, 404})
-        self.assertEqual(self.log().status_code, 201)
-        self.assertEqual(authed_client(self.login).get(f'{DESK}{self.app.id}/').status_code, 200)
+    def refused(self, dry_run):
+        r = self.put([], dry_run=dry_run)
+        self.assertEqual((r.status_code, r.json()['code']), (409, 'has_scholars'), r.content)
+        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertIsNone(PartnerAdmin.objects.get(pk=self.login.pk).permissions)
+        self.assertNotIn('@', r.content.decode())                # a count only: no scholar is named
+        self.assertEqual(set(r.json()), {'error', 'code', 'affected_scholars', 'scholars_now'})
+        return r.json()['affected_scholars']
 
-    def test_back_on_restores_both(self):
-        self.put([])
-        self.assertEqual(self.put(list(sp.MENTOR_KEYS)).json()['mentor_switches'], list(sp.MENTOR_KEYS))
-        self.assertEqual(self.log().status_code, 201)
-        self.assertEqual(self.note().status_code, 201)
+    def test_one_scholar_dry_run_and_save(self):
+        self.assertEqual((self.refused(True), self.refused(False)), (1, 1))
+        self.assertEqual(MentorAssignment.objects.filter(mentor=self.mentor, ended_at=None).count(), 1)
+        self.assertEqual(self.log().status_code, 201)            # nothing moved: the mentor still works
+
+    def test_several_scholars(self):
+        for _ in range(2):
+            mentoring.assign(self.org_admin, _scholar(cohort=self.app.cohort), self.mentor, email_student=False)
+        self.assertEqual(self.refused(True), 3)
+
+    def test_allowed_once_the_scholars_are_handed_to_another_mentor(self):
+        self.refused(False)
+        other = make_mentor(self.org, 'Other Mentor', email='door-other@example.test')
+        mentoring.end(self.org_admin, self.app)
+        mentoring.assign(self.org_admin, self.app, other, email_student=False)
+        r = self.put([])
+        self.assertEqual((r.status_code, r.json()['affected_scholars']), (200, 0), r.content)
+        self.assertEqual(self.held(), ())
+        r = self.put(list(sp.MENTOR_KEYS))                       # switching ON is never blocked
+        self.assertEqual((r.status_code, r.json()['changed']), (200, True))
+
+    def test_none_held_is_zero_and_back_on_restores(self):
+        self.free()
+        for keys, n in (([], 0), (list(sp.MENTOR_KEYS), 0), (list(sp.MENTOR_KEYS), 0)):
+            r = self.put(keys, dry_run=True)
+            self.assertEqual((r.status_code, r.json()['affected_scholars']), (200, n))
+            r = self.put(keys)
+            self.assertEqual((r.status_code, r.json()['affected_scholars']), (200, n))
+        self.assertEqual(self.held(), sp.MENTOR_KEYS)
+        self.assertFalse(self.put(list(sp.MENTOR_KEYS)).json()['changed'])
 
     def test_the_audit_line_carries_ids_only(self):
+        self.free()
         with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
-            self.put([sp.MENTOR_LOG])
+            self.put([])
         line = next(m for m in logs.output if 'mentor_switches_changed' in m)
         self.assertIn(f'mentor={self.mentor.pk} target={self.login.pk}', line)
         self.assertIn(f'by={self.org_admin.pk}', line)
@@ -168,9 +203,10 @@ class TestTheDetailRead(_Door):
         return r.json()['switches']
 
     def test_the_lead_may_change(self):
-        self.put([sp.MENTOR_LOG])
+        self.free()
+        self.put([])
         self.assertEqual(self.switches(self.org_admin),
-                         {'keys': list(sp.MENTOR_KEYS), 'held': [sp.MENTOR_LOG], 'may_change': True})
+                         {'keys': list(sp.MENTOR_KEYS), 'held': [], 'may_change': True})
         self.assertTrue(self.switches(make_admin('super', super_admin=True))['may_change'])
 
     def test_a_reader_without_the_door_sees_them_read_only(self):
@@ -202,46 +238,45 @@ class _Staff(_Door):
 
 class TestEveryMentorOnTheOneDoor(_Staff):
     def test_a_staff_mentor_gets_the_box_and_is_changed(self):
+        sup = make_admin('super', super_admin=True)
         for role, keys in (('reviewer', ['review']), ('admin', ['scholars.view']), ('org_admin', ['review'])):
             with self.subTest(role=role):
+                by = sup if role == 'org_admin' else self.org_admin     # 3b: a fellow org admin's is not_editable
                 row, mentor = self.staff_mentor(role, keys)
                 keys = list(row.permissions)          # as stored (a lead row is written out in full)
-                box = authed_client(self.org_admin).get(self.detail(mentor)).json()['switches']
+                box = authed_client(by).get(self.detail(mentor)).json()['switches']
                 self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_KEYS),
                                        'may_change': True})
-                r = self.put([sp.MENTOR_LOG], dry_run=True, mentor=mentor)
+                r = self.put([], dry_run=True, mentor=mentor, by=by)
                 self.assertEqual((r.status_code, r.json()['changed'], r.json()['dry_run']), (200, True, True))
                 self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, keys)
-                r = self.put([sp.MENTOR_LOG], mentor=mentor)
+                r = self.put([], mentor=mentor, by=by)
                 self.assertEqual(r.status_code, 200, r.content)
                 self.assertEqual(r.json(), {'id': mentor.pk, 'admin_id': row.pk, 'dry_run': False, 'changed': True,
-                                            'mentor_switches': [sp.MENTOR_LOG]})
-                self.assertEqual(self.held(row), (sp.MENTOR_LOG,))
-                # Nothing else moved: the staff keys stay, the Mentor part is appended.
-                self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions,
-                                 [*keys, sp.MENTOR_STORED, sp.MENTOR_LOG])
+                                            'mentor_switches': [], 'affected_scholars': 0})
+                self.assertEqual(self.held(row), ())
+                # Nothing else moved: the staff keys stay, the Mentor part (the marker alone) is appended.
+                self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, [*keys, sp.MENTOR_STORED])
 
-    def test_the_switches_bite_on_a_staff_mentor(self):
+    def test_a_mentor_also_on_reviewers_holding_a_scholar_is_refused_too(self):
         row, mentor = self.staff_mentor('reviewer', assign=True)
-        self.assertEqual(self.put([sp.MENTOR_NOTES], mentor=mentor).status_code, 200)
-        r = authed_client(row).post(f'{DESK}{self.app2.id}/sessions/', {
-            'met_on': timezone.localdate().isoformat(), 'mode': 'video', 'minutes': 30, 'notes': 'Met.'},
-            format='json')
-        self.assertEqual((r.status_code, r.json()['code']), (403, 'mentor_switched_off'))
-        self.assertEqual(MentoringSession.objects.count(), 0)
-        note = authed_client(row).post(ACTIVITY.format(self.app2.id), {'kind': 'note', 'body': 'x'}, format='json')
-        self.assertEqual(note.status_code, 201, note.content)
-        self.assertEqual(self.put([sp.MENTOR_LOG], mentor=mentor).status_code, 200)
-        note = authed_client(row).post(ACTIVITY.format(self.app2.id), {'kind': 'note', 'body': 'y'}, format='json')
-        self.assertIn(note.status_code, {403, 404})
+        r = self.put([], mentor=mentor)
+        self.assertEqual((r.status_code, r.json()['code'], r.json()['affected_scholars']), (409, 'has_scholars', 1))
+        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
 
-    def test_the_switches_bite_on_an_org_admin_staff_mentor_too(self):
-        row, mentor = self.staff_mentor('org_admin', assign=True)
-        self.assertEqual(self.put([], by=make_admin('super', super_admin=True), mentor=mentor).status_code, 200)
-        r = authed_client(row).post(f'{DESK}{self.app2.id}/sessions/', {
-            'met_on': timezone.localdate().isoformat(), 'mode': 'video', 'minutes': 30, 'notes': 'Met.'},
-            format='json')
-        self.assertEqual((r.status_code, r.json()['code']), (403, 'mentor_switched_off'))
+    def test_an_org_admin_may_not_change_a_fellow_org_admins_switch(self):
+        """3b point 8, the reviewer mirror: the same code as for their `review` key (`not_editable`); a super may."""
+        row, mentor = self.staff_mentor('org_admin')
+        r = self.put([], mentor=mentor)
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'not_editable'))
+        from apps.scholarship import staff_permissions_admin as spa
+        with self.assertRaises(spa.PermissionChangeRefused) as review:      # the Team editor's rule for `review`
+            spa.change_permissions(row.pk, [], by=self.org_admin)
+        self.assertEqual(review.exception.code, r.json()['code'])
+        self.assertFalse(authed_client(self.org_admin).get(self.detail(mentor)).json()['switches']['may_change'])
+        self.assertEqual(self.held(row), sp.MENTOR_KEYS)
+        self.assertEqual(self.put([], mentor=mentor, by=make_admin('super', super_admin=True)).status_code, 200)
+        self.assertEqual(self.held(row), ())
 
     def test_own_permissions_still_refused(self):
         row, mentor = self.staff_mentor('org_admin')
@@ -256,7 +291,7 @@ class TestEveryMentorOnTheOneDoor(_Staff):
         PartnerAdmin.objects.filter(pk=row.pk).update(permissions=None)
         for dry_run in (True, False):
             with self.subTest(dry_run=dry_run):
-                r = self.put([sp.MENTOR_LOG], dry_run=dry_run, mentor=mentor)
+                r = self.put([], dry_run=dry_run, mentor=mentor)
                 self.assertEqual((r.status_code, r.json()['code']), (409, 'not_stored'))
                 self.assertIsNone(PartnerAdmin.objects.get(pk=row.pk).permissions)
 
@@ -295,16 +330,17 @@ class TestTheChangesCard(_Staff):
     def test_a_switch_change_is_a_row_shaped_as_on_the_team_editor(self):
         row, mentor = self.staff_mentor('reviewer')
         self.assertEqual(self.history(self.org_admin, mentor)[1], [])
-        r = self.put([sp.MENTOR_LOG], mentor=mentor)
+        r = self.put([], mentor=mentor)
         box, rows = self.history(self.org_admin, mentor)
         self.assertEqual(box['held'], r.json()['mentor_switches'])        # the PATCH answer matches the read
         self.assertEqual(len(rows), 1)
         self.assertEqual((rows[0]['kind'], rows[0]['before'], rows[0]['after'], rows[0]['removed']),
-                         ('edit', list(sp.MENTOR_KEYS), [sp.MENTOR_LOG], [sp.MENTOR_NOTES]))
+                         ('edit', [sp.MENTOR_ASSIGNED], [], [sp.MENTOR_ASSIGNED]))
         team = authed_client(self.org_admin).get(editor(row)).json()['history']
         self.assertEqual(rows, team)
 
     def test_a_mentor_login_row(self):
+        self.free()
         self.put([])
         _, rows = self.history(self.org_admin)
         self.assertEqual([(h['before'], h['after'], h['by_super']) for h in rows],
@@ -312,7 +348,8 @@ class TestTheChangesCard(_Staff):
 
     def test_a_supers_address_never_reaches_an_organisation(self):
         sup = make_admin('super', super_admin=True, email='hq@example.test')
-        self.put([sp.MENTOR_NOTES], by=sup)
+        self.free()
+        self.put([], by=sup)
         _, rows = self.history(self.org_admin)
         self.assertEqual((rows[0]['by'], rows[0]['by_super']), ('', True))
         _, rows = self.history(make_admin('admin', owning_org=self.org))
@@ -321,7 +358,8 @@ class TestTheChangesCard(_Staff):
         self.assertEqual(rows[0]['by'], 'hq@example.test')
 
     def test_no_box_no_history(self):
-        self.put([sp.MENTOR_LOG])
+        self.free()
+        self.put([])
         # Another organisation: 404, nothing served.
         r = authed_client(make_admin('org_admin', owning_org=make_org())).get(self.detail())
         self.assertEqual(r.status_code, 404)

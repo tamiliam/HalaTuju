@@ -30,10 +30,7 @@ def note_rights(admin, app, *, assignment=LOOK_UP):
         from ..mentor_desk import assignment_for   # in the function: mentor_desk imports the scholar rules
         assignment = assignment_for(admin, app.pk)
     if assignment is not None and assignment.application_id == app.pk:
-        # S6d (owner Q6, TD-919): "Add activity notes" acts ON TOP OF the assignment; reading stays the role's.
-        # Read before any row lock: a note racing a switch-off may be saved once more (accepted, review 2).
-        from apps.courses.public import staff_permissions as sp
-        if not sp.mentor_may(admin, sp.MENTOR_NOTES):
-            return NoteRights((), False)
+        # S6d part 3b: a mentor switched off ("Mentor assigned students") has no assignment here at all
+        # (`mentor_desk.mentor_of`, the one gate under `assignment_for` and `_file_for`).
         return NoteRights(('note',), False, assignment)
     return NoteRights((), False)

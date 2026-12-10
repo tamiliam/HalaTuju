@@ -197,38 +197,41 @@ def org_admin_powers_on_record(admin):
     return not isinstance(stored, (list, tuple)) or ORG_ADMIN_KEY in stored
 
 
-#: S6d (owner Q6, 6 Dec; TD-919): the Mentor role's two switches. Reading their own scholars' files comes with
-#: the Mentor role and NO switch gates it. Each switch acts only ON TOP OF a current mentor assignment: holding a
-#: key never grants anything by itself (`mentor_desk.log_own_session`, `views_admin.note_rights` ask both).
-#: Spelt `mentor.*`, never `mentoring.*`: `mentoring` is the staff Mentoring tab's v2 PAGE, and a `mentoring.*`
-#: key would read as one of its tiers (`staff_permissions_v2.IMPLIES` would bring `mentoring.view`). Outside
-#: every catalogue (`clean`, `stored_v2` and the grids drop them), like `ORG_ADMIN_KEY`.
-MENTOR_LOG = 'mentor.log'          # "Log meetings and concerns" (a concern rides on a meeting)
-MENTOR_NOTES = 'mentor.notes'      # "Add activity notes" (a plain note on the scholar file's log)
-MENTOR_KEYS = (MENTOR_LOG, MENTOR_NOTES)
-#: The marker that a row's Mentor switches are STORED (D4 `store_mentor_switches`, the editor, a join). With it, a
-#: key that is missing is OFF and stays off; without it (never stored: before D4, a NULL row, a later joiner) both
-#: read ON, which is what every mentor could do before S6d. So "switched off" is never mistaken for "not stored".
+#: S6d (owner Q6, 6 Dec; TD-919; part 3b, owner 10 Dec): the Mentor role's ONE switch, "Mentor assigned students",
+#: the reviewer's "Review assigned students" (`review`) for a mentor. It acts only ON TOP OF the mentor record and a
+#: current assignment: holding the key never grants anything by itself. Switched OFF, everything the mentor does
+#: with assigned scholars stops (`mentor_desk.mentor_of`, the one gate every mentor door asks) and nobody can be
+#: given to them (`mentoring.refusal_for_mentor`). Spelt `mentor.*`, never `mentoring.*`: `mentoring` is the staff
+#: Mentoring tab's v2 PAGE, and a `mentoring.*` key would read as one of its tiers (`staff_permissions_v2.IMPLIES`
+#: would bring `mentoring.view`). Outside every catalogue (`clean`, `stored_v2` and the grids drop it), like
+#: `ORG_ADMIN_KEY`.
+MENTOR_ASSIGNED = 'mentor.assigned'    # "Mentor assigned students"
+MENTOR_KEYS = (MENTOR_ASSIGNED,)
+#: The marker that a row's Mentor switch is STORED (D4 `store_mentor_switches`, the Mentors door, a join). With it,
+#: a key that is missing is OFF and stays off; without it (never stored: before D4, a NULL row, a later joiner) the
+#: switch reads ON, which is what every mentor could do before S6d. So "switched off" is never mistaken for "not
+#: stored".
 MENTOR_STORED = 'mentor.stored'
 MENTOR_ENTRIES = (MENTOR_STORED, *MENTOR_KEYS)
 
 
 def mentor_switches_on_record(admin):
-    """THE ONE READER of the Mentor switches on the row (S6d), never a door: the `MENTOR_KEYS` it reads as ON.
-    No marker stored (or a NULL / non-list row) -> both on; marker stored -> exactly the keys stored. Says
-    nothing about whether the person mentors (the gates ask the assignment first, `mentor_may`)."""
+    """THE ONE READER of the Mentor switch on the row (S6d), never a door: the `MENTOR_KEYS` it reads as ON.
+    No marker stored (or a NULL / non-list row) -> on; marker stored -> exactly the keys stored. Says nothing
+    about whether the person mentors (`mentor_assigned_on`'s callers ask the mentor record)."""
     stored = getattr(admin, 'permissions', None) if admin is not None else None
     if not isinstance(stored, (list, tuple)) or MENTOR_STORED not in stored:
         return MENTOR_KEYS
     return tuple(k for k in MENTOR_KEYS if k in stored)
 
 
-def mentor_may(admin, key):
-    """S6d: is the Mentor switch `key` on for `admin`? ONLY ever asked AFTER the caller found a current mentor
-    assignment (the assignment is the power; this can only take it away). An unknown key RAISES."""
-    if key not in MENTOR_KEYS:
-        raise KeyError(f'unknown Mentor switch {key!r}')
-    return key in mentor_switches_on_record(admin)
+def mentor_assigned_on(admin):
+    """S6d part 3b: THE ONE RULE of "may this mentor act on the scholars assigned to them" (the switch
+    "Mentor assigned students"). Asked by `mentor_desk.mentor_of` (every mentor door: My students, the student
+    page, the scholar file and its tabs, meetings, concerns, activity notes, My pending, My programmes) and by
+    `mentoring.refusal_for_mentor` (nobody is given to a mentor switched off). It only ever takes away: the mentor
+    record and the assignment are the power. Reads the row in hand; no query."""
+    return MENTOR_ASSIGNED in mentor_switches_on_record(admin)
 
 
 def without_mentor_part(stored):
@@ -240,7 +243,7 @@ def without_mentor_part(stored):
 
 def with_mentor_switches(stored, on, *, may_be_null):
     """`stored` with its Mentor part REPLACED: the marker plus the keys of `on` (in `MENTOR_KEYS` order). A NULL
-    row stays NULL when every switch is on and ``may_be_null`` (a team row's NULL is its preset: writing a
+    row stays NULL when the switch is on and ``may_be_null`` (a team row's NULL is its preset: writing a
     list would change its keys); a mentor login's NULL becomes the Mentor part alone."""
     on = tuple(k for k in MENTOR_KEYS if k in set(on))
     if not isinstance(stored, (list, tuple)):

@@ -1,4 +1,4 @@
-"""D4 (ACCESS-BY-SWITCHES S6d, owner Q6, TD-919): store the Mentor switches, both ON, on every current mentor.
+"""D4 (ACCESS-BY-SWITCHES S6d, owner Q6, TD-919): store the Mentor switch ("Mentor assigned students", S6d 3b: one key), ON, on every current mentor.
 
     python manage.py store_mentor_switches                                          # dry run: report only
     python manage.py store_mentor_switches --apply --expect-mentor-logins 3 --expect-staff-mentors 0 \
@@ -9,9 +9,9 @@ S6d image only, after its phone check, and only on the owner's direct yes.
 
 WHAT IT CHANGES: for every CURRENT mentor (`PartnerAdmin.mentors_now`: an active, signed-in, non-archived login
 whose mentor record is not deactivated) whose row does not hold the marker yet (`staff_permissions.MENTOR_STORED`),
-it writes the Mentor part, both switches on (`staff_permissions.stored_with_switches`): a mentor login's NULL
+it writes the Mentor part, the switch on (`staff_permissions.stored_with_switches`): a mentor login's NULL
 becomes the Mentor part alone; a staff mentor's list gets it appended. NOTHING ELSE MOVES: before D4 a row with no
-marker already reads both switches on, so what every person can do is the same before and after (pinned by
+marker already reads the switch on, so what every person can do is the same before and after (pinned by
 `test_s6d_mentor_switches`, and checked here per row under the lock). After D4 "not stored" still reads on (a
 later joiner), and "stored with a key missing" reads off, so a switch turned off stays off.
 
@@ -120,7 +120,7 @@ def store(*, apply, expect=None, out=print):
 
 
 class Command(BaseCommand):
-    help = 'D4: store both Mentor switches ON for every current mentor (dry run unless --apply).'
+    help = 'D4: store the Mentor switch ON for every current mentor (dry run unless --apply).'
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true', help='Write (default: a dry run).')

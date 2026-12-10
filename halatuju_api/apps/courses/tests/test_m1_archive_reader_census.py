@@ -161,7 +161,7 @@ CENSUS = {
     S + 'staff_mentor.py::stop': (1, 'FENCED', 'locked re-read with archived_at=None'),
     S + 'staff_mentor.py::without_mentored_before_joining': (1, 'KEEPS', 'S1b 23 Nov: an archived '
         'login\'s mentor was stopped after it joined, so it is never left out; the inactive row stays'),
-    S + 'staff_permissions_admin.py::change_mentor_switches': (2, 'FENCED', 'S6d: locked re-read with '
+    S + 'mentor_switches_admin.py::change_mentor_switches': (2, 'FENCED', 'S6d: locked re-read with '
         'archived_at=None, then the write of that row (the change_permissions pattern)'),
     S + 'staff_permissions_admin.py::change_permissions': (2, 'FENCED', 'locked re-read with archived_at=None'),
     S + 'staff_tables_admin.py::candidates': (1, 'ACTIVE', 'active staff'),

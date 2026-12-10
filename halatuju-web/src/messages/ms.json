@@ -7487,6 +7487,7 @@
         "error": {
           "mentor_not_found": "Mentor itu tidak ditemui dalam organisasi ini.",
           "mentor_inactive": "Mentor itu telah dinyahaktifkan.",
+          "mentor_switched_off": "Suis \"Bimbing pelajar yang ditugaskan\" mentor itu dimatikan, jadi dia tidak boleh diberi penerima biasiswa.",
           "own_application": "Mentor tidak boleh ditetapkan kepada permohonan mereka sendiri.",
           "already_assigned": "Mentor itu sudah pun mentor penerima biasiswa ini.",
           "file_closed": "Fail ini telah ditutup, jadi tiada apa yang boleh diubah.",
@@ -9549,12 +9550,21 @@
       "nav": "Mentor",
       "title": "Mentor",
       "switches": {
-        "log": "Catat pertemuan dan kebimbangan",
-        "notes": "Tambah nota aktiviti",
-        "logHint": "Merekod pertemuan dan membangkitkan kebimbangan untuk penerima biasiswa mereka sendiri",
-        "notesHint": "Menulis nota aktiviti pada fail penerima biasiswa mereka sendiri",
-        "note": "Kedua-duanya dihidupkan secara lalai. Mematikan satu hanya menarik balik tindakan itu; membaca fail penerima biasiswa mereka tidak berubah.",
+        "assigned": "Bimbing pelajar yang ditugaskan",
+        "assignedHint": "Bertemu dan menyokong penerima biasiswa yang ditugaskan kepadanya: membuka fail mereka, mencatat pertemuan dan kebimbangan, menambah nota aktiviti.",
+        "note": "Dihidupkan secara lalai. Mematikannya menghentikan semua yang dilakukan mentor ini dengan penerima biasiswa yang ditugaskan kepadanya.",
+        "affects": {
+          "none": "Ini tidak melibatkan mana-mana penerima biasiswa semasa.",
+          "one": "Ini melibatkan 1 penerima biasiswa semasa.",
+          "many": "Ini melibatkan {n} penerima biasiswa semasa."
+        },
         "error": {
+          "has_scholars": {
+            "one": "Mereka mempunyai 1 penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu.",
+            "many": "Mereka mempunyai {n} penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu.",
+            "some": "Mereka mempunyai penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu."
+          },
+          "not_editable": "Kebenaran orang ini adalah tetap dan tidak boleh ditukar di sini.",
           "unknown_permission": "Salah satu suis itu tidak dikenali. Muat semula halaman dan cuba lagi.",
           "bad_request": "Suis tidak dapat dibaca. Muat semula halaman dan cuba lagi.",
           "not_active": "Log masuk ini telah ditarik balik. Pulihkannya dahulu, kemudian tukar suis.",
