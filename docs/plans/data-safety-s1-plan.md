@@ -1,6 +1,8 @@
 # Data Safety S1 — Sign-in sync: fill, don't replace
 
-Status: APPROVED by the owner 10 Dec 2026 (typed in the Wipe Guard session): option A, start building now. Branch `s1-sync-guard` (laptop, local only), cut from main 3a8f3465e
+Status: REDESIGNED and APPROVED by the owner 10 Dec 2026 (second decision, typed in the Wipe Guard session):
+the combined plan in "S1 v2" at the end of this file supersedes option A where they differ. First approval
+(option A) built at 1f502cdc3. Branch `s1-sync-guard` (laptop, local only), cut from main 3a8f3465e
 plus the S0 findings (3ac64e384). Merged into `side/laptop` after the restart; lands after the audit freeze.
 Roadmap: `docs/plans/data-safety-roadmap.md` (S1 section, finding F1).
 
@@ -91,3 +93,64 @@ Migration: none. Services: api. TD number: `TD-NEW-sync-fill-only` until the lea
 ## Decision S1-A (owner)
 
 A (server only, after Submit) or B (server + web marker, always). Owner chose **A** on 10 Dec 2026.
+
+## S1 v2 — combined plan (owner approved 10 Dec 2026, supersedes option A where they differ)
+
+### Why it changed
+
+The owner's main issue: a student who returns to edit results (Action Centre link, dashboard Edit Profile,
+My Profile Merit Score) sees an EMPTY page for STPM and Matric/Asasi/Diploma, and the SPM block's stream
+subjects are blank. The owner wants the saved results shown, editable and saveable, after Submit too.
+Option A would silently refuse those edits after Submit, so S1 moves to option B.
+
+### Diagnosis (read-only trace, 10 Dec; paths under `halatuju-web/src` unless noted)
+
+- **Pages read too early.** `onboarding/stpm-grades/page.tsx:36-53`, `onboarding/higher-grades/page.tsx`
+  (~70-80) and `components/SpmResultsBlock.tsx:42-67` read localStorage once in a mount-only effect. The server
+  profile reaches localStorage only after `lib/auth-context.tsx:236-338` runs (after async getSession and
+  getProfile). On a hard load (link, refresh, new tab) the page mounts first and never re-reads.
+- **`pendingUp` early return** (`auth-context.tsx` ~268 / ~303) skips the STPM, MUET, koko, exam_type and
+  higher_* copies and nulls the SPM prereq, elective and stream copies.
+- **STPM stream never stored.** `KEY_STPM_STREAM` is written only by the page's own save (L148); the server has
+  no column. Stream null hides section 2 and blocks Save. Derivable from saved subject keys via
+  `lib/stpmResultsSubjects.ts` (science-only MATH_T, PHYSICS, CHEMISTRY, BIOLOGY, FURTHER_MATH; ICT and
+  MATH_M both; PA compulsory; the rest arts).
+- **SPM stream subjects blank.** `SpmResultsBlock.tsx:62-66` rebuilds the aliran slots from `KEY_SPM_PREREQ`;
+  empty at mount means blank slots, while the 4 compulsory grades prefill from `KEY_GRADES`.
+- **Deletion path (confirmed in code).** Save is allowed with blank stream slots (`spm.complete` needs only
+  the 4 compulsory grades); the 4-key `spm_prereq_grades` goes through `POST /profile/sync/`
+  (`onboarding/profile/page.tsx:172-175`); the serializer has no keep rule for it, so 4 replace the stored 8.
+  A live test profile holds 4 today (cause not proven).
+- **Entry routes.** Action Centre (`lib/actionCentre.ts:445-451`) sends STPM asks to `stpm-grades`; dashboard
+  Edit Profile is hard-coded per view (`app/dashboard/page.tsx:420` SPM, `:691` STPM) with NO third-route
+  entry; My Profile uses `resultsEditPath` (`lib/qualification.ts:62-67`).
+
+### What gets built (v2)
+
+1. **Pages show saved results.** Each results page (SPM grades, STPM, higher-grades, the SPM block) re-reads
+   when the server profile arrives (keyed on the auth profile), so a hard load fills in. No overwriting of
+   what the student has already typed on the open page.
+2. **STPM stream derived** from the saved STPM subject keys when not stored locally.
+3. **SPM stream subjects refilled** from the saved grades.
+4. **Third route gets a dashboard Edit Profile entry** (via `resultsEditPath`).
+5. **A save never drops a stored grade it did not show.** A blank section cannot wipe saved grades, on the
+   web (Save refuses or keeps the stored subjects) and on the server (backstop), while a deliberate subject
+   swap still works.
+6. **S1 rule moves to option B.** The sign-in resend marks itself and is ALWAYS fill-only (submitted or not).
+   A deliberate page save marks itself and goes through as typed, after Submit too, with every existing lock.
+   An UNMARKED sync (an old cached web bundle) keeps the option A rule as the safe default.
+7. **After the build:** a read-only count of live students who may already have lost SPM grades this way.
+   Counts only; no record repair without the owner's yes.
+
+### Proof
+
+Opus builds; a fresh Opus reviewer tries to break it (at most 3 rounds). Targeted API tests and jest while
+building; API full suite (Python 3.11) and `npm run gates`, bundle budget and `npm run mobile-check` once
+before landing. Services: both. Migration: none.
+
+**Owner phone check:** for an SPM, an STPM and a Matric test student, open each results page from the Action
+Centre, from dashboard Edit Profile and from My Profile Merit Score: the saved results show; change one grade,
+save, and every other grade is still there. Plus the second-browser sign-in check above.
+
+Trailers: `Phone-check: results pages show saved results from all three entry points and a save keeps every
+other grade` / `Migration: none` / `Services: both` / `TD: TD-NEW-results-edit-shows-saved`.
