@@ -13,10 +13,10 @@ export const MENTOR_SWITCH_I18N: Record<MentorSwitchKey, string> = {
 
 export const mentorSwitchHintKey = (key: MentorSwitchKey) => `${MENTOR_SWITCH_I18N[key]}Hint`
 
-/** The refusal codes both doors answer with that have their own words. */
+/** The refusal codes the Mentors door answers with that have their own words (one door for every mentor). */
 export const MENTOR_SWITCH_REFUSAL_CODES = [
-  'staff_mentor', 'unknown_permission', 'bad_request', 'not_active', 'not_a_mentor', 'not_stored',
-  'own_permissions', 'not_found',
+  'unknown_permission', 'bad_request', 'not_active', 'not_a_mentor', 'not_stored', 'own_permissions',
+  'not_found',
 ] as const
 
 type T = (key: string, params?: Record<string, string | number>) => string

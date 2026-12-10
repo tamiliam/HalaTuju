@@ -1,17 +1,19 @@
-"""A MENTOR-ONLY login's two Mentor switches, on the Mentors page's own door (S6d, owner Q6, lead ruling (b),
-9 Dec 2026). The switch rules live in `apps/courses/staff_permissions.py` (the leaf) and the ONE write in
-`staff_permissions_admin.change_mentor_switches`; this module is the fence and the HTTP shape:
+"""EVERY mentor's two Mentor switches, on the ONE Mentors door (S6d, owner Q6; part 3, owner 10 Dec 2026: "Mentor
+is a role, like reviewer, like admin. There is only one category: mentors."). The switch rules live in
+`apps/courses/staff_permissions.py` (the leaf) and the ONE write in `staff_permissions_admin.change_mentor_switches`;
+this module is the fence and the HTTP shape:
 
 - `switches_box` — the Mentor box on `GET admin/mentors/<id>/` as `switches`: `{keys, held, may_change}` for a
-  mentor-only login on Mentors, else null. Read by the staff editor's own helper (`spa.mentor_editor`).
+  login on Mentors (a mentor login, or staff on other tables too), else null.
+- `switches_history` — the "Changes" card beside it as `history`: the Team editor's own rows
+  (`staff._permission_history`), served only with a box.
 - `AdminMentorSwitchesView` — `PATCH admin/mentors/<id>/switches/` `{mentor_switches: [the keys to be ON],
   dry_run?}` → 200 `{id, admin_id, dry_run, changed, mentor_switches}`.
 
 ⚠ WHO: the Mentors page's ACTING fence (`_MentorsBase._target`): `invitations.edit` (a super, or an organisation
 admin; else 403), and a mentor this caller manages (a super: any; an organisation admin: their own
-organisation's; else 404, never 403). A mentor holds no such door, so nobody changes their own switches here.
-⚠ A STAFF mentor answers 400 `staff_mentor`: their switches are on the Team Permissions tab
-(`AdminStaffPermissionsView`), under the staff fence, which this module never widens.
+organisation's; else 404, never 403). Nobody changes their own switches here (`own_permissions`). The Team editor
+(`AdminStaffPermissionsView`) serves and accepts no Mentor switch.
 """
 import logging
 
@@ -28,12 +30,12 @@ _BODY = {'mentor_switches', 'dry_run'}
 
 
 def switches_box(caller, mentor, login):
-    """The mentor-only login's Mentor box: the staff editor's `{keys, held}` plus `may_change` (true only where
-    `_MentorsBase._target` passes and the write would: an active login that is not the caller's own). None for
-    a staff mentor (the Team Permissions tab shows theirs), no login, or a login not on Mentors."""
+    """The Mentor box of a login on Mentors: `{keys, held}` (`spa.mentor_editor`) plus `may_change` (true only where
+    `_MentorsBase._target` passes and the write would: an active login that is not the caller's own). None for no
+    login or a login not on Mentors (a revoked one, a stopped mentor)."""
     from .. import mentor_invite
     from .. import staff_permissions_admin as spa
-    if login is None or not login.is_mentor:
+    if login is None:
         return None
     box = spa.mentor_editor(login)
     if box is None:
@@ -43,9 +45,17 @@ def switches_box(caller, mentor, login):
     return {**box, 'may_change': bool(may)}
 
 
+def switches_history(caller, login, box):
+    """The "Changes" card under the box: the Team editor's rows and shape (`staff._permission_history`: the
+    target's current organisation only, a super's address never to an organisation). Only beside a box: a viewer
+    shown no box is shown no history (`[]`). The Mentors door's own scope already excludes an archived login."""
+    from .staff import _permission_history
+    return _permission_history(login, caller) if box is not None else []
+
+
 class AdminMentorSwitchesView(_MentorsBase):
-    """PATCH admin/mentors/<id>/switches/ `{mentor_switches, dry_run?}`. Refusals: 403 not super / org_admin;
-    404 another organisation's, an archived or an unknown mentor; 400 `staff_mentor`, `bad_request`,
+    """PATCH admin/mentors/<id>/switches/ `{mentor_switches, dry_run?}`. Refusals: 403 not super / org_admin, or
+    `own_permissions`; 404 another organisation's, an archived or an unknown mentor; 400 `bad_request`,
     `unknown_permission`, `not_active` (a revoked login), `not_a_mentor` (a stopped mentor); 409 `not_stored`
     (the one write value refused: keys that are not a list, or another key would move)."""
 
@@ -56,9 +66,6 @@ class AdminMentorSwitchesView(_MentorsBase):
             return err
         if login is None:
             return _error('not_found', status.HTTP_404_NOT_FOUND)
-        if login.is_staff_mentor:
-            return _error('staff_mentor', status.HTTP_400_BAD_REQUEST,
-                          "A staff member's Mentor switches are on their Permissions tab.")
         body = request.data if isinstance(request.data, dict) else None
         if body is None or 'mentor_switches' not in body or set(body) - _BODY:
             return _error('bad_request', status.HTTP_400_BAD_REQUEST,

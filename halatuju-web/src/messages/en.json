@@ -9555,7 +9555,6 @@
         "notesHint": "Write activity notes on their own scholars' files",
         "note": "Both are on by default. Switching one off only takes that action away; reading their scholars' files does not change.",
         "error": {
-          "staff_mentor": "This mentor is a staff member. Use the Permissions tab on the Team page to change their switches.",
           "unknown_permission": "One of those switches is not known. Reload the page and try again.",
           "bad_request": "The switches could not be read. Reload the page and try again.",
           "not_active": "This sign-in is revoked. Restore it first, then change the switches.",

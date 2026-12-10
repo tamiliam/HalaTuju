@@ -9555,7 +9555,6 @@
         "notesHint": "Menulis nota aktiviti pada fail penerima biasiswa mereka sendiri",
         "note": "Kedua-duanya dihidupkan secara lalai. Mematikan satu hanya menarik balik tindakan itu; membaca fail penerima biasiswa mereka tidak berubah.",
         "error": {
-          "staff_mentor": "Mentor ini seorang kakitangan. Gunakan tab Kebenaran pada halaman Pasukan untuk menukar suis mereka.",
           "unknown_permission": "Salah satu suis itu tidak dikenali. Muat semula halaman dan cuba lagi.",
           "bad_request": "Suis tidak dapat dibaca. Muat semula halaman dan cuba lagi.",
           "not_active": "Log masuk ini telah ditarik balik. Pulihkannya dahulu, kemudian tukar suis.",

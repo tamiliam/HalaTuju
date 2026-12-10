@@ -27,23 +27,35 @@ D4, until someone deliberately switches a mentor key off.
   catalogue (`CATALOGUE_V2`, `V2_KEYS`, the old keys), and the readers drop what they do not know, so a row D4
   has written means nothing different to an older image. A rollback after D4 therefore needs no data step.
 - **What moves the Mentor part.** Only joining or leaving Mentors (it is cleared, so a person on Mentors starts
-  both on) and the two editor doors (below). A team-table Add or Remove on Admins or Reviewers, a relabel
+  both on) and the one Mentors door (below). A team-table Add or Remove on Admins or Reviewers, a relabel
   (`change_role`) and a page-permission save all carry it across unchanged.
-- **Which door changes a mentor's switches (lead ruling (b)).** Both doors call the one write helper
-  (`staff_permissions_admin.change_mentor_switches`).
-  - A **staff mentor** (a staff member who also sits on Mentors): the Team page's Permissions tab
-    (`GET` / `PATCH admin/admins/<id>/permissions/`, the `mentor` box and `mentor_switches`).
-  - A **mentor-only login** (role mentor): their Permissions tab on the Mentors page, through the Mentors
-    door. Read: `GET admin/mentors/<id>/` serves `switches` (`{keys, held, may_change}`, or null for a staff
-    mentor or no live login). Write: `PATCH admin/mentors/<id>/switches/` with `{"mentor_switches": [keys
-    ON], "dry_run": false}`. Who: a super, or the org admin of the mentor's own organisation, holding the
-    invitations power; not manageable answers 404, no power 403. Refusals: `staff_mentor` (use the Team
-    Permissions tab), `unknown_permission`, `bad_request`, `not_active`. A mentor never changes their own.
-- **409 `not_stored` (review round 2), on both doors, a dry run too.** A STAFF row whose keys are NULL (its full
+- **ONE door changes every mentor's switches (S6d part 3).** The Mentors door, for a mentor-only login AND a
+  staff mentor alike; it calls the one write helper (`staff_permissions_admin.change_mentor_switches`, its only
+  caller).
+  - Read: `GET admin/mentors/<id>/` serves `switches` (`{keys, held, may_change}`; null only for a mentor with
+    no live login or no longer on Mentors) and `history` (the Changes card: the Team editor's own
+    `_permission_history` rows, same shape; `[]` when `switches` is null; a super's address never reaches an
+    organisation viewer).
+  - Write: `PATCH admin/mentors/<id>/switches/` with `{"mentor_switches": [keys ON], "dry_run": false}`.
+  - Who: a super, or the org admin of the mentor's own organisation, holding the invitations power; not
+    manageable answers 404, no power 403.
+  - Refusals: `own_permissions` (403, a mentor never changes their own), `not_active`, `not_a_mentor`,
+    `unknown_permission`, `bad_request` (400), `not_stored` (409), `not_found` (404), and the org fence.
+    There is no `staff_mentor` refusal any more.
+  - The Team page's Permissions tab (`admin/admins/<id>/permissions/`) has NO Mentor box: its GET serves no
+    `mentor` field and its PATCH treats `mentor_switches` like any other unknown field (ignored beside
+    `permissions`; alone it is `bad_request`).
+- **409 `not_stored` (review round 2), a dry run too.** A STAFF row whose keys are NULL (its full
   preset: an org admin's NULL brings Organisation admin powers and every page key) or not a list stores no
   Mentor switch, as D4 refuses one; saving both on (no change) is not refused. A mentor login's NULL is normal
   and stores the Mentor part alone. The one write value (`staff_permissions.stored_with_switches`, both doors
   and D4) also fails closed if any key outside the Mentor part would move.
+- **D4 and the one door cover the same rows (S6d part 3 check).** D4 takes every current mentor
+  (`_member_rows` filtered by `mentors_now`): mentor logins and staff mentors. The door serves exactly the
+  people on Mentors with a live login. Both write `stored_with_switches(admin, keys)`, so a row D4 stores is
+  the row the door would store with both on. The switches are enforced for staff mentors too: the gates
+  (`mentor_desk.may_log`, `note_rights`) read `mentor_may` with no role check. A staff member who holds "Manage
+  scholar files" writes notes as staff, so the notes switch does not apply on that path (by design).
 - **A mentor-only login** leaving Mentors (Deactivate, Revoke) clears its switches; Reactivate and a re-invite
   read both on (the staff path's one clear, `staff_mentor._clear_switches`).
 
@@ -115,7 +127,7 @@ COMMIT;
    the image before the services. Between the publish and D4 every mentor reads both switches on (no marker), so
    nobody changes.
 3. **Owner phone checks** (after the publish, before D4):
-   - Staff mentor: the Permissions tab shows both switches. Mentor-only login: the Mentors page shows both
+   - Staff mentor and mentor-only login alike: their Permissions tab on the Mentors page shows both
      switches. ("Log meetings and concerns" and "Add activity notes", both on.)
    - With "Add activity notes" switched off, that mentor can no longer add a note on their scholar's file, but
      can still open the file and log a meeting (with or without a concern).
@@ -158,5 +170,5 @@ COMMIT;
 ## Without D4 (S6d live, D4 not yet run)
 
 Safe. D4 only writes down what is already read: a row with no marker reads both switches on, exactly what every
-mentor could do before S6d. The first time someone changes a mentor's switches in the editor, that row gets the
+mentor could do before S6d. The first time someone changes a mentor's switches on the Mentors door, that row gets the
 marker anyway. So nobody is locked out and nobody gains anything; the owner can run D4 on a later day.

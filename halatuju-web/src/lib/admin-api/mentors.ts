@@ -5,7 +5,7 @@
  */
 import { adminFetch, adminMutate } from './client'
 import type { ApiOptions } from './client'
-import type { TeamPersonBlock, TeamTableName } from './admins'
+import type { StaffPermissionChangeRow, TeamPersonBlock, TeamTableName } from './admins'
 import type { AdminReviewerGift, ReviewerGiftTag } from './reviewers'
 
 export type MentorStatus = 'active' | 'invited' | 'inactive'
@@ -164,10 +164,13 @@ export interface MentorDetail {
   /** I4: the gifts this mentor may be given — every gift of THEIR organisation, ended ones marked.
    *  Absent on an older api: then the details box shows the gifts but offers no edit. */
   programmes?: AdminReviewerGift[]
-  /** S6d: a mentor-only login's two Mentor switches (`mentor.log`, `mentor.notes`): the keys offered, those
-   *  ON, and whether THIS caller may change them. Null for a staff mentor (their switches are on the Team
-   *  Permissions tab) or a mentor with no live login. Absent on an api from before S6d. */
+  /** S6d: a mentor's two Mentor switches (`mentor.log`, `mentor.notes`) — every mentor, a mentor-only login or
+   *  a staff mentor: the keys offered, those ON, and whether THIS caller may change them. Null for a mentor
+   *  with no live login or no longer on Mentors. Absent on an api from before S6d. */
   switches?: MentorSwitchesBox | null
+  /** S6d part 3: the Changes card — the same rows, in the same shape, as the Team editor's `history`.
+   *  Empty when `switches` is null. Absent on an older api. */
+  history?: StaffPermissionChangeRow[]
 }
 
 export interface MentorSwitchesBox {
@@ -181,9 +184,9 @@ export async function getMentorDetail(id: number, options?: ApiOptions) {
   return adminFetch<MentorDetail>(`/api/v1/admin/mentors/${id}/`, options)
 }
 
-/** S6d: set a mentor-only login's Mentor switches — `mentorSwitches` is the keys to be ON; `dryRun` asks what
- *  it would do. Refusals arrive as `code`: `staff_mentor`, `unknown_permission`, `bad_request`, `not_active`,
- *  `not_a_mentor` (400), `not_stored` (409); 403 no power; 404 not manageable. */
+/** S6d: set any mentor's Mentor switches (the ONE door) — `mentorSwitches` is the keys to be ON; `dryRun` asks
+ *  what it would do. Refusals arrive as `code`: `unknown_permission`, `bad_request`, `not_active`,
+ *  `not_a_mentor` (400), `not_stored` (409), `own_permissions` (403); 403 no power; 404 not manageable. */
 export async function patchMentorSwitches(
   mentorId: number, mentorSwitches: string[], { dryRun }: { dryRun: boolean }, options?: ApiOptions,
 ) {

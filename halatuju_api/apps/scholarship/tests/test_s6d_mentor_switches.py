@@ -5,7 +5,8 @@
 - A switch acts only on top of an assignment; keys on a row with no assignment grant nothing.
 - Nobody changes: an unstored row (no `mentor.stored` marker) reads as both on.
 - An off switch stays off through a relabel, an editor save and a D4 re-run.
-- The editor accepts the keys for a person on Mentors and refuses them for anyone else.
+- The ONE write (`change_mentor_switches`, behind the Mentors door) accepts the keys for a person on Mentors and
+  refuses them for anyone else. S6d part 3: the Team editor serves and accepts none.
 - D4 (`store_mentor_switches`): a dry run by default; --apply needs the counts; a second run writes nothing.
 """
 from django.core import mail
@@ -30,6 +31,11 @@ LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.Email
 
 def editor(target):
     return f'/api/v1/admin/admins/{target.pk}/permissions/'
+
+
+def door(target):
+    """The ONE Mentors door for ``target``'s switches (S6d part 3)."""
+    return f'/api/v1/admin/mentors/{target.mentor_id}/switches/'
 
 
 class TestTheSwitchesOnARecord(TestCase):
@@ -77,13 +83,10 @@ class _Base(TestCase):
         mail.outbox.clear()
 
     def switch(self, keys, target=None, by=None):
-        """Through the editor's server function: the admin/admins door's staff fence admits no mentor LOGIN
-        (`staff_fence.manageable_if_restored`), so the HTTP door for one is S6d part 1b."""
+        """Through the ONE write (`change_mentor_switches`); its HTTP door is the Mentors door
+        (`test_s6d_mentor_switches_door`)."""
         keys = keys if isinstance(keys, str) else list(keys)
         return spa.change_mentor_switches((target or self.login).pk, keys, by=by or self.org_admin)
-
-    def patch(self, target, body):
-        return authed_client(self.org_admin).patch(editor(target), body, format='json')
 
     def log(self):
         return authed_client(self.login).post(f'{DESK}{self.app.id}/sessions/', {
@@ -166,19 +169,16 @@ class TestTheEditorRefuses(_Base):
         self.assertEqual(self.refused(['mentor.everything']), 'unknown_permission')
         self.assertEqual(self.refused('mentor.log'), 'bad_request')
 
-    def test_someone_not_on_mentors_through_the_editor(self):
+    def test_someone_not_on_mentors(self):
         reviewer = make_admin('reviewer', owning_org=self.org)
-        r = self.patch(reviewer, {'mentor_switches': []})
-        self.assertEqual((r.status_code, r.json()['code']), (400, 'not_a_mentor'), r.content)
-        self.assertIsNone(authed_client(self.org_admin).get(editor(reviewer)).json()['mentor'])
-        r = self.patch(reviewer, {'mentor_switches': ['mentor.everything']})
-        self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_permission'))
+        self.assertEqual(self.refused([], target=reviewer), 'not_a_mentor')
+        self.assertEqual(self.refused(['mentor.everything'], target=reviewer), 'unknown_permission')
         self.assertIsNone(PartnerAdmin.objects.get(pk=reviewer.pk).permissions)
 
     def test_a_mentor_cannot_switch_themselves(self):
         self.assertEqual(self.refused([], by=self.login), 'own_permissions')
-        r = authed_client(self.login).patch(editor(self.login), {'mentor_switches': []}, format='json')
-        self.assertIn(r.status_code, {403, 404})
+        r = authed_client(self.login).patch(door(self.login), {'mentor_switches': []}, format='json')
+        self.assertEqual(r.status_code, 403)
         self.assertEqual(sp.mentor_switches_on_record(self.reload()), sp.MENTOR_KEYS)
 
 
@@ -320,11 +320,11 @@ class TestLeaveThenJoinAgain(_Base):
         self.assertEqual(spa.mentor_editor(back)['held'], list(sp.MENTOR_KEYS))
 
 
-class TestTheEditorsQueryBudget(_Base):
-    """GET /api/v1/admin/admins/<id>/permissions/ for a staff mentor costs at most one query more than the same
-    GET for a non-mentor of the same shape (the Mentor box reads `in_mentors` once)."""
+class TestTheTeamEditorHasNoMentorBox(_Base):
+    """S6d part 3: GET /api/v1/admin/admins/<id>/permissions/ serves no Mentor box (the Mentors door does), and a
+    staff mentor's GET costs what a non-mentor's of the same shape costs."""
 
-    #: Measured 9 Dec 2026 (S6d part 1b): 5, the same as the non-mentor's GET. Never raise it to make a change pass.
+    #: Measured 9 Dec 2026 (S6d part 1b), unchanged by part 3. Never raise it to make a change pass.
     STAFF_MENTOR_GET = 5
 
     def get(self, target):
@@ -337,12 +337,12 @@ class TestTheEditorsQueryBudget(_Base):
         self.assertEqual(r.status_code, 200, r.content[:200])
         return len(ctx.captured_queries), r.json()
 
-    def test_a_staff_mentor_costs_one_more_at_most(self):
+    def test_no_box_and_no_extra_query(self):
         mentor_row, _ = _staff('reviewer', self.org, ['review'])
         plain = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(), permissions=['review'])
         n_mentor, body = self.get(mentor_row)
         n_plain, plain_body = self.get(plain)
-        self.assertEqual(body['mentor'], {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_KEYS)})
-        self.assertIsNone(plain_body['mentor'])
+        self.assertNotIn('mentor', body)
+        self.assertNotIn('mentor', plain_body)
         self.assertEqual(n_mentor, self.STAFF_MENTOR_GET)
-        self.assertLessEqual(n_mentor, n_plain + 1)
+        self.assertEqual(n_mentor, n_plain)

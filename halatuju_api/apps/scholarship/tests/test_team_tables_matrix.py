@@ -244,10 +244,12 @@ def i4_added_cells(shape):
     return {I4_ADDED: 400 if shape in T2_KNOCKS else 403}
 
 
-#: S6d (2026-12-09, lead ruling b): a mentor-only login's two Mentor switches (`AdminMentorSwitchesView`,
+#: S6d (2026-12-09, lead ruling b): the two Mentor switches (`AdminMentorSwitchesView`,
 #: `PATCH admin/mentors/<id>/switches/`). A NEW route behind the same ACTION fence as I4 (`_MentorsBase._target`):
 #: only a super or an organisation admin passes it; the probe's mentor has no login (T3), so they get 404. Everybody
-#: else is 403 — nobody gains anything here.
+#: else is 403 — nobody gains anything here. S6d part 3 (owner, 10 Dec): the ONE door for EVERY mentor's switches
+#: (a staff mentor's too; its `staff_mentor` refusal is gone) and the Team editor takes none: no cell moves, since
+#: the fence is unchanged and the probe's mentor has no login.
 S6D_ADDED = 'PATCH api/v1/admin/mentors/<int:pk>/switches/'
 
 

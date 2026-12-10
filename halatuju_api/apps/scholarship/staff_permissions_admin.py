@@ -527,8 +527,9 @@ def keep_mentor_part(old_stored, new_stored):
 
 
 def mentor_editor(target):
-    """The Permissions tab's Mentor box (S6d): ``{'keys': MENTOR_KEYS, 'held': [the ones on]}`` for a person on
-    Mentors (`staff_tables.in_mentors`), else None. Read off the record (`mentor_switches_on_record`)."""
+    """The Mentor box (S6d): ``{'keys': MENTOR_KEYS, 'held': [the ones on]}`` for a person on Mentors
+    (`staff_tables.in_mentors`), else None. Read off the record (`mentor_switches_on_record`). Served by the ONE
+    Mentors door (`views_admin.mentor_switches.switches_box`, S6d part 3)."""
     from apps.courses import staff_permissions as sp
     from apps.courses.public import staff_tables
     if not staff_tables.in_mentors(target):
@@ -537,15 +538,15 @@ def mentor_editor(target):
 
 
 def _refuse_mentor_target(target, by):
-    """Who may change a person's Mentor switches: the permission editor's own rules (`_refuse_target`, behind the
-    view's `manage_team` fence); a mentor's own login (never staff) answers only its own and active checks.
-    Only for a person on Mentors."""
+    """Who may change a person's Mentor switches, behind the Mentors door's own fence (`_MentorsBase._target`:
+    `invitations.edit` and a mentor this caller manages). S6d part 3 (owner, 10 Dec: "Mentor is a role ... only
+    one category"): ONE rule for EVERY mentor, a mentor login or staff on other tables alike — never your own,
+    never a revoked login, only a person on Mentors. The staff editor's rules (`_refuse_target`) do not apply:
+    the switches move no other key (`staff_permissions.stored_with_switches` fails closed)."""
     from apps.courses.public import staff_tables
-    if not target.is_mentor:
-        _refuse_target(target, by)
-    elif by is not None and target.pk == by.pk:
+    if by is not None and target.pk == by.pk:
         raise PermissionChangeRefused('own_permissions', 403, 'You cannot change your own permissions.')
-    elif not target.is_active:
+    if not target.is_active:
         raise PermissionChangeRefused('not_active', 400, 'This access is revoked. Restore it first.')
     if not staff_tables.in_mentors(target):
         raise PermissionChangeRefused(
@@ -562,7 +563,7 @@ def change_mentor_switches(target_id, asked, *, by, dry_run=False):
     """S6d: save ``asked`` (the Mentor switches to be ON, a list drawn from `MENTOR_KEYS`) for a person on
     Mentors. Returns ``(target, plan)``, ``plan = {'before', 'after', 'changed'}`` (each a list of the keys
     on). Refusals (`PermissionChangeRefused`): bad_request, unknown_permission, not_found, own_permissions,
-    not_editable, not_active, not_a_mentor, 409 not_stored (`MENTOR_NOT_STORED`, a dry run too). Once saved the row
+    not_active, not_a_mentor, 409 not_stored (`MENTOR_NOT_STORED`, a dry run too). Once saved the row
     holds the marker, so an off switch stays off."""
     from apps.courses import staff_permissions as sp
     from apps.courses.models import PartnerAdmin

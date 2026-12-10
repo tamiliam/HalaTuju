@@ -327,7 +327,7 @@
    ],
    "object": "reviewer_a2",
    "flags": [],
-   "note": "object reviewer_a2: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "S6d part 3: takes no Mentor switch (the Mentors door does). object reviewer_a2: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/admins/<int:admin_id>/resend/",
@@ -736,7 +736,7 @@
    ],
    "object": "mentor_obj_a",
    "flags": [],
-   "note": "S6d: the Mentors page's own door (_target), as gifts/. object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "S6d: the Mentors page's own door (_target), as gifts/; part 3: the ONE door for EVERY mentor's switches, a staff mentor's too. object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/mentors/staff/",

@@ -89,7 +89,7 @@ def _write_switches(to_write):
             if (found := _d4_refusal(admin)) is not None:
                 raise Refused(found + '. Nothing was written.')
             before = holds(admin)
-            try:        # the ONE write value both doors use too; it fails closed on a NULL staff row
+            try:        # the ONE write value the Mentors door uses too; it fails closed on a NULL staff row
                 on = sp.stored_with_switches(admin, sp.MENTOR_KEYS)
             except ValueError as refused:
                 raise Refused(f'{refused}. Nothing was written.') from None

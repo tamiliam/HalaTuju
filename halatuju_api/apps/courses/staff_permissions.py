@@ -253,7 +253,7 @@ def with_mentor_switches(stored, on, *, may_be_null):
 
 
 def stored_with_switches(admin, on):
-    """THE ONE WRITE VALUE of a row's Mentor switches (S6d review 2; both doors' `change_mentor_switches` and D4):
+    """THE ONE WRITE VALUE of a row's Mentor switches (S6d review 2; the Mentors door's change_mentor_switches, D4):
     ``admin``'s stored list with its Mentor part replaced (`with_mentor_switches`). FAILS CLOSED, ValueError:
     - a row whose keys are NULL or not a list, except a mentor login's NULL (its record holds no key): a staff
       row's NULL is its full preset (an org admin's brings Organisation admin powers and every v2 page key), and

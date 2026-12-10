@@ -3,12 +3,11 @@
 1. A STAFF row whose keys are NULL (its full preset; an org admin's brings Organisation admin powers and every v2
    page key) or not a list stores no Mentor switch: 409 `not_stored`, a dry run too, and the row is unchanged.
    A mentor login's NULL is the normal case and still stores the Mentor part alone. The one write value
-   (`staff_permissions.stored_with_switches`, both doors and D4) fails closed when the keys outside the Mentor
-   part would move.
+   (`staff_permissions.stored_with_switches`, the Mentors door and D4) fails closed when the keys outside the
+   Mentor part would move. S6d part 3: refused on the ONE Mentors door (`PATCH admin/mentors/<id>/switches/`).
 2. A MENTOR-ONLY login leaving Mentors (Deactivate, Revoke) clears its switches; rejoining (Reactivate, a
    re-invite) reads both on, as the staff path does.
-3. The staff editor's combined save logs its AUDIT lines only after its transaction commits: a refused switch
-   step rolls the permission save back and logs nothing.
+3. (S6d part 3: the staff editor's combined save is gone with its door; its AUDIT-after-commit pins went too.)
 """
 from unittest.mock import patch
 
@@ -24,13 +23,13 @@ from apps.scholarship.management.commands import store_mentor_switches as d4
 from apps.scholarship.models import StaffPermissionChange
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
-from apps.scholarship.views_admin import staff as staff_views
 
 LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 
 
-def editor(target):
-    return f'/api/v1/admin/admins/{target.pk}/permissions/'
+def door(target):
+    """The ONE Mentors door for ``target``'s switches (S6d part 3)."""
+    return f'/api/v1/admin/mentors/{target.mentor_id}/switches/'
 
 
 def reload(row):
@@ -65,7 +64,7 @@ class TestANullStaffRowIsRefused(_Base):
         before, history = holds(row), StaffPermissionChange.objects.filter(target_id=row.pk).count()
         for dry_run in (True, False):
             with self.subTest(dry_run=dry_run):
-                r = authed_client(by).patch(editor(row), {'mentor_switches': [sp.MENTOR_LOG], 'dry_run': dry_run},
+                r = authed_client(by).patch(door(row), {'mentor_switches': [sp.MENTOR_LOG], 'dry_run': dry_run},
                                             format='json')
                 self.assertEqual((r.status_code, r.json()['code']), (409, spa.MENTOR_NOT_STORED), r.content)
                 self.assertEqual(holds(row), before)
@@ -163,31 +162,3 @@ class TestAMentorOnlyLoginRejoinsWithBothOn(_Base):
                                           name=login.name)
         self.assertIsNone(out.error)
         self.assertBothOn()
-
-
-class TestTheAuditLinesWaitForTheCommit(_Base):
-    def setUp(self):
-        super().setUp()
-        row = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(), permissions=['review'])
-        _, err = staff_mentor.add(None, row)
-        self.assertIsNone(err)
-        self.row = reload(row)
-
-    def send(self, body):
-        with patch.object(staff_views.logger, 'info') as info:
-            r = authed_client(self.org_admin).patch(editor(self.row), body, format='json')
-        return r, [c.args[0] for c in info.call_args_list if c.args and 'AUDIT' in str(c.args[0])]
-
-    def test_a_refused_switch_step_logs_nothing_and_changes_nothing(self):
-        before = reload(self.row).permissions
-        r, lines = self.send({'permissions': [], 'mentor_switches': ['bogus']})
-        self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_permission'), r.content)
-        self.assertEqual(lines, [])
-        self.assertEqual(reload(self.row).permissions, before)
-
-    def test_a_committed_combined_save_logs_both_lines(self):
-        r, lines = self.send({'permissions': [], 'mentor_switches': [sp.MENTOR_LOG]})
-        self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(len(lines), 2, lines)
-        self.assertIn('staff_permissions_changed', lines[0])
-        self.assertIn('staff_mentor_switches_changed', lines[1])

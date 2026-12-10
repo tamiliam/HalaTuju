@@ -1,5 +1,6 @@
 /**
- * S6d part 2a: the Mentor switches' data layer — the two PATCH bodies, the refusal words, the string coverage.
+ * S6d part 2a / part 3: the Mentor switches' data layer — the one door's PATCH body, the Team editor's plain
+ * body, the refusal words, the string coverage.
  * Tested through the public functions (the seam), with `fetch` replaced.
  */
 import { patchMentorSwitches } from '@/lib/admin-api'
@@ -46,23 +47,12 @@ describe('patchMentorSwitches', () => {
   })
 })
 
-describe('saveStaffPermissions and mentor_switches', () => {
-  it('sends mentor_switches only when given', async () => {
+describe('saveStaffPermissions carries no mentor switches (S6d part 3: one Mentors door)', () => {
+  it('sends the permission set alone and takes no fifth argument', async () => {
     respond(200, { id: 1 })
     await saveStaffPermissions(1, ['a'], false, { token: 'tok' })
-    expect(call().body).not.toHaveProperty('mentor_switches')
     expect(call().body).toEqual({ permissions: ['a'], dry_run: false, v2: true, powers: true })
-    respond(200, { id: 1 })
-    await saveStaffPermissions(1, ['a'], true, { token: 'tok' }, ['mentor.notes'])
-    expect(call().body).toEqual({
-      permissions: ['a'], dry_run: true, v2: true, powers: true, mentor_switches: ['mentor.notes'],
-    })
-  })
-
-  it('sends an empty list too (both switches off)', async () => {
-    respond(200, { id: 1 })
-    await saveStaffPermissions(1, ['a'], false, { token: 'tok' }, [])
-    expect(call().body.mentor_switches).toEqual([])
+    expect(saveStaffPermissions.length).toBeLessThanOrEqual(4)
   })
 })
 
@@ -101,7 +91,8 @@ describe('strings', () => {
       expect(typeof dig(m, `admin.mentors.switches.error.${code}`)).toBe('string')
     }
   })
-  it('names the Team page Permissions tab for a staff mentor', () => {
-    expect(en.admin.mentors.switches.error.staff_mentor).toMatch(/Permissions tab/)
+  it.each(Object.entries(locales))('%s no longer words a staff_mentor refusal (every mentor uses this door)', (_n, m) => {
+    expect(dig(m, 'admin.mentors.switches.error.staff_mentor')).toBeUndefined()
+    expect(MENTOR_SWITCH_REFUSAL_CODES as readonly string[]).not.toContain('staff_mentor')
   })
 })
