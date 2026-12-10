@@ -1229,6 +1229,34 @@
    "note": "object app_a: reached by super, org_admin_a, admin_a; refused to qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/",
+   "method": "get",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_grant_uploads, the rule of may_reopen); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/",
+   "method": "post",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_grant_uploads, the rule of may_reopen); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/finalise-profile/",
    "method": "post",
    "allow": [

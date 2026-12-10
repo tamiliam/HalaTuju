@@ -124,12 +124,13 @@ class TestDeclineOptionalAsk(TestCase):
         self.assertIn(item.id, [i.id for i in queue])
 
     def test_a_declined_ask_no_longer_exempts_the_replace_cap(self):
-        # a Check 2 ask grants an extra upload only once a reviewer has asked again (a person's ask)
+        # TD-921 Q2=A (pin moved deliberately: human_asks was ['electricity_bill'] before the decline, now []):
+        # an "Ask again" stamp on a Check 2 ask no longer lets an extra upload in, declined or not.
         item = _item(self.app, 'electricity_bill_recheck')
         item.params = {**item.params, ASKED_AGAIN_AT: '2026-11-17T01:00:00+00:00'}
         item.save(update_fields=['params'])
         with override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True):
-            self.assertEqual([t for t, _m, _at in human_asks(self.app)], ['electricity_bill'])
+            self.assertEqual(human_asks(self.app), [])
             self._post(item, reason='lost_bill')
             self.assertEqual(human_asks(self.app), [])
 

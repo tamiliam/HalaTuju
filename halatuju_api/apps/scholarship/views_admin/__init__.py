@@ -214,6 +214,7 @@ from .theme import (
     _checks_both_modes, AdminOrganisationThemePublishView, AdminOrganisationThemeRevertView,
     AdminOrganisationThemeView,
 )
+from .upload_grants import AdminAllowMoreUploadsView
 from .verdict import (
     _OFFICER_FACT_VALUES, _OFFICER_OVERALL_VALUES, AdminAssignReviewerView, AdminCancelReopenView,
     AdminQcDecisionView, AdminRecordVerdictView, AdminReopenDecisionView, AdminSubmitDeclineView,
