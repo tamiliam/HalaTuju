@@ -35,7 +35,8 @@ audiences now have different rules on purpose, so comparing them says nothing.)
 Verdict bands: every application's four fact bands (``build_verdict`` → ``_fact_band``) are taken BEFORE
 the documents are serialized, then AFTER, with EVERY public function of the chip modules (``doc_chips``,
 ``doc_chips_student`` and, chip S7, ``doc_chips_offer``: ``chips_for``, ``pill_for``, ``fact_chips``,
-``year_chip``, ``offer_rows`` and the rest) rigged
+``year_chip``, ``offer_rows``, request #90's v1.1 offer functions and the rest, found by
+``public_chip_functions`` so a new public function is rigged without editing this file) rigged
 to raise ``ChipsRefused``. The serializer calls the chips through the MODULE (``module.chips_for``), so
 the rig bites there too, and ``ChipsRefused`` is a ``BaseException`` so the serializer's display-only
 fallback (which catches ``Exception``) cannot swallow it. What a clean run proves, for the data it

@@ -181,6 +181,64 @@ def rows_for(doc):
     return offer_rows(doc, c) if isinstance(c, dict) else None
 
 
+# ── key document v1.1 (request #90), SHADOW (P2a: nothing live calls it) ───────────────────────
+# halatuju_api/docs/card-points-system.html. Three changes on top of ``offer_rows``, nothing else:
+# - Name unreadable is RED (an unreadable must-have value is red).
+# - Course (``pathway``) is RED, reason 'rule_not_met', when the letter's course breaks a rule (private,
+#   overseas, funded); the caller says so (``course_breaks_rule``), this module reads no rule. Under a red
+#   Type Course stays grey (owner Q1: the course of a letter that is not an offer is not compared).
+# - Reporting date costs 0: a blank one is GREY, reason 'not_shown' ("we ask for it"), never amber.
+V11_RULE_NOT_MET = 'rule_not_met'
+
+#: The values a letter's read copies off the page (``pathway_engine.student_offer_check``). When none of them
+#: was read, besides an unreadable Name and IC No, the read found nothing on the letter.
+_V11_READ_VALUES = ('candidate_name', 'candidate_nric', 'programme', 'institution', 'stream', 'bidang',
+                    'issuer', 'offer_date', 'intake', 'reporting_date', 'address')
+
+
+def v11_wholly_unreadable(doc, c) -> bool:
+    """Key document v1.1 line 90 (review r1 finding 2): a letter that cannot be read AT ALL counts as MISSING
+    (every chip red, Can't verify). True when the stored read says so (student verdict 'unreadable'), or when
+    Name AND IC No are both 'unreadable' and nothing else was read off the letter.
+
+    Built on the SAME word today's gate reads for ``offer_letter_unreadable`` (``services/blockers.py``,
+    ``document_unreadable_blockers``: ``student_offer_check(offer)['name'] == 'unreadable'``, which is this
+    check's ``name``), narrowed: every letter this returns True for, today's gate also holds. A letter where
+    only the Name cannot be read is NOT wholly unreadable: it keeps ruling Q2 (Name red, IC No amber / grey)."""
+    vf = _get(doc, 'vision_fields')
+    if _word(_get(vf, 'student_verdict')) == 'unreadable':
+        return True
+    if not isinstance(c, dict):
+        return False
+    if _word(_get(c, 'name')) != 'unreadable' or _word(_get(c, 'ic')) != 'unreadable':
+        return False
+    return not any(_trim(_get(c, k)) for k in _V11_READ_VALUES)
+
+
+def v11_offer_rows(doc, c, course_breaks_rule=False):
+    """The offer letter's rows under key document v1.1 (see above)."""
+    out = []
+    for key, status, reason, capped, kind, value in offer_rows(doc, c):
+        if key == 'name' and reason == 'unreadable' and not capped:
+            status = 'not'
+        elif key == 'pathway' and course_breaks_rule and status != 'unknown':
+            status, reason = 'not', V11_RULE_NOT_MET
+        elif key == 'reportingDate' and reason == 'not_shown':
+            status = 'unknown'
+        out.append((key, status, reason, capped, kind, value))
+    return out
+
+
+def v11_offer_student_action(key, state, reason, capped):
+    """``offer_student_action`` plus v1.1: a Course that breaks a rule asks for nothing the student can
+    fix by a re-upload (we_check: the note names the rule); a red unreadable Name asks for a clearer copy."""
+    if key == 'pathway' and reason == V11_RULE_NOT_MET:
+        return 'we_check'
+    if key == 'name' and state == 'red' and reason == 'unreadable':
+        return 'reupload'
+    return offer_student_action(key, state, reason, capped)
+
+
 # The student's copied values (plain, the value only): (chip key, pathway_check field(s)).
 STUDENT_VALUES = (('programme', ('programme',)), ('institution', ('institution',)), ('issuer', ('issuer',)),
                   ('date', ('offer_date', 'intake')), ('address', ('address',)))

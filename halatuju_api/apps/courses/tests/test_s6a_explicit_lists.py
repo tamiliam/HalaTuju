@@ -49,7 +49,10 @@ class NullStillMeansThePresetTest(_Base):
 
 class IsCustomTest(_Base):
     def test_the_preset_in_any_order_is_not_custom(self):
-        row = make_admin('qc', owning_org=self.org, permissions=['qc', 'see_all'])
+        # S6c (TD-663): `qc` has no preset of its own now (a leftover qc row is weighed as the Reviewer it reads
+        # as), so the multi-key preset in reverse order is the Admin's.
+        row = make_admin('admin', owning_org=self.org, pre_m2b=True,
+                         permissions=list(reversed(sp.preset_for('admin'))))
         self.assertFalse(sp.is_custom(row))
 
     def test_a_different_list_is_custom(self):
@@ -61,7 +64,10 @@ class IsCustomTest(_Base):
         whose stored list is exactly its role's preset (e.g. finance `['payments_approve']`) read as "Custom"
         before S6a, because any non-NULL list did. It does not now. Its keys do not change; only the badge
         goes. (`pre_m2b`: the stored list exactly as given, with no data-step key added by the factory.)"""
-        for role in ('reviewer', 'qc', 'finance'):
+        # S6c (TD-663): `qc` and `finance` have no preset of their own now (before: in this loop); a leftover row
+        # is weighed against its successor's, so `finance` `['payments_approve']` shows "Custom" again, exactly
+        # as the Admin D3 makes of it. Its keys do not change (below); only the badge.
+        for role in ('reviewer', 'admin'):
             with self.subTest(role=role):
                 row = make_admin(role, owning_org=self.org, permissions=list(sp.preset_for(role)), pre_m2b=True)
                 self.assertEqual(row.permissions, list(sp.preset_for(role)))
@@ -69,6 +75,10 @@ class IsCustomTest(_Base):
                 self.assertEqual(sp.resolve(row), sp.preset_for(role))
                 self.assertEqual(sp.preset_diff(row), sp.preset_diff(make_admin(role, owning_org=self.org,
                                                                                 pre_m2b=True)))
+        for role, keys in sp.LEGACY_PRESETS.items():
+            with self.subTest(leftover=role):
+                row = make_admin(role, owning_org=self.org, permissions=list(keys), pre_m2b=True)
+                self.assertEqual(sp.resolve(row), tuple(keys))   # its own keys, read as they were
 
 
 class WritersStoreAListTest(_Base):
@@ -77,7 +87,7 @@ class WritersStoreAListTest(_Base):
             keys = staff_tables.invite_permissions(role)
             self.assertIsInstance(keys, list, role)
         self.assertEqual(staff_tables.invite_permissions('reviewer'), ['review'])
-        self.assertEqual(staff_tables.invite_permissions('finance'), list(sp.preset_for('finance')))
+        self.assertIsNone(staff_tables.invite_permissions('finance'))   # S6c: a retired label, no new invitation
         self.assertIsNone(staff_tables.invite_permissions(PartnerAdmin.MENTOR_ROLE))   # not a team role
 
     def test_no_group_joins_reviewers_with_a_list(self):
@@ -97,11 +107,13 @@ class WritersStoreAListTest(_Base):
     def test_the_editor_saving_the_preset_stores_it(self):
         """Back to the preset from a custom set: the preset is written out, not NULL. (An UNCHANGED save writes
         nothing at all, by #39 S4 fix 10, so an old NULL row stays NULL until D1.)"""
-        t = _signed('qc', self.org, permissions=['see_all', 'qc', 'scholars'])
-        _target, plan = staff_permissions_admin.change_permissions(t.pk, list(sp.preset_for('qc')), by=self.lead)
-        self.assertEqual(plan['stored'], list(sp.preset_for('qc')))
+        # S6c: on a Reviewer (before: a `qc` row, whose label has no preset of its own now).
+        t = _signed('reviewer', self.org, permissions=['review', 'qc', 'scholars'])
+        _target, plan = staff_permissions_admin.change_permissions(t.pk, list(sp.preset_for('reviewer')),
+                                                                   by=self.lead)
+        self.assertEqual(plan['stored'], list(sp.preset_for('reviewer')))
         self.assertFalse(plan['custom'])
-        self.assertEqual(_stored(t), list(sp.preset_for('qc')))
+        self.assertEqual(_stored(t), list(sp.preset_for('reviewer')))
 
     def test_a_role_switch_stores_a_list(self):
         t = _signed('qc', self.org)

@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n'
 import { validateIc } from '@/lib/ic-utils'
 import { claimNric, updateProfile } from '@/lib/api'
 import { isValidPhone, chosenProgrammeToApi } from '@/lib/scholarship'
+import { memberNameMissing, siblingSplitPayload, withMemberNames } from '@/lib/familyRosterSave'
 import { EMPTY_FAMILY, EMPTY_PATHWAY } from '@/components/profile/profileFields'
 import { useToast } from '@/components/ToastContext'
 import { KEY_PROFILE } from '@/lib/storage'
@@ -67,6 +68,10 @@ export function useProfileEditor(f: ProfileForm) {
       const income = parseInt(householdIncome, 10)
       if (!householdIncome.trim() || Number.isNaN(income) || income < 0) {
         showToast(t('profile.invalidHouseholdIncome'), 'error')
+        return false
+      }
+      if (family.otherFamilyMembers.some(memberNameMissing)) {
+        showToast(t('scholarship.nextSteps.story.cardA.memberNameRequired'), 'error')
         return false
       }
     }
@@ -132,9 +137,11 @@ export function useProfileEditor(f: ProfileForm) {
       mother_name: family.motherName.trim(),
       mother_occupation: family.motherOccupation,
       mother_occupation_other: family.motherOccupation === 'other' ? family.motherOccupationOther.trim() : '',
-      other_family_members: family.otherFamilyMembers,
+      other_family_members: withMemberNames(family.otherFamilyMembers),
       siblings_in_school: family.siblingsInSchool,
       siblings_in_tertiary: family.siblingsInTertiary,
+      // Family list contract: the stored "finished" (null until answered, never 0) and moved out.
+      ...siblingSplitPayload(family.siblingsFinishedTertiary, family.siblingsFinishedAway),
       // Pathway / "Your Plans" (the backend copies it onto an open application).
       pathway_certainty: pathwayForm.pathwayCertainty,
       chosen_pathway: pathwayForm.chosenPathway,

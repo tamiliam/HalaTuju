@@ -52,7 +52,6 @@ describe('TD-623: the assignee filter reads the served keys, not the role', () =
     ['super', true],
     ['org_admin', true],
     ['admin', true],      // students.view (its see_all)
-    ['qc', true],         // students.view (qc reads every application) — gained: the old rule asked role 'admin'
     ['reviewer', false],  // its list is already its own assigned applicants (finance cannot open the page at all)
   ])('%s on its served keys: shown = %s', async (role, expected) => {
     expect(await filterShown({ role, is_super_admin: role === 'super', page_keys: servedPageKeys(role) }))
@@ -68,10 +67,10 @@ describe('TD-623: the assignee filter reads the served keys, not the role', () =
     expect(await filterShown({ role: 'reviewer', page_keys: ['students.view', 'review'] })).toBe(true)
   })
 
-  it('QC (no assign door) gets the reviewer list in the filter, not only All / Unassigned', async () => {
+  it('A reviewer holding Quality check (no assign door) gets the reviewer list in the filter, not only All / Unassigned', async () => {
     mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [{ id: 7, name: 'ZZ Reviewer' }], past_assignees: [] })
-    mockRole = { role: 'qc', page_keys: servedPageKeys('qc') }
-    expect(servedPageKeys('qc')).not.toContain('students.edit')   // no assign door: the old load was skipped
+    mockRole = { role: 'reviewer', page_keys: ['students.view', 'review'] }
+    expect(['students.view', 'review']).not.toContain('students.edit')   // no assign door: the old load was skipped
     openAt('/admin/scholarship')
     render(<GiftScope choices={TWO_GIFTS} settled><AdminScholarshipList /></GiftScope>)
     await waitFor(() => expect(mockApi.getAssigneeFilter).toHaveBeenCalled())

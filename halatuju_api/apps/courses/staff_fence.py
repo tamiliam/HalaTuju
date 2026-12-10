@@ -5,24 +5,27 @@ every `from apps.courses.views_admin import _staff_target_manageable` keeps work
 """
 
 
+from .staff_permissions import LEGACY_LABELS
+
+# S6c (TD-663): a leftover RETIRED label (`finance`, `qc`) is managed, listed and deletable as its successor
+# until the D3 data step relabels the row (`retire_legacy_labels`); no writer gives either label any more.
+_LEFTOVER = frozenset(LEGACY_LABELS)
+
 # Programme-staff roles an org_admin may manage (invite / list / resend / revoke). Never
 # partner (referral), never super, never org_admin — no privilege escalation.
-# `finance` joined 2026-07-23 (owner decision D5): the org lead appoints their own finance
-# checker. Safe against escalation because finance grants LESS than the roles already here —
-# it has no B40 scope at all — and it cannot manage staff, so it can never appoint anyone.
 # M1a (lead, 2026-11-10): + `member` ("No group"), a staff member who left their last group; it holds no key.
-_ORG_ADMIN_MANAGEABLE_ROLES = {'reviewer', 'admin', 'qc', 'finance', 'member'}
+_ORG_ADMIN_MANAGEABLE_ROLES = {'reviewer', 'admin', 'member', *_LEFTOVER}
 
 # Everyone who belongs to a TENANT's own staff list — what an org_admin may SEE. Wider than
 # `_ORG_ADMIN_MANAGEABLE_ROLES` by exactly one role, `org_admin`, and the gap is the point: you can
 # see your fellow organisation admins, you cannot revoke them. Mirrors the frontend's
 # `adminStaff.PROGRAMME_STAFF_ROLES`; `super` and `partner` are platform-world and never here.
-PROGRAMME_STAFF_ROLES = {'reviewer', 'admin', 'qc', 'finance', 'org_admin', 'member'}   # M1a: + member
+PROGRAMME_STAFF_ROLES = {'reviewer', 'admin', 'org_admin', 'member', *_LEFTOVER}   # M1a: + member
 
 # The roles a staff account may be DELETED in. D6 (Sprint T2, 2026-11-08) REVERSES 2026-09-09's "admins,
-# not reviewers": reviewers and QC too, under the SAME no-work test (`staff_footprint` counts every case
+# not reviewers": reviewers too, under the SAME no-work test (`staff_footprint` counts every case
 # they held, reviewed, interviewed, QC'd or mentored). A pure mentor: `mentor_invite.delete_mentor`.
-_DELETABLE_ROLES = {'admin', 'finance', 'org_admin', 'reviewer', 'qc', 'member'}   # M1a: + member
+_DELETABLE_ROLES = {'admin', 'org_admin', 'reviewer', 'member', *_LEFTOVER}   # M1a: + member
 
 
 def _deletable_now(caller, target, work=None):
@@ -45,7 +48,7 @@ def _deletable_now(caller, target, work=None):
 def _staff_target_manageable(caller, target):
     """Whether ``caller`` may manage (resend/revoke) the staff row ``target``. A platform
     super manages anyone; an ``org_admin`` manages ONLY non-super programme staff
-    (reviewer/admin/qc) bound to the caller's OWN owning organisation. Anyone else: no.
+    (reviewer/admin) bound to the caller's OWN owning organisation. Anyone else: no.
     Caller/target visibility failures collapse to a 404 at the call site (no existence leak).
 
     ⚠ M1a (lead, 2026-11-10): NEVER AN ARCHIVED ROW. Every door that finds a person by id and asks this

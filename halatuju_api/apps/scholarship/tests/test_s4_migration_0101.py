@@ -37,7 +37,9 @@ class FrozenConstants(TestCase):
         self.assertEqual(M.KEY, 'scholars.approve')
         self.assertIn(M.KEY, v2.CATALOGUE_V2)
         self.assertEqual(v2.ALIASES[M.VIEW], ('scholars.view',))
-        self.assertEqual(M.TEAM_ROLES, sp.TEAM_ROLES)
+        # S6c (TD-663): the live team is admin and reviewer; a leftover finance / qc row (0101's other two labels)
+        # is still read as a team row by its successor (`LEGACY_LABELS`), so 0101's frozen tuple is unchanged.
+        self.assertEqual(set(M.TEAM_ROLES), {*sp.TEAM_ROLES, *sp.LEGACY_LABELS})
         self.assertEqual(M.ADMIN_PRESET, sp.PRESETS['admin'])
         self.assertEqual(M.ADMIN_PRESET_V2, v2.ADMIN_PRESET_V2)
         self.assertNotIn(M.KEY, v2.ADMIN_PRESET_V2)                  # Q-E: a new Admin starts with Manage off

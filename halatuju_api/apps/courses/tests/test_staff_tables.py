@@ -108,10 +108,14 @@ class PageGate(TestCase):
         # Every role × every custom set (unsaved rows: a pure read): T1's rule, restated, still answers
         # for the stored lists migrations 0097 and 0098 left (M2b: the label opens nothing by itself any
         # more; M3a: an organisation admin's powers are stored keys).
+        # S6c (TD-632): the lead tier is the open Organisation admin membership, never the label, so the org
+        # admin is one saved, joined row whose list is set in hand for each set.
+        lead = make_admin('org_admin', owning_org=self.org)
         for role in ('admin', 'finance', 'qc', 'reviewer', 'org_admin'):
             for keys in _subsets(('review', 'see_all', 'qc', 'spending', 'payments_approve')):
-                a = PartnerAdmin(role=role, permissions=list(keys), is_active=True,
-                                 first_seen_at=timezone.now())   # S6b A2: a member
+                a = lead if role == 'org_admin' else PartnerAdmin(role=role, is_active=True,
+                                                                  first_seen_at=timezone.now())   # S6b A2: a member
+                a.permissions = list(keys)
                 plan = _M0097.plan_row(None, role, True, list(keys), row_id=None)  # M2b: the rows 0097 left
                 a.permissions = plan[1] if plan else a.permissions
                 plan = _M0098.plan_row(role, a.permissions)                         # M3a: the rows 0098 left

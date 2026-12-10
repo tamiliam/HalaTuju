@@ -22,6 +22,9 @@ import { pyChoiceValues, readApi } from '@/test/apiSource'
 // `ScholarshipApplication` rather than walking the package, which would make the answer depend on
 // the order the files happen to sort in. `readApi` throws if that module ever moves again.
 const MODELS = 'apps/scholarship/models/applications.py'
+// The rejection / closure / maintenance choice lists moved out of `applications.py` into
+// `application_choices.py` (which `applications.py` now only aliases); `STATUS_CHOICES` stayed.
+const CHOICES = 'apps/scholarship/models/application_choices.py'
 const backend = pyChoiceValues(readApi(MODELS), 'STATUS_CHOICES')
 const web = [...APPLICATION_STATUSES] as string[]
 
@@ -53,7 +56,7 @@ describe('APPLICATION_STATUSES vs ScholarshipApplication.STATUS_CHOICES', () => 
   })
 
   test('request #75: the reject-before-interview kind is a real decline kind of the api', () => {
-    const kinds = pyChoiceValues(readApi(MODELS), 'REJECTION_CATEGORIES')
+    const kinds = pyChoiceValues(readApi(CHOICES), 'REJECTION_CATEGORIES', false)
     expect(kinds).toContain('incomplete')   // parse sanity
     expect(kinds).toContain(PRE_INTERVIEW_CATEGORY)
   })

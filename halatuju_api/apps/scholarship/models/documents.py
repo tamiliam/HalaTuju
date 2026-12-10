@@ -75,7 +75,7 @@ class ApplicantDocument(models.Model):
     HOUSEHOLD_MEMBER_CHOICES = [
         ('', 'Not applicable'),
         ('father', 'Father'), ('mother', 'Mother'), ('guardian', 'Legal guardian'),
-        ('brother', 'Elder brother'), ('sister', 'Elder sister'),
+        ('brother', 'Brother'), ('sister', 'Sister'),
     ]
     application = models.ForeignKey(
         ScholarshipApplication, on_delete=models.CASCADE, related_name='documents',

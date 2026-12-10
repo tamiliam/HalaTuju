@@ -3,13 +3,14 @@
 // owner) and `partner` (referral-organisation rep — an attribution concept, not
 // programme staff) are PLATFORM-world rows and must never appear in the org table.
 import type { AdminItem } from './admin-api'
+import { teamLabelRole } from './staffRole'
 
 // `member` (M1b, TD-604): somebody of the team who sits in NO group ("No group" on Team -> Staff). They are
 // programme staff, so never a platform row, but they have no category: no group table lists them.
-export const PROGRAMME_STAFF_ROLES = ['reviewer', 'admin', 'qc', 'org_admin', 'finance', 'member'] as const
+export const PROGRAMME_STAFF_ROLES = ['reviewer', 'admin', 'org_admin', 'member'] as const
 
 export function isProgrammeStaff(role: string): boolean {
-  return (PROGRAMME_STAFF_ROLES as readonly string[]).includes(role)
+  return (PROGRAMME_STAFF_ROLES as readonly string[]).includes(teamLabelRole(role))   // S6c: a leftover finance / qc row reads as admin / reviewer
 }
 
 export function programmeStaff(admins: AdminItem[]): AdminItem[] {
@@ -27,24 +28,22 @@ export function tenantAdmins(admins: AdminItem[]): AdminItem[] {
 }
 
 // ── the owner's two categories (2026-08-03) ──────────────────────────────────
-// "There are two categories of people here: reviewers and admins. QC is a reviewer as well. And
-// finance is also an admin. But their roles and permissions may differ." So the page groups by
+// "There are two categories of people here: reviewers and admins." (S6c: QC and Finance are no longer roles; a
+// leftover row reads as the Reviewer / Admin it became.) So the page groups by
 // WHAT SOMEONE IS, and the differing permissions stay where they already live — this map is
 // presentation, never a permission rule, and there is deliberately no server mirror of it.
 export type StaffCategory = 'reviewers' | 'admins'
 
 const CATEGORY: Record<string, StaffCategory> = {
   reviewer: 'reviewers',
-  qc: 'reviewers',
   admin: 'admins',
   org_admin: 'admins',
-  finance: 'admins',
 }
 
 /** Which of the two groups a role belongs to. Null for a role outside the staff table, and for `member`
  *  (in no group — they appear on Team -> Staff only). */
 export function categoryOf(role: string): StaffCategory | null {
-  return CATEGORY[role] ?? null
+  return CATEGORY[teamLabelRole(role)] ?? null
 }
 
 /** S6b: the role a PEOPLE row's badge shows: the role an invitee was invited to, else their own.

@@ -57,7 +57,7 @@ BARE_ROLE = 'member'   # S6b: an invitee's account (`invite_account`); `models_s
 def _team_member(admin):
     """A live team member: an active row whose role is a team preset (never a super, never the lead)."""
     return (admin is not None and getattr(admin, 'is_active', True) and not admin.is_super
-            and admin.role in sp.TEAM_ROLES)
+            and sp.label_of(admin.role) in sp.TEAM_ROLES)   # S6c: a leftover retired label reads as its successor
 
 
 #: Public name for the kind-of-account read (the Overview's personal pages are a team member's, TD-621).
@@ -281,10 +281,10 @@ INVITE_START = {'admin': ('see_all', 'scholars')}
 
 def joins_at_sign_in(role):
     """S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): True for a TEAM role (`admin`,
-    `finance`, `qc`, `reviewer`) or the lead tier, the roles an invitation only INTENDS. Their account is
+    `reviewer`; S6c: an old open invitation's retired label too, read as its successor) or the lead tier, the roles an invitation only INTENDS. Their account is
     written BARE (`invite_account`) and the role is joined at the first sign-in
     (`staff_membership.join_invited`). A mentor or source invite is the account KIND: unchanged."""
-    return role == sp.LEAD_ROLE or role in sp.TEAM_ROLES
+    return role == sp.LEAD_ROLE or sp.label_of(role) in sp.TEAM_ROLES
 
 
 def invite_account(role):
@@ -309,3 +309,15 @@ def invite_permissions(role):
     if start is None:
         return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None
     return [*start, *v2.ADMIN_PRESET_V2] if role == 'admin' else list(start)
+
+
+def join_permissions(invited):
+    """The `permissions` a bare invitee is written with at the first sign-in (`staff_membership.join_invited`),
+    for the role their invitation names. S6c (review round 1, F2; owner Q7): an old open invitation carrying a
+    RETIRED label (`staff_permissions.LEGACY_LABELS`) joins under its successor WITH THAT LABEL'S OWN STARTING
+    KEYS (`LEGACY_PRESETS` plus `LEGACY_V2_PRESETS`), never the successor's: what S6b gave a finance or qc
+    invitee on arrival, so the retirement changes no one's access. Any other role: `invite_permissions`."""
+    if invited in sp.LEGACY_PRESETS:
+        from . import staff_permissions_v2 as v2
+        return [*sp.LEGACY_PRESETS[invited], *v2.LEGACY_V2_PRESETS.get(invited, ())]
+    return invite_permissions(invited)

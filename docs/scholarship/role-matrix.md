@@ -1,5 +1,7 @@
 # Organisation Role Matrix — canonical spec (owner-settled 2026-07-15)
 
+> **S6c (web, 2026-12):** the roles `finance` and `qc`, the QC role label and the "view-only admin" are RETIRED. A leftover `finance` row reads as Admin and a leftover `qc` row as Reviewer (server `LEGACY_LABELS`, web `teamLabelRole`) until D3 drops them; what a person can do is set by their switches (`payments_approve`, `qc`, ...). The Finance and QC rows below, and "view-only" wording, are historical.
+
 The authoritative permission matrix for organisation-level roles. UI and gates must match
 this table; change the table first (owner decision), then the code. Platform roles
 (`super`, referral `partner`) sit above/outside this matrix. See also

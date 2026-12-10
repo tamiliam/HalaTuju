@@ -29,6 +29,10 @@ OWN_KEYS = ('name', 'ic_no')
 # The own IC verdict words (``vision_name_verdict`` / ``vision_nric_verdict``: match / partial / mismatch /
 # unreadable / '') take the officer tone table (``fact_status``), with ONE change, owner A: 'unreadable' is
 # amber here (the officer drawer had it red, the student screen grey).
+# Review r1 nit 5: this amber is the LIVE rule (``ic_rows``). The key document v1.1 SHADOW path
+# (``v11_ic_rows``, request #90) does not change this table: it takes these rows and turns an unreadable
+# Name / IC No RED afterwards (not on a capped row). So 'partial' here and "red" in ``v11_ic_rows`` are
+# both right: one is today's screen, the other the shadow card. P2b moves the live screen to v1.1.
 _OWN_OVERRIDE = {'unreadable': 'partial'}
 # The earner's card against the income proof (``link_display``): match / mismatch / no_ref.
 _PROOF = {'match': 'verified', 'mismatch': 'not', 'no_ref': 'unknown'}
@@ -56,6 +60,15 @@ def ic_rows(doc):
             w = _word(_get(doc, field))
             rows.append((key, _OWN_OVERRIDE.get(w) or fact_status(w), w or '', False))
     return rows
+
+
+def v11_ic_rows(doc):
+    """SHADOW (request #90 P2a; nothing live calls it): the own IC under key document v1.1 (request #90),
+    halatuju_api/docs/card-points-system.html. The same rows as ``ic_rows`` with ONE change: an unreadable
+    Name or IC No is RED (an unreadable must-have value is red; a wholly unreadable IC is Name red 3 +
+    IC No red 3 = 6, Can't verify). Owner A's amber stays on the live ``ic_rows`` until P2b."""
+    return [(key, 'not' if key in OWN_KEYS and not capped and reason == 'unreadable' else status, reason, capped)
+            for key, status, reason, capped in ic_rows(doc)]
 
 
 def wrong_card(c):

@@ -11,11 +11,15 @@ Moves only: no field, no `Meta`, no `db_table`, no `related_name` was touched, s
 database is untouched too — `makemigrations --check` reports no changes. See `__init__.py`.
 `FundingNeed` moved VERBATIM to `funding_need.py` (sources-and-referrals Sprint C, 2026-10-19),
 moves only, to give this file room for the per-application source.
+The rejection, closure and maintenance choice lists moved VERBATIM to `application_choices.py`
+(family list, 2026-12-08), moves only; each is still a class attribute here.
 """
 from django.db import models
 from django.utils import timezone
 
 from ..family import PROFESSION_CHOICES
+from ..family_earners import freeze_earners_on_save
+from . import application_choices
 from .programmes import ScholarshipCohort
 
 class ScholarshipApplication(models.Model):
@@ -227,8 +231,7 @@ class ScholarshipApplication(models.Model):
         help_text="STR route only — whose income/STR is shown (single earner). Drives the relationship "
                   "proof: father=student-IC patronymic, mother=birth_certificate, guardian=guardianship_letter. "
                   "The SALARY route uses income_working_members (multi-select) instead.")
-    # Salary (non-STR) route: the household members who currently work. Replaces the
-    # single-earner questions for that route.
+    # Salary (non-STR) route: who works now (replaces the single-earner questions there).
     # Each ticked member gets their own IC + salary slip + EPF (tagged via
     # ApplicantDocument.household_member). Relationship proof: father/brother/sister via the
     # student-IC patronymic (siblings carry the same father's name), mother via birth cert,
@@ -237,6 +240,7 @@ class ScholarshipApplication(models.Model):
         default=list, blank=True,
         help_text="Salary route: household members who work (subset of "
                   "father/mother/guardian/brother/sister). Drives per-member income docs.")
+    earners_frozen_at = models.DateTimeField(null=True, blank=True)  # family_earners: the decision's freeze
     # DECLARED informal income (Phase 2A, P5b/P6): a working member with no payslip/EPF may
     # declare an average MONTHLY salary. {member: amount_rm_per_month:int}. Whether that figure
     # is ACCEPTED is computed, never stored: a valid-STR household → accepted; a non-STR family
@@ -279,6 +283,9 @@ class ScholarshipApplication(models.Model):
     # profile (status shortlisted → profile_complete). Completion is NOT a
     # freeze — the student can still add documents afterwards.
     profile_completed_at = models.DateTimeField(null=True, blank=True)
+    # The FIRST submit, kept for ever: a send-back clears profile_completed_at, never this. It decides
+    # "old" for owner ruling "old b" (family_earners.submitted_before_cut_off). Empty = never stamped.
+    first_submitted_at = models.DateTimeField(null=True, blank=True)
     # B40 Phase E/F (F8a): stamped when the student completes post-award onboarding
     # (acknowledgement + questionnaire). The hard gate before the first disbursement.
     onboarded_at = models.DateTimeField(null=True, blank=True)
@@ -383,6 +390,7 @@ class ScholarshipApplication(models.Model):
     # Check 2 STEP 2: when the student was first notified that clarify queries were raised
     # (sent once at submission, so they come back and answer). Idempotent.
     query_raised_notified_at = models.DateTimeField(null=True, blank=True)
+    family_catch_up_at = models.DateTimeField(null=True, blank=True)  # family_catch_up: the day-7 catch-up ran (once)
     # Partner comms (2026-07-26): when the referring organisation was told this student had
     # completed / had been awarded. Stamped by the hourly `send_partner_milestones` sweep, so
     # each milestone reaches a partner exactly once. NULL = not yet told. Same shape as
@@ -411,27 +419,9 @@ class ScholarshipApplication(models.Model):
     # this is stamped — the Pathway fact then reads 'verified'.
     pathway_confirmed_at = models.DateTimeField(null=True, blank=True)
 
-    # Rejection bucket — WHY/WHEN an application ended at status='rejected'. Pre-shortlist
-    # rejections (merit/need/ineligible) are set automatically by the engine at submit; the
-    # post-shortlist ones (interview/contractual/incomplete) are set by an admin action. Drives
-    # which decline email is sent and whether the Review & actions panel stays visible (only the
-    # pre-shortlist buckets hide it — those applicants were never reviewed; 'incomplete' KEEPS the
-    # panel so the recorded reason/who/when of an irreversible reject stays auditable on the case).
-    # Anything NOT in emails._DECLINE_TEMPLATES (ineligible, contractual, incomplete) gets the
-    # generic warm decline (FAIL_*) — deliberate for 'incomplete': the 'interview' copy opens
-    # "thank you for COMPLETING your application", which is false for a student who never did.
-    REJECTION_CATEGORIES = [
-        ('merit', 'Did not meet the academic/merit floor'),       # engine: academic floor
-        ('need', 'Did not meet the financial-need criteria'),     # engine: income test
-        ('ineligible', 'Out of scope / ineligible'),              # engine: consent/intent/IPTS gate
-        ('interview', 'Reviewed but not selected'),               # admin: post-shortlist decline
-        ('contractual', 'Failed post-award contractual steps'),   # admin: post-accept decline
-        ('incomplete', 'Did not complete the application'),       # org_admin: drop a stuck shortlisted applicant
-        ('pre_interview', 'Rejected before interview'),           # #75: at Awaiting review, no reviewer
-    ]
-    # #75: the main reason for a reject before interview (services/pre_interview.py). Internal only.
-    REJECTION_REASONS = [(c, c) for c in ('not_b40', 'not_government_institution', 'results_too_low',
-                                          'programme_requirements', 'not_responsive', 'other')]
+    # Rejection bucket and #75 main reason: the lists and their notes live in application_choices.py.
+    REJECTION_CATEGORIES = application_choices.REJECTION_CATEGORIES
+    REJECTION_REASONS = application_choices.REJECTION_REASONS
     rejection_category = models.CharField(
         max_length=20, choices=REJECTION_CATEGORIES, blank=True, default='',
         help_text="Why the application was rejected; blank unless status='rejected'",
@@ -453,16 +443,8 @@ class ScholarshipApplication(models.Model):
     rejection_reason = models.CharField(max_length=40, choices=REJECTION_REASONS, blank=True, default='',
                                         db_default='', help_text="#75 main reason (pre_interview only); internal")
 
-    # Closure bucket — WHY an application reached status='closed' (manual close; closure.py has the
-    # table by stage). Positive: 'graduated'/'completed'; negative: 'withdrawn'/'lapsed'/'terminated'/'stalled'.
-    CLOSURE_REASONS = [
-        ('graduated', 'Graduated — completed the programme'),
-        ('completed', 'Completed the contractual support period'),
-        ('withdrawn', 'Withdrawn by the student'),
-        ('lapsed', 'Lapsed — support stopped (fell away)'),
-        ('terminated', 'Terminated for cause'),
-        ('stalled', 'No movement — closed by an officer'),
-    ]
+    # Closure bucket — WHY an application reached status='closed' (list and notes: application_choices.py).
+    CLOSURE_REASONS = application_choices.CLOSURE_REASONS
     closure_reason = models.CharField(
         max_length=20, choices=CLOSURE_REASONS, blank=True, default='',
         help_text="Why the application reached status='closed'; blank unless status='closed'")
@@ -486,20 +468,9 @@ class ScholarshipApplication(models.Model):
     active_at = models.DateTimeField(null=True, blank=True)       # agreement executed → 'active'
     maintenance_at = models.DateTimeField(null=True, blank=True)  # first payout → 'maintenance'
 
-    # Post-award S5: the operational sub-state WITHIN status='maintenance' (the funded
-    # recurring loop). An admin lifecycle overlay, distinct from the sponsor-facing
-    # ACADEMIC band (`pool.derive_progress_state`, derived from semester results):
-    #   on_track       — funded, in good standing (default)
-    #   probation      — at-risk (poor result / concern); support continues but flagged
-    #   on_hold        — paused (a tranche release is BLOCKED until resumed)
-    #   ready_to_close — support fulfilled / final result in; the S6 manual close reads this
-    # Only meaningful while IN MAINTENANCE (`maintenance_scope.is_in_maintenance`); 'on_track' otherwise.
-    MAINTENANCE_SUBSTATES = [
-        ('on_track', 'On track'),
-        ('probation', 'Probation (at-risk)'),
-        ('on_hold', 'On hold (paused)'),
-        ('ready_to_close', 'Ready to close'),
-    ]
+    # Post-award S5: the operational sub-state WITHIN status='maintenance' (list and notes:
+    # application_choices.py). Only meaningful while IN MAINTENANCE; 'on_track' otherwise.
+    MAINTENANCE_SUBSTATES = application_choices.MAINTENANCE_SUBSTATES
     maintenance_substate = models.CharField(
         max_length=20, choices=MAINTENANCE_SUBSTATES, blank=True, default='on_track',
         help_text="Operational sub-state while in maintenance; 'on_track' otherwise",
@@ -689,6 +660,9 @@ class ScholarshipApplication(models.Model):
     siblings_in_tertiary = models.PositiveSmallIntegerField(
         null=True, blank=True,
         help_text="Family burden: dependents (siblings) in pre-U / college / university.")
+    siblings_finished_tertiary = models.PositiveSmallIntegerField(null=True, blank=True)  # family.py
+    siblings_finished_away = models.PositiveSmallIntegerField(null=True, blank=True)
+    family_roster_version = models.PositiveSmallIntegerField(null=True, blank=True)
     family_context = models.TextField(
         blank=True, default='',
         help_text="Anything about your family's situation we should know?",
@@ -851,8 +825,7 @@ class ScholarshipApplication(models.Model):
         # org-fenced cheaply (Sprint 3a). Set-once — only when unset and a cohort
         # is present. Prefer the already-loaded cohort relation to avoid a query
         # on hot paths; else a single lightweight indexed lookup by cohort_id.
-        # Stays None for a bare-cohort test fixture (cohort with no org) — a safe
-        # degenerate bucket the fence still partitions correctly (=None → IS NULL).
+        # Stays None for a bare-cohort fixture (no org): a safe bucket the fence partitions (IS NULL).
         # Same derivation for the programme layer (2026-07-26): the gift this
         # application belongs to. Both copies are read from the cohort in ONE query
         # when the relation isn't already cached, so this adds no query on hot paths.
@@ -877,6 +850,7 @@ class ScholarshipApplication(models.Model):
                         self.owning_organisation_id = derived[0]
                     if needs_programme:
                         self.programme_id = derived[1]
+        freeze_earners_on_save(self, kwargs)   # family list P2: the earner list is frozen at the decision
         super().save(*args, **kwargs)
 
     def stamp_first(self, field):

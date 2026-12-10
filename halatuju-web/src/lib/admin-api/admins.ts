@@ -15,7 +15,8 @@ export interface AdminItem {
   name: string
   email: string
   is_super_admin: boolean
-  role: 'super' | 'admin' | 'org_admin' | 'partner' | 'reviewer' | 'qc' | 'finance' | 'member'
+  // S6c: `finance` / `qc` are retired; the type stays wide enough to RECEIVE a leftover row (read as admin / reviewer)
+  role: 'super' | 'admin' | 'org_admin' | 'partner' | 'reviewer' | 'member' | 'qc' | 'finance'
   is_active: boolean
   org_name: string | null
   owning_org_id?: number | null
@@ -441,7 +442,7 @@ export async function inviteAdmin(
   data: {
     email: string
     name: string
-    role?: 'admin' | 'partner' | 'reviewer' | 'qc' | 'org_admin' | 'finance'
+    role?: 'admin' | 'partner' | 'reviewer' | 'org_admin'
     org_id?: number
     new_org_name?: string
     new_org_code?: string

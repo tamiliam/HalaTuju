@@ -84,7 +84,7 @@ KIND_AUDIENCE = {
 #: chosen from here (`emails.reviewer_mail._invite_kind_for_role` → `invite_source`), the same rule
 #: that picks the admin and reviewer letters.
 KIND_ROLES = {
-    KIND_ADMINS: ('admin', 'finance', 'org_admin'),
+    KIND_ADMINS: ('admin', 'finance', 'org_admin'),   # S6c: a leftover retired label stays listed until D3
     KIND_REVIEWERS: ('reviewer', 'qc'),
     KIND_SOURCE: ('source_partner',),
 }
@@ -101,10 +101,11 @@ ACCOUNT_AUDIENCES = ('staff', 'source_partner', 'mentor')
 MENTOR_AUDIENCE = 'mentor'
 
 #: kind → the roles INVITABLE from this page. Note `org_admin`'s absence; see above.
-#: ⚠ TEAM TABLES T2 (owner rulings 4 and 8): ONE Admin and ONE Reviewer — "Finance" and "QC" are no
-#: longer labels anybody is invited as (an invited Admin starts at `see_all`; a finance person is an Admin
-#: with `payments_approve`, a QC person a Reviewer with `qc`, ticked on Team). An OLD pending finance / qc
-#: invitation still accepts, and may still be cancelled (`KIND_CANCELLABLE_ROLES`).
+#: ⚠ TEAM TABLES T2 (owner rulings 4 and 8), retired in S6c (TD-663): ONE Admin and ONE Reviewer. A money
+#: checker or approver is an Admin with the Payments switches, a QC person a Reviewer with `qc`. An OLD open
+#: finance / qc invitation is never relabelled (D3 `retire_legacy_labels` leaves it): it still accepts, joining its
+#: successor with its OWN label's starting keys (`staff_membership.join_invited`, `staff_tables.join_permissions`),
+#: and may be cancelled (`KIND_CANCELLABLE_ROLES`).
 KIND_INVITABLE_ROLES = {
     KIND_ADMINS: ('admin',),
     KIND_REVIEWERS: ('reviewer',),
@@ -115,7 +116,7 @@ KIND_INVITABLE_ROLES = {
 
 
 #: kind → the roles an org admin may CANCEL an open invitation of: everything this page ever sent,
-#: so a pending invitation from before T2 (finance, qc) is not stranded. Never `org_admin`.
+#: so a pending invitation from before T2 (finance, qc: D3 never relabels one) is not stranded. Never `org_admin`.
 KIND_CANCELLABLE_ROLES = {
     KIND_ADMINS: ('admin', 'finance'),
     KIND_REVIEWERS: ('reviewer', 'qc'),

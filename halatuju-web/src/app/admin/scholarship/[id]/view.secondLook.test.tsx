@@ -43,7 +43,7 @@ const TWO: SecondLook = {
 
 const asQc = (second_look?: SecondLook, ai_fact_bands: Record<string, string> = { identity: 'certain', income: 'unsure' }) =>
   renderCockpit({
-    role: 'qc', stage: 'awaiting_qc', writes: { can_qc: true },   // S1: the QC panel draws from the served flag
+    role: 'reviewer', stage: 'awaiting_qc', writes: { can_qc: true },   // S1: the QC panel draws from the served flag
     build: { outcome: 'recommend', qc_refusal: null, ai_fact_bands, ...(second_look ? { second_look } : {}) },
   })
 
@@ -119,7 +119,7 @@ describe('LL2b: the block on the QC panel', () => {
 
   it('a declined case still draws the box, with no Decline pill inside it', async () => {
     renderCockpit({
-      role: 'qc', stage: 'awaiting_qc', writes: { can_qc: true },
+      role: 'reviewer', stage: 'awaiting_qc', writes: { can_qc: true },
       build: { outcome: 'decline', qc_refusal: null, ai_fact_bands: { identity: 'certain', income: 'unsure' },
         second_look: TWO },
     })
@@ -190,7 +190,7 @@ describe('LL2b: the block on the QC panel', () => {
     await loaded()
     expect(block()).toBeNull()
     unmount()
-    renderCockpit({ role: 'qc', stage: 'awaiting_qc', writes: { can_qc: true },
+    renderCockpit({ role: 'reviewer', stage: 'awaiting_qc', writes: { can_qc: true },
       build: { outcome: 'recommend', qc_refusal: 'self_review_qc_forbidden', second_look: TWO } })
     await loaded()
     expect(block()).toBeNull()

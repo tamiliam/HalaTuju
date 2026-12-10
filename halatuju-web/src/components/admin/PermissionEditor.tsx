@@ -13,6 +13,7 @@ import {
   getStaffPermissions, saveStaffPermissions,
   type StaffPermissionsPlan, type StaffPermissionsView, type StaffV2Key,
 } from '@/lib/admin-api/admins'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * People → a person → **What <name> can do** (request #39 Sprint 4). One card: the person's permissions,
@@ -340,7 +341,7 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
   }
   if (!view) return null
   const who = view.name || name
-  const preset = t(`admin.role.${view.role}`)
+  const preset = t(`admin.role.${teamLabelRole(view.role)}`)
   // `?? []`: an api a few minutes behind this page serves no history yet; the list says "none".
   const history = <PermissionHistory rows={view.history ?? []} name={who} role={view.role} />
   if (!view.editable && !view.is_active) {

@@ -1,7 +1,7 @@
 'use client'
 import { PHONE_SECTION } from '@/lib/phoneSection'   // rule 15 (owner, 2026-11-02)
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useT } from '@/lib/i18n'
@@ -28,10 +28,11 @@ import ScholarshipReview from '@/components/ScholarshipReview'
 import ActionCentre from '@/components/LazyActionCentre'
 import InfoBox from '@/components/InfoBox'
 import FieldLabel from '@/components/FieldLabel'
-import FamilyRosterFields from '@/components/FamilyRosterFields'
+import FamilyRosterFields from '@/components/scholarship/LazyFamilyRosterFields'
 import type { ConfirmTarget } from '@/lib/actionCentre'
 import { quizPathFor, resultsEditPath } from '@/lib/qualification'
-import { type OtherMember } from '@/lib/familyRoster'
+import { droppedBySave, memberNameMissing, type OtherMember } from '@/lib/familyRoster'
+import StoryDropNote from '@/components/StoryDropNote'
 
 // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
 // Anti-spam ceiling for the free-text Story fields — mirrors the backend's
@@ -122,15 +123,17 @@ export default function ScholarshipNextSteps({
   // draft is saved, but the student stays put (was not carried to the next step).
   const [holdNote, setHoldNote] = useState(false)
   const [tab, setTab] = useState<NextStepKey>(() => defaultNextTab(initialApp.completeness))
+  const [dropped, setDropped] = useState<{ role: string; name: string }[]>([])   // family list P4 note
+  useEffect(() => { setDropped([]) }, [tab])   // the note clears when the tab is left
   // The Review/Summary is a distinct page reached AFTER consent (not a rail step).
   const [reviewing, setReviewing] = useState(false)
 
-  const update = <K extends keyof DetailsFormState>(key: K, value: DetailsFormState[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }))
+  const update = <K extends keyof DetailsFormState>(key: K, value: DetailsFormState[K]) => {
+    setDropped([]); setForm((prev) => ({ ...prev, [key]: value })) }
 
   // Family-roster member pool (the elective-subjects pattern).
   const addMember = () =>
-    update('otherFamilyMembers', [...form.otherFamilyMembers, { role: 'brother', occupation: '' }])
+    update('otherFamilyMembers', [...form.otherFamilyMembers, { role: 'brother', occupation: '', name: '' }])
   const removeMember = (i: number) =>
     update('otherFamilyMembers', form.otherFamilyMembers.filter((_, j) => j !== i))
   const updateMember = (i: number, patch: Partial<OtherMember>) =>
@@ -183,6 +186,7 @@ export default function ScholarshipNextSteps({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!token) return
+    if (form.otherFamilyMembers.some(memberNameMissing)) { setError(t('scholarship.nextSteps.story.cardA.memberNameRequired')); return }
     setSaving(true)
     setError(null)
     setSaved(false)
@@ -191,12 +195,15 @@ export default function ScholarshipNextSteps({
       const updated = await updateScholarshipDetails(app.id, buildDetailsPayload(form), { token })
       setApp(updated)
       setForm(applicationToDetailsForm(updated))
+      // Family list P4: a save that took someone with papers off the earner list stays here, so the note is seen.
+      const gone = droppedBySave(app, updated)
+      setDropped(gone)
       // Option B: carry the student to the next step only when this step's
       // required fields are all filled (per the freshly-returned completeness).
       // Otherwise the draft is still saved, but they stay here with a note on
       // what's outstanding — so nobody skips ahead with gaps that would later
       // resurface as reviewer queries.
-      if (isStepComplete(tab, updated.completeness)) {
+      if (isStepComplete(tab, updated.completeness) && !gone.length) {
         // Advance within the VISIBLE steps — a step this programme switched off
         // (e.g. funding) must not be the place a save strands the student.
         const visible = visibleNextSteps(updated.requirements)
@@ -213,7 +220,7 @@ export default function ScholarshipNextSteps({
         }
       } else {
         setSaved(true)
-        setHoldNote(true)
+        setHoldNote(!isStepComplete(tab, updated.completeness))
       }
     } catch (e) {
       // If a field was rejected for being too long, tell the student exactly which
@@ -286,6 +293,7 @@ export default function ScholarshipNextSteps({
       {error && <InfoBox kind="block">{error}</InfoBox>}
       {holdNote && <InfoBox kind="warning">{t('scholarship.nextSteps.incompleteToContinue')}</InfoBox>}
       {saved && !holdNote && <p className="text-sm text-positive-800">{t('scholarship.nextSteps.saved')}</p>}
+      {saved && <StoryDropNote people={dropped} t={t} />}
     </>
   )
 
@@ -649,7 +657,7 @@ export default function ScholarshipNextSteps({
     documents: (
       <div className="space-y-3">
         <InfoBox kind="info">{t('scholarship.nextSteps.step4Body')}</InfoBox>
-        <ScholarshipDocuments token={token} onChange={refreshApp} app={app} />
+        <ScholarshipDocuments token={token} onChange={refreshApp} app={app} onEditStory={() => goToStep('story')} />
       </div>
     ),
 

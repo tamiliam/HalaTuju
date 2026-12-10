@@ -29,7 +29,7 @@ describe('the About cards on the case page (TD-962)', () => {
     expect(screen.queryByText('admin.scholarship.header.contact')).toBeNull()
   })
 
-  it.each(['super', 'org_admin', 'admin', 'reviewer', 'qc', 'finance'] as const)(
+  it.each(['super', 'org_admin', 'admin', 'reviewer'] as const)(
     '%s reads the email once, on the About card, and the parent phone once, on the Family card', async (role) => {
       renderCockpit({ role, stage: 'awarded' })
       await cockpitLoaded()
@@ -93,7 +93,7 @@ describe('the About cards on the case page (TD-962)', () => {
     }
   })
 
-  it.each(['admin', 'reviewer', 'qc', 'finance'] as const)('%s (no students.edit) sees neither', async (role) => {
+  it.each(['admin', 'reviewer'] as const)('%s (no students.edit) sees neither', async (role) => {
     renderCockpit({ role, stage: 'awarded' })
     await cockpitLoaded()
     expect(phone().queryAllByRole('button')).toHaveLength(0)

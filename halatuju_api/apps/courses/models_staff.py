@@ -29,14 +29,15 @@ MEMBER_ROLE = 'member'
 #: view that has not opted in, never on a staff list. One tuple, so a reader cannot forget one.
 NOT_STAFF_ROLES = (SOURCE_ROLE, MENTOR_ROLE)
 #: Student maintenance S7d (owner, 2026-11-01): the STAFF roles that may ALSO mentor, on the same login
-#: (`scholarship/staff_mentor.py`). Never finance, never a super, a partner or a source user.
-STAFF_MENTOR_ROLES = ('org_admin', 'admin', 'reviewer', 'qc')
-#: The roles a row carrying `mentor_id` may hold (the database check). `finance` is here ONLY so an
-#: Admin -> Finance switch can KEEP the link with the mentor DEACTIVATED (lead ruling 2026-11-01): the
-#: mentor's name lives on this login, and every scholar's mentoring history reads it. A finance row is
-#: never an ACTIVE mentor — `mentors_now` says so and every door refuses it (`staff_mentor.py`).
-#: M1a: `member` too, for the same reason (a person removed from their last group keeps the link).
-MENTOR_LINK_ROLES = (MENTOR_ROLE, *STAFF_MENTOR_ROLES, 'finance', MEMBER_ROLE)
+#: (`scholarship/staff_mentor.py`). Never a super, a partner or a source user. S6c: the retired `qc`
+#: label left with the label itself (TD-663; production held no `qc` row).
+STAFF_MENTOR_ROLES = ('org_admin', 'admin', 'reviewer')
+#: The roles a row carrying `mentor_id` may hold (the database check). M1a: `member` too (a person removed
+#: from their last group keeps the link, the mentor deactivated: the mentor's name lives on this login).
+#: ⚠ S6c: the two RETIRED labels (`qc`, `finance`) stay in the CHECK, in its old order, until a migration
+#: after the D3 data step narrows it: narrowing it in S6c's own migration would refuse a leftover row before
+#: D3 relabels it (docs/plans/s6c-deploy-order.md). No writer gives either label any more.
+MENTOR_LINK_ROLES = (MENTOR_ROLE, 'org_admin', 'admin', 'reviewer', 'qc', 'finance', MEMBER_ROLE)
 
 
 class PartnerAdmin(models.Model):
@@ -88,8 +89,7 @@ class PartnerAdmin(models.Model):
         ('org_admin', 'Organisation admin'),
         ('partner', 'Partner'),
         ('reviewer', 'Reviewer'),
-        ('qc', 'Quality control'),
-        ('finance', 'Finance admin'),
+        # S6c (TD-663): 'qc' and 'finance' retired; D3 relabels a leftover row (`retire_legacy_labels`)
         ('source_partner', 'Source partner'),   # a literal: the web's drift test parses this list
         ('mentor', 'Mentor'),
         ('member', 'No group'),

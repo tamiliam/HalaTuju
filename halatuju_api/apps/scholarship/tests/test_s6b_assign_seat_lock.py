@@ -59,7 +59,10 @@ class TheAssignSeatLock(TestCase):
     def setUp(self):
         self.org = make_org()
         self.cohort = make_cohort(programme=make_programme(organisation=self.org), owning_organisation=self.org)
-        self.lead = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
+        lead = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
+        # S6c (TD-632): the lead tier is the open membership row; the request's own admin is read through
+        # `staff_membership.annotate` (as the endpoint's is), so asking it costs no query of its own.
+        self.lead = sm.annotate(PartnerAdmin.objects.filter(pk=lead.pk)).get()
         self.rev = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
         self.app = make_application('profile_complete', cohort=self.cohort)
 

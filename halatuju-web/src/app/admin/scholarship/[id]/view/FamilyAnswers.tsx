@@ -9,6 +9,8 @@
  * working — and the cockpit used to show none of it: only the parent CONTACT box, which officers
  * then read as "the family". This lists what the student said, in the student form's own words
  * (`scholarship.nextSteps.story.cardA.*`), with no ticks: these are claims, not checked facts.
+ * On an old case (`family_old_words`, owner ruling S4 = A) the three re-worded jobs read in the
+ * old words (`cardA.profOld.*`), as on live.
  *
  * ⚠ NO NEW AUDIENCE. It sits in the same card as the household income and is gated exactly as
  * that is: by the page gate. The payload is role-invariant by owner decision
@@ -21,13 +23,8 @@ import type { T } from './shared'
 const CA = 'scholarship.nextSteps.story.cardA'
 const FA = 'admin.scholarship.familyAnswers'
 const OTHER_ROLES = new Set(['brother', 'sister', 'guardian'])
-
-/** Request #84: the saved "working" ticks the family details disagree with, served by
- *  `family.earner_tick_warnings` (the one rule is `family.earner_tick_conflicts`). Declared here,
- *  not on `AdminScholarshipDetail`, because `admin-api/applications.ts` sits at the 600-line limit.
- *  Absent (an older api) or empty = no warning, a plain "Earns". */
-export type EarnerTickWarning = { member: string; kind: 'not_working' | 'not_listed'; occupation?: string }
-type FamilyDetail = AdminScholarshipDetail & { earner_tick_warnings?: EarnerTickWarning[] | null }
+/** The job codes whose words changed at the job-list split (`cardA.profOld` holds the old words). */
+const OLD_WORD_CODES = new Set(['retired', 'unemployed', 'unable'])
 
 type Member = { key: string; role: string; name?: string; occupation?: string; occupationOther?: string }
 
@@ -60,17 +57,21 @@ export function householdEarners(app: AdminScholarshipDetail): string[] | null {
 /** 'YYYY-MM' → 'MM/YYYY' (language-neutral); anything else is shown as typed. */
 const monthYear = (s: string) => (/^\d{4}-\d{2}$/.test(s) ? `${s.slice(5)}/${s.slice(0, 4)}` : s)
 
-export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
+export function FamilyAnswers({ app, t }: { app: AdminScholarshipDetail; t: T }) {
   const members = familyMembers(app)
   const earners = householdEarners(app)
-  const warnings = new Map((Array.isArray(app.earner_tick_warnings) ? app.earner_tick_warnings : []).map((w) => [w.member, w]))
-  const notListed = Array.from(warnings.values()).filter((w) => w.kind === 'not_listed')
+  // Family list P5: no tick warnings any more (the list of who works is worked out from "Your story",
+  // so there is nothing to disagree with).
   const declared = app.income_declared || {}
   const nonEarning = app.income_nonearning || {}
   const roleLabel = (role: string) => t(OTHER_ROLES.has(role) ? `${CA}.role.${role}` : `${CA}.${role}`)
+  // Owner ruling S4 = A: a case first submitted before the job-list split shows the OLD job words
+  // for the three codes that kept their code but changed their words, so it reads as on live.
+  const oldWords = app.family_old_words === true
   const occupationLabel = (m: Member) => {
     if (!m.occupation) return null
     if (m.occupation === 'other' && m.occupationOther?.trim()) return m.occupationOther.trim()
+    if (oldWords && OLD_WORD_CODES.has(m.occupation)) return t(`${CA}.profOld.${m.occupation}`)
     return t(`${CA}.prof.${m.occupation}`)
   }
 
@@ -83,7 +84,6 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
         <ul className="space-y-2">
           {members.map((m) => {
             const earns = !!earners?.includes(m.role)
-            const disagrees = earns ? warnings.get(m.role) : undefined
             const amount = declared[m.role]
             const gone = nonEarning[m.role]
             return (
@@ -91,12 +91,7 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
                 <span className="font-medium">{roleLabel(m.role)}</span>
                 {m.name && <span> · {m.name}</span>}
                 {occupationLabel(m) && <span className="text-ground-500"> · {occupationLabel(m)}</span>}
-                {earns && !disagrees && <span className="ml-1.5 rounded bg-positive-50 px-1.5 py-0.5 text-xs text-positive-700">{t(`${FA}.earns`)}</span>}
-                {disagrees && (
-                  <p className="mt-0.5 text-xs font-medium text-caution-800" data-testid={`earner-tick-warning-${m.role}`}>
-                    ⚠ {t(`${FA}.tickDisagrees`, { status: disagrees.occupation ? t(`${CA}.prof.${disagrees.occupation}`) : '' })}
-                  </p>
-                )}
+                {earns && <span className="ml-1.5 rounded bg-positive-50 px-1.5 py-0.5 text-xs text-positive-700">{t(`${FA}.earns`)}</span>}
                 {typeof amount === 'number' && amount > 0 && (
                   <p className="text-xs text-ground-500">{t(`${FA}.declared`, { amount: Number(amount).toLocaleString('en-US') })}</p>
                 )}
@@ -112,13 +107,9 @@ export function FamilyAnswers({ app, t }: { app: FamilyDetail; t: T }) {
           })}
         </ul>
       )}
-      {notListed.map((w) => (
-        <p key={w.member} className="mt-2 text-xs font-medium text-caution-800" data-testid={`earner-tick-warning-${w.member}`}>
-          ⚠ {t(`${FA}.tickNotListed`, { role: roleLabel(w.member) })}
-        </p>
-      ))}
       {/* TD-962: this line shows ONLY when the student answered and nobody earns. When somebody
-          earns, the "Earns" tags and the tick warnings above already say who. */}
+          earns, the "Earns" tags above say who. An earner who is not in the family list above is
+          not named on this card ([B] owner question 2, still open). */}
       {earners && earners.length === 0 && (
         <p className="mt-2 text-sm text-ground-800" data-testid="no-earner-line">
           <span className="text-xs text-ground-400 uppercase tracking-wider">{t(`${FA}.earners`)}: </span>

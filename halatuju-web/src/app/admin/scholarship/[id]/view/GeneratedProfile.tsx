@@ -117,7 +117,7 @@ export function StudentOwnWords({
       {(() => {
         const hasStory = !noteOnly && !!(app.aspirations || app.plans || app.fears || app.justification
           || app.daily_life || app.first_in_family || app.parents_occupation
-          || app.siblings_studying_count || app.siblings_in_school || app.siblings_in_tertiary
+          || app.siblings_studying_count || app.siblings_in_school || app.siblings_in_tertiary || app.siblings_finished_tertiary
           || app.family_context)
         // #6: the legacy single "siblings studying" count is superseded by the
         // school/tertiary split. Show it ONLY as a fallback for old rows that have a
@@ -175,6 +175,12 @@ export function StudentOwnWords({
                       <Field label={t('admin.scholarship.parentsOccupation')} value={app.parents_occupation} />
                       <Field label={t('admin.scholarship.siblingsInSchool')} value={app.siblings_in_school} />
                       <Field label={t('admin.scholarship.siblingsInTertiary')} value={app.siblings_in_tertiary} />
+                      {app.siblings_finished_tertiary != null && (
+                        <Field label={t('scholarship.nextSteps.story.cardA.siblingsTertiaryFinished')} value={app.siblings_finished_tertiary} />
+                      )}
+                      {app.siblings_finished_tertiary != null && app.siblings_finished_away != null && (
+                        <p className="text-sm text-ground-800 self-end" data-testid="siblings-away">{t('admin.scholarship.familyAnswers.siblingsAway', { n: String(app.siblings_finished_away) })}</p>
+                      )}
                       {showLegacySiblings && (
                         <Field label={t('admin.scholarship.siblingsStudying')} value={`${app.siblings_studying_count} — ${t('admin.scholarship.siblingsLegacyNote')}`} />
                       )}

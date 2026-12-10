@@ -26,7 +26,7 @@ const backendRoles = pyChoiceValues(readApi(MODELS), 'ROLE_CHOICES')
 
 describe('ROLE_NAMES vs PartnerAdmin.ROLE_CHOICES', () => {
   test('the parse found a real role list (parse sanity)', () => {
-    expect(backendRoles.length).toBe(10)
+    expect(backendRoles.length).toBe(8)
     expect(backendRoles).toContain('super')
     expect(backendRoles).toContain('source_partner')
     expect(backendRoles).toContain('mentor')

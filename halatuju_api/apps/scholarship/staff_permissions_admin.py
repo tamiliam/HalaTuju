@@ -204,7 +204,7 @@ def v2_editor(target, by=None):
             # S2 / M4a (owner Q1): an org admin card's Organisation admin powers switch and its plain list.
             'org_admin_powers': ({'held': sp.org_admin_powers_on_record(target),
                                   'powers': [code for code, _gates in v2.ORG_ADMIN_POWERS]} if lead else None),
-            'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(target.role, ())),
+            'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(sp.label_of(target.role), ())),
             # M3c (A12): today's keys the viewer cannot give (the v2 ones carry 'not_held').
             'keys_not_held': not_held(editable_keys(), by),
             # M2d D7: the pages short of Scholars for the person as held, for the tab's note at rest.
@@ -238,7 +238,7 @@ def may_edit(target, by):
         return False
     if target.is_super or not target.is_active:
         return False
-    return target.role in sp.TEAM_ROLES or (sp.is_lead_tier(target) and by is not None and by.is_super)
+    return sp.label_of(target.role) in sp.TEAM_ROLES or (sp.is_lead_tier(target) and by is not None and by.is_super)
 
 
 def _refuse_target(target, by):
@@ -247,7 +247,7 @@ def _refuse_target(target, by):
         raise PermissionChangeRefused(
             'own_permissions', 403, 'You cannot change your own permissions.')
     lead_by_super = sp.is_lead_tier(target) and by is not None and by.is_super
-    if target.is_super or (target.role not in sp.TEAM_ROLES and not lead_by_super):
+    if target.is_super or (sp.label_of(target.role) not in sp.TEAM_ROLES and not lead_by_super):
         raise PermissionChangeRefused(
             'not_editable', 400, "An organisation admin's, a super's or a referral partner's "
                                  'permissions are fixed and cannot be edited here.')
@@ -453,6 +453,18 @@ def record(target, before, after, *, by, kind):
         'kind': kind, 'added': [k for k in after if k not in before],
         'removed': [k for k in before if k not in after]})
     return row
+
+
+def record_relabel(target, retired, held, *, by_email, by_role):
+    """S6c (TD-663): the ONE history row a retired label's relabel writes — D3's `retire_legacy_labels` (by the
+    data step) and `staff_lifecycle.change_role`'s pure-relabel switch (by whoever pressed) alike: kind
+    'role_change', `role` = the retired label, `before` == `after` == what they hold. No activity line: what the
+    person can do did not change (a role change that keeps the keys writes no `permissions_changed`)."""
+    from .models import StaffPermissionChange
+    return StaffPermissionChange.objects.create(
+        target=target, target_email=target.email or '', organisation_id=target.owning_organisation_id,
+        kind='role_change', role=retired, before=list(held), after=list(held), changed_by_email=by_email or '',
+        changed_by_role=by_role or '')
 
 
 def history_held(target):

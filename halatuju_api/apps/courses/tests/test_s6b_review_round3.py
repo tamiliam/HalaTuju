@@ -9,6 +9,7 @@ R4  A never-signed-in org_admin invitee sits in no table: `staff_tables.in_admin
 R6  The Staff list counts its sole org admins from the rows it loaded (`sole_org_admin_ids(whole=True)`),
     sound only while it loads every counted org admin of each organisation it lists: pinned here.
 """
+import datetime
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -121,6 +122,11 @@ class R4AnOrgAdminInviteeSitsNowhereTest(TestCase):
     def test_the_invitee_is_not_in_admins_and_lists_no_programme_until_they_arrive(self):
         row = make_admin('org_admin', owning_org=self.org, first_seen_at=None, joined=False,
                          email='r4.oa@example.test', name='ZZ Lead Invitee')
+        # S6c (TD-632): with its open invitation, as a real one has: the first sign-in joins through it, and the
+        # lead tier (so the Admins seat) is that membership row, never the label.
+        Invitation.objects.create(audience='staff', email=row.email, name=row.name, role='org_admin',
+                                  partner_admin=row, organisation=self.org, code='r4-oa',
+                                  expires_at=timezone.now() + datetime.timedelta(days=7))
         self.assertFalse(staff_tables.in_admins(row))
         self.assertEqual(staff_tables.tables(row), ())
         r = authed_client(row).get(self.LANDING)

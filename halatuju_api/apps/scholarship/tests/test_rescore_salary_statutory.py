@@ -118,7 +118,7 @@ class RescoreSalaryStatutoryTest(TestCase):
         doc.refresh_from_db()
         auth = doc.vision_fields['authenticity']
         self.assertEqual((auth['status'], auth['doc_seen'], auth['probability']), ('genuine', 'private', 0.8))
-        self.assertEqual(auth['markers'], {'statutory': 2, 'wage': 0, 'kwsp': False})
+        self.assertEqual(auth['markers'], {'statutory': 2, 'wage': 0, 'kwsp': False, 'voucher_title': False})
         self.assertEqual(auth['rescored']['basis'], 'stored_markers_eye_checked')
         other.refresh_from_db()                                    # not named: not written
         self.assertEqual(other.vision_fields['authenticity']['status'], 'not_salary')

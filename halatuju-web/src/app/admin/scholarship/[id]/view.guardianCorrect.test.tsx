@@ -22,7 +22,7 @@ describe('the Correct action on the parent/guardian phone', () => {
     expect(correct()).toBeTruthy()
   })
 
-  it.each(['admin', 'reviewer', 'qc', 'finance'] as const)('%s is not', async (role) => {
+  it.each(['admin', 'reviewer'] as const)('%s is not', async (role) => {
     renderCockpit({ role, stage: 'awarded' })
     await loaded()
     expect(correct()).toBeNull()

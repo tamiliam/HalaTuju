@@ -34,7 +34,7 @@ describe('the shared-phone flag and Record call', () => {
     expect(recordCall()).toBeTruthy()
   })
 
-  it.each(['admin', 'reviewer', 'qc', 'finance'] as const)('%s may not', async (role) => {
+  it.each(['admin', 'reviewer'] as const)('%s may not', async (role) => {
     renderCockpit({ role, app: flagged() })
     await loaded()
     expect(recordCall()).toBeNull()

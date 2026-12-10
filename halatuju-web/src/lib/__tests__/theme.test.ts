@@ -844,7 +844,7 @@ const CATEGORICAL: Record<string, number> = {
   // course CARD described the same six independently — leaving this file only its language chip.
   'src/components/RequirementsCard.tsx': 1,      // the PISMP medium-of-instruction chip
   // Layer 1 F4 — the admin console's own category palettes.
-  'src/lib/roleBadge.ts': 7,                     // seven staff roles, ONE shared copy
+  'src/lib/roleBadge.ts': 5,                     // five staff roles (finance and qc retired, S6c), ONE shared copy
   'src/app/admin/students/page.tsx': 2,          // which exam a student sat: STPM / SPM
   'src/app/admin/students/[id]/page.tsx': 1,     // the STPM section's chips (no exam-type badge here)
   'src/app/admin/requests/[id]/page.tsx': 1,     // which component a request is about

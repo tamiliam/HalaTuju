@@ -12,24 +12,24 @@
  *
  * ── WHY THESE ARE CATEGORY SWATCHES, NOT TONES ──
  * A role is a KIND of person, not a state. Converting by colour family would have made `org_admin`
- * (amber) a warning and `finance` (emerald) a success — assertions nobody meant. The
+ * (amber) a warning and `partner` a success — assertions nobody meant. The
  * `category-N` family exists for exactly this: colours whose only job is to differ from each other.
  *
- * ⛔ Seven roles, seven DIFFERENT numbers. The unknown-role fallback is GROUND on purpose —
+ * ⛔ Five roles, five DIFFERENT numbers (S6c: `qc` and `finance` are retired; a leftover one reads as Reviewer / Admin). The unknown-role fallback is GROUND on purpose —
  * "no role we recognise" is not a category, and giving it a swatch would make an error look
  * like a valid eighth kind of person.
  */
+import { teamLabelRole } from './staffRole'
+
 export const ROLE_BADGE: Record<string, string> = {
   super: 'bg-category-1-surface text-category-1-ink',
   org_admin: 'bg-category-3-surface text-category-3-ink',
   admin: 'bg-category-8-surface text-category-8-ink',
-  qc: 'bg-category-5-surface text-category-5-ink',
-  finance: 'bg-category-2-surface text-category-2-ink',
   partner: 'bg-category-6-surface text-category-6-ink',
   reviewer: 'bg-category-7-surface text-category-7-ink',
 }
 
 /** The badge classes for a role, or the neutral ground for anything unrecognised. */
 export function roleBadgeClass(role: string): string {
-  return ROLE_BADGE[role] ?? 'bg-ground-100 text-ground-600'
+  return ROLE_BADGE[teamLabelRole(role)] ?? 'bg-ground-100 text-ground-600'
 }

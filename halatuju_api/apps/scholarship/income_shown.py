@@ -56,8 +56,9 @@ REASON_NO_VALUE = 'no_value'                     # EPF: no monthly figure could 
 REASON_LETTER_UNREAD = 'letter_unread'           # support letter: student_verdict != 'ok' (V1 #2)
 REASON_NO_DECLARED_AMOUNT = 'no_declared_amount'  # letter read, but nothing was declared to back
 REASON_SUSPECT = 'suspect'                       # TD-410: flagged as possibly fake (`proof_flagged`)
+REASON_TOO_OLD = 'too_old'                       # job-list split: slip of a recently unemployed member, >12 months
 REASONS = (REASON_NOT_SALARY, REASON_NO_VALUE, REASON_LETTER_UNREAD, REASON_NO_DECLARED_AMOUNT,
-           REASON_SUSPECT,   # + an informal document's own (#374 / 2A, `income_declaration`): what it lacks
+           REASON_SUSPECT, REASON_TOO_OLD,   # + an informal document's own (#374 / 2A, `income_declaration`): what it lacks
            'approval_no_header', 'approval_no_approver', 'approval_no_header_approver', 'approval_unchecked',
            'approval_unreadable')
 
@@ -186,8 +187,17 @@ def income_shown(application, member) -> IncomeShown:
 
     slips = list(ie._cluster_docs(application, member, 'salary_slip'))
     wrong_type = [d for d in slips if not ie._salary_slip_not_wrongtype(d)]
+    # Job-list split: a recently unemployed member's slip older than 12 months is not usable
+    # paper (freshness.slip_too_old_for_member); it reads as missing, so the ask stays. Review
+    # round 1 (F3): it is named with REASON_TOO_OLD, one reason per slip: a wrong-type one keeps
+    # REASON_NOT_SALARY (it is no payslip at all); a flagged one reads too_old, since no stamp or
+    # approver can make it count (F4: read for *member*, so a blank-tagged slip is caught too).
+    from .income_engine.freshness import slip_too_old_for_member
+    too_old = [d for d in slips if slip_too_old_for_member(application, d, member=member)]
+    slips = [d for d in slips if d not in too_old]
     usable_slips = [d for d in slips if not proof_flagged(d, 'salary_slip')]       # TD-410
     unusable += _unusable(wrong_type, 'salary_slip', REASON_NOT_SALARY)
+    unusable += _unusable([d for d in too_old if d not in wrong_type], 'salary_slip', REASON_TOO_OLD)
     unusable += _flagged([d for d in slips if d not in usable_slips and d not in wrong_type], 'salary_slip')
     from .income_declaration import is_declaration
     forms = [d for d in usable_slips if is_declaration(d)]                         # an approved declaration
@@ -256,9 +266,9 @@ def student_income_members(application):
     costs three queries only when such a member exists — whereas a key the screen wanted and did
     not get degrades an earner silently to the presence reading this whole module replaced.
     """
-    from .income_engine import _MEMBER_ORDER
+    from .income_engine import _MEMBER_ORDER, working_members
     declared = getattr(application, 'income_declared', None)
-    chosen = set(getattr(application, 'income_working_members', None) or ())
+    chosen = set(working_members(application))     # family list P2: worked out on undecided cases
     if isinstance(declared, dict):
         chosen |= {m for m, amount in declared.items() if amount}
     return [m for m in _MEMBER_ORDER if m in chosen]

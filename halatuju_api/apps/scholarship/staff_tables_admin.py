@@ -82,7 +82,7 @@ NOT_ARRIVED = 'not_arrived'       # M1a: "No group" only for somebody who has si
 REVOKED_NOT_ARRIVED = 'not_arrived_revoked'   # the row's tip only: revoked before ever signing in
 
 #: T3: the staff roles that may leave their last STAFF table and stay on as a mentor login. Never
-#: `org_admin` (the lead never leaves Admins), never `finance` (it cannot mentor: `mentors_now` is false).
+#: `org_admin` (the lead never leaves Admins); a leftover `finance` row is not listed, as at S6b (unchanged).
 TO_MENTOR_ROLES = ('admin', 'reviewer', 'qc')
 
 Refused = PermissionChangeRefused
@@ -141,12 +141,12 @@ def table_presets(target):
     from . import staff_permissions_admin as spa
     v2 = spa._v2()
     shown = {ADMINS: ADMIN_TABLE_KEYS, REVIEWERS: REVIEWER_TABLE_KEYS}
-    preset = sp.preset_for(target.role)
+    preset = sp.preset_for(sp.label_of(target.role))   # S6c: a leftover retired label reads as its successor
     out = {}
     for table, keys in shown.items():
         mine = [k for k in preset if k in keys]
         out[table] = mine or [k for k in ADD_KEYS[table] if k in keys]
-    out[ADMINS] += list(v2.V2_PRESETS.get(target.role, v2.ADMIN_PRESET_V2))
+    out[ADMINS] += list(v2.V2_PRESETS.get(sp.label_of(target.role), v2.ADMIN_PRESET_V2))
     return out
 
 
@@ -172,7 +172,7 @@ def _refuse_basic(target, remove=False):
     """``remove`` (M2c, owner R3): a suspended person may still be REMOVED from a group, under the same work
     checks; an Add (and the permission editor's own `_refuse_target`) still refuses `not_active`."""
     from apps.courses import staff_permissions as sp
-    if target.is_super or not (target.role in sp.TEAM_ROLES or target.role == sp.LEAD_ROLE
+    if target.is_super or not (sp.label_of(target.role) in sp.TEAM_ROLES or target.role == sp.LEAD_ROLE
                                or target.is_mentor or target.is_member):   # M1a: "No group" joins one
         raise Refused('not_eligible', 400, 'Only a member of this organisation’s team can sit in a table.')
     if not target.is_active and not remove:
@@ -275,22 +275,21 @@ def _plan_remove(target, table, open_n, to_no_group=False):
                 'stored': spa._v2().org_admin_list(target, review=False), 'lead': True}
     if table == REVIEWERS:
         after = table_keys(target, ADMINS)        # exactly the Admins table's keys
-        role = 'admin' if target.role in ('reviewer', 'qc') else target.role
+        role = 'admin' if sp.label_of(target.role) == 'reviewer' else sp.label_of(target.role)
     else:
         gone = set(table_keys(target, ADMINS))
         after = [k for k in before if k not in gone]
-        role = target.role
-        if target.role in ('admin', 'finance'):
-            role = 'qc' if 'qc' in after else 'reviewer'
+        # S6c (TD-663): never a retired label written; a QC person is a Reviewer holding `qc`
+        role = 'reviewer' if sp.label_of(target.role) == 'admin' else sp.label_of(target.role)
     after = list(sp._ordered(after))
     return {'role': role, 'before': before, 'after': after, 'stored': _stored_set(role, after)}
 
 
 def _v2_part(target, table, action, out):
     """M2b D8: the stored v2 page keys a table change leaves, appended to the plan's `before` / `after`
-    (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin`,
-    adds `ADMIN_PRESET_V2`; leaving Admins (a Remove from it, or becoming a mentor login / "No group")
-    strips every v2 key; anything else keeps them. The lead tier stores none. S6a: a team role always
+    (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin` (S6c: not a
+    leftover `finance` row, already read as `admin`, where it is only a relabel), adds `ADMIN_PRESET_V2`; leaving
+    Admins (a Remove from it, or becoming a mentor login / "No group") strips every v2 key; anything else keeps them. The lead tier stores none. S6a: a team role always
     stores the list; NULL only for a mentor login or "No group" (no key at all). True when the admin work
     pages become stored (the confirm's `opens_admin_pages`)."""
     from apps.courses import staff_permissions as sp
@@ -301,7 +300,7 @@ def _v2_part(target, table, action, out):
     before_v2 = [] if (target.is_mentor or target.is_member) else list(v2.stored_v2(target))
     if out.get('to_mentor') or out.get('to_member') or (action == 'remove' and table == ADMINS):
         after_v2 = []
-    elif (action == 'add' and table == ADMINS) or (out['role'] == 'admin' and out['role'] != target.role):
+    elif (action == 'add' and table == ADMINS) or (out['role'] == 'admin' != sp.label_of(target.role)):
         after_v2 = list(v2.v2_order({*before_v2, *v2.ADMIN_PRESET_V2}))
     else:
         after_v2 = before_v2

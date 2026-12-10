@@ -322,12 +322,13 @@ class TestFinanceRoleInvites(_Base):
         self.assertEqual((a.role, a.permissions, a.invitations.get().role), ('member', [], 'admin'))
         self.assertEqual(a.owning_organisation_id, self.bp.id)   # caller's org, forced
 
-    def test_super_invites_finance(self):
-        r = self._invite('super-uid', {'email': 'sfin@x.com', 'name': 'S Fin', 'role': 'finance',
+    def test_a_super_can_no_longer_invite_finance(self):
+        # S6c (TD-663): `finance` is a retired label. A super's request for it is refused plainly (part 2d: never
+        # the forgiving Reviewer default) and nobody is written (before: 201, a finance invitation).
+        r = self._invite('super-uid', {'email': 'sfin@example.test', 'name': 'S Fin', 'role': 'finance',
                                        'org_id': self.bp.id})
-        self.assertEqual(r.status_code, 201)
-        a = PartnerAdmin.objects.get(email='sfin@x.com')   # S6b: bare till sign-in; the invitation has the role
-        self.assertEqual((a.role, a.invitations.get().role), ('member', 'finance'))
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_invitable'))
+        self.assertFalse(PartnerAdmin.objects.filter(email='sfin@example.test').exists())
 
     def test_a_finance_admin_cannot_invite_anyone(self):
         PartnerAdmin.objects.create(
