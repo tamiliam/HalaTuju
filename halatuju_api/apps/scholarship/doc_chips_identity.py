@@ -114,9 +114,13 @@ def ic_student_action(key, state, reason, capped):
 # ── request #90 P2f1: the earner's IC under key document v1.2, SHADOW ONLY ──────────────────
 # Nothing live calls it. Inside this module a v11 function never calls another v11 function by name (the
 # shadow scan, ``tests/test_req90_shadow_no_live_change.py``, reads every ``v11_*`` name of this module).
-NOT_PRINTED_REASON = 'not_printed'   # the income document prints no IC number: grey, Name then weight 2
-NAME_LINK_REASON = 'match'       # the father / brother / sister name link holds
-NO_NAME_LINK_REASON = 'mismatch'
+_V12_NOT_PRINTED = 'not_printed'   # the income document prints no IC number: grey, Name then weight 2
+_V12_NOT_COMPARED = 'not_compared'  # route 3: the support letter is not compared with this card (grey)
+_V12_UNREADABLE = 'unreadable'     # the income document is there, its value was not read (red, line 660)
+_V12_WAITING = 'pending'           # principle 10 (lines 95, 675): still being read, no colour (grey)
+_V12_NAME_LINK = 'match'           # the father / brother / sister name link holds
+_V12_NO_NAME_LINK = 'mismatch'
+_V12_READ_WORDS = frozenset({'match', 'mismatch'})
 _SIBLING = frozenset({'brother', 'sister'})
 
 
@@ -135,25 +139,55 @@ def _v12_link_row(c):
     member = _word(_get(c, 'member'))
     ns = _word(_get(c, 'name_status'))
     if ns == 'match':
-        return ('relationship', 'verified', NAME_LINK_REASON, False)
+        return ('relationship', 'verified', _V12_NAME_LINK, False)
     if ns == 'mismatch':
-        return ('relationship', 'partial' if member in _SIBLING else 'not', NO_NAME_LINK_REASON, False)
+        return ('relationship', 'partial' if member in _SIBLING else 'not', _V12_NO_NAME_LINK, False)
     return ('relationship', 'unknown', ns or '', False)
 
 
-def v11_parent_ic_rows(doc, c, officer=False):
+def _v12_still_reading(doc, c):
+    """True while the card is still being read (review r1 S3, as P2a's ``card_chips.ic_entry``): the read is
+    deferred for a second opinion (``deferred``), or the served ``vision_run_at`` is empty with no read error."""
+    if _truthy(_get(c, 'deferred')):
+        return True
+    return (isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at']
+            and not _trim(_get(doc, 'vision_error')))
+
+
+def _v12_unread_proof_row(c, key):
+    """The row when the income document IS there (``proof_kind``) but the raw ``proof_*`` word is 'no_ref'
+    (that field was not read off it). Review r1 M2: Name RED 'unreadable' (a must-have value that cannot be
+    read, line 660). IC No GREY 'not_printed' only when the document WAS read (its name was compared) and
+    simply prints no number; else RED 'unreadable' too. On a chain-verified earner the engine itself turns a
+    mismatch into 'no_ref' (``identity_checks``), so there the row stays GREY 'no_ref' (nothing to tell)."""
+    if _truthy(_get(c, 'chain_verified')):
+        return (key, 'unknown', 'no_ref', False)
+    if key == 'ic_no' and _word(_get(c, 'proof_name_status')) in _V12_READ_WORDS:
+        return (key, 'unknown', _V12_NOT_PRINTED, False)
+    return (key, 'not', _V12_UNREADABLE, False)
+
+
+def v11_parent_ic_rows(doc, c, officer=False, informal=False):
     """SHADOW (request #90 P2f1): an earner's IC under key document v1.2 (lines 412-581 the income chips,
     483-536 Relationship, 523 show on both / score once, 656-706 line 660 unreadable = red).
 
     - Type: the genuineness chip, as today; a red Type caps Name and IC No red.
-    - Name and IC No against the STR or the income document (``proof_kind``). Before that document is
-      uploaded (no ``proof_kind``): both GREY 'no_ref' (nothing to compare yet).
-    - A must-have value that cannot be read is RED 'not_readable' (today amber): the card not readable,
-      or no IC number read on it.
+    - Still being read (``deferred``, or an empty served ``vision_run_at``): Name and IC No GREY 'pending'
+      (Waiting, principle 10), never red (review r1 S3).
+    - A must-have value that cannot be read is RED 'not_readable' (today amber): the card read and not
+      readable, or no IC number read on it.
+    - Name and IC No against the STR or the payslip / EPF (``proof_kind``). No income document to compare
+      with yet (no ``proof_kind``): both GREY 'no_ref' (line 523: "Before the STR is uploaded, the parent
+      IC's Name and IC No stay grey"). Review r1 M1: on route 3 (an informal earner, proved by a support
+      letter) ``proof_kind`` is ALWAYS empty, because the engine never compares the card with the support
+      letter; no served fact on this payload tells route 3 apart (``income_route`` is only 'str' / 'salary',
+      per household). So the CALLER says so (``informal=True``, from the earner's documents) and both rows
+      are GREY 'not_compared' (not compared yet), not 'no_ref'. Needs a served field (P2f2): the support
+      letter as a ``proof_kind`` with its own ``proof_*`` words.
+    - The income document there but the field not read off it (raw ``proof_*`` 'no_ref'):
+      ``_v12_unread_proof_row`` (review r1 M2: Name red; IC No grey 'not_printed' only when it was read).
     - A mismatch is RED on both documents (the raw ``proof_*`` word, even where today's display word is not
       red); it is scored once, here.
-    - The income document prints no IC number (``proof_nric_status`` 'no_ref' with a proof): IC No GREY
-      'not_printed'. The card points then give Name weight 2 (a grey IC No row, as ``slip_ic_not_captured``).
     - Wrong card: AMBER 'wrong_card', as today.
     - Relationship (officer, as today: no Type chip, not a wrong card, a father / brother / sister): the name
       link (``_v12_link_row``). For a father with a birth certificate, the certificate's chip is the one the
@@ -163,21 +197,23 @@ def v11_parent_ic_rows(doc, c, officer=False):
     wrong = wrong_card(c)
     no_number = 'nric' in c and not _trim(_get(c, 'nric'))
     proof = _word(_get(c, 'proof_kind'))
+    waiting = _v12_still_reading(doc, c)
     for key, display, raw in _PROOF_FIELDS:
         if cap:
             rows.append((key, 'not', gf['reason'], True))
+        elif waiting:
+            rows.append((key, 'unknown', _V12_WAITING, False))
         elif not readable or (key == 'ic_no' and no_number):
             rows.append((key, 'not', NOT_READABLE_REASON, False))
         elif wrong:
             rows.append((key, 'partial', WRONG_CARD_REASON, False))
         elif not proof:
-            rows.append((key, 'unknown', 'no_ref', False))
+            rows.append((key, 'unknown', _V12_NOT_COMPARED if informal else 'no_ref', False))
+        elif _word(_get(c, raw)) == 'no_ref':
+            rows.append(_v12_unread_proof_row(c, key))
         else:
             w = _v12_proof_word(c, display, raw)
-            if key == 'ic_no' and w == 'no_ref':
-                rows.append((key, 'unknown', NOT_PRINTED_REASON, False))
-            else:
-                rows.append((key, _PROOF.get(w, 'unknown'), w or '', False))
+            rows.append((key, _PROOF.get(w, 'unknown'), w or '', False))
     if officer and gf is None and not wrong and _word(_get(c, 'member')) in _PATRONYMIC_MEMBER:
         rows.append(_v12_link_row(c))
     return rows

@@ -70,12 +70,42 @@ class DateRowTests(SimpleTestCase):
         with _today():
             self.assertEqual(D.v11_income_proof_rows(doc)[1], ('ic_no', 'partial', 'unreadable', False))
 
-    def test_wrong_type_caps_name_and_ic_not_date(self):
+    def test_wrong_type_does_not_cap_name_ic_or_date_r1_s5(self):
+        """Review r1 S5 (replaces the r0 literal that capped Name and IC No): the key document is silent, so
+        the v1.2 rows follow the live request #88 rule: the red Type alone carries the problem."""
         doc = dict(slip(), authenticity={'status': 'not_salary_slip'})
         with _today():
             self.assertEqual(D.v11_income_proof_rows(doc), [
-                ('type', 'not', 'not_salary_slip', False), ('name', 'not', 'not_salary_slip', True),
-                ('ic_no', 'not', 'not_salary_slip', True), ('date', 'verified', 'current', False)])
+                ('type', 'not', 'not_salary_slip', False), ('name', 'verified', 'match', False),
+                ('ic_no', 'verified', 'match', False), ('date', 'verified', 'current', False)])
+
+    def test_raw_mismatch_beats_a_softer_display_word_r1_s6(self):
+        doc = slip(name_status='mismatch', display_name_status='close',
+                   nric_status='mismatch', display_nric_status='close')
+        with _today():
+            self.assertEqual(D.v11_income_proof_rows(doc)[:2], [
+                ('name', 'not', 'mismatch', False), ('ic_no', 'not', 'mismatch', False)])
+            # live unchanged: the display word still sets today's chip
+            self.assertEqual(D.fact_chips(doc)[0]['state'], 'amber')
+
+    def test_epf_year_only_date_r1_s7(self):
+        table = (('2024', ('date', 'not', 'stale', False)),          # 2 years before 2026: red
+                 ('2023', ('date', 'not', 'stale', False)),
+                 ('2025', ('date', 'partial', 'unknown', False)),     # may be under 12 months: amber
+                 ('2026', ('date', 'partial', 'unknown', False)),
+                 ('2027', ('date', 'partial', 'future', False)))
+        for value, want in table:
+            doc = {'doc_type': 'epf', 'income_proof_check': {
+                'name_status': 'match', 'nric': NRIC, 'nric_status': 'match',
+                'points': [{'key': 'statementDate', 'value': value}]}}
+            with self.subTest(value=value), _today():
+                self.assertEqual(D.v11_income_proof_rows(doc)[-1], want)
+
+    def test_future_period_with_no_upload_date_is_amber_r1_s8(self):
+        with _today():
+            self.assertEqual(D.v11_income_proof_rows(slip('Jul 2026'))[-1], ('date', 'partial', 'future', False))
+            self.assertEqual(D.v11_income_proof_rows(slip('Dec 2026'))[-1], ('date', 'partial', 'future', False))
+            self.assertEqual(D.v11_income_proof_rows(slip('Jun 2026'))[-1], ('date', 'verified', 'current', False))
 
     def test_live_date_rule_unchanged_never_red(self):
         with _today():
@@ -121,7 +151,81 @@ class StrTests(SimpleTestCase):
 def support(**check):
     c = {'name': 'TEST EARNER ONE', 'amount': 'RM800', 'kind': 'employer_letter', 'read_status': 'read'}
     c.update(check)
-    return {'doc_type': 'income_support_doc', 'support_doc_check': c, 'vision_fields': {'nric': NRIC}}
+    # review r1 M3: the read number sits in vision_fields['fields'] (as the stored read), not at the top
+    return {'doc_type': 'income_support_doc', 'support_doc_check': c,
+            'vision_fields': {'student_verdict': 'ok', 'fields': {'nric': NRIC}}}
+
+
+def approval(**fields):
+    """A support letter whose served read carries the approval fields (invented values)."""
+    doc = support()
+    doc['vision_fields']['fields'].update(fields)
+    return doc
+
+
+SIGNED_AND_STAMPED = {'issuer_header': 'INVENTED TRADING SDN BHD', 'approver_name': 'INVENTED MANAGER',
+                      'has_signature': 'yes', 'has_stamp': 'yes'}
+
+
+class SupportDocReviewR1Tests(SimpleTestCase):
+    def test_nested_number_is_read_r1_m3(self):
+        self.assertEqual(D.v11_support_doc_rows(support())[2], ('ic_no', 'unknown', 'not_compared', False))
+        flat = dict(support(), vision_fields={'student_verdict': 'ok', 'nric': NRIC})   # top level: not the read
+        self.assertEqual(D.v11_support_doc_rows(flat)[2], ('ic_no', 'unknown', 'not_printed', False))
+
+    def test_letter_with_no_stamp_or_signature_is_red_r1_s1(self):
+        for missing in ({'has_signature': 'no'}, {'has_signature': 'no', 'has_stamp': 'no'},
+                        {'issuer_header': '', 'has_stamp': 'no'}, {'approver_name': ''}):
+            with self.subTest(missing=missing):
+                doc = approval(**{**SIGNED_AND_STAMPED, **missing})
+                self.assertEqual(D.v11_support_doc_rows(doc)[0], ('type', 'not', 'unapproved', False))
+
+    def test_the_line_550_example(self):
+        """Key document line 550: an informal letter with no stamp or signature, Type red: 2 x 3 = 6, Can't
+        verify. The Type row is red; Name and IC No keep their own (grey, weight 0) rows."""
+        doc = approval(issuer_header='', approver_name='', has_signature='no', has_stamp='no')
+        rows = D.v11_support_doc_rows(doc)
+        self.assertEqual(rows, [('type', 'not', 'unapproved', False), ('name', 'unknown', 'not_compared', False),
+                                ('ic_no', 'unknown', 'not_compared', False)])
+        self.assertEqual(D.STATES[rows[0][1]], 'red')
+
+    def test_signed_and_stamped_letter_is_green(self):
+        self.assertEqual(D.v11_support_doc_rows(approval(**SIGNED_AND_STAMPED))[0],
+                         ('type', 'verified', 'ok', False))
+        # the older one-word mark, a stamp with a named signer standing in for the letterhead
+        old = approval(approver_name='INVENTED KETUA', has_stamp_or_signature='both')
+        self.assertEqual(D.v11_support_doc_rows(old)[0], ('type', 'verified', 'ok', False))
+
+    def test_a_bank_statement_is_exempt(self):
+        doc = support(kind='bank_statement', issuer='INVENTED BRANCH MAYBANK BERHAD')
+        doc['vision_fields']['fields'].update({'has_signature': 'no', 'has_stamp': 'no'})
+        self.assertEqual(D.v11_support_doc_rows(doc)[0], ('type', 'verified', 'ok', False))
+        # a self-typed "bank statement" that names no known bank is a letter: no stamp, red
+        doc = support(kind='bank_statement', issuer='PENYATA BANK')
+        doc['vision_fields']['fields'].update({'has_signature': 'no', 'has_stamp': 'no'})
+        self.assertEqual(D.v11_support_doc_rows(doc)[0], ('type', 'not', 'unapproved', False))
+
+    def test_grey_only_when_no_approval_read_is_served(self):
+        self.assertEqual(D.v11_support_doc_rows(support())[0], ('type', 'unknown', 'not_compared', False))
+
+    def test_a_red_genuineness_chip_wins_then_unapproved_beats_amber(self):
+        doc = dict(approval(has_signature='no'), authenticity={'status': 'not_income_support_doc'})
+        self.assertEqual(D.v11_support_doc_rows(doc)[0], ('type', 'not', 'not_income_support_doc', False))
+        doc = dict(approval(**{**SIGNED_AND_STAMPED, 'has_signature': 'no'}), authenticity={'status': 'suspect'})
+        self.assertEqual(D.v11_support_doc_rows(doc)[0], ('type', 'not', 'unapproved', False))
+        doc = dict(approval(**SIGNED_AND_STAMPED), authenticity={'status': 'suspect'})
+        self.assertEqual(D.v11_support_doc_rows(doc)[0], ('type', 'partial', 'suspect', False))
+
+    def test_waiting_is_grey_pending_never_red_r1_s3(self):
+        pending = [('type', 'unknown', 'pending', False), ('name', 'unknown', 'pending', False),
+                   ('ic_no', 'unknown', 'pending', False)]
+        no_verdict = dict(support(read_status='unread'), vision_fields={})
+        self.assertEqual(D.v11_support_doc_rows(no_verdict), pending)
+        not_run = dict(support(read_status='unread'), vision_run_at=None)
+        self.assertEqual(D.v11_support_doc_rows(not_run), pending)
+        # a read that FAILED (an error is served) is red, not waiting
+        failed = dict(support(read_status='unread'), vision_fields={}, vision_error='InventedError')
+        self.assertEqual([r[1:3] for r in D.v11_support_doc_rows(failed)], [('not', 'unreadable')] * 3)
 
 
 class SupportDocTests(SimpleTestCase):
@@ -136,7 +240,7 @@ class SupportDocTests(SimpleTestCase):
             ('ic_no', 'not', 'unreadable', False)])
 
     def test_no_name_red_no_ic_grey(self):
-        doc = dict(support(name=''), vision_fields={})
+        doc = dict(support(name=''), vision_fields={'student_verdict': 'ok'})   # read (r1 S3), no number
         self.assertEqual(D.v11_support_doc_rows(doc)[1:], [
             ('name', 'not', 'unreadable', False), ('ic_no', 'unknown', 'not_printed', False)])
 
@@ -173,6 +277,48 @@ class WithinLimitTests(SimpleTestCase):
     def test_no_limit_is_grey(self):
         self.assertEqual(self._row([{'amount': 1, 'state': 'read'}], limit=None),
                          (('withinLimit', 'unknown', 'not_compared', False), False))
+
+    # review r1 S2: never a false green
+    UNREADABLE = (('withinLimit', 'not', 'unreadable', False), False)
+
+    def test_nan_inf_and_negative_amounts_are_red(self):
+        for bad in (float('nan'), float('inf'), float('-inf'), -100, 'nan', 'inf', '-50', True):
+            with self.subTest(bad=bad):
+                self.assertEqual(self._row([{'amount': 1000, 'state': 'read'}, {'amount': bad, 'state': 'read'}]),
+                                 self.UNREADABLE)
+
+    def test_unknown_or_missing_state_is_red(self):
+        for item in ({'amount': 1000}, {'amount': 1000, 'state': 'guess'}, {'amount': 1000, 'state': None}):
+            with self.subTest(item=item):
+                self.assertEqual(self._row([item]), self.UNREADABLE)
+
+    def test_empty_items_are_grey(self):
+        for items in ([], None, ['not a dict']):
+            with self.subTest(items=items):
+                self.assertEqual(self._row(items), (('withinLimit', 'unknown', 'not_compared', False), False))
+
+    def test_text_amounts(self):
+        self.assertEqual(self._row([{'amount': 'RM1,000.50', 'state': 'read'}, {'amount': '800', 'state': 'read'}]),
+                         (('withinLimit', 'verified', 'ok', False), False))
+        self.assertEqual(self._row([{'amount': 'RM5,000.01', 'state': 'read'}]),
+                         (('withinLimit', 'not', 'over_limit', False), True))
+        for junk in ('about RM800', 'RM 8OO', '1.000,00', ''):
+            with self.subTest(junk=junk):
+                self.assertEqual(self._row([{'amount': junk, 'state': 'read'}]), self.UNREADABLE)
+
+    def test_limit_none_or_junk_is_grey(self):
+        for limit in (None, float('nan'), -1, 'no limit'):
+            with self.subTest(limit=limit):
+                self.assertEqual(self._row([{'amount': 1, 'state': 'read'}], limit=limit),
+                                 (('withinLimit', 'unknown', 'not_compared', False), False))
+
+    def test_a_sum_exactly_on_the_limit_is_green(self):
+        """The stated choice: ON the limit is not OVER it (line 477 names only under = green and over = Rule
+        not met), as the live engine's ``<=``."""
+        self.assertEqual(self._row([{'amount': 2500, 'state': 'read'}, {'amount': 'RM2,500', 'state': 'read'}]),
+                         (('withinLimit', 'verified', 'ok', False), False))
+        self.assertEqual(self._row([{'amount': 4000, 'state': 'unsure', 'worst': 5000}]),
+                         (('withinLimit', 'partial', 'uncertain', False), False))
 
 
 def parent(member='mother', **check):
@@ -231,6 +377,39 @@ class EarnerIcTests(SimpleTestCase):
         doc, c = parent(readable=False)
         self.assertEqual(I.parent_ic_rows(doc, c)[0], ('name', 'partial', 'not_readable', False))
 
+    def test_route_3_earner_with_a_support_letter_is_grey_not_compared_r1_m1(self):
+        """The engine never compares the card with the support letter, so proof_kind is empty; the caller
+        says the earner is informal (no served fact on this payload tells route 3 apart: a P2f2 gap)."""
+        doc, c = parent(proof_kind='', proof_name_status='no_ref', proof_nric_status='no_ref')
+        self.assertEqual(I.v11_parent_ic_rows(doc, c, informal=True), [
+            ('name', 'unknown', 'not_compared', False), ('ic_no', 'unknown', 'not_compared', False)])
+        # before any income document on routes 1 and 2: still 'no_ref' (line 523)
+        self.assertEqual(I.v11_parent_ic_rows(doc, c)[0], ('name', 'unknown', 'no_ref', False))
+
+    def test_a_proof_present_but_unread_r1_m2(self):
+        doc, c = parent(proof_kind='salary_slip', proof_name_status='no_ref', proof_nric_status='no_ref')
+        self.assertEqual(I.v11_parent_ic_rows(doc, c), [
+            ('name', 'not', 'unreadable', False), ('ic_no', 'not', 'unreadable', False)])
+        # read (the name was compared) but no number printed: IC No grey not_printed
+        doc, c = parent(proof_kind='salary_slip', proof_name_status='mismatch', proof_nric_status='no_ref')
+        self.assertEqual(I.v11_parent_ic_rows(doc, c), [
+            ('name', 'not', 'mismatch', False), ('ic_no', 'unknown', 'not_printed', False)])
+        # a chain-verified earner: the engine turns a mismatch into no_ref, so nothing to tell (grey)
+        doc, c = parent(proof_kind='str', proof_name_status='no_ref', proof_nric_status='no_ref',
+                        chain_verified=True)
+        self.assertEqual(I.v11_parent_ic_rows(doc, c), [
+            ('name', 'unknown', 'no_ref', False), ('ic_no', 'unknown', 'no_ref', False)])
+
+    def test_waiting_card_is_grey_pending_never_red_r1_s3(self):
+        pending = [('name', 'unknown', 'pending', False), ('ic_no', 'unknown', 'pending', False)]
+        doc, c = parent(readable=False, deferred=True)
+        self.assertEqual(I.v11_parent_ic_rows(doc, c), pending)
+        doc, c = parent(readable=False, nric='')
+        self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_run_at=None), c), pending)
+        # a read that failed is not waiting: red as before
+        self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_run_at=None, vision_error='InventedError'), c),
+                         [('name', 'not', 'not_readable', False), ('ic_no', 'not', 'not_readable', False)])
+
 
 class RelationshipBandTests(SimpleTestCase):
     def test_band_table(self):
@@ -239,14 +418,14 @@ class RelationshipBandTests(SimpleTestCase):
                  (6, ('not', 'cannot_verify')), (9, ('not', 'cannot_verify')))
         for points, want in table:
             with self.subTest(points=points):
-                self.assertEqual(R.v12_band(points), want)
+                self.assertEqual(R._v12_band(points), want)
 
     def test_side_points(self):
-        self.assertEqual(R.v12_side_points('match'), (0, [('name', 'verified'), ('ic_no', 'verified')]))
-        self.assertEqual(R.v12_side_points('check_name')[0], 3)
-        self.assertEqual(R.v12_side_points('check_near', ic_printed=False), (2, [('name', 'partial')]))
-        self.assertEqual(R.v12_side_points('mismatch', ic_printed=False)[0], 6)
-        self.assertEqual(R.v12_side_points('no_ref'), (None, []))
+        self.assertEqual(R._v12_side_points('match'), (0, [('name', 'verified'), ('ic_no', 'verified')]))
+        self.assertEqual(R._v12_side_points('check_name')[0], 3)
+        self.assertEqual(R._v12_side_points('check_near', ic_printed=False), (2, [('name', 'partial')]))
+        self.assertEqual(R._v12_side_points('mismatch', ic_printed=False)[0], 6)
+        self.assertEqual(R._v12_side_points('no_ref'), (None, []))
 
 
 def bc(**check):
@@ -258,21 +437,21 @@ def bc(**check):
 class BirthCertificateTests(SimpleTestCase):
     def test_the_key_document_example_green_with_note(self):
         _, c = bc(child_status='check_name')
-        self.assertEqual(R.v12_bc_relationship(c, 'mother'), {
+        self.assertEqual(R._v12_bc_relationship(c, 'mother'), {
             'row': ('relationship', 'verified', 'close', False), 'points': 3,
             'note': "Child name differs from the student's IC; IC No matches exactly."})
 
     def test_name_amber_ic_red_is_amber(self):
         _, c = bc(mother_status='check')
-        self.assertEqual(R.v12_bc_relationship(c, 'mother')['row'], ('relationship', 'partial', 'uncertain', False))
+        self.assertEqual(R._v12_bc_relationship(c, 'mother')['row'], ('relationship', 'partial', 'uncertain', False))
 
     def test_no_mother_ic_printed_name_weight_2(self):
         _, c = bc(mother_status='check_near', mother_nric='')
-        self.assertEqual(R.v12_bc_relationship(c, 'mother')['points'], 2)
+        self.assertEqual(R._v12_bc_relationship(c, 'mother')['points'], 2)
 
     def test_no_father_named_is_red(self):
         _, c = bc()
-        self.assertEqual(R.v12_bc_relationship(c, 'father')['row'], ('relationship', 'not', 'no_father', False))
+        self.assertEqual(R._v12_bc_relationship(c, 'father')['row'], ('relationship', 'not', 'no_father', False))
 
     def test_rows_unreadable_all_red(self):
         doc, c = bc(unreadable=True)
@@ -317,3 +496,41 @@ class BestPaperTests(SimpleTestCase):
 
     def test_no_paper_is_red(self):
         self.assertEqual(R.v11_best_relationship([]), ('relationship', 'not', 'not_found', False))
+
+    def test_an_uncapped_red_row_beats_a_capped_row(self):
+        capped = [('relationship', 'not', 'not_birth_certificate', True)]
+        red = [('relationship', 'not', 'cannot_verify', False)]
+        self.assertEqual(R.v11_best_relationship([capped, red]), ('relationship', 'not', 'cannot_verify', False))
+        self.assertEqual(R.v11_best_relationship([red, capped]), ('relationship', 'not', 'cannot_verify', False))
+
+    def test_same_reason_the_cheaper_colour_wins(self):
+        father = [('relationship', 'not', 'mismatch', False)]
+        sibling = [('relationship', 'partial', 'mismatch', False)]
+        self.assertEqual(R.v11_best_relationship([father, sibling]), ('relationship', 'partial', 'mismatch', False))
+
+
+class OpenSideTests(SimpleTestCase):
+    """Review r1: a side with nothing to compare (grey / unknown) never lets the Relationship chip go green."""
+
+    def test_birth_certificate_with_one_side_grey_or_unknown(self):
+        for word in ('no_ref', 'pending', 'unknown', ''):
+            with self.subTest(word=word):
+                _, c = bc(mother_status=word)
+                self.assertEqual(R._v12_bc_relationship(c, 'mother'), {
+                    'row': ('relationship', 'unknown', 'no_ref', False), 'points': None, 'note': ''})
+
+    def test_one_side_grey_and_the_other_amber_or_red_still_shows(self):
+        _, c = bc(child_status='mismatch', mother_status='no_ref')
+        self.assertEqual(R._v12_bc_relationship(c, 'mother')['row'], ('relationship', 'not', 'cannot_verify', False))
+        _, c = bc(child_status='check_both', mother_status='pending')
+        self.assertEqual(R._v12_bc_relationship(c, 'mother')['row'], ('relationship', 'partial', 'uncertain', False))
+
+    def test_guardianship_letter_whose_guardian_has_no_number(self):
+        c = {'guardian_status': 'check_near', 'guardian_nric': '', 'ward_status': 'match', 'unreadable': False}
+        self.assertEqual(R._v12_guardianship_relationship(c), {
+            'row': ('relationship', 'verified', 'close', False), 'points': 2,
+            'note': "Guardian name is close to the guardian's IC."})
+        c = dict(c, guardian_status='mismatch')
+        self.assertEqual(R._v12_guardianship_relationship(c)['row'], ('relationship', 'not', 'cannot_verify', False))
+        c = dict(c, guardian_status='no_ref')
+        self.assertEqual(R._v12_guardianship_relationship(c)['row'], ('relationship', 'unknown', 'no_ref', False))

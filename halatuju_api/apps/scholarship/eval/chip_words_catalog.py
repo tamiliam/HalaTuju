@@ -144,9 +144,9 @@ def _families():
             ('type', 'name', 'icNo', 'date') + _INCOME_POINTS,
             # doc_chips._slip_date_status: current / older / future / unknown; figure_refused (officer amount chip)
             # shadow, request #90 P2f1 (v1.2 income chips): stale (an old Date), the Within-limit words
-            # (doc_chips.WITHIN_LIMIT_REASONS: ok / uncertain / unreadable / over_limit)
+            # (doc_chips.V11_WITHIN_LIMIT_REASONS: ok / uncertain / unreadable / over_limit / not_compared)
             _s(_ENGINE, gen, ('current', 'older', 'future', 'unknown', 'figure_refused', 'wrong_doc'),
-               ('stale',), doc_chips.WITHIN_LIMIT_REASONS),
+               ('stale',), doc_chips.V11_WITHIN_LIMIT_REASONS),
             [I + k for k in ('type', 'name', 'icNo', 'date') + _INCOME_POINTS] + [_D + 'incomeProofCheck.fromDoc']),
         # doc_chips_student._supporting_checklist: the soft chip of EVERY other listed document. assist =
         # vision_fields.student_verdict (vision/judge.py: ok / name_mismatch / address_mismatch /
@@ -155,7 +155,11 @@ def _families():
         'support_doc': _fam(
             ('evidence', 'amount'), ('assist', 'match'),
             _s(_ENGINE, ('read', 'unread', 'ok', 'review_manually', 'unreadable', 'wrong_doc', 'not_found', 'found',
-                         'name_mismatch', 'address_mismatch', 'incomplete')),
+                         'name_mismatch', 'address_mismatch', 'incomplete'),
+               # shadow, request #90 P2f1 review r1 S1 (doc_chips.v11_support_doc_rows): 'unapproved' = a red
+               # Type on a letter with no stamp or signature (key document line 460); its pending / unreadable /
+               # not_compared / not_printed / match / mismatch words are already in _ENGINE
+               (doc_chips._V12_UNAPPROVED,)),
             [_D + 'assist.' + w for w in ('ok', 'name_mismatch', 'address_mismatch', 'incomplete', 'wrong_doc',
                                           'unreadable', 'review_manually', 'read')]
             + [_D + 'match.' + v for v in ('good', 'unreadable', 'name-missing', 'address-missing')]),
@@ -171,9 +175,9 @@ def _families():
             # doc_chips_relationship: NO_FATHER_REASON, unreadable (nothing read), the match words
             _s(_ENGINE, gen, (doc_chips_relationship.NO_FATHER_REASON, 'unreadable', 'check_near',
                               'check_name', 'check_one', 'check_both', 'no_ref', 'not_read'),
-               # shadow, request #90 P2f1 (v1.2 relationship bands): doc_chips_relationship.V12_REL_RANK
+               # shadow, request #90 P2f1 (v1.2 relationship bands): doc_chips_relationship.V11_REL_RANK
                # (match / close / uncertain / cannot_verify / not_found ...)
-               doc_chips_relationship.V12_REL_RANK),
+               doc_chips_relationship.V11_REL_RANK),
             [_D + 'relCheck.' + k for k in rel_keys]),
         'academic': _fam(
             # institution: the semester method's Institution row (doc_chips_academic._semester_detail_rows)

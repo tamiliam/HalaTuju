@@ -471,32 +471,53 @@ def pill_for(chips):
 
 #: v1.2 Date (payslip / EPF statement, key document lines 74-130 and 412-581): green up to 3 months old,
 #: amber 4 to 12, red after 12 (red costs 3: Probable, never a block on its own).
-V12_DATE_GREEN_MONTHS = 3
-V12_DATE_AMBER_MONTHS = 12
-TOO_OLD_REASON = 'stale'          # a Date more than 12 months old (red)
-NOT_SERVED_REASON = 'not_compared'    # the fact the rule needs is not in the served check (grey)
-NOT_PRINTED_REASON = 'not_printed'  # the document prints no IC number (grey; Name then takes weight 2)
-UNREADABLE_REASON = 'unreadable'
+V11_DATE_GREEN_MONTHS = 3
+V11_DATE_AMBER_MONTHS = 12
+V11_TOO_OLD_REASON = 'stale'        # a Date more than 12 months old (red)
+_V12_NOT_SERVED = 'not_compared'    # the fact the rule needs is not in the served check (grey)
+_V12_NOT_PRINTED = 'not_printed'    # the document prints no IC number (grey; Name then takes weight 2)
+_V12_UNREADABLE = 'unreadable'
+_V12_WAITING = 'pending'            # principle 10 (lines 95, 675): still being read, no colour (grey)
+_V12_UNAPPROVED = 'unapproved'      # line 460: a letter with no stamp or signature (today's "unapproved" block)
+_V12_YEAR_ONLY = re.compile(r'(?<!\d)((?:19|20)\d{2})(?!\d)')
+
+
+def _v12_year_only_status(value, today):
+    """(status, reason) of a Date that prints only a year (no month the parser can read), or None when the
+    text names no year. Review r1 S7: the latest month that year can mean is its December, so a year two or
+    more before today's year is over 12 months old for certain: RED 'stale'. A year after today's year:
+    AMBER 'future'. Otherwise AMBER 'unknown' (it may still be under 12 months old: a person looks)."""
+    years = [int(y) for y in _V12_YEAR_ONLY.findall(value)] if isinstance(value, str) else []
+    if not years:
+        return None
+    year = max(years)
+    if today.year - year >= 2:
+        return 'not', V11_TOO_OLD_REASON
+    return ('partial', 'future') if year > today.year else ('partial', 'unknown')
 
 
 def _v12_date_status(value, uploaded=None):
     """(status, reason) of a v1.2 Date chip from a served date text. Green 0-3 months, amber 4-12 ('older'),
-    red 13 or more ('stale', the catalogued word for an old date). No date or one that cannot be parsed: AMBER 'unknown' (the key document
-    lists the Date nowhere among the must-have values that turn red, line 660, so a person looks). A date
-    more than ``SLIP_FUTURE_MONTHS`` after the upload month: amber 'future' (TD-806, kept). "Today" is
-    ``_slip_today`` so a test can fix it."""
+    red 13 or more ('stale', the catalogued word for an old date). No date or one that cannot be parsed:
+    AMBER 'unknown' (the key document lists the Date nowhere among the must-have values that turn red,
+    line 660, so a person looks), except a year-only date (``_v12_year_only_status``, review r1 S7). A date
+    more than ``SLIP_FUTURE_MONTHS`` after the upload month: amber 'future' (TD-806, kept). Review r1 S8: a
+    FUTURE date is never green: one after this month (a negative age) is amber 'future' too, with or
+    without an upload date. "Today" is ``_slip_today`` so a test can fix it."""
     from .income_engine.utilities import _parse_billing_month
+    today = _slip_today()
     ym = _parse_billing_month(value) if isinstance(value, str) else None
     if not ym:
-        return 'partial', 'unknown'
+        return _v12_year_only_status(value, today) or ('partial', 'unknown')
     up = _upload_month(uploaded)
     if up and (ym[0] - up[0]) * 12 + (ym[1] - up[1]) > SLIP_FUTURE_MONTHS:
         return 'partial', 'future'
-    today = _slip_today()
     age = (today.year - ym[0]) * 12 + (today.month - ym[1])
-    if age <= V12_DATE_GREEN_MONTHS:
+    if age < 0:
+        return 'partial', 'future'
+    if age <= V11_DATE_GREEN_MONTHS:
         return 'verified', 'current'
-    return ('partial', 'older') if age <= V12_DATE_AMBER_MONTHS else ('not', TOO_OLD_REASON)
+    return ('partial', 'older') if age <= V11_DATE_AMBER_MONTHS else ('not', V11_TOO_OLD_REASON)
 
 
 def _v12_type_row(gf):
@@ -510,11 +531,15 @@ def v11_income_proof_rows(doc):
     takes these rows unchanged.
 
     - Name and IC No show but score 0 here: the tie is scored ONCE, on the earner's IC (line 523). The
-      colours are today's (display word first).
+      colours are today's (display word first), with ONE change (review r1 S6, as the earner's IC
+      ``_v12_proof_word``): a raw 'mismatch' is red even where today's display word softens it (line 669:
+      "A mismatch still shows red on both documents").
     - IC No: no number printed (nothing read) is GREY 'not_printed' (the earner's IC then gives Name weight
       2). A slip that read nothing at all (unreadable / wrong_doc) stays amber as today.
     - Date (payslip: the pay period; EPF: the statement date, now aged too): ``_v12_date_status``.
-    - A wrong type caps Name and IC No red (read off the wrong document); the Date keeps its own colour.
+    - A wrong type does NOT cap Name and IC No (review r1 S5). The key document is silent on it, so this
+      follows the live ``_income_proof`` (request #88: the Type chip alone carries the problem; Name, IC No
+      and Date keep their own colour). The red Type already costs 6 (Can't verify).
     The copied amount / contribution are values, not chips, and are left out. [] when no check is served."""
     dt = _get(doc, 'doc_type')
     gf = _genuineness_chip(doc)
@@ -523,13 +548,16 @@ def v11_income_proof_rows(doc):
     if c is None:
         return _v12_type_row(gf)
     rows = _v12_type_row(gf)
-    ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
-    rows.append(('name', 'not', gf['reason'], True) if cap else ('name', fact_status(ns), _word(ns) or '', False))
+    if _word(_get(c, 'name_status')) == 'mismatch':
+        rows.append(('name', 'not', 'mismatch', False))
+    else:
+        ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
+        rows.append(('name', fact_status(ns), _word(ns) or '', False))
     ic = _income_ic_status(doc, c, cap)
-    if cap:
-        rows.append(('ic_no', 'not', gf['reason'], True))
+    if _trim(_get(c, 'nric')) and _word(_get(c, 'nric_status')) == 'mismatch':
+        rows.append(('ic_no', 'not', 'mismatch', False))
     elif ic is None:
-        rows.append(('ic_no', 'unknown', NOT_PRINTED_REASON, False))
+        rows.append(('ic_no', 'unknown', _V12_NOT_PRINTED, False))
     else:
         rows.append(('ic_no', ic[0], '' if ic[1] is None else str(ic[1]), False))
     date = _income_point(c, 'period') if dt == 'salary_slip' else _income_point(c, 'statementDate')
@@ -565,7 +593,7 @@ def v11_str_rows(doc):
     cur = _word(_get(c, 'current_status')) or ''
     own = [('recipient', fact_status(ns), _word(ns) or ''),
            ('ic_no', fact_status(nr), _word(nr) or '') if _trim(_get(c, 'nric'))
-           else ('ic_no', 'unknown', NOT_PRINTED_REASON),
+           else ('ic_no', 'unknown', _V12_NOT_PRINTED),
            ('status', _V12_STR_STATUS.get(cur, 'unknown'), cur)]
     rows += [(k, 'not', gf['reason'], True) if cap else (k, st, why, False) for k, st, why in own]
     rows.append(('current', _V12_STR_YEAR.get(cur, 'unknown'), cur, False))
@@ -576,68 +604,164 @@ def v11_support_doc_rows(doc):
     """SHADOW (request #90 P2f1): the income support document under key document v1.2 (lines 412-581, 660).
     Type, Name, IC No replace today's single Evidence chip; the amount is a value, not a chip.
 
-    - Not read (``read_status`` not 'read'): Type, Name and IC No all RED 'unreadable' (line 660 lists the
-      support document among the must-have values that turn red).
-    - Type: the genuineness chip when one is served. Otherwise GREY 'not_compared': v1.2 makes a letter with
-      no stamp or signature red, but no stamp / signature fact is served (needs a served field).
+    - Still being read (review r1 S3, principle 10, lines 95 and 675): no ``vision_fields.student_verdict``
+      yet and no ``vision_error``, or a served ``vision_run_at`` that is empty: Type, Name and IC No all GREY
+      'pending' (Waiting), never red.
+    - Read but not usable (``read_status`` not 'read': a verdict other than 'ok', or a read error): Type,
+      Name and IC No all RED 'unreadable' (line 660 lists the support document among the must-have values
+      that turn red).
+    - Type (review r1 S1, line 460): a red genuineness chip first; then a LETTER the served approval read
+      (``vision_fields.fields``: ``issuer_header``, ``approver_name`` / ``approver_title``,
+      ``has_signature`` / ``has_stamp`` / ``has_stamp_or_signature``) finds without its stamp or signature
+      is RED 'unapproved' (2 x 3 = 6, Can't verify: the line-550 example); then an amber genuineness chip;
+      then a letter that carries them, or a bank statement whose header names a known bank (no stamp
+      needed, lines 458-460, owner ruling 4A), GREEN 'ok'. GREY 'not_compared' only when no approval read
+      is served at all (a read from before the approval fields: not judged yet).
     - Name: no name read is RED 'unreadable'; a name read is GREY 'not_compared' (no name status against the
       earner is served). Scores 0 either way (the tie is scored once, on the earner's IC, line 523).
-    - IC No: the read number from the served ``vision_fields``; none: GREY 'not_printed'; one read: GREY
-      'not_compared' (no IC No status is served). Scores 0."""
+    - IC No: the read number from the served ``vision_fields['fields']['nric']`` (review r1 M3: the nested
+      read, as ``income_engine.doc_checks``); none: GREY 'not_printed'; one read: GREY 'not_compared' (no IC
+      No status is served). Scores 0."""
     c = _check_obj(doc, 'support_doc_check')
     if c is None:
         return []
     gf = _genuineness_chip(doc)
+    vf = _get(doc, 'vision_fields')
+    f = _get(vf, 'fields')
+    f = f if isinstance(f, dict) else {}
+    if _v12_still_reading(doc, vf):
+        return [(k, 'unknown', _V12_WAITING, False) for k in ('type', 'name', 'ic_no')]
     if _get(c, 'read_status') != 'read':
-        return [(k, 'not', UNREADABLE_REASON, False) for k in ('type', 'name', 'ic_no')]
-    rows = _v12_type_row(gf) or [('type', 'unknown', NOT_SERVED_REASON, False)]
-    rows.append(('name', 'unknown', NOT_SERVED_REASON, False) if _trim(_get(c, 'name'))
-                else ('name', 'not', UNREADABLE_REASON, False))
-    nric = _trim(_get(_get(doc, 'vision_fields'), 'nric'))
-    rows.append(('ic_no', 'unknown', NOT_SERVED_REASON if nric else NOT_PRINTED_REASON, False))
+        return [(k, 'not', _V12_UNREADABLE, False) for k in ('type', 'name', 'ic_no')]
+    rows = [_v12_support_type_row(c, f, gf)]
+    rows.append(('name', 'unknown', _V12_NOT_SERVED, False) if _trim(_get(c, 'name'))
+                else ('name', 'not', _V12_UNREADABLE, False))
+    nric = _trim(_get(f, 'nric'))
+    rows.append(('ic_no', 'unknown', _V12_NOT_SERVED if nric else _V12_NOT_PRINTED, False))
     return rows
 
 
+def _v12_still_reading(doc, vf):
+    """True when the document is still being read: a served ``vision_run_at`` that is empty, or no verdict
+    yet and no read error (``student_verdict`` is written when the read lands, ``vision_error`` when it fails)."""
+    if isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at'] \
+            and not _trim(_get(doc, 'vision_error')):
+        return True
+    return not _trim(_get(vf, 'student_verdict')) and not _trim(_get(doc, 'vision_error'))
+
+
+_V12_APPROVAL_KEYS = ('issuer_header', 'approver_name', 'approver_title', 'has_stamp_or_signature',
+                      'has_signature', 'has_stamp')
+_V12_STAMP_MARKS = ('stamp', 'chop', 'cop', 'both')                       # as income_declaration.STAMP_MARKS
+_V12_SIGNATURE_MARKS = ('signature', 'yes', 'ya', 'true', 'both')         # as income_declaration.SIGNATURE_MARKS
+
+
+def _v12_letter_approved(c, f):
+    """True / False / None (not judged): the support letter's stamp-and-signature from the SERVED approval
+    read only, PURE (no DB). A bank statement whose header names a known bank needs none (owner ruling 4A,
+    ``income_declaration._bank_statement``). Otherwise the live ``income_declaration.approval_missing``
+    reading for a document that needs a signature (#53): a known signer's hand signature (``has_signature``
+    'yes', or the older one-word mark) with a name or title, and a header (the letterhead, or a stamp with
+    a named signer). It does not apply the live "read before #53 on a case past award" or retry-window
+    exceptions: they need the case and the clock (P2f2 gap)."""
+    from .income_declaration import _bank_statement
+    kind = _coalesce(_get(c, 'kind'), _get(f, 'kind'))
+    if any(_bank_statement(kind, '', issuer) for issuer in (_get(c, 'issuer'), _get(f, 'issuer'),
+                                                            _get(f, 'issuer_header'))):
+        return True
+    if not any(k in f for k in _V12_APPROVAL_KEYS):
+        return None
+
+    def filled(key):
+        return bool(_trim(_get(f, key)))
+
+    mark = str(_get(f, 'has_stamp_or_signature') or '').strip().lower()
+    stamped = (str(_get(f, 'has_stamp') or '').strip().lower() == 'yes' if 'has_stamp' in f
+               else mark in _V12_STAMP_MARKS)
+    signed = (str(_get(f, 'has_signature') or '').strip().lower() == 'yes' if 'has_signature' in f
+              else mark in _V12_SIGNATURE_MARKS)
+    named = filled('approver_name') or filled('approver_title')
+    return (filled('issuer_header') or (stamped and named)) and signed and named
+
+
+def _v12_support_type_row(c, f, gf):
+    """The support document's Type row (see ``v11_support_doc_rows``): a red genuineness chip, then a
+    letter without its stamp or signature (red), then an amber genuineness chip, then green / grey."""
+    approved = _v12_letter_approved(c, f)
+    if gf is not None and gf['status'] == 'not':
+        return ('type', 'not', gf['reason'], False)
+    if approved is False:
+        return ('type', 'not', _V12_UNAPPROVED, False)
+    if gf is not None:
+        return ('type', gf['status'], gf['reason'], False)
+    if approved:
+        return ('type', 'verified', 'ok', False)
+    return ('type', 'unknown', _V12_NOT_SERVED, False)
+
+
 #: v1.2 Within limit (officer only): the reason words of the ONE household chip.
-WITHIN_LIMIT_REASONS = ('ok', 'uncertain', 'unreadable', 'over_limit')
+V11_WITHIN_LIMIT_REASONS = ('ok', 'uncertain', 'unreadable', 'over_limit', _V12_NOT_SERVED)
+_V12_ITEM_STATES = ('read', 'unsure', 'unreadable')
+# A money figure as the income checks serve it (text, e.g. 'RM1,000' / '800.50'): an optional RM, whole
+# ringgit with or without thousands commas, optional sen. Anything else is not a figure we can add up.
+_V12_MONEY = re.compile(r'\s*(?:RM)?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*', re.IGNORECASE)
 
 
 def _amount(v):
-    """A served amount as a float, or None (a bool or junk is not an amount)."""
-    if isinstance(v, bool):
+    """A served amount as a finite, non-negative float, or None (review r1 S2: a bool, NaN, infinity, a
+    negative figure or junk text is not an amount). Text is read only in the served money format
+    (``_V12_MONEY``: 'RM800', 'RM1,000.50'), since the support document serves its amount as text."""
+    import math
+    if isinstance(v, bool) or v is None:
         return None
+    if isinstance(v, str):
+        m = _V12_MONEY.fullmatch(v)
+        if not m:
+            return None
+        v = m[1].replace(',', '') + ('.' + m[2] if m[2] else '')
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        out = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return out if math.isfinite(out) and out >= 0 else None
 
 
 def v11_within_limit(items, limit):
     """SHADOW (request #90 P2f1), PURE: the household Within limit chip, officer only, key document v1.2
-    (lines 412-581). ``items`` = one dict per amount the household sum needs: ``amount`` (the figure read),
-    ``state`` ('read' / 'unsure' / 'unreadable') and, for an unsure read, ``worst`` (the highest reading).
-    ``limit`` = the income limit. ON the limit passes (``<=``, as ``criteria`` and ``shortlisting``).
+    (line 477). ``items`` = one dict per amount the household sum needs: ``amount`` (the figure read: a
+    number, or text in the served money format), ``state`` ('read' / 'unsure' / 'unreadable') and, for an
+    unsure read, ``worst`` (the highest reading). ``limit`` = the income limit.
 
-    Returns ``{'row': ('withinLimit', status, reason, False), 'over_limit': bool}``:
+    On the limit (review r1 S2): the key document names two outcomes only, "the sum keeps the household
+    UNDER the limit" (green) and "OVER the limit: Rule not met". A sum exactly ON the limit is not over it,
+    so it is not Rule not met; it takes green, as the live engine (``criteria`` / ``shortlisting``: ``<=``).
+
+    Returns ``{'row': ('withinLimit', status, reason, False), 'over_limit': bool}``. Never a false green:
+    - no limit, or one that is not a finite non-negative figure: grey 'not_compared'.
+    - no amount at all (empty ``items``): grey 'not_compared' (nothing to add up yet), never green.
     - over the limit on the amounts read: red 'over_limit', ``over_limit`` True. Over the limit is "Rule not
       met"; this helper only raises the flag and decides no band.
-    - an amount the sum needs cannot be read: red 'unreadable'.
+    - an amount the sum needs cannot be read: red 'unreadable'. That includes an item whose ``state`` is
+      missing or unknown, and an amount that is NaN, infinite, negative or text outside the money format.
     - a read is unsure but even the worst reading stays under: amber 'uncertain'.
-    - a read is unsure and the worst reading goes over (the key document does not say): red
-      'uncertain' (we cannot show it is under; asked of the lead).
-    - every amount read and the sum under: green 'ok'."""
+    - a read is unsure and the worst reading goes over (the key document does not say): red 'uncertain'
+      (we cannot show it is under).
+    - every amount read and the sum on or under: green 'ok'."""
+    def row(status, reason, over=False):
+        return {'row': ('withinLimit', status, reason, False), 'over_limit': over}
     limit = _amount(limit)
     items = [i for i in (items or ()) if isinstance(i, dict)]
-    if limit is None:
-        return {'row': ('withinLimit', 'unknown', NOT_SERVED_REASON, False), 'over_limit': False}
-    read = [_amount(i.get('amount')) for i in items if i.get('state') != 'unreadable']
+    if limit is None or not items:
+        return row('unknown', _V12_NOT_SERVED)
+    read = [_amount(i.get('amount')) for i in items if i.get('state') in ('read', 'unsure')]
     if sum(a for a in read if a is not None) > limit:
-        return {'row': ('withinLimit', 'not', 'over_limit', False), 'over_limit': True}
-    if any(i.get('state') == 'unreadable' or _amount(i.get('amount')) is None for i in items):
-        return {'row': ('withinLimit', 'not', 'unreadable', False), 'over_limit': False}
+        return row('not', 'over_limit', True)
+    if any(i.get('state') not in _V12_ITEM_STATES or i.get('state') == 'unreadable'
+           or _amount(i.get('amount')) is None for i in items):
+        return row('not', _V12_UNREADABLE)
     if any(i.get('state') == 'unsure' for i in items):
-        worst = sum(_coalesce(_amount(i.get('worst')), _amount(i.get('amount'))) for i in items)
-        if worst <= limit:
-            return {'row': ('withinLimit', 'partial', 'uncertain', False), 'over_limit': False}
-        return {'row': ('withinLimit', 'not', 'uncertain', False), 'over_limit': False}
-    return {'row': ('withinLimit', 'verified', 'ok', False), 'over_limit': False}
+        worst = sum(max(_amount(i.get('amount')), _coalesce(_amount(i.get('worst')), 0.0)) for i in items)
+        return row('partial', 'uncertain') if worst <= limit else row('not', 'uncertain')
+    return row('verified', 'ok')
+
+

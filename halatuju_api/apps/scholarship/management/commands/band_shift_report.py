@@ -256,14 +256,15 @@ _COLOURS = ('green', 'amber', 'red', 'grey', '-')
 
 def income_case(app) -> dict:
     """One case's income chips: per income document, today's chip colour against the v1.2 colour, per chip
-    key. Stored reads through the serializer (the ``card_chips`` pass-through), inside the caller's read-only
-    transaction. Returns ``{'id', 'submitted', 'cells': Counter((doc_type, key, old, new))}``; '-' = no chip.
+    key. Stored reads through the OFFICER serializer (review r1 S4: the old column is what the officer sees
+    today), via the ``card_chips`` pass-through, inside the caller's read-only transaction. Returns
+    ``{'id', 'submitted', 'cells': Counter((doc_type, key, old, new))}``; '-' = no chip.
     Report only: it changes no chip, no band and no block."""
-    from apps.scholarship.card_chips import (INCOME_DOC_TYPES, _serializer, income_chip_rows,
+    from apps.scholarship.card_chips import (INCOME_DOC_TYPES, _officer_serializer, income_chip_rows,
                                              income_doc_payload)
     from apps.scholarship.document_snapshot import live_docs, snapshot_unless_open
     cells = Counter()
-    s = _serializer()
+    s = _officer_serializer()
     with snapshot_unless_open(app):
         for dt in INCOME_DOC_TYPES:
             for doc in live_docs(app, dt):
@@ -332,8 +333,8 @@ class Command(BaseCommand):
                 try:
                     with transaction.atomic():    # its own savepoint: never touches the checks above
                         income_rows.append(income_case(app))
-                except Exception:   # counted and listed by id only; it never sets the exit code
-                    income_failed.append(app.id)
+                except Exception as exc:   # id and class only (review r1 S9); never sets the exit code
+                    income_failed.append(f"{app.id}:{type(exc).__name__}")
         if ids:
             for row in rows:
                 for line in case_lines(row):

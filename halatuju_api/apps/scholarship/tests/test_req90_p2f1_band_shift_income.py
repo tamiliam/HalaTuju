@@ -123,6 +123,19 @@ class IncomeDocPayloadTests(SimpleTestCase):
         s.get_str_check.assert_called_once_with(doc)
         s.get_download_url.assert_not_called()
 
+    def test_the_default_is_the_officer_serializer_r1_s4(self):
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
+        s = card_chips._officer_serializer()
+        self.assertIsInstance(s, AdminApplicantDocumentSerializer)
+        self.assertEqual(s.chip_audience, 'officer')
+        fake = mock.MagicMock()
+        with mock.patch.object(card_chips, '_officer_serializer', return_value=fake) as made:
+            p = card_chips.income_doc_payload(SimpleNamespace(doc_type='str', vision_fields={}))
+        made.assert_called_once_with()
+        fake.get_str_check.assert_called_once()
+        self.assertIn('figure_refused', p)
+        self.assertEqual((p['vision_run_at'], p['vision_error']), (None, None))
+
     def test_junk_vision_fields_read_as_empty(self):
         p = card_chips.income_doc_payload(SimpleNamespace(doc_type='epf', vision_fields=None), mock.MagicMock())
         self.assertEqual(p['vision_fields'], {})
@@ -202,3 +215,18 @@ class IncomeCommandTests(TestCase):
         self.assertIn(f'income_chip_failed=1 ids={open_app.id}', text)
         self.assertIn('errors=0', text)
         self.assertNotIn('boom', text)
+
+    def test_an_income_failure_names_the_exception_class_r1_s9(self):
+        open_app = make_application('shortlisted')
+        with mock.patch.object(R, 'income_case', side_effect=KeyError('invented secret text')):
+            text = self._run()
+        self.assertIn(f'income_chip_failed=1 ids={open_app.id}:KeyError\n', text)
+        self.assertNotIn('invented secret text', text)
+
+    def test_the_report_reads_the_officer_payload_r1_s4(self):
+        open_app = make_application('shortlisted')
+        create_document(open_app, 'str', storage_path='test/str.jpg')
+        with mock.patch.object(card_chips, '_officer_serializer', wraps=card_chips._officer_serializer) as made:
+            text = self._run('--ids', str(open_app.id))
+        made.assert_called_once_with()                        # once per case, before its documents
+        self.assertIn('income_chip_failed=0 ids=', text)

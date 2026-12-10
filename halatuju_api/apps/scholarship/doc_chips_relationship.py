@@ -116,7 +116,7 @@ _V12_SIDE = {'match': (_G, _G), 'check_near': (_A, _A), 'close': (_A, _A), 'part
 _V12_BANDS = ((1, 'verified', 'match'), (3, 'verified', 'close'), (5, 'partial', 'uncertain'))
 _V12_RED = ('not', 'cannot_verify')
 #: Relationship reason words, best first (the better paper wins).
-V12_REL_RANK = ('match', 'close', 'uncertain', 'mismatch', 'no_ref', 'cannot_verify', 'unreadable',
+V11_REL_RANK = ('match', 'close', 'uncertain', 'mismatch', 'no_ref', 'cannot_verify', 'unreadable',
                 'no_father', 'not_found')
 _LABEL = {'child': ('Child', "the student's IC"), 'mother': ('Mother', "the mother's IC"),
           'father': ('Father', "the father's IC"), 'guardian': ('Guardian', "the guardian's IC"),
@@ -125,7 +125,7 @@ _VERB = {'verified': ('matches', 'matches exactly'), 'partial': ('is close to', 
          'not': ('differs from', 'differs')}
 
 
-def v12_side_points(word, ic_printed=True):
+def _v12_side_points(word, ic_printed=True):
     """PURE: (points, values) of ONE side from its word, or (None, []) when there is nothing to compare yet
     (no_ref / pending / unknown / blank). ``values`` = [(value, colour)], value 'name' / 'ic_no'."""
     pair = _V12_SIDE.get(word if isinstance(word, str) else '')
@@ -136,7 +136,7 @@ def v12_side_points(word, ic_printed=True):
     return _V12_COST[pair[0]] + _V12_COST[pair[1]], [('name', pair[0]), ('ic_no', pair[1])]
 
 
-def v12_band(points):
+def _v12_band(points):
     """PURE: (status, reason) of the chip for the worse side's points (key document line 527 table)."""
     for top, status, reason in _V12_BANDS:
         if points <= top:
@@ -157,25 +157,33 @@ def _note(side, values):
     return '; '.join(parts) + '.' if parts else ''
 
 
-def v12_paper(sides):
+def _v12_paper(sides):
     """PURE: one paper's relationship from its sides [(side, word, ic_printed)]. Returns
     ``{'row': ('relationship', status, reason, False), 'points': int or None, 'note': str}``. The worse side
-    sets the chip; a side with nothing to compare yet is left out; no side to compare at all: grey 'no_ref'.
-    The note (a green 'close' chip only) names the weak side's values in plain words."""
-    scored = []
+    sets the chip. A side with nothing to compare yet (grey / unknown / pending) never lets the chip go
+    green (review r1: the chip is only as strong as its weaker tie, line 527): when another side already
+    costs 4 or more (amber / red) that side's chip shows; otherwise the chip is grey 'no_ref' (points None).
+    No side to compare at all: grey 'no_ref'. The note (a green 'close' chip only) names the weak side's
+    values in plain words."""
+    scored, open_side = [], False
     for side, word, ic_printed in sides:
-        pts, values = v12_side_points(word, ic_printed)
-        if pts is not None:
+        pts, values = _v12_side_points(word, ic_printed)
+        if pts is None:
+            open_side = True
+        else:
             scored.append((pts, side, values))
+    grey = {'row': ('relationship', 'unknown', 'no_ref', False), 'points': None, 'note': ''}
     if not scored:
-        return {'row': ('relationship', 'unknown', 'no_ref', False), 'points': None, 'note': ''}
+        return grey
     pts, side, values = max(scored, key=lambda s: s[0])
-    status, reason = v12_band(pts)
+    status, reason = _v12_band(pts)
+    if open_side and status == 'verified':
+        return grey
     note = _note(side, values) if reason == 'close' else ''
     return {'row': ('relationship', status, reason, False), 'points': pts, 'note': note}
 
 
-def v12_bc_relationship(c, earner):
+def _v12_bc_relationship(c, earner):
     """The birth certificate's Relationship for one earner ('mother' or 'father'), key document lines
     483-536. Side 1: Child (name and IC No vs the student's IC). Side 2: the Mother (name and IC No vs the
     mother's IC; Name weight 2 when the certificate prints no mother's IC number), or the Father, NAME ONLY
@@ -195,10 +203,10 @@ def v12_bc_relationship(c, earner):
         if not _trim(_get(c, 'father_name')) and not (_truthy(fs) and fs != 'no_ref'):
             return {'row': ('relationship', 'not', NO_FATHER_REASON, False), 'points': 6, 'note': ''}
         sides.append(('father', fs, False))
-    return v12_paper(sides)
+    return _v12_paper(sides)
 
 
-def v12_guardianship_relationship(c):
+def _v12_guardianship_relationship(c):
     """The guardianship letter's Relationship, key document lines 483-536. Side 1: the Ward (name vs the
     student's IC; NAME ONLY, weight 2: no ward IC No is served). Side 2: the Guardian (name and IC No vs
     the guardian's IC; Name weight 2 when the letter prints no guardian IC number). A letter that cannot be
@@ -207,7 +215,7 @@ def v12_guardianship_relationship(c):
         return None
     if _truthy(_get(c, 'unreadable')):
         return {'row': ('relationship', 'not', 'unreadable', False), 'points': 6, 'note': ''}
-    return v12_paper([('ward', _get(c, 'ward_status'), False),
+    return _v12_paper([('ward', _get(c, 'ward_status'), False),
                       ('guardian', _get(c, 'guardian_status'), bool(_trim(_get(c, 'guardian_nric'))))])
 
 
@@ -220,7 +228,7 @@ def _v12_name_rows(words, keys, unreadable, cap, gf):
 def v11_bc_rows(doc, c, earner=None):
     """SHADOW (request #90 P2f1): the birth certificate under key document v1.2 (lines 483-536, 660). Today's
     rows (Type, Child, Mother, Father) with an unreadable certificate RED; then, when ``earner`` is 'mother'
-    or 'father', that earner's ONE Relationship row (``v12_bc_relationship``). The Child, Mother and Father
+    or 'father', that earner's ONE Relationship row (``_v12_bc_relationship``). The Child, Mother and Father
     rows show; the Relationship row is the one with weight (2)."""
     gf = _genuineness_chip(doc)
     cap = gf is not None and gf['status'] == 'not'
@@ -230,7 +238,7 @@ def v11_bc_rows(doc, c, earner=None):
     if unreadable and 'father' not in words:
         words['father'] = ('partial', 'unreadable')
     rows += _v12_name_rows(words, BC_KEYS, unreadable, cap, gf)
-    rel = v12_bc_relationship(c, earner) if earner in ('mother', 'father') else None
+    rel = _v12_bc_relationship(c, earner) if earner in ('mother', 'father') else None
     if rel is not None:
         rows.append(('relationship', 'not', gf['reason'], True) if cap else rel['row'])
     return rows
@@ -241,7 +249,7 @@ def v11_guardianship_rows(doc, c):
     Type row first: the genuineness chip when one is served; else a letter that cannot be read is RED
     'unreadable'; else GREY 'not_compared' (no guardianship genuineness scorer exists: needs a served field).
     Then Guardian and Ward (an unreadable letter RED), then the Relationship row
-    (``v12_guardianship_relationship``). A red Type caps Guardian, Ward and Relationship red."""
+    (``_v12_guardianship_relationship``). A red Type caps Guardian, Ward and Relationship red."""
     gf = _genuineness_chip(doc)
     cap = gf is not None and gf['status'] == 'not'
     unreadable = _truthy(_get(c, 'unreadable'))
@@ -251,7 +259,7 @@ def v11_guardianship_rows(doc, c):
         rows = [('type', 'not', 'unreadable', False) if unreadable else ('type', 'unknown', 'not_compared', False)]
     words = {k: (fact_status(_get(c, f'{k}_status')), _get(c, f'{k}_status')) for k in GUARDIAN_KEYS}
     rows += _v12_name_rows(words, GUARDIAN_KEYS, unreadable, cap, gf)
-    rows.append(('relationship', 'not', gf['reason'], True) if cap else v12_guardianship_relationship(c)['row'])
+    rows.append(('relationship', 'not', gf['reason'], True) if cap else _v12_guardianship_relationship(c)['row'])
     return rows
 
 
@@ -259,10 +267,13 @@ def v11_best_relationship(row_lists):
     """SHADOW, PURE (key document line 533, "if two papers give proof, the chip uses the better one"): the
     best Relationship row among several documents' rows (each a list of rows, e.g. ``v11_bc_rows`` with the
     earner, ``v11_guardianship_rows``, the earner's IC rows with its name link). Better = earlier in
-    ``V12_REL_RANK`` (an unlisted reason ranks after them). No paper with a Relationship row: red 'not_found'
-    (no paper at all = red)."""
+    ``V11_REL_RANK`` (an unlisted reason ranks after them). No paper with a Relationship row: red 'not_found'
+    (no paper at all = red). Tie-breaks: an uncapped row beats a capped one (a capped row is read off the
+    wrong document) even when the uncapped row is red; then the reason rank; then the cheaper colour
+    (green, amber, grey, red: the same reason, e.g. 'mismatch', is amber on a sibling, red on a father)."""
     found = [r for rows in (row_lists or ()) for r in (rows or ()) if r and r[0] == 'relationship']
     if not found:
         return ('relationship', 'not', 'not_found', False)
-    order = {w: i for i, w in enumerate(V12_REL_RANK)}
-    return min(found, key=lambda r: (r[3], order.get(r[2], len(order))))
+    order = {w: i for i, w in enumerate(V11_REL_RANK)}
+    colour = {'verified': 0, 'partial': 1, 'unknown': 2, 'not': 3}
+    return min(found, key=lambda r: (bool(r[3]), order.get(r[2], len(order)), colour.get(r[1], 4)))

@@ -758,6 +758,7 @@
         "rejected",
         "review_manually",
         "stale",
+        "unapproved",
         "uncertain",
         "unconfirmed",
         "unknown",
