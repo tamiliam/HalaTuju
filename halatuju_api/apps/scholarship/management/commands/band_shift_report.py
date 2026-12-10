@@ -6,8 +6,9 @@ patched to nothing for that one call, ``live_ladder_verdict``); new side = the P
 (``fact_bands(build_verdict(app))``). Gate: old side = today's gate (``consent_blockers(app)``); new side =
 the shadow gate (``card_blocks.shadow_consent_blockers`` on ``card_chips.shadow_scores`` of the NEW verdict).
 P2b2 does not change the live gate. Identity, Academic and Pathway only (Income is P2f). Per case it also
-counts the QC holds (an I/A/P fact whose status is 'gap') gained or lost, open and submitted apart, and the
-offers whose ``offer_not_official`` went from Rule not met to Can't verify.
+counts the QC holds (an I/A/P fact the live QC floor ``fact_bands.floor_facts`` holds: status 'gap', or
+Rule not met) gained or lost, open and submitted apart, and the offers whose ``offer_not_official`` went
+from Rule not met to Can't verify.
 
 Per card it prints an old x new band count matrix, split into open cases (``profile_completed_at`` IS
 NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the two new blocks
@@ -59,8 +60,6 @@ EXPECTED_LOSSES = {
 }
 
 
-#: The QC hold: a verdict fact whose status is 'gap' stops a QC accept of a Recommend (``fact_bands.floor_facts``).
-QC_HOLD_STATUS = 'gap'
 #: The Pathway caveat that was an award disqualifier on the live ladder (Rule not met) and is a red Type
 #: under the P2b2 cards (Can't verify).
 OFFER_NOT_OFFICIAL = 'offer_not_official'
@@ -78,8 +77,12 @@ def live_ladder_verdict(app):
         return build_verdict(app)
 
 
-def _card_statuses(verdict) -> dict:
-    return {f['fact']: f.get('status') for f in verdict or () if isinstance(f, dict) and f.get('fact') in CARDS}
+def _qc_held(verdict) -> list:
+    """The I/A/P facts the live QC floor holds (``fact_bands.floor_facts``: status 'gap', or Rule not met
+    whatever the status), in card order."""
+    from apps.scholarship.fact_bands import floor_facts
+    held = set(floor_facts(verdict))
+    return [c for c in CARDS if c in held]
 
 
 def _has_offer_not_official(verdict) -> bool:
@@ -116,7 +119,7 @@ def compare_case(app) -> dict:
     return {'id': app.id, 'submitted': app.profile_completed_at is not None,
             'old_bands': {c: old_bands.get(c) for c in CARDS},
             'new_bands': {c: new_bands.get(c) for c in CARDS},
-            'old_status': _card_statuses(old_verdict), 'new_status': _card_statuses(verdict),
+            'old_held': _qc_held(old_verdict), 'new_held': _qc_held(verdict),
             OFFER_NOT_OFFICIAL: _has_offer_not_official(old_verdict),
             'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded,
             'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift')),
@@ -239,16 +242,15 @@ def band_shift_tally(cases) -> dict:
     return t
 
 
-#: The QC-hold lines: a case where some I/A/P fact is 'gap' on one side and not on the other.
+#: The QC-hold lines: a case where the live QC floor (``fact_bands.floor_facts``) holds some I/A/P fact on
+#: one side and not on the other.
 QC_HOLD_KEYS = ('submitted_new_qc_hold', 'submitted_lost_qc_hold', 'open_new_qc_hold', 'open_lost_qc_hold')
 #: An offer carrying ``offer_not_official``: Rule not met on the live ladder, Can't verify on the P2b2 cards.
 OFFER_RNM_TO_CV = 'offer_not_official_rule_not_met_to_cant_verify'
 
 
 def _tally_qc_hold(t, row, part):
-    old, new = row.get('old_status') or {}, row.get('new_status') or {}
-    held_old = {c for c in CARDS if old.get(c) == QC_HOLD_STATUS}
-    held_new = {c for c in CARDS if new.get(c) == QC_HOLD_STATUS}
+    held_old, held_new = set(row.get('old_held') or ()), set(row.get('new_held') or ())
     if held_new - held_old:
         t['qc_hold'][f'{part}_new_qc_hold'].append(row['id'])
     if held_old - held_new:

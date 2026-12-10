@@ -186,14 +186,29 @@ class TallyTests(SimpleTestCase):
 
 class QcHoldAndOfferTallyTests(SimpleTestCase):
     """Request #90 P2b2: the report's old side is the live ladder, the new side the P2b2 cards. A QC hold is
-    an I/A/P fact whose status is 'gap'; counted gained and lost, open and submitted apart, ids only."""
+    an I/A/P fact the live QC floor holds (``fact_bands.floor_facts``: status 'gap', or Rule not met); counted
+    gained and lost, open and submitted apart, ids only."""
 
     @staticmethod
     def _held(i, old=(), new=(), **kw):
-        r = row(i, **kw)
-        r['old_status'] = {c: ('gap' if c in old else 'review') for c in ('identity', 'academic', 'pathway')}
-        r['new_status'] = {c: ('gap' if c in new else 'review') for c in ('identity', 'academic', 'pathway')}
-        return r
+        return dict(row(i, **kw), old_held=list(old), new_held=list(new))
+
+    def test_a_rule_not_met_hold_lost_to_a_non_gap_band_is_counted(self):
+        """Review should-fix: the floor holds Rule not met whatever the status, so a pre-P2b2 'recommend' fact
+        carrying a then-disqualifier (no ``band``: the legacy set) is held, and the same card at Probable on
+        the cards is not, so the hold is LOST. Counted only on the hold lines."""
+        old_verdict = [{'fact': 'pathway', 'status': 'recommend', 'evidence': [],
+                        'unresolved': [{'code': R.OFFER_NOT_OFFICIAL, 'params': {}}]},
+                       {'fact': 'income', 'status': 'gap', 'evidence': [], 'unresolved': []}]
+        new_verdict = [{'fact': 'pathway', 'status': 'review', 'band': PROBABLE, 'points': 2, 'waiting': False,
+                        'evidence': [], 'unresolved': [{'code': R.OFFER_NOT_OFFICIAL, 'params': {}}]},
+                       {'fact': 'income', 'status': 'gap', 'evidence': [], 'unresolved': []}]
+        self.assertEqual((R._qc_held(old_verdict), R._qc_held(new_verdict)), (['pathway'], []))   # income: not I/A/P
+        t = R.band_shift_tally([self._held(61, old=R._qc_held(old_verdict), new=R._qc_held(new_verdict)),
+                                self._held(62, submitted=True, old=R._qc_held(old_verdict),
+                                           new=R._qc_held(new_verdict))])
+        self.assertEqual(t['qc_hold'], {'submitted_new_qc_hold': [], 'submitted_lost_qc_hold': [62],
+                                        'open_new_qc_hold': [], 'open_lost_qc_hold': [61]})
 
     def test_new_and_lost_qc_holds_open_and_submitted(self):
         cases = [self._held(41, new=('pathway',), submitted=True),
@@ -211,7 +226,7 @@ class QcHoldAndOfferTallyTests(SimpleTestCase):
             with self.subTest(line=line):
                 self.assertIn(line, lines)
 
-    def test_a_row_without_statuses_counts_no_hold(self):
+    def test_a_row_without_holds_counts_no_hold(self):
         t = R.band_shift_tally([row(47), row(48, submitted=True)])
         self.assertEqual(t['qc_hold'], {k: [] for k in R.QC_HOLD_KEYS})
         self.assertIn('open_new_qc_hold=0 ids=', R.render_report(t))
@@ -252,35 +267,38 @@ class LiveLadderOldSideTests(TestCase):
         doc.save(update_fields=['vision_fields'])
 
     def _both(self, card):
+        """(row, (old held?, old band), (new held?, new band)) for one card; held = on the live QC floor."""
         r = R.compare_case(self.app)
-        return r, (r['old_status'][card], r['old_bands'][card]), (r['new_status'][card], r['new_bands'][card])
+        return r, (card in r['old_held'], r['old_bands'][card]), (card in r['new_held'], r['new_bands'][card])
 
     def test_fake_offer_rule_not_met_on_the_ladder_cant_verify_on_the_cards(self):
         """test_fake_offer_is_a_red_type_cant_verify: origin/main 'recommend' + offer_not_official (then a
-        disqualifier, so Rule not met); P2b2 a red Type, gap / Can't verify."""
+        disqualifier, so Rule not met); P2b2 a red Type, gap / Can't verify. The live floor holds Rule not met
+        too, so it is held on BOTH sides: no new hold, only the offer_not_official line."""
         self._auth(VE._add_doc(self.app, 'offer_letter', student_verdict='ok', fields=VE.TestPathway._OWN_OFFER),
                    'not_offer_letter')
         r, old, new = self._both('pathway')
-        self.assertEqual(old, ('recommend', RULE_NOT_MET))
-        self.assertEqual(new, ('gap', UNVERIFIABLE))
+        self.assertEqual(old, (True, RULE_NOT_MET))
+        self.assertEqual(new, (True, UNVERIFIABLE))
         self.assertTrue(r[R.OFFER_NOT_OFFICIAL])
         t = R.band_shift_tally([r])
-        self.assertEqual((t[R.OFFER_RNM_TO_CV], t['qc_hold']['open_new_qc_hold']), ([self.app.id], [self.app.id]))
+        self.assertEqual(t[R.OFFER_RNM_TO_CV], [self.app.id])
+        self.assertEqual(t['qc_hold']['open_new_qc_hold'], [])
 
     def test_identity_name_and_ic_both_wrong_unsure_on_the_ladder(self):
         """test_identity_name_and_nric_both_mismatch_is_cant_verify: origin/main 'recommend' (Unsure)."""
         self._auth(VE._add_ic(self.app, nric='000101-01-1234', name='SOMEONE ELSE'), 'genuine')
         r, old, new = self._both('identity')
-        self.assertEqual(old, ('recommend', UNSURE))
-        self.assertEqual(new, ('gap', UNVERIFIABLE))
+        self.assertEqual(old, (False, UNSURE))
+        self.assertEqual(new, (True, UNVERIFIABLE))
         self.assertFalse(r[R.OFFER_NOT_OFFICIAL])
 
     def test_slip_with_no_grade_read_review_on_the_ladder(self):
         """test_slip_with_no_grade_read_is_cant_verify: origin/main 'review' (grades pending)."""
         VE._add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
         _, old, new = self._both('academic')
-        self.assertEqual(old, ('review', PROBABLE))
-        self.assertEqual(new, ('gap', UNVERIFIABLE))
+        self.assertEqual(old, (False, PROBABLE))
+        self.assertEqual(new, (True, UNVERIFIABLE))
 
     def test_new_is_the_live_verdicts_bands(self):
         from apps.scholarship.fact_bands import fact_bands
