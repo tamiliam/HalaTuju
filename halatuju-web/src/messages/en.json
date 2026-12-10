@@ -9548,6 +9548,26 @@
     "mentors": {
       "nav": "Mentors",
       "title": "Mentors",
+      "switches": {
+        "log": "Log meetings and concerns",
+        "notes": "Add activity notes",
+        "logHint": "Record meetings and raise concerns for their own scholars",
+        "notesHint": "Write activity notes on their own scholars' files",
+        "note": "Both are on by default. Switching one off only takes that action away; reading their scholars' files does not change.",
+        "error": {
+          "staff_mentor": "This mentor is a staff member. Use the Permissions tab on the Team page to change their switches.",
+          "unknown_permission": "One of those switches is not known. Reload the page and try again.",
+          "bad_request": "The switches could not be read. Reload the page and try again.",
+          "not_active": "This sign-in is revoked. Restore it first, then change the switches.",
+          "not_a_mentor": "This person has stopped mentoring, so they have no Mentor switches.",
+          "not_stored": "The stored switches could not be read safely, so nothing was changed. Ask HalaTuju support.",
+          "own_permissions": "You cannot change your own switches.",
+          "not_found": "This mentor was not found. Reload the page.",
+          "forbidden": "You do not have the power to change these switches.",
+          "generic": "The switches could not be changed. Try again.",
+          "network": "The change could not be sent. Check your connection and try again."
+        }
+      },
       "intro": "The people who mentor your scholars — invited mentors who have signed in, and staff who also mentor. Invite a mentor from Invitations; each mentor fills in their own profile.",
       "invite": {
         "name": "Name",

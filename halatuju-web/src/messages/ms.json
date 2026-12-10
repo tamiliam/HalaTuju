@@ -9548,6 +9548,26 @@
     "mentors": {
       "nav": "Mentor",
       "title": "Mentor",
+      "switches": {
+        "log": "Catat pertemuan dan kebimbangan",
+        "notes": "Tambah nota aktiviti",
+        "logHint": "Merekod pertemuan dan membangkitkan kebimbangan untuk penerima biasiswa mereka sendiri",
+        "notesHint": "Menulis nota aktiviti pada fail penerima biasiswa mereka sendiri",
+        "note": "Kedua-duanya dihidupkan secara lalai. Mematikan satu hanya menarik balik tindakan itu; membaca fail penerima biasiswa mereka tidak berubah.",
+        "error": {
+          "staff_mentor": "Mentor ini seorang kakitangan. Gunakan tab Kebenaran pada halaman Pasukan untuk menukar suis mereka.",
+          "unknown_permission": "Salah satu suis itu tidak dikenali. Muat semula halaman dan cuba lagi.",
+          "bad_request": "Suis tidak dapat dibaca. Muat semula halaman dan cuba lagi.",
+          "not_active": "Log masuk ini telah ditarik balik. Pulihkannya dahulu, kemudian tukar suis.",
+          "not_a_mentor": "Orang ini telah berhenti membimbing, jadi dia tiada suis Mentor.",
+          "not_stored": "Suis yang disimpan tidak dapat dibaca dengan selamat, jadi tiada apa yang diubah. Hubungi sokongan HalaTuju.",
+          "own_permissions": "Anda tidak boleh menukar suis anda sendiri.",
+          "not_found": "Mentor ini tidak ditemui. Muat semula halaman.",
+          "forbidden": "Anda tidak mempunyai kuasa untuk menukar suis ini.",
+          "generic": "Suis tidak dapat ditukar. Cuba lagi.",
+          "network": "Perubahan tidak dapat dihantar. Semak sambungan anda dan cuba lagi."
+        }
+      },
       "intro": "Orang yang membimbing penerima biasiswa anda — mentor jemputan yang telah log masuk, dan kakitangan yang juga membimbing. Jemput mentor dari Jemputan; setiap mentor mengisi profil mereka sendiri.",
       "invite": {
         "name": "Nama",

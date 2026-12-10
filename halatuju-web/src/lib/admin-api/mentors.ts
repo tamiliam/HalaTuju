@@ -164,11 +164,40 @@ export interface MentorDetail {
   /** I4: the gifts this mentor may be given — every gift of THEIR organisation, ended ones marked.
    *  Absent on an older api: then the details box shows the gifts but offers no edit. */
   programmes?: AdminReviewerGift[]
+  /** S6d: a mentor-only login's two Mentor switches (`mentor.log`, `mentor.notes`): the keys offered, those
+   *  ON, and whether THIS caller may change them. Null for a staff mentor (their switches are on the Team
+   *  Permissions tab) or a mentor with no live login. Absent on an api from before S6d. */
+  switches?: MentorSwitchesBox | null
+}
+
+export interface MentorSwitchesBox {
+  keys: string[]
+  held: string[]
+  may_change: boolean
 }
 
 /** Team tables T3: the mentor detail page (super, org_admin, admin; org-fenced — 404 otherwise). */
 export async function getMentorDetail(id: number, options?: ApiOptions) {
   return adminFetch<MentorDetail>(`/api/v1/admin/mentors/${id}/`, options)
+}
+
+/** S6d: set a mentor-only login's Mentor switches — `mentorSwitches` is the keys to be ON; `dryRun` asks what
+ *  it would do. Refusals arrive as `code`: `staff_mentor`, `unknown_permission`, `bad_request`, `not_active`,
+ *  `not_a_mentor` (400), `not_stored` (409); 403 no power; 404 not manageable. */
+export async function patchMentorSwitches(
+  mentorId: number, mentorSwitches: string[], { dryRun }: { dryRun: boolean }, options?: ApiOptions,
+) {
+  return adminMutate<MentorSwitchesPlan>(`/api/v1/admin/mentors/${mentorId}/switches/`, 'PATCH',
+    { mentor_switches: mentorSwitches, dry_run: dryRun }, options)
+}
+
+export interface MentorSwitchesPlan {
+  id: number
+  admin_id: number
+  dry_run: boolean
+  changed: boolean
+  /** The switches ON after the change (or after it, on a dry run). */
+  mentor_switches: string[]
 }
 
 /** Invitations I4: set the WHOLE list of gifts a mentor mentors in (super; org_admin of their own

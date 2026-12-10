@@ -306,6 +306,9 @@ export interface StaffPermissionsView {
   table_presets?: Partial<Record<TeamTableName, string[]>>
   /** Sprint T3: the person page's header and Profile tab. */
   person?: TeamPersonBlock
+  /** S6d: the Mentor box for a person on Mentors — the switches offered and those ON; null otherwise.
+   *  Absent on an api from before S6d. */
+  mentor?: { keys: string[]; held: string[] } | null
   /** Sprint M2b (D9): every v2 page key by group, as the server reads it — absent from an older api. */
   v2_keys?: StaffV2Group[]
   /** M2b: the STORED v2 page keys the switches start from (`permissions` stays today's keys). */
@@ -375,6 +378,8 @@ export interface StaffPermissionsPlan {
   v2_gaps?: string[]
   /** S2 / M4a: would the set hold Organisation admin powers (an organisation admin's card). */
   org_admin_powers_held?: boolean
+  /** S6d: the Mentor switches ON after the save; only when the PATCH sent `mentor_switches`. */
+  mentor_switches?: string[]
 }
 
 export async function getStaffPermissions(adminId: number, options?: ApiOptions) {
@@ -387,9 +392,12 @@ export async function getStaffPermissions(adminId: number, options?: ApiOptions)
  *  (a tab without the flag keeps the stored v2 keys untouched). S2 / M4a: `powers: true` says the set carries
  *  `organisation.admin` as the screen means it (a tab without the flag keeps a held key). */
 export async function saveStaffPermissions(adminId: number, permissions: string[], dryRun: boolean,
-                                           options?: ApiOptions) {
+                                           options?: ApiOptions, mentorSwitches?: string[]) {
+  // S6d: `mentor_switches` (the Mentor switches to be ON) rides along only when given; the server saves it in the
+  // same transaction. Refusals add `not_a_mentor` and `not_stored` (409).
   return adminMutate<StaffPermissionsPlan>(`/api/v1/admin/admins/${adminId}/permissions/`, 'PATCH',
-    { permissions, dry_run: dryRun, v2: true, powers: true }, options)
+    { permissions, dry_run: dryRun, v2: true, powers: true,
+      ...(mentorSwitches ? { mentor_switches: mentorSwitches } : {}) }, options)
 }
 
 /** Suspend (`revoke`) or restore a staff sign-in. A refusal throws with `code` and the whole body
