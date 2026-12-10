@@ -24,14 +24,14 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 from apps.scholarship.tests.test_income_evidence_homes import _doc
 
 STUDENT = 'KAVIN KUMAR'                 # no connector: the patronymic cannot link the father
-STUDENT_IC = '050505-10-1235'
+STUDENT_IC = '030303-10-1235'
 FATHER = 'KUMAR SELVAM'                 # first name = the student's last name (a sign only)
-FATHER_IC = '750505-10-5677'
+FATHER_IC = '000101-10-5677'
 GRANDFATHER = 'SELVAM RAJU'
 MOTHER = 'MEENA DEVI'
-MOTHER_IC = '780808-10-5222'
+MOTHER_IC = '000101-10-5222'
 STRANGER = 'ARJUN NAIR'
-STRANGER_IC = '060606-08-1239'
+STRANGER_IC = '030303-08-1239'
 
 
 class _Base(TestCase):
@@ -108,7 +108,7 @@ class FatherOwnCertificateTests(_Base):
 
     def test_a_full_number_that_is_not_the_fathers_is_no_claim(self):
         """A 12-digit number far from the father's card still speaks: same name, other person."""
-        app = self._old_bc_case('990909-14-0003')
+        app = self._old_bc_case('030303-14-0003')
         from apps.scholarship.document_snapshot import latest_doc
         self.assertFalse(student_bc_check(latest_doc(app, 'birth_certificate'))['not_own'])
         self.assertEqual(income_cluster_advice(app, 'father'), 'income_relationship_mismatch')
