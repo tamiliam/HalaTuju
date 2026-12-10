@@ -342,6 +342,48 @@ class TestNotOwed(TestCase):
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
+class TestANeededHigherResultThatIsMissing(TestCase):
+    """Key document v1.2 row 357: a higher result she needs and has not sent is a missing must-have
+    document, every chip red, scored through the points (key document line 661), never a special cap.
+    Only 'higher_results_missing' moves; the owed codes (not declared / not on file) do not."""
+
+    def test_before_submit_none_on_file_is_cant_verify_through_the_points(self):
+        from apps.scholarship import card_points
+        app = _app(SPM_HELD, DEGREE)                                 # shortlisted: before submit
+        _doc(app, 'results_slip', SPM_READ, authenticity=GENUINE_SPM)
+        f = _academic(app)
+        self.assertIn('higher_results_missing', _codes(f['unresolved']))
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
+        self.assertGreaterEqual(f['points'], card_points.missing_points('higher'))
+
+    def test_the_owed_case_keeps_its_band(self):
+        f = _academic(_spm_only())                                   # submitted, owed, not declared
+        self.assertIn(UNDECLARED, _codes(f['unresolved']))
+        self.assertNotIn('higher_results_missing', _codes(f['unresolved']))
+        self.assertEqual((f['status'], f['band'], f['points']), ('verified', 'certain', 0))
+
+    def test_after_submit_a_frozen_required_slot_scores_the_same_and_adds_no_consent_block(self):
+        """After submit the band follows the same points (Can't verify); the consent gate never reads
+        the Academic band (key document line 623), so its only code here is the upload it always asked for."""
+        from apps.scholarship.services.consent_blockers import consent_blockers
+
+        def frozen(with_higher):
+            app = _app(SPM_HELD, DEGREE, stage='profile_complete', requirements_snapshot=HIGHER_FROZEN)
+            _doc(app, 'results_slip', SPM_READ, authenticity=GENUINE_SPM)
+            if with_higher:
+                _doc(app, 'higher_results', STPM_SLIP, results_kind='stpm')
+            return _fresh(app)
+
+        missing, sent = frozen(False), frozen(True)
+        f = _academic(missing)
+        self.assertIn('higher_results_missing', _codes(f['unresolved']))
+        self.assertEqual(f['band'], 'unverifiable')
+        self.assertNotEqual(_academic(sent)['band'], 'unverifiable')
+        self.assertEqual(set(consent_blockers(missing)) - set(consent_blockers(sent)),
+                         {'higher_results_missing'})
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
 class TestRecommendedOrLaterIsTooLate(TestCase):
     """Owner 2026-11-07: the new arms stop at Recommended (`family.DECIDED_STATUSES`); 187 / 276."""
 

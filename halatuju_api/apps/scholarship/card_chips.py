@@ -217,12 +217,33 @@ def either_routes_meeting_their_group(application, slip, higher, slip_doc, highe
     return kept
 
 
-def academic_card_input(application, required, s) -> dict | None:
+#: The live verdict's code for a NEEDED higher result with none on file (``higher_results.verdict_academic``).
+#: Only this code: the owed codes (``higher_results_not_on_file`` / ``higher_results_not_declared``) never
+#: cost the card (decisions.md, 2026-12-10, lead rulings 6-9).
+HIGHER_RESULTS_MISSING = 'higher_results_missing'
+
+
+def needed_higher_in_every_route(routes, higher) -> list:
+    """Key document v1.2 row 357 ("Higher results needed but missing: 6 or more, Can't verify"): the missing
+    higher result is scored THROUGH THE POINTS (key document line 661: the points replace every special
+    cap), as a missing must-have document (every chip red) added to each route that lacks it. A route that
+    already holds it is left as it is; with no route, it is the only one."""
+    need = higher if higher is not None and higher.get('missing') else _missing('higher')
+    routes = [r for r in (routes or ()) if r]
+    if not routes:
+        return [[need]]
+    return [r if any(e.get('missing') and e['track'] in ('higher', 'stpm') for e in r) else r + [need]
+            for r in routes]
+
+
+def academic_card_input(application, required, s, rule_codes=frozenset()) -> dict | None:
     """The Academic card's input, or None when no results document is asked for. P2b1: Rule not met only
     when what the DOCUMENT SHOWS fails the gift's own rule (``academic_document_rule``, True); the chips are
     then rebuilt with ``rule_broken`` so the results row is red (key document v1.1, request #90). P2b2: the
     routes follow ruling Q3 (``academic_routes``); a post-SPM-only rule always reads the higher results
-    (``results_documents_read``, owner ruling 5)."""
+    (``results_documents_read``, owner ruling 5). ``rule_codes``: the live verdict's codes; with
+    ``higher_results_missing`` the missing higher result costs every route (key document v1.2 row 357,
+    ``needed_higher_in_every_route``)."""
     required = results_documents_read(application, required)
     slip_doc = latest_doc(application, 'results_slip') if 'results_slip' in required else None
     higher_doc = latest_doc(application, 'higher_results') if 'higher_results' in required else None
@@ -242,6 +263,8 @@ def academic_card_input(application, required, s) -> dict | None:
     if broken:
         slip, higher = _academic_entries(required, s, slip_doc, higher_doc, True)
         routes = academic_routes(application, slip, higher)
+    if HIGHER_RESULTS_MISSING in set(rule_codes or ()):
+        routes = needed_higher_in_every_route(routes, higher)
     return {'routes': routes, 'waiting': waiting, 'rule_not_met': broken,
             'type_red': False}
 
@@ -293,7 +316,7 @@ def card_inputs(application, rule_codes=frozenset()) -> dict:
             e = ic_entry(latest_doc(application, 'ic'), s)
             out['identity'] = {'routes': [[e]], 'waiting': e['waiting'], 'rule_not_met': False,
                                'type_red': False}
-        acad = academic_card_input(application, required, s)
+        acad = academic_card_input(application, required, s, rule_codes)
         if acad is not None:
             out['academic'] = acad
         if 'offer_letter' in required:
