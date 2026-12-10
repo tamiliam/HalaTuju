@@ -106,6 +106,9 @@ Scope changes: S2 adds F10 (revert or refuse on a hole for profile_complete case
 - Trailers: Migration: none. Services: api (web too if D1 = A).
 
 ### S2 — Blank never overwrites, for application and profile saves. Complexity: medium-high. Model: Opus build (income and family feed eligibility) + adversarial review.
+- **Owner decision 10 Dec 2026, 21:15 MYT ("F10 A", typed in the lead's session):** F10 and F16 are NOT a
+  freeze-time fix. They go FIRST in S2, after the monthly audit. S2 order: F10, then F16, then the per-field
+  blank guard and the rest below. No build work on F10 / F16 before the freeze ends.
 - Goal: one shared helper `keep_unless_blank(saved, incoming)` used by every normal save the audit found.
 - Scope (about 10-15 files): story/details save (F2), address, funding need (F4), family roster copy in both
   directions (F3), pathway copy fields (F3), profile PUT household/contact/name fields (F5), and the STPM
