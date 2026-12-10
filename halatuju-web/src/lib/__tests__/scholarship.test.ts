@@ -750,7 +750,7 @@ describe('buildDetailsPayload', () => {
     expect(p.father_name).toBe('MOHD RIZAL')
     expect(p.father_occupation).toBe('driver')
     expect(p.mother_occupation).toBe('homemaker')
-    expect(p.other_family_members).toEqual([{ role: 'brother', occupation: 'odd_jobs' }])
+    expect(p.other_family_members).toEqual([{ role: 'brother', occupation: 'odd_jobs', name: '' }])
     expect(p.siblings_in_school).toBe(2)
     expect(p.siblings_in_tertiary).toBe(0)
     expect(p.family_context).toBe('Father is ill')

@@ -254,6 +254,8 @@ NEW_PROFILE = {
     'household_size': None, 'father_name': '', 'father_occupation': '', 'father_occupation_other': '',
     'mother_name': '', 'mother_occupation': '', 'mother_occupation_other': '',
     'other_family_members': [], 'siblings_in_school': None, 'siblings_in_tertiary': None,
+    'siblings_finished_tertiary': None, 'siblings_finished_away': None,   # family list P1
+    'family_roster_version': None,
     'pathway_certainty': '', 'chosen_pathway': '', 'pre_u_track': '', 'pre_u_institution': '',
     'pre_u_studied_at': '', 'held_results_locked': False, 'held_results_cleared_at': None,   # pre-U
     'chosen_programme': {}, 'pathways_considered': [], 'uncertainty_reasons': [], 'uncertainty_note': '',

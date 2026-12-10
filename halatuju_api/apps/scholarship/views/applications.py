@@ -186,7 +186,8 @@ class ApplicationDetailView(APIView):
                 {'error': 'Details can only be added once your application is shortlisted.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        serializer = ApplicationDetailsUpdateSerializer(data=request.data)
+        serializer = ApplicationDetailsUpdateSerializer(
+            data=request.data, context={'application': application})   # family list P1 checks
         serializer.is_valid(raise_exception=True)
         if refuses_str_route(application, serializer.validated_data.get('income_route')):   # request #88
             return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
@@ -217,7 +218,7 @@ class IncomeRouteSwitchView(APIView):
             return Response(
                 {'error': 'Your income details can only be changed while your application is active.',
                  'code': 'not_editable'}, status=status.HTTP_403_FORBIDDEN)
-        serializer = IncomeRouteSwitchSerializer(data=request.data)
+        serializer = IncomeRouteSwitchSerializer(data=request.data, context={'application': application})
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
         if refuses_str_switch(application, d['income_route']):   # request #88: before consent only

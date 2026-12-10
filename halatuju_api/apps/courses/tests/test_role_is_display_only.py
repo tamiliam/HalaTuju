@@ -44,7 +44,7 @@ APPS = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 #: Family-member roles (guardian, brother, ...) and invitation kinds: not a staff label.
 NOT_STAFF_ROLE_FILES = {
     'scholarship/family.py', 'scholarship/income_engine/epf_evidence.py', 'scholarship/income_engine/gaps.py',
-    'scholarship/emails/reviewer_mail.py',
+    'scholarship/emails/reviewer_mail.py', 'scholarship/family_earners.py',
 }
 QUERY_FUNCS = {'filter', 'exclude', 'get', 'Q'}
 CLASSES = {'DISPLAY', 'OVERRIDE', 'GATE-LEFT', 'GATE-UNPLANNED'}

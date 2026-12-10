@@ -186,7 +186,11 @@ def _studying_sibling_on_other(application, role, occs=None):
     Whether an ask is raised at all still comes from the FIRST entry left (``_status_for``). So
     ['', 'factory'] and ['unemployed', 'factory'] raise no ask (the working sibling is not asked),
     and ['', 'other'] raises none either. That first-entry limit is older than #864 and is not
-    fixed here."""
+    fixed here.
+
+    Family list D1: on a version 2 row the two counts are "studying NOW" (school + college now); a
+    sibling who only FINISHED (``siblings_finished_tertiary``) does not excuse. A version 1 row keeps
+    today's reading. Still household-wide, not per sibling."""
     if role not in ('brother', 'sister'):
         return False
     from ..family import NON_EARNING, _roster_occupations

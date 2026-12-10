@@ -2319,6 +2319,9 @@ code_health **0 FAIL**, `std` ok, **`big` 21 → 19**, **`xapp` 46 → 46 (it di
   DIRECTION.** It was moved byte-identically and not touched. Its legacy document-type arm is
   deliberately more permissive and may only ever widen; replacing it un-submits students and nulls
   `requirements_snapshot` (H8). The module docstring says so where you will read it first.
+  (Family list, 8 Dec 2026: the owner allowed ONE change, H8 ruling "allow" via the lead: the family
+  part is done only after the siblings-finished answer. `test_handoff_recheck.py` is re-pinned to it;
+  any further change still needs the owner.)
 - ⚠ **A `mock.patch('apps.scholarship.services.<dependency>')` string may no longer resolve.** The
   root's import block is gone, so `timezone`, `parse_date`, `ScholarshipApplication` and the five
   `send_*_email` senders are attributes of the module that READS them. H15 moved nine such strings

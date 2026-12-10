@@ -104,7 +104,7 @@ describe('drift — closure.py holds the same table', () => {
   })
 
   test('every reason offered is a model closure reason, and every model reason is offered somewhere', () => {
-    const model = pyChoiceValues(readApi('apps/scholarship/models/applications.py'), 'CLOSURE_REASONS')
+    const model = pyChoiceValues(readApi('apps/scholarship/models/application_choices.py'), 'CLOSURE_REASONS', false)
     expect(model.length).toBeGreaterThanOrEqual(6)
     expect(sorted(POST_AWARD_REASONS)).toEqual(sorted(model))
     for (const r of PRE_AWARD_REASONS) expect(model).toContain(r)

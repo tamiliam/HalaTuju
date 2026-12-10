@@ -122,6 +122,10 @@ class StudentProfile(models.Model):
         help_text="Brother/sister/guardian pool: [{role, occupation, occupation_other?}]")
     siblings_in_school = models.PositiveSmallIntegerField(null=True, blank=True)
     siblings_in_tertiary = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Family list P1 (2026-12): the sibling split, mirrored with the application's columns.
+    siblings_finished_tertiary = models.PositiveSmallIntegerField(null=True, blank=True)
+    siblings_finished_away = models.PositiveSmallIntegerField(null=True, blank=True)
+    family_roster_version = models.PositiveSmallIntegerField(null=True, blank=True)
 
     # ── Pathway / "Your Plans" (profile-level home; mirrors ScholarshipApplication) ──
     # Same field names + types as the application's pathway columns so they copy

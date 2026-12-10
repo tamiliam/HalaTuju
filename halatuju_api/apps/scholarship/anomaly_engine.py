@@ -25,6 +25,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Optional
 
 from .document_snapshot import latest_doc, live_docs
+from .family import finished_tertiary, tertiary_ever
 from .models import ApplicantDocument, FundingNeed
 from .read_errors import ic_second_opinion_deferred
 from .services import age_from_nric
@@ -195,10 +196,12 @@ def sibling_tertiary_count(application):
     authoritative. Falls back to the legacy combined ``siblings_studying_count`` ONLY
     when it is unambiguous — a legacy 0 means nobody is studying, so tertiary is 0.
     Returns ``None`` when the split is missing and the legacy count is a positive
-    number that can't be broken down (→ a Check-2 clarify-query, not a guess)."""
-    t = application.siblings_in_tertiary
-    if t is not None:
-        return t
+    number that can't be broken down (→ a Check-2 clarify-query, not a guess).
+
+    Family list P1: "in tertiary" here means in OR THROUGH it (``family.tertiary_ever``), so on a
+    version 2 row the finished siblings count too, moved out or not."""
+    if application.siblings_in_tertiary is not None or finished_tertiary(application):
+        return tertiary_ever(application)
     legacy = application.siblings_studying_count
     if legacy == 0:
         return 0

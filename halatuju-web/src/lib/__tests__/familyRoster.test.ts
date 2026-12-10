@@ -27,6 +27,17 @@ describe('earningMembers — roster professions → income earners', () => {
       .toEqual([])
   })
 
+  it('the three has-income codes are prefilled as workers; the three no-income codes are not', () => {
+    for (const c of ['retired_pension', 'unable_allowance', 'unemployed_recent']) {
+      expect(earningMembers({ father_occupation: c, other_family_members: [{ role: 'sister', occupation: c }] }))
+        .toEqual(['father', 'sister'])
+    }
+    for (const c of ['retired', 'unable', 'unemployed']) {
+      expect(earningMembers({ mother_occupation: c, other_family_members: [{ role: 'guardian', occupation: c }] }))
+        .toEqual([])
+    }
+  })
+
   it('includes earning pool members (guardian / brother / sister), de-duped + ordered', () => {
     expect(earningMembers({
       mother_occupation: 'trader',

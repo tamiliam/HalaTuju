@@ -172,7 +172,11 @@ def _families():
             # institution: the semester method's Institution row (doc_chips_academic._semester_detail_rows)
             ('type', 'name', 'subjects', 'results', 'kind', 'cgpa', 'school', 'ic_no', 'behaviour',
              'examYear', 'stpmExamYear', 'institution') + _GEN_KEYS,
-            ('type', 'name', 'subjects', 'results', 'kind', 'cgpa', 'school', 'icNo', 'behaviour', 'exam'),
+            # 'ic': the IC No row's field word, a literal in doc_chips_academic (``_v11_ic_row``, request #90 v1.1
+            # rows, and the semester / leaving rows); served as icNo / ic_no through _STUDENT_KEY / _OFFICER_KEY.
+            # Listed with the student keys, not the officer keys, so the web's officer-label check asks no
+            # drawer label for a key the officer screen is never sent.
+            ('type', 'name', 'subjects', 'results', 'kind', 'cgpa', 'school', 'icNo', 'ic', 'behaviour', 'exam'),
             academic_reasons,
             [lab + k for lab in set(labels.values()) for k in
              ('type', 'name', 'subjects', 'results', 'kind', 'cgpa', 'school', 'icNo', 'behaviour')]

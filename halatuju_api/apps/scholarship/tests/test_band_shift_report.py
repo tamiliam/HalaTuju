@@ -1,0 +1,298 @@
+"""Request #90 P2a: the band-shift report (key document v1.1, request #90). Synthetic data only.
+
+Pure tests feed ``tally`` / ``render_report`` made-up rows; the command tests run it end to end on factory
+applications (no stored reads beyond the factories', no AI, no storage) and check the output carries no
+name, IC number or email.
+"""
+import io
+from unittest import mock
+
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase
+
+from apps.scholarship import card_chips
+from apps.scholarship.card_blocks import (ACADEMIC_RULE_NOT_MET, IDENTITY_UNVERIFIABLE,
+                                          PATHWAY_OFFER_NOT_OFFICIAL_STPM)
+from apps.scholarship import card_points
+from apps.scholarship.doc_chips_academic import SLIP_IC_NOT_CAPTURED
+from apps.scholarship.fact_bands import CERTAIN, PROBABLE, UNSURE, UNVERIFIABLE
+from apps.scholarship.management.commands import band_shift_report as R
+from apps.scholarship.tests.factories import create_document, make_application
+
+CMD = 'apps.scholarship.management.commands.band_shift_report.compare_case'
+
+
+def row(i, submitted=False, old=None, new=None, old_codes=(), new_codes=(), unguarded=None, shift=False,
+        name_only=False):
+    old = old or {}
+    new = new or {}
+    return {'id': i, 'submitted': submitted,
+            'old_bands': {c: old.get(c, CERTAIN) for c in ('identity', 'academic', 'pathway')},
+            'new_bands': {c: new.get(c, CERTAIN) for c in ('identity', 'academic', 'pathway')},
+            'old_codes': list(old_codes), 'new_codes': list(new_codes),
+            'unguarded_codes': list(new_codes if unguarded is None else unguarded), 'slip_ic_name_shift': shift,
+            R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only}
+
+
+NAME_ONLY = R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN
+NAME_ONLY_LINE = (f'open expected_lose_block {NAME_ONLY}=1 ids=21 reason: v1.1: Name-only unreadable offer '
+                  'letter, IC No green -> Probable, no block')
+
+
+def name_only_row(i=21, new_band=PROBABLE, old_codes=('offer_letter_unreadable',), **kw):
+    """An open case today's gate holds on ``offer_letter_unreadable`` whose shadow Pathway card is Probable."""
+    return row(i, old={'pathway': UNVERIFIABLE}, new={'pathway': new_band}, old_codes=old_codes,
+               new_codes=[], name_only=True, **kw)
+
+
+class ExpectedLossTests(SimpleTestCase):
+    """Lead ruling, 10 Dec: the Name-only unreadable offer letter (IC No green) losing its block is the
+    intended v1.1 result. Counted and listed on its own line, never among the unexpected losses."""
+
+    def test_counted_apart_with_its_reason(self):
+        t = R.band_shift_tally([name_only_row()])
+        self.assertEqual(t['expected_lose'][NAME_ONLY], [21])
+        self.assertEqual((t['lose']['pathway'], t['lose_reason']['offer_letter_unreadable']), (0, 0))
+        lines = R.render_report(t)
+        self.assertIn(NAME_ONLY_LINE, lines)
+        self.assertIn('open lose_block (unexpected) identity=0 academic=0 pathway=0', lines)
+
+    def test_anything_else_stays_an_unexpected_loss(self):
+        cases = {
+            'flag not set': row(22, old={'pathway': UNVERIFIABLE}, new={'pathway': PROBABLE},
+                                old_codes=['offer_letter_unreadable']),
+            'new band not Probable': name_only_row(23, new_band=UNSURE),
+            'another pathway code lost too': name_only_row(
+                24, old_codes=('offer_letter_unreadable', 'offer_letter_mismatch')),
+            'a different pathway code': name_only_row(25, old_codes=('offer_letter_mismatch',)),
+        }
+        for why, r in cases.items():
+            with self.subTest(why=why):
+                t = R.band_shift_tally([r])
+                self.assertEqual(t['expected_lose'][NAME_ONLY], [])
+                self.assertEqual(t['lose']['pathway'], 1)
+
+    def test_only_the_pathway_card(self):
+        r = row(26, old_codes=['ic_unreadable'], new_codes=[], name_only=True)
+        self.assertIsNone(R.expected_loss(r, 'identity'))
+        t = R.band_shift_tally([r])
+        self.assertEqual((t['lose']['identity'], t['expected_lose'][NAME_ONLY]), (1, []))
+
+    def test_a_submitted_case_is_never_an_expected_loss(self):
+        """The submitted checks stay exactly as they are: a submitted case that lost a code is a lost block."""
+        t = R.band_shift_tally([name_only_row(27, submitted=True)])
+        self.assertEqual((t['expected_lose'][NAME_ONLY], t['lost_ids']), ([], [27]))
+
+
+class TallyTests(SimpleTestCase):
+    def test_the_matrix_splits_open_and_submitted(self):
+        t = R.band_shift_tally([row(1, old={'identity': PROBABLE}, new={'identity': UNVERIFIABLE}),
+                     row(2, old={'identity': PROBABLE}, new={'identity': UNVERIFIABLE}),
+                     row(3, submitted=True, old={'identity': PROBABLE}, new={'identity': CERTAIN})])
+        self.assertEqual(t['matrix'][('identity', 'open')][(PROBABLE, UNVERIFIABLE)], 2)
+        self.assertEqual(t['matrix'][('identity', 'submitted')][(PROBABLE, CERTAIN)], 1)
+        self.assertEqual(t['matrix'][('academic', 'open')][(CERTAIN, CERTAIN)], 2)
+        self.assertEqual((t['open'], t['submitted'], t['changed']['identity']), (2, 1, 1))
+
+    def test_gain_and_lose_blocks_by_reason(self):
+        t = R.band_shift_tally([row(1, new_codes=[IDENTITY_UNVERIFIABLE]),
+                     row(2, old_codes=['offer_letter_unreadable']),
+                     row(3, new_codes=[PATHWAY_OFFER_NOT_OFFICIAL_STPM])])
+        self.assertEqual((t['gain']['identity'], t['gain']['pathway'], t['lose']['pathway']), (1, 1, 1))
+        self.assertEqual(t['gain_reason'][IDENTITY_UNVERIFIABLE], 1)
+        self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 1)
+        self.assertEqual(t['new_block'][PATHWAY_OFFER_NOT_OFFICIAL_STPM], [3])
+        lines = R.render_report(t)
+        self.assertIn('open new block: STPM offer not official (pathway_offer_not_official_stpm)=1 ids=3', lines)
+        self.assertIn('open new block: academic rule not met (academic_rule_not_met)=0 ids=', lines)
+        self.assertFalse(any('contested' in line for line in lines))
+
+    def test_open_academic_rule_not_met_has_its_own_line(self):
+        t = R.band_shift_tally([row(4, new_codes=[ACADEMIC_RULE_NOT_MET]),
+                     row(5, old_codes=['results_slip_missing'], new_codes=[ACADEMIC_RULE_NOT_MET]),
+                     row(6, submitted=True, new_codes=[ACADEMIC_RULE_NOT_MET])])
+        lines = R.render_report(t)
+        self.assertIn('open academic_rule_not_met=2 ids=4,5', lines)
+        # A gain only for 4 (5 was blocked already on the old side).
+        self.assertIn('open new block: academic rule not met (academic_rule_not_met)=1 ids=4', lines)
+
+    def test_slip_ic_name_shift_counted_open_and_submitted_apart(self):
+        t = R.band_shift_tally([row(1, shift=True), row(2), row(3, submitted=True, shift=True), row(4, shift=True)])
+        lines = R.render_report(t)
+        self.assertIn('open academic_probable_not_certain_name_weight_2_slip_ic_not_captured=2 ids=1,4', lines)
+        self.assertIn('submitted academic_probable_not_certain_name_weight_2_slip_ic_not_captured=1 ids=3', lines)
+
+    def test_a_block_kept_is_neither_gained_nor_lost(self):
+        t = R.band_shift_tally([row(1, old_codes=['ic_missing'], new_codes=[IDENTITY_UNVERIFIABLE])])
+        self.assertEqual((sum(t['gain'].values()), sum(t['lose'].values())), (0, 0))
+
+    def test_submitted_added_blocks(self):
+        t = R.band_shift_tally([row(7, submitted=True, new_codes=[IDENTITY_UNVERIFIABLE])])
+        self.assertEqual(t['added_ids'], [7])
+        self.assertIn('submitted_added_blocks=1', R.render_report(t))
+        t = R.band_shift_tally([row(8, submitted=True, unguarded=[IDENTITY_UNVERIFIABLE])])
+        self.assertEqual((t['added_ids'], t['would_block']), ([], 1))
+        self.assertEqual(R.render_report(t)[-2:], ['submitted_added_blocks=0', 'submitted_lost_blocks=0'])
+
+    def test_submitted_lost_blocks(self):
+        """Review r1 finding 1: a submitted case whose shadow list LOST one of today's codes is flagged."""
+        t = R.band_shift_tally([row(9, submitted=True, old_codes=['results_slip_missing'], new_codes=[]),
+                                row(10, submitted=True, old_codes=['ic_missing'], new_codes=['ic_missing'])])
+        self.assertEqual((t['lost_ids'], t['added_ids']), ([9], []))
+        lines = R.render_report(t)
+        self.assertIn('submitted_lost_block_ids=9', lines)
+        self.assertIn('submitted_lost_blocks=1', lines)
+        self.assertIn('submitted_added_blocks=0', lines)
+
+    def test_a_submitted_case_with_any_added_code_counts(self):
+        """Exact equality: an added code counts even when it is not a card code."""
+        t = R.band_shift_tally([row(11, submitted=True, old_codes=[], new_codes=['offer_not_official'])])
+        self.assertEqual(t['added_ids'], [11])
+
+    def test_an_open_case_never_counts_as_submitted_added_or_lost(self):
+        t = R.band_shift_tally([row(12, old_codes=['results_slip_missing'], new_codes=[])])
+        self.assertEqual((t['added_ids'], t['lost_ids']), ([], []))
+
+    def test_the_shown_band(self):
+        self.assertIsNone(R._shown_band(None))
+        self.assertEqual(R._shown_band({'band': CERTAIN, 'waiting': True}), R.WAITING)
+        self.assertEqual(R._shown_band({'band': UNVERIFIABLE, 'waiting': True}), UNVERIFIABLE)
+
+
+class SlipIcNameShiftTests(SimpleTestCase):
+    """card_chips.slip_ic_name_shift on synthetic chip rows: an SPM slip, Name amber, IC No grey."""
+
+    def _slip(self, ic_reason, name='partial'):
+        rows = [('type', 'verified', '', False), ('results', 'verified', '', False),
+                ('subjects', 'verified', '', False), ('name', name, '', False), ('ic', 'unknown', ic_reason, False)]
+        return [[{'track': 'spm_slip', 'rows': rows, 'missing': False, 'waiting': False}]]
+
+    def test_name_amber_on_a_slip_whose_ic_we_do_not_keep(self):
+        routes = self._slip(SLIP_IC_NOT_CAPTURED)
+        score = card_points.card_score(routes)
+        self.assertEqual((score['points'], score['band']), (2, PROBABLE))   # Name amber x weight 2
+        self.assertTrue(card_chips.slip_ic_name_shift(routes, score))       # weight 1 would be Certain
+
+    def test_not_counted_when_the_ic_is_not_printed_or_name_is_green(self):
+        routes = self._slip('not_printed')
+        self.assertFalse(card_chips.slip_ic_name_shift(routes, card_points.card_score(routes)))
+        routes = self._slip(SLIP_IC_NOT_CAPTURED, name='verified')
+        self.assertFalse(card_chips.slip_ic_name_shift(routes, card_points.card_score(routes)))
+        routes = self._slip(SLIP_IC_NOT_CAPTURED, name='not')   # 6 points, 3 at weight 1: not Certain
+        self.assertFalse(card_chips.slip_ic_name_shift(routes, card_points.card_score(routes)))
+
+
+class CommandTests(TestCase):
+    def _run(self, *args):
+        out = io.StringIO()
+        call_command('band_shift_report', '--allow-sqlite', *args, stdout=out)
+        return out.getvalue()
+
+    def test_runs_read_only_and_prints_no_personal_data(self):
+        open_app = make_application('shortlisted')
+        done = make_application('profile_complete')
+        create_document(open_app, 'ic', storage_path='test/ic.jpg')
+        text = self._run('--ids', f'{open_app.id},{done.id}')
+        self.assertIn('submitted_added_blocks=0', text)
+        self.assertIn('errors=0', text)
+        self.assertIn(f'{open_app.id}\topen\tidentity', text)
+        for app in (open_app, done):
+            p = app.profile
+            for value in (p.name, p.nric, p.nric.replace('-', ''), getattr(p, 'email', '') or 'x@x.invalid'):
+                with self.subTest(value=value):
+                    self.assertNotIn(value, text)
+        self.assertNotIn('ic.jpg', text)
+
+    def test_an_open_slip_that_fails_the_gift_rule_is_counted(self):
+        from apps.scholarship.tests.factories import make_cohort
+        from apps.scholarship.tests.test_card_chips import FIVE_CREDITS, read_slip
+        failing = make_application('shortlisted', cohort=make_cohort(criteria=FIVE_CREDITS))
+        passing = make_application('shortlisted', cohort=failing.cohort)
+        read_slip(failing, ['D'] * 6)
+        read_slip(passing, ['A'] * 6)
+        text = self._run('--ids', f'{failing.id},{passing.id}')
+        self.assertIn(f'open {ACADEMIC_RULE_NOT_MET}=1 ids={failing.id}', text)
+        self.assertIn('errors=0', text)
+        self.assertIn('submitted_added_blocks=0', text)
+
+    def test_exit_1_when_a_submitted_case_would_be_blocked_anew(self):
+        done = make_application('profile_complete')
+        fake = row(done.id, submitted=True, new_codes=[IDENTITY_UNVERIFIABLE])
+        with mock.patch(CMD, return_value=fake), self.assertRaises(SystemExit) as caught:
+            self._run()
+        self.assertEqual(caught.exception.code, 1)
+
+    def test_exit_1_when_a_submitted_case_loses_a_block(self):
+        done = make_application('profile_complete')
+        fake = row(done.id, submitted=True, old_codes=['results_slip_missing'], new_codes=[])
+        out = io.StringIO()
+        with mock.patch(CMD, return_value=fake), self.assertRaises(SystemExit) as caught:
+            call_command('band_shift_report', '--allow-sqlite', stdout=out)
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn('submitted_lost_blocks=1', out.getvalue())
+
+    def test_a_submitted_student_with_no_slip_keeps_her_block_end_to_end(self):
+        """Review r1 finding 1 (a): no slip on file after submit -> today's results_slip_missing, and the
+        shadow list keeps it (nothing dropped, nothing added)."""
+        done = make_application('profile_complete')
+        row_ = R.compare_case(done)
+        self.assertIn('results_slip_missing', row_['old_codes'])
+        self.assertEqual(row_['new_codes'], row_['old_codes'])
+        text = self._run('--ids', str(done.id))
+        self.assertIn('submitted_lost_blocks=0', text)
+        self.assertIn('submitted_added_blocks=0', text)
+        self.assertIn('errors=0', text)
+
+    def test_an_expected_loss_never_sets_exit_1(self):
+        open_app = make_application('shortlisted')
+        fake = name_only_row(open_app.id)
+        with mock.patch(CMD, return_value=fake):
+            text = self._run()                                  # no SystemExit
+        self.assertIn(f'open expected_lose_block {NAME_ONLY}=1 ids={open_app.id} reason: ', text)
+        self.assertIn('submitted_lost_blocks=0', text)
+
+    def test_an_error_is_named_and_sets_exit_1(self):
+        """Review r2 nit n2: an errored case is in no check, so the submitted ones are listed by id and any
+        error fails the run."""
+        open_app = make_application('shortlisted')
+        done = make_application('profile_complete')
+        out = io.StringIO()
+        with mock.patch(CMD, side_effect=RuntimeError('boom')), self.assertRaises(SystemExit) as caught:
+            call_command('band_shift_report', '--allow-sqlite', stdout=out)
+        self.assertEqual(caught.exception.code, 1)
+        text = out.getvalue()
+        self.assertIn(f'errors=2 {open_app.id}:RuntimeError,{done.id}:RuntimeError', text)
+        self.assertIn(f'submitted_errors=1 ids={done.id}', text)
+        self.assertNotIn('boom', text)                          # the class only, never the message
+
+    def test_an_open_only_error_still_sets_exit_1(self):
+        open_app = make_application('shortlisted')
+        out = io.StringIO()
+        with mock.patch(CMD, side_effect=ValueError), self.assertRaises(SystemExit) as caught:
+            call_command('band_shift_report', '--allow-sqlite', stdout=out)
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn('submitted_errors=0 ids=', out.getvalue())
+        self.assertIn(f'errors=1 {open_app.id}:ValueError', out.getvalue())
+
+    def test_no_error_prints_zero_submitted_errors(self):
+        make_application('shortlisted')
+        self.assertIn('submitted_errors=0 ids=', self._run())
+
+    def test_chosen_pathway_is_stripped_and_lowered(self):
+        """Review r1 nit 4 (r2 gap): ' STPM ' reads as STPM, as the live ``_offer_blocks`` reads it."""
+        app = make_application('shortlisted')
+        scores = {'pathway': {'points': 6, 'band': UNVERIFIABLE, 'waiting': False, 'type_red': True}}
+        for raw, stpm in ((' STPM ', True), ('Stpm', True), ('stpm', True), ('matric', False), ('', False),
+                          (None, False)):
+            with self.subTest(raw=raw):
+                app.chosen_pathway = raw
+                with mock.patch('apps.scholarship.card_chips.shadow_scores', return_value=scores), \
+                        mock.patch('apps.scholarship.card_blocks.shadow_consent_blockers',
+                                   return_value=[]) as gate:
+                    R.compare_case(app)
+                self.assertEqual({c.kwargs['stpm_offer_type_red'] for c in gate.call_args_list}, {stpm})
+
+    def test_refuses_sqlite_without_the_test_flag(self):
+        from apps.scholarship.eval.offer_s4_dry_run import WriteRefused
+        with self.assertRaises(WriteRefused):
+            call_command('band_shift_report', stdout=io.StringIO())

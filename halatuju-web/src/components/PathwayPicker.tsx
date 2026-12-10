@@ -165,7 +165,7 @@ export default function PathwayPicker({
     </p>
   )
   const caution = (key: string) => (
-    <p className="rounded-xl border border-caution-200 bg-caution-50 p-3 text-sm text-ground-600">{t(`scholarship.apply.plan.${key}`)}</p>
+    <p className="rounded-xl border border-ground-200 bg-ground-100 p-3 text-sm text-ground-600">{t(`scholarship.apply.plan.${key}`)}</p>
   )
 
   const pathways = narrowing && elig

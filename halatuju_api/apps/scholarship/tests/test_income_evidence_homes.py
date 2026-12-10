@@ -40,10 +40,13 @@ production, on the same household. Those are reported, never silently reconciled
 Fixtures come from the H5 factory (``apps.scholarship.tests.factories``); personal data is
 obviously fake.
 """
+from datetime import timedelta
+from unittest import mock
+
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.scholarship import income_engine, services, verdict_engine
+from apps.scholarship import family_asks, income_engine, services, verdict_engine
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.verdict_income_salary import verdict_income_salary
 from apps.scholarship.tests.factories import (APPROVED_INFORMAL_FIELDS, make_application, make_cohort,
@@ -522,15 +525,19 @@ class TestHouseholdShapes(IncomeHomesBase):
 
     def test_pensioner_route_reuses_the_payslip_slot(self):
         # ⚠ THE CODE WROTE THIS CODE, NOT THE BRIEF: the occupation is `retired`
-        # (`family.BENEFIT_OCC`), and there is no 'pensioner' code at all.
-        app = self._app(members=('father',), father_occupation='retired')
-        self._ic(app)
-        self.assertIn('father', income_engine.pension_members(app))
-        # No pension document TYPE exists — the pension statement reuses `salary_slip`
-        # (check2_queries: father_pension_proof_missing → doc_type 'salary_slip'), so a
-        # pension statement is income evidence through way 1 and no other.
-        _doc(app, 'salary_slip', 'father', fields=_SLIP_FIELDS)
-        self.assertIs(self.served(app), True)
+        # (`family.BENEFIT_OCC`), and there is no 'pensioner' code at all. Owner ruling 9 Dec 2026:
+        # the #117 pension ask runs only on a case submitted before the cut-off, so this reads one
+        # (the cut-off patched to the day after the case's stamp).
+        app = self._app(members=('father',), father_occupation='retired', submitted=True)
+        cut = app.profile_completed_at + timedelta(days=1)
+        with mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', cut):
+            self._ic(app)
+            self.assertIn('father', income_engine.pension_members(app))
+            # No pension document TYPE exists — the pension statement reuses `salary_slip`
+            # (check2_queries: father_pension_proof_missing → doc_type 'salary_slip'), so a
+            # pension statement is income evidence through way 1 and no other.
+            _doc(app, 'salary_slip', 'father', fields=_SLIP_FIELDS)
+            self.assertIs(self.served(app), True)
 
     def test_informal_earner_reaches_evidence_only_through_the_letter(self):
         app = self._app(members=('father',), father_occupation='odd_jobs',

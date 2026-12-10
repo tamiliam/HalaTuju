@@ -49,7 +49,8 @@ _UTILITY_ACCEPT_MONTHS = 6    # owner 2026-07-09/-10: we ASK for a bill within 3
 # years, each year right after its month, and a range word between the two ends (- ‐ − – — / ~
 # to until till hingga sehingga sampai ke). The span is 0 to 2 months (a monthly or a two-month bill,
 # 'Nov 2025 - Jan 2026'): a wider span could read a month up to a year AHEAD and hide a stale
-# document, so it keeps the old reading (review round 1). Anything else (a third month name, a year
+# document, so it keeps the old reading (review round 1); request #88 Part 2 (review round 2) reads a wider
+# span as its START month, with that month's own year (`_named_range_end`, `_span_month`). Anything else (a third month name, a year
 # before its month, no range word, a wider or backwards span, a day written between a month and its
 # year as in 'Dec 1, 2025' or '31hb Jan') is not a range and keeps the scan below unchanged. Numeric
 # dates are not touched.
@@ -63,7 +64,9 @@ _RANGE_MAX_SPAN = 2       # months from the start to the end: a two-month bill a
 
 def _named_range_end(t):
     """The LATER end ``(year, month)`` of a two-month named range in the lower-cased text *t*, or
-    None when *t* is not one clear range (the caller then reads it as before). TD-807."""
+    None when *t* is not one clear range (the caller then reads it as before). TD-807.
+    Request #88 Part 2 (review round 2): a clear range WIDER than the cap reads its START month, with its own
+    year ('Jul 2025 - Jan 2026' is Jul 2025), never the end; a backwards span is still not a range (None)."""
     toks = sorted([(m.start(), m.end(), 'm', _UTILITY_MONTHS[m.group(1)]) for m in _RANGE_MONTH_RE.finditer(t)]
                   + [(m.start(), m.end(), 'y', int(m.group(1))) for m in _RANGE_YEAR_RE.finditer(t)])
     shape = ''.join(k for _, _, k, _ in toks)
@@ -82,7 +85,40 @@ def _named_range_end(t):
     else:                                         # 'Dis 2025 - Jan': the second month follows the first
         start, end = (v[1], v[0]), (v[1] + 1 if v[2] < v[0] else v[1], v[2])
     span = (end[0] - start[0]) * 12 + (end[1] - start[1])
-    return end if 0 <= span <= _RANGE_MAX_SPAN else None
+    if 0 <= span <= _RANGE_MAX_SPAN:
+        return end
+    return start if span > _RANGE_MAX_SPAN else None
+
+
+def _month_year_pairs(t):
+    """Request #88 Part 2 (review round 2): each month name in *t*, in writing order, paired with its OWN year
+    (the first year after it, before the next month name) as ``(year, month, year_end, name_start)``; a name
+    with no year of its own is left out."""
+    names, pairs = list(_RANGE_MONTH_RE.finditer(t)), []
+    for i, m in enumerate(names):
+        stop = names[i + 1].start() if i + 1 < len(names) else len(t)
+        y = _RANGE_YEAR_RE.search(t, m.end(), stop)
+        if y:
+            pairs.append((int(y.group(1)), _UTILITY_MONTHS[m.group(1)], y.end(), m.start()))
+    return pairs
+
+
+def _span_month(t):
+    """Request #88 Part 2 (review round 2): the TD-807 cap applied to the REAL span between the first and the
+    last month-year written in *t* (each month with its own year). Forward and within the cap with a range word
+    between them: the END month. Forward and WIDER than the cap: the START month, range word or not (so
+    'Jul 1, 2025 - Jan 31, 2026' never reads Jan 2026). Anything else (one month-year, a backwards span, or two
+    months within the cap with no range word): None, and the scan below reads it as before."""
+    pairs = _month_year_pairs(t)
+    if len(pairs) < 2:
+        return None
+    (y0, m0, y0_end, _), (y1, m1, _, m1_at) = pairs[0], pairs[-1]
+    span = (y1 - y0) * 12 + (m1 - m0)
+    if span > _RANGE_MAX_SPAN:
+        return y0, m0
+    if 0 <= span and _RANGE_JOIN_RE.search(t[y0_end:m1_at]):
+        return y1, m1
+    return None
 
 
 def _parse_billing_month(period):
@@ -95,21 +131,40 @@ def _parse_billing_month(period):
     end = _named_range_end(t)
     if end:
         return end
+    # #88 Part 2 Rule 4: month names sharing ONE trailing year ('Jan, Feb, Mar 2026'), in order, within the
+    # TD-807 cap, read as the latest; a numeric pair ('01/2026 - 03/2026', '2026-01 to 2026-03') likewise.
+    names, years = list(_RANGE_MONTH_RE.finditer(t)), list(_RANGE_YEAR_RE.finditer(t))
+    if (len(names) >= 2 and len(years) == 1 and years[0].start() > names[-1].end()
+            and _RANGE_GLUE_RE.fullmatch(t[names[-1].end():years[0].start()])
+            and all(re.fullmatch(r'[\s,.&/\-]*(?:and|dan)?[\s,.&/\-]*', t[a.end():b.start()])
+                    for a, b in zip(names, names[1:]))):
+        ms = [_UTILITY_MONTHS[m.group(1)] for m in names]
+        if ms == sorted(ms) and ms[-1] - ms[0] <= _RANGE_MAX_SPAN:
+            return int(years[0].group(1)), ms[-1]
+    spanned = _span_month(t)
+    if spanned:
+        return spanned
     ym = re.search(r'(20\d{2})', t)
     year = int(ym.group(1)) if ym else None
     month = None
     for name, num in _UTILITY_MONTHS.items():
         if name in t:
             month = num
+            after = _RANGE_YEAR_RE.search(t, t.index(name))   # #88: the month's OWN year ('Oct 2025 - Mar 2026')
+            year = int(after.group(1)) if after else year
             break
     if month is None:                                  # numeric month
-        m = re.search(r'\b(\d{1,2})[/\-.](20\d{2})\b', t)
-        if m:
-            month, year = int(m.group(1)), int(m.group(2))
-        else:
-            m = re.search(r'\b(20\d{2})[/\-.](\d{1,2})\b', t)
-            if m:
-                year, month = int(m.group(1)), int(m.group(2))
+        found = (list(re.finditer(r'\b(\d{1,2})[/\-.](20\d{2})\b', t))
+                 or list(re.finditer(r'\b(20\d{2})[/\-.](\d{1,2})\b', t)))
+        pairs = [(int(m.group(2)), int(m.group(1))) if len(m.group(1)) <= 2 else (int(m.group(1)), int(m.group(2)))
+                 for m in found]
+        if pairs:
+            year, month = pairs[0]
+            # #88 Part 2 Rule 4: a numeric RANGE (a range word between the two dates, review round 2: so
+            # '03/2026 dibayar 05/04/2026' stays March), in order, within the cap, reads its later end.
+            if (len(pairs) == 2 and _RANGE_JOIN_RE.fullmatch(t[found[0].end():found[1].start()])
+                    and 0 <= (pairs[1][0] - year) * 12 + pairs[1][1] - month <= _RANGE_MAX_SPAN):
+                year, month = pairs[1]
     if not year or not month or not (1 <= month <= 12):
         return None
     return year, month

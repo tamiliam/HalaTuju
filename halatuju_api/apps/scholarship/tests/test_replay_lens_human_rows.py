@@ -120,6 +120,25 @@ def test_a_status_moved_past_the_decision_is_recovered_by_its_in_review_twin(des
     assert row['fresh_snapshot'] == app.ai_verdict_snapshot
 
 
+def test_an_unstamped_decided_row_and_its_twins_read_the_same_earner_list(desk):
+    """Family list P2, review round 1: an old decided row (no stamp) reads its stored ticks; its
+    undecided twin would work the list out of the roster, so the twins read the stored ticks too."""
+    from apps.scholarship import family_earners
+    from apps.scholarship.income_engine import effective_working_members
+    with family_earners.derivation_off():                     # decided before the worked-out list
+        app = decide(desk, income_route='salary', income_working_members=['mother'], income_earner='',
+                     father_name='Sample Name A', father_occupation='factory',
+                     mother_name='Sample Name B', mother_occupation='homemaker', other_family_members=[])
+    ScholarshipApplication.objects.filter(pk=app.pk).update(status='recommended')
+    twin = ScholarshipApplication.objects.get(pk=app.pk)
+    assert twin.earners_frozen_at is None and effective_working_members(twin) == ['mother']
+    twin.status = 'interviewed'
+    assert effective_working_members(twin) == ['father']     # the roster's list differs from the ticks
+    row = rows_by_id()[app.pk]
+    assert note_of(row) == (app.ai_verdict_context['fingerprint'], lens_human.RECOVERED_BY_TWIN)
+    assert row['fresh_snapshot'] == app.ai_verdict_snapshot
+
+
 def test_a_past_award_status_listed_before_recommended_still_makes_no_twin(desk, monkeypatch):
     from apps.scholarship import closure
     codes = [code for code, _label in ScholarshipApplication.STATUS_CHOICES]

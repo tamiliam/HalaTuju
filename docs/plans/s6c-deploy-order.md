@@ -13,8 +13,8 @@ rewrites the leftover labels so none is left.
 
 ## The order
 
-S6c adds ONE migration, `courses/0104_retire_finance_qc_labels`. It changes the role choices only
-(`sqlmigrate` shows no SQL). If Misc P6 lands first and takes 0104, renumber this one 0105 on top of it. Every
+S6c adds ONE migration, `courses/0105_retire_finance_qc_labels`. It changes the role choices only
+(`sqlmigrate` shows no SQL). It sits after Misc P6's `courses/0104_family_sibling_split`. Every
 probe below is read-only (`BEGIN READ ONLY ... COMMIT;`), counts only, from a scratchpad script. Never
 `set_session(readonly=True)` through the pooler.
 

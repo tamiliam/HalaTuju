@@ -77,7 +77,7 @@ export default function InstitutionCoursePicker({
 
   if ((stateFirst ? states.length + divisions.length : institutions.length) === 0) {
     return (
-      <p className="rounded-xl border border-caution-200 bg-caution-50 p-3 text-sm text-ground-600">
+      <p className="rounded-xl border border-ground-200 bg-ground-100 p-3 text-sm text-ground-600">
         {t('scholarship.apply.plan.noProgrammes')}
       </p>
     )

@@ -45,10 +45,29 @@ export default function FamilySection({ f, ed, Edit }: SectionProps & { Edit?: C
               <span className="text-sm text-ground-500">{t('profile.siblingsSchoolView')}</span>
               <span className="text-sm text-ground-900">{family.siblingsInSchool}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-ground-500">{t('profile.siblingsTertiaryView')}</span>
-              <span className="text-sm text-ground-900">{family.siblingsInTertiary}</span>
-            </div>
+            {family.siblingsFinishedTertiary == null ? (
+              <div className="flex justify-between">
+                <span className="text-sm text-ground-500">{t('profile.siblingsTertiaryView')}</span>
+                <span className="text-sm text-ground-900">{family.siblingsInTertiary}</span>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-sm text-ground-500">{t('scholarship.nextSteps.story.cardA.siblingsTertiaryNow')}</span>
+                  <span className="text-sm text-ground-900">{family.siblingsInTertiary}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-ground-500">{t('scholarship.nextSteps.story.cardA.siblingsTertiaryFinished')}</span>
+                  <span className="text-sm text-ground-900">{family.siblingsFinishedTertiary}</span>
+                </div>
+                {family.siblingsFinishedTertiary > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-sm text-ground-500">{t('scholarship.nextSteps.story.cardA.siblingsFinishedAway')}</span>
+                    <span className="text-sm text-ground-900">{family.siblingsFinishedAway ?? 0}</span>
+                  </div>
+                )}
+              </>
+            )}
             {family.otherFamilyMembers.length > 0 && (
               <div className="flex justify-between">
                 <span className="text-sm text-ground-500">{t('profile.familyOthers')}</span>
