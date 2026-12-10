@@ -155,9 +155,9 @@ class AdminApplicationListView(_AdminBase):
             qs = review_sla.in_band(qs, request.GET['band'], now=timezone.now(),
                                     clocks=review_sla.clocks(sla_org))
         qs = withdrawal_chain.narrow_list(qs, request.GET.get('withdrawal'), admin)   # A1.13b: the card's rule
-        # TD-162: first-assignment readiness; #73: the caller's "New note"; #86: "Returned by QC". EXISTS columns.
+        # TD-162: first-assignment readiness; #73/#74: the caller's "New note"/"New document"; #86: "Returned by QC".
         from ..services.queries_sla import with_open_student_tasks
-        qs = review_sla.returned_by_qc(staff_notifications.with_new_note(with_open_student_tasks(qs), admin))
+        qs = review_sla.returned_by_qc(staff_notifications.with_case_marks(with_open_student_tasks(qs), admin))
         qs = courses_public.staff_membership.annotate_holder(qs)   # S6b: each holder's roles, in the SAME query
         # Sorting (?sort=name|source|status|submitted|assigned|merit, ?dir=asc|desc). Default (no sort) = newest
         # submitted first, as before. Name sorts in the DB; merit is COMPUTED (no
@@ -222,6 +222,8 @@ class AdminApplicationListView(_AdminBase):
 
 
 class AdminApplicationDetailView(_AdminBase):
+    case_read_marks = True   # #74: the case read carries the caller's "New document" EXISTS (`seen_on_open`)
+
     def get(self, request, pk):
         # Read is role-scoped: reviewer only their assigned applicant; partner none.
         app, err = self._scoped_application(request, pk)
@@ -249,6 +251,7 @@ class AdminApplicationDetailView(_AdminBase):
         # the snapshot. So a wrong row here would be PERSISTED AND EMAILED, not just drawn. The
         # rule is "no write to applicant_documents", and the stakes are why the ON==OFF matrix
         # in `test_document_snapshot.py` compares the FIRST open as well as the warmed one.
+        staff_notifications.seen_on_open(admin, app)   # #74: the caller's own "New document" rows here
         with document_snapshot(app):
             return Response(_detail_payload(app, admin))
 

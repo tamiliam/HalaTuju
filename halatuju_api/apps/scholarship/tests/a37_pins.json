@@ -363,6 +363,7 @@
     "resolution_text",
     "created_at",
     "resolved_at",
+    "answered_at",
     "vircle_expected",
     "decline_reasons",
     "decline_list",
@@ -747,6 +748,7 @@
     "decision_reopened_at",
     "rejection_category",
     "new_note",
+    "new_document",
     "returned_by_qc",
     "rejection_chip"
    ],

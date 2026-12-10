@@ -1,9 +1,9 @@
 """Staff notifications (request #73, 2026-11-16) — model 90, NEW: "something new for you on this case".
 
-One row per (person, thing they have not seen). Today the only kind is a note in the two-way org admin and
-reviewer notes; the table is shaped so a later kind can share it. It drives the "New
-note" mark on the applications table and the bell line, and it is cleared when the person opens the
-student's page with the notes on screen.
+One row per (person, thing they have not seen). Two kinds: a note in the two-way org admin and reviewer
+notes (#73), and a student's answer to an outstanding item on a case the person holds (#74, `NEW_DOCUMENT`).
+They drive the "New note" / "New document" marks on the applications table and the bell line. A note row
+clears when the person opens the notes; a new-document row when they open the student's page.
 
 ⚠ NO TEXT AND NO STUDENT DATA. The row names the recipient, the organisation, the application, the kind
 and the id of the thing (`source_id`); never what the note says.
@@ -18,7 +18,11 @@ from django.db import models
 from django.db.models import Q
 
 REVIEWER_NOTE = 'reviewer_note'
-KINDS = ((REVIEWER_NOTE, 'A note in the org admin and reviewer notes'),)
+#: Request #74 (2026-12-10): a student answered an outstanding item (an upload, a typed answer or a confirm,
+#: or "I don't have this") on a case the recipient holds. `source_id` is the ResolutionItem id.
+NEW_DOCUMENT = 'new_document'
+KINDS = ((REVIEWER_NOTE, 'A note in the org admin and reviewer notes'),
+         (NEW_DOCUMENT, 'A student answered an outstanding item'))
 
 
 class StaffNotification(models.Model):

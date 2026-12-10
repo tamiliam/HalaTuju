@@ -48,7 +48,7 @@ class InviteOrderDoors(TestCase):
         for who in (self.reviewer_off, self.reviewer, self.org_admin, self.super):
             r = authed_client(who).get(COUNT)
             self.assertEqual(r.status_code, 200, who.role)
-            self.assertEqual(set(r.json()), {'from_reviewer', 'from_org_admin'})
+            self.assertEqual(set(r.json()), {'from_reviewer', 'from_org_admin', 'new_documents'})   # #74
 
     def test_my_pending_admits_a_reviewer_only_with_review(self):
         self.assertEqual(self.status(self.invitee, PENDING), 403)

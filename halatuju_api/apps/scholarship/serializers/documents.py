@@ -525,15 +525,23 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
     decline_list = serializers.SerializerMethodField()
     weight = serializers.SerializerMethodField()
     numbers_changed = serializers.SerializerMethodField()
+    # #74: when the STUDENT answered (an upload, a typed answer or a confirm, "I don't have this"); None for a
+    # system or admin resolve and for an open (or re-opened) item. `created_at` is when it was asked.
+    answered_at = serializers.SerializerMethodField()
 
     class Meta:
         model = ResolutionItem
         fields = [
             'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
-            'status', 'source', 'resolution_text', 'created_at', 'resolved_at',
+            'status', 'source', 'resolution_text', 'created_at', 'resolved_at', 'answered_at',
             'vircle_expected', 'decline_reasons', 'decline_list', 'weight', 'numbers_changed',
         ]
         read_only_fields = fields
+
+    def get_answered_at(self, obj):
+        if obj.resolved_by != 'student' or obj.resolved_at is None:
+            return None
+        return serializers.DateTimeField().to_representation(obj.resolved_at)
 
     def get_weight(self, obj):
         """Income S2: 'important' or 'useful' (the owner-approved tier table). The student's Action

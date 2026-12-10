@@ -36,10 +36,29 @@ emailed for the next turn (#73 re-check L4); a mark made at assignment never sil
 who held a case before T1 keeps it, #73 re-check 2 L-A), on top of the recipient.
 
 ⚠ NO TEXT. A row holds ids only; the email says only that there is a new note, and links to the student page.
+
+REQUEST #74 (2026-12-10): a second kind, `NEW_DOCUMENT` ("New document"): a student answered an outstanding
+item (`ResolutionItem`) on the case after the first submit: an upload that matches an OPEN document request
+(`after_student_upload`, from the upload door right after `record_upload`), a typed answer or a confirm
+(`resolution.resolve_item` with by='student' and no document), or "I don't have this" (`optional_asks.decline`).
+Never a 'system' or admin resolve. `source_id` is the item id; a second answer on the same item (after an
+admin's "Ask again") RE-ARMS the same row (unseen again, `created_at` now), never a second row.
+  * WHO: the case holder only (`case_holder`). No holder: no row and no email.
+  * CLEARS when the holder opens the student's page (the admin detail GET); the notes keep clearing only
+    note rows. At assignment the rows of anyone who no longer holds the case are deleted
+    (`drop_new_documents_not_held`); the new holder gets no backlog.
+  * THE NOTE LOGIC IS FENCED to `REVIEWER_NOTE`: `sweep`, `unseen_counts` and `mark_unread_for_the_holder`
+    never read, count or delete a `NEW_DOCUMENT` row.
+  * EMAIL (`alert_new_document`): one per case per unread period (only when the holder had no unseen
+    `NEW_DOCUMENT` row on the case before this answer), and at most `NEW_DOCUMENT_EMAIL_DAILY_CAP` a
+    Malaysian day, counted from the email meter (`usage_events`, source `send_new_document_email`).
 """
 import logging
+import os
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.utils import timezone
@@ -48,7 +67,7 @@ from apps.courses import public as courses_public
 from . import surface_gates, usage
 from .models import ReviewerNote, ScholarshipApplication, StaffNotification
 from .models.reviewer_notes import ORG_ADMIN, REVIEWER
-from .models.staff_notifications import REVIEWER_NOTE
+from .models.staff_notifications import NEW_DOCUMENT, REVIEWER_NOTE
 
 logger = logging.getLogger(__name__)
 
@@ -173,12 +192,14 @@ def mark_unread_for_the_holder(application_id):
 
 def after_assignment(application_id):
     """The assign-emails cron's housekeeping for one case: `sweep`, `mark_unread_for_the_holder`, then
-    `sweep` again, so a reassignment between the two leaves no stale mark (#73 re-check 2 L-C). In its own
-    savepoint; the caller logs and carries on if it raises (it must never hold up the mail)."""
+    `sweep` again, so a reassignment between the two leaves no stale mark (#73 re-check 2 L-C). #74: then
+    the unseen new-document rows of anyone who no longer holds the case go (`drop_new_documents_not_held`).
+    In its own savepoint; the caller logs and carries on if it raises (it must never hold up the mail)."""
     with transaction.atomic():
         sweep(application_id)
         mark_unread_for_the_holder(application_id)
         sweep(application_id)
+        drop_new_documents_not_held(application_id)
 
 
 def _unseen_from_the_other_side(admin):
@@ -210,3 +231,179 @@ def unseen_counts(admin):
         from_reviewer=Count('application_id', distinct=True, filter=Q(note_role=REVIEWER)),
         from_org_admin=Count('application_id', distinct=True, filter=Q(note_role=ORG_ADMIN)))
     return {k: v or 0 for k, v in counts.items()}
+
+
+# ── Request #74: "New document" ─────────────────────────────────────────────────────────────────────────
+
+#: The email meter tags each send with the nearest `send_*` caller; the daily cap counts this tag.
+NEW_DOCUMENT_SOURCE = 'send_new_document_email'
+#: The cap's day is the Malaysian day, whatever the server's clock zone.
+MYT = ZoneInfo('Asia/Kuala_Lumpur')
+#: New-document emails a Malaysian day when `NEW_DOCUMENT_EMAIL_DAILY_CAP` is not set (`daily_cap`).
+DEFAULT_DAILY_CAP = 40
+
+
+def case_holder(application):
+    """The one person who hears of a student's answer: the admin holding the case, if active and signed in
+    (a never-signed-in invitee is not working staff yet, as `org_admin_side`). None when nobody qualifies."""
+    person = application.assigned_to if application.assigned_to_id else None
+    if person is None or not person.is_active:
+        return None
+    from . import staff_lifecycle
+    return person if staff_lifecycle.has_signed_in(person) else None
+
+
+def _first_submitted(application):
+    """Has the student submitted at least once? The first submit date, else the submit stamp (an older row
+    has only that one, as `family_earners.submitted_before_cut_off` reads it)."""
+    return (getattr(application, 'first_submitted_at', None) or getattr(application, 'profile_completed_at', None)) is not None
+
+
+def student_answered(application, item_ids):
+    """A STUDENT answered the outstanding items ``item_ids`` on ``application``: the holder gets one unseen
+    row per item (re-armed if it was there), and an email when it is the first unseen one on the case.
+    Called INSIDE the writer's transaction, in its own savepoint: a failure here is logged (ids only) and
+    never undoes the student's answer."""
+    item_ids = sorted({int(i) for i in item_ids if i is not None})
+    if not item_ids:
+        return
+    try:
+        with transaction.atomic():
+            # Read fresh: who holds the case NOW, and the submit stamps.
+            case = (ScholarshipApplication.objects.select_related('assigned_to')
+                    .filter(pk=application.pk).first())
+            if case is None or not _first_submitted(case):
+                return
+            holder = case_holder(case)
+            if holder is None:
+                return
+            mine = StaffNotification.objects.filter(recipient_id=holder.id, kind=NEW_DOCUMENT)
+            had_unseen = mine.filter(application_id=case.id, seen_at__isnull=True).exists()
+            there = set(mine.filter(source_id__in=item_ids).values_list('source_id', flat=True))
+            if there:
+                mine.filter(source_id__in=there).update(
+                    seen_at=None, created_at=timezone.now(), application_id=case.id,
+                    org_id=case.owning_organisation_id)
+            StaffNotification.objects.bulk_create([
+                StaffNotification(recipient=holder, org_id=case.owning_organisation_id, application_id=case.id,
+                                  kind=NEW_DOCUMENT, source_id=pk)
+                for pk in item_ids if pk not in there
+            ], ignore_conflicts=True)
+            if not had_unseen:
+                alert_new_document(case, holder)
+    except Exception as exc:   # a notice never undoes a student's answer
+        logger.warning('new-document notice failed app=%s (%s)', application.pk, type(exc).__name__)
+
+
+def after_student_upload(application, doc_type, member, request_code):
+    """The upload door, right after `record_upload`: the OPEN document requests this upload answers (the
+    request code, else the document type; a member-tagged request only for that member, as
+    `resolution.resolve_doc_items_for_upload` matches them). Never waits for the read."""
+    from .models import ResolutionItem
+    qs = ResolutionItem.objects.filter(application_id=application.pk, status='open', kind='doc')
+    qs = qs.filter(code=request_code) if request_code else qs.filter(doc_type=doc_type)
+    member = (member or '').strip()
+    ids = [pk for pk, params in qs.values_list('pk', 'params')
+           if not (member and ((params or {}).get('household_member') or '').strip() not in ('', member))]
+    student_answered(application, ids)
+
+
+def _myt_day_start(now=None):
+    local = timezone.localtime(now or timezone.now(), MYT)
+    return local.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def new_document_emails_today(now=None):
+    """How many new-document emails went today (Malaysian day), from the email meter."""
+    from .models import UsageEvent
+    return UsageEvent.objects.filter(service=usage.EMAIL, source=NEW_DOCUMENT_SOURCE,
+                                     created_at__gte=_myt_day_start(now)).count()
+
+
+def daily_cap():
+    """``NEW_DOCUMENT_EMAIL_DAILY_CAP``: a Django setting if one is set (tests use `override_settings`), else
+    the environment variable of that name (Cloud Run), else 40. Not in `settings/base.py`: that file is at
+    its size allowance (`test_code_standards.py`). A value that is not a whole number reads as 40."""
+    value = getattr(settings, 'NEW_DOCUMENT_EMAIL_DAILY_CAP', None)
+    if value is None:
+        value = os.environ.get('NEW_DOCUMENT_EMAIL_DAILY_CAP', '')
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_DAILY_CAP
+
+
+def alert_new_document(application, holder):
+    """After the commit, email the holder that a student answered on the case. Ids only. Billed to the
+    case's organisation. Past the daily cap: no email, one log line (ids only). Never raises."""
+    if not holder.email:
+        return
+    email, app_id = holder.email, application.id
+
+    def send():
+        try:
+            cap = daily_cap()
+            if new_document_emails_today() >= cap:
+                logger.info('new-document email held: daily cap %s reached app=%s admin=%s', cap, app_id, holder.id)
+                return
+            from .emails import send_new_document_email
+            from .pool import pool_ref
+            with usage.usage_context(application=application):
+                send_new_document_email(email, ref=pool_ref(app_id), application_id=app_id)
+        except Exception as exc:   # a failed alert never surfaces
+            logger.warning('new-document email failed app=%s (%s)', app_id, type(exc).__name__)
+    transaction.on_commit(send)
+
+
+def drop_new_documents_not_held(application_id):
+    """At assignment: delete the unseen new-document rows on the case of anyone who no longer holds it.
+    Who holds it is read INSIDE the DELETE. The new holder gets no backlog."""
+    holds = Exists(ScholarshipApplication.objects.filter(
+        pk=application_id, assigned_to_id=OuterRef('recipient_id')))
+    return StaffNotification.objects.filter(
+        application_id=application_id, kind=NEW_DOCUMENT, seen_at__isnull=True,
+    ).filter(~holds).delete()[0]
+
+
+def _unseen_new_documents(admin):
+    """``admin``'s unseen new-document rows on the cases they hold NOW (a row left by a case that changed
+    hands before the cron's housekeeping never shows)."""
+    return StaffNotification.objects.filter(recipient_id=admin.id, kind=NEW_DOCUMENT, seen_at__isnull=True,
+                                            application__assigned_to_id=admin.id)
+
+
+def with_new_document(queryset, admin):
+    """The applications ``queryset`` with ``new_document``: has ``admin`` an unseen new-document row on the
+    row's case? One EXISTS column on the list's own query, as `with_new_note`."""
+    if admin is None:
+        return queryset
+    return queryset.annotate(new_document=Exists(
+        _unseen_new_documents(admin).filter(application_id=OuterRef('pk'))))
+
+
+def with_case_marks(queryset, admin):
+    """The list's two per-caller marks, "New note" (#73) and "New document" (#74), as EXISTS columns."""
+    return with_new_document(with_new_note(queryset, admin), admin)
+
+
+def with_my_new_documents(queryset, admin):
+    """The case detail's read with ``my_new_document``: has ``admin`` ANY unseen new-document row on the case?
+    One EXISTS column on the detail's own query, so an open with nothing to clear costs no query and writes
+    nothing (`test_query_budgets.py`, `test_td079_resolution_reads_and_deletes.py`)."""
+    if admin is None:
+        return queryset
+    return queryset.annotate(my_new_document=Exists(StaffNotification.objects.filter(
+        recipient_id=admin.id, kind=NEW_DOCUMENT, seen_at__isnull=True, application_id=OuterRef('pk'))))
+
+
+def seen_on_open(admin, application):
+    """The case detail GET: the caller has the student's page open, so THEIR new-document rows on it are seen.
+    Only theirs and only that kind (a note row clears when the notes are read). No write when the case read
+    (`with_my_new_documents`) found none; without that column it clears anyway."""
+    if admin is not None and getattr(application, 'my_new_document', True):
+        mark_seen(admin, application, kinds=[NEW_DOCUMENT])
+
+
+def new_document_count(admin):
+    """The bell's new-document number: how many CASES ``admin`` holds with an unseen new-document row."""
+    return _unseen_new_documents(admin).aggregate(n=Count('application_id', distinct=True))['n'] or 0

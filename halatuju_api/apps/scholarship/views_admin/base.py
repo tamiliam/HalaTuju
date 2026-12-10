@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 
 from apps.courses import public as courses_public
 
-from .. import qc_separation
+from .. import qc_separation, staff_notifications
 from ..models import ScholarshipApplication
 from ..services import review_writes_closed
 from ..staff_lifecycle import OPEN, PAST_AWARD, PRE_AWARD_END, case_stage
@@ -278,6 +278,8 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         qs = ScholarshipApplication.objects.select_related(
             'profile', 'cohort', 'programme', 'source', 'assigned_to',
             'owning_organisation').filter(pk=pk)
+        if getattr(self, 'case_read_marks', False):   # #74: the detail's per-caller EXISTS, in the SAME query
+            qs = staff_notifications.with_my_new_documents(qs, self.get_admin(self.request))
         app = courses_public.staff_membership.annotate_holder(qs).first()   # S6b: the holder's roles, same query
         return courses_public.staff_membership.adopt_holder(app) if app is not None else None   # S6b
 
