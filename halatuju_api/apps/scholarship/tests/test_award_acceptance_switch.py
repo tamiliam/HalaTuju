@@ -18,8 +18,6 @@ import os
 from decimal import Decimal
 from pathlib import Path
 
-import pytest
-
 from django.core import mail
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
@@ -218,8 +216,9 @@ def test_award_acceptance_live_default_is_off(monkeypatch):
 def test_suite_fixture_saw_the_switch_off(_award_acceptance_on):
     """The value the settings held before ``conftest._award_acceptance_on`` turned the switch on.
 
-    It is the real loaded setting, so it follows this machine's env: when the env var is set, that value
-    is the env's (honestly not the default), the test skips and the source guard above is the proof."""
-    if os.environ.get(SWITCH, '').lower() in ('1', 'true', 'yes'):
-        pytest.skip(f'{SWITCH} is set in this env; the default is proven by the source guard')
-    assert _award_acceptance_on is False
+    It is the real loaded setting, so it follows this machine's env. With no truthy env value (the
+    live default, and every CI and dev run) it must be False. If a machine sets the env var on, the
+    loaded value must be exactly that env's True: the test still runs and still asserts, and the source
+    guard above stays the proof of the default. No skip (test_code_standards forbids skip markers)."""
+    env_on = os.environ.get(SWITCH, '').lower() in ('1', 'true', 'yes')
+    assert _award_acceptance_on is env_on
