@@ -89,6 +89,30 @@ class FatherOwnCertificateTests(_Base):
         app, _ic = self._father_case()
         self.assertNotIn('income_document_unreadable', document_unreadable_blockers(app))
 
+    def _old_bc_case(self, child_number):
+        """Review r1: the real shape. A father's own certificate is decades old, so it prints no
+        MyKad number, or an old-format one; the name decides."""
+        app = self._app('father')
+        _doc(app, 'parent_ic', 'father', name=FATHER, nric=FATHER_IC)
+        _doc(app, 'salary_slip', 'father', fields={'name': FATHER, 'nric': FATHER_IC})
+        self._bc(app, FATHER, child_number, father=GRANDFATHER)
+        return app
+
+    def test_no_number_on_the_fathers_certificate(self):
+        app = self._old_bc_case('')
+        self.assertEqual(income_cluster_advice(app, 'father'), 'bc_not_own')
+
+    def test_old_format_number_on_the_fathers_certificate(self):
+        app = self._old_bc_case('4123456')
+        self.assertEqual(income_cluster_advice(app, 'father'), 'bc_not_own')
+
+    def test_a_full_number_that_is_not_the_fathers_is_no_claim(self):
+        """A 12-digit number far from the father's card still speaks: same name, other person."""
+        app = self._old_bc_case('990909-14-0003')
+        from apps.scholarship.document_snapshot import latest_doc
+        self.assertFalse(student_bc_check(latest_doc(app, 'birth_certificate'))['not_own'])
+        self.assertEqual(income_cluster_advice(app, 'father'), 'income_relationship_mismatch')
+
 
 class OtherCertificateTests(_Base):
 

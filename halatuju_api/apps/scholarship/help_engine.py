@@ -232,7 +232,8 @@ VERDICT_FIX_HINT = {
     ),
     'bc_not_own': (
         'Give ONE cause and ONE action, nothing else. Cause: this looks like their father\'s or '
-        'mother\'s OWN birth certificate (use the parent named in the SPECIFICS), not theirs. '
+        'mother\'s OWN birth certificate (name that parent when the SPECIFICS name one; otherwise say '
+        '"your parent\'s"), not theirs. '
         'Action: upload THEIR birth certificate, the one that names them as the child. Offer no '
         'second option and no "or"; do NOT mention the MyKad, the profile or whether anything is '
         'blocked.'

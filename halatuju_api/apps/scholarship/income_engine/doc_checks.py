@@ -56,12 +56,16 @@ def _bc_looks_like(app, child_row, child_name, child_nric) -> str:
     only: it changes no row, no link and no verdict."""
     if child_row.get('band') != RED or not (child_name or '').strip():
         return ''
+    # Review r1: a parent's own certificate is usually decades old and prints no MyKad number, or an
+    # old-format one; only a full 12-digit number may speak, anything else is no number (name decides).
+    number = child_nric or ''
+    number = number if len(''.join(ch for ch in number if ch.isdigit())) == 12 else ''
     hits = []
     for parent in ('father', 'mother'):
         pic = _member_ic_doc(app, parent)
-        if pic is None:
+        if pic is None or ic_second_opinion_deferred(pic):    # TD-390: a half-read card proves nothing
             continue
-        row = score_row(child_name, child_nric or '', (getattr(pic, 'vision_name', '') or '',),
+        row = score_row(child_name, number, (getattr(pic, 'vision_name', '') or '',),
                         getattr(pic, 'vision_nric', '') or '')
         if row['band'] == GREEN:
             hits.append(parent)

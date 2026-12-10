@@ -200,7 +200,7 @@ def income_ic_display(doc, chk):
             'display_wrong_card': wrong, 'display_name_pattern': pattern}
 
 
-def _words(name):
+def _pattern_words(name):
     return [w.strip('.,') for w in name.upper().split() if w.strip('.,')]
 
 
@@ -218,7 +218,7 @@ def name_pattern_fits(app, member, ic_name) -> bool:
     father = clean_person_name(ic_name)
     if not (clean_person_name(student) and father) or father_relationship(student, father) != 'unknown':
         return False
-    s, f = _words(student), _words(father)
+    s, f = _pattern_words(student), _pattern_words(father)
     return len(s) >= 2 and len(f) >= 1 and s[-1] == f[0]
 
 
