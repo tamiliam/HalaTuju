@@ -238,6 +238,15 @@ class PostSpmOnlyRuleTests(TestCase):
         app.cohort.save(update_fields=['criteria'])
         self.assertFalse(C.post_spm_only(_fresh(app)))
 
+    def test_a_never_stored_pngk_only_intake_is_not_post_spm_only(self):
+        """Review round 3: an intake with no stored tree reads today's columns with the empty SPM group
+        kept (criteria.tree_of, keep_empty_spm=True), so a deploy changes no decision. That rule names
+        both groups, so it is NOT post-SPM only."""
+        app = make_application('shortlisted', cohort=make_cohort(criteria=None, min_stpm_pngk=3.0))
+        self.assertIsNone(app.cohort.criteria)
+        self.assertEqual(C.results_shape(app), ('own', frozenset({'post_spm', 'spm'})))
+        self.assertFalse(C.post_spm_only(app))
+
     def test_an_own_result_rule_keeps_the_highest_result(self):
         """Ruling 5 B, the control: the factory's 'own' rule reads the highest result on file (no change)."""
         from apps.scholarship.tests.test_third_route_higher_owed import _submitted
