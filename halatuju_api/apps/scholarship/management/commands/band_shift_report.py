@@ -15,7 +15,9 @@ case's shadow list must equal today's list exactly); the command exits 1 when N 
 student blocked anew, or freed from a block today's gate keeps, must never happen), and when any case
 raised an error (review r2 nit n2: an errored case is in no check; the submitted ones are listed by id).
 An expected loss never sets exit 1. Both parts: the Academic cards that are Probable only because Name
-carries weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``).
+carries weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``), and the
+cases whose Academic card names a higher result owed after submit (``academic_owed_after_submit``, rulings
+6-9: it costs the card nothing; ids only).
 
 PRIVACY: counts and application ids only. Never a name, an IC, an email, a phone or document text.
 READ-ONLY: ONE read-only transaction, always rolled back, with every write, storage and AI door shut
@@ -78,7 +80,24 @@ def compare_case(app) -> dict:
             'new_bands': {c: _shown_band(scores.get(c)) for c in CARDS},
             'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded,
             'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift')),
-            OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only}
+            OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only,
+            ACADEMIC_OWED_AFTER_SUBMIT: academic_owed_after_submit(verdict)}
+
+
+#: Lead rulings 6-9 (#90 P2b2): a higher result owed after submit never costs the Academic card (it scores
+#: the documents on file) and keeps its reason line. The report counts the cases whose Academic card
+#: carries that line (``higher_owed.NOTE_CODE`` / ``UNDECLARED_NOTE_CODE``), open and submitted, ids only.
+ACADEMIC_OWED_AFTER_SUBMIT = 'academic_owed_after_submit'
+
+
+def academic_owed_after_submit(verdict) -> bool:
+    """True when the live verdict's Academic fact names a higher result owed after submit. Report only."""
+    from apps.scholarship.higher_owed import NOTE_CODE, UNDECLARED_NOTE_CODE
+    owed = (NOTE_CODE, UNDECLARED_NOTE_CODE)
+    for f in verdict or ():
+        if isinstance(f, dict) and f.get('fact') == 'academic':
+            return any(isinstance(i, dict) and i.get('code') in owed for i in f.get('unresolved') or ())
+    return False
 
 
 def _word(value) -> str:
@@ -143,13 +162,16 @@ def band_shift_tally(cases) -> dict:
          'gain': Counter(), 'lose': Counter(), 'gain_reason': Counter(), 'lose_reason': Counter(),
          'expected_lose': {k: [] for k in EXPECTED_LOSSES},
          'new_block': {c: [] for c in NEW_BLOCKS}, 'academic_rule_not_met': [], 'changed': Counter(),
-         'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []}}
+         'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []},
+         'owed_after_submit': {'open': [], 'submitted': []}}
     for row in cases:
         part = 'submitted' if row['submitted'] else 'open'
         t['cases'] += 1
         t[part] += 1
         if row.get('slip_ic_name_shift'):
             t['name_shift'][part].append(row['id'])
+        if row.get(ACADEMIC_OWED_AFTER_SUBMIT):
+            t['owed_after_submit'][part].append(row['id'])
         if part == 'open' and ACADEMIC_RULE_NOT_MET in row['new_codes']:
             t['academic_rule_not_met'].append(row['id'])
         for card in CARDS:
@@ -223,6 +245,8 @@ def render_report(t) -> list:
     for part, ids in t['name_shift'].items():
         lines.append(f"{part} academic_probable_not_certain_name_weight_2_slip_ic_not_captured={len(ids)} ids="
                      + _comma_ids(ids))
+    for part, ids in t['owed_after_submit'].items():
+        lines.append(f"{part} {ACADEMIC_OWED_AFTER_SUBMIT}={len(ids)} ids=" + _comma_ids(ids))
     lines.append('submitted changed_card ' + _key_counts(t['changed'], CARDS))
     lines.append(f"submitted_would_block_without_guard={t['would_block']}")
     if t['added_ids']:

@@ -112,10 +112,17 @@ class TestIdentity(_Base):
         self.assertEqual(f['status'], 'gap')
         self.assertIn('ic_unreadable', _codes(f['unresolved']))
 
-    def test_service_down_is_review_not_gap(self):
+    def test_service_down_waits_and_is_never_a_red_card(self):
+        # Key document (card-points-system.html), principles "A document still being read gives no
+        # colour. The card shows Waiting" and "What blocks consent": our own IC check service being down
+        # is a system block (ic_service_down), no card shows it. Lead ruling 1 (#90 P2b2, 10 Dec): the
+        # IC costs 0 and the card waits; never Can't verify on our outage.
         _add_ic(self.app, nric='', name='', error='Vision API quota exceeded')
         f = _facts(self.app)['identity']
-        self.assertEqual(f['status'], 'review')
+        self.assertTrue(f['waiting'])
+        self.assertEqual(f['points'], 0)
+        self.assertEqual(f['band'], 'certain')
+        self.assertNotEqual(f['status'], 'gap')
         self.assertIn('ic_service_down', _codes(f['unresolved']))
 
     def test_address_state_divergence_does_not_downgrade_identity(self):
@@ -681,7 +688,11 @@ class TestPathway(_Base):
         self._genuine_offer(programme='Ijazah Sarjana Muda Perguruan (PISMP)',
                             institution='IPG Kampus Temenggong Ibrahim')
         f = _facts(self.app)['pathway']
+        # Lead ruling 2 (#90 P2b2): she must still confirm the course, so the Course chip is AMBER
+        # (key document card-points-system.html, Pathway table, Course row: weight 2) = 2 points = Probable.
         self.assertEqual(f['status'], 'review')                       # Probable, NOT verified
+        self.assertEqual(f['band'], 'probable')
+        self.assertEqual(f['points'], 2)
         self.assertIn('pathway_undeclared', _codes(f['unresolved']))
         self.assertNotIn('pathway_confirm', _codes(f['unresolved']))
 
@@ -691,7 +702,11 @@ class TestPathway(_Base):
         self._undeclared()
         self._genuine_offer(programme='Tingkatan Enam (Sains Sosial)', institution='SMK Contoh')
         f = _facts(self.app)['pathway']
+        # Lead ruling 3 (#90 P2b2): Course chip AMBER until she confirms (key document Pathway table,
+        # Course row: weight 2) = 2 points = Probable.
         self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['band'], 'probable')
+        self.assertEqual(f['points'], 2)
         self.assertIn('pathway_confirm', _codes(f['unresolved']))
         self.assertNotIn('pathway_undeclared', _codes(f['unresolved']))
 

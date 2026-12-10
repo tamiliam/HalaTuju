@@ -1,5 +1,9 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-10 — A higher result she still owes never costs the Academic card (lead rulings 6-9, request #90 P2b2)
+
+- **Lead, 10 Dec 2026.** The key document (`halatuju_api/docs/card-points-system.html` v1.2) has no "SPM cap when higher results are owed", so the card drops it. Before submit an owed STPM/diploma/degree result never makes the card Can't verify or Rule not met. After submit the Academic card scores only the documents on file (Certain on a clean SPM slip) and keeps the owed reason line (`higher_results_not_on_file` / `higher_results_not_declared`) so the reviewer still sees it. No card block comes from it. Pinned by `test_third_route_higher_owed.test_owed_after_submit_never_costs_the_card_or_blocks`; counted on live by `band_shift_report` (`academic_owed_after_submit`).
+
 ## 2026-12-09 — A leftover Finance person may be added as a mentor (owner, S6c)
 
 - **Owner, 9 Dec 2026, choice A:** "Admin is Admin." From S6c on, a leftover `finance` row reads as Admin (`label_of`), so an org admin may add that person as a mentor; nothing makes them one automatically. The 1 Nov 2026 rule "finance is never an active mentor" (Team tables T3 entry, 3 Nov 2026: "never finance (cannot mentor)") ends with the Finance label, by the owner's choice on 9 Dec 2026. Built in `staff_mentor.eligible`; pinned by `test_s6c_leftover_rows.test_a_leftover_finance_row_may_mentor`.

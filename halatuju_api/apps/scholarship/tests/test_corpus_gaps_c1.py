@@ -294,7 +294,12 @@ class TheDoors(TestCase):
         self.assertEqual(codes['offer_issuer_not_checked']['params']['issuer'],
                          'Kementerian Belia dan Sukan (ILKBS / IKBN / IKTBN)')
         self.assertFalse({'offer_not_official', 'document_not_genuine'} & set(codes))
-        self.assertEqual(pathway['status'], 'review')            # TD-114: never Certain unchecked
+        # Lead ruling 4 (#90 P2b2): an issuer we could not check is an AMBER Type (key document
+        # card-points-system.html, principle 1: amber = "the system is not sure of its read"; Pathway
+        # table, Type weight 2), so the card holds at least at Probable, never Certain unchecked.
+        self.assertEqual(pathway['status'], 'review')
+        self.assertEqual(pathway['band'], 'probable')
+        self.assertGreaterEqual(pathway['points'], 2)
 
     def test_the_upload_stores_a_tvet_offer_as_genuine(self):
         """S6 (owner Q2, 2026-11-03): request #47's letter, with its offer body, is a public offer."""

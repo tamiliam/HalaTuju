@@ -48,6 +48,9 @@ LIVE_CARD_IMPORTERS = {
     'apps/scholarship/verdict_ladder.py': 'the verdict reads the I/A/P bands from the card points (lazy import)',
     'apps/scholarship/serializers/documents.py': 'serves the v1.1 chips (card_chips) to the officer (ruling Q7 a)',
     'apps/scholarship/model_table.py': 'names the card files as strings so the verdict digest moves',
+    # Lead ruling 10 (P2b2): the dry run lets the verdict reach the chip rows through card_chips only; it
+    # names the adapter as a string to recognise its frame and imports nothing from it.
+    'apps/scholarship/eval/chip_dry_run.py': 'names card_chips (a string) as the one adapter the dry run lets through',
 }
 CARDS = ('identity', 'academic', 'pathway')
 APPS_DIR = Path(__file__).resolve().parents[2]          # halatuju_api/apps

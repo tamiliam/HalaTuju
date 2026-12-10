@@ -586,7 +586,13 @@ class TestTheAcademicCard(TestCase):
     def test_not_checked_holds_the_card_at_probable(self):
         app = _app(STPM_HELD, DEGREE)
         _doc(app, 'higher_results', STPM_READ)
-        self.assertEqual(self._academic(app)['status'], 'review')
+        # Lead ruling 5 (#90 P2b2): the STPM CGPA could not be worked out from her grades, so the CGPA
+        # chip is RED (key document card-points-system.html: an unreadable value is a red chip; STPM
+        # table, CGPA weight 1) = 3 points = Probable.
+        f = self._academic(app)
+        self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['band'], 'probable')
+        self.assertEqual(f['points'], 3)
 
     def test_another_kind_is_reviewed_and_named(self):
         app = _app(STPM_HELD, DEGREE)

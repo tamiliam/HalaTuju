@@ -75,6 +75,27 @@ class AdapterTests(TestCase):
         for kind in ('matric', 'asasi', 'diploma', ''):
             self.assertEqual(C.higher_track(mock.Mock(results_kind=kind)), 'higher')
 
+    def test_higher_track_falls_back_to_the_kind_she_holds(self):
+        """Ruling 5 (#90 P2b2): a legacy higher-results row with no stored kind takes the kind she declared
+        (the check's ``kind_held``), so STPM results score on the STPM table (CGPA weight 1)."""
+        legacy = mock.Mock(results_kind='')
+        self.assertEqual(C.higher_track(legacy, {'kind_held': 'stpm'}), 'stpm')
+        self.assertEqual(C.higher_track(legacy, {'kind_held': 'matric'}), 'higher')
+        self.assertEqual(C.higher_track(mock.Mock(results_kind='matric'), {'kind_held': 'stpm'}), 'higher')
+
+    def test_ic_service_down_waits_and_a_bad_file_does_not(self):
+        """Ruling 1 (#90 P2b2): our read service failing is Waiting (no colour, 0 points), never a red
+        chip; a file the student must send again (a decode error) is not service-down."""
+        self.assertTrue(C.ic_service_down(mock.Mock(vision_error='503 Service Unavailable')))
+        self.assertFalse(C.ic_service_down(mock.Mock(vision_error='empty image')))
+        self.assertFalse(C.ic_service_down(mock.Mock(vision_error='')))
+        from django.utils import timezone
+        create_document(self.app, 'ic', storage_path='test/ic.jpg', vision_run_at=timezone.now(),
+                        vision_error='503 Service Unavailable')
+        inputs = C.card_inputs(self.app)
+        self.assertTrue(inputs['identity']['waiting'])
+        self.assertEqual(C.card_scores(self.app)['identity']['points'], 0)
+
 
 def read_offer(app, fields, verdict='ok'):
     """An offer letter with a stored read (synthetic values only)."""

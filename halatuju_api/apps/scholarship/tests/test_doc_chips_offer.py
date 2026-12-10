@@ -437,7 +437,12 @@ def _before_student(payload):
 
 
 class OfferDryRunTests(TestCase):
-    def test_no_band_changes_and_the_offer_pills_that_move_are_counted(self):
+    def test_serializing_moves_no_band_and_the_offer_pills_that_move_are_counted(self):
+        """Lead ruling 10 (#90 P2b2): since P2b2 the verdict's bands are card points, read through the card
+        adapter (``card_chips``), so bands MAY move against the pre-P2b2 engine by design. What is still
+        true, and pinned: serializing the documents moves no band (before and after, same engine), the
+        verdict reaches the chip rows only through the adapter (no fallback, nothing refused), and the
+        pill counts below."""
         full = {'name': 'match', 'ic': 'match', 'pathway': 'match', 'reporting_date': '1 Jul 2099',
                 'reporting_official': True}
         specs = [  # (pathway_check, authenticity)
@@ -520,6 +525,44 @@ class V11OfferRowsTests(SimpleTestCase):
             with self.subTest(**kw):
                 d = offer(**kw)
                 self.assertEqual(F.v11_offer_rows(d, d['pathway_check']), F.offer_rows(d, d['pathway_check']))
+
+
+class V11P2b2RulingsTests(SimpleTestCase):
+    """Lead rulings 2-4 (#90 P2b2, 10 Dec). Course AMBER while she must still confirm the course; Type
+    AMBER when the issuer could not be checked (stored genuineness status 'unchecked')."""
+
+    @staticmethod
+    def _st(rows):
+        return {r[0]: (r[1], r[2]) for r in rows}
+
+    def test_a_grey_course_turns_amber_when_she_must_confirm_it(self):
+        d = offer(auth='genuine', pathway='unknown')
+        c = d['pathway_check']
+        self.assertEqual(self._st(F.v11_offer_rows(d, c))['pathway'][0], 'unknown')
+        self.assertEqual(self._st(F.v11_offer_rows(d, c, course_to_confirm=True))['pathway'],
+                         ('partial', 'to_confirm'))
+        self.assertEqual(F.v11_offer_student_action('pathway', 'amber', 'to_confirm', False), 'fix_entry')
+
+    def test_a_course_already_read_is_left_as_it_is(self):
+        d = offer(auth='genuine')
+        c = d['pathway_check']
+        self.assertEqual(self._st(F.v11_offer_rows(d, c, course_to_confirm=True))['pathway'],
+                         self._st(F.v11_offer_rows(d, c))['pathway'])
+
+    def test_never_under_a_red_type(self):
+        d = offer(auth='not_offer_letter', pathway='unknown')
+        rows = self._st(F.v11_offer_rows(d, d['pathway_check'], course_to_confirm=True))
+        self.assertEqual(rows['type'][0], 'not')
+        self.assertNotEqual(rows['pathway'][0], 'partial')
+
+    def test_an_issuer_not_checked_is_an_amber_type(self):
+        d = dict(offer(), vision_fields={'authenticity': {'status': 'unchecked'}})
+        rows = F.v11_offer_rows(d, d['pathway_check'])
+        self.assertEqual(rows[0][:3], ('type', 'partial', 'issuer_not_checked'))
+        self.assertEqual(F.v11_offer_student_action('type', 'amber', 'issuer_not_checked', False), 'we_check')
+        self.assertNotIn('type', self._st(F.offer_rows(d, d['pathway_check'])))     # offer_rows unchanged
+        plain = dict(offer(), vision_fields={'authenticity': {'status': 'genuine'}})
+        self.assertNotIn('type', self._st(F.v11_offer_rows(plain, plain['pathway_check'])))
 
 
 class V11WhollyUnreadableTests(SimpleTestCase):

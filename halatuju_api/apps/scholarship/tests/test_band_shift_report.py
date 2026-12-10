@@ -122,6 +122,30 @@ class TallyTests(SimpleTestCase):
         self.assertIn('open academic_probable_not_certain_name_weight_2_slip_ic_not_captured=2 ids=1,4', lines)
         self.assertIn('submitted academic_probable_not_certain_name_weight_2_slip_ic_not_captured=1 ids=3', lines)
 
+    def test_academic_owed_after_submit_counted_open_and_submitted_apart(self):
+        """Rulings 6-9 (#90 P2b2): the cases whose Academic card names a higher result owed after submit,
+        open and submitted apart, ids only. Every other line is as it was."""
+        owed = R.ACADEMIC_OWED_AFTER_SUBMIT
+        cases = [dict(row(31, submitted=True), **{owed: True}), dict(row(32), **{owed: True}),
+                 dict(row(33, submitted=True), **{owed: True}), row(34, submitted=True), row(35)]
+        t = R.band_shift_tally(cases)
+        self.assertEqual(t['owed_after_submit'], {'open': [32], 'submitted': [31, 33]})
+        lines = R.render_report(t)
+        self.assertIn('open academic_owed_after_submit=1 ids=32', lines)
+        self.assertIn('submitted academic_owed_after_submit=2 ids=31,33', lines)
+        without = R.render_report(R.band_shift_tally([row(i, submitted=i in (31, 33, 34)) for i in (31, 32, 33, 34, 35)]))
+        self.assertEqual([x for x in lines if owed not in x], [x for x in without if owed not in x])
+
+    def test_academic_owed_after_submit_reads_the_academic_reason_line(self):
+        from apps.scholarship import higher_owed
+        def fact(name, *codes):
+            return {'fact': name, 'unresolved': [{'code': c, 'params': {}} for c in codes]}
+        self.assertTrue(R.academic_owed_after_submit([fact('academic', higher_owed.NOTE_CODE)]))
+        self.assertTrue(R.academic_owed_after_submit([fact('academic', higher_owed.UNDECLARED_NOTE_CODE)]))
+        self.assertFalse(R.academic_owed_after_submit([fact('academic', 'results_slip_missing')]))
+        self.assertFalse(R.academic_owed_after_submit([fact('pathway', higher_owed.NOTE_CODE)]))
+        self.assertFalse(R.academic_owed_after_submit([]))
+
     def test_a_block_kept_is_neither_gained_nor_lost(self):
         t = R.band_shift_tally([row(1, old_codes=['ic_missing'], new_codes=[IDENTITY_UNVERIFIABLE])])
         self.assertEqual((sum(t['gain'].values()), sum(t['lose'].values())), (0, 0))

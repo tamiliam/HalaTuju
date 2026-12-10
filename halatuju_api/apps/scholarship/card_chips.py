@@ -31,6 +31,9 @@ PATHWAY_RULE_CODES = frozenset({'pathway_funded_or_abroad', 'pathway_offer_priva
                                 'pathway_start_year_outside'})
 #: Of those, the ones that mean the letter's COURSE breaks a rule (Course red).
 COURSE_RULE_CODES = frozenset({'pathway_funded_or_abroad', 'pathway_offer_private'})
+#: The live verdict's asks that mean the student must still confirm the course on her profile (lead
+#: rulings 2 and 3, #90 P2b2): a grey Course turns AMBER (key document Pathway table, Course row).
+COURSE_CONFIRM_CODES = frozenset({'pathway_confirm', 'pathway_undeclared'})
 
 
 def _serializer():
@@ -61,18 +64,35 @@ def _entry(track, rows, waiting=False):
     return {'track': track, 'rows': [] if waiting else list(rows), 'missing': False, 'waiting': waiting}
 
 
+def ic_service_down(doc) -> bool:
+    """True when OUR read service failed on this IC (a service error, not a file the student must send
+    again): the same decode-vs-service split the gate's ``ic_service_down`` uses (TD-080). Key document
+    "A document still being read gives no colour" and "What blocks consent" (our own IC check service being
+    down is a system block, no card shows it): the card waits, never a red chip (lead ruling 1, 10 Dec)."""
+    from .read_errors import is_ic_decode_error
+    err = getattr(doc, 'vision_error', '') or ''
+    return bool(err) and not is_ic_decode_error(err)
+
+
 def ic_entry(doc, s):
-    """The student's IC. Waiting: not read yet, or our outage left the read half-done (both words '')."""
+    """The student's IC. Waiting: not read yet, our outage left the read half-done (both words ''), or our
+    read service failed on it (``ic_service_down``): no colour, no points."""
     if doc is None:
         return _missing('ic')
     p = doc_payload(doc, s)
-    waiting = doc.vision_run_at is None or (not p['vision_name_verdict'] and not p['vision_nric_verdict'])
+    waiting = (doc.vision_run_at is None or ic_service_down(doc)
+               or (not p['vision_name_verdict'] and not p['vision_nric_verdict']))
     return _entry('ic', [] if waiting else v11_ic_rows(p), waiting)
 
 
-def higher_track(doc) -> str:
-    """STPM has its own weights; Matric, Asasi and Diploma share one."""
-    return 'stpm' if getattr(doc, 'results_kind', '') == 'stpm' else 'higher'
+def higher_track(doc, check=None) -> str:
+    """STPM has its own weights; Matric, Asasi and Diploma share one. The kind is the upload's
+    ``results_kind``; a legacy row with none falls back to the kind the read check holds (``kind_held``,
+    the student's results held: the same source ``results_kind`` is written from, S3a)."""
+    kind = getattr(doc, 'results_kind', '') or ''
+    if not kind and isinstance(check, dict):
+        kind = check.get('kind_held') or ''
+    return 'stpm' if kind == 'stpm' else 'higher'
 
 
 def slip_entry(doc, s, rule_broken=False):
@@ -86,9 +106,9 @@ def slip_entry(doc, s, rule_broken=False):
 def higher_entry(doc, s, rule_broken=False):
     if doc is None:
         return _missing('higher')
-    track = higher_track(doc)
     p = doc_payload(doc, s)
     c = read_check(p)
+    track = higher_track(doc, p['higher_check'])
     rows = [] if c is None else v11_higher_rows(p, c, rule_broken=rule_broken, stpm=track == 'stpm')
     return _entry(track, rows, c is None)
 
@@ -174,10 +194,11 @@ def academic_card_input(application, required, s) -> dict | None:
             'type_red': False}
 
 
-def offer_entry(doc, s, course_breaks_rule=False):
+def offer_entry(doc, s, course_breaks_rule=False, course_to_confirm=False):
     """The offer letter, and whether its Type chip is red (not an official offer). A letter that cannot be
     read at all (``v11_wholly_unreadable``, key document line 90) counts as missing: every chip red, Can't
-    verify, and no Type is judged on it (a letter we cannot read is not called not-official)."""
+    verify, and no Type is judged on it (a letter we cannot read is not called not-official).
+    ``course_to_confirm``: the verdict still asks her to confirm the course (rulings 2 and 3)."""
     if doc is None:
         return _missing('offer'), False
     p = doc_payload(doc, s)
@@ -185,7 +206,8 @@ def offer_entry(doc, s, course_breaks_rule=False):
     if v11_wholly_unreadable(p, c):
         return _missing('offer'), False
     waiting = is_empty(c) or is_unread(c)
-    rows = [] if waiting else v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule)
+    rows = [] if waiting else v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule,
+                                             course_to_confirm=course_to_confirm)
     type_red = any(r[0] == 'type' and r[1] == 'not' for r in v11_offer_rows(p, c))
     return _entry('offer', rows, waiting), type_red
 
@@ -217,7 +239,8 @@ def card_inputs(application, rule_codes=frozenset()) -> dict:
         if 'offer_letter' in required:
             rules = set(rule_codes) & PATHWAY_RULE_CODES
             e, type_red = offer_entry(latest_doc(application, 'offer_letter'), s,
-                                      course_breaks_rule=bool(rules & COURSE_RULE_CODES))
+                                      course_breaks_rule=bool(rules & COURSE_RULE_CODES),
+                                      course_to_confirm=bool(set(rule_codes) & COURSE_CONFIRM_CODES))
             out['pathway'] = {'routes': [[e]], 'waiting': e['waiting'], 'rule_not_met': bool(rules),
                               'type_red': type_red}
     return out
