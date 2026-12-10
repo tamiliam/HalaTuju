@@ -61,14 +61,14 @@ Bug Fix (money). `AWARD_ACCEPTANCE_ENABLED` (off on live) used to hide only the 
 
 Test default (lead ruling): the suite's switch-on fixture is test-only and the live default stays OFF; the guard `test_award_acceptance_live_default_is_off` loads a fresh copy of `settings/base.py` with the env var removed and fails if the default is ever flipped to on, every test of OFF behaviour sets OFF itself, and the award GET now reads the switch through the same `award_acceptance_enabled()` helper as the POST.
 
-### refactor: TD-921 review round 1 - flags match the doors, roster-checked slot, one ended rule (2026-12-10, branch td921, not live)
+### refactor: TD-921 review round 1 - flags match the doors, one ended rule, slot roster left as debt (2026-12-10, branch td921, not live)
 
 API only, no migration.
 
 - **Flags match the doors (L1).** `manage_gates.may_reopen` (and so `may_grant_uploads`) no longer accepts the scholar-file read (`reads_case`): every reopen, cancel-reopen and allow-more door first asks `_scoped_application`, which refuses a caller with no B40 scope, so that branch only served `can_reopen_decision` / `can_grant_uploads` = True to a caller the doors then refused 403. Every ruled holder keeps exactly what `test_td921_no_widening` pins.
 - **One ended rule (L3).** The grant door's `case_closed` now asks `services.review_writes_closed` (the review doors' and scheduling's rule) instead of its own status list; the per-status table is unchanged.
-- **Roster check (L2): not built.** No single existing source names "this application's roster" for every document type (see the review report); `bad_slot` still checks the member against the global choices, as the student's own upload door does.
-- **Debt (L4).** A folded pre-consent STR slot could in theory exceed 8 extra uploads if the income route later folds two separately-granted member rows into one slot; logged as debt, not fixed.
+- **Roster check (L2): not built (lead ruling: debt).** No single existing source names "this application's roster" for every document type; `bad_slot` checks the member against the global choices, as the student's own upload door does, and plan §7 now says so. A grant on a member the case does not have is simply never used.
+- **Debt.** New: TD-NEW-td921-bad-slot-global-member-choices (L2: check the member against this application's roster once one rule names it), TD-NEW-td921-folded-str-slot-cap (L4: a folded pre-consent STR slot could in theory exceed 8 extra uploads if the income route later folds two separately-granted member rows into one slot), TD-NEW-td921-request-slot-allow-more (a slot opened by an officer's request has no Allow more uploads button on the case page row), TD-NEW-td921-allow-more-picker-arrow-keys (the 1-4 picker moves by Tab only, no arrow-key roving).
 - **Tests.** `test_upload_grants.TestAScholarFileReaderIsNotServedADoorItCannotPass` (flags False; 403 at reopen, cancel-reopen, allow-more GET and POST).
 
 ### feat: TD-921 sprint P4 - web: Allow more uploads on the cockpit document row (2026-12-10, branch td921, not live)

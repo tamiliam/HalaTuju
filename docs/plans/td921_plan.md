@@ -243,7 +243,7 @@ The lead runs the read-only PRE-CHECK first and reports counts by role only, nev
 - **Refusals:**
   - `extra` is not a whole number 1..GRANT_MAX_EACH: 400 `bad_extra`.
   - `reason` is shorter than 10 characters: 400 `reason_required`.
-  - `doc_type` is not a known type, or `household_member` is not on this application's roster, or `request_code` is not one of this application's codes: 400 `bad_slot`.
+  - `doc_type` is not a known type, or `household_member` is not one of the household member choices (the same check as the student's own upload door; lead ruling 2026-12-10, a per-application roster check is debt TD-NEW-td921-bad-slot-global-member-choices), or `request_code` is not one of this application's codes: 400 `bad_slot`.
   - Case in a terminal state that is not reopened (closed / withdrawn / expired / rejected after decline sent): 409 `case_closed`.
   - Documents are locked for the student at this stage (the same rule as `documents_locked_refusal`, S/views/documents.py:186): 409 `documents_locked`, since a grant would be useless.
   - `granted + extra > GRANT_MAX_TOTAL`: 409 `grant_cap_reached` with `{left: GRANT_MAX_TOTAL - granted}`.
