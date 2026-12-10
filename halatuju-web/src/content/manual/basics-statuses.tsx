@@ -40,7 +40,7 @@ export const basicsStatuses: ManualChapter = {
       anchor: 'status-colours',
       title: 'Reopened',
       body: (
-        <>If a recorded decision is <strong>reopened</strong> (only a super-admin can do this), the case shows a
+        <>If a recorded decision is <strong>reopened</strong> (anyone holding <em>Manage applications</em> can do this), the case shows a
         <strong> Reopened</strong> banner and returns to the reviewer to revise. It&rsquo;s the one way a
         finished case comes back — everything else moves forward.</>
       ),

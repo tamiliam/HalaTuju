@@ -76,7 +76,7 @@ export const roleQc: ManualChapter = {
         <strong> Accept</strong>, the final recorded call after your check is what the <strong>QC score</strong> in
         the <strong>By reviewer</strong> table of the AI prediction block (organisation admins and super admins see that table)
         compares the AI with; a case you send back or reject is not counted, nor is an accept you made before the
-        QC activity log began. If a super admin reopens a decided
+        QC activity log began. If someone with Manage applications reopens a decided
         case and no new verdict is recorded, your earlier accept still counts. The QC score scores the AI, not
         the reviewer and not you. You see the AI prediction block yourself, at the foot of the Programmes page
         (with its <strong>AI score</strong> card at the end of the row at the top) and on a programme&rsquo;s

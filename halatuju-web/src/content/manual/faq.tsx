@@ -84,7 +84,7 @@ export const FAQ: Record<Audience, QA[]> = {
         the AI agreed with the reviewer&rsquo;s own call. <strong>QC score</strong> is how often the AI agreed
         with the final recorded call after QC. Both score the <strong>AI</strong>, not the person. Only cases QC
         accepted count for the QC score: a case QC sent back or rejected does not, and nor do QC checks made before
-        this record began. If a super admin reopens a decided case and no new verdict is recorded, the earlier
+        this record began. If someone with Manage applications reopens a decided case and no new verdict is recorded, the earlier
         QC accept still counts. The QC score shows a dash (&ndash;) until QC has accepted one of that reviewer&rsquo;s
         cases.</>,
     },
@@ -174,8 +174,9 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>Before an award, <strong>Close</strong> works at two stages only: <strong>Submitted</strong> (the
         case did not move on) and <strong>Recommended</strong> (for example, no sponsor comes, the student stops
         responding, or she says she no longer wants the scholarship). Closing needs the permission
-        <em> Reject or close applications</em>: a super admin and an organisation admin hold it, and an
-        organisation admin can give it to a team member. At the other stages the Close card is hidden. Drop a stuck Shortlisted student with
+        <em> Manage applications</em>, which also covers closing after an award and reopening a decision: a super
+        admin and an organisation admin hold it, and an organisation admin can give it to a team member. The
+        separate <em>Reject applications</em> permission only turns down a shortlisted applicant; it does not close. At the other stages the Close card is hidden. Drop a stuck Shortlisted student with
         <strong> Reject</strong>. Once a reviewer has the case, the reviewer writes it in the interview findings
         and declines, and the decline goes to <strong>Quality check</strong>; nobody, a super admin included,
         can decline it directly. A student at <strong>Awaiting review</strong> with no reviewer whose documents

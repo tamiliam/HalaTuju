@@ -37,11 +37,15 @@ describe('closeOffer', () => {
       reasons: ['graduated', 'completed', 'withdrawn', 'lapsed', 'terminated', 'stalled'],
     })
   })
-  test.each(PRE_AWARD_STATUSES)('%s, viewer not super/org_admin → no Close card (the api answers 403)', (status) => {
+  test.each(PRE_AWARD_STATUSES)('%s, served flag false → no Close card (the api answers 403)', (status) => {
     expect(closeOffer(status, false)).toEqual({ show: false, preAward: true, reasons: [] })
   })
-  test.each(POST_AWARD_STATUSES)('%s, any writer → unchanged by the role', (status) => {
-    expect(closeOffer(status, false)).toEqual(closeOffer(status, true))
+  // TD-921: a post-award close needs the served flag too (Manage applications), never key-blind.
+  test.each(['active', 'maintenance'])('%s, served flag false → no Close card (the api answers 403)', (status) => {
+    expect(closeOffer(status, false)).toEqual({ show: false, preAward: false, reasons: [] })
+  })
+  test('awarded stays hidden whatever the flag says', () => {
+    expect(closeOffer('awarded', false).show).toBe(false)
   })
   test.each(['rejected', 'withdrawn', 'closed', 'expired', ''])('%s → no Close card', (status) => {
     expect(closeOffer(status, true).show).toBe(false)

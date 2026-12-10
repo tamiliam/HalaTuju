@@ -9140,12 +9140,16 @@
         "desc": "Tidak sekali-kali kepada diri sendiri."
       },
       "approveAwards": {
-        "name": "Tolak atau tutup permohonan",
-        "desc": "Hentikan permohonan sebelum anugerah diberi."
+        "name": "Tolak permohonan",
+        "desc": "Tolak pemohon yang disenarai pendek sebelum anugerah diberi."
+      },
+      "manageApplications": {
+        "name": "Urus permohonan",
+        "desc": "Tutup permohonan sebelum atau selepas anugerah, buka semula keputusan yang telah direkodkan, dan benarkan pelajar memuat naik lebih banyak salinan dokumen."
       },
       "scholarsApprove": {
         "name": "Urus fail penerima biasiswa",
-        "desc": "Semak keputusan, tambah nota aktiviti, putuskan mesej terima kasih, hantar dan tarik balik surat (termasuk penggantungan dan penamatan), serta kemas kini atau tutup fail penerima biasiswa. Termasuk Lihat penerima biasiswa."
+        "desc": "Semak keputusan, tambah nota aktiviti, putuskan mesej terima kasih, hantar dan tarik balik surat (termasuk penggantungan dan penamatan), serta kemas kini fail penerima biasiswa. Termasuk Lihat penerima biasiswa."
       }
     },
     "permV2": {
