@@ -10,14 +10,15 @@ from unittest import mock
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from apps.scholarship import card_chips
+from apps.scholarship import card_chips, verdict_ladder
 from apps.scholarship.card_blocks import (ACADEMIC_RULE_NOT_MET, IDENTITY_UNVERIFIABLE,
                                           PATHWAY_OFFER_NOT_OFFICIAL_STPM)
 from apps.scholarship import card_points
 from apps.scholarship.doc_chips_academic import SLIP_IC_NOT_CAPTURED
-from apps.scholarship.fact_bands import CERTAIN, PROBABLE, UNSURE, UNVERIFIABLE
+from apps.scholarship.fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET, UNSURE, UNVERIFIABLE
 from apps.scholarship.management.commands import band_shift_report as R
-from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests import test_verdict_engine as VE
+from apps.scholarship.tests.factories import create_document, make_application, make_cohort, make_student
 
 CMD = 'apps.scholarship.management.commands.band_shift_report.compare_case'
 
@@ -181,6 +182,132 @@ class TallyTests(SimpleTestCase):
         self.assertIsNone(R._shown_band(None))
         self.assertEqual(R._shown_band({'band': CERTAIN, 'waiting': True}), R.WAITING)
         self.assertEqual(R._shown_band({'band': UNVERIFIABLE, 'waiting': True}), UNVERIFIABLE)
+
+
+class QcHoldAndOfferTallyTests(SimpleTestCase):
+    """Request #90 P2b2: the report's old side is the live ladder, the new side the P2b2 cards. A QC hold is
+    an I/A/P fact whose status is 'gap'; counted gained and lost, open and submitted apart, ids only."""
+
+    @staticmethod
+    def _held(i, old=(), new=(), **kw):
+        r = row(i, **kw)
+        r['old_status'] = {c: ('gap' if c in old else 'review') for c in ('identity', 'academic', 'pathway')}
+        r['new_status'] = {c: ('gap' if c in new else 'review') for c in ('identity', 'academic', 'pathway')}
+        return r
+
+    def test_new_and_lost_qc_holds_open_and_submitted(self):
+        cases = [self._held(41, new=('pathway',), submitted=True),
+                 self._held(42, old=('academic',), submitted=True),
+                 self._held(43, old=('identity',), new=('identity',), submitted=True),   # held both sides
+                 self._held(44, new=('identity',)),
+                 self._held(45, old=('pathway',), new=('academic',)),                 # one lost, one new
+                 self._held(46)]
+        t = R.band_shift_tally(cases)
+        self.assertEqual(t['qc_hold'], {'submitted_new_qc_hold': [41], 'submitted_lost_qc_hold': [42],
+                                        'open_new_qc_hold': [44, 45], 'open_lost_qc_hold': [45]})
+        lines = R.render_report(t)
+        for line in ('submitted_new_qc_hold=1 ids=41', 'submitted_lost_qc_hold=1 ids=42',
+                     'open_new_qc_hold=2 ids=44,45', 'open_lost_qc_hold=1 ids=45'):
+            with self.subTest(line=line):
+                self.assertIn(line, lines)
+
+    def test_a_row_without_statuses_counts_no_hold(self):
+        t = R.band_shift_tally([row(47), row(48, submitted=True)])
+        self.assertEqual(t['qc_hold'], {k: [] for k in R.QC_HOLD_KEYS})
+        self.assertIn('open_new_qc_hold=0 ids=', R.render_report(t))
+
+    def test_offer_not_official_rule_not_met_to_cant_verify(self):
+        flag = R.OFFER_NOT_OFFICIAL
+        cases = [dict(row(51, old={'pathway': RULE_NOT_MET}, new={'pathway': UNVERIFIABLE}), **{flag: True}),
+                 dict(row(52, submitted=True, old={'pathway': RULE_NOT_MET}, new={'pathway': UNVERIFIABLE}),
+                      **{flag: True}),
+                 row(53, old={'pathway': RULE_NOT_MET}, new={'pathway': UNVERIFIABLE}),          # no caveat
+                 dict(row(54, old={'pathway': RULE_NOT_MET}, new={'pathway': RULE_NOT_MET}), **{flag: True}),
+                 dict(row(55, old={'pathway': UNSURE}, new={'pathway': UNVERIFIABLE}), **{flag: True})]
+        t = R.band_shift_tally(cases)
+        self.assertEqual(t[R.OFFER_RNM_TO_CV], [51, 52])
+        self.assertIn('offer_not_official_rule_not_met_to_cant_verify=2 ids=51,52', R.render_report(t))
+
+    def test_the_header_names_both_sides(self):
+        lines = R.render_report(R.band_shift_tally([row(1), row(2, submitted=True)]))
+        self.assertEqual(lines[0], 'band_shift_report live ladder vs P2b2 cards (request #90) cases=2 open=1 '
+                                   'submitted=1')
+
+
+class LiveLadderOldSideTests(TestCase):
+    """Request #90 P2b2: the OLD side is ``build_verdict`` with the card points switched off, so it gives the
+    pre-P2b2 value. Fixtures from ``test_verdict_engine`` whose expectation P2b2 changed; OLD asserts the
+    origin/main expectation, NEW the current one."""
+
+    def setUp(self):
+        self.profile = make_student(supabase_user_id=f'bsr-{self.id()}',
+                                    name=VE.TestPathway._OWN_OFFER['candidate_name'], nric='030303-05-0132',
+                                    household_income=1800, household_size=4)
+        self.app = make_application('shortlisted', cohort=make_cohort(code='c', name='B40', year=2026),
+                                    student=self.profile, chosen_pathway='Matriculation')
+
+    @staticmethod
+    def _auth(doc, status):
+        doc.vision_fields = dict(doc.vision_fields or {}, authenticity={'status': status, 'reason': 'x'})
+        doc.save(update_fields=['vision_fields'])
+
+    def _both(self, card):
+        r = R.compare_case(self.app)
+        return r, (r['old_status'][card], r['old_bands'][card]), (r['new_status'][card], r['new_bands'][card])
+
+    def test_fake_offer_rule_not_met_on_the_ladder_cant_verify_on_the_cards(self):
+        """test_fake_offer_is_a_red_type_cant_verify: origin/main 'recommend' + offer_not_official (then a
+        disqualifier, so Rule not met); P2b2 a red Type, gap / Can't verify."""
+        self._auth(VE._add_doc(self.app, 'offer_letter', student_verdict='ok', fields=VE.TestPathway._OWN_OFFER),
+                   'not_offer_letter')
+        r, old, new = self._both('pathway')
+        self.assertEqual(old, ('recommend', RULE_NOT_MET))
+        self.assertEqual(new, ('gap', UNVERIFIABLE))
+        self.assertTrue(r[R.OFFER_NOT_OFFICIAL])
+        t = R.band_shift_tally([r])
+        self.assertEqual((t[R.OFFER_RNM_TO_CV], t['qc_hold']['open_new_qc_hold']), ([self.app.id], [self.app.id]))
+
+    def test_identity_name_and_ic_both_wrong_unsure_on_the_ladder(self):
+        """test_identity_name_and_nric_both_mismatch_is_cant_verify: origin/main 'recommend' (Unsure)."""
+        self._auth(VE._add_ic(self.app, nric='000101-01-1234', name='SOMEONE ELSE'), 'genuine')
+        r, old, new = self._both('identity')
+        self.assertEqual(old, ('recommend', UNSURE))
+        self.assertEqual(new, ('gap', UNVERIFIABLE))
+        self.assertFalse(r[R.OFFER_NOT_OFFICIAL])
+
+    def test_slip_with_no_grade_read_review_on_the_ladder(self):
+        """test_slip_with_no_grade_read_is_cant_verify: origin/main 'review' (grades pending)."""
+        VE._add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
+        _, old, new = self._both('academic')
+        self.assertEqual(old, ('review', PROBABLE))
+        self.assertEqual(new, ('gap', UNVERIFIABLE))
+
+    def test_new_is_the_live_verdicts_bands(self):
+        from apps.scholarship.fact_bands import fact_bands
+        from apps.scholarship.verdict_engine import build_verdict
+        VE._add_doc(self.app, 'results_slip', student_verdict='name_mismatch')
+        self._auth(VE._add_ic(self.app, nric='030303-05-0132', name=self.profile.name), 'suspect')
+        bands = fact_bands(build_verdict(self.app))
+        self.assertEqual(R.compare_case(self.app)['new_bands'],
+                         {c: bands.get(c) for c in ('identity', 'academic', 'pathway')})
+
+    def test_the_patch_is_undone_after_each_case(self):
+        original = verdict_ladder.card_point_scores
+        R.compare_case(self.app)
+        self.assertIs(verdict_ladder.card_point_scores, original)
+        seen = []
+
+        def boom(app):
+            seen.append(verdict_ladder.card_point_scores is original)
+            raise RuntimeError('inside the old call')
+        with mock.patch('apps.scholarship.verdict_engine.build_verdict', side_effect=boom):
+            with self.assertRaises(RuntimeError):
+                R.live_ladder_verdict(self.app)
+            with self.assertRaises(RuntimeError):
+                R.compare_case(self.app)
+        self.assertEqual(seen, [False, False])        # patched while the old call ran
+        self.assertIs(verdict_ladder.card_point_scores, original)
+        self.assertNotEqual(R.compare_case(self.app)['new_bands'], {})
 
 
 class SlipIcNameShiftTests(SimpleTestCase):

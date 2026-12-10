@@ -1,9 +1,13 @@
 """Read-only band-shift report for request #90 Phase 2 (P2a): what the key document v1.1 cards would
 change, before any of it goes live. Key document: halatuju_api/docs/card-points-system.html.
 
-Old side: today's bands (``fact_bands(build_verdict(app))``) and today's gate (``consent_blockers(app)``).
-New side: the shadow cards (``card_chips.shadow_scores`` -> ``card_points``) and the shadow gate
-(``card_blocks.shadow_consent_blockers``). Identity, Academic and Pathway only (Income is P2f).
+Bands (since P2b2): old side = the live ladder (``build_verdict`` with ``verdict_ladder.card_point_scores``
+patched to nothing for that one call, ``live_ladder_verdict``); new side = the P2b2 cards
+(``fact_bands(build_verdict(app))``). Gate: old side = today's gate (``consent_blockers(app)``); new side =
+the shadow gate (``card_blocks.shadow_consent_blockers`` on ``card_chips.shadow_scores`` of the NEW verdict).
+P2b2 does not change the live gate. Identity, Academic and Pathway only (Income is P2f). Per case it also
+counts the QC holds (an I/A/P fact whose status is 'gap') gained or lost, open and submitted apart, and the
+offers whose ``offer_not_official`` went from Rule not met to Can't verify.
 
 Per card it prints an old x new band count matrix, split into open cases (``profile_completed_at`` IS
 NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the two new blocks
@@ -55,8 +59,41 @@ EXPECTED_LOSSES = {
 }
 
 
+#: The QC hold: a verdict fact whose status is 'gap' stops a QC accept of a Recommend (``fact_bands.floor_facts``).
+QC_HOLD_STATUS = 'gap'
+#: The Pathway caveat that was an award disqualifier on the live ladder (Rule not met) and is a red Type
+#: under the P2b2 cards (Can't verify).
+OFFER_NOT_OFFICIAL = 'offer_not_official'
+
+
+def live_ladder_verdict(app):
+    """``build_verdict`` as the live (pre-P2b2) ladder reads it: the card points switched off for this ONE
+    call, so every I/A/P card takes ``verdict_ladder._ladder_band`` and carries no ``band`` key (``fact_bands``
+    then reads it with ``LEGACY_DISQUALIFIERS``). The patch is undone on the way out, a raise included."""
+    from unittest import mock
+
+    from apps.scholarship import verdict_ladder
+    from apps.scholarship.verdict_engine import build_verdict
+    with mock.patch.object(verdict_ladder, 'card_point_scores', return_value={}):
+        return build_verdict(app)
+
+
+def _card_statuses(verdict) -> dict:
+    return {f['fact']: f.get('status') for f in verdict or () if isinstance(f, dict) and f.get('fact') in CARDS}
+
+
+def _has_offer_not_official(verdict) -> bool:
+    return any(isinstance(i, dict) and i.get('code') == OFFER_NOT_OFFICIAL
+               for f in verdict or () if isinstance(f, dict) and f.get('fact') == 'pathway'
+               for i in f.get('unresolved') or ())
+
+
 def compare_case(app) -> dict:
-    """One case, old side against new side. Reads only; the caller holds the read-only transaction."""
+    """One case, old side against new side. Reads only; the caller holds the read-only transaction.
+
+    Bands: OLD = the live ladder (``live_ladder_verdict``), NEW = the P2b2 cards (``build_verdict``). The
+    gate lines (old_codes / new_codes / unguarded) are as before: today's gate against the shadow gate,
+    the shadow scores built from the NEW verdict's rule codes."""
     from apps.scholarship.card_blocks import shadow_consent_blockers
     from apps.scholarship.card_chips import shadow_scores
     from apps.scholarship.document_snapshot import snapshot_unless_open
@@ -64,8 +101,9 @@ def compare_case(app) -> dict:
     from apps.scholarship.services import consent_blockers
     from apps.scholarship.verdict_engine import build_verdict
     with snapshot_unless_open(app):
+        old_verdict = live_ladder_verdict(app)
         verdict = build_verdict(app)
-        old_bands = fact_bands(verdict)
+        old_bands, new_bands = fact_bands(old_verdict), fact_bands(verdict)
         old_codes = list(consent_blockers(app))
         scores = shadow_scores(app, verdict)
         # Normalised as the live ``_offer_blocks`` reads it (review r1 nit 4).
@@ -77,7 +115,9 @@ def compare_case(app) -> dict:
     acad = scores.get('academic') or {}
     return {'id': app.id, 'submitted': app.profile_completed_at is not None,
             'old_bands': {c: old_bands.get(c) for c in CARDS},
-            'new_bands': {c: _shown_band(scores.get(c)) for c in CARDS},
+            'new_bands': {c: new_bands.get(c) for c in CARDS},
+            'old_status': _card_statuses(old_verdict), 'new_status': _card_statuses(verdict),
+            OFFER_NOT_OFFICIAL: _has_offer_not_official(old_verdict),
             'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded,
             'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift')),
             OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only,
@@ -163,11 +203,16 @@ def band_shift_tally(cases) -> dict:
          'expected_lose': {k: [] for k in EXPECTED_LOSSES},
          'new_block': {c: [] for c in NEW_BLOCKS}, 'academic_rule_not_met': [], 'changed': Counter(),
          'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []},
-         'owed_after_submit': {'open': [], 'submitted': []}}
+         'owed_after_submit': {'open': [], 'submitted': []},
+         'qc_hold': {k: [] for k in QC_HOLD_KEYS}, OFFER_RNM_TO_CV: []}
     for row in cases:
         part = 'submitted' if row['submitted'] else 'open'
         t['cases'] += 1
         t[part] += 1
+        _tally_qc_hold(t, row, part)
+        if (row.get(OFFER_NOT_OFFICIAL) and row['old_bands'].get('pathway') == RULE_NOT_MET
+                and row['new_bands'].get('pathway') == UNVERIFIABLE):
+            t[OFFER_RNM_TO_CV].append(row['id'])
         if row.get('slip_ic_name_shift'):
             t['name_shift'][part].append(row['id'])
         if row.get(ACADEMIC_OWED_AFTER_SUBMIT):
@@ -192,6 +237,22 @@ def band_shift_tally(cases) -> dict:
                    for c in CARDS):
                 t['would_block'] += 1
     return t
+
+
+#: The QC-hold lines: a case where some I/A/P fact is 'gap' on one side and not on the other.
+QC_HOLD_KEYS = ('submitted_new_qc_hold', 'submitted_lost_qc_hold', 'open_new_qc_hold', 'open_lost_qc_hold')
+#: An offer carrying ``offer_not_official``: Rule not met on the live ladder, Can't verify on the P2b2 cards.
+OFFER_RNM_TO_CV = 'offer_not_official_rule_not_met_to_cant_verify'
+
+
+def _tally_qc_hold(t, row, part):
+    old, new = row.get('old_status') or {}, row.get('new_status') or {}
+    held_old = {c for c in CARDS if old.get(c) == QC_HOLD_STATUS}
+    held_new = {c for c in CARDS if new.get(c) == QC_HOLD_STATUS}
+    if held_new - held_old:
+        t['qc_hold'][f'{part}_new_qc_hold'].append(row['id'])
+    if held_old - held_new:
+        t['qc_hold'][f'{part}_lost_qc_hold'].append(row['id'])
 
 
 def _tally_open_card(t, row, card):
@@ -221,7 +282,7 @@ def _old_codes_of(card):
 
 def render_report(t) -> list:
     """The report lines: counts and application ids only."""
-    lines = [f"band_shift_report key document v1.1 (request #90) cases={t['cases']} open={t['open']} "
+    lines = [f"band_shift_report live ladder vs P2b2 cards (request #90) cases={t['cases']} open={t['open']} "
              f"submitted={t['submitted']}"]
     heads = BANDS + (WAITING, '-')
     for (card, part), m in t['matrix'].items():
@@ -247,6 +308,10 @@ def render_report(t) -> list:
                      + _comma_ids(ids))
     for part, ids in t['owed_after_submit'].items():
         lines.append(f"{part} {ACADEMIC_OWED_AFTER_SUBMIT}={len(ids)} ids=" + _comma_ids(ids))
+    for key, ids in t['qc_hold'].items():
+        lines.append(f"{key}={len(ids)} ids=" + _comma_ids(ids))
+    ids = t[OFFER_RNM_TO_CV]
+    lines.append(f"{OFFER_RNM_TO_CV}={len(ids)} ids=" + _comma_ids(ids))
     lines.append('submitted changed_card ' + _key_counts(t['changed'], CARDS))
     lines.append(f"submitted_would_block_without_guard={t['would_block']}")
     if t['added_ids']:
@@ -275,7 +340,7 @@ def case_lines(row) -> list:
 
 
 class Command(BaseCommand):
-    help = "Band-shift report for the key document v1.1 cards (read-only; counts and ids only)."
+    help = "Band-shift report: live ladder vs P2b2 cards (read-only; counts and ids only)."
 
     def add_arguments(self, parser):
         parser.add_argument('--counts', action='store_true', help='Counts only (the default).')
