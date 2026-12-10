@@ -74,6 +74,22 @@ class TestSpmPrereqGrades:
     def test_put_keeps_them_too(self):
         assert _put(_stpm_student(), {'spm_prereq_grades': dict(CORE)}).spm_prereq_grades == EIGHT
 
+    @pytest.mark.parametrize('source', [None, 'signin', 'page'])
+    def test_a_new_stream_does_not_bring_the_old_stream_grades_back(self, source):
+        """Review round 1: science -> arts deletes the science grades; Save needs only the core."""
+        student = _stpm_student()
+        p = _sync(student, {'spm_prereq_grades': dict(CORE), 'spm_elective_subjects': [],
+                            'spm_stream': 'arts'}, source)
+        if source == 'signin':                                  # fill-only: nothing replaced
+            assert (p.spm_prereq_grades, p.spm_stream) == (EIGHT, 'science')
+        else:
+            assert (p.spm_prereq_grades, p.spm_stream) == (CORE, 'arts')
+
+    def test_the_same_stream_still_keeps_them(self):
+        p = _sync(_stpm_student(), {'spm_prereq_grades': dict(CORE), 'spm_stream': 'Science'},
+                  'page')
+        assert (p.spm_prereq_grades, p.spm_stream) == (EIGHT, 'science')
+
     def test_a_deliberate_swap_of_one_stream_subject_replaces(self):
         swapped = {**CORE, 'phy': 'A', 'chem': 'B', 'bio': 'B+', 'ekonomi': 'A'}
         p = _sync(_stpm_student(), {'spm_prereq_grades': swapped}, 'page')

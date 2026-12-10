@@ -17,7 +17,12 @@ word). Each grade map has a protected group:
 If the incoming map is NOT EMPTY and carries NONE of the protected group while the stored map holds
 some, the stored protected entries are merged back in (the incoming core / PA grades still win).
 If the incoming map carries ANY protected key, it replaces as typed: a deliberate swap or drop of one
-subject (STPM 4 -> 3 included) still saves. An EMPTY map is a deliberate whole clear (the existing
+subject (STPM 4 -> 3 included) still saves. So does a ``spm_prereq_grades`` saved beside a
+``spm_stream`` other than the stored one (review round 1): the SPM block deletes the old stream's
+grades when the stream changes, and they must not come back under the new stream. The main
+``grades`` map has no stream column on the server, so there a new stream saved with only the four
+compulsory grades still gets the old stream grades back (the page cannot be told apart from a blank
+section). An EMPTY map is a deliberate whole clear (the existing
 demotion door, `_never_demote_held_results`; the forms never send one) and passes as typed.
 
 THE LISTS THAT NAME THE GROUP stay with it: when a map's group is merged back, an EMPTY
@@ -34,12 +39,20 @@ from .stpm_subjects import PENGAJIAN_AM
 #: The four compulsory SPM subjects, profile keys (web `subjects.ts`; pinned by the drift test).
 SPM_CORE_KEYS = frozenset({'bm', 'eng', 'math', 'hist'})
 
-#: field -> (is this key in the PROTECTED group?, the lists that name that group)
+#: field -> (is this key in the PROTECTED group?, the lists that name that group, the stream column)
 _MAPS = {
-    'grades': (lambda k: k not in SPM_CORE_KEYS, ('stream_subjects', 'elective_subjects')),
-    'spm_prereq_grades': (lambda k: k not in SPM_CORE_KEYS, ('spm_elective_subjects', 'spm_stream')),
-    'stpm_grades': (lambda k: k != PENGAJIAN_AM, ()),
+    'grades': (lambda k: k not in SPM_CORE_KEYS, ('stream_subjects', 'elective_subjects'), None),
+    'spm_prereq_grades': (lambda k: k not in SPM_CORE_KEYS, ('spm_elective_subjects', 'spm_stream'),
+                          'spm_stream'),
+    'stpm_grades': (lambda k: k != PENGAJIAN_AM, (), None),
 }
+
+
+def _stream_changed(instance, attrs, stream):
+    """The same write picks ANOTHER stream: the old stream's grades were removed on purpose."""
+    if stream is None or is_empty(attrs.get(stream)):
+        return False
+    return attrs[stream] != (getattr(instance, stream, None) or '')
 
 
 def _carried(value):
@@ -53,13 +66,14 @@ def keep_stored_groups(instance, attrs):
     if instance is None or getattr(instance, 'pk', None) is None:
         return []
     merged = []
-    for field, (protected, companions) in _MAPS.items():
+    for field, (protected, companions, stream) in _MAPS.items():
         incoming = attrs.get(field)
         stored = getattr(instance, field, None)
         if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict):
             continue
-        if any(protected(k) and _carried(v) for k, v in incoming.items()):
-            continue                                  # the group was sent: as typed
+        if any(protected(k) and _carried(v) for k, v in incoming.items()) \
+                or _stream_changed(instance, attrs, stream):
+            continue                                  # the group was sent, or a new stream: as typed
         kept = {k: v for k, v in stored.items() if protected(k) and _carried(v)}
         if not kept:
             continue

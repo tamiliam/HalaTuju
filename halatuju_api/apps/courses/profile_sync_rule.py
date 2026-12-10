@@ -7,8 +7,10 @@ the onboarding results pages, so the web now says which caller it is (``sync_sou
 profile field: the view strips it before the serializer and nothing stores it):
 
 * ``'signin'`` - the sign-in resend: FILL-ONLY ALWAYS, submitted or not (`filter_sync`): every
-  fill-only field the server already holds is dropped; results move as a set. No door is open.
-  On a FRESH profile (no results on file) a column still at its model default counts as empty
+  fill-only field the server already holds is dropped; results move as a set. The one door is the
+  MOVE UP (`_moves_up`): a tertiary completion over a server holding no tertiary results passes
+  its results set (`MOVE_UP_FIELDS`) to the serializer's guards. On a FRESH profile (no results on
+  file) a column still at its model default, and any exam declaration, counts as empty
   (`_fillable`), so a new student's first sign-in still brings in what she typed as a guest.
 * ``'page'`` - a deliberate save on a page the student typed into: NO fill-only filter, after Submit
   too. Every serializer guard and lock still runs on it (quiz, name, school, family lists, the
@@ -175,12 +177,35 @@ def _model_default(profile, field):
         return None
 
 
+#: What a profile DECLARES about its exam. With no results on file behind them they protect
+#: nothing, so a fresh profile's sign-in may change them (review round 1, "partly fresh").
+_DECLARATIONS = ('exam_type', 'results_exam_type', 'completed_qualifications')
+
+#: The results set a sign-in MOVE UP carries (`_moves_up`): every results field but the SPM ones,
+#: which stay fill-only (and their refusal no longer takes the move up with it).
+MOVE_UP_FIELDS = RESULTS_FIELDS - {'grades', 'stream_subjects', 'elective_subjects', 'coq_score'}
+
+
 def _fillable(profile, field, saved, fresh):
     """Nothing on file. For a FRESH profile under the sign-in marker, a column still at its model
-    default counts as nothing too: GET /profile/ creates the row with ``exam_type='spm'``,
+    default counts as nothing too (GET /profile/ creates the row with ``exam_type='spm'``,
     ``nationality``, ``whatsapp_opt_in`` and the rest at their defaults before the sign-in resend
-    arrives, and a new STPM student's first sign-in must still bring her results in."""
-    return is_empty(saved) or (fresh and saved == _model_default(profile, field))
+    arrives), and so does an exam declaration (`_DECLARATIONS`) with no results behind it: a new
+    student's first sign-in must still bring in what she typed as a guest."""
+    return is_empty(saved) or (fresh and (field in _DECLARATIONS
+                                          or saved == _model_default(profile, field)))
+
+
+def _moves_up(profile, data):
+    """The sign-in MOVE UP (S2b round 2, finding B; the web's `browserMovesUp`): the browser
+    completed a TERTIARY results form (STPM or the third route) and the server holds no tertiary
+    results. The web's sign-in door sends that set on purpose; it is the student's new results,
+    not a stale copy. The serializer's guards (no-demote, the switch's stamp, the shut third
+    route, one higher qualification) still judge it."""
+    from .exam_questions import is_tertiary, results_held
+    recorded = data.get('results_exam_type')
+    return isinstance(recorded, str) and is_tertiary(recorded) and not is_tertiary(
+        results_held(profile))
 
 
 def filter_sync(profile, data, source=UNMARKED):
@@ -189,11 +214,16 @@ def filter_sync(profile, data, source=UNMARKED):
     before any Submit: unchanged; 'signin': fill-only whatever the stage, no door open."""
     if source == PAGE or (source != SIGNIN and not applies(profile)):
         return data, []
-    results_free = source != SIGNIN and (_is_switch(data) or _results_ask_open(profile))
+    if source != SIGNIN and (_is_switch(data) or _results_ask_open(profile)):
+        free = RESULTS_FIELDS                       # unmarked: the two doors
+    elif source == SIGNIN and _moves_up(profile, data):
+        free = MOVE_UP_FIELDS                       # sign-in: the move up
+    else:
+        free = frozenset()
     fresh = source == SIGNIN and _is_fresh(profile)
     refused = []
     for field in list(data.keys()):
-        if RULES.get(field) != FILL_ONLY or (results_free and field in RESULTS_FIELDS):
+        if RULES.get(field) != FILL_ONLY or field in free:
             continue
         saved = getattr(profile, field, None)
         if _fillable(profile, field, saved, fresh):
@@ -201,8 +231,8 @@ def filter_sync(profile, data, source=UNMARKED):
         if data[field] != saved:
             refused.append(field)
         data.pop(field)
-    if any(f in RESULTS_FIELDS for f in refused):      # never when `results_free`: none was refused
-        for field in [f for f in data.keys() if f in RESULTS_FIELDS]:
+    if any(f in RESULTS_FIELDS for f in refused):      # the set, less what a door left free
+        for field in [f for f in data.keys() if f in RESULTS_FIELDS and f not in free]:
             refused.append(field)
             data.pop(field)
     return data, sorted(set(refused))

@@ -394,6 +394,45 @@ class TestSyncSource:
         assert (p.exam_type, p.stpm_grades, p.nationality, p.whatsapp_opt_in, p.gender) == (
             'stpm', STPM, 'Bukan Warganegara', False, 'female')
 
+    def test_signin_on_a_partly_fresh_profile_takes_the_guest_declaration(self):
+        """Review round 1 NIT: a declared 'stpm' with no results on file protects nothing."""
+        student = make_student(exam_type='stpm')
+        _sync({'exam_type': 'spm', 'results_exam_type': 'spm', 'grades': GRADES,
+               'completed_qualifications': ['spm']}, student.pk, 'signin')
+        p = _reload(student)
+        assert (p.exam_type, p.results_exam_type, p.grades, p.completed_qualifications) == (
+            'spm', 'spm', GRADES, ['spm'])
+
+    @pytest.mark.parametrize('submitted', [False, True])
+    def test_signin_move_up_brings_the_new_results_in(self, submitted):
+        """Review round 1 BLOCKER (S2b round 2, finding B): an SPM-only account completes STPM
+        signed out, then signs in; the web sends the set on purpose (`browserMovesUp`)."""
+        student = make_student(exam_type='spm', results_exam_type='spm', grades=GRADES,
+                               completed_qualifications=['spm'])
+        if submitted:
+            make_application('profile_complete', student=student)
+        sent = {'exam_type': 'stpm', 'results_exam_type': 'stpm', 'stpm_grades': STPM,
+                'completed_qualifications': ['spm', 'stpm'], 'muet_band': 4,
+                'grades': STALE_GRADES}
+        assert _sync(sent, student.pk, 'signin').status_code == 200
+        p = _reload(student)
+        assert (p.exam_type, p.results_exam_type, p.stpm_grades, p.muet_band) == (
+            'stpm', 'stpm', STPM, 4)
+        assert set(p.completed_qualifications) == {'spm', 'stpm'}
+        assert p.grades == GRADES                              # SPM results stay fill-only
+
+    def test_signin_resend_that_is_no_move_up_is_still_refused(self):
+        student = make_student(exam_type='stpm', results_exam_type='stpm', stpm_grades=STPM,
+                               completed_qualifications=['stpm'], muet_band=3)
+        stale = {'PA': 'C', 'MATH_T': 'C', 'PHY': 'D', 'CHEM': 'C'}
+        data, refused = rule.filter_sync(student, {
+            'results_exam_type': 'stpm', 'stpm_grades': stale, 'muet_band': 5}, rule.SIGNIN)
+        assert (data, refused) == ({}, ['muet_band', 'stpm_grades'])
+        spm = make_student(exam_type='spm', results_exam_type='spm', grades=GRADES)
+        data, refused = rule.filter_sync(spm, {'results_exam_type': 'spm', 'grades': STALE_GRADES,
+                                               'muet_band': 5}, rule.SIGNIN)
+        assert data == {} and refused == ['grades', 'muet_band']
+
     def test_signin_keeps_defaults_once_results_are_on_file(self):
         student = make_student(grades=GRADES)                 # exam_type 'spm' by default
         data, refused = rule.filter_sync(student, {'exam_type': 'stpm'}, rule.SIGNIN)
