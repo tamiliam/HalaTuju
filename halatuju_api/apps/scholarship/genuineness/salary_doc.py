@@ -42,7 +42,22 @@ from .results_doc import _any_token, _norm_fold_upper_alnum
 #                        not_salary rows re-score via `rescore_salary_statutory` (from stored OCR text), no read.
 #                        Review round 2 (same unreleased version): letter edges, so a label glued to its
 #                        amount counts (KWSP308.00), known suffixes (KWSPPEKERJA, SOCSOEE); 'MTD' is PCB.
-MODEL_VERSION = '1.3.0'
+#   1.4.0 (2026-12-08) — request #88 Part 2, Rule 1: a PAYMENT VOUCHER that pays a salary/wage and names the
+#                        payee, a month and an amount is an INFORMAL payslip (suspect, never a formal family,
+#                        never an EPF statement); see `voucher_markers`. Only the no-wage-label branch reads it,
+#                        after the MyKad reject and the statutory rule, so no slip read today changes family
+#                        except not_salary -> informal. Stored rows re-chip via `rechip_salary_vouchers`.
+#                        Review round 2 (same unreleased version): a voucher-titled AID / claim / loan document is
+#                        not_salary on every path (`_VOUCHER_AID`), and `voucher_title` is stored on every read.
+#                        Review round 3 (same unreleased version): wage titles (BAUCAR / BAUCER GAJI, SALARY VOUCHER)
+#                        skip the aid gate, so a loan / advance deduction line stays informal; BAUCAR / BAUCER
+#                        PEMBAYARAN and a bare VOUCHER heading are voucher titles.
+#                        Review round 3 follow-up (same unreleased version): the wage-title exception covers
+#                        DEDUCTION words only (`_VOUCHER_DEDUCTION`), counts only a title in the HEADING
+#                        (`voucher_wage_heading`) and returns the informal read directly: a true aid word is
+#                        not_salary under any title, and no voucher-titled aid / deduction document reaches the
+#                        govt / private branches.
+MODEL_VERSION = '1.4.0'
 
 # ── Marker groups (normalised substring probes; matched via _norm_fold_upper_alnum) ──────────
 # Statutory scaffold — the private-payslip discriminator. Each GROUP counts once.
@@ -121,6 +136,134 @@ _GIG = ['GRAB', 'FOODPANDA', 'LALAMOVE', 'MAXIM', 'SHOPEEFOOD', 'PANDA']
 _MYKAD = ['WARGANEGARA', 'PENGARAH PENDAFTARAN', 'PENDAFTARAN NEGARA']
 
 
+# ── 1.4.0 (request #88 Part 2, Rule 1): the payment voucher, an INFORMAL payslip ────────────────────────
+# A small employer often pays a wage against a voucher, not a payslip: "PAYMENT VOUCHER / BAUCAR BAYARAN,
+# Pay to: <name>, Gaji bulan Mac 2026, RM1,200.00". It carries none of the wage labels above, so 1.3.0 called
+# it not_salary. It is read as informal when ALL of these hold (whole words / phrases on the normalised text):
+#   * a voucher TITLE (`_VOUCHER_TITLE`);
+#   * a PAYEE label (`_VOUCHER_PAYEE`, or "received from ... the sum of"): it names the person paid. Review
+#     round 1: a bare NAMA / NAME / PENERIMA is on almost every form, so it no longer counts;
+#   * a WAGE PAID, in the payment DESCRIPTION (`_VOUCHER_DESC`): a salary/wage word right after a description
+#     cue ("being payment of", "bayaran", "for", "untuk", "bagi" ...), or followed by its month ("Gaji bulan
+#     Mac 2026", "Salary for March 2026"). A wage word elsewhere (an account name "Salaries & Wages", a staff
+#     "No. Gaji") does not count;
+#   * a MONTH-YEAR (`_VOUCHER_MONTH`: a month name with its year or after BULAN / MONTH OF, or MM/YYYY,
+#     MM-YYYY); a full dd/mm/yyyy date is not a pay month;
+#   * an AMOUNT (`_VOUCHER_AMOUNT`: RM + digits, RINGGIT, or an amount label followed by digits);
+#   * and NONE of the other payment documents' markers (`_VOUCHER_NOT`): an EPF statement, STR, a bank
+#     transfer / receipt / statement, a utility bill, an invoice, an official receipt, an aid payment
+#     (BANTUAN), a claim, an advance or a loan never becomes a payslip.
+# ELAUN (allowance) is not a NOT marker: a wage voucher often lists an allowance beside the wage. But ELAUN is a
+# wage LABEL, so a voucher printing it takes the wage-label path, not this rule: review round 2 reads a
+# voucher-titled AID / claim / loan document as not_salary there too (`_VOUCHER_AID`), and `income_declaration`
+# keeps any voucher-titled informal read (`markers.voucher_title`) under the approval rule.
+# Review round 2: on this (no-wage) path the payment must be a MONTHLY wage: a bonus, arrears, overtime or
+# commission paid on its own, an EPF withdrawal, zakat, a gift or a repair job never is (`_VOUCHER_NOT_WAGE`).
+# The voucher is ALWAYS family 'informal' (suspect): never private/govt/singapore/gig, never an EPF statement,
+# and its stored `markers.voucher` keeps a government letterhead from making it formal (`income_declaration`).
+# The approval rule (letterhead + stamp, or signature + named approver) is `income_declaration`'s, unchanged.
+_VOUCHER_TITLE = ['PAYMENT VOUCHER', 'PAY VOUCHER', 'SALARY VOUCHER', 'CASH VOUCHER', 'BAUCAR BAYARAN',
+                  'BAUCER BAYARAN', 'BAUCAR GAJI', 'BAUCER GAJI', 'BAUCAR TUNAI', 'BAUCER TUNAI',
+                  'BAUCAR PEMBAYARAN', 'BAUCER PEMBAYARAN']     # review round 3: PEMBAYARAN
+#: Review round 3: a bare VOUCHER heading is a voucher title too, but not a reference label ("Voucher No",
+#: "Voucher Date": a payslip footer can print one) and not a benefit voucher ("Meal Voucher", "Gift Voucher").
+_BARE_VOUCHER = (r'(?<!\bMEAL )(?<!\bGIFT )(?<!\bFOOD )(?<!\bE )\bVOUCHER\b'
+                 r'(?! (?:NO|NUMBER|NOMBOR|NUM|REF|REFERENCE|DATE|TARIKH|ID|CODE)\b)')
+#: Review round 3 (follow-up): a WAGE title names the payment itself, so a DEDUCTION word (`_VOUCHER_DEDUCTION`:
+#: a salary voucher's own loan / advance / claim line) does not make it not_salary: it reads informal and keeps
+#: the approval rule. It counts only in the HEADING (`voucher_wage_heading`). A true aid word still wins.
+_VOUCHER_WAGE_TITLE = ['SALARY VOUCHER', 'BAUCAR GAJI', 'BAUCER GAJI']
+#: The heading rule: a wage title counts only when it BEGINS one of the first `_HEADING_LINES` non-empty lines of
+#: the raw OCR text, and no payee label (Bayar kepada / Pay to ...) has been read before it. A reference line
+#: ("Kod: Baucar Gaji", "No. Baucar Gaji") or a title after the payee never counts.
+_HEADING_LINES = 6
+_VOUCHER_PAY = ['SALARY', 'GAJI', 'UPAH', 'WAGE', 'WAGES']
+_VOUCHER_PAYEE = ['PAY TO', 'PAID TO', 'PAYEE', 'BAYAR KEPADA', 'DIBAYAR KEPADA', 'BAYARAN KEPADA',
+                  'RECEIVED BY', 'DITERIMA OLEH']
+_DESC_CUES = ['BEING PAYMENT OF', 'BEING PAYMENT FOR', 'PAYMENT OF', 'PAYMENT FOR', 'BAYARAN', 'FOR', 'UNTUK',
+              'BAGI', 'PERKARA', 'BUTIRAN', 'DESCRIPTION', 'PARTICULARS']
+_MONTH_LINK = ['BULAN', 'FOR', 'OF', 'BAGI', 'UNTUK', 'MONTH', 'MONTH OF', 'FOR THE MONTH OF', 'FOR MONTH']
+_MONTH_WORDS = ['JAN', 'JANUARY', 'JANUARI', 'FEB', 'FEBRUARY', 'FEBRUARI', 'MAR', 'MARCH', 'MAC', 'APR',
+                'APRIL', 'MAY', 'MEI', 'JUN', 'JUNE', 'JUL', 'JULY', 'JULAI', 'AUG', 'AUGUST', 'OGOS', 'SEP',
+                'SEPT', 'SEPTEMBER', 'OCT', 'OCTOBER', 'OKT', 'OKTOBER', 'NOV', 'NOVEMBER', 'DEC', 'DECEMBER',
+                'DIS', 'DISEMBER']
+_VOUCHER_NOT = ['PENYATA AHLI', 'MEMBER STATEMENT', 'MEMBER S STATEMENT', 'CARUMAN AHLI', 'I AKAUN',
+                'SUMBANGAN TUNAI RAHMAH', 'BANTUAN KELUARGA MALAYSIA', 'DUITNOW', 'INTERBANK', 'IBG',
+                'FUND TRANSFER', 'PEMINDAHAN DANA', 'TRANSFER SUCCESSFUL', 'TRANSAKSI BERJAYA', 'BANK STATEMENT',
+                'PENYATA AKAUN', 'TENAGA NASIONAL', 'BIL ELEKTRIK', 'BIL AIR', 'ELECTRICITY BILL', 'WATER BILL',
+                'KWH', 'INVOICE', 'INVOIS', 'OFFICIAL RECEIPT', 'RESIT RASMI',
+                # review round 1: aid, claims, advances, loans, bank receipts and account statements
+                'BANTUAN', 'CLAIM', 'CLAIMS', 'TUNTUTAN', 'ADVANCE', 'PENDAHULUAN', 'PINJAMAN', 'LOAN',
+                'TRANSACTION SUCCESSFUL', 'INSTANT TRANSFER', 'JOMPAY', 'PAYMENT SUCCESSFUL',
+                'STATEMENT OF ACCOUNT']
+# Review round 2 (same unreleased 1.4.0). A voucher TITLE alone is recorded on every read (`voucher_title`).
+#: AID / NOT-WAGES markers: a voucher-titled document carrying one of these (or a `_VOUCHER_NOT` marker), with
+#: fewer than 2 statutory WORDS, is never a payslip, whatever its wage-label count (an ELAUN on a ministry's
+#: "Bantuan Awal Persekolahan" voucher, a JKM "Elaun Penjaga OKU" voucher). Words that sit beside a real wage
+#: (BONUS, OVERTIME, TUNGGAKAN, INSENTIF, KOMISEN, ELAUN ...) are NOT here, so a wage voucher with an overtime line
+#: stays informal.
+_VOUCHER_AID = ['BANTUAN', 'AID', 'GRANT', 'GERAN', 'SUBSIDY', 'SUBSIDI', 'BIASISWA', 'SCHOLARSHIP',
+                'KEBAJIKAN MASYARAKAT', 'JKM', 'OKU', 'CLAIM', 'CLAIMS', 'TUNTUTAN', 'REIMBURSEMENT', 'REFUND',
+                'PEMULANGAN', 'LOAN', 'PINJAMAN', 'ADVANCE', 'PENDAHULUAN', 'ZAKAT', 'DIVIDEN', 'DIVIDEND',
+                'PENGELUARAN', 'SUMBANGAN', 'DERMA', 'DONATION']
+#: Review round 3 follow-up (owner): the aid-gate words a salary voucher prints as its own DEDUCTION line. Only
+#: these let a heading wage title read informal; every other aid-gate word (`_VOUCHER_AID` / `_VOUCHER_NOT` less
+#: these) is a TRUE AID / not-wages word and reads not_salary under any title.
+_VOUCHER_DEDUCTION = ['PINJAMAN', 'LOAN', 'ADVANCE', 'PENDAHULUAN', 'CLAIM', 'CLAIMS', 'TUNTUTAN']
+#: NOT A MONTHLY WAGE, read on the NO-wage-label voucher path only (there the voucher rule must find a monthly
+#: wage): a bonus, arrears, overtime or commission paid on its own, an EPF withdrawal, or a job for hire.
+#: 'KONTRAK' / 'CONTRACT' are left out: contract staff are paid a monthly wage by voucher too.
+_VOUCHER_NOT_WAGE = ['BONUS', 'TUNGGAKAN', 'ARREARS', 'LEBIH MASA', 'OVERTIME', 'INSENTIF', 'INCENTIVE',
+                     'KOMISEN', 'COMMISSION', 'KUMPULAN WANG SIMPANAN PEKERJA', 'MEMBAIKI', 'BAIKI', 'REPAIR',
+                     'REPAIRS', 'RENOVATION', 'UBAHSUAI', 'KONTRAKTOR', 'CONTRACTOR']
+
+
+def _alt(tokens):
+    return '(?:' + '|'.join(re.escape(_norm_fold_upper_alnum(t)) for t in sorted(tokens, key=len, reverse=True)) + ')'
+
+
+def _words_re(tokens):
+    return re.compile(r'\b' + _alt(tokens) + r'\b')
+
+
+_YEAR = r'(?:19|20)\d{2}'
+#: A month-year: "MAC 2026", "BULAN MAC", "MONTH OF MARCH", or a numeric MM YYYY not preceded by a day number
+#: (the normaliser turns 15/01/2026 into "15 01 2026"; the look-behind keeps that full date out).
+_MONTH_YEAR = (r'(?:\b' + _alt(_MONTH_WORDS) + r' ' + _YEAR + r'\b|\b(?:BULAN|MONTH OF) ' + _alt(_MONTH_WORDS)
+               + r'\b|(?<!\d )\b(?:0?[1-9]|1[0-2]) ' + _YEAR + r'\b)')
+_PAY = r'(?<!\bNO )(?<!NOMBOR )\b' + _alt(_VOUCHER_PAY) + r'\b'
+_VOUCHER_TITLE_RE = re.compile(_words_re(_VOUCHER_TITLE).pattern + '|' + _BARE_VOUCHER)
+_VOUCHER_WAGE_HEADING_RE = re.compile(r'^' + _alt(_VOUCHER_WAGE_TITLE) + r'\b')     # matched on ONE normalised line
+_VOUCHER_TRUE_AID_RE = _words_re(sorted(set(_VOUCHER_NOT + _VOUCHER_AID) - set(_VOUCHER_DEDUCTION)))  # wage path
+_VOUCHER_DEDUCTION_RE = _words_re(_VOUCHER_DEDUCTION)                                          # wage path
+_VOUCHER_NOT_RE = _words_re(sorted(set(_VOUCHER_NOT + _VOUCHER_AID + _VOUCHER_NOT_WAGE)))   # the no-wage path
+_VOUCHER_PAYEE_RE = re.compile(_words_re(_VOUCHER_PAYEE).pattern
+                               + r'|\bRECEIVED FROM(?: [A-Z0-9]+){1,10} THE SUM OF\b'
+                               + r'|\bTERIMA DARIPADA(?: [A-Z0-9]+){1,10} (?:WANG )?SEBANYAK\b')
+_VOUCHER_DESC = re.compile(r'\b' + _alt(_DESC_CUES) + r'(?: [A-Z]+){0,2} ' + _PAY
+                           + r'|' + _PAY + r'(?: ' + _alt(_MONTH_LINK) + r')? ' + _MONTH_YEAR)
+_VOUCHER_MONTH = re.compile(_MONTH_YEAR)
+_VOUCHER_AMOUNT = re.compile(r'\bRM ?\d|\bRINGGIT\b|\b(?:AMOUNT|JUMLAH|AMAUN)\b(?: [A-Z]+){0,3} \d')
+
+
+def voucher_markers(tn) -> bool:
+    """True when the normalised text `tn` is a salary PAYMENT VOUCHER (1.4.0, the rule above). Pure."""
+    return bool(_VOUCHER_TITLE_RE.search(tn) and _VOUCHER_PAYEE_RE.search(tn) and _VOUCHER_DESC.search(tn)
+                and _VOUCHER_MONTH.search(tn) and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn))
+
+
+def voucher_wage_heading(ocr_text) -> bool:
+    """True when a wage title (BAUCAR / BAUCER GAJI, SALARY VOUCHER) heads the RAW OCR text: it begins one of the
+    first `_HEADING_LINES` non-empty lines, before any payee label (review round 3 follow-up). Pure."""
+    lines = [ln for ln in (_norm_fold_upper_alnum(raw) for raw in (ocr_text or '').splitlines()) if ln]
+    for ln in lines[:_HEADING_LINES]:
+        if _VOUCHER_WAGE_HEADING_RE.match(ln):
+            return True
+        if _VOUCHER_PAYEE_RE.search(ln):
+            return False
+    return False
+
+
 def _any_word(group, tn):
     """True when a label of statutory `group` (a `_STATUTORY_WORDS` key) appears in the normalised text
     `tn` as a whole word / phrase: letter edges, digits may touch it, known suffixes allowed (above)."""
@@ -133,7 +276,8 @@ def _count_groups(groups, tn):
 
 def score_family(ocr_text: str) -> dict:
     """The raw marker tallies for OCR text (transparent, for tests + calibration):
-    ``{statutory, statutory_words, kwsp, wage, govt, singapore, gig, mykad}``. Pure.
+    ``{statutory, statutory_words, kwsp, wage, govt, singapore, gig, mykad, voucher, voucher_title,
+    voucher_aid, voucher_deduction, voucher_wage_title}``. Pure.
 
     ``statutory_words`` (1.3.0, #85) counts the statutory groups as whole words, without LHDN; only the
     no-wage branch of `decide` reads it. It is not stored in the result's markers.
@@ -155,6 +299,11 @@ def score_family(ocr_text: str) -> dict:
         'singapore': _any_token(_SINGAPORE, tn),
         'gig': _any_token(_GIG, tn),
         'mykad': _any_token(_MYKAD, tn),
+        'voucher': voucher_markers(tn),
+        'voucher_title': bool(_VOUCHER_TITLE_RE.search(tn)),        # review round 2: stored on every read
+        'voucher_aid': bool(_VOUCHER_TRUE_AID_RE.search(tn)),           # round 3 follow-up: TRUE aid words only
+        'voucher_deduction': bool(_VOUCHER_DEDUCTION_RE.search(tn)),    # round 3 follow-up: loan / advance / claim
+        'voucher_wage_title': voucher_wage_heading(ocr_text),           # round 3 follow-up: the HEADING only
     }
 
 
@@ -177,12 +326,31 @@ def decide(m: dict) -> dict:
     def out(status, family, prob, reason):
         return {'status': status, 'family': family, 'probability': round(prob, 3),
                 'reason': reason[:300], 'model_version': MODEL_VERSION,
-                'markers': {'statutory': stat, 'wage': wage, 'kwsp': m['kwsp']}}
+                'markers': {'statutory': stat, 'wage': wage, 'kwsp': m['kwsp'],
+                            'voucher_title': bool(m.get('voucher_title'))}}
 
     # Reject first: a MyKad in the slot (the #47 class) — it wins even over statutory words (a MyKad
     # photo beside a KWSP card is still an identity card, and the org was told it is still refused).
     if m['mykad'] and wage == 0:
         return out('not_salary', 'not_salary', 0.05, 'MyKad markers, no payslip fields — not a salary slip')
+
+    # 1.4.0 review round 2: a voucher-titled AID / claim / loan / other payment document is never a payslip,
+    # whatever its wage labels (an ELAUN on an aid voucher), unless it carries the statutory scaffold.
+    # Review round 3 follow-up (owner): a TRUE aid / not-wages word is not_salary under ANY title, wage titles
+    # included. DEDUCTION words alone (loan / advance / claim) under a wage title in the HEADING read informal,
+    # returned HERE, so the document never reaches the govt / private / statutory branches below (a JANM or
+    # GRED line in its text must not make it formal proof); `voucher_title` keeps the approval rule.
+    if m.get('voucher_title') and m.get('statutory_words', 0) < 2:
+        if m.get('voucher_aid'):
+            return out('not_salary', 'not_salary', 0.10,
+                       'payment voucher for aid, a claim, a loan or another non-wage payment — not a salary slip')
+        if m.get('voucher_deduction'):
+            if m.get('voucher_wage_title'):
+                return out('suspect', 'informal', 0.45,
+                           'salary voucher (wage title in the heading) with a loan / advance / claim deduction '
+                           'line — informal slip, verify via the IC/EPF chain + amount')
+            return out('not_salary', 'not_salary', 0.10,
+                       'payment voucher for aid, a claim, a loan or another non-wage payment — not a salary slip')
 
     # 1.3.0 (#85): with NO wage label read, ≥2 statutory deductions — as WHOLE words — ARE the private
     # payslip (the 2026-07-09 rule); otherwise nothing reads like a payslip. A slip with wage labels
@@ -193,6 +361,12 @@ def decide(m: dict) -> dict:
             return out('genuine', 'private', min(0.95, 0.60 + 0.10 * words),
                        f'{words} statutory deductions (KWSP/SOCSO/EIS/PCB, whole words) and no wage label '
                        '— private payslip')
+        if m.get('voucher'):     # 1.4.0 (#88 Part 2): a salary payment voucher — informal, never formal
+            r = out('suspect', 'informal', 0.45,
+                    'payment voucher naming the payee, a month and a wage paid, no payslip grammar — informal '
+                    'slip, verify via the IC/EPF chain + amount')
+            r['markers']['voucher'] = True
+            return r
         return out('not_salary', 'not_salary', 0.10,
                    'no recognisable payslip fields (wage/deduction labels absent)')
 

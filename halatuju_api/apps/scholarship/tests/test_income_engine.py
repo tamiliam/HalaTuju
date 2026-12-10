@@ -1382,7 +1382,7 @@ class TestUtilityCurrency(SimpleTestCase):
         self.assertEqual(_bill_month_label({'billing_period': 'Mac 2026'}), 'Mar 2026')            # Malay
         self.assertEqual(_bill_month_label({'billing_period': '05/2026'}), 'May 2026')
         self.assertEqual(_bill_month_label({'billing_period': '2026-11'}), 'Nov 2026')
-        # A dd.mm.yyyy range (Tempoh Bil) resolves to its month.
+        # Two dd.mm.yyyy dates with no range word between them read the FIRST (request #88 Part 2, round 2, N1).
         self.assertEqual(_bill_month_label({'billing_period': '03.05.2026 02.06.2026'}), 'May 2026')
         # bill_date (Tarikh Bil) is preferred over the period, same as currency.
         self.assertEqual(_bill_month_label({'bill_date': '18.04.2026', 'billing_period': 'Jan 2026'}), 'Apr 2026')
