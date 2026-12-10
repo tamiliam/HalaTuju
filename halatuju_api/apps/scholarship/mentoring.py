@@ -18,7 +18,7 @@ HTTP shapes are `views_admin/mentoring.py` (staff) and `views_bursary.py` (the s
   student's login may hold a mentor role (owner, 2026-10-31), so a mentor whose login is the student's
   — the same Supabase UID as the profile or one of its claimed aliases, or the same email as the
   profile's contact email or the application's notify email, case-blind — is refused `own_application`.
-  I4 (2026-11-08): and a mentor whose GIFTS hold the scholar's (`mentor_gift`; no gifts = every gift).
+  I4 (2026-11-08): and a mentor whose GIFTS hold the scholar's (`mentor_gift`; no gifts = every gift). S6d 3b: never a mentor whose "Mentor assigned students" is off (`mentor_switched_off`), the reviewer's `review` rule.
 - A CLOSED FILE IS READ-ONLY (`maintenance_scope.is_in_maintenance`): no assign, end or meeting.
 - MEETINGS: only while an assignment is open, with that assignment's mentor; `met_on` neither in the
   future nor before the assignment started (local dates).
@@ -55,6 +55,8 @@ import logging
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+
+from apps.courses.public import staff_permissions
 
 from . import activity, mentor_gift
 from .maintenance_scope import is_in_maintenance
@@ -142,9 +144,9 @@ def _check_caller(caller, application):
 
 
 # ── who may be assigned ──────────────────────────────────────────────────────────────────────
-def _login(mentor):
+def _login(mentor, lock=False):
     from .mentor_invite import login_of
-    return login_of(mentor)
+    return login_of(mentor, lock=lock)
 
 
 def is_the_student(login, application, aliased=None):
@@ -172,21 +174,23 @@ def is_the_student(login, application, aliased=None):
     return email in theirs
 
 
-def refusal_for_mentor(application, mentor):
+def refusal_for_mentor(application, mentor, *, lock=False):
     """None when ``mentor`` may be assigned to ``application``, else the refusal code:
     `mentor_not_found` (unknown, another organisation's — one answer, so neither is confirmed — or, S7d,
     a mentor record with no login), `mentor_inactive` (deactivated or revoked; S7d: a login that is off,
-    or a staff member who may not mentor now), `own_application` (the mentor is the student), and (I4)
-    `mentor_not_in_gift` (the mentor's gifts do not include the scholar's — `mentor_gift.allows`)."""
+    or a staff member who may not mentor now), `mentor_switched_off` (S6d 3b; ``lock``: the login read locked),
+    `own_application` (the mentor is the student), and (I4) `mentor_not_in_gift` (the mentor's gifts do not include the scholar's — `mentor_gift.allows`)."""
     if mentor is None or mentor.organisation_id != application.owning_organisation_id:
         return 'mentor_not_found'
     if mentor.deactivated_at is not None:
         return 'mentor_inactive'
-    login = _login(mentor)
+    login = _login(mentor, lock)
     if login is None:
         return 'mentor_not_found'   # S7d review fix 2: a mentor record nobody signs in as
     if not login.is_active or _staff_not_mentoring(login):
         return 'mentor_inactive'
+    if not staff_permissions.mentor_assigned_on(login):
+        return 'mentor_switched_off'
     if is_the_student(login, application):
         return 'own_application'
     return None if mentor_gift.allows(mentor, application) else 'mentor_not_in_gift'
@@ -213,8 +217,8 @@ def assignable_mentors(application):
         login = f.get('login')
         # S7d review fix 2: the picker offers what `refusal_for_mentor` accepts — a login that exists,
         # is on, and (a staff member's) may mentor now; I4: and whose gifts hold the scholar's.
-        if (login is None or not login.is_active or _staff_not_mentoring(login) or m.pk not in in_gift
-                or is_the_student(login, application)):
+        if (login is None or not login.is_active or _staff_not_mentoring(login) or not staff_permissions.mentor_assigned_on(login)
+                or m.pk not in in_gift or is_the_student(login, application)):
             continue
         out.append({'id': m.pk, 'name': f.get('name', ''), 'area': m.area,
                     'languages': f.get('languages', []), 'other_language': f.get('other_language', ''),
@@ -312,7 +316,7 @@ def assign(caller, application, mentor, *, reason='', email_student=True):
     ``email_student`` and the organisation's switch allow. Returns ``(assignment, emailed)``.
 
     Refusals (`MentoringError`): forbidden, not_found, file_closed, mentor_not_found,
-    mentor_inactive, own_application, mentor_not_in_gift, already_assigned (the same mentor is current),
+    mentor_inactive, mentor_switched_off, own_application, mentor_not_in_gift, already_assigned,
     too_long, conflict (a racing request won)."""
     _check_caller(caller, application)
     refusal = refusal_for_mentor(application, mentor)
@@ -331,7 +335,7 @@ def assign(caller, application, mentor, *, reason='', email_student=True):
             # committed since the check above (`mentor_invite._switch_off` updates the Mentor row
             # first, under the same row lock) can never be assigned past.
             mentor = Mentor.objects.select_for_update().filter(pk=mentor.pk).first()
-            refusal = refusal_for_mentor(row, mentor)
+            refusal = refusal_for_mentor(row, mentor, lock=True)
             if refusal:
                 raise MentoringError(refusal)
             now = timezone.now()

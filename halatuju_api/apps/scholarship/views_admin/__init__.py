@@ -149,6 +149,7 @@ from .mentors import (   # S7a; S7d the staff-mentor door
     AdminMentorActionView, AdminMentorView, AdminMentorsView, AdminStaffMentorsView,
 )
 from .mentor_gifts import AdminMentorGiftsView   # Invitations I4: a mentor's gifts
+from .mentor_switches import AdminMentorSwitchesView   # S6d: every mentor's switches
 from .mentoring import (   # S7b: the scholar file's Mentoring tab
     AdminScholarMentoringActionView, AdminScholarMentoringSessionsView, AdminScholarMentoringView,
 )

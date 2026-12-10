@@ -45,8 +45,18 @@ from .results_review import latest_accepted
 def mentor_of(login):
     """The caller's own `Mentor`, or None: not a mentor, or not mentoring now. S7d: a STAFF member with
     an active mentor record is one too (`PartnerAdmin.mentors_now` — never a finance row, a revoked
-    login or a stopped mentor), and keeps every staff page of their role besides."""
+    login or a stopped mentor), and keeps every staff page of their role besides.
+
+    ⚠ S6d part 3b (owner, 10 Dec): THE GATE of every mentor door. With the switch "Mentor assigned students"
+    off (`staff_permissions.mentor_assigned_on`) it is None, exactly as a reviewer with `review` off has the
+    B40 scope 'none': My students and the student page, the scholar file and every tab of it, a module file,
+    meetings, concerns, activity notes, My pending's mentee card and My programmes all answer as for someone
+    who does not mentor (the doors' own 403, before any student is looked up). The person stays on Mentors
+    (`mentors_now`) and keeps every staff power of their own (the Mentoring tab's keys never read this)."""
     if login is None or not login.mentors_now:
+        return None
+    from apps.courses.public import staff_permissions as sp
+    if not sp.mentor_assigned_on(login):
         return None
     return login.mentor
 
@@ -188,7 +198,8 @@ def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes=
                     concern=False):
     """The MENTOR logs one meeting with their current student. Refusals (`MentoringError`): not_found
     (not their current student, now or by the time the lock is held), file_closed, and 7b's bad_date,
-    future_date, bad_mode, bad_minutes, notes_required, too_long, before_assignment. Returns the row."""
+    future_date, bad_mode, bad_minutes, notes_required, too_long, before_assignment. A mentor switched off never
+    gets here (`mentor_of`: the desk's 403). Returns the row."""
     assignment = assignment_for(login, application_id)
     if assignment is None:
         raise MentoringError('not_found')

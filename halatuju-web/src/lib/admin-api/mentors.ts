@@ -5,7 +5,7 @@
  */
 import { adminFetch, adminMutate } from './client'
 import type { ApiOptions } from './client'
-import type { TeamPersonBlock, TeamTableName } from './admins'
+import type { StaffPermissionChangeRow, TeamPersonBlock, TeamTableName } from './admins'
 import type { AdminReviewerGift, ReviewerGiftTag } from './reviewers'
 
 export type MentorStatus = 'active' | 'invited' | 'inactive'
@@ -164,11 +164,54 @@ export interface MentorDetail {
   /** I4: the gifts this mentor may be given — every gift of THEIR organisation, ended ones marked.
    *  Absent on an older api: then the details box shows the gifts but offers no edit. */
   programmes?: AdminReviewerGift[]
+  /** S6d: a mentor's Mentor switches (`mentor.assigned`; 3c: `mentor.super`) — every mentor, a mentor-only login or
+   *  a staff mentor: the keys offered, those ON, and whether THIS caller may change them. Null for a mentor
+   *  with no live login or no longer on Mentors. Absent on an api from before S6d. */
+  switches?: MentorSwitchesBox | null
+  /** S6d part 3: the Changes card — the same rows, in the same shape, as the Team editor's `history`.
+   *  Empty when `switches` is null. Absent on an older api. */
+  history?: StaffPermissionChangeRow[]
+}
+
+export interface MentorSwitchesBox {
+  /** The keys offered, in order: `mentor.assigned`, then (part 3c) `mentor.super`. */
+  keys: string[]
+  /** The keys ON, as stored; an unstored row holds the defaults (`mentor.assigned` on, `mentor.super` off). */
+  held: string[]
+  /** Part 3c: the keys that are switchable but do nothing yet (today `['mentor.super']`), to tag "Not active
+   *  yet". Absent on an api from before 3c: nothing is marked. */
+  inactive?: string[]
+  may_change: boolean
 }
 
 /** Team tables T3: the mentor detail page (super, org_admin, admin; org-fenced — 404 otherwise). */
 export async function getMentorDetail(id: number, options?: ApiOptions) {
   return adminFetch<MentorDetail>(`/api/v1/admin/mentors/${id}/`, options)
+}
+
+/** S6d: set any mentor's Mentor switches (the ONE door) — `mentorSwitches` is the keys to be ON; `dryRun` asks
+ *  what it would do. Refusals arrive as `code`: `unknown_permission`, `bad_request`, `not_active`,
+ *  `not_a_mentor`, `not_editable` (400), `not_stored` (409), `has_scholars` (409, part 3b: switching off a mentor
+ *  who holds current scholars, on a dry run too; the body carries `affected_scholars`, a count only),
+ *  `own_permissions` (403); 403 no power; 404 not manageable. */
+export async function patchMentorSwitches(
+  mentorId: number, mentorSwitches: string[], { dryRun }: { dryRun: boolean }, options?: ApiOptions,
+) {
+  return adminMutate<MentorSwitchesPlan>(`/api/v1/admin/mentors/${mentorId}/switches/`, 'PATCH',
+    { mentor_switches: mentorSwitches, dry_run: dryRun }, options)
+}
+
+export interface MentorSwitchesPlan {
+  id: number
+  admin_id: number
+  dry_run: boolean
+  changed: boolean
+  /** The switches ON after the change (or after it, on a dry run). Every key not listed is OFF. */
+  mentor_switches: string[]
+  /** Part 3b: how many current scholars the change touches — a count only, nobody named. A switch-off while
+   *  any are held is refused (409 `has_scholars`), so a plan answers 0 today. Part 3c: it counts for
+   *  `mentor.assigned` only; switching "Super mentor" is never refused. */
+  affected_scholars: number
 }
 
 /** Invitations I4: set the WHOLE list of gifts a mentor mentors in (super; org_admin of their own

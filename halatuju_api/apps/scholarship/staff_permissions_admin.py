@@ -508,6 +508,7 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
         # #39 S4 review fix 10: "changed" means what the person can DO changed. A list that resolves
         # to the same keys (a reordered or hand-written one) writes nothing and records nothing.
         plan['changed'] = plan['before'] != plan['after']
+        plan['stored'] = keep_mentor_part(target.permissions, plan['stored'])   # S6d: never moved by this save
         if dry_run or not plan['changed']:
             return target, plan
         PartnerAdmin.objects.filter(pk=target.pk, role=target.role, is_active=True).update(
@@ -516,3 +517,10 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
         # S6b (owner Q8): the editor changes SWITCHES only, never membership — no join, no leave.
         record(target, plan['before'], plan['after'], by=by, kind='edit')
     return target, plan
+
+
+# ── S6d (owner Q6, TD-919): the Mentor switch lives in `mentor_switches_admin` (part 3b) ──────────────────────────
+def keep_mentor_part(old_stored, new_stored):
+    """`staff_permissions.keep_mentor_part`, for the writers in this app that rebuild a row's list."""
+    from apps.courses import staff_permissions as sp
+    return sp.keep_mentor_part(old_stored, new_stored)

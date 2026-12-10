@@ -152,6 +152,7 @@ def add(caller, target):
         else:
             mentor = Mentor.objects.create(organisation_id=row.owning_organisation_id, created_by_email=by)
             PartnerAdmin.objects.filter(pk=row.pk, mentor__isnull=True).update(mentor=mentor)
+        _clear_switches(row)
         if not staff_contact.reviews_cases(row):
             # They gave this number for staff use (owner ruling): their students do not see it until
             # they switch it on. A `review` holder already chose for the students they interview.
@@ -219,6 +220,19 @@ def remove_mentor_login(caller, mentor, login):
     return 0, None
 
 
+def _clear_switches(row):
+    """S6d (owner Q6): joining or leaving Mentors drops any stored Mentor switches, so a person on Mentors starts
+    with both ON (an unstored row reads both on: `mentor_switches_on_record`). Nothing is written to a row that
+    holds none (a NULL row stays NULL), nor to a vanished row (None). Inside the caller's transaction, on the LOCKED
+    row. Also a MENTOR-ONLY login's leave and rejoin (`mentor_invite`: revoke, deactivate, reactivate, re-invite)."""
+    if row is None:
+        return
+    left = _staff_permissions.without_mentor_part(row.permissions)
+    if left != row.permissions:
+        PartnerAdmin.objects.filter(pk=row.pk).update(permissions=left)
+        row.permissions = left
+
+
 def _end_mentoring(mentor, by):
     """Stamp ``mentor`` deactivated and end every open assignment — inside the caller's transaction.
     Returns ``(stamped, ended)``; `stamped` is False when it was already deactivated (ends anyway)."""
@@ -255,6 +269,7 @@ def stop(caller, mentor, login):
         stamped, ended = _end_mentoring(mentor, by)
         if not stamped:
             return 0, 'not_active'
+        _clear_switches(row)
     mentor.refresh_from_db()
     logger.info('AUDIT staff_mentor_stopped mentor=%s account=%s ended=%s by=%s',
                 mentor.pk, login.pk, ended, by)
@@ -276,6 +291,7 @@ def resume(caller, mentor, login):
         if not Mentor.objects.filter(pk=mentor.pk, deactivated_at__isnull=False).update(
                 deactivated_at=None, deactivated_by_email=''):
             return 'active'
+        _clear_switches(row)
     mentor.refresh_from_db()
     logger.info('AUDIT staff_mentor_resumed mentor=%s account=%s by=%s', mentor.pk, login.pk,
                 getattr(caller, 'email', '') or '')
@@ -302,6 +318,7 @@ def leave(login, by=''):
         if mentor is None:
             return 0
         _, ended = _end_mentoring(mentor, by)
+        _clear_switches(row)
     login.mentor_id = row.mentor_id
     logger.info('AUDIT staff_mentor_left mentor=%s account=%s ended=%s by=%s', mentor.pk, login.pk, ended, by)
     return ended

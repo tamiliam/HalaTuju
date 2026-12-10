@@ -27,7 +27,8 @@ _STATUS = {'not_found': status.HTTP_404_NOT_FOUND, 'file_closed': status.HTTP_40
 
 class _MentorBase(_AdminBase):
     def _mentor(self, request):
-        """`(login, error)`: the caller's own mentor login, or 401/403 for anyone else."""
+        """`(login, error)`: the caller's own mentor login, or 401/403 for anyone else — a mentor whose switch
+        "Mentor assigned students" is off included (`mentor_desk.mentor_of`, S6d part 3b: the reviewer's 403)."""
         admin = self.get_admin(request)
         if not admin:
             return None, self._deny()

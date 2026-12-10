@@ -518,7 +518,7 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
         p = plan_table_change(target, table, action, to_no_group=to_no_group)
         if dry_run:
             return target, p
-        fields = {'permissions': p['stored']}
+        fields = {'permissions': spa.keep_mentor_part(target.permissions, p['stored'])}   # S6d: Mentor part kept
         if p['role_changed']:
             fields['role'] = p['role']
         rows = PartnerAdmin.objects.filter(pk=target.pk, role=p['role_from'], is_active=target.is_active)

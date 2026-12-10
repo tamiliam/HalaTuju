@@ -65,6 +65,7 @@ from apps.courses import public as courses_public
 from apps.courses.models import PartnerAdmin
 
 from . import invitations, mentor_gift
+from .staff_mentor import _clear_switches      # S6d: the ONE clear of the Mentor switches (leave / rejoin)
 from .models import Invitation, Mentor
 
 # ⚠ THE PACKAGE'S name, never `__name__` — an audit line must stay on the scrape metric (H11).
@@ -112,9 +113,12 @@ def manageable(caller, mentor):
             and mentor.organisation_id == caller.owning_organisation_id)
 
 
-def login_of(mentor):
-    """The mentor's sign-in row (exactly one: the invite writes it with the mentor)."""
-    return PartnerAdmin.objects.filter(mentor=mentor).order_by('id').first()
+def login_of(mentor, *, lock=False):
+    """The mentor's sign-in row (exactly one: the invite writes it with the mentor). ``lock`` (S6d part 3b,
+    `mentoring.assign`): read it under its row lock, the same query, so an assign and a switch-off of
+    "Mentor assigned students" (`change_mentor_switches` locks this row) are serialised."""
+    rows = PartnerAdmin.objects.select_for_update() if lock else PartnerAdmin.objects
+    return rows.filter(mentor=mentor).order_by('id').first()
 
 
 def _newest_invitation(login):
@@ -182,7 +186,10 @@ def _reinvite(caller, login, *, organisation, email, name, gifts=()):
         if not Mentor.objects.filter(pk=mentor.pk, deactivated_at__isnull=False).update(
                 deactivated_at=None, deactivated_by_email=''):
             return Invited('already_staff', None, None, None, False, False, False)
-        PartnerAdmin.objects.filter(pk=login.pk).update(is_active=True, paused_at=None, name=name)
+        logins = PartnerAdmin.objects.filter(pk=login.pk)      # ONE queryset: the lock and the write
+        row = logins.select_for_update().first()
+        logins.update(is_active=True, paused_at=None, name=name)
+        _clear_switches(row)          # S6d: rejoining Mentors = both switches on
         login.refresh_from_db()
         mentor.refresh_from_db()
         # I4: the new invite's gifts. A switched-off mentor holds no open assignment (`_switch_off`
@@ -302,7 +309,8 @@ def _switch_off(caller, mentor, login, *, refuse_scholars=False):
     logins = PartnerAdmin.objects.filter(pk=login.pk) if login is not None else None
     with transaction.atomic():
         Mentor.objects.select_for_update().filter(pk=mentor.pk).first()
-        if logins is not None and is_staff_login(logins.select_for_update().first()):
+        row = logins.select_for_update().first() if logins is not None else None
+        if is_staff_login(row):
             return False, 'staff_mentor'
         if refuse_scholars:
             n = mentoring.scholars_now([mentor.pk]).get(mentor.pk, 0)
@@ -315,6 +323,7 @@ def _switch_off(caller, mentor, login, *, refuse_scholars=False):
         waiting = []
         if login is not None:
             logins.update(is_active=False)
+            _clear_switches(row)          # S6d: leaving Mentors clears the switches (rejoin = both on)
             waiting = list(invitations.open_only(
                 Invitation.objects.filter(audience=AUDIENCE, partner_admin=login)))
             Invitation.objects.filter(pk__in=[i.pk for i in waiting]).update(
@@ -324,7 +333,7 @@ def _switch_off(caller, mentor, login, *, refuse_scholars=False):
         mentoring.end_for_mentor(mentor, by=caller.email or '')
     mentor.deactivated_at, mentor.deactivated_by_email = now, caller.email or ''
     if login is not None:
-        login.is_active = False
+        login.is_active, login.permissions = False, getattr(row, 'permissions', login.permissions)
         from . import staff_lifecycle
         for inv in waiting:
             staff_lifecycle.kill_for_cancel(login, inv)
@@ -376,9 +385,12 @@ def reactivate(caller, mentor, login):
         if not Mentor.objects.filter(pk=mentor.pk, deactivated_at__isnull=False).update(
                 deactivated_at=None, deactivated_by_email=''):
             return False, False, 'active'
-        PartnerAdmin.objects.filter(pk=login.pk).update(is_active=True, paused_at=None)
+        logins = PartnerAdmin.objects.filter(pk=login.pk)      # ONE queryset: the lock and the write
+        row = logins.select_for_update().first()
+        logins.update(is_active=True, paused_at=None)
+        _clear_switches(row)              # S6d: rejoining Mentors = both switches on
     mentor.deactivated_at, mentor.deactivated_by_email = None, ''
-    login.is_active = True
+    login.is_active, login.permissions = True, getattr(row, 'permissions', login.permissions)
     return True, False, None
 
 

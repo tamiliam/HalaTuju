@@ -7513,6 +7513,7 @@
         "error": {
           "mentor_not_found": "That mentor cannot be found in this organisation.",
           "mentor_inactive": "That mentor has been deactivated.",
+          "mentor_switched_off": "That mentor's \"Mentor assigned students\" switch is off, so they cannot be given scholars.",
           "own_application": "A mentor cannot be assigned to their own application.",
           "already_assigned": "That mentor is already this scholar's mentor.",
           "file_closed": "This file is closed, so nothing can be changed.",
@@ -9202,11 +9203,6 @@
       "mentoringSince": "Mentoring since",
       "privacyNote": "A team member's home address is never shown here.",
       "mentorOnly": {
-        "intro": "{name} is a mentor. A mentor sees three things only:",
-        "students": "My students: the scholars assigned to them, and the meetings they log",
-        "scholars": "Scholars: the full file of each scholar they mentor now, read-only",
-        "profile": "Profile: their own details",
-        "none": "A mentor holds no permissions to change.",
         "more": "To give {name} more, add them to another Team table."
       },
       "revokeHasScholars": "They still mentor scholars ({n} now), so their access cannot be revoked. Move each one to another mentor first, then try again. Nothing was changed.",
@@ -9574,6 +9570,39 @@
     "mentors": {
       "nav": "Mentors",
       "title": "Mentors",
+      "switches": {
+        "assigned": "Mentor assigned students",
+        "assignedHint": "Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.",
+        "super": "Super mentor",
+        "superHint": "See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. Off by default.",
+        "notActiveYet": "Not active yet",
+        "box": "Mentor permissions",
+        "none": "This person has no Mentor switches to set: they have no sign-in yet, or have stopped mentoring.",
+        "notActiveYetLine": "It does nothing yet: it starts working when this feature is built.",
+        "affects": {
+          "none": "This affects no current scholars.",
+          "one": "This affects 1 current scholar.",
+          "many": "This affects {n} current scholars."
+        },
+        "error": {
+          "has_scholars": {
+            "one": "They have 1 current scholar assigned. Switching this off would leave them unable to support that scholar, so hand the scholar to another mentor first.",
+            "many": "They have {n} current scholars assigned. Switching this off would leave them unable to support those scholars, so hand the scholars to another mentor first.",
+            "some": "They have current scholars assigned. Switching this off would leave them unable to support those scholars, so hand the scholars to another mentor first."
+          },
+          "not_editable": "This person's permissions are fixed and cannot be changed here.",
+          "unknown_permission": "One of those switches is not known. Reload the page and try again.",
+          "bad_request": "The switches could not be read. Reload the page and try again.",
+          "not_active": "This sign-in is revoked. Restore it first, then change the switches.",
+          "not_a_mentor": "This person has stopped mentoring, so they have no Mentor switches.",
+          "not_stored": "The stored switches could not be read safely, so nothing was changed. Ask HalaTuju support.",
+          "own_permissions": "You cannot change your own switches.",
+          "not_found": "This mentor was not found. Reload the page.",
+          "forbidden": "You do not have the power to change these switches.",
+          "generic": "The switches could not be changed. Try again.",
+          "network": "The change could not be sent. Check your connection and try again."
+        }
+      },
       "intro": "The people who mentor your scholars — invited mentors who have signed in, and staff who also mentor. Invite a mentor from Invitations; each mentor fills in their own profile.",
       "invite": {
         "name": "Name",
