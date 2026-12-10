@@ -17,6 +17,9 @@ import { usePersonPage } from './useTeamPerson'
  *     D8). A staff mentor's admin or reviewer permissions stay on those pages; their mentor page offers Remove
  *     from Mentors (the Mentors table's `stop`), except on a fellow organisation admin's page, which is
  *     read-only (O10).
+ *   * S6d round 3 (the same as the reviewer page): a reader without the editor's door (`invitations`, a view-only
+ *     admin label) is served no box (`switches` null) and sees the reviewer page's "not allowed" line instead.
+ *     An editor shown no box (a revoked login, a stopped mentor) keeps the "none" line on a mentor-only login.
  *   * The background profile fields follow the server (`profile_full`, T3 review fix 1).
  *
  * The mentor parts are the Mentors table's own chunk, loaded by its literal specifier — no new chunk.
@@ -58,7 +61,9 @@ export default function MentorGroupPage({ id }: { id: number }) {
           mentor: d.mentor && { ...d.mentor, mentor: { ...d.mentor.mentor, gifts, every_gift: gifts.length === 0 } } }))} />
       ) : null}
       mentorWork={mentors && mentor ? <mentors.MentorWork data={mentor} /> : null}
-      permissions={box || p.mentor_only ? (
+      permissions={!page.mayManage ? (
+        <p className="text-sm text-ground-500" data-testid="person-perm-not-allowed">{t('admin.person.notAllowed')}</p>
+      ) : box || p.mentor_only ? (
         <>
           {box ? (
             <MentorPermissions mentorId={id} name={p.name || p.email} box={box}

@@ -4,9 +4,9 @@ is a role, like reviewer, like admin. There is only one category: mentors."). Th
 this module is the fence and the HTTP shape:
 
 - `switches_box` — the Mentor box on `GET admin/mentors/<id>/` as `switches`: `{keys, held, may_change}` for a
-  login on Mentors (a mentor login, or staff on other tables too), else null.
+  login on Mentors (a mentor login, or staff on other tables too), to a caller with the editor's rights; else null.
 - `switches_history` — the "Changes" card beside it as `history`: the Team editor's own rows
-  (`staff._permission_history`), served only with a box.
+  (`staff._permission_history`), only to a caller who may change the box, mentoring rows only (round 3).
 - `AdminMentorSwitchesView` — `PATCH admin/mentors/<id>/switches/` `{mentor_switches: [the keys to be ON],
   dry_run?}` → 200 `{id, admin_id, dry_run, changed, mentor_switches, affected_scholars}`.
 
@@ -32,28 +32,41 @@ _BODY = {'mentor_switches', 'dry_run'}
 
 def switches_box(caller, mentor, login):
     """The Mentor box of a login on Mentors: `{keys, held}` (`msa.mentor_editor`) plus `may_change` (true only where
-    `_MentorsBase._target` passes and the write would: an active login that is not the caller's own, and staff
-    on other tables only where the Team editor's rule allows, `spa.may_edit`, part 3b). None for no
-    login or a login not on Mentors (a revoked one, a stopped mentor)."""
+    the write would pass: an active login that is not the caller's own, and staff on other tables only where the
+    Team editor's rule allows, `spa.may_edit`, part 3b). None for no login, a login not on Mentors (a revoked
+    one, a stopped mentor), or a caller who fails `_MentorsBase._target`'s editor rights (round 3 Fix 4)."""
     from .. import mentor_invite
     from .. import mentor_switches_admin as msa
     from .. import staff_permissions_admin as spa
     if login is None:
         return None
+    # Round 3 Fix 4 (mentoring mirrors reviewing): a reader WITHOUT the editor's rights (a view-only admin label)
+    # gets no box at all, as the reviewer's Permissions tab answers them 403. An editor who may not change THIS
+    # person (own row, a fellow organisation admin) still sees it read-only, as on the reviewer's tab.
+    if not (mentor_invite.may_invite(caller) and mentor_invite.manageable(caller, mentor)):
+        return None
     box = msa.mentor_editor(login)
     if box is None:
         return None
-    may = (mentor_invite.may_invite(caller) and mentor_invite.manageable(caller, mentor)
-           and login.is_active and login.pk != caller.pk and (login.is_mentor or spa.may_edit(login, caller)))
+    may = (login.is_active and login.pk != caller.pk and (login.is_mentor or spa.may_edit(login, caller)))
     return {**box, 'may_change': bool(may)}
 
 
 def switches_history(caller, login, box):
     """The "Changes" card under the box: the Team editor's rows and shape (`staff._permission_history`: the
-    target's current organisation only, a super's address never to an organisation). Only beside a box: a viewer
-    shown no box is shown no history (`[]`). The Mentors door's own scope already excludes an archived login."""
+    target's current organisation only, a super's address never to an organisation). The Mentors door's own
+    scope already excludes an archived login.
+
+    ⚠ EDITORS ONLY, MENTORING ROWS ONLY (S6d review round 3). Served only where the box says `may_change` (the
+    people who may edit, as only the Team editor's editors see its history): a view-only reader (`mentoring.view`)
+    or a viewer shown no box gets `[]`. And only the rows whose before/after differ in a Mentor switch
+    (`MENTOR_KEYS`): the Mentors page never shows a person's other permission changes."""
     from .staff import _permission_history
-    return _permission_history(login, caller) if box is not None else []
+    if box is None or not box.get('may_change'):
+        return []
+    mentor_keys = set(box['keys'])          # the box's keys ARE `MENTOR_KEYS` (`msa.mentor_editor`)
+    return [r for r in _permission_history(login, caller)
+            if (set(r['before']) & mentor_keys) != (set(r['after']) & mentor_keys)]
 
 
 class AdminMentorSwitchesView(_MentorsBase):

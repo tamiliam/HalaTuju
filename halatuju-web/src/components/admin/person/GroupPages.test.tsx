@@ -207,13 +207,23 @@ describe('D8 / S6d part 4: a pure mentor\'s Permissions tab: the Mentor switches
   })
 
   it('offers no Add path to a viewer who may not add (`may_add` empty)', async () => {
-    viewer = { role: 'admin' }
     mM.getMentorDetail.mockResolvedValue(mentorDetail(MENTOR, { may_add: [] }))
     await draw('mentors', 3)
     fireEvent.click(screen.getByText('admin.person.tabPermissions'))
     expect(screen.queryByTestId('mentor-add-to-table')).toBeNull()
     expect(screen.queryByText(/admin\.person\.mentorOnly\.more/)).toBeNull()
     expect(screen.getByTestId('mentor-permissions')).toBeTruthy()
+  })
+
+  it('a view-only reader (an `admin` label, no `invitations` door) is served no box: the reviewer\'s not-allowed line (round 3)', async () => {
+    viewer = { role: 'admin' }
+    mM.getMentorDetail.mockResolvedValue(mentorDetail(MENTOR, { switches: null, history: [], may_add: [] }))
+    await draw('mentors', 3)
+    fireEvent.click(screen.getByText('admin.person.tabPermissions'))
+    expect(screen.getByTestId('person-perm-not-allowed').textContent).toBe('admin.person.notAllowed')
+    expect(screen.queryByTestId('mentor-permissions')).toBeNull()
+    expect(screen.queryByTestId('mentor-no-switches')).toBeNull()
+    expect(screen.queryByTestId('mentor-add-to-table')).toBeNull()
   })
 
   it('opens on the tab from #permissions', async () => {

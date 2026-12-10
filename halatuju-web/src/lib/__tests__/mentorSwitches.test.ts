@@ -130,12 +130,12 @@ describe('mentorSwitchConsequence', () => {
 describe('strings', () => {
   const dig = (o: unknown, path: string) => path.split('.').reduce<unknown>((a, k) => (a as Record<string, unknown>)?.[k], o)
   const locales = { en, ms, ta }
-  it.each(Object.entries(locales))('%s has every switch name, hint, note and refusal', (_n, m) => {
+  it.each(Object.entries(locales))('%s has every switch name, hint and refusal', (_n, m) => {
     for (const key of MENTOR_SWITCH_KEYS) {
       expect(typeof dig(m, MENTOR_SWITCH_I18N[key])).toBe('string')
       expect(typeof dig(m, mentorSwitchHintKey(key))).toBe('string')
     }
-    expect(typeof dig(m, 'admin.mentors.switches.note')).toBe('string')
+    expect(dig(m, 'admin.mentors.switches.note')).toBeUndefined()        // round 3: unused after part 4
     expect(typeof dig(m, MENTOR_SWITCH_NOT_ACTIVE_TAG)).toBe('string')
     expect(typeof dig(m, MENTOR_SWITCH_NOT_ACTIVE_LINE)).toBe('string')
     for (const n of ['none', 'one', 'many']) expect(typeof dig(m, `admin.mentors.switches.affects.${n}`)).toBe('string')
@@ -153,9 +153,8 @@ describe('strings', () => {
   })
   it('en carries the owner\'s words (10 Dec 2026)', () => {
     const sw = en.admin.mentors.switches
-    expect([sw.assigned, sw.assignedHint, sw.note]).toEqual(['Mentor assigned students',
-      'Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.',
-      'On by default. Switching it off stops everything this mentor does with the scholars assigned to them.'])
+    expect([sw.assigned, sw.assignedHint]).toEqual(['Mentor assigned students',
+      'Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.'])
     expect(sw.error.has_scholars.many).toContain('hand the scholars to another mentor first')
     expect([sw.super, sw.superHint, sw.notActiveYet, sw.notActiveYetLine]).toEqual(['Super mentor',
       'See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. '

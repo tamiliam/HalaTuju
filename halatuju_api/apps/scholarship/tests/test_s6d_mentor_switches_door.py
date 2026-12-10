@@ -4,7 +4,7 @@ Mentors door — a mentor login, or staff on Admins / Reviewers too.
 
 - READ: `GET admin/mentors/<id>/` serves `switches` `{keys, held, may_change}` for any login on Mentors;
   `may_change` only where `_MentorsBase._target` passes. Beside it `history`, the Team editor's own "Changes" rows
-  (`staff._permission_history`), only with a box.
+  (`staff._permission_history`), only where `may_change`, and only rows that moved a Mentor switch (round 3).
 - WRITE: `PATCH admin/mentors/<id>/switches/` `{mentor_switches: [the keys ON], dry_run?}` behind `_target`
   (`invitations.edit`: a super, or the mentor's own organisation's admin; another organisation's 404; no power
   403), through the ONE write helper (`mentor_switches_admin.change_mentor_switches`). The answer carries
@@ -22,7 +22,7 @@ from apps.courses import staff_permissions as sp
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import mentoring, staff_mentor
 from apps.scholarship.management.commands import store_mentor_switches as d4
-from apps.scholarship.models import MentorAssignment, MentoringSession
+from apps.scholarship.models import MentorAssignment, MentoringSession, StaffPermissionChange
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
 
@@ -210,10 +210,20 @@ class TestTheDetailRead(_Door):
                           'may_change': True})
         self.assertTrue(self.switches(make_admin('super', super_admin=True))['may_change'])
 
-    def test_a_reader_without_the_door_sees_them_read_only(self):
-        box = self.switches(make_admin('admin', owning_org=self.org))
-        self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_DEFAULT_ON),
-                               'inactive': list(sp.MENTOR_INACTIVE), 'may_change': False})
+    def test_a_reader_without_the_door_gets_no_box(self):
+        """Round 3 Fix 4 (mentoring mirrors reviewing): a view-only admin label reads the mentor but gets NO box,
+        as the reviewer's Permissions tab answers them 403."""
+        self.assertIsNone(self.switches(make_admin('admin', owning_org=self.org)))
+
+    def test_an_editor_on_their_own_row_sees_it_read_only(self):
+        """An editor who may not change THIS person still sees the box, read-only (the reviewer's tab shows it)."""
+        row = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now(), permissions=['review'])
+        mentor, err = staff_mentor.add(None, row)
+        self.assertIsNone(err)
+        r = authed_client(PartnerAdmin.objects.get(pk=row.pk)).get(self.detail(mentor))
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertFalse(r.json()['switches']['may_change'])
+        self.assertEqual(r.json()['history'], [])
 
     def test_a_revoked_login_shows_no_box(self):
         PartnerAdmin.objects.filter(pk=self.login.pk).update(is_active=False)
@@ -354,10 +364,51 @@ class TestTheChangesCard(_Staff):
         self.put([], by=sup)
         _, rows = self.history(self.org_admin)
         self.assertEqual((rows[0]['by'], rows[0]['by_super']), ('', True))
-        _, rows = self.history(make_admin('admin', owning_org=self.org))
-        self.assertEqual((rows[0]['by'], rows[0]['by_super']), ('', True))
         _, rows = self.history(sup)
         self.assertEqual(rows[0]['by'], 'hq@example.test')
+
+    def test_a_view_only_reader_gets_no_history(self):
+        """Round 3: an admin-label reader (`mentoring.view`, no `invitations.edit`) gets no box and NO history, as
+        the Team editor answers them 403; the Mentors page never leaks a person's permission log."""
+        row, mentor = self.staff_mentor('reviewer')
+        self.put([], mentor=mentor)
+        self.seed_other_change(row)
+        reader = make_admin('admin', owning_org=self.org)
+        for target in (mentor, None):
+            with self.subTest(mentor_login=target is None):
+                if target is None:
+                    self.free()
+                    self.put([])
+                self.assertEqual(self.history(reader, target), (None, []))
+        self.assertEqual(authed_client(reader).get(editor(row)).status_code, 403)
+
+    def seed_other_change(self, row):
+        """A Team-editor change that moved NO Mentor switch (an Admins / Reviewers key only)."""
+        StaffPermissionChange.objects.create(
+            target=row, target_email=row.email, organisation_id=row.owning_organisation_id, kind='edit',
+            role=row.role, before=['review'], after=['review', 'qc'], changed_by_email=self.org_admin.email,
+            changed_by_role='org_admin')
+
+    def test_an_editor_sees_mentoring_rows_only(self):
+        """Round 3: a person on Reviewers who also mentors: their Team-editor change (a non-Mentor key) is not on
+        the Mentors card; the switch change is. The Team editor still shows both."""
+        row, mentor = self.staff_mentor('reviewer')
+        self.seed_other_change(row)
+        self.put([], mentor=mentor)
+        _, rows = self.history(self.org_admin, mentor)
+        self.assertEqual([(h['before'], h['after']) for h in rows], [([sp.MENTOR_ASSIGNED], [])])
+        team = authed_client(self.org_admin).get(editor(row)).json()['history']
+        self.assertEqual(len(team), 2)
+
+    def test_a_mentor_login_row_still_shows_to_an_editor(self):
+        sup = make_admin('super', super_admin=True)
+        self.free()
+        self.put([], by=sup)
+        for by in (self.org_admin, sup):
+            with self.subTest(by=by.role):
+                box, rows = self.history(by)
+                self.assertTrue(box['may_change'])
+                self.assertEqual([(h['before'], h['after']) for h in rows], [(list(sp.MENTOR_DEFAULT_ON), [])])
 
     def test_no_box_no_history(self):
         self.free()

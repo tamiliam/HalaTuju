@@ -9553,7 +9553,6 @@
         "box": "Mentor permissions",
         "none": "This person has no Mentor switches to set: they have no sign-in yet, or have stopped mentoring.",
         "notActiveYetLine": "It does nothing yet: it starts working when this feature is built.",
-        "note": "On by default. Switching it off stops everything this mentor does with the scholars assigned to them.",
         "affects": {
           "none": "This affects no current scholars.",
           "one": "This affects 1 current scholar.",

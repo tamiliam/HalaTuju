@@ -9553,7 +9553,6 @@
         "box": "Kebenaran mentor",
         "none": "Orang ini tiada suis Mentor untuk ditetapkan: mereka belum mempunyai log masuk, atau telah berhenti membimbing.",
         "notActiveYetLine": "Ia belum berfungsi lagi: ia akan mula berfungsi apabila ciri ini siap dibina.",
-        "note": "Dihidupkan secara lalai. Mematikannya menghentikan semua yang dilakukan mentor ini dengan penerima biasiswa yang ditugaskan kepadanya.",
         "affects": {
           "none": "Ini tidak melibatkan mana-mana penerima biasiswa semasa.",
           "one": "Ini melibatkan 1 penerima biasiswa semasa.",

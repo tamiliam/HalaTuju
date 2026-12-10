@@ -71,6 +71,20 @@ What happens to a reviewer today, and what the mentor now does:
 - `qc` sits in the reviewer's box on the Team editor's Permissions tab; `mentor.super` lives on the Mentors door only.
 - The box serves an `inactive` list; the reviewer's box has no such flag.
 
+## Part 4: deviations from the reviewer
+
+One line each: what differs and why.
+- The red refusal box sits in the sticky save bar (where the reviewer's own refusal box sits), not under the switches as in the approved picture: one place for a refusal on both tabs.
+- The refusal is worded from en/ms/ta strings with the server's count (`admin.mentors.switches.error.*`); the reviewer shows the server's English sentence. The mentor tab is translated in full.
+- Super mentor carries the "Not active yet" tag and an extra line, read from the box's `inactive` list; no reviewer key is inactive.
+- A mentor-only login also gets the Add-to-table section under the box (D8): a reviewer is already on a table, a mentor-only login may not be.
+- When `may_change` is false (own row, a fellow organisation admin) the tab shows fixed text, disabled switches and no save bar, the reviewer tab's fixed state.
+- A revoked mentor, or one with no box, shows `admin.mentors.switches.none`; the reviewer tab shows a restore-first message. A mentor-worded restore-first line needs new strings in three locales and a revoked / stopped split, so it was left out of S6d.
+- The /me `mentoring` flag still follows `mentors_now`, not the switch, so a switched-off mentor still sees "My students" in the menu (every door there refuses). Not fixable in S6d: it lives in `AdminRoleView`, which is off-limits. Moves to S6e (My students is merged into Scholars there).
+- The Changes card shows only rows that moved a Mentor switch, and only to callers who may change the box (`may_change`); the Team editor shows every row to its editors. Round 3: the Mentors page must not show a person's other permission changes.
+
+Fixed in round 3 to match the reviewer (no longer a deviation): a view-only reader (an `admin` label without `invitations.edit`) is served no box (`switches` null, `history` []) and sees the reviewer page's "not allowed" line, as the reviewer tab answers them 403.
+
 ## Where the switches live, and why old images stay safe
 
 - **No migration.** No schema change. The switches are stored in the person's existing
