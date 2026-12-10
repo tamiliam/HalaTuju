@@ -23,7 +23,10 @@ the old Yes skipped: is there an STR at all.
 After consent the guard does not apply to the Action Centre switch (``refuses_str_switch``): the
 wizard is locked then, and the only STR upload doors (the ``income_proof_missing`` and
 ``str_not_current`` tasks) appear only once the route IS 'str', so refusing the switch would leave
-a family with an STR no way to upload it. Part 2's documents-decide re-check replaces this.
+a family with an STR no way to upload it. Part 2, Rule 3 (``income_route_follow``) keeps this guard
+as it is: each income read or Remove now moves the route to what the documents show, so a tapped
+'str' with no valid STR goes back to salary once salary papers are complete; refusing the tap after
+consent would still close the only STR upload door.
 
 It never touches an application already on 'str' (a PATCH that repeats 'str' is allowed), never moves
 a route, and changes no stored data. Display and eligibility rules are unchanged.
