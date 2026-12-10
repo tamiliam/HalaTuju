@@ -419,7 +419,8 @@ def test_a_credit_runs_by_switch(world):
 #: moved to every seed of every stage — OPEN (still assigned to reviewer_a), ENDED BEFORE THE AWARD
 #: (`students.approve` holders and supers only, owner 18 Nov) and PAST THE AWARD with no file (awarded with no
 #: wallet; closed from awarded and reopened) — after asserting `case_stage` puts the seed in that stage. The
-#: two writers without a read (`WRITERS_WITHOUT_A_READ`) are swept too and are allowed nowhere (round 2, H1).
+#: two writers without a read (`WRITERS_WITHOUT_A_READ`) are swept too and are allowed nowhere (round 2, H1), and
+#: so is Manage applications alone (`MANAGE_APP_CALLERS`, TD-921: the key widens no read).
 STAGES = MANIFEST['case_stages']
 STAGE_NAMES = ('open', 'pre_award_end', 'past_award')
 STAGE_PAIRS = [tuple(p.split(' ', 1)) for p in STAGES['pairs']]
@@ -456,7 +457,7 @@ def test_a_case_stage_decides_who_writes(world, stage, method, route):
     for seed in spec['seeds']:
         if f'{method} {route}' in seed.get('state', {}):
             continue
-        for role in roles_for(route) + access_world.WRITERS_WITHOUT_A_READ:
+        for role in roles_for(route) + access_world.WRITERS_WITHOUT_A_READ + access_world.MANAGE_APP_CALLERS:
             cache.clear()
             with transaction.atomic():
                 ScholarshipApplication.objects.filter(pk=world.app_a.pk).update(**_seed_fields(stage, seed))
@@ -476,7 +477,10 @@ def test_a_case_stage_decides_who_writes(world, stage, method, route):
 #: app_a is ACTIVE with a file, so every scholars/ POST and the past-award case writes below are file writes.
 SCHOLARS_ROUTES = 'api/v1/admin/scholarship/scholars/'
 SCHOLAR_CASE_WRITES = {(f'api/v1/admin/scholarship/applications/<int:pk>/{tail}', 'post')
-                       for tail in ('reporting-date/', 'maintenance/', 'close/', 'cancel-decline/')}
+                       for tail in ('reporting-date/', 'maintenance/', 'cancel-decline/')}
+#: TD-921: a close past the award is a file write AND Manage applications (`students.manage`), so it left
+#: SCHOLAR_CASE_WRITES (Manage scholar files alone no longer closes) for its own test below.
+CLOSE = ('api/v1/admin/scholarship/applications/<int:pk>/close/', 'post')
 SCHOLAR_WRITE_PAIRS = sorted({p for p in PAIRS if p[0].startswith(SCHOLARS_ROUTES) and p[1] != 'get'
                               and '/mentoring/' not in p[0]} | SCHOLAR_CASE_WRITES)
 SCHOLAR_READ_PAIRS = sorted({(f'{SCHOLARS_ROUTES}<int:pk>/{tail}', 'get')
@@ -492,6 +496,23 @@ def test_scholar_files_open_by_switch(world, route, method):
            for role in ('org_admin_a', 'admin_a', 'scholars_manager_a', 'scholars_viewer_a', 'admin_invited_a')}
     assert got == {'org_admin_a': True, 'admin_a': True, 'scholars_manager_a': True,
                    'scholars_viewer_a': False, 'admin_invited_a': False}, f'{method.upper()} {route}: {got}'
+
+
+@pytest.mark.django_db
+def test_a_close_past_the_award_needs_both_keys(world):
+    """TD-921: Manage scholar files alone (admin_a, scholars_manager_a) no longer closes app_a's file; with
+    Manage applications added it does; Manage applications alone gives no write past the award."""
+    got = {role: _passes(world, role, *CLOSE)
+           for role in ('org_admin_a', 'admin_a', 'scholars_manager_a', 'scholars_viewer_a', 'apps_manage_only_a')}
+    assert got == {'org_admin_a': True, 'admin_a': False, 'scholars_manager_a': False,
+                   'scholars_viewer_a': False, 'apps_manage_only_a': False}, got
+    from apps.courses.models import PartnerAdmin
+    who = world.scholars_manager_a
+    with transaction.atomic():
+        PartnerAdmin.objects.filter(pk=who.pk).update(permissions=[*who.permissions, 'students.manage'])
+        both = _passes(world, 'scholars_manager_a', *CLOSE)
+        transaction.set_rollback(True)
+    assert both, 'Manage scholar files with Manage applications closes the file'
 
 
 @pytest.mark.django_db

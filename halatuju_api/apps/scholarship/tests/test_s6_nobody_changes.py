@@ -152,7 +152,10 @@ class NobodyChangesAcrossTheInviteOrderTest(TestCase):
         cls.people = make_world(cls.org)
 
     def read(self):
-        return {n: served(PartnerAdmin.objects.get(pk=a.pk)) for n, a in self.people.items()}
+        # TD-921 (owner "921 ok", 6 Dec 2026): the new switch `students.manage` is in the organisation admin's
+        # set (and a super's every key), so it is taken out before the compare; it moves nothing else.
+        return {n: {k: [x for x in v if x != 'students.manage'] for k, v in
+                    served(PartnerAdmin.objects.get(pk=a.pk)).items()} for n, a in self.people.items()}
 
     def test_every_signed_in_row_reads_as_it_did_before_the_invite_order(self):
         now = self.read()

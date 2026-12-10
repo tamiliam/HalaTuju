@@ -113,7 +113,16 @@ _ROHINI_GAINS = {
     # 403 there; only the sign (`credits_sign`, sponsors.view — the step is the service's) still reaches it.
     'POST api/v1/admin/scholarship/credits/<int:pk>/sign/': (403, 404),
 }
+#: TD-921 (owner "921 ok", 6 Dec): reopen and cancel-reopen open from a super to "Manage applications"
+#: (`students.manage`, which courses 0106 gives every organisation admin) inside the organisation fence. An
+#: organisation admin now reaches the door (the probe's body is refused 400); another organisation's caller
+#: meets the fence first (404, was 403).
+_REOPENS = ('POST api/v1/admin/scholarship/applications/<int:pk>/cancel-reopen/',
+            'POST api/v1/admin/scholarship/applications/<int:pk>/reopen-decision/')
+_TD921_LEAD_REOPENS = dict.fromkeys(_REOPENS, (403, 400))
 EXPECTED_CHANGES = {
+    'org_admin': _TD921_LEAD_REOPENS,
+    'org_admin_mentor': _TD921_LEAD_REOPENS,
     'reviewer_admin_keys': _ROHINI_GAINS,
     # Mixed keys: `spending` seats a QC at Admins (the `see_all` beside `qc` does not), and so does
     # `payments_check` alone — each gains exactly the organisation READ pages, nothing else. A finance row
@@ -121,7 +130,8 @@ EXPECTED_CHANGES = {
     'qc_spending': _ROHINI_GAINS,
     'reviewer_payments_check': _ROHINI_GAINS,
     'reviewer_admin_keys_other_org': {**_ROHINI_GAINS,
-                                      'GET api/v1/admin/reviewers/<int:pk>/': (403, 404)},
+                                      'GET api/v1/admin/reviewers/<int:pk>/': (403, 404),
+                                      **dict.fromkeys(_REOPENS, (403, 404))},   # TD-921: the fence first
 }
 
 
@@ -475,8 +485,20 @@ class AccessMatrix(TestCase):
             self.assertEqual(gains_read, member_of_admins and person.is_active and not by_role, shape)
             self.assertEqual(st.may_do_admin_work(person),
                              person.is_super or (person.is_active and person.role in admin_work_roles), shape)
-            declared = set(EXPECTED_CHANGES.get(shape, {}))
+            declared = set(EXPECTED_CHANGES.get(shape, {})) - set(_REOPENS)
             self.assertEqual(declared, set(_ROHINI_GAINS) if gains_read else set(), shape)
+        # TD-921, derived: the reopen cells reach the door (400) for exactly the active holders of Manage
+        # applications in the probe's organisation; a declared 404 is the fence (another organisation).
+        from apps.scholarship import surface_gates
+        reach = {shape for shape, person in self.people.items()
+                 if person.is_active and not person.is_super and surface_gates.may_manage_applications(person)
+                 and person.owning_organisation_id == self.cohort.owning_organisation_id}
+        self.assertEqual({shape for shape, cells in EXPECTED_CHANGES.items()
+                          if cells.get(_REOPENS[0]) == (403, 400)}, reach)
+        for shape, cells in EXPECTED_CHANGES.items():
+            if cells.get(_REOPENS[0]) == (403, 404):
+                self.assertNotEqual(self.people[shape].owning_organisation_id,
+                                    self.cohort.owning_organisation_id, shape)
         # A1.10a: the credit-write shift is derived, not trusted — exactly the active shapes that reached the
         # service before (not 403) and that `credits_write` now shuts.
         before = _before()

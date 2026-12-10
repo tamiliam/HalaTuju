@@ -102,8 +102,17 @@ def may_work_students(admin):
 
 
 def may_decide(admin):
-    """Drop a shortlisted applicant, close an application before award: `students.approve` (M3b G5)."""
+    """Turn down a shortlisted applicant ("Reject applications"): `students.approve` (M3b G5). TD-921: reject
+    only; a close and a reopen ask `may_manage_applications`."""
     return staff_tables.opens_door(admin, 'decide')
+
+
+def may_manage_applications(admin):
+    """TD-921 (owner "921 ok", 6 Dec): "Manage applications" (`students.manage`, door `manage_applications`) —
+    close an application before or after the award, reopen a recorded decision and cancel that reopen, and the
+    writes on a case that ended before the award. Organisation-blind: each door adds its own fence
+    (`views_admin.base.may_write_case`, `views_admin.manage_gates.may_reopen`)."""
+    return staff_tables.opens_door(admin, 'manage_applications')
 
 
 def may_vet_sponsors(admin):

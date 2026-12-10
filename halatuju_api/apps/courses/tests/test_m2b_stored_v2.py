@@ -104,7 +104,7 @@ class OrgAdminVocabulary(TestCase):
     def test_the_stored_v2_set_is_every_catalogue_key_less_never_grantable_and_aliases(self):
         expected = tuple(k for k in v2.CATALOGUE_V2 if k not in v2.NEVER_GRANTABLE and k not in v2.ALIAS_V2)
         self.assertEqual(v2.ORG_ADMIN_V2, expected)
-        self.assertEqual(len(v2.ORG_ADMIN_V2), 26)      # M3c (D5): + scholars.approve
+        self.assertEqual(len(v2.ORG_ADMIN_V2), 27)      # M3c (D5): + scholars.approve; TD-921: + students.manage
         self.assertEqual(v2.ORG_ADMIN_SET, (*sp.ORG_ADMIN_KEYS, *v2.ORG_ADMIN_V2))
 
     def test_what_the_role_gives(self):
@@ -122,7 +122,7 @@ class OrgAdminVocabulary(TestCase):
         # M3c (A9): an org admin may give every key they store (A12 asks that they hold it). M4a: plus the
         # team View switch `payments.view` (an org admin stores no Payments switch; Q3).
         self.assertEqual(set(v2.GRANTABLE_V2), {*v2.ORG_ADMIN_V2, 'payments.view'})
-        self.assertEqual(len(v2.GRANTABLE_V2), 27)
+        self.assertEqual(len(v2.GRANTABLE_V2), 28)      # TD-921 ("921 ok"): + students.manage
         self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view'), tuple(v2.ORG_ADMIN_V2))
 
     def test_stored_v2_reads_nothing_for_an_org_admin(self):

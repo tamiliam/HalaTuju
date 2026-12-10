@@ -77,8 +77,9 @@ def may_write_case(admin, app, status=None):
       PAST_AWARD    — whoever holds "Manage scholar files" (`scholars.approve`) in the own
                       organisation (`may_write_file`), with or without a B40 scope. The reviewer's link is severed at `awarded`, and a reopen
                       never revives it ("QCs are reviewers as well");
-      PRE_AWARD_END — a `students.approve` holder of the own organisation ("Those with 'Reject or
-                      close applications' permissions"); a reviewer or QC only if they hold it.
+      PRE_AWARD_END — a "Manage applications" (`students.manage`) holder of the own organisation
+                      (TD-921, lead pick: moved from `students.approve`; data step courses 0106 gave
+                      the key to every approve holder); a reviewer or QC only if they hold it.
     super — always. Past the open case the caller must also READ it (review round 2): PAST_AWARD by
     either page (`reads_case`), PRE_AWARD_END by the Applications page (`reads_application`). Each
     door's own extra checks still apply. Reads are untouched: an assigned reviewer still SEES their
@@ -95,7 +96,7 @@ def may_write_case(admin, app, status=None):
     if not org_allows(admin, app):
         return False
     if stage == PRE_AWARD_END:
-        return surface_gates.may_decide(admin) and reads_application(admin, app)
+        return surface_gates.may_manage_applications(admin) and reads_application(admin, app)
     if b40_scope(admin) == 'none':
         return False
     return admin.has_perm('qc') or app.assigned_to_id == admin.id
@@ -161,16 +162,19 @@ def served_write_flags(admin, app):
     """The write flags the case detail serves, so the cockpit draws each control from the server's
     own door and derives nothing: `can_write`, `can_cancel_decline`, `can_tranche`, and since sprint
     S1 (TD-664 a-c) `can_qc` (`_require_qc`'s key), `can_close_pre_award` (what the close door needs
-    before the award: the write rule and `students.approve`) and `case_stage` — not a write flag
-    but the stage the write rule reads (`open` / `past_award` / `pre_award_end`), so the phone's
-    decision bar hides where the verdict door answers `case_closed`."""
+    before the award: the write rule and, since TD-921, "Manage applications") and `case_stage` — not a
+    write flag but the stage the write rule reads (`open` / `past_award` / `pre_award_end`), so the
+    phone's decision bar hides where the verdict door answers `case_closed`. TD-921: `can_reopen_decision`
+    (the reopen and cancel-reopen doors' own rule, `manage_gates.may_reopen`)."""
     from .. import surface_gates
+    from .manage_gates import may_reopen   # here, not at the top: manage_gates imports this module
     can_write = may_write_case(admin, app)
     return {'can_write': can_write,
             'can_cancel_decline': may_cancel_held_decline(admin, app),   # owner 17 Nov: its own door
             'can_tranche': may_tranche(admin, app),
             'can_qc': may_qc(admin),
-            'can_close_pre_award': can_write and surface_gates.may_decide(admin),
+            'can_close_pre_award': can_write and surface_gates.may_manage_applications(admin),   # TD-921
+            'can_reopen_decision': may_reopen(admin, app),                                       # TD-921
             'case_stage': case_stage(app)}
 
 
@@ -410,7 +414,7 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         rule. While the case is open: super; `qc` holders on ANY case of their OWN org; anyone else
         in scope ONLY on cases ASSIGNED to them; no one without a B40 scope. Past the award:
         super, or a `scholars` holder of the own org; a case that ended before the award: super, or a
-        `students.approve` holder of the own org — the assignment and `qc` no longer write there
+        `students.manage` holder of the own org (TD-921) — the assignment and `qc` no longer write there
         (POST-AWARD-CUT, 2026-11-17 and 18 Nov; `staff_lifecycle.case_stage`).
         (org_admin/qc writing across the org is safe because the QC separation guard in _require_qc
         (`qc_separation.refusal`) stops anyone QC-ing a case they were assigned (ever), interviewed,
@@ -455,7 +459,7 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         because some per-application writes are legitimate on a closed case (cancelling a decline,
         correcting a reporting date, re-running a document read); making the status gate universal
         would break them. Since POST-AWARD-CUT (2026-11-17/18) those are done by a `scholars` holder
-        (past the award) or a `students.approve` holder (ended before it), not the assignee — `may_write_case`. See `services.review_writes_closed` for why
+        (past the award) or a `students.manage` holder (ended before it, TD-921), not the assignee — `may_write_case`. See `services.review_writes_closed` for why
         a REOPENED case is open however terminal its status reads.
         """
         app, admin, err = self._require_app_write(request, pk)

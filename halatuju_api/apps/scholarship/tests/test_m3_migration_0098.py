@@ -24,7 +24,8 @@ M0095 = import_module('apps.courses.migrations.0095_grant_scholars_key')
 OLD = list(sp.ORG_ADMIN_KEYS)
 #: M3c (D5): `scholars.approve` joined the live set after 0098; migration 0099 appends it, so 0098's own
 #: planned list is the live set without it (`test_m3c_migration_0099` holds the two together).
-M3C_KEYS = ('scholars.approve',)
+#: TD-921 ("921 ok"): `students.manage` joined the live set later still; migration 0106 adds it.
+M3C_KEYS = ('scholars.approve', 'students.manage')
 FULL = [*sp.ORG_ADMIN_KEYS, *(k for k in v2.ORG_ADMIN_V2 if k not in M3C_KEYS)]
 REVIEWING = ['review', *FULL]
 

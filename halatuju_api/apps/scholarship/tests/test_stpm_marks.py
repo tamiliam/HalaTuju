@@ -141,6 +141,8 @@ class TestTheCockpitIsServedTheMarks(TestCase):
         self.assertEqual(body['stpm_marks']['grades']['MATH_T'], {'status': 'match', 'doc': 'A-'})
         # The gift's key stays the serializer's last; the view's keys (_detail_payload: qc_refusal,
         # POST-AWARD-CUT's three write flags and S1's three more, rejected_by_unassigned, withdrawal_request), then #75's pre_interview.
-        self.assertEqual(list(body)[-11:], ['programme', 'qc_refusal', 'can_write', 'can_cancel_decline',
-                                            'can_tranche', 'can_qc', 'can_close_pre_award', 'case_stage',
+        # TD-921: `can_reopen_decision` follows `can_close_pre_award`.
+        self.assertEqual(list(body)[-12:], ['programme', 'qc_refusal', 'can_write', 'can_cancel_decline',
+                                            'can_tranche', 'can_qc', 'can_close_pre_award',
+                                            'can_reopen_decision', 'case_stage',
                                             'rejected_by_unassigned', 'withdrawal_request', 'pre_interview'])

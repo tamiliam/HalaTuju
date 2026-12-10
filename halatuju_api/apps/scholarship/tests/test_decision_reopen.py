@@ -1,6 +1,7 @@
 """Decision reopen / cancel-reopen — reversing a finalised decision.
 
-Covers: super-only reopen holds the sponsor profile from the pool + opens an audit
+Covers: a reopen (a super, or Manage applications `students.manage` inside the organisation fence since
+TD-921; was super-only) holds the sponsor profile from the pool + opens an audit
 row; cancel restores the prior published state with NO reviewer correction;
 re-recording (record-verdict / reject) closes the reopen as a real correction
 (counting model B) and the corrections count surfaces internally.
@@ -111,6 +112,7 @@ class TestDecisionReopen(TestCase):
         self.assertEqual(r.json()['code'], 'already_reopened')
 
     def test_reviewer_cannot_reopen(self):
+        # TD-921: was "non-super 403"; now "no Manage applications (students.manage) 403" - this reviewer holds none.
         self._auth(REVIEWER)
         r = self.client.post(self._reopen_url(), {'reason': 'x'}, format='json')
         self.assertEqual(r.status_code, 403)

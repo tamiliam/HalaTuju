@@ -170,19 +170,24 @@ class AdminCloseApplicationView(_AdminBase):
     refreshed detail; a refusal answers 400 ``{error: code}`` — not_closeable /
     stage_not_closeable / bad_reason / reason_not_allowed / decline_pending / sponsorship_open.
 
-    WHO (lead decision, TD-352 review): a close from a PRE-award status releases the student from
-    the programme before any decision was made, so it is gated like the org-admin reject
-    (`AdminOrgRejectView`) — `super` or `org_admin` ONLY (403 otherwise). A close from awarded /
-    active / maintenance keeps the S6 gate: anyone `_require_app_write` lets through."""
+    WHO (TD-921, owner "921 ok", 6 Dec): AT EVERY STAGE, two walls. First today's write rule, unchanged
+    (`_require_app_write`: cross-org 404, else the case write rule, 403). Then "Manage applications"
+    (`students.manage`, `surface_gates.may_manage_applications`): a super, or a holder; anyone else is
+    403 `_deny_role`, before the service is asked. So a close never widens: a holder closes only where
+    they could already write. The service's own pre-award guard (`pre_award_allowed`, judged on the
+    LOCKED status) stays as a second wall and is passed True only to a holder."""
     def post(self, request, pk):
         app, admin, err = self._require_app_write(request, pk)
         if err:
             return err
+        holds_key = admin.is_super or surface_gates.may_manage_applications(admin)
+        if not holds_key:
+            return self._deny_role()   # TD-921: close (either side of the award) needs the key
         try:
-            # The role gate is judged by the service on the LOCKED status (review round 2).
+            # The stage guard is judged by the service on the LOCKED status (review round 2).
             closure_service.close_application(
                 app, closure_reason=request.data.get('closure_reason'), by_email=admin.email,
-                pre_award_allowed=surface_gates.may_decide(admin), actor=admin)   # M3b G5: students.approve
+                pre_award_allowed=holds_key, actor=admin)   # TD-921: students.manage
         except closure_service.ClosureError as e:
             if e.code == 'forbidden':
                 return self._deny_role()

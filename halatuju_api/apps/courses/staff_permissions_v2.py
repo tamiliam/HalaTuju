@@ -29,7 +29,10 @@ ORGANISATION, PROGRAMME, ENGAGEMENT, MONEY = 'organisation', 'programme', 'engag
 #: In the order the Permissions tab will show them (owner ruling 1: per page, shown in groups).
 GROUPS = (ORGANISATION, PROGRAMME, ENGAGEMENT, MONEY)
 VIEW, EDIT, PREPARE, CHECK, APPROVE = 'view', 'edit', 'prepare', 'check', 'approve'
-TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE)
+#: TD-921 (owner "921 ok", 6 Dec): a fifth tier for "Manage applications" (`students.manage`): no existing
+#: tier fits, since `approve` is Reject on the Applications page. Appended, so no tier moves.
+MANAGE = 'manage'
+TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE, MANAGE)
 
 #: Owner ruling 3: the organisation admin's lead-only powers become keys, but NO PRESET GRANTS THEM —
 #: only the org admin ticks them (T5g). Marked per row below. Since M3c (A9) the flag is data only: an
@@ -66,7 +69,12 @@ CATALOGUE_V2 = {
     # starts with it off). Not lead-only (S4): 0101 stores it on team rows; the flag is data only since M3c.
     'scholars.approve':      (PROGRAMME, 'scholars', APPROVE, False),
     'students.edit':         (PROGRAMME, 'students', EDIT, LEAD_ONLY),  # assign (never self), nudge
-    'students.approve':      (PROGRAMME, 'students', APPROVE, LEAD_ONLY),
+    'students.approve':      (PROGRAMME, 'students', APPROVE, LEAD_ONLY),  # TD-921: Reject applications only
+    # TD-921 (owner rule, "921 ok" 6 Dec): "Manage applications" — close an application before or after the
+    # award, reopen a recorded decision and cancel that reopen (door `manage_applications`,
+    # `surface_gates.may_manage_applications`). Lead-only like Reject; data step courses 0106 gave it to every
+    # `students.approve` holder, so nobody lost close.
+    'students.manage':       (PROGRAMME, 'students', MANAGE, LEAD_ONLY),
     'contracts.view':        (PROGRAMME, 'contracts', VIEW, LEAD_ONLY),
     'contracts.edit':        (PROGRAMME, 'contracts', EDIT, LEAD_ONLY),
     # Ruling 2: gift configuration stays under Programme, with each gift ("Programme Settings").
@@ -111,7 +119,7 @@ def _page_view(key):
 
 
 #: Rules as data: every non-view tier implies its page's view, where the page has one (`edit`,
-#: `prepare`, `check`, `approve` => `view`). ⚠ `approve` NEVER implies `edit` (nor `check`).
+#: `prepare`, `check`, `approve`, `manage` => `view`). ⚠ `approve` NEVER implies `edit` (nor `check`).
 IMPLIES = {k: (_page_view(k),) for k in CATALOGUE_V2 if _page_view(k)}
 
 #: Team tables T5b (owner 2026-11-03, "QC is self-sufficient"): the `qc` HAT implies `students.view` —
