@@ -79,7 +79,7 @@ export function OutstandingPanel({
     const answered = at(item.answered_at)
     const parts = [asked && t('admin.scholarship.outstanding.askedAt', { date: asked })]
     if (answered) {
-      parts.push(t(item.kind === 'doc' ? 'admin.scholarship.outstanding.uploadedAt' : 'admin.scholarship.outstanding.answeredAt',
+      parts.push(t(item.kind === 'doc' && typeof item.params?.declined_reason !== 'string' ? 'admin.scholarship.outstanding.uploadedAt' : 'admin.scholarship.outstanding.answeredAt',
         { date: answered }))
     }
     return parts.filter(Boolean).join(' · ')

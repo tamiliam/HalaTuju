@@ -72,7 +72,11 @@ export function formatReadTime(
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const tag = INTL_LOCALE[opts.locale ?? 'en'] ?? 'en-GB'
-  const showYear = opts.full || d.getFullYear() !== (opts.now ?? new Date()).getFullYear()
+  // With a `timeZone` the year is the year IN that zone, for the date and for "now" (31 Dec 23:30 UTC is 1 Jan in Malaysia).
+  const yearOf = (x: Date) => opts.timeZone
+    ? Number(new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone: opts.timeZone }).format(x))
+    : x.getFullYear()
+  const showYear = opts.full || yearOf(d) !== yearOf(opts.now ?? new Date())
   // ta-IN prints "25 நவ., 2025" (a comma after the month): drop it, so the join adds the only comma.
   const date = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', ...(opts.timeZone ? { timeZone: opts.timeZone } : {}), ...(showYear ? { year: 'numeric' } : {}) })
     .format(d).replace(/,\s*(?=\d{4}$)/, ' ')

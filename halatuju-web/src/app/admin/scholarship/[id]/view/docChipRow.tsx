@@ -73,27 +73,6 @@ export function useDateLocale(): string | undefined {
   }
 }
 
-/** True when `ReadTime` will draw something: "not read yet" (null) or a time that parses. */
-export function readTimeShows(readAt: string | null | undefined): boolean {
-  return readAt === null || (readAt !== undefined && formatReadTime(readAt) !== '')
-}
-
-/** "read 25 Nov, 09:12"; "not read yet" ONLY when `read_at` is null. Nothing when it is undefined
- *  (an old payload) or does not parse. */
-export function ReadTime({ readAt, t, now, locale }: {
-  readAt: string | null | undefined; t: T; now?: Date; locale?: string
-}) {
-  const active = useDateLocale()
-  if (readAt === undefined) return null
-  const when = formatReadTime(readAt, { now, locale: locale ?? active })
-  if (readAt !== null && !when) return null
-  return (
-    <span className="whitespace-nowrap text-ground-400" data-read-at>
-      {when ? t('admin.scholarship.docsDrawer.readAt', { date: when }) : t('admin.scholarship.docsDrawer.readAtNone')}
-    </span>
-  )
-}
-
 /** The grey speech-bubble with a count. Hidden unless the document has AI warnings (TD-817: the row's count; the text is read in the Checks panel). */
 export function NotesIcon({ count, t }: { count: number | undefined; t: T }) {
   if (!count || count < 1) return null
