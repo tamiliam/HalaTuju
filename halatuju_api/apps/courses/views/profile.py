@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from ..bumiputera import foreign_never_bumi, nationality_payload
-from .. import results_switch
+from .. import profile_sync_rule, results_switch
 from ..exam_questions import results_held, third_route_payload
 from ..models import StudentProfile
 from ..serializers import ProfileUpdateSerializer
@@ -398,6 +398,9 @@ class ProfileSyncView(APIView):
             # #67 scope 3 (D3): a locked name is held to the card (silently, as above).
             if not _scholarship_public().identity.name_change_allowed(profile, data.get('name')):
                 data.pop('name', None)
+        # Data Safety S1: after Submit the sync fills empty fields only, never replaces a saved one.
+        data, kept = profile_sync_rule.filter_sync(profile, data)
+        profile_sync_rule.log_kept(kept)
 
         serializer = ProfileUpdateSerializer(profile, data=data, partial=True)
         if not serializer.is_valid():

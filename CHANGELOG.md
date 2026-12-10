@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Data Safety sprint S1 - after Submit, the sign-in sync fills empty fields and never replaces a saved one (2026-12-10, branch s1-sync-guard, not live)
+
+- New rule module `halatuju_api/apps/courses/profile_sync_rule.py`, called by `POST /profile/sync/` after the name rule and before the serializer. Once the student has submitted any application (`first_submitted_at`, else `profile_completed_at`, else a status only a submitted case reaches), a sync may only fill a field that is empty on the server (None, blank, `{}`, `[]`); a saved value is kept. A non-null default (for example `colorblind` False, `nationality`, `exam_type`) counts as saved. Before Submit nothing changes. `PUT /profile/` is untouched.
+- The table names every field `ProfileUpdateSerializer` can write: `fill_only`, or `own_guard` for the name (seed-only), the quiz (`keep_saved`), the switch and completion signals and the referral code. A guard test fails when a new serializer field has no entry.
+- Results move as a set: if any results field is refused, every results field in that payload is refused.
+- Two doors stay as today for the results fields only: an open Check-2 ask answered on an onboarding results page (`stpm_grades_incomplete`, `stpm_koko_confirm`, `higher_results_declare_requested`), and the switch to SPM (`clear_held_results`, which keeps its own lock).
+- A value equal to the saved one is dropped without a note. A refused one is named in one log line, `profile_sync_kept fields=...` (field names only, no values).
+- Tests: new `apps/courses/tests/test_profile_sync_rule.py` (every fill-only field kept, filled when empty, unchanged before Submit; send-back; results as a set; the two open doors; PUT unchanged; the log line; drift tests for the table, the statuses and the ask codes). No migration. Services: api.
+
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
 - On the three pages where a student enters results (`onboarding/grades`, `onboarding/stpm-grades`, `onboarding/higher-grades`), subject names now always show in Bahasa Melayu, whatever language the reader chose, and every subject list is sorted A to Z by the Bahasa Melayu name. Headings, hints and buttons still follow the reader's language. The shared SPM block's elective list was not sorted before; now it is.
