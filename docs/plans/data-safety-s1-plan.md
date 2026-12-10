@@ -132,7 +132,8 @@ Option A would silently refuse those edits after Submit, so S1 moves to option B
    what the student has already typed on the open page.
 2. **STPM stream derived** from the saved STPM subject keys when not stored locally.
 3. **SPM stream subjects refilled** from the saved grades.
-4. **Third route gets a dashboard Edit Profile entry** (via `resultsEditPath`).
+4. ~~Third route gets a dashboard Edit Profile entry~~ DROPPED in build: the third route already has one
+   (`components/HigherRouteDegrees.tsx:63`); the diagnosis was wrong on this point.
 5. **A save never drops a stored grade it did not show.** A blank section cannot wipe saved grades, on the
    web (Save refuses or keeps the stored subjects) and on the server (backstop), while a deliberate subject
    swap still works.
