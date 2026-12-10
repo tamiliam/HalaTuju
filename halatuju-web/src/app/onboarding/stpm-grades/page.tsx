@@ -8,7 +8,7 @@ import FlowHeader from '@/components/FlowHeader'
 import { PHONE_GUTTER, PHONE_ROWS } from '@/lib/phoneSection'   // rule 15 (Mobile M4c)
 import StpmSubjectRow, { StpmCountTag } from '@/components/StpmSubjectRow'
 import { MUET_BANDS } from '@/lib/subjects'
-import { STPM_SUBJECTS, STPM_GRADES, deriveStpmStream, stpmSlotsFromSaved } from '@/lib/stpmResultsSubjects'
+import { STPM_SUBJECTS, STPM_GRADES, stpmStreamFromSaved, stpmSlotsFromSaved } from '@/lib/stpmResultsSubjects'
 import { useSavedResultsReady } from '@/lib/auth-context'
 import { calculateCgpa, type StpmCgpaResult } from '@/lib/api'
 import SpmResultsBlock, { useSpmResultsBlock } from '@/components/SpmResultsBlock'
@@ -46,9 +46,9 @@ export default function StpmGradesPage() {
     let saved: Record<string, string> = {}
     try { saved = JSON.parse(localStorage.getItem(KEY_STPM_GRADES) || '{}') || {} } catch { /* malformed */ }
     const keys = Object.keys(saved).filter(k => saved[k])
-    // The stream is stored only by this page's own save; with none, it comes from the subjects.
-    const savedStream = localStorage.getItem(KEY_STPM_STREAM)
-    const s: Stream | null = savedStream === 'science' || savedStream === 'arts' ? savedStream : deriveStpmStream(keys)
+    // The stream is stored only by this page's own save; with none, or a stale one the saved
+    // subjects contradict, it comes from the subjects (`stpmStreamFromSaved`).
+    const s: Stream | null = stpmStreamFromSaved(keys, localStorage.getItem(KEY_STPM_STREAM))
     setStream(s)
     if (keys.length > 0) {
       setStpmGrades(prev => ({ ...prev, ...saved }))

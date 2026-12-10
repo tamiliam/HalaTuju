@@ -70,10 +70,29 @@ export function deriveStpmStream(keys: string[]): 'science' | 'arts' | null {
 }
 
 /**
+ * S1 v2 review round 1 — the stream the page opens on. This browser's stored stream (only the
+ * page's own save writes it) stays while at least one saved subject belongs to that stream alone,
+ * so an arts student with a science elective keeps arts. When no saved subject belongs to it and
+ * one belongs to the other stream alone, it is stale (an older save on this device, the subjects
+ * saved since elsewhere) and the other stream wins. PA, ICT and MATH_M (both streams) never decide.
+ * No stored stream: the subjects decide, through `deriveStpmStream`.
+ */
+export function stpmStreamFromSaved(
+  keys: string[], stored: string | null,
+): 'science' | 'arts' | null {
+  if (stored !== 'science' && stored !== 'arts') return deriveStpmStream(keys)
+  const other = stored === 'science' ? 'arts' : 'science'
+  const streams = keys.map((k) => STPM_SUBJECTS.find((s) => s.id === k)?.stream)
+  return !streams.includes(stored) && streams.includes(other) ? other : stored
+}
+
+/**
  * Data Safety S1 v2 — where each saved STPM subject goes on the page: three main slots, then the
  * extra (elective) slot. Subjects that fit the stream fill the main slots first; a saved subject
  * from the other stream still gets a slot (the page offers a slot's own pick even when it is
  * outside the stream's list), so a mixed set never shows a blank slot. PA has its own row.
+ * Review round 1: a fifth subject and beyond get extra main rows rather than being hidden, so no
+ * saved grade is ever sent back that the student cannot see (or remove).
  */
 export function stpmSlotsFromSaved(
   keys: string[], stream: 'science' | 'arts' | null,
@@ -84,7 +103,8 @@ export function stpmSlotsFromSaved(
     return !!s && (s.stream === stream || s.stream === 'both')
   }
   const ordered = [...subjects.filter(fits), ...subjects.filter((k) => !fits(k))]
-  return { main: [...ordered.slice(0, 3), '', '', ''].slice(0, 3), elective: ordered[3] ?? '' }
+  const main = [...ordered.slice(0, 3), '', '', ''].slice(0, 3)
+  return { main: [...main, ...ordered.slice(4)], elective: ordered[3] ?? '' }
 }
 
 export const STPM_GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'F']

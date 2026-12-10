@@ -3,7 +3,7 @@
  * returning student sees every saved grade (and a save never drops one the page did not show).
  * Pure functions: the page-level proof is in `onboarding/stpm-grades/page.savedResults.test.tsx`.
  */
-import { deriveStpmStream, stpmSlotsFromSaved } from '@/lib/stpmResultsSubjects'
+import { deriveStpmStream, stpmSlotsFromSaved, stpmStreamFromSaved } from '@/lib/stpmResultsSubjects'
 import { keepUnshownGrades, spmAliranFromSaved, spmStreamFor } from '@/components/SpmResultsBlock'
 
 describe('deriveStpmStream — one home for the rule', () => {
@@ -27,6 +27,25 @@ describe('deriveStpmStream — one home for the rule', () => {
   })
 })
 
+describe('stpmStreamFromSaved — a stale stored stream loses to the saved subjects (review round 1)', () => {
+  it('a stored stream no saved subject belongs to gives way to the subjects', () => {
+    expect(stpmStreamFromSaved(['PA', 'ECONOMICS', 'ACCOUNTING', 'GEOGRAFI'], 'science')).toBe('arts')
+    expect(stpmStreamFromSaved(['PA', 'PHYSICS', 'CHEMISTRY', 'MATH_M'], 'arts')).toBe('science')
+  })
+  it('keeps the stored stream while one saved subject belongs to it (arts with a science elective)', () => {
+    expect(stpmStreamFromSaved(['PA', 'ECONOMICS', 'ACCOUNTING', 'SEJARAH', 'PHYSICS'], 'arts')).toBe('arts')
+  })
+  it('keeps the stored stream when the subjects say nothing (none, PA only, ICT / MATH_M only)', () => {
+    expect(stpmStreamFromSaved([], 'arts')).toBe('arts')
+    expect(stpmStreamFromSaved(['PA', 'ICT', 'MATH_M'], 'arts')).toBe('arts')
+  })
+  it('no stored stream (or junk): the subjects decide', () => {
+    expect(stpmStreamFromSaved(['PA', 'ECONOMICS'], null)).toBe('arts')
+    expect(stpmStreamFromSaved(['PA', 'ECONOMICS'], 'both')).toBe('arts')
+    expect(stpmStreamFromSaved([], null)).toBeNull()
+  })
+})
+
 describe('stpmSlotsFromSaved — every saved subject gets a slot', () => {
   it('keeps a plain science set in its order, nothing in the extra slot', () => {
     expect(stpmSlotsFromSaved(['PA', 'MATH_T', 'PHYSICS', 'CHEMISTRY'], 'science'))
@@ -47,6 +66,16 @@ describe('stpmSlotsFromSaved — every saved subject gets a slot', () => {
 
   it('fewer than three saved subjects are still placed (they used to be dropped from view)', () => {
     expect(stpmSlotsFromSaved(['PA', 'ECONOMICS'], 'arts')).toEqual({ main: ['ECONOMICS', '', ''], elective: '' })
+  })
+})
+
+describe('stpmSlotsFromSaved — past four subjects (review round 1)', () => {
+  it('a fifth non-PA subject gets an extra main row, never hidden', () => {
+    const slots = stpmSlotsFromSaved(['PA', 'MATH_T', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY', 'ECONOMICS'], 'science')
+    expect(slots.elective).toBe('BIOLOGY')
+    expect(slots.main).toEqual(['MATH_T', 'PHYSICS', 'CHEMISTRY', 'ECONOMICS'])
+    const shown = [...slots.main, slots.elective].filter(Boolean).sort()
+    expect(shown).toEqual(['BIOLOGY', 'CHEMISTRY', 'ECONOMICS', 'MATH_T', 'PHYSICS'])
   })
 })
 

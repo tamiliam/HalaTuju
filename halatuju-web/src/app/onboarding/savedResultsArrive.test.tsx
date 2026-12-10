@@ -114,6 +114,31 @@ describe('the STPM page, saved results arriving after mount', () => {
     expect(stpmSlotValues()).toEqual(['PHYSICS', 'ECONOMICS', 'ACCOUNTING'])
   })
 
+  it('a stale stream pill on this device loses to the saved subjects (review round 1)', async () => {
+    localStorage.setItem(KEY_STPM_STREAM, 'science')          // an older save on this device
+    render(<AuthProvider><StpmGradesPage /></AuthProvider>)
+    await arrive({
+      exam_type: 'stpm',
+      stpm_grades: { PA: 'A', ECONOMICS: 'A', ACCOUNTING: 'B+', GEOGRAFI: 'A-' },
+    })
+    await waitFor(() => expect(screen.getByText('onboarding.stpmSubjects')).toBeTruthy())
+    const arts = screen.getByText('onboarding.stpmArts').closest('button') as HTMLButtonElement
+    expect(arts.className).toContain('bg-brand-fill')
+    expect(stpmSlotValues()).toEqual(['ECONOMICS', 'ACCOUNTING', 'GEOGRAFI'])
+  })
+
+  it('five saved subjects: every one shows in a row, so none is saved unseen (review round 1)', async () => {
+    render(<AuthProvider><StpmGradesPage /></AuthProvider>)
+    await arrive({
+      exam_type: 'stpm',
+      stpm_grades: { PA: 'A', MATH_T: 'A', PHYSICS: 'A', CHEMISTRY: 'B', BIOLOGY: 'B+', ECONOMICS: 'A-' },
+    })
+    await waitFor(() => expect(screen.getByText('onboarding.stpmSubjects')).toBeTruthy())
+    const elective = (screen.getByText('onboarding.stpmElective').closest('select') as HTMLSelectElement).value
+    expect([...stpmSlotValues(), elective].sort())
+      .toEqual(['BIOLOGY', 'CHEMISTRY', 'ECONOMICS', 'MATH_T', 'PHYSICS'])
+  })
+
   it('a save after the late load sends every saved SPM grade back, none dropped', async () => {
     render(<AuthProvider><StpmGradesPage /></AuthProvider>)
     await arrive({
