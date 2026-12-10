@@ -32,6 +32,7 @@ from rest_framework.response import Response
 from .. import reviewer_notes, staff_notifications, surface_gates
 from ..models import ScholarshipApplication
 from ..models.reviewer_notes import NOTE_MAX
+from ..models.staff_notifications import REVIEWER_NOTE
 from ..staff_lifecycle import OPEN, case_stage
 from .base import _AdminBase
 
@@ -87,7 +88,7 @@ class AdminReviewerNotesView(_AdminBase):
         # (`AUDIT applicant_detail_read`): ids only, never the text.
         logger.info('AUDIT reviewer_notes_read admin_id=%s app_id=%s', getattr(admin, 'id', '?'), pk)
         if admin is not None:
-            staff_notifications.mark_seen(admin, app)
+            staff_notifications.mark_seen(admin, app, kinds=[REVIEWER_NOTE])   # #74: never a new-document row
         return Response(self._payload(app, admin))
 
     def post(self, request, pk):
@@ -116,7 +117,7 @@ class AdminReviewerNotesView(_AdminBase):
         # No text in the log line: a note may name the family's circumstances.
         logger.info('AUDIT reviewer_note_added admin_id=%s app_id=%s note_id=%s',
                     admin.id, app.id, note.id)
-        staff_notifications.mark_seen(admin, app)   # the replier has the notes on screen
+        staff_notifications.mark_seen(admin, app, kinds=[REVIEWER_NOTE])   # the replier has the notes on screen
         return Response(self._payload(app, admin), status=status.HTTP_201_CREATED)
 
 
@@ -131,4 +132,6 @@ class AdminStaffNotificationCountView(_AdminBase):
         admin = self.get_admin(request)
         if not admin or not self._member(admin):
             return self._deny()
-        return Response(staff_notifications.unseen_counts(admin))
+        # #74: `new_documents` = the cases the caller holds with a student answer they have not seen.
+        return Response({**staff_notifications.unseen_counts(admin),
+                         'new_documents': staff_notifications.new_document_count(admin)})

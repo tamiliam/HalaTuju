@@ -271,6 +271,10 @@ class DocumentListCreateView(APIView):
         if doc is None:
             return Response({'error': 'upload_conflict', 'code': 'upload_conflict'}, status=status.HTTP_409_CONFLICT)
         record_upload(app.id, new_doc_type, new_member, new_request_code, doc.id)   # H6: every accepted upload counts
+        # #74: an upload that answers an OPEN document request tells the case holder ("New document"). Here,
+        # never after the read: the read may come later, from the cron.
+        from .. import staff_notifications
+        staff_notifications.after_student_upload(app, new_doc_type, new_member, new_request_code)
         if queued:
             return Response(upload_read.pending_payload(doc), status=status.HTTP_201_CREATED)
         data = upload_read.read_and_judge(app, doc, staged=staged, stale_ids=stale_ids,

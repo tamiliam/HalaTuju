@@ -150,6 +150,8 @@ def decline(item, reason, note=''):
     item.resolved_by = 'student'
     item.resolved_at = timezone.now()
     item.save(update_fields=['params', 'status', 'resolved_by', 'resolved_at'])
+    from . import staff_notifications   # #74: "I don't have this" is an answer too ("New document")
+    staff_notifications.student_answered(item.application, [item.id])
     return None
 
 

@@ -286,6 +286,11 @@ def resolve_item(item, *, text='', doc=None, by='student'):
     item.resolved_at = timezone.now()
     item.save(update_fields=['status', 'resolution_text', 'resolution_doc',
                              'resolved_by', 'resolved_at'])
+    if by == 'student' and doc is None:
+        # #74: a typed answer or a confirm tells the case holder ("New document"). A document resolve comes
+        # from the read of an upload the upload door has already announced (`after_student_upload`).
+        from . import staff_notifications
+        staff_notifications.student_answered(item.application, [item.id])
     return item
 
 
