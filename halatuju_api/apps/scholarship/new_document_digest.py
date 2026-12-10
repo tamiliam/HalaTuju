@@ -209,15 +209,18 @@ def send_daily(now=None):
             continue
         cases, since = digests[holder], start_of[holder.id]
         since_day = timezone.localtime(since, MYT).date() if now - since > YESTERDAY_SPAN else None
-        with usage.usage_context(organisation_id=_billing_org(holder, cases)):
-            try:
+        try:   # one failed holder never stops the others
+            with usage.usage_context(organisation_id=_billing_org(holder, cases)):
                 ok = send_new_document_digest(holder.email, cases=cases, day=local.date(), since=since_day)
-            except Exception as exc:   # one failed send never stops the others
-                logger.warning('new-document digest send failed: admin id=%s (%s)', holder.id, type(exc).__name__)
-                ok = False
+        except Exception as exc:
+            logger.warning('new-document digest send failed: admin id=%s (%s)', holder.id, type(exc).__name__)
+            ok = False
         if ok:
             sent += 1
-            _sent_to(holder.id, end.isoformat())
+            try:   # sent: never resend this window; a failed note is pruned by _complete, not retried
+                _sent_to(holder.id, end.isoformat())
+            except Exception as exc:
+                logger.warning('new-document digest sent-note failed: admin id=%s (%s)', holder.id, type(exc).__name__)
         else:
             failed += 1
             missed[holder.id] = since
