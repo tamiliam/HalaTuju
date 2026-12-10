@@ -470,11 +470,14 @@ about itself (the asks it raises email as usual), takes the row lock, never runs
 nothing on finished cases, at or past award, or on a decided case that is not reopened (`recommended`;
 `interviewed` with no open reopen: the route it was decided on stays), and a failure is logged, never
 raised into the read. "Complete salary papers" must stand without the STR (`income_shown`, the
-per-earner answer with no STR arm), and the route holds while a non-breached STR waits on a card
-the family can send to settle whose it is (`str_check2_ic_asks`: a parent's IC missing or unreadable,
-or the STR page with the recipient's IC number). A switch to
-salary carries the complete earners plus any earner with an income paper on file (salary slip, EPF,
-support letter) whose set is not complete yet; a person tagged only on an IC is never added.
+per-earner answer with no STR arm). The route holds while the STR on file is not read yet (never
+ran, or deferred by our outage: `read_deferred`), at any stage; and, BEFORE CONSENT only, while a
+non-breached STR waits on a card the family can send to settle whose it is (`str_check2_ic_asks`: a
+parent's IC missing or unreadable, or the STR page with the recipient's IC number). From consent on
+that card no longer holds it, so a card never sent cannot keep the STR route for ever. A switch to
+salary carries every earner except a person with no income paper on file (salary slip, EPF,
+support letter) whom the family details list as not earning (a homemaker STR recipient on her IC
+alone); with no paper and no say from the family details the person stays.
 Part 1's guard (`income_route_guard.py`) is kept as it is: a tap to STR after consent stands until
 the next income read moves it.
 

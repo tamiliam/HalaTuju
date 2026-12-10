@@ -83,18 +83,32 @@ class TestTheRule(TestCase):
             self.assertEqual(align_route_to_documents(app, by='test_follow'), 'salary')
         self.assertEqual(_row(app).income_working_members, ['father', 'mother'])
 
-    def test_an_ic_only_person_is_not_taken_as_an_earner(self):
-        """Review R3 round 2: a person tagged only on an IC (often the STR's homemaker recipient) is
-        not stored as a salary earner when the route moves to salary."""
+    def test_an_ic_only_homemaker_is_not_taken_as_an_earner(self):
+        """Review R3 round 2: a person tagged only on an IC whom the family details list as not
+        earning (often the STR's homemaker recipient) is not passed as a salary earner. (On a roster
+        case the switch then keeps the worked-out list; the list handed over is what is pinned.)"""
         app = make_application('profile_complete', income_route='str', income_earner='mother',
-                               income_working_members=[])
+                               income_working_members=[], mother_name='Mother Test',
+                               mother_occupation='homemaker')
+        _slip_with_pay(app, 'father', 'RM 1,800.00')
+        create_document(application=app, doc_type='parent_ic', household_member='mother',
+                        storage_path=f'fake/parent_ic/mother/{app.id}')
+        self.assertEqual(income_route_follow._salary_members(app, ['father', 'mother'], ['father']),
+                         ['father'])
+
+    def test_an_ic_only_person_the_details_do_not_rule_out_stays_an_earner(self):
+        """Review R3 round 3, S2: an old case with no family details; the mother's IC is on file and
+        her payslip is still being asked for. She goes with the switch, so her income and her ask
+        stay."""
+        app = make_application('profile_complete', income_route='str', income_earner='father',
+                               income_working_members=[], mother_name='', mother_occupation='')
         _slip_with_pay(app, 'father', 'RM 1,800.00')
         create_document(application=app, doc_type='parent_ic', household_member='mother',
                         storage_path=f'fake/parent_ic/mother/{app.id}')
         _signals(self, str_status=NO_STR, complete=True)
         with mock.patch(f'{ENGINE}.member_cluster_complete', side_effect=lambda _a, m: m == 'father'):
             self.assertEqual(align_route_to_documents(app, by='test_follow'), 'salary')
-        self.assertEqual(_row(app).income_working_members, ['father'])
+        self.assertEqual(_row(app).income_working_members, ['father', 'mother'])
 
     def test_salary_leaning_on_the_str_does_not_move_the_route(self):
         """Review R3 round 2: a cluster counted complete only because a not-yet-matched STR stands in
@@ -111,6 +125,8 @@ class TestTheRule(TestCase):
         app = make_application('shortlisted', income_route='str', income_earner='father')
         _signals(self, str_status=NO_STR, complete=True)
         _slip_with_pay(app, 'father', 'RM 1,800.00')
+        create_document(application=app, doc_type='str', storage_path=f'fake/str/{app.id}',
+                        vision_fields={'fields': {'status': 'Lulus', 'year': '2026'}})
         with mock.patch(f'{ENGINE}.str_not_breached', return_value=True):
             for slots, near, want in (({'missing': ['mother'], 'unreadable': []}, '', 'str'),
                                       ({'missing': [], 'unreadable': ['mother']}, '', 'str'),

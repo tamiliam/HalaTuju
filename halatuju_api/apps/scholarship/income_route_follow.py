@@ -9,7 +9,8 @@ THE RULE (``align_route_to_documents``), one home:
   - a valid household STR on file (``household_str_status``) -> STR (both hold: STR, the stronger
     case wins, STR preferred);
   - else complete salary documents -> salary;
-  - neither -> no change (an empty route stays empty).
+  - neither -> no change (an empty route stays empty); an STR not read yet, or (before consent) one
+    waiting on a parent's card, also holds the route (``_str_holds_the_route``).
 "Complete salary documents" is the submission gate's own reading (one complete, matched cluster,
 ``member_cluster_complete`` + ``cluster_income_matched``) over the earners the salary route would
 read: the earners named in the student's story on a case that works its list out
@@ -54,9 +55,10 @@ def _earners_if_salary(application):
     return effective_working_members(application, any_route=True)
 
 
-def align_route_to_documents(application, *, by='auto'):
+def align_route_to_documents(application, *, by='auto', consented=None):
     """Move ``income_route`` to what the documents show (the rule in the module note). Returns the
-    resulting route. Idempotent; writes only through ``switch_income_route``."""
+    resulting route. Idempotent; writes only through ``switch_income_route``. ``consented``: True at
+    consent (the card hold no longer applies); None asks the Consent table when it matters."""
     from .income_engine import cluster_income_matched, household_str_status, member_cluster_complete
     from .services import assignment
     route = (getattr(application, 'income_route', '') or '').strip()
@@ -66,7 +68,7 @@ def align_route_to_documents(application, *, by='auto'):
             assignment.switch_income_route(application, route='str', earner=str_member or '', by=by)
         return 'str'
     from .income_shown import income_shown
-    if _str_waits_on_a_card(application):
+    if _str_holds_the_route(application, consented):
         return route
     earners = _earners_if_salary(application)
     # "Complete salary documents" must stand WITHOUT the STR (review R3 round 2): the cluster check
@@ -83,12 +85,32 @@ def align_route_to_documents(application, *, by='auto'):
     return route
 
 
+def _str_holds_the_route(application, consented=None):
+    """The documents do not point away from the STR yet, so the route holds:
+      - the STR on file is not read yet (never ran, or our outage deferred it, ``read_deferred``):
+        ours to finish, at any stage (review R3 round 3, S1: without it a queued STR read flipped the
+        route to salary and back, and after consent each flip re-synced the asks);
+      - BEFORE CONSENT only, an STR not breached whose recipient is still to be settled by a card the
+        family can send (a parent's IC missing or unreadable, or the STR page with the recipient's IC
+        number; Check 2's own reading, ``str_check2_ic_asks``). Review R3 round 2: the route flipped
+        mid-wizard between the STR and the mother's IC, and the STR route's force-tag then let an EPF
+        keep her tag. Review R3 round 3, B1: from consent on the rule stands as written (no valid STR
+        + complete salary -> salary), so a card the family never sends cannot hold it for ever."""
+    from .document_snapshot import latest_doc
+    from .read_errors import read_deferred
+    str_doc = latest_doc(application, 'str')
+    if str_doc is None:
+        return False
+    if read_deferred(getattr(str_doc, 'vision_fields', None)):
+        return True
+    if consented is None:
+        from .models import Consent
+        consented = Consent.objects.filter(application_id=application.pk, is_active=True).exists()
+    return not consented and _str_waits_on_a_card(application)
+
+
 def _str_waits_on_a_card(application):
-    """An STR on file, not breached, whose recipient is still to be settled by a card the family can
-    send (a parent's IC missing or unreadable, or the STR page with the recipient's IC number): the
-    documents do not point away from the STR yet, so the route holds (review R3 round 2: the route
-    flipped to salary mid-wizard, between the STR and the mother's IC, and the STR route's force-tag
-    then let an EPF keep the mother's tag). The same reading Check 2 asks for those cards from."""
+    """A non-breached STR whose recipient waits on a card (see ``_str_holds_the_route``)."""
     from .income_engine import str_not_breached
     if not str_not_breached(application):
         return False
@@ -102,15 +124,22 @@ _INCOME_PAPERS = ('salary_slip', 'epf', 'income_support_doc')
 
 
 def _salary_members(application, earners, complete):
-    """Who goes with a switch to salary: the complete earners, plus any earner with an income paper
-    on file whose set is not complete yet, so their income stays in and their ask stays open (review
-    R3 round 1, S1). A person tagged only on an IC (often the STR's homemaker recipient) is not an
-    earner and is left out (review R3 round 2). Stamped and worked-out rows ignore this list
+    """Who goes with a switch to salary: every earner, so the income of one whose papers are still
+    missing stays in and their ask stays open (review R3 round 1, S1), EXCEPT a person with no income
+    paper on file whom the family details list as not earning (a homemaker STR recipient tagged on
+    her IC only; review R3 round 2). With no paper and no say from the family details the person
+    stays (review R3 round 3, S2: an old case without a roster kept losing an earner whose payslip
+    was still being asked for). Stamped and worked-out rows ignore this list
     (``family_earners.switch_members``)."""
     from .document_snapshot import live_docs
+    from .family import NON_EARNING, _roster_occupations
     paid = set(live_docs(application, doc_types=_INCOME_PAPERS)
                .values_list('household_member', flat=True))
-    return [m for m in earners if m in complete or m in paid]
+
+    def listed_not_earning(member):
+        occupations = _roster_occupations(application, member)
+        return bool(occupations) and all(occ and occ in NON_EARNING for occ in occupations)
+    return [m for m in earners if m in complete or m in paid or not listed_not_earning(m)]
 
 
 def _skips(row):

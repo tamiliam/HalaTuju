@@ -575,4 +575,4 @@ def reconcile_income_route(application, *, by='auto'):
     Writes only through ``switch_income_route`` (audit line, asks re-synced, never re-blocks).
     Idempotent. Returns the resulting route."""
     from ..income_route_follow import align_route_to_documents
-    return align_route_to_documents(application, by=by)
+    return align_route_to_documents(application, by=by, consented=True)
