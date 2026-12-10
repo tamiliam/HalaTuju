@@ -357,10 +357,19 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         from ..pathway_engine import student_offer_check, offer_pathway_switch
         chk = student_offer_check(obj)
         sw = offer_pathway_switch(obj.application) if getattr(obj, 'superseded_at', None) is None else None
-        chk['switched_from'] = ({'programme': sw['from_programme'], 'institution': sw['from_institution']}
-                                if sw else None)
+        chk['switched_from'] = ({'programme': sw['from_programme'], 'institution': sw['from_institution'],
+                                 'confirmed': self._switch_confirmed(obj)} if sw else None)
         chk['start_year_note'] = self._start_year_note(obj)
         return chk
+
+    @staticmethod
+    def _switch_confirmed(obj):
+        """Key document v1.2 line 370 (owner 9 Dec): the student tapped "Use the course on my letter"
+        (``confirmation.confirm_pathway`` writes ``pathway_confirmed_at``) AT OR AFTER this live offer
+        arrived (``uploaded_at``). A confirm made before a newer offer arrived does not count."""
+        at = getattr(getattr(obj, 'application', None), 'pathway_confirmed_at', None)
+        arrived = getattr(obj, 'uploaded_at', None)
+        return bool(at and arrived and at >= arrived)
 
     @staticmethod
     def _start_year_note(obj):

@@ -227,6 +227,18 @@ V11_ISSUER_NOT_CHECKED = 'issuer_not_checked'
 V11_COURSE_TO_CONFIRM = 'to_confirm'
 
 
+#: Key document v1.2 line 370: a switched Course she confirmed with "Use the course on my letter" (green).
+V11_COURSE_CONFIRMED = 'confirmed'
+
+
+def _switch_confirmed(c) -> bool:
+    """Key document v1.2 line 370 (owner 9 Dec, newer than owner Q2 of 1 Dec): when the student taps "Use
+    the course on my letter", Course turns green. The serializer sets ``switched_from.confirmed`` only when
+    that tap came at or after the live offer arrived; an older confirm keeps the amber 'switched'. A
+    mismatch keeps its own reason (never 'switched'), and a red Type greys Course first (owner Q1)."""
+    return _get(_get(c, 'switched_from'), 'confirmed') is True
+
+
 def _issuer_not_checked(doc) -> bool:
     auth = _get(_get(doc, 'vision_fields'), 'authenticity')
     return _word(_get(auth, 'status')) == V11_NOT_CHECKED_STATUS
@@ -246,6 +258,11 @@ def v11_offer_rows(doc, c, course_breaks_rule=False, course_to_confirm=False):
             status = 'not'
         elif key == 'pathway' and course_breaks_rule and status != 'unknown':
             status, reason = 'not', V11_RULE_NOT_MET
+        elif key == 'pathway' and reason == 'switched' and _switch_confirmed(c):
+            # Key document v1.2 line 370: her tap makes Course green (the letter's own reason when it has one).
+            status, reason = _pathway(c)
+            if status != 'verified':
+                status, reason = 'verified', V11_COURSE_CONFIRMED
         # Key document v1.2 line 370: Course is green ONLY when it matches what the student declared; an
         # undeclared / still-to-confirm course (the verdict's ask) is amber even when the read matched.
         elif key == 'pathway' and course_to_confirm and status in ('unknown', 'verified') and not type_red:
