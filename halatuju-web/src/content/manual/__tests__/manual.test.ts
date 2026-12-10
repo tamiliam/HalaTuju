@@ -24,13 +24,13 @@ import en from '@/messages/en.json'
 // chapter FILE that never made it into the registry. The per-role assertions stay hand-written —
 // they are the contract `visibleChapters` is deliberately role-filtered to keep.
 const ROLE_CHAPTERS = floorCount(
-  CHAPTERS.filter((c) => c.group === 'role').map((c) => c.slug), 5, 'role chapters',
-  'TD-168: org_admin and super must see every role chapter; five were registered on 2026-10-04.')
+  CHAPTERS.filter((c) => c.group === 'role').map((c) => c.slug), 4, 'role chapters',
+  'TD-168: org_admin and super must see every role chapter; five were registered on 2026-10-04, four since S6c folded the Finance chapter into General admin.')
 const slugs = (role: ManualRole | undefined) => visibleChapters(role).map((c) => c.slug)
 
 describe('chapter visibility per role', () => {
   test('basics + help are always visible', () => {
-    for (const r of [undefined, 'reviewer', 'qc', 'org_admin', 'admin', 'finance', 'super'] as (ManualRole | undefined)[]) {
+    for (const r of [undefined, 'reviewer', 'org_admin', 'admin', 'super'] as (ManualRole | undefined)[]) {
       const s = slugs(r)
       expect(s).toEqual(expect.arrayContaining([
         'basics-programme', 'basics-four-checks', 'basics-statuses', 'basics-confidentiality', 'help-getting-help',
@@ -42,15 +42,21 @@ describe('chapter visibility per role', () => {
     expect(slugs('reviewer')).toContain('role-reviewer')
     expect(slugs('reviewer')).not.toContain('role-qc')
     expect(slugs('reviewer')).not.toContain('role-org-admin')
-    expect(slugs('qc')).toEqual(expect.arrayContaining(['role-qc']))
-    expect(slugs('qc')).not.toContain('role-reviewer')
     expect(slugs('admin')).toContain('role-admin-general')
     expect(slugs('admin')).not.toContain('role-qc')
-    // Finance is a single-role staff member like the rest — its chapter and nobody else's.
-    expect(slugs('finance')).toContain('role-finance')
-    expect(slugs('finance')).not.toContain('role-reviewer')
-    expect(slugs('finance')).not.toContain('role-org-admin')
-    expect(slugs('reviewer')).not.toContain('role-finance')
+  })
+
+  test('S6c: there is no Finance chapter; a leftover finance / qc login reads as Admin / Reviewer', () => {
+    expect(CHAPTERS.map((c) => c.slug)).not.toContain('role-finance')
+    expect(manualRole({ role: 'finance' })).toBe('admin')
+    expect(manualRole({ role: 'qc' })).toBe('reviewer')
+    expect(slugs(manualRole({ role: 'finance' }))).toContain('role-admin-general')
+  })
+
+  test('the Quality check chapter belongs to the switch: a Reviewer holding it reads its sections', () => {
+    expect(slugs('reviewer')).not.toContain('role-qc')
+    const seen = visibleChapters('reviewer', ['review', 'qc']).find((c) => c.slug === 'role-qc')!
+    expect(seen.sections.length).toBeGreaterThan(0)
   })
 
   test('org_admin and super see ALL role chapters', () => {
@@ -65,7 +71,7 @@ describe('chapter visibility per role', () => {
     const files = walkFloor(path.join(WEB_ROOT, 'src', 'content', 'manual'), 5, why, { exts: ['.tsx'] })
       .map((f) => path.basename(f, '.tsx'))
       .filter((b) => b.startsWith('role-'))
-    expect(floorCount(files, 5, 'role chapter files', why).sort()).toEqual([...ROLE_CHAPTERS].sort())
+    expect(floorCount(files, 4, 'role chapter files', why).sort()).toEqual([...ROLE_CHAPTERS].sort())
   })
 
   test('a partner / unknown role sees no role chapter', () => {
@@ -77,7 +83,6 @@ describe('chapter visibility per role', () => {
 describe('default landing chapter', () => {
   test.each([
     ['reviewer', 'role-reviewer'],
-    ['qc', 'role-qc'],
     ['org_admin', 'role-org-admin'],
     ['admin', 'role-admin-general'],
   ] as [ManualRole, string][])('%s lands on its own chapter', (role, slug) => {
@@ -117,7 +122,6 @@ describe('resolveTarget (deep links)', () => {
     expect(resolveTarget('#qc-gap-floor', 'reviewer')).toEqual({ slug: 'role-reviewer' })
   })
   test('an empty or unknown hash lands on the default chapter', () => {
-    expect(resolveTarget('', 'qc')).toEqual({ slug: 'role-qc' })
     expect(resolveTarget('#nope', 'admin')).toEqual({ slug: 'role-admin-general' })
   })
 })
@@ -180,13 +184,12 @@ describe('FAQ audience filtering', () => {
     expect(canSeeAllFaq('org_admin')).toBe(true)
     expect(canSeeAllFaq('super')).toBe(true)
     expect(canSeeAllFaq('reviewer')).toBe(false)
-    expect(canSeeAllFaq('qc')).toBe(false)
     expect(canSeeAllFaq('admin')).toBe(false)
   })
 })
 
 describe('#39 Sprint 4: permissions a person was GIVEN open those sections of other chapters', () => {
-  const TEAM: ManualRole[] = ['reviewer', 'qc', 'admin', 'finance']
+  const TEAM: ManualRole[] = ['reviewer', 'admin']
   const asServed = (role: string, permissions: string[]) => manualPerms({ role, permissions })
 
   test('on its preset every team role still sees ONLY its own role chapter (nothing moved)', () => {
@@ -215,18 +218,35 @@ describe('#39 Sprint 4: permissions a person was GIVEN open those sections of ot
     expect(admin.blurb).toBe(GIVEN_BLURB)
     const own = seen.find((c) => c.slug === 'role-reviewer')!
     expect(own.sections.length).toBe(CHAPTERS.find((c) => c.slug === 'role-reviewer')!.sections.length)
-    expect(seen.map((c) => c.slug)).not.toContain('role-finance')
     // A deep link to that section resolves for her, and to nobody without Spending.
     expect(resolveTarget('#admin-general-spending', 'reviewer', ['review', 'spending']))
       .toEqual({ slug: 'role-admin-general', anchor: 'admin-general-spending' })
     expect(resolveTarget('#admin-general-spending', 'reviewer', ['review']).slug).toBe('role-reviewer')
   })
 
-  test("Finance + Review opens the reviewer's case-work sections, never the reviewer overview", () => {
-    const rev = visibleChapters('finance', asServed('finance', ['review', 'payments_approve']))
+  test("Admin + Review opens the reviewer's case-work sections, never the reviewer overview", () => {
+    const rev = visibleChapters('admin', asServed('admin', ['review', 'payments_approve']))
       .find((c) => c.slug === 'role-reviewer')!
     expect(rev.sections.map((x) => x.anchor)).toContain('reviewer-working-a-case')
     expect(rev.sections.map((x) => x.anchor)).not.toContain('reviewer-overview')
+  })
+
+  test('S6c: the four Payments sections follow the Approve payments switch', () => {
+    const sections = (r: ManualRole | undefined, perms: string[]) =>
+      (visibleChapters(r, perms).find((c) => c.slug === 'role-admin-general')?.sections ?? []).map((x) => x.anchor)
+    const tagged = CHAPTERS.find((c) => c.slug === 'role-admin-general')!.sections
+      .filter((x) => x.perm === 'payments_approve').map((x) => x.anchor)
+    expect(tagged).toEqual(['admin-payments-where', 'admin-payments-approving', 'admin-payments-not-right', 'admin-payments-funding-summary'])
+    expect(sections('admin', ['review', 'payments_approve'])).toEqual(expect.arrayContaining(tagged))
+    for (const a of tagged) expect(sections('admin', ['review'])).not.toContain(a)
+    for (const a of tagged) expect(sections('org_admin', [])).toContain(a)
+    for (const a of tagged) expect(sections('super', [])).toContain(a)
+  })
+
+  test('S6c: the qc-overview section opens for a Reviewer holding the qc switch only', () => {
+    const qc = (perms: string[]) => visibleChapters('reviewer', perms).find((c) => c.slug === 'role-qc')
+    expect(qc(['review', 'qc'])?.sections.map((x) => x.anchor)).toContain('qc-overview')
+    expect(qc(['review'])).toBeUndefined()
   })
 
   test('an organisation admin, a super and a partner carry no given permissions', () => {

@@ -27,7 +27,10 @@ ADMIN = list(sp.preset_for('admin'))
 
 class FrozenConstants(TestCase):
     def test_they_equal_the_live_code(self):
-        self.assertEqual(M.PRESETS, {r: tuple(sp.preset_for(r)) for r in ('admin', 'finance', 'qc', 'reviewer')})
+        # S6c (TD-663): `finance` and `qc` are retired labels; what they held is frozen in `LEGACY_PRESETS` (what a
+        # leftover NULL row still reads), so 0097's frozen copy is compared with that, never edited.
+        live = {**{r: tuple(sp.preset_for(r)) for r in sp.TEAM_ROLES}, **dict(sp.LEGACY_PRESETS)}
+        self.assertEqual(M.PRESETS, {r: live[r] for r in ('admin', 'finance', 'qc', 'reviewer')})
         self.assertEqual(M.ORG_READ, tuple(v2.ORG_READ_V2))
         self.assertEqual(M.ADMIN_PRESET, tuple(v2.ADMIN_PRESET_V2))
 

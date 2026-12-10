@@ -7,6 +7,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 from __future__ import annotations
 
 from ..document_snapshot import tagged_members
+from ..family import siblings_at_home
 from .amounts import earner_monthly_income
 from .gaps import household_status_gaps
 from .identity_checks import _cluster_docs
@@ -23,8 +24,9 @@ _NOT_IN_HOUSEHOLD = frozenset({'deceased', 'no_contact'})
 def _described_household_count(application):
     """A FLOOR on household size from what the applicant explicitly described: the student (+1),
     each parent with an in-household occupation, each ``other_family_members`` entry (excluding
-    deceased / not-in-contact), plus the two sibling steppers. Not everyone is itemised, so this
-    is a floor, never an exact size."""
+    deceased / not-in-contact), plus the siblings at home (``family.siblings_at_home``: version 1
+    reads the two steppers as before; version 2 leaves out the finished siblings who moved out).
+    Not everyone is itemised, so this is a floor, never an exact size."""
     n = 1  # the student themselves
     for member in ('father', 'mother'):
         occ = _member_occupation(application, member)
@@ -34,8 +36,7 @@ def _described_household_count(application):
         if isinstance(m, dict) and m.get('role') \
                 and (m.get('occupation', '') or '').strip() not in _NOT_IN_HOUSEHOLD:
             n += 1
-    n += (getattr(application, 'siblings_in_school', None) or 0)
-    n += (getattr(application, 'siblings_in_tertiary', None) or 0)
+    n += siblings_at_home(application)
     return n
 
 
@@ -84,6 +85,10 @@ def _income_earning_members(application):
         doc_members = tagged_members(application, ('salary_slip', 'epf'))
     except (AttributeError, TypeError):
         doc_members = []
+    from ..family_earners import paper_roles
+    shown = paper_roles(application)    # family list P2: a paper of someone off the earner list (or
+    if shown is not None:               # the stamped, frozen one) is archived and is not counted
+        doc_members = [m for m in doc_members if m in shown]
     for m in sorted(set(doc_members)):
         if m not in members:
             members.append(m)
@@ -93,10 +98,15 @@ def _income_earning_members(application):
 def _member_income_genuine(application, member):
     """False when any of a member's summed income documents (salary slip / EPF) is genuineness
     SUSPECT or a WRONG type — such a read can't CONFIRM a figure, so it must not earn a verified
-    tick. Unscored/genuine → True (fail-open, as elsewhere)."""
+    tick. Unscored/genuine → True (fail-open, as elsewhere). A slip too old to count for a
+    recently unemployed member (``freshness.slip_too_old_for_member``) is not summed, so it is
+    not read here either (job-list split, review round 1)."""
     from ..genuineness.bands import canonical_status, stored_status
+    from .freshness import slip_too_old_for_member
     for dt in ('salary_slip', 'epf'):
         for d in _cluster_docs(application, member, dt):
+            if dt == 'salary_slip' and slip_too_old_for_member(application, d, member=member):
+                continue
             st = canonical_status(stored_status(d.vision_fields), dt)          # TD-293
             if st == 'suspect' or st.startswith('not_'):
                 return False
@@ -104,8 +114,13 @@ def _member_income_genuine(application, member):
 
 
 def _member_has_income_doc(application, member):
-    """Request #54: whether *member* has any salary slip / EPF on file, read or not."""
-    return any(_cluster_docs(application, member, dt) for dt in ('salary_slip', 'epf'))
+    """Request #54: whether *member* has any salary slip / EPF on file, read or not. A slip too old
+    to count for a recently unemployed member (``freshness.slip_too_old_for_member``) is not one
+    (job-list split, review round 2)."""
+    from .freshness import slip_too_old_for_member
+    return bool(_cluster_docs(application, member, 'epf')) or any(
+        not slip_too_old_for_member(application, d, member=member)
+        for d in _cluster_docs(application, member, 'salary_slip'))
 
 
 def household_income_reconciliation(application):

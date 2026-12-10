@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n'
 import { permName } from './permName'
 import { formatDateTime } from '@/lib/formatDate'
 import type { StaffPermissionChangeRow } from '@/lib/admin-api/admins'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * Team → a person → Permissions → **Changes** (2026-10-22): the latest recorded changes of what this
@@ -30,7 +31,7 @@ export default function PermissionHistory({ rows, name, role }: {
   role: string
 }) {
   const { t } = useT()
-  const roleName = (r: string) => t(`admin.role.${r}`)
+  const roleName = (r: string) => t(`admin.role.${teamLabelRole(r)}`)
   const perm = (k: string) => permName(t, k)          // M2b: a v2 page key reads "<page>: <level>"
 
   const what = (r: StaffPermissionChangeRow): string => {

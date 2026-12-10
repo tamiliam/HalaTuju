@@ -42,7 +42,7 @@ it('the assigned reviewer reads the notes and gets the Reply box (#73)', async (
 })
 
 it('QC reads the notes, with no box', async () => {
-  const { api } = renderCockpit({ role: 'qc', stage: 'interviewing' })
+  const { api } = renderCockpit({ role: 'reviewer', stage: 'interviewing' })
   api.getReviewerNotes.mockResolvedValue({ ...NOTES, viewer: 'reader', can_add: false })
   expect(await screen.findByText('Please ask about the older brother.')).toBeTruthy()
   expect(screen.queryByText(`${P}.introReader`)).toBeNull()

@@ -95,12 +95,12 @@ export const roleOrgAdmin: ManualChapter = {
         that name. <strong>Mark as handled</strong> clears it, and a new concern raises it again. Nobody is
         emailed when a mentor logs a meeting.</p>
         <p className="mt-2"><strong>Staff who also mentor:</strong> on Team &rarr; Mentors, <strong>Add
-        Mentor</strong> lists your organisation admins, admins, reviewers and QC who are not
-        mentors yet (never finance). They keep their role and every page, and gain My students and a Mentoring
+        Mentor</strong> lists your organisation admins, admins and reviewers who are not
+        mentors yet. They keep their role and every page, and gain My students and a Mentoring
         card on their profile; no email is sent, so tell them yourself. Their row&rsquo;s &ldquo;Also in&rdquo;
         names their other tables. <strong>Stop mentoring</strong> ends their mentoring and leaves their staff sign-in
         alone; <strong>Mentor again</strong> (under Inactive) brings it back, with no students. Revoking them,
-        cancelling their invitation or switching them to Finance also ends it, and restoring them does not bring
+        or cancelling their invitation also ends it, and restoring them does not bring
         it back. Once they have mentored anybody they can be revoked, never deleted.</p></>
       ),
     },
@@ -112,8 +112,8 @@ export const roleOrgAdmin: ManualChapter = {
         <strong> Admin</strong>, a <strong>Reviewer</strong>, a <strong>Mentor</strong>, a <strong>Source</strong> or
         a <strong>Sponsor</strong>. Someone newly invited as an Admin starts with <em>Applications</em> and <em>View
         scholars</em> (reading every scholar&rsquo;s file); you switch on <em>Manage scholar files</em> and more
-        admin permissions on Team once they have joined. There is no separate &ldquo;View-only
-        admin&rdquo;, &ldquo;Finance&rdquo; or &ldquo;QC&rdquo; any more: a finance person is an Admin with
+        admin permissions on Team once they have joined. There is no separate
+        &ldquo;Finance&rdquo; or &ldquo;QC&rdquo; role: a person who approves money is an Admin with
         <em> Approve payment runs</em>, and a QC person is a Reviewer with <em>Quality check</em>.
           <span className="mt-2 block"><strong>Team</strong> has a table for each hat &mdash;
           <strong> Admins</strong>, <strong>Reviewers</strong> and <strong>Mentors</strong> &mdash; and one person can
@@ -144,7 +144,7 @@ export const roleOrgAdmin: ManualChapter = {
           concerns raised and still open, and each scholar&rsquo;s standing &mdash; never the meeting notes, which
           stay on each scholar&rsquo;s file.</span>
           <span className="mt-2 block"><strong>Team &rarr; Emails</strong> has three sections. <strong>Admin
-          emails</strong> lists what your admins are sent today &mdash; the payment run approval and finance check,
+          emails</strong> lists what your admins are sent today &mdash; the payment run approval and check,
           the payment instruction to Vircle, questions and quotes on your requests, a badly overdue verdict,
           agreements waiting for countersignature and fully signed, invoices and receipts &mdash; with when each is
           sent and who receives it; their wording cannot be edited yet. <strong>Reviewer emails</strong> are the
@@ -327,7 +327,7 @@ export const roleOrgAdmin: ManualChapter = {
         <strong> general admin</strong> records it against the gift with the bank transfer reference and signs as
         recorder. <strong>You countersign</strong> — and only then is that money spendable on a student. Every
         signature must be a different person and each typed name must match that account&rsquo;s name exactly. If
-        your organisation has a <strong>finance admin</strong> there is a middle step, and until they have checked
+        an admin holds the <strong>Check payment runs</strong> switch there is a middle step, and until they have checked
         it you will see &ldquo;waiting for the finance check&rdquo; instead of a countersign button. (Credits
         keep this chain; payment runs changed in October 2026 &mdash; see Payment runs.)
         <br /><br />
@@ -428,7 +428,7 @@ export const roleOrgAdmin: ManualChapter = {
         dash until QC has accepted one of that reviewer&rsquo;s cases. An <strong>AI score</strong> card (the score and how many
         applications it covers) is the last card with the Applications figures here, and the last card in the
         row at the top of the Programmes page. Super admins, organisation admins, admins who see every case and
-        QC see the block (QC does not get the card on an Overview); reviewers, finance, partners and mentors see neither.
+        reviewers with Quality check see the block (they do not get the card on an Overview); other reviewers, partners and mentors see neither.
         <strong> AI prediction</strong> is also a switch in Customise, and the card follows it. Anyone who holds
         the settings permission that opens Customise can switch it on or off, even if they cannot see AI data
         themselves: they see only the switch, never the AI data, as with the other five switches. Each layout has
@@ -509,7 +509,7 @@ export const roleOrgAdmin: ManualChapter = {
         <>Each month a payment run is built in <strong>Payments</strong>. It lists the students
         who qualify for that month, with the amount each is due, and greys out the rest with the reason (no
         eWallet confirmed yet, already paid this month, no balance left, and so on). A general admin prepares
-        and signs it, then your <strong>finance admin approves</strong> it. Only at that approval is the payment
+        and signs it, then an admin with the <strong>Approve payment runs</strong> switch approves it. Only at that approval is the payment
         instruction emailed to Vircle with the file attached — nothing moves before that. You still create, edit
         and cancel runs, and you still put the organisation&rsquo;s money into Vircle (outside HalaTuju); what
         changed in October 2026 is that you <strong>no longer countersign</strong> each run. You are still
@@ -523,10 +523,10 @@ export const roleOrgAdmin: ManualChapter = {
       title: 'Who approves, and what breaks a signature',
       body: (
         <>Every signature on a run must belong to a <strong>different person</strong>, and each typed name must
-        match that account&rsquo;s name exactly. The approver is your <strong>finance admin</strong>; you can
-        appoint one yourself from <strong>Invitations</strong>, inviting them as <strong>Finance</strong>, and the
-        moment their account is active they approve &mdash; including a run already waiting. <strong>You approve a
-        run only when nobody else can</strong>: you have no active finance admin, the only one has not yet
+        match that account&rsquo;s name exactly. The approver is an admin who holds the <strong>Approve payment runs</strong> switch; you
+        give it to an Admin on <strong>Team</strong>, and the moment it is on they approve &mdash; including a run
+        already waiting. <strong>You approve a
+        run only when nobody else can</strong>: nobody else holds that switch, the only one has not yet
         signed in to HalaTuju, or the only one has already signed that run. The run then tells you so above the approve box, and the &ldquo;ready&rdquo; email comes
         to you. <strong>Editing a run after any signature returns it to draft and clears every signature
         collected so far</strong> — deliberately, so nobody signs one list and a different one goes out.</>
@@ -569,7 +569,7 @@ export const roleOrgAdmin: ManualChapter = {
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li><strong>Reopening a recorded decision</strong> (and cancelling a reopen).</li>
             <li><strong>Setting the award amount</strong> — a reviewer recommends; the amount is fixed by
-            pathway. (The <strong>Finance</strong> role, which you can appoint yourself, approves payment runs —
+            pathway. (The <strong>Approve payment runs</strong> switch approves payment runs —
             it does not set award amounts.)</li>
             <li><strong>Countersigning the bursary agreement.</strong></li>
             <li><strong>Appointing another organisation admin, or adding an organisation</strong> — ask the

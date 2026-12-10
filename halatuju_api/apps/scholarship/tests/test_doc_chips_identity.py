@@ -188,3 +188,26 @@ class StandardTests(SimpleTestCase):
             for value in (NAME, NRIC, '1 TEST ROAD', '030303'):
                 with self.subTest(value=value):
                     self.assertNotIn(value, payload)
+
+
+class V11IcRowsTests(SimpleTestCase):
+    """Request #90 P2a: key document v1.1 (request #90). An unreadable must-have value is red; the live
+    ``ic_rows`` keeps owner A's amber until P2b."""
+
+    def test_unreadable_name_and_ic_no_are_red(self):
+        rows = I.v11_ic_rows(own(name='unreadable', nric='unreadable'))
+        self.assertEqual([(k, s) for k, s, _r, _c in rows], [('name', 'not'), ('ic_no', 'not')])
+        self.assertEqual([(k, s) for k, s, _r, _c in I.ic_rows(own(name='unreadable', nric='unreadable'))],
+                         [('name', 'partial'), ('ic_no', 'partial')])
+
+    def test_every_other_word_is_unchanged(self):
+        for name, nric in (('match', 'match'), ('partial', 'match'), ('mismatch', 'match'), ('', '')):
+            with self.subTest(name=name, nric=nric):
+                d = own(name=name, nric=nric)
+                self.assertEqual(I.v11_ic_rows(d), I.ic_rows(d))
+
+    def test_a_red_type_still_caps_with_its_own_reason(self):
+        rows = I.v11_ic_rows(own(name='unreadable', auth='not_ic'))
+        self.assertEqual(rows[0][:2], ('type', 'not'))
+        self.assertTrue(all(r[1] == 'not' and r[3] for r in rows[1:]))
+        self.assertEqual(I.ic_student_action('name', 'red', 'unreadable', False), 'reupload')

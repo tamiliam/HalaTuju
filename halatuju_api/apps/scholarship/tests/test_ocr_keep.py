@@ -272,6 +272,9 @@ class TestPrivate(_Base):
     READERS = {
         # #85: re-scores payslips on their stored text (in memory only, never printed), no read, no AI call.
         'scholarship/management/commands/rescore_salary_statutory.py': {'kept_texts'},
+        # Request #88 Part 2 Rule 2 (owner-approved spec): re-chips stored not_salary payslips that are payment
+        # vouchers, on their stored text in memory only (never printed), no read, no AI call.
+        'scholarship/management/commands/rechip_salary_vouchers.py': {'kept_texts'},
         # OCR-15: the one-off parent IC capture asks which documents already have text (ids only).
         'scholarship/management/commands/capture_parent_ic_text.py': {'ids_with_kept_text'},
         # OCR-16: the paid eval scores slips on their text and finds sample words (ids printed only).

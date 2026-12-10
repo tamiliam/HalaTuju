@@ -19,6 +19,14 @@ TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 SIGNED_IN = timezone.now()
 
 
+def _lead(permissions):
+    """An organisation admin, its list set in hand (a pure read). S6c (TD-632): the lead tier is the OPEN
+    Organisation admin membership, never the label, so the row is a saved, joined one (`make_admin`)."""
+    row = make_admin('org_admin', first_seen_at=SIGNED_IN)
+    row.permissions = permissions
+    return row
+
+
 class Resolve(TestCase):
     def test_null_is_the_preset_of_the_role(self):
         for role, preset in sp.PRESETS.items():
@@ -77,16 +85,14 @@ class Resolve(TestCase):
         # Migration 0098 REPLACED every org admin's list first, so a leftover payment key is gone before it
         # could be read (`test_m3_nobody_changes`). S2 / M4a: `manage_team` (O15) comes with Organisation
         # admin powers (`organisation.admin`, `holds_org_admin_powers`), no longer with the role alone.
-        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='org_admin',
-                         permissions=['payments_approve', 'payments_check', sp.ORG_ADMIN_KEY])
+        a = _lead(['payments_approve', 'payments_check', sp.ORG_ADMIN_KEY])
         self.assertEqual(a.permission_set, ('payments_check', 'payments_approve', 'manage_team'))
         self.assertFalse(sp.is_custom(a))
         self.assertTrue(sp.is_lead_tier(a))
-        b = PartnerAdmin(first_seen_at=SIGNED_IN, role='org_admin',
-                         permissions=['review', 'see_all', 'manage_team', sp.ORG_ADMIN_KEY])
+        b = _lead(['review', 'see_all', 'manage_team', sp.ORG_ADMIN_KEY])
         self.assertEqual(b.permission_set, ('review', 'see_all', 'manage_team'))   # never stored: the powers
         self.assertFalse(sp.is_custom(b))
-        off = PartnerAdmin(first_seen_at=SIGNED_IN, role='org_admin', permissions=['review', 'see_all', 'manage_team'])
+        off = _lead(['review', 'see_all', 'manage_team'])
         self.assertEqual(off.permission_set, ('review', 'see_all'))                # powers off: no manage_team
         self.assertFalse(sp.holds_org_admin_powers(off))
         for row in (PartnerAdmin(first_seen_at=SIGNED_IN, role='admin', permissions=[sp.ORG_ADMIN_KEY]),
@@ -95,7 +101,7 @@ class Resolve(TestCase):
         # NULL (an invitation the old image wrote) or a non-list: the stored set, fail-safe.
         for junk in (None, {'review': True}, 'review'):
             with self.subTest(junk=str(junk)):
-                self.assertEqual(PartnerAdmin(first_seen_at=SIGNED_IN, role='org_admin', permissions=junk).permission_set,
+                self.assertEqual(_lead(junk).permission_set,
                                  sp.preset_for('org_admin'))
         self.assertEqual(sp.preset_for('org_admin'), sp._ordered((*sp.ORG_ADMIN_KEYS, *sp.LEAD_BY_ROLE)))
         self.assertEqual(sp.LEAD_BY_ROLE, ('manage_team',))

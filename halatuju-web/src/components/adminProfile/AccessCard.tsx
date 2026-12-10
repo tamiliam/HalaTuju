@@ -2,6 +2,7 @@
 
 import { accessLines } from '@/lib/profileCards'
 import { CardFrame, type CardProps } from './shared'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * "Your access" — READ ONLY, everyone: the role, the organisation (or source, or referral partner),
@@ -12,7 +13,7 @@ import { CardFrame, type CardProps } from './shared'
 export default function AccessCard({ state }: CardProps) {
   const { t, me, role, isSuper, permissions, staffMentor } = state
   // S7d: a staff member who also mentors reads "<Role> · Mentor" (the StaffMentorProfile board).
-  const roleWord = role ? t(`admin.role.${role}`) : ''
+  const roleWord = role ? t(`admin.role.${teamLabelRole(role)}`) : ''
   const rows: [string, string][] = [[t('admin.roleLabel'),
     staffMentor ? t('admin.mentors.profile.accessMentor', { role: roleWord }) : roleWord]]
   if (me?.source) rows.push([t('admin.myProfile.source'), me.source.name])

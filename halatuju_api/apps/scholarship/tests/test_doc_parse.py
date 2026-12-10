@@ -538,7 +538,9 @@ class TestElectricityFormatAS6(SimpleTestCase):
         from apps.scholarship.income_engine.utilities import _bill_as_of
         r = parse_by_labels('electricity_bill', _TNB)
         self.assertEqual(_bill_as_of(r), (2026, 5))
-        self.assertEqual(_bill_as_of({**r, 'bill_date': ''}), (2026, 4))   # the old dating
+        # No bill_date: the period '04.04.2026 - 03.05.2026' is a numeric range within the TD-807
+        # cap, so since #88 Part 2 Rule 4 it reads its later end (May), not its start (April).
+        self.assertEqual(_bill_as_of({**r, 'bill_date': ''}), (2026, 5))
 
 
 # A KWSP "Penyata Ahli": name after SULIT…, fixed labels, CARUMAN rows (latest = monthly).

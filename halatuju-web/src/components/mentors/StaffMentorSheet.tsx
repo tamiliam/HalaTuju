@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Sheet from '@/components/Sheet'
 import { addStaffMentor, getStaffMentorCandidates, mentorAction, type MentorRow, type StaffCandidate } from '@/lib/admin-api'
+import { teamLabelRole } from '@/lib/staffRole'
 
 type T = (k: string, vars?: Record<string, string>) => string
 
@@ -120,7 +121,7 @@ export default function StaffMentorSheet({ open, token, t, onClose, onAdded, ret
                     </span>
                   )}
                   <span className="rounded-full bg-ground-100 px-2.5 py-0.5 text-xs text-ground-700">
-                    {t(`admin.role.${s.role}`)}
+                    {t(`admin.role.${teamLabelRole(s.role)}`)}
                   </span>
                 </span>
               </button>

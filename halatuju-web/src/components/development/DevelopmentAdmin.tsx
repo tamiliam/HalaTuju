@@ -14,6 +14,7 @@ import TableFrame, { TH } from '@/components/admin/TableFrame'
 import PanelTabs from '@/components/admin/PanelTabs'
 import ModuleForm from './ModuleForm'
 import { audienceLabel, contentsLabel, giftHref } from './shared'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * Programme → **Development** (student maintenance S10, 2026-11-02; the ModulesAdmin board): short modules that
@@ -140,7 +141,7 @@ export default function DevelopmentAdmin({ programme }: { programme?: string }) 
                         <span className="break-words font-medium text-ground-900">{m.title}</span>
                         <span className="block text-xs text-ground-500">
                           {[contentsLabel(t, m),
-                            by ? (m.author.role ? t(`${K}.byRole`, { name: by, role: t(`admin.role.${m.author.role}`) })
+                            by ? (m.author.role ? t(`${K}.byRole`, { name: by, role: t(`admin.role.${teamLabelRole(m.author.role)}`) })
                               : t(`${K}.by`, { name: by })) : '',
                             m.locked ? t(`${K}.started`) : ''].filter(Boolean).join(' · ')}
                         </span>

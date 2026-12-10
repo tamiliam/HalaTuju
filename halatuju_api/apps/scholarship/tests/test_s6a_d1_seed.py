@@ -262,7 +262,7 @@ class D1NeverOverwritesAnEditTest(TestCase):
         self.assertEqual(PartnerAdmin.objects.get(pk=self.target.pk).permissions, ['review', 'qc'])
         self.assertFalse(StaffPermissionChange.objects.filter(target_id=self.target.pk).exists())
         self.assertEqual(dict(report['filled']), {'qc': 1})
-        self.assertEqual(PartnerAdmin.objects.get(pk=self.other.pk).permissions, list(sp.preset_for('qc')))
+        self.assertEqual(PartnerAdmin.objects.get(pk=self.other.pk).permissions, list(sp.LEGACY_PRESETS['qc']))   # S6c: frozen
 
     def test_a_json_null_is_filled_like_a_sql_null(self):
         from django.db.models import JSONField, Value
@@ -282,6 +282,9 @@ class DeployOrderSqlTest(TestCase):
             text = fh.read()
         found = dict(re.findall(r"WHEN '(\w+)'\s+THEN '(\[[^']*\])'::jsonb", text))
         want = {role: list(sp.preset_for(role)) for role in sp.TEAM_ROLES}
+        # S6c (TD-663): D1's SQL also spelt the two retired labels; they are compared with their frozen copy
+        # (`LEGACY_PRESETS`, what D1 wrote for them), never edited out of the history.
+        want.update({role: list(keys) for role, keys in sp.LEGACY_PRESETS.items()})
         want[sp.LEAD_ROLE] = list(v2.ORG_ADMIN_FULL)
         self.assertEqual({role: json.loads(keys) for role, keys in found.items()}, want)
         self.assertIn("'edit_null'", text)

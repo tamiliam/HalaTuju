@@ -52,13 +52,15 @@ class DeclaredGapsBase(TestCase):
     def setUpTestData(cls):
         cls.cohort = make_cohort(year=2026)
 
-    def _app(self, *, declared=None, route='salary', members=('father',)):
+    def _app(self, *, declared=None, route='salary', members=('father',), mother_occupation='homemaker'):
+        # Family list: the family answers decide who earns, so a test that wants the mother's
+        # declared amount read passes an earning code for her (a homemaker's amount is dropped).
         return make_application(
             'submitted', cohort=self.cohort, student=make_student(name=STUDENT_NAME),
             income_route=route, income_earner='', income_working_members=list(members),
             income_declared=dict(declared or {}),
             father_name=FATHER_NAME, father_occupation='private',
-            mother_name='Kamala A/P Suppiah', mother_occupation='homemaker',
+            mother_name='Kamala A/P Suppiah', mother_occupation=mother_occupation,
             other_family_members=[], siblings_in_school=0, siblings_in_tertiary=0)
 
     def _doc(self, app, doc_type, member='father', *, fields=None, authenticity=None,
@@ -183,7 +185,9 @@ class TestTheShortCircuits(DeclaredGapsBase):
     current STR NOR a payslip. Do not "complete" either early return (`docs/decisions.md`)."""
 
     def test_a_valid_str_accepts_every_declared_amount_at_once(self):
-        app = self._app(declared={'father': 1200, 'mother': 800}, members=('father', 'mother'))
+        app = self._app(declared={'father': 1200, 'mother': 800}, members=('father', 'mother'),
+                        mother_occupation='private')
+        self.assertEqual(self.gaps(app), [{'member': 'father'}, {'member': 'mother'}])  # both read
         self._str(app)
         self.assertIs(income_engine.has_valid_str(app), True)
         self.assertEqual(self.gaps(app), [])
@@ -204,7 +208,7 @@ class TestPerMember(DeclaredGapsBase):
 
     def test_the_fathers_payslip_does_not_answer_for_the_mother(self):
         app = self._app(declared={'father': 1200, 'mother': 700},
-                        members=('father', 'mother'))
+                        members=('father', 'mother'), mother_occupation='private')
         self._doc(app, 'salary_slip', fields=_SLIP_FIELDS)          # father's
         self.assertEqual(self.gaps(app), [{'member': 'mother'}])
 
@@ -213,7 +217,8 @@ class TestPerMember(DeclaredGapsBase):
         # household letter for every earner, and the owner's line on the student's screen says
         # so out loud — "One letter is enough for the whole family."
         app = self._app(declared={'father': 1200, 'mother': 700},
-                        members=('father', 'mother'))
+                        members=('father', 'mother'), mother_occupation='private')
+        self.assertEqual(self.gaps(app), [{'member': 'father'}, {'member': 'mother'}])  # both read
         self._doc(app, 'income_support_doc', member='',
                   fields={'employer': 'Kedai Runcit Aman'}, student_verdict='ok')
         self.assertEqual(self.gaps(app), [])

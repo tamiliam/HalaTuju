@@ -367,7 +367,10 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     person who has joined holds them. ``joined=False`` makes the row with NO membership (an invitee written
     before S6b, or a key-holder never added: owner Q8). A bare invitee (role ``member``) has none either way.
     """
-    if role not in dict(PartnerAdmin.ROLE_CHOICES):
+    from apps.courses.staff_permissions import LEGACY_LABELS
+    # S6c: a RETIRED label (`finance`, `qc`) is no choice any more, but a leftover row may still carry one
+    # until the D3 data step relabels it (`retire_legacy_labels`): the fixture makes that row on purpose.
+    if role not in dict(PartnerAdmin.ROLE_CHOICES) and role not in LEGACY_LABELS:
         raise _StageError(
             f'unknown admin role {role!r}; PartnerAdmin.ROLE_CHOICES are: '
             f'{", ".join(code for code, _ in PartnerAdmin.ROLE_CHOICES)}')

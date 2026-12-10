@@ -266,6 +266,25 @@ PER-EARNER ways and nothing else (a usable payslip · a readable EPF · a declar
 supporting letter that READ), and `unusable` names a document that was sent and cannot carry the
 income, in a stable code (`not_salary` · `no_value` · `letter_unread` · `no_declared_amount`).
 
+**A payment voucher is an informal payslip** (request #88 Part 2, salary_doc 1.4.0,
+`genuineness/salary_doc.voucher_markers`): a voucher title, a salary/wage word, a payee, a month and an
+amount, with no EPF statement / STR / bank / utility bill / invoice / official receipt marker, reads
+`suspect` / `informal`, so the informal approval rule (`income_declaration`) applies, even under a
+government letterhead. It is never a formal family and never an EPF statement. The wage word must sit in
+the payment description, the month must be a month-year (never a full date), a bare name label is not a
+payee, and aid, claim, advance, loan and bank-receipt papers are never vouchers. On the no-wage path the
+payment must be a monthly wage (never a bonus, arrears, overtime, dividend, EPF withdrawal, zakat, gift or
+repair job). **An aid voucher is never salary proof:** a voucher-titled document carrying an aid / claim /
+loan / refund / zakat / gift marker, with fewer than 2 statutory words, is `not_salary` even when it prints
+a wage label such as ELAUN; any voucher-titled informal read (`markers.voucher_title`) keeps the approval
+rule under any letterhead. `rechip_salary_vouchers` re-chips stored slips on OPEN cases BEFORE award only:
+the command itself sends nothing and re-runs no verdict; each moved document then gets one paid approval
+re-read in the hourly sweep, and any asks follow on the case's next open. Stored informal rows that would
+now read not_salary are only counted (owner decision). A multi-month period is dated by its latest month
+within the TD-807 two-month cap (`income_engine.utilities._parse_billing_month`: named ranges, numeric
+ranges with a range word between the dates, and month-name lists; each month name with its own year); a
+wider span reads its START month with that month's own year, never its end.
+
 **⚠ AN STR IS NEVER A PER-EARNER WAY.** An STR is evidence about the HOUSEHOLD: it clears the
 submission gate and settles the verdict by precedence, and a working adult's income proof is
 ADDITIONAL to it (owner 2026-09-19, `docs/decisions.md`). This function has NO STR arm, and that

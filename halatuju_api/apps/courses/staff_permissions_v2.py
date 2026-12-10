@@ -165,8 +165,11 @@ TABLE_GRANTS = {staff_tables.ADMINS: ORG_READ_V2}
 ADMIN_PRESET_V2 = tuple(k for k in CATALOGUE_V2 if k in {*ORG_READ_V2, *ADMIN_WORK_V2})
 
 #: M2b: each label's v2 part — what migration 0097 stored for it, what `preset_diff` / `table_presets`
-#: compare a stored v2 part with. `finance` read the organisation through its Admins seat, nothing more.
-V2_PRESETS = {'admin': ADMIN_PRESET_V2, 'finance': ORG_READ_V2}
+#: compare a stored v2 part with. S6c: `finance` is retired (TD-663); a leftover row is read as `admin`.
+V2_PRESETS = {'admin': ADMIN_PRESET_V2}
+#: S6c: a leftover retired label's v2 part, frozen (what 0097 stored for it): a leftover row is weighed against
+#: what its own label held (`staff_permissions.is_custom` / `preset_diff`), as at S6b — display only.
+LEGACY_V2_PRESETS = {'finance': ORG_READ_V2}
 
 #: M2b D3: never offered to anyone but the lead tier, not even after M3 (refused with its own code).
 #: `manage_team` (an old key) is lead-tier only already (`staff_permissions.LEAD_TIER_ONLY`).
@@ -350,7 +353,7 @@ def effective_v2_on_record(admin):
     if not getattr(admin, 'is_active', True):
         return ()
     lead = sp.is_lead_tier(admin)
-    if not lead and admin.role not in sp.TEAM_ROLES:
+    if not lead and sp.label_of(admin.role) not in sp.TEAM_ROLES:   # S6c: a leftover retired label
         return ()
     held = set(through_aliases(sp.on_record(admin)))
     if staff_tables.in_admins(admin):     # the one table that grants page keys (no mentor query)

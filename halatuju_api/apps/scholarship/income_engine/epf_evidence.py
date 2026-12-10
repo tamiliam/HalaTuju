@@ -74,9 +74,15 @@ def slip_epf_evidence(application, member):
     'unknown' when no slip has been scored (a legacy doc, or a read that failed): we cannot tell, so
     the caller keeps today's behaviour rather than silently dropping a legitimate ask. Only a
     POSITIVE read of a slip with no KWSP line suppresses.
+
+    A slip too old to count for a recently unemployed member (``freshness.slip_too_old_for_member``)
+    counts for nothing here either (job-list split, review round 2, S2).
     """
+    from .freshness import slip_too_old_for_member
     seen = False
     for doc in _cluster_docs(application, member, 'salary_slip'):
+        if slip_too_old_for_member(application, doc, member=member):
+            continue
         markers = ((_doc_authenticity(doc) or {}).get('markers') or {})
         if 'kwsp' not in markers:
             continue                      # unscored, or scored before the marker existed
@@ -122,12 +128,20 @@ def employed_epf_members(application):
             if role in ('guardian', 'brother', 'sister') and role not in seen:
                 seen.add(role)
                 members.append(role)
+    from .freshness import slip_too_old_for_member
+    from ..family import BENEFIT_OCC
+    from ..family_earners import reads_before_job_split
+    old_case = reads_before_job_split(application)       # as on live: an old case, or the dry run's before
     for member in members:
         occ = check2_member_occupation(application, member)   # pick 4a: studying sibling aside
         if not occ or occ in _NON_EARNING_OCC:
             continue
-        has_slip = docs.filter(doc_type='salary_slip', household_member__in=[member, ''],
-                               superseded_at__isnull=True).exists()
+        if occ in BENEFIT_OCC and not old_case:
+            continue      # job-list split (R1): plain retired / unable earns nothing on a new case
+        # Review round 2 (S2): a slip too old to count for a recently unemployed member is no slip.
+        has_slip = any(not slip_too_old_for_member(application, d, member=member)
+                       for d in docs.filter(doc_type='salary_slip', household_member__in=[member, ''],
+                                            superseded_at__isnull=True))
         has_epf = docs.filter(doc_type='epf', household_member__in=[member, ''],
                               superseded_at__isnull=True).exists()
         if not has_slip or has_epf:

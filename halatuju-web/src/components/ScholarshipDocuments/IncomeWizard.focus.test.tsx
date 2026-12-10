@@ -68,8 +68,9 @@ describe('TD-288 — the income wizard keeps focus on the pill that was pressed'
     await press(no)
     expect(no.isConnected).toBe(true)
     expect(document.activeElement).toBe(no)
-    // the control: the answer did land (the salary route's question replaced the STR one)
-    expect(screen.getByText(`${W}.q2Multi`)).toBeTruthy()
+    // the control: the answer did land (the salary route's earner list replaced the STR question;
+    // family list P4: a list read from "Your story", no longer the q2Multi tick question)
+    expect(screen.getByText('scholarship.docs.income.earnersTitle')).toBeTruthy()
     expect(screen.queryByText(`${W}.q2Str`)).toBeNull()
   })
 })

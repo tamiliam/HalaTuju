@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 from ..family import PROFESSION_CODES, form_guardians_shape
+from ..family_earners import switch_is_worked_out, switch_roles
 from ..models import FundingNeed, ScholarshipApplication
 
 
@@ -124,7 +125,15 @@ class IncomeRouteSwitchSerializer(serializers.Serializer):
         if route == 'str' and not data.get('income_earner'):
             raise serializers.ValidationError(
                 {'income_earner': 'Choose whose income the STR is in (father / mother / guardian).'})
-        if route == 'salary':
+        application = self.context.get('application')
+        if route == 'salary' and application is not None and switch_is_worked_out(application):
+            # Family list P2: the list comes from Your story; the browser's ticks are ignored,
+            # except on an old case, where a tick for a retired or unable member counts
+            # (switch_roles, owner ruling "old b", review round 2).
+            if not switch_roles(application, data.get('income_working_members') or []):
+                raise serializers.ValidationError({'income_working_members': (
+                    'Your family details list no one who works. Add them in Your story first.')})
+        elif route == 'salary':
             members = data.get('income_working_members') or []
             if not members:
                 raise serializers.ValidationError(
@@ -180,6 +189,11 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
         required=False, allow_null=True, min_value=0, max_value=20)
     siblings_in_tertiary = serializers.IntegerField(
         required=False, allow_null=True, min_value=0, max_value=20)
+    # Family list P1: the sibling split. Sending "finished" makes the row version 2 (on save).
+    siblings_finished_tertiary = serializers.IntegerField(
+        required=False, allow_null=True, min_value=0, max_value=20)
+    siblings_finished_away = serializers.IntegerField(
+        required=False, allow_null=True, min_value=0, max_value=20)
     # ── Structured family roster (redesign 2026-06). first_in_family +
     #    parents_occupation above are DERIVED from these on save, so the form no
     #    longer sends them. occupation_other only matters when occupation == 'other'.
@@ -212,6 +226,17 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
 
     def validate_mother_name(self, value):
         return self._validate_person_name(value)
+
+    def validate(self, attrs):
+        """Family list P1, read against the stored application (``context['application']``) by
+        ``family.family_save_errors``, the rule every door shares: the moved-out count may not pass
+        the finished count; on a save from the new web only, a family member ADDED now needs a name
+        (an old web's save passes as before; entries saved before names were asked still pass)."""
+        from .. import family
+        errors = family.family_save_errors(attrs, self.context.get('application'))
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
     def validate_income_declared(self, value):
         bad = sorted(set(value) - self._VALID_MEMBERS)

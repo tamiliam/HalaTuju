@@ -132,11 +132,9 @@ def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='
 
 _PARTNER_ROLE_LABELS = {
     'admin': 'an administrator',
-    'finance': 'a finance administrator',
     'org_admin': 'an organisation administrator',
     'partner': 'a partner organisation representative',
     'reviewer': 'a reviewer',
-    'qc': 'a quality-control reviewer',
     'super': 'a super administrator',
 }
 
@@ -279,7 +277,8 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
     `programme_name` — never a literal.
     """
     who = name or 'there'
-    role_label = _PARTNER_ROLE_LABELS.get(role, 'a team member')
+    from apps.courses.public import staff_permissions   # S6c: a retired label reads as its successor
+    role_label = _PARTNER_ROLE_LABELS.get(staff_permissions.label_of(role), 'a team member')
     frontend = _P.frontend_url
     link = f'{frontend}/admin/login'
     org = _P.org_short_name

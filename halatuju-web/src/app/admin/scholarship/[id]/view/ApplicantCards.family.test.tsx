@@ -118,7 +118,8 @@ describe('ApplicantCards — the "Household earners" line (TD-962)', () => {
     expect(section().queryByText(/familyAnswers\.earners/)).toBeNull()
   })
 
-  it('keeps the tick warnings as they are, with no line', () => {
+  // Family list (request #84's tick check is replaced): the card shows no tick warning any more.
+  it('shows no tick warning even if an older API still sends them, with no line', () => {
     renderCard({
       ...FAMILY, income_route: 'salary', income_working_members: ['father', 'brother'],
       earner_tick_warnings: [
@@ -126,8 +127,9 @@ describe('ApplicantCards — the "Household earners" line (TD-962)', () => {
         { member: 'brother', kind: 'not_listed' },
       ],
     } as Partial<AdminScholarshipDetail>)
-    expect(section().getByTestId('earner-tick-warning-father').textContent).toContain('familyAnswers.tickDisagrees')
-    expect(section().getByTestId('earner-tick-warning-brother').textContent).toContain('familyAnswers.tickNotListed')
+    expect(section().queryByTestId(/earner-tick-warning/)).toBeNull()
+    expect(screen.getByTestId('family-answers').textContent).not.toContain('tickDisagrees')
+    expect(screen.getByTestId('family-answers').textContent).not.toContain('tickNotListed')
     expect(line()).toBeNull()
   })
 })

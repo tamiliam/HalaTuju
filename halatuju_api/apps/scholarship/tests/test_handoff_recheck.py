@@ -107,7 +107,10 @@ class TestCompletenessUntouched(SimpleTestCase):
     """⛔ `services/completeness.py` is DO NOT CHANGE; the hand-off rule lives beside it, not in it.
     If this fails you edited it: that needs the owner (H8 ruling), never a re-pin to make this pass."""
 
-    PINNED = 'a48c906196f91517c55e804f2603fd949e4959e11d44300305bd96fe9ccfd519'
+    # Re-pinned once: the owner allowed this one change on 8 Dec 2026 (H8 ruling "allow", via the
+    # lead): the family part is done only after the siblings-finished answer; any further change
+    # still needs the owner.
+    PINNED = '6e74063394cf04cc3776b9d892faab6311720daf6617d7401b893013270bcf96'
 
     def test_completeness_py_is_byte_for_byte_unchanged(self):
         path = Path(__file__).resolve().parents[1] / 'services' / 'completeness.py'

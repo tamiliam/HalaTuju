@@ -73,8 +73,15 @@ def earner_monthly_income(application, member):
     (``declared_str`` — the STR is the means-test) OR a supporting income document backs it
     (``declared_evidenced``); otherwise it is UNPROVEN — returns ``(None, 'declared_unproven')``
     so per-capita stays 'not all known' and the headroom band falls to Unsure until evidence
-    lands (never inflates income on an unbacked self-report)."""
+    lands (never inflates income on an unbacked self-report).
+
+    Job-list split, review round 1 (F1): a recently unemployed member's slip older than 12 months
+    is missing paper (``freshness.slip_too_old_for_member``), so its pay is never his figure; the
+    EPF or a declared amount is read next, exactly as with no slip."""
+    from .freshness import slip_too_old_for_member
     for slip in _cluster_docs(application, member, 'salary_slip'):
+        if slip_too_old_for_member(application, slip, member=member):
+            continue
         f = _doc_fields(slip)
         amt = _salary_monthly_amount(f)
         if amt:
@@ -99,9 +106,13 @@ def slip_epf_divergence(application, member):
     (contribution ÷ 0.24). Returns ``{slip, epf_implied, ratio}`` only when they diverge
     beyond the generous ``_SLIP_EPF_LO``–``_SLIP_EPF_HI`` band, else None (also None when
     either figure is missing). A SOFT officer signal — overtime / late pay routinely move
-    the two apart, so it is a 'verify at interview' nudge, never a gate."""
+    the two apart, so it is a 'verify at interview' nudge, never a gate. A slip too old to count
+    for a recently unemployed member (``freshness.slip_too_old_for_member``) is left out."""
+    from .freshness import slip_too_old_for_member
     slip = None
     for s in _cluster_docs(application, member, 'salary_slip'):
+        if slip_too_old_for_member(application, s, member=member):
+            continue
         amt = _parse_rm(_doc_fields(s).get('gross_income') or _doc_fields(s).get('net_income'))
         if amt:
             slip = amt

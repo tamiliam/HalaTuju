@@ -1259,6 +1259,14 @@
       "story": {
         "langNote": "Ceritakan tentang diri anda dengan kata-kata sendiri — dalam Bahasa Melayu, Bahasa Inggeris, atau Tamil, mana-mana yang anda lebih selesa. Tiada jawapan yang salah.",
         "soiNote": "Ada lebih banyak yang ingin disampaikan? Anda boleh memuat naik Penyataan Niat dalam langkah Dokumen.",
+        "dropNote": {
+          "one": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {role} anda, {name}. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "many": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {names}. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "noName": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {role} anda. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "pair": "{role} anda {name}",
+          "pairNoName": "{role} anda",
+          "and": "dan"
+        },
         "cardA": {
           "title": "Tentang keluarga anda",
           "parentsHeading": "Ibu bapa atau penjaga anda",
@@ -1269,6 +1277,7 @@
           "profession": "Pekerjaan",
           "professionPlaceholder": "Pilih…",
           "otherSpecify": "Sila nyatakan",
+          "earnerPensionKept": "Pesara",
           "unemployed": {
             "since": "Sejak bila?",
             "reason": "Apa yang berlaku?",
@@ -1281,7 +1290,16 @@
           "siblingsHeading": "Adik-beradik anda",
           "siblingsSchool": "Di sekolah rendah atau menengah",
           "siblingsTertiary": "Di kolej atau universiti (sekarang atau sebelum ini)",
-          "siblingsHint": "Sila isi kedua-duanya — walaupun jawapannya 0.",
+          "siblingsHint": "Sila isi ketiga-tiganya — walaupun jawapannya 0.",
+          "addMemberTip": "Tambah hanya mereka yang masih tinggal di rumah keluarga anda, contohnya abang, kakak atau adik yang bekerja. Jangan tambah sesiapa yang sudah berpindah keluar.",
+          "memberName": "Nama (seperti dalam KP)",
+          "memberNameRequired": "Sila masukkan nama mereka seperti dalam KP.",
+          "recentUnemployedHint": "Muat naik slip gaji terakhir orang ini (tidak lebih daripada 12 bulan), atau penyata bayaran PERKESO, di bawah Pendapatan isi rumah.",
+          "siblingsTertiaryNow": "Di kolej atau universiti sekarang",
+          "siblingsTertiaryFinished": "Sudah tamat kolej atau universiti",
+          "siblingsFinishedHint": "Kira semua mereka, termasuk yang sudah berpindah keluar.",
+          "siblingsFinishedAway": "Daripada mereka, berapa orang sudah berpindah keluar dari rumah keluarga?",
+          "siblingsAwayTip": "Kira hanya mereka yang kini tinggal di tempat lain secara tetap, contohnya selepas berkahwin atau kerana bekerja.",
           "firstInFamilyNote": "Anda akan menjadi yang pertama dalam keluarga melanjutkan ke universiti.",
           "familyContext": "Ada apa-apa lagi tentang keluarga anda yang kami perlu tahu? (siapa yang menyara keluarga, sebarang penyakit atau kesusahan)",
           "familyContextPlaceholder": "Kami berpindah ke rumah nenek selepas bapa saya hilang kerja tahun lepas.",
@@ -1292,7 +1310,8 @@
           "group": {
             "employed": "Bekerja (formal)",
             "informal": "Bekerja sendiri / tidak formal",
-            "other": "Tidak bekerja / lain-lain"
+            "notWorkingIncome": "Tidak bekerja, ada pendapatan",
+            "notWorkingNoIncome": "Tidak bekerja, tiada pendapatan"
           },
           "role": {
             "brother": "Abang / Adik lelaki",
@@ -1333,13 +1352,21 @@
             "agent": "Ejen insurans / jualan",
             "odd_jobs": "Kerja sambilan / upah harian",
             "self_employed": "Bekerja sendiri / bebas",
+            "retired_pension": "Pesara, menerima pencen",
+            "unable_allowance": "Tidak dapat bekerja, menerima elaun (JKM / PERKESO)",
+            "unemployed_recent": "Menganggur, berhenti kerja dalam 12 bulan lepas",
             "homemaker": "Suri rumah",
-            "retired": "Pesara",
-            "unemployed": "Menganggur",
-            "unable": "Tidak dapat bekerja (penyakit / kurang upaya)",
+            "retired": "Pesara, tiada pencen",
+            "unemployed": "Menganggur lebih 12 bulan, tiada pendapatan",
+            "unable": "Tidak dapat bekerja, tiada elaun",
             "deceased": "Telah meninggal dunia",
             "no_contact": "Tiada hubungan",
             "other": "Lain-lain (nyatakan)"
+          },
+          "profOld": {
+            "retired": "Pesara",
+            "unemployed": "Menganggur",
+            "unable": "Tidak dapat bekerja (penyakit / kurang upaya)"
           }
         },
         "cardAddress": {
@@ -1501,27 +1528,22 @@
       },
       "income": {
         "title": "Bukti pendapatan isi rumah",
+        "earnersTitle": "Siapakah dalam isi rumah anda yang mempunyai pendapatan atau pencen?",
+        "earnersTip": "Senarai ini diambil daripada {story}: semua yang bekerja atau menerima pencen. Jika seseorang tiada lagi dalam senarai ini, kami masih menyimpan dokumennya, tetapi kami tidak menggunakannya.",
+        "earnersNone": "{story} tidak menyenaraikan sesiapa yang bekerja atau menerima pencen.",
+        "editStoryAsk": "Ada yang tertinggal atau salah?",
+        "editStoryLink": "Sunting {story}",
         "wizard": {
           "intro": "Beritahu kami tentang situasi keluarga anda. Lebih banyak yang anda kongsi, lebih cepat kami boleh meluluskan permohonan anda — dan kurang kemungkinan tertangguh.",
           "q1": "Adakah anda mempunyai dokumen STR (Sumbangan Tunai Rahmah)?",
           "q2": "Pendapatan siapa yang anda tunjukkan kepada kami?",
           "q2Str": "Dokumen STR siapa yang anda berikan?",
-          "q2Multi": "Pilih semua ahli isi rumah yang sedang bekerja (anda boleh pilih lebih daripada satu):",
           "member": {
             "father": "Bapa",
             "mother": "Ibu",
             "guardian": "Penjaga sah",
             "brother": "Abang",
             "sister": "Kakak"
-          },
-          "earnerCheck": {
-            "askNotWorking": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}.",
-            "askNotListed": "Anda menanda {who} sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini.",
-            "askCheck": "Sila semak. Jika butiran keluarga anda sudah lapuk, kemas kini juga. Kami meminta IC dan bukti pendapatan bagi setiap orang yang ditanda di sini.",
-            "confirm": "Ya, mereka bekerja",
-            "cancel": "Tidak, jangan tanda",
-            "noteNotWorking": "{who} ditanda sebagai bekerja, tetapi butiran keluarga anda menyatakan: {status}. Sila semak jawapan mana yang betul dan betulkan yang satu lagi.",
-            "noteNotListed": "{who} ditanda sebagai bekerja, tetapi butiran keluarga anda tidak menyenaraikan orang ini. Sila semak jawapan mana yang betul dan betulkan yang satu lagi."
           },
           "icHelp": {
             "father": "Gambar MyKad bapa anda. Kami menggunakannya untuk mengesahkan dokumen pendapatan yang biasanya dikeluarkan atas namanya.",
@@ -2083,7 +2105,6 @@
         "salary": "Kami tidak menerima STR"
       },
       "earnerQ": "STR didaftarkan atas nama siapa?",
-      "membersQ": "Siapa dalam isi rumah anda yang memperoleh pendapatan? Tandakan semua.",
       "member": {
         "father": "Bapa",
         "mother": "Ibu",
@@ -2095,7 +2116,8 @@
       "cancel": "Batal",
       "confirm": "Sahkan & kemas kini dokumen saya",
       "confirming": "Mengemas kini…",
-      "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi."
+      "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi.",
+      "nobodyWorks": "{story} tidak menyenaraikan sesiapa yang bekerja. Tambah orang yang bekerja dalam {story} dahulu."
     },
     "actionCentre": {
       "title": "Hampir siap, {name}",
@@ -4746,8 +4768,8 @@
         "reason": "Sebab: {reason}",
         "earners": "Pencari nafkah",
         "noEarner": "Tiada yang dinamakan",
-        "tickDisagrees": "Ditanda sebagai berpendapatan, tetapi butiran keluarga menyatakan: {status}",
-        "tickNotListed": "{role}: ditanda sebagai berpendapatan, tetapi tiada dalam butiran keluarga"
+        "siblingsAway": "Sudah berpindah: {n}",
+        "archived": "Diarkibkan (tiada dalam senarai keluarga)"
       },
       "call": {
         "needs": "Telefon dikongsi: hubungi ibu bapa",
@@ -5480,6 +5502,7 @@
             "letter_unread": "surat itu tidak dapat dibaca",
             "no_declared_amount": "tiada jumlah diisytiharkan untuk disokong",
             "suspect": "semakan ketulenannya menandakannya",
+            "too_old": "lebih lama daripada 12 bulan",
             "approval_no_header": "dokumen pendapatan tidak formal tanpa badan pengeluar (kepala surat)",
             "approval_no_approver": "dokumen pendapatan tidak formal yang tidak ditandatangani dan dicop oleh pengesah",
             "approval_no_header_approver": "dokumen pendapatan tidak formal tanpa badan pengeluar dan tanpa tandatangan atau cop pengesah",
@@ -6058,9 +6081,7 @@
       "viewer": "Pemerhati",
       "admin": "Pentadbir",
       "partner": "Rakan kongsi",
-      "qc": "Kawalan mutu",
       "org_admin": "Pentadbir organisasi",
-      "finance": "Pentadbir kewangan",
       "source_partner": "Sumber",
       "mentor": "Mentor",
       "member": "Ahli pasukan"
@@ -6263,7 +6284,7 @@
       "reviewer": "Jemput Penyemak"
     },
     "roleDesc": {
-      "admin": "Melihat setiap halaman — baca sahaja buat masa ini.",
+      "admin": "Prepares the money and reads the organisation's pages; the rest is set by their switches.",
       "partner": "Wakil organisasi — melihat pelajar organisasi mereka sahaja.",
       "reviewer": "Penyemak individu — melihat pemohon yang ditugaskan kepada mereka sahaja, dan membuat keputusan akhir."
     },
@@ -6338,13 +6359,11 @@
       "tenantAdminName": "Nama pentadbir",
       "tenantAdminEmail": "E-mel pentadbir",
       "createTenant": "Cipta organisasi",
-      "viewOnlyNote": "Anda mempunyai akses lihat sahaja kepada kakitangan organisasi anda. Minta pentadbir organisasi untuk menjemput atau menukar kakitangan.",
+      "viewOnlyNote": "You can see your organisation's staff but not change it. Ask an organisation admin to invite or change staff.",
       "lastOrgAdmin": "Ini satu-satunya pentadbir organisasi — lantik seorang lagi sebelum menarik balik yang ini.",
       "staffRole": {
         "reviewer": "Penilai",
-        "admin": "Pentadbir",
-        "qc": "Kawalan mutu",
-        "finance": "Kewangan"
+        "admin": "Pentadbir"
       },
       "sources": "Sumber",
       "sourcesSub": "Organisasi rujukan & senarai sumber borang permohonan"
@@ -8055,8 +8074,8 @@
           "invite_mentor": "Menjemput mentor"
         },
         "when": {
-          "invite_admin": "Dihantar apabila anda menambah seseorang sebagai pentadbir atau kewangan — dan setiap kali anda menekan Hantar Semula.",
-          "invite_reviewer": "Dihantar apabila anda menambah seseorang sebagai penilai atau QC — dan setiap kali anda menekan Hantar Semula.",
+          "invite_admin": "Sent when you add somebody as an admin — and again whenever you press Resend.",
+          "invite_reviewer": "Sent when you add somebody as a reviewer — and again whenever you press Resend.",
           "invite_source": "Dihantar apabila anda menjemput seseorang bagi sesuatu sumber — dan sekali lagi setiap kali anda menekan Hantar semula. Mereka log masuk untuk mengikuti pelajar mereka sendiri dan menjadi saksi kontrak.",
           "invite_sponsor": "Dihantar apabila anda menjemput seseorang menjadi penderma. Ia memautkan mereka ke pendaftaran biasa, di mana mereka tetap memberi persetujuan dan disaring.",
           "invite_mentor": "Dihantar apabila anda menjemput mentor — dan sekali lagi setiap kali anda menekan Hantar semula. Ini satu-satunya e-mel yang diterima oleh mentor."
@@ -9573,7 +9592,7 @@
         "active": "Mentor ini sudah aktif.",
         "generic": "Tindakan itu tidak berjaya. Cuba lagi.",
         "not_arrived": "Mentor ini tidak pernah log masuk. Jemput mereka sekali lagi dari Jemputan → Mentor.",
-        "not_eligible": "Kakitangan ini tidak boleh menjadi mentor (kewangan, telah ditarik balik, atau bukan peranan kakitangan).",
+        "not_eligible": "This staff member cannot mentor (revoked, or not a staff role).",
         "already_mentor": "Kakitangan ini sudah menjadi mentor.",
         "staff_mentor": "Mentor ini ialah kakitangan: gunakan Keluarkan daripada Mentor. Tambah Mentor boleh menambah mereka semula.",
         "not_staff": "Hanya bimbingan kakitangan boleh dihentikan dengan cara ini.",
@@ -9643,7 +9662,7 @@
         "title": "Tambah kakitangan sebagai mentor",
         "intro": "Mereka mengekalkan peranan dan semua yang boleh mereka lakukan sekarang. Mereka mendapat \"Pelajar saya\" dan kad Bimbingan pada profil mereka. Tiada e-mel dihantar — beritahu mereka sendiri.",
         "search": "Cari kakitangan",
-        "shown": "Ditunjukkan: pentadbir organisasi, pentadbir, penilai dan kawalan mutu organisasi ini yang bukan mentor sekarang, termasuk sesiapa yang telah dikeluarkan daripada Mentor (\"Pernah menjadi mentor\"). Pentadbir kewangan dan pentadbir utama tidak boleh menjadi mentor.",
+        "shown": "Shown: organisation admins, admins and reviewers of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Super admins cannot mentor.",
         "none": "Tiada kakitangan untuk ditambah.",
         "noMatch": "Tiada yang sepadan.",
         "add": "Tambah {name} sebagai mentor",

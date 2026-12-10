@@ -53,12 +53,17 @@ def _old_in_admins(a):
     return a.role in ('admin', 'finance') or bool(st.admin_keys(a))
 
 
+#: `staff_permissions.TEAM_ROLES` as it stood at M2b (S6c retired `finance` and `qc` from it; the OLD rule is
+#: frozen, or a pre-M2b finance row would be read by today's code on the "before" side).
+_OLD_TEAM_ROLES = ('admin', 'finance', 'qc', 'reviewer')
+
+
 def _old_effective(a):
     """`staff_permissions_v2.effective_v2` as it stood before M2b: the `admin` label granted the admin work
     pages (`LABEL_GRANTS`) and the label-or-key Admins seat granted the organisation read pages."""
     if a.role == sp.LEAD_ROLE and a.is_active and not a.is_super:
         return m4a_display(_old_lead_v2(a))        # unchanged by M2b (the M3a copy; M4a's display change)
-    if a.is_super or not a.is_active or a.role not in sp.TEAM_ROLES:
+    if a.is_super or not a.is_active or a.role not in _OLD_TEAM_ROLES:
         return v2.effective_v2(a)                  # unchanged by M2b: no stored-key branch reached
     held = set(v2.through_aliases(sp.resolve(a)))
     if _old_in_admins(a):

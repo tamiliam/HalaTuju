@@ -53,7 +53,10 @@ _ENGINE = re.compile(
     r'|eligibility.*|pool|payments|.*_gift|gift_.*|.*_gifts)$')
 _NOT_ENGINES = {'tests', 'migrations', 'management', 'views', 'views_admin', 'emails', 'eval'}
 ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py',
-                     'apps/scholarship/eval/chip_words_catalog.py'}   # Sprint 9 Phase A: eval-only, builds the catalog
+                     'apps/scholarship/eval/chip_words_catalog.py',   # Sprint 9 Phase A: eval-only, builds the catalog
+                     # Request #90 P2a (ruling Q7, one source of truth): the ONE adapter the card points read
+                     # chips through. Not an engine name; it calls the serializer's read words, never storage.
+                     'apps/scholarship/card_chips.py'}
 _CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
                  'doc_chips_offer', 'doc_chips_identity'}   # Sprint 5: + academic; S6: + relationship; S7: + offer; Doc 7: + identity
 # The chip family itself (the student module imports the officer one), by FULL path: a file elsewhere

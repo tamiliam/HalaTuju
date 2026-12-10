@@ -19,7 +19,7 @@ import PermissionChips from '@/components/admin/PermissionChips'
 import StaffAvatar from '@/components/admin/StaffAvatar'
 import { roleBadgeClass } from '@/lib/roleBadge'
 import { peopleRoleOf } from '@/lib/adminStaff'
-import { switchableTo } from '@/lib/staffRole'
+import { switchableTo, teamLabelRole } from '@/lib/staffRole'
 import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
 import { refusalOf, scholarsRefusal } from '@/lib/staffRefusals'
 import { AlsoIn, RemoveControl } from '@/components/admin/TeamTables'
@@ -131,8 +131,8 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
   /** S6b: a never-signed-in invitee is not a member, so their badge says what they were invited as; every
    *  other row reads exactly as before. People screens only (the Team branch never draws this). */
   const roleWords = (a: AdminItem) => a.intended_role
-    ? t('admin.invitedAs', { role: t(`admin.role.${peopleRoleOf(a)}`) })
-    : t(`admin.role.${a.role}`)
+    ? t('admin.invitedAs', { role: t(`admin.role.${teamLabelRole(peopleRoleOf(a))}`) })
+    : t(`admin.role.${teamLabelRole(a.role)}`)
 
   /** The status a row shows. ⚠ THE RULE ITSELF NOW LIVES IN `lib/staffStatus` (2026-09-09) —
    *  the Reviewers table needed the same one the moment Revoke arrived on it, and this file

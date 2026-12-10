@@ -58,6 +58,10 @@ def null_reads_as(admin):
         return None
     if admin.role == sp.LEAD_ROLE:
         return tuple(staff_tables.invite_permissions(admin.role))     # `ORG_ADMIN_FULL`
+    if admin.role in sp.LEGACY_LABELS:
+        # S6c (TD-663): `finance` / `qc` left TEAM_ROLES and PRESETS; what D1 wrote for them is frozen in
+        # `LEGACY_PRESETS` (what a leftover NULL row still reads), so this history step still does what it did.
+        return tuple(sp.LEGACY_PRESETS[admin.role])
     return sp.preset_for(admin.role) if admin.role in sp.TEAM_ROLES else None
 
 

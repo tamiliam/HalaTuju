@@ -147,7 +147,7 @@ describe('who — a pre-award close follows the served can_close_pre_award (the 
   })
 
   it('a qc (who may write, served can_close_pre_award false) sees no Close card before an award', async () => {
-    renderCockpit({ role: 'qc', writes: true, stage: 'recommended' })
+    renderCockpit({ role: 'reviewer', writes: true, stage: 'recommended' })
     await loaded()
     expect(screen.queryByText(TITLE)).toBeNull()
   })
@@ -155,7 +155,7 @@ describe('who — a pre-award close follows the served can_close_pre_award (the 
   // Student maintenance S3: a FUNDED close moved to the scholar file (`ScholarControls`); the
   // cockpit keeps the pre-award close only. Nobody — a qc included — is offered it here now.
   it('a qc is not offered a funded close here — it is on the scholar file', async () => {
-    renderCockpit({ role: 'qc', stage: 'active' })
+    renderCockpit({ role: 'reviewer', stage: 'active' })
     await loaded()
     expect(screen.queryByText(TITLE)).toBeNull()
   })

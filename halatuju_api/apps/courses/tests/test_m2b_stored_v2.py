@@ -39,7 +39,9 @@ class AdminPreset(TestCase):
         self.assertTrue(set(v2.ADMIN_PRESET_V2) < set(v2.GRANTABLE_V2))
 
     def test_the_label_presets(self):
-        self.assertEqual(v2.V2_PRESETS, {'admin': v2.ADMIN_PRESET_V2, 'finance': v2.ORG_READ_V2})
+        # S6c (TD-663): `finance` left the presets; a leftover finance row is weighed against the Admin's (its
+        # Custom badge and chips only: `V2_PRESETS` opens no door). Before: + 'finance': ORG_READ_V2.
+        self.assertEqual(v2.V2_PRESETS, {'admin': v2.ADMIN_PRESET_V2})
 
     def test_the_label_grant_and_the_label_seat_are_gone(self):
         self.assertFalse(hasattr(v2, 'LABEL_GRANTS'))
@@ -124,8 +126,9 @@ class OrgAdminVocabulary(TestCase):
         self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view'), tuple(v2.ORG_ADMIN_V2))
 
     def test_stored_v2_reads_nothing_for_an_org_admin(self):
-        row = PartnerAdmin(role='org_admin', permissions=list(v2.ORG_ADMIN_SET), is_active=True,
-                           first_seen_at=timezone.now())   # S6b A2: a member
+        # S6c (TD-632): the lead tier is the open Organisation admin membership, so a saved, joined row.
+        row = make_admin('org_admin', first_seen_at=timezone.now())   # S6b A2: a member
+        row.permissions = list(v2.ORG_ADMIN_SET)
         self.assertEqual(v2.stored_v2(row), ())
         self.assertTrue(set(v2.ORG_ADMIN_V2) <= set(v2.effective_v2(row)))
 

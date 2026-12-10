@@ -66,9 +66,9 @@ class TestChangeRole(TestCase):
                                   payment_date=datetime.date(2026, 10, 1))
         for dry in (True, False):
             r = _role(self.org_admin, target, 'finance', dry_run=dry)
-            self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'))
+            self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'))
         rev = make_admin('reviewer', owning_org=self.org, paused_at=timezone.now(), first_seen_at=None)
-        self.assertEqual(_role(self.org_admin, rev, 'qc').json()['code'], 'label_retired')
+        self.assertEqual(_role(self.org_admin, rev, 'qc').json()['code'], 'role_not_switchable')
         target.refresh_from_db()
         rev.refresh_from_db()
         self.assertEqual((target.role, rev.role), ('admin', 'reviewer'))
