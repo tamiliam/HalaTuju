@@ -206,13 +206,17 @@ class CadenceRegistry(SimpleTestCase):
             'backup-documents', 'course-data-check', 'partner-digests', 'sponsor-digests',
             'issue-monthly-invoices', 'refresh-reminder',
             'read-documents', 'assign-emails',   # A2.3
+            'new-document-digest',               # #74: chained after results-overdue-flag (CronRunView.AFTER)
         })
         self.assertEqual(EXPECTED_CADENCE['decision-emails'], EVERY_15_MIN)
         self.assertEqual(EXPECTED_CADENCE['issue-monthly-invoices'], MONTHLY)
         self.assertEqual(EXPECTED_CADENCE['refresh-reminder'], YEARLY)
 
     def test_every_expected_job_is_a_real_cron_job(self):
-        self.assertEqual(set(EXPECTED_CADENCE) - set(CronRunView.JOBS), set())
+        # A job chained after a host (`CronRunView.AFTER`) is watched under its own key; its host is a real job.
+        chained = {key for key, _ in CronRunView.AFTER.values()}
+        self.assertEqual(set(EXPECTED_CADENCE) - set(CronRunView.JOBS) - chained, set())
+        self.assertEqual(set(CronRunView.AFTER) - set(CronRunView.JOBS), set())
 
     def test_the_fleet_cadences(self):
         self.assertEqual(EXPECTED_CADENCE['interview-reminders'], EVERY_15_MIN)

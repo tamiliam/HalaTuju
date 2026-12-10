@@ -1,8 +1,12 @@
 """Internal cron entry points (Cloud Scheduler) and the Vircle Airtable hook."""
+import logging
+
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+log = logging.getLogger(__name__)
 
 
 class CronRunView(APIView):
@@ -148,6 +152,12 @@ class CronRunView(APIView):
         'backfill-untagged-income-docs': 'backfill_untagged_income_docs',
     }
 
+    #: A job that runs straight AFTER a scheduled host job, under its OWN health key, so it needs no Scheduler
+    #: entry of its own: ``{host job: (chained health key, command)}``. ⚠ The chained job runs whether the
+    #: host succeeded or failed, and its outcome never changes the host's response or health row.
+    #: #74: the daily "New on your cases" digest rides the live 08:00 MYT `results-overdue-flag`.
+    AFTER = {'results-overdue-flag': ('new-document-digest', 'send_new_document_digest')}
+
     def post(self, request, job):
         from .. import cron_auth, cron_health
         # SEC-05: the job's FAMILY key, or the shared CRON_SECRET while it is set (cron_auth.py).
@@ -167,7 +177,20 @@ class CronRunView(APIView):
             command, args = command[0], list(command[1])
         # Runs it, never raises (no 500 into scheduler retries), and records the outcome for the
         # admin System health light, whose expected cadences sit beside it (cron_health.py).
-        return Response(cron_health.run_job(job, command, args), status=status.HTTP_200_OK)
+        body = cron_health.run_job(job, command, args)
+        self._run_after(job)
+        return Response(body, status=status.HTTP_200_OK)
+
+    def _run_after(self, job):
+        """The job chained after ``job`` (`AFTER`), if any. Never raises; recorded under its own key."""
+        chained = self.AFTER.get(job)
+        if not chained:
+            return
+        from .. import cron_health
+        try:
+            cron_health.run_job(chained[0], chained[1], [])
+        except Exception as e:  # a chained job never touches the host's result
+            log.warning('Chained cron job %s failed (%s)', chained[0], type(e).__name__)
 
 
 class VircleAirtableUpdateView(APIView):

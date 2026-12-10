@@ -49,22 +49,21 @@ admin's "Ask again") RE-ARMS the same row (unseen again, `created_at` now), neve
     (`drop_new_documents_not_held`); the new holder gets no backlog.
   * THE NOTE LOGIC IS FENCED to `REVIEWER_NOTE`: `sweep`, `unseen_counts` and `mark_unread_for_the_holder`
     never read, count or delete a `NEW_DOCUMENT` row.
-  * EMAIL (`alert_new_document`): one per case per unread period (only when the holder had no unseen
-    `NEW_DOCUMENT` row on the case before this answer), and at most `NEW_DOCUMENT_EMAIL_DAILY_CAP` a
-    Malaysian day, counted from the email meter (`usage_events`, source `send_new_document_email`).
+  * EMAIL: none from here. The holder hears once a day, from the 08:00 digest (`new_document_digest`), which
+    reads the rows through `new_document_digest_rows`. The instant per-case email was retired (#74 digest).
+  * DROP-OFF (`DIGEST_DROP_STATUSES`): a case at one of these statuses shows no mark, no bell count and no
+    digest row. Its rows are kept, never deleted.
 """
 import logging
-import os
 from datetime import timedelta
-from zoneinfo import ZoneInfo
 
-from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from apps.courses import public as courses_public
 from . import surface_gates, usage
+from .family import DECIDED_STATUSES
 from .models import ReviewerNote, ScholarshipApplication, StaffNotification
 from .models.reviewer_notes import ORG_ADMIN, REVIEWER
 from .models.staff_notifications import NEW_DOCUMENT, REVIEWER_NOTE
@@ -235,12 +234,14 @@ def unseen_counts(admin):
 
 # ── Request #74: "New document" ─────────────────────────────────────────────────────────────────────────
 
-#: The email meter tags each send with the nearest `send_*` caller; the daily cap counts this tag.
-NEW_DOCUMENT_SOURCE = 'send_new_document_email'
-#: The cap's day is the Malaysian day, whatever the server's clock zone.
-MYT = ZoneInfo('Asia/Kuala_Lumpur')
-#: New-document emails a Malaysian day when `NEW_DOCUMENT_EMAIL_DAILY_CAP` is not set (`daily_cap`).
-DEFAULT_DAILY_CAP = 40
+#: A case at one of these statuses leaves the "New document" mark, the bell count and the daily digest,
+#: and stays off at every later stage (owner, #74): 'interviewed' (Awaiting QC) plus `family.DECIDED_STATUSES`
+#: (recommended, the post-award stages and every end status). Status-based: a case moved back before QC
+#: gets them back. The rows stay. Change the set here, nowhere else.
+DIGEST_DROP_STATUSES = frozenset({'interviewed'}) | DECIDED_STATUSES
+#: The other side: the case is still with the reviewer. Every status is in exactly one of the two sets
+#: (a test pins it, so a new status fails until someone classifies it).
+DIGEST_KEEP_STATUSES = frozenset({'submitted', 'shortlisted', 'profile_complete', 'interviewing'})
 
 
 def case_holder(application):
@@ -261,7 +262,7 @@ def _first_submitted(application):
 
 def student_answered(application, item_ids):
     """A STUDENT answered the outstanding items ``item_ids`` on ``application``: the holder gets one unseen
-    row per item (re-armed if it was there), and an email when it is the first unseen one on the case.
+    row per item (re-armed if it was there). No email here: the 08:00 digest tells the holder.
     Called INSIDE the writer's transaction, in its own savepoint: a failure here is logged (ids only) and
     never undoes the student's answer."""
     item_ids = sorted({int(i) for i in item_ids if i is not None})
@@ -278,7 +279,6 @@ def student_answered(application, item_ids):
             if holder is None:
                 return
             mine = StaffNotification.objects.filter(recipient_id=holder.id, kind=NEW_DOCUMENT)
-            had_unseen = mine.filter(application_id=case.id, seen_at__isnull=True).exists()
             there = set(mine.filter(source_id__in=item_ids).values_list('source_id', flat=True))
             if there:
                 mine.filter(source_id__in=there).update(
@@ -289,8 +289,6 @@ def student_answered(application, item_ids):
                                   kind=NEW_DOCUMENT, source_id=pk)
                 for pk in item_ids if pk not in there
             ], ignore_conflicts=True)
-            if not had_unseen:
-                alert_new_document(case, holder)
     except Exception as exc:   # a notice never undoes a student's answer
         logger.warning('new-document notice failed app=%s (%s)', application.pk, type(exc).__name__)
 
@@ -308,53 +306,6 @@ def after_student_upload(application, doc_type, member, request_code):
     student_answered(application, ids)
 
 
-def _myt_day_start(now=None):
-    local = timezone.localtime(now or timezone.now(), MYT)
-    return local.replace(hour=0, minute=0, second=0, microsecond=0)
-
-
-def new_document_emails_today(now=None):
-    """How many new-document emails went today (Malaysian day), from the email meter."""
-    from .models import UsageEvent
-    return UsageEvent.objects.filter(service=usage.EMAIL, source=NEW_DOCUMENT_SOURCE,
-                                     created_at__gte=_myt_day_start(now)).count()
-
-
-def daily_cap():
-    """``NEW_DOCUMENT_EMAIL_DAILY_CAP``: a Django setting if one is set (tests use `override_settings`), else
-    the environment variable of that name (Cloud Run), else 40. Not in `settings/base.py`: that file is at
-    its size allowance (`test_code_standards.py`). A value that is not a whole number reads as 40."""
-    value = getattr(settings, 'NEW_DOCUMENT_EMAIL_DAILY_CAP', None)
-    if value is None:
-        value = os.environ.get('NEW_DOCUMENT_EMAIL_DAILY_CAP', '')
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return DEFAULT_DAILY_CAP
-
-
-def alert_new_document(application, holder):
-    """After the commit, email the holder that a student answered on the case. Ids only. Billed to the
-    case's organisation. Past the daily cap: no email, one log line (ids only). Never raises."""
-    if not holder.email:
-        return
-    email, app_id = holder.email, application.id
-
-    def send():
-        try:
-            cap = daily_cap()
-            if new_document_emails_today() >= cap:
-                logger.info('new-document email held: daily cap %s reached app=%s admin=%s', cap, app_id, holder.id)
-                return
-            from .emails import send_new_document_email
-            from .pool import pool_ref
-            with usage.usage_context(application=application):
-                send_new_document_email(email, ref=pool_ref(app_id), application_id=app_id)
-        except Exception as exc:   # a failed alert never surfaces
-            logger.warning('new-document email failed app=%s (%s)', app_id, type(exc).__name__)
-    transaction.on_commit(send)
-
-
 def drop_new_documents_not_held(application_id):
     """At assignment: delete the unseen new-document rows on the case of anyone who no longer holds it.
     Who holds it is read INSIDE the DELETE. The new holder gets no backlog."""
@@ -367,9 +318,11 @@ def drop_new_documents_not_held(application_id):
 
 def _unseen_new_documents(admin):
     """``admin``'s unseen new-document rows on the cases they hold NOW (a row left by a case that changed
-    hands before the cron's housekeeping never shows)."""
-    return StaffNotification.objects.filter(recipient_id=admin.id, kind=NEW_DOCUMENT, seen_at__isnull=True,
-                                            application__assigned_to_id=admin.id)
+    hands before the cron's housekeeping never shows), and never on a case at a drop-off status
+    (`DIGEST_DROP_STATUSES`: no mark, no bell count)."""
+    return StaffNotification.objects.filter(
+        recipient_id=admin.id, kind=NEW_DOCUMENT, seen_at__isnull=True, application__assigned_to_id=admin.id,
+    ).exclude(application__status__in=DIGEST_DROP_STATUSES)
 
 
 def with_new_document(queryset, admin):
@@ -407,3 +360,16 @@ def seen_on_open(admin, application):
 def new_document_count(admin):
     """The bell's new-document number: how many CASES ``admin`` holds with an unseen new-document row."""
     return _unseen_new_documents(admin).aggregate(n=Count('application_id', distinct=True))['n'] or 0
+
+
+def new_document_digest_rows(start, end):
+    """The daily digest's read (`new_document_digest`): ``(recipient_id, application_id, source_id)`` of every
+    UNSEEN new-document row created in ``(start, end]`` whose recipient holds the case NOW, on a case not at a
+    drop-off status (`DIGEST_DROP_STATUSES`). A row the holder cleared by opening the case is seen, so it is
+    not here. Reads only; ids only."""
+    return list(StaffNotification.objects.filter(
+        kind=NEW_DOCUMENT, seen_at__isnull=True, created_at__gt=start, created_at__lte=end,
+        application__assigned_to_id=F('recipient_id'),
+    ).exclude(application__status__in=DIGEST_DROP_STATUSES)
+        .order_by('recipient_id', 'application_id', 'source_id')
+        .values_list('recipient_id', 'application_id', 'source_id'))

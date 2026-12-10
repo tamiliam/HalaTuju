@@ -77,8 +77,9 @@ NOT_ADMIN_SENDERS = {
     'send_reviewer_interview_cancelled_email': 'reviewer email (we maintain)',
     # Request #73: to the OTHER side of an org admin / reviewer note; not yet on Team -> Emails.
     'send_staff_note_email': 'note alert between an org admin and the assigned reviewer (we maintain)',
-    # Request #74: to the admin who holds the case when a student answers; not yet on Team -> Emails.
-    'send_new_document_email': 'new-document alert to the admin who holds the case (we maintain)',
+    # Request #74: the 08:00 daily digest to the admin who holds the cases (what students sent since
+    # yesterday; ids and counts only); not yet on Team -> Emails.
+    'send_new_document_digest': 'daily new-document digest to the admin who holds the cases (we maintain)',
     # Invitations (Organisation -> Invitations -> Emails; the mentor one also on Team -> Emails).
     'send_partner_welcome_email': 'invitation (the staff joining letter)',
     'send_mentor_invitation_email': 'invitation (the mentor letter)',

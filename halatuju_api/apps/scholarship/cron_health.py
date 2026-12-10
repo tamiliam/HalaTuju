@@ -8,7 +8,8 @@ run's outcome is recorded (`system_health_store.record_cron`). It lives here rat
 `EXPECTED_CADENCE` is EXACTLY the live Cloud Scheduler fleet that calls this endpoint, as the lead read
 it on 2026-10-28, keyed by `CronRunView.JOBS` key (the Scheduler's own job names differ —
 `release-decisions-15m` calls `decision-emails`, `halatuju-vircle-sheet-sync` calls `sync-vircle-sheet`).
-Times are MYT. A job in JOBS but not here (a one-off door, an unscheduled report) is never expected to
+Times are MYT. A job CHAINED after a host job (`CronRunView.AFTER`) is watched here under its own key too,
+though it is not in JOBS and has no Scheduler entry. A job in JOBS but not here (a one-off door, an unscheduled report) is never expected to
 run and is not watched.
 ⚠ When a Scheduler entry is added, paused or re-timed, change this dict in the same change —
 `test_system_health.py` pins the set and holds every key to a real JOBS entry.
@@ -61,6 +62,7 @@ EXPECTED_CADENCE = {
     'query-reminders': DAILY,                # 09:00
     'results-due-reminders': DAILY,          # 08:30 — ⚠ NEW in maintenance S4b: create the Scheduler job
     'results-overdue-flag': DAILY,           # 08:00 — ⚠ NEW in maintenance S4b: create the Scheduler job
+    'new-document-digest': DAILY,            # 08:00 — #74: chained after results-overdue-flag (CronRunView.AFTER)
     'review-nudges': DAILY,                  # 09:00
     'spending-ingest': DAILY,                # 07:00
     'sync-vircle-sheet': DAILY,              # 07:05
