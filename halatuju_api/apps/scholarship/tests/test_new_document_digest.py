@@ -355,8 +355,7 @@ class CatchUpTest(_Base):
         held_case = self.theirs
         self._answer(held_case, at=_myt(7, 0))               # theirs, held today
         self.assertEqual(self._run(_myt(8, 0)), _res(2, 1, held=1))
-        self.assertEqual(len(self._to('oa74d@example.test') + self._to('rev74h@example.test')), 0)
-        self.assertEqual(len(self._to('rev74d@example.test')), 1)
+        self.assertEqual([m.to for m in mail.outbox], [['rev74d@example.test']])   # only the first holder
         start = (_myt(8) - digest.FIRST_LOOK_BACK).isoformat()
         self.assertEqual(self._marker()['holder_end'], {str(self.other.pk): start})
         second = self._case(reviewer=self.other)
@@ -392,8 +391,9 @@ class CatchUpTest(_Base):
     def test_a_crash_after_one_good_send_never_resends_it_and_the_rest_catch_up(self):
         self._answer(at=_myt(7, 0))
         self._answer(self.theirs, at=_myt(7, 0))
-        with mock.patch.object(digest, '_billing_org', side_effect=[self.org.pk, RuntimeError('boom')]), \
-                self.assertRaises(RuntimeError):
+        real = digest.digests_sent_today
+        with mock.patch.object(digest, 'digests_sent_today', side_effect=[real(_myt(8, 0)), RuntimeError('boom')]), \
+                self.assertRaises(RuntimeError):                  # a database crash between holders
             self._run(_myt(8, 0))
         self.assertEqual([m.to for m in mail.outbox], [['rev74d@example.test']])
         marker = self._marker()
@@ -407,6 +407,27 @@ class CatchUpTest(_Base):
         self.assertNotIn(f'Case #{self.app.pk}', mine)            # already sent: never twice
         self.assertIn(f'Case #{self.theirs.pk}', self._to('rev74h@example.test')[0].body)
         self.assertEqual(self._marker()['holder_end'], {})
+
+    def test_a_billing_lookup_failure_for_one_holder_never_stops_the_others(self):
+        self._answer(at=_myt(7, 0))
+        self._answer(self.theirs, at=_myt(7, 0))
+        with mock.patch.object(digest, '_billing_org', side_effect=[RuntimeError('boom'), self.org.pk]):
+            self.assertEqual(self._run(_myt(8, 0)), _res(2, 1, failed=1))
+        self.assertEqual([m.to for m in mail.outbox], [['rev74h@example.test']])
+        self._run(_myt(8, 0, days=1))                              # the failed holder catches up
+        self.assertIn(f'Case #{self.app.pk}', self._to('rev74d@example.test')[0].body)
+        self.assertEqual(len(self._to('rev74h@example.test')), 1)  # the other is never sent twice
+
+    def test_a_failed_sent_note_never_stops_the_others_and_is_not_resent(self):
+        self._answer(at=_myt(7, 0))
+        self._answer(self.theirs, at=_myt(7, 0))
+        with mock.patch.object(digest, '_sent_to', side_effect=[RuntimeError('boom'), None]) as spy:
+            self.assertEqual(self._run(_myt(8, 0)), _res(2, 2))
+        self.assertEqual(spy.call_count, 2)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(self._marker()['holder_end'], {})        # pruned at completion: no resend
+        self._run(_myt(8, 0, days=1))
+        self.assertEqual(len(mail.outbox), 2)
 
     @override_settings(NEW_DOCUMENT_EMAIL_DAILY_CAP=1)
     def test_a_case_that_reaches_awaiting_qc_before_the_catch_up_is_dropped(self):
