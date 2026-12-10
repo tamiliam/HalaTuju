@@ -15,7 +15,8 @@ import {
   viewerKind,
   type IncomeSlot,
 } from '@/lib/officerCockpit'
-import type { AdminScholarshipDetail, AdminApplicantDocument } from '@/lib/admin-api'
+import { useState } from 'react'
+import type { AdminScholarshipDetail, AdminApplicantDocument, UploadSlot } from '@/lib/admin-api'
 import type { ViewerDoc } from '@/components/DocViewer'
 
 import { billChecksFor } from '@/lib/billChecks'
@@ -24,6 +25,7 @@ import { PILL_STATE, STATE_COLOURS } from '@/lib/docChips'
 import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
+import { AllowMoreDialog, AllowMoreRow, slotForDoc, useAllowMoreSlots } from './AllowMoreDialog'
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { ACADEMIC_DOC_TYPES, ChipLine, NotesIcon, ReadTime, readTimeShows, drawerChips, drawerPill } from './docChipRow'
 
@@ -36,15 +38,21 @@ const warningsOf = (d: AdminApplicantDocument): string[] =>
  *  because `admin-api/applications.ts` is at its line limit. Absent (an older api) = nothing archived. */
 type ArchivedDetail = AdminScholarshipDetail & { archived_earners?: { role: string; name: string; document_ids?: number[] | null }[] | null }
 
-export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
+export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
   t: T
   busy: string
   /** The served `can_write` (POST-AWARD-CUT): Re-run is a write, so it shows only to who may write. */
   canWrite: boolean
+  /** The served `can_grant_uploads` (TD-921 [H]): the Allow more uploads button and its slots exist only when true. */
+  canGrantUploads?: boolean
+  /** The admin's token, for the allow-more route only (a drawer outside the cockpit passes none and never calls it). */
+  token?: string | null
   setViewerDoc: (doc: ViewerDoc | null) => void
   doReRunVision: (docId: number) => void
 }) {
+  const slots = useAllowMoreSlots(app.id, token, canGrantUploads === true)
+  const [allowing, setAllowing] = useState<{ slot: UploadSlot; label: string } | null>(null)
   return (<>
 
       {/* ── Documents drawer — grouped by fact ────────────────────────────────── */}
@@ -127,6 +135,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
           // income evidence and cannot carry it. The row still shows — the officer must see what
           // the family sent — with a red "not usable" line naming why, and the Missing row beside.
           const archivedIds = new Set<number>(((app as ArchivedDetail).archived_earners || []).flatMap((a) => a.document_ids || []))
+          // TD-921 [H]: the first live row of a slot carries its limit line, button and trail (a replaced copy never does).
+          const claimed = new Set<string>()
           const docRow = (d: AdminApplicantDocument, unusable = '') => {
             const p = drawerPill(d)
             const chips = drawerChips(d)
@@ -203,6 +213,14 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       {t('admin.scholarship.docsDrawer.sgdConverted', d.sgd_conversion)}
                     </p>
                   )}
+                  {(() => {
+                    const slot = d.superseded_at ? null : slotForDoc(slots.data, d)
+                    if (!slot || !slots.data) return null
+                    const key = `${slot.doc_type}|${slot.household_member}|${slot.request_code}`
+                    if (claimed.has(key)) return null
+                    claimed.add(key)
+                    return <AllowMoreRow slot={slot} data={slots.data} t={t} onAllow={() => setAllowing({ slot, label: docLabel(d) })} />
+                  })()}
                   {unusable && (
                     <p className="text-xs md:text-[11px] font-medium text-critical-600 mt-0.5">
                       {t('admin.scholarship.docsDrawer.notUsable.label')}
@@ -338,5 +356,10 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
         })()}
       </div>
 
+      {allowing && slots.data && (
+        <AllowMoreDialog appId={app.id} token={token} slot={allowing.slot} data={slots.data} label={allowing.label} t={t}
+          onClose={() => setAllowing(null)}
+          onDone={() => { setAllowing(null); void slots.reload() }} />
+      )}
   </>)
 }

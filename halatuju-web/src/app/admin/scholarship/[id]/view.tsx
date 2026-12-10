@@ -153,8 +153,8 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   // `may_qc`; the backend separation guard still answers `qc_refusal`), `can_close_pre_award` (the close door's
   // pre-award test) and `case_stage` (the decision bar shows only on an open case: the verdict door answers
   // `case_closed` otherwise). drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
-  const served = useRef({ write: false, cancelDecline: false, tranche: false, qc: false, closePreAward: false, canReopen: false, caseOpen: false })
-  if (typeof app?.can_write === 'boolean') served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, caseOpen: app.case_stage === 'open' }
+  const served = useRef({ write: false, cancelDecline: false, tranche: false, qc: false, closePreAward: false, canReopen: false, grantUploads: false, caseOpen: false })
+  if (typeof app?.can_write === 'boolean') served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, grantUploads: app.can_grant_uploads === true, caseOpen: app.case_stage === 'open' }
   const canWrite = served.current.write, canTranche = served.current.tranche, canQc = served.current.qc
   const [caseSummary, setCaseSummary] = useState<VerdictCaseSummary | null>(null)
   const [profile, setProfile] = useState<AdminSponsorProfile | null>(null)
@@ -373,7 +373,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
 
       {showsDocumentsAndPredictionBoxes(app.status) && (
         <DocumentsDrawer
-          app={app} t={t} busy={busy} canWrite={canWrite} setViewerDoc={setViewerDoc} doReRunVision={doReRunVision}
+          app={app} t={t} busy={busy} canWrite={canWrite} canGrantUploads={served.current.grantUploads} token={token} setViewerDoc={setViewerDoc} doReRunVision={doReRunVision}
         />
       )}
 
