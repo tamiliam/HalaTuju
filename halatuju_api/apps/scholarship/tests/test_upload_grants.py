@@ -16,7 +16,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin
-from apps.scholarship import document_replace
+from apps.scholarship import document_replace, surface_gates
 from apps.scholarship.document_replace import GRANT_MAX_EACH, GRANT_MAX_TOTAL, SlotBook
 from apps.scholarship.models import (
     ApplicantDocument, DocumentSlotGrant, DocumentSlotReplaces, InterviewSession, ResolutionItem,
@@ -24,6 +24,7 @@ from apps.scholarship.models import (
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
 )
+from apps.scholarship.views_admin.base import b40_scope, reads_case, served_write_flags
 
 APPS = '/api/v1/admin/scholarship/applications/'
 REASON = 'The payslip is cut off at the bottom.'
@@ -110,6 +111,33 @@ class TestWhoMayGrant(_Base):
             resp = authed_client(self.who[name]).get(f'{APPS}{app.id}/')
             self.assertEqual(resp.status_code, 200, (name, resp.content[:200]))
             self.assertIs(resp.json()['can_grant_uploads'], expect, name)
+
+
+class TestAScholarFileReaderIsNotServedADoorItCannotPass(_Base):
+    """Review round 1 (L1): "Manage applications" with only the scholar-file read (no `see_all`, `review` or
+    `qc`, so B40 scope 'none'). Every reopen and grant door asks `_scoped_application` first, which answers
+    403, so the served flags must say False too: the flag is the doors' own rule, never wider."""
+
+    def setUp(self):
+        self.file_only = make_admin('admin', owning_org=self.cohort.owning_organisation,
+                                    permissions=['scholars.view', 'scholars.approve', 'students.manage'])
+
+    def test_no_flag_and_every_door_refuses(self):
+        app = self.case('maintenance')
+        admin = self.file_only
+        # the branch that was dropped: the key and the scholar-file read, with no B40 scope
+        self.assertEqual((surface_gates.may_manage_applications(admin), b40_scope(admin), reads_case(admin, app)),
+                         (True, 'none', True))
+        flags = served_write_flags(admin, app)
+        self.assertEqual((flags['can_reopen_decision'], flags['can_grant_uploads']), (False, False))
+        client = authed_client(admin)
+        self.assertEqual(client.post(f'{APPS}{app.id}/reopen-decision/', {'reason': 'a second look'},
+                                     format='json').status_code, 403)
+        self.assertEqual(client.post(f'{APPS}{app.id}/cancel-reopen/', {}, format='json').status_code, 403)
+        self.assertEqual(client.get(_url(app)).status_code, 403)
+        self.assertEqual(client.post(_url(app), {**SLIP, 'extra': 1, 'reason': REASON},
+                                     format='json').status_code, 403)
+        self.assertFalse(DocumentSlotGrant.objects.filter(application=app).exists())
 
 
 class TestTheBody(_Base):
