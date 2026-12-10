@@ -9177,11 +9177,6 @@
       "mentoringSince": "Mentor sejak",
       "privacyNote": "Alamat rumah ahli pasukan tidak pernah dipaparkan di sini.",
       "mentorOnly": {
-        "intro": "{name} ialah mentor. Mentor hanya melihat tiga perkara:",
-        "students": "Pelajar saya: penerima biasiswa yang diserahkan kepada mereka, dan pertemuan yang mereka rekodkan",
-        "scholars": "Penerima biasiswa: fail penuh setiap penerima biasiswa yang mereka bimbing sekarang, baca sahaja",
-        "profile": "Profil: butiran mereka sendiri",
-        "none": "Mentor tidak memegang kebenaran untuk diubah.",
         "more": "Untuk memberi {name} lebih, tambah mereka ke jadual Pasukan yang lain."
       },
       "revokeHasScholars": "Mereka masih membimbing penerima biasiswa ({n} kini), jadi akses mereka tidak boleh ditarik balik. Pindahkan setiap seorang kepada mentor lain dahulu, kemudian cuba lagi. Tiada apa-apa yang diubah.",
@@ -9555,6 +9550,8 @@
         "super": "Mentor utama",
         "superHint": "Lihat bimbingan setiap penerima biasiswa dalam organisasi, serta semak dan ambil tindakan atas perkara yang dibawa naik oleh mentor. Dimatikan secara lalai.",
         "notActiveYet": "Belum aktif",
+        "box": "Kebenaran mentor",
+        "none": "Orang ini tiada suis Mentor untuk ditetapkan: mereka belum mempunyai log masuk, atau telah berhenti membimbing.",
         "notActiveYetLine": "Ia belum berfungsi lagi: ia akan mula berfungsi apabila ciri ini siap dibina.",
         "note": "Dihidupkan secara lalai. Mematikannya menghentikan semua yang dilakukan mentor ini dengan penerima biasiswa yang ditugaskan kepadanya.",
         "affects": {

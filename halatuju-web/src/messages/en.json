@@ -9177,11 +9177,6 @@
       "mentoringSince": "Mentoring since",
       "privacyNote": "A team member's home address is never shown here.",
       "mentorOnly": {
-        "intro": "{name} is a mentor. A mentor sees three things only:",
-        "students": "My students: the scholars assigned to them, and the meetings they log",
-        "scholars": "Scholars: the full file of each scholar they mentor now, read-only",
-        "profile": "Profile: their own details",
-        "none": "A mentor holds no permissions to change.",
         "more": "To give {name} more, add them to another Team table."
       },
       "revokeHasScholars": "They still mentor scholars ({n} now), so their access cannot be revoked. Move each one to another mentor first, then try again. Nothing was changed.",
@@ -9555,6 +9550,8 @@
         "super": "Super mentor",
         "superHint": "See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. Off by default.",
         "notActiveYet": "Not active yet",
+        "box": "Mentor permissions",
+        "none": "This person has no Mentor switches to set: they have no sign-in yet, or have stopped mentoring.",
         "notActiveYetLine": "It does nothing yet: it starts working when this feature is built.",
         "note": "On by default. Switching it off stops everything this mentor does with the scholars assigned to them.",
         "affects": {

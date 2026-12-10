@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { useT } from '@/lib/i18n'
-import MentorOnlyPermissions from './MentorOnlyPermissions'
+import MentorAddToTable from './MentorAddToTable'
+import MentorPermissions from './MentorPermissions'
 import PersonShell, { personStop } from './PersonShell'
 import { usePersonPage } from './useTeamPerson'
 
@@ -10,11 +11,12 @@ import { usePersonPage } from './useTeamPerson'
  * Sprint M2a (owner U2): a person's MENTOR page, `/admin/organisation/team/mentors/<id>` — the id is the
  * MENTOR record's, not the sign-in's. It reads the mentor detail alone: the header with the mentor's
  * figures and gifts, About with the area and "mentoring since" rows, and their scholars (`MentorWork`).
- *   * A PURE mentor keeps the Permissions tab: read-only, with the Add-to-a-group path for a viewer who may
- *     add them (`MentorOnlyPermissions`, D8).
- *   * A STAFF mentor's mentor page has NO Permissions tab — mentoring is not a permission; their admin or
- *     reviewer permissions are on those pages. It offers Remove from Mentors (the Mentors table's `stop`),
- *     except on a fellow organisation admin's page, which is read-only (O10).
+ *   * S6d part 4: EVERY mentor, a mentor-only login or a staff mentor, has the Permissions tab: the two Mentor
+ *     switches, laid out like a reviewer's (`MentorPermissions`), from the Mentors GET's `switches` + `history`.
+ *     A mentor-only login also keeps the Add-to-a-group path for a viewer who may add them (`MentorAddToTable`,
+ *     D8). A staff mentor's admin or reviewer permissions stay on those pages; their mentor page offers Remove
+ *     from Mentors (the Mentors table's `stop`), except on a fellow organisation admin's page, which is
+ *     read-only (O10).
  *   * The background profile fields follow the server (`profile_full`, T3 review fix 1).
  *
  * The mentor parts are the Mentors table's own chunk, loaded by its literal specifier — no new chunk.
@@ -40,6 +42,7 @@ export default function MentorGroupPage({ id }: { id: number }) {
   const data = page.data!
   const p = data.person
   const mentor = data.mentor
+  const box = mentor?.switches ?? null
   // O10: a fellow organisation admin is read-only for another organisation admin. The mentor row's
   // `manageable` is the Mentors table's rule (an org_admin manages their own organisation's mentors), so
   // the page knows the lead by the person block and the mentor row's staff role.
@@ -55,9 +58,22 @@ export default function MentorGroupPage({ id }: { id: number }) {
           mentor: d.mentor && { ...d.mentor, mentor: { ...d.mentor.mentor, gifts, every_gift: gifts.length === 0 } } }))} />
       ) : null}
       mentorWork={mentors && mentor ? <mentors.MentorWork data={mentor} /> : null}
-      permissions={p.mentor_only ? (
-        <MentorOnlyPermissions adminId={p.admin_id} name={p.name || p.email} mayAdd={mentor?.may_add ?? []}
-          token={page.token} onAdded={page.reload} />
+      permissions={box || p.mentor_only ? (
+        <>
+          {box ? (
+            <MentorPermissions mentorId={id} name={p.name || p.email} box={box}
+              history={mentor?.history} token={page.token}
+              onSaved={(held, history) => page.patch((d) => ({ ...d, mentor: d.mentor && { ...d.mentor,
+                switches: d.mentor.switches && { ...d.mentor.switches, held },
+                history: history ?? d.mentor.history } }))} />
+          ) : (
+            <p className="text-sm text-ground-500" data-testid="mentor-no-switches">{t('admin.mentors.switches.none')}</p>
+          )}
+          {p.mentor_only && (
+            <MentorAddToTable adminId={p.admin_id} name={p.name || p.email} mayAdd={mentor?.may_add ?? []}
+              token={page.token} onAdded={page.reload} />
+          )}
+        </>
       ) : null} />
   )
 }

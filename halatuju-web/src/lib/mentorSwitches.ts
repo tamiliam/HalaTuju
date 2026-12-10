@@ -43,11 +43,11 @@ export const MENTOR_SWITCH_REFUSAL_CODES = [
  *  reviewer's `review`). It carries the count only — `affected_scholars` (and `scholars_now`). */
 export const MENTOR_SWITCH_HAS_SCHOLARS = 'has_scholars'
 
-type T = (key: string, params?: Record<string, string | number>) => string
+type T = (key: string, params?: Record<string, string>) => string
 
 /** `.one` / `.many` by the count, `.some` (or `.none`) when there is no count — the reviewer's counted words. */
 const counted = (t: T, key: string, n: unknown, zero: 'some' | 'none') =>
-  typeof n !== 'number' || n < 1 ? t(`${key}.${zero}`) : t(`${key}.${n === 1 ? 'one' : 'many'}`, { n })
+  typeof n !== 'number' || n < 1 ? t(`${key}.${zero}`) : t(`${key}.${n === 1 ? 'one' : 'many'}`, { n: String(n) })
 
 /** Part 3b: the count line of a plan ("This affects 3 current scholars."), from its served `affected_scholars`. */
 export function mentorSwitchConsequence(plan: { affected_scholars?: number } | null | undefined, t: T): string {

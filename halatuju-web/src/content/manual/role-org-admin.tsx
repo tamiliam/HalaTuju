@@ -177,7 +177,8 @@ export const roleOrgAdmin: ManualChapter = {
         page (the Team tables themselves show no permissions). The card <strong>What &hellip; can do</strong> has one
         section for each table they sit in &mdash; <strong>Admin permissions</strong> (Applications, Scholars, Spending,
         Prepare, Check and Approve payment runs) if they are in Admins, <strong>Reviewer permissions</strong> (Review
-        assigned students and Quality check) if they are in Reviewers. Switch one on or off and the line underneath says what saving would do
+        assigned students and Quality check) if they are in Reviewers, <strong>Mentor permissions</strong> (Mentor assigned
+        students, and Super mentor, which is <em>Not active yet</em>) for every mentor. Switch one on or off and the line underneath says what saving would do
         &mdash; for example that giving someone <em>Approve payment runs</em> makes them the approver, so you
         stop approving runs. Nothing changes until you press <strong>Save changes</strong>; <strong>Reset</strong>
         puts the role&rsquo;s usual set back. A person whose set differs from their role shows a
@@ -191,6 +192,8 @@ export const roleOrgAdmin: ManualChapter = {
             same run &mdash; and nobody checks or approves a run they created.</li>
             <li>Somebody who is only a Reviewer keeps <em>Review assigned students</em> or <em>Quality
             check</em>; to take both away, use <strong>Remove from Reviewers</strong> (or revoke them).</li>
+            <li>A mentor who still has current scholars keeps <em>Mentor assigned students</em>: a red box says how many,
+            and Save stays off until the scholars are handed to another mentor.</li>
             <li>A revoked person&rsquo;s permissions can&rsquo;t be changed until you restore them.</li>
             <li>You cannot change your own permissions, another organisation admin&rsquo;s, or give anyone
             <em> Manage the team</em> &mdash; that stays with you.</li>
