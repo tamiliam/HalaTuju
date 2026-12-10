@@ -169,7 +169,9 @@ describe('the SPM-prerequisite section rebuilds from the durable record', () => 
     localStorage.setItem(KEY_SPM_ALIRAN, JSON.stringify(['chem', 'bio']))
     render(<StpmGradesPage />)
 
-    expect(spmSubjectValues().slice(0, 4)).toEqual(['chem', 'bio', '', ''])
+    // Data Safety S1 v2: the saved picks still come first, in their order; 'phy' carries a saved
+    // grade the old aliran key left out, so it now gets the next slot instead of being hidden.
+    expect(spmSubjectValues().slice(0, 4)).toEqual(['chem', 'bio', 'phy', ''])
   })
 
   it('saves under the shared storage keys, which the profile sync reads', async () => {

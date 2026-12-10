@@ -71,6 +71,12 @@ beforeEach(() => {
   localStorage.setItem(KEY_PROFILE, JSON.stringify({ gender: 'female', bumiputera: false }))
 })
 
+it("Data Safety S1 v2: the page's own save marks itself 'page' (written as typed)", async () => {
+  localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+  const sent = await finish()
+  expect(sent.sync_source).toBe('page')
+})
+
 it('Bumi coverage Sprint B: the Bumiputera answer travels with the demographics', async () => {
   ;(getProfile as jest.Mock).mockResolvedValue({ gender: 'female', nationality: 'malaysian', bumiputera: true })
   const sent = await finish()

@@ -8,7 +8,8 @@ import FlowHeader from '@/components/FlowHeader'
 import { PHONE_GUTTER, PHONE_ROWS } from '@/lib/phoneSection'   // rule 15 (Mobile M4c)
 import StpmSubjectRow, { StpmCountTag } from '@/components/StpmSubjectRow'
 import { MUET_BANDS } from '@/lib/subjects'
-import { STPM_SUBJECTS, STPM_GRADES } from '@/lib/stpmResultsSubjects'
+import { STPM_SUBJECTS, STPM_GRADES, deriveStpmStream, stpmSlotsFromSaved } from '@/lib/stpmResultsSubjects'
+import { useSavedResultsReady } from '@/lib/auth-context'
 import { calculateCgpa, type StpmCgpaResult } from '@/lib/api'
 import SpmResultsBlock, { useSpmResultsBlock } from '@/components/SpmResultsBlock'
 import { keepOneHigherLocally } from '@/lib/resultsLocal'
@@ -33,24 +34,35 @@ export default function StpmGradesPage() {
   // The SPM results block (Section 4) — its state, rebuild and storage are the shared block's.
   const spm = useSpmResultsBlock()
 
+  // Data Safety S1 v2: the saved results are read ONCE, the SPM results page's way — but only once
+  // this browser's cache holds the server's copy (`useSavedResultsReady`). Opened from a link or a
+  // refresh, the page used to read an empty cache before the profile arrived and stay empty. Until
+  // `loaded`, the page shows a loading line, so the read can never overwrite what the student types.
+  const savedReady = useSavedResultsReady()
+  const [loaded, setLoaded] = useState(false)
+
   useEffect(() => {
+    if (!savedReady || loaded) return
+    let saved: Record<string, string> = {}
+    try { saved = JSON.parse(localStorage.getItem(KEY_STPM_GRADES) || '{}') || {} } catch { /* malformed */ }
+    const keys = Object.keys(saved).filter(k => saved[k])
+    // The stream is stored only by this page's own save; with none, it comes from the subjects.
     const savedStream = localStorage.getItem(KEY_STPM_STREAM)
-    if (savedStream === 'science' || savedStream === 'arts') setStream(savedStream)
-    const savedStpm = localStorage.getItem(KEY_STPM_GRADES)
-    if (savedStpm) {
-      const parsed = JSON.parse(savedStpm)
-      setStpmGrades(prev => ({ ...prev, ...parsed }))
-      const subjects = Object.keys(parsed).filter(k => k !== 'PA')
-      if (subjects.length >= 3) {
-        setSelectedSubjects(subjects.slice(0, 3))
-        if (subjects.length > 3) { setElectiveSubject(subjects[3]); setShowElective(true) }
-      }
+    const s: Stream | null = savedStream === 'science' || savedStream === 'arts' ? savedStream : deriveStpmStream(keys)
+    setStream(s)
+    if (keys.length > 0) {
+      setStpmGrades(prev => ({ ...prev, ...saved }))
+      // Every saved subject gets a slot, a mixed set included (`stpmSlotsFromSaved`).
+      const slots = stpmSlotsFromSaved(keys, s)
+      setSelectedSubjects(slots.main)
+      if (slots.elective) { setElectiveSubject(slots.elective); setShowElective(true) }
     }
     const savedMuet = localStorage.getItem(KEY_MUET_BAND)
     if (savedMuet) setMuetBand(parseInt(savedMuet))
     const savedKoko = localStorage.getItem(KEY_KOKO_SCORE)
     if (savedKoko) setKokoScore(savedKoko)
-  }, [])
+    setLoaded(true)
+  }, [savedReady, loaded])
 
   // Stream-specific subjects for the 3 main slots
   const streamSubjects = useMemo(() => {
@@ -191,6 +203,16 @@ export default function StpmGradesPage() {
   )
   const subjectCls = 'min-h-11 w-full min-w-0 px-3 py-2 border border-ground-300 rounded-lg text-sm bg-ground-0 focus:border-brand-shape focus:ring-1 focus:ring-brand-shape outline-none'
 
+  // S1 v2: nothing to type into until the saved results are on the page.
+  if (!loaded || !spm.loaded) {
+    return (
+      <main className="min-h-dvh bg-gradient-to-b from-primary-50 to-ground-0">
+        <FlowHeader step={2} />
+        <p role="status" className="py-12 text-center text-sm text-ground-500">{t('common.loading')}</p>
+      </main>
+    )
+  }
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-primary-50 to-ground-0">
       <FlowHeader step={2} />
@@ -259,6 +281,11 @@ export default function StpmGradesPage() {
                   subject={
                     <select value={subjectId} onChange={(e) => handleSubjectChange(index, e.target.value)} className={subjectCls}>
                       <option value="">{t('onboarding.stpmSelectSubject')}</option>
+                      {/* S1 v2: a saved subject from the other stream is still offered in its own
+                          slot, so it shows rather than a blank (a mixed set, a derived stream). */}
+                      {subjectId && !streamSubjects.some(s => s.id === subjectId) && (
+                        <option value={subjectId}>{STPM_SUBJECTS.find(s => s.id === subjectId)?.name ?? subjectId}</option>
+                      )}
                       {streamSubjects
                         .filter(s => !allSelected.includes(s.id) || s.id === subjectId)
                         .map(s => <option key={s.id} value={s.id}>{s.name}</option>)}

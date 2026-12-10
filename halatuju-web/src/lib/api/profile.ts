@@ -220,6 +220,13 @@ export async function updateProfile(
 
 // Profile sync (after first login — pushes localStorage data to backend)
 export interface SyncProfileData {
+  /**
+   * Data Safety S1 v2: who is sending. 'signin' = the sign-in resend of what this browser remembers
+   * (AuthGateModal) — the server only FILLS fields it holds nothing for. 'page' = a deliberate save of
+   * a results / onboarding page (onboarding/profile) — written as typed, every lock still applies.
+   * Unmarked (an old cached bundle) gets the server's safe default.
+   */
+  sync_source?: 'signin' | 'page'
   grades?: Record<string, string>
   gender?: string
   nationality?: string

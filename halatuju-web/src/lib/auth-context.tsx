@@ -38,6 +38,12 @@ interface AuthContextValue {
   hasSession: boolean       // true = has any session (including anonymous)
   status: AuthStatus
   profile: StudentProfile | null
+  /**
+   * Data Safety S1 v2: true once this browser's cache holds the server's copy of `profile` (or there
+   * is no profile to copy). A results page reads the cache only after this — see
+   * `useSavedResultsReady`. Optional: a hand-built context (the design sandbox) counts as ready.
+   */
+  profileCached?: boolean
   refreshProfile: () => Promise<void>
   authGateReason: AuthGateReason
   authGateCourseId: string | null
@@ -60,11 +66,120 @@ interface AuthContextValue {
  */
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * Copy the server's profile into this browser's cache (localStorage), which every student screen
+ * reads. Lifted out of AuthProvider's caching effect unchanged (Data Safety S1 v2) so the provider
+ * can mark the moment it has run — see `profileCached` and `useSavedResultsReady`.
+ */
+function cacheProfile(profile: StudentProfile) {
+  if (profile.grades && Object.keys(profile.grades).length > 0) {
+    localStorage.setItem(KEY_GRADES, JSON.stringify(profile.grades))
+  }
+  // Re-hydrate the stream/aliran + elective selections from the profile so the
+  // onboarding grades form can reconstruct which grade keys are stream vs elective
+  // after a logout/login. Without this, the form (which keys off these localStorage
+  // selections) drops the electives entirely — electives have no default fallback,
+  // unlike aliran which falls back to the stream pool.
+  if (Array.isArray(profile.stream_subjects) && profile.stream_subjects.length > 0) {
+    localStorage.setItem(KEY_ALIRAN, JSON.stringify(profile.stream_subjects))
+  }
+  if (Array.isArray(profile.elective_subjects) && profile.elective_subjects.length > 0) {
+    localStorage.setItem(KEY_ELEKTIF, JSON.stringify(profile.elective_subjects))
+  }
+  // ⚠ S2b round 2 (finding B): this browser holds a tertiary results form the server has not
+  // got yet (an SPM-held account that entered STPM / Matriculation results while signed out).
+  // The sign-in sync is about to send it — so the hydrate must NOT overwrite its results first.
+  // Pre-U sprint, review round 2: a switch to SPM (maybe on another device) left this browser's
+  // older STPM / third-route copies behind - they go BEFORE the move-up check, or they would read
+  // as a move up and the next sync would send them back. Only when the server holds SPM only with
+  // the switch's stamp and this browser's tertiary form was not completed AFTER it (no time, or an
+  // older one - NaN compares false). The exam keys are written straight back below. Never-switched
+  // profiles have no stamp. Inline, not a helper: /scholarship/apply's first-load budget.
+  const cleared = Date.parse(profile.held_results_cleared_at as string)
+  if (cleared > 0 && !(Date.parse(localStorage.getItem(KEY_RESULTS_COMPLETED_AT) as string) > cleared) && serverHoldsSpmOnly(profile)) {
+    dropLocalHeldResults(localStorage)
+    for (const k of [KEY_RESULTS_COMPLETED_AT, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE]) localStorage.removeItem(k)
+  }
+  const pendingUp = browserMovesUp(localStorage, profile.results_held)
+  // TD-069: the STPM path's SPM prerequisites, for the same reason. Its aliran picks are not
+  // stored — the STPM form derives them from these grades minus the core and the electives.
+  const pre = pendingUp ? null : profile.spm_prereq_grades
+  const el = pendingUp ? null : profile.spm_elective_subjects
+  // Writing the server's grades drops this browser's aliran picks, so the form re-derives them
+  // from THESE grades rather than mixing two devices' entries (review F2).
+  if (pre && Object.keys(pre).length > 0) {
+    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(pre)); localStorage.removeItem(KEY_SPM_ALIRAN)
+  }
+  if (Array.isArray(el) && el.length > 0) localStorage.setItem(KEY_SPM_ELEKTIF, JSON.stringify(el))
+  if (profile.spm_stream && !pendingUp) localStorage.setItem(KEY_SPM_STREAM, profile.spm_stream)
+  // Merge into the existing cached profile rather than overwriting it, so values
+  // set elsewhere (notably the grades step's coqScore) survive a profile refresh.
+  let demo: Record<string, unknown> = {}
+  try {
+    const existing = localStorage.getItem(KEY_PROFILE)
+    if (existing) demo = JSON.parse(existing)
+  } catch { /* malformed — start fresh */ }
+  if (profile.gender) demo.gender = profile.gender
+  if (profile.nationality) demo.nationality = profile.nationality
+  // Bumi coverage Sprint B: the server's answer wins, null included (Foreign, or a switch to
+  // Foreign on another device). The sign-in sync has already sent this browser's answer up.
+  if (profile.bumiputera !== undefined) demo.bumiputera = profile.bumiputera
+  if (profile.colorblind != null) demo.colorblind = profile.colorblind
+  if (profile.disability != null) demo.disability = profile.disability
+  // CoQ is persisted on the profile as snake_case `coq_score`, but the app reads
+  // camelCase `coqScore` from this cache — map it so the stored co-curricular
+  // score round-trips back into the grades/edit form instead of resetting to 0.
+  if (profile.coq_score != null) demo.coqScore = profile.coq_score
+  if (Object.keys(demo).length > 0) {
+    localStorage.setItem(KEY_PROFILE, JSON.stringify(demo))
+  }
+  // #81: `{}` (no quiz yet) is truthy; cached, the next sign-in sync sent it back over a saved quiz.
+  if (profile.student_signals && Object.keys(profile.student_signals).length > 0) {
+    // TD-706: an STPM-quiz result (it always carries riasec_seed) goes to the STPM key, and the
+    // main key is cleared so the sign-in sync cannot send a stale SPM-leaver result back over it.
+    if ('riasec_seed' in profile.student_signals) {
+      localStorage.setItem(KEY_STPM_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
+      localStorage.removeItem(KEY_QUIZ_SIGNALS)
+    } else {
+      localStorage.setItem(KEY_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
+    }
+  }
+  // STPM data (and the exam, the completion, the third route) — left alone on a pending move up
+  if (pendingUp) return
+  if (profile.stpm_grades && Object.keys(profile.stpm_grades).length > 0) {
+    localStorage.setItem(KEY_STPM_GRADES, JSON.stringify(profile.stpm_grades))
+  }
+  if (profile.stpm_cgpa != null) {
+    localStorage.setItem(KEY_STPM_CGPA, String(profile.stpm_cgpa))
+  }
+  if (profile.stpm_koko != null) {
+    localStorage.setItem(KEY_KOKO_SCORE, String(profile.stpm_koko))
+  }
+  if (profile.muet_band != null) {
+    localStorage.setItem(KEY_MUET_BAND, String(profile.muet_band))
+  }
+  if (profile.exam_type) {
+    localStorage.setItem(KEY_EXAM_TYPE, profile.exam_type)
+  }
+  if (profile.results_exam_type) {
+    // Restored for the same reason as its siblings: without it, a browser that has never
+    // completed a results form would sync a BLANK over a recorded completion.
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, profile.results_exam_type)
+  }
+  // Third results route (S2b): the CGPA as entered, the co-curriculum score and where a Diploma
+  // is from — so the results form rebuilds after a login, and the next sync re-sends what is held.
+  if (profile.higher_cgpa != null) localStorage.setItem(KEY_HIGHER_CGPA, String(profile.higher_cgpa))
+  if (profile.higher_koko != null) localStorage.setItem(KEY_HIGHER_KOKO, String(profile.higher_koko))
+  if (profile.higher_institution_type) localStorage.setItem(KEY_HIGHER_INSTITUTION, profile.higher_institution_type)
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [hasIdentity, setHasIdentity] = useState(false)
   const [profile, setProfile] = useState<StudentProfile | null>(null)
+  // Data Safety S1 v2: the profile the caching effect last copied into localStorage.
+  const [cachedProfile, setCachedProfile] = useState<StudentProfile | null>(null)
   const [authGateReason, setAuthGateReason] = useState<AuthGateReason>(null)
   const [authGateCourseId, setAuthGateCourseId] = useState<string | null>(null)
   // TD-458: bumped when another account's data is wiped. React mounts the pages BEFORE this
@@ -233,108 +348,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(KEY_PENDING_AUTH_ACTION)
   }, [isLoading, session, showAuthGate])
 
-  // Cache profile data to localStorage
+  // Cache profile data to localStorage, then say so (`profileCached`): a results page reads this
+  // cache, and must not read it before it holds the server's copy (Data Safety S1 v2).
   useEffect(() => {
     if (!profile) return
-    if (profile.grades && Object.keys(profile.grades).length > 0) {
-      localStorage.setItem(KEY_GRADES, JSON.stringify(profile.grades))
-    }
-    // Re-hydrate the stream/aliran + elective selections from the profile so the
-    // onboarding grades form can reconstruct which grade keys are stream vs elective
-    // after a logout/login. Without this, the form (which keys off these localStorage
-    // selections) drops the electives entirely — electives have no default fallback,
-    // unlike aliran which falls back to the stream pool.
-    if (Array.isArray(profile.stream_subjects) && profile.stream_subjects.length > 0) {
-      localStorage.setItem(KEY_ALIRAN, JSON.stringify(profile.stream_subjects))
-    }
-    if (Array.isArray(profile.elective_subjects) && profile.elective_subjects.length > 0) {
-      localStorage.setItem(KEY_ELEKTIF, JSON.stringify(profile.elective_subjects))
-    }
-    // ⚠ S2b round 2 (finding B): this browser holds a tertiary results form the server has not
-    // got yet (an SPM-held account that entered STPM / Matriculation results while signed out).
-    // The sign-in sync is about to send it — so the hydrate must NOT overwrite its results first.
-    // Pre-U sprint, review round 2: a switch to SPM (maybe on another device) left this browser's
-    // older STPM / third-route copies behind - they go BEFORE the move-up check, or they would read
-    // as a move up and the next sync would send them back. Only when the server holds SPM only with
-    // the switch's stamp and this browser's tertiary form was not completed AFTER it (no time, or an
-    // older one - NaN compares false). The exam keys are written straight back below. Never-switched
-    // profiles have no stamp. Inline, not a helper: /scholarship/apply's first-load budget.
-    const cleared = Date.parse(profile.held_results_cleared_at as string)
-    if (cleared > 0 && !(Date.parse(localStorage.getItem(KEY_RESULTS_COMPLETED_AT) as string) > cleared) && serverHoldsSpmOnly(profile)) {
-      dropLocalHeldResults(localStorage)
-      for (const k of [KEY_RESULTS_COMPLETED_AT, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE]) localStorage.removeItem(k)
-    }
-    const pendingUp = browserMovesUp(localStorage, profile.results_held)
-    // TD-069: the STPM path's SPM prerequisites, for the same reason. Its aliran picks are not
-    // stored — the STPM form derives them from these grades minus the core and the electives.
-    const pre = pendingUp ? null : profile.spm_prereq_grades
-    const el = pendingUp ? null : profile.spm_elective_subjects
-    // Writing the server's grades drops this browser's aliran picks, so the form re-derives them
-    // from THESE grades rather than mixing two devices' entries (review F2).
-    if (pre && Object.keys(pre).length > 0) {
-      localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(pre)); localStorage.removeItem(KEY_SPM_ALIRAN)
-    }
-    if (Array.isArray(el) && el.length > 0) localStorage.setItem(KEY_SPM_ELEKTIF, JSON.stringify(el))
-    if (profile.spm_stream && !pendingUp) localStorage.setItem(KEY_SPM_STREAM, profile.spm_stream)
-    // Merge into the existing cached profile rather than overwriting it, so values
-    // set elsewhere (notably the grades step's coqScore) survive a profile refresh.
-    let demo: Record<string, unknown> = {}
-    try {
-      const existing = localStorage.getItem(KEY_PROFILE)
-      if (existing) demo = JSON.parse(existing)
-    } catch { /* malformed — start fresh */ }
-    if (profile.gender) demo.gender = profile.gender
-    if (profile.nationality) demo.nationality = profile.nationality
-    // Bumi coverage Sprint B: the server's answer wins, null included (Foreign, or a switch to
-    // Foreign on another device). The sign-in sync has already sent this browser's answer up.
-    if (profile.bumiputera !== undefined) demo.bumiputera = profile.bumiputera
-    if (profile.colorblind != null) demo.colorblind = profile.colorblind
-    if (profile.disability != null) demo.disability = profile.disability
-    // CoQ is persisted on the profile as snake_case `coq_score`, but the app reads
-    // camelCase `coqScore` from this cache — map it so the stored co-curricular
-    // score round-trips back into the grades/edit form instead of resetting to 0.
-    if (profile.coq_score != null) demo.coqScore = profile.coq_score
-    if (Object.keys(demo).length > 0) {
-      localStorage.setItem(KEY_PROFILE, JSON.stringify(demo))
-    }
-    // #81: `{}` (no quiz yet) is truthy; cached, the next sign-in sync sent it back over a saved quiz.
-    if (profile.student_signals && Object.keys(profile.student_signals).length > 0) {
-      // TD-706: an STPM-quiz result (it always carries riasec_seed) goes to the STPM key, and the
-      // main key is cleared so the sign-in sync cannot send a stale SPM-leaver result back over it.
-      if ('riasec_seed' in profile.student_signals) {
-        localStorage.setItem(KEY_STPM_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
-        localStorage.removeItem(KEY_QUIZ_SIGNALS)
-      } else {
-        localStorage.setItem(KEY_QUIZ_SIGNALS, JSON.stringify(profile.student_signals))
-      }
-    }
-    // STPM data (and the exam, the completion, the third route) — left alone on a pending move up
-    if (pendingUp) return
-    if (profile.stpm_grades && Object.keys(profile.stpm_grades).length > 0) {
-      localStorage.setItem(KEY_STPM_GRADES, JSON.stringify(profile.stpm_grades))
-    }
-    if (profile.stpm_cgpa != null) {
-      localStorage.setItem(KEY_STPM_CGPA, String(profile.stpm_cgpa))
-    }
-    if (profile.stpm_koko != null) {
-      localStorage.setItem(KEY_KOKO_SCORE, String(profile.stpm_koko))
-    }
-    if (profile.muet_band != null) {
-      localStorage.setItem(KEY_MUET_BAND, String(profile.muet_band))
-    }
-    if (profile.exam_type) {
-      localStorage.setItem(KEY_EXAM_TYPE, profile.exam_type)
-    }
-    if (profile.results_exam_type) {
-      // Restored for the same reason as its siblings: without it, a browser that has never
-      // completed a results form would sync a BLANK over a recorded completion.
-      localStorage.setItem(KEY_RESULTS_EXAM_TYPE, profile.results_exam_type)
-    }
-    // Third results route (S2b): the CGPA as entered, the co-curriculum score and where a Diploma
-    // is from — so the results form rebuilds after a login, and the next sync re-sends what is held.
-    if (profile.higher_cgpa != null) localStorage.setItem(KEY_HIGHER_CGPA, String(profile.higher_cgpa))
-    if (profile.higher_koko != null) localStorage.setItem(KEY_HIGHER_KOKO, String(profile.higher_koko))
-    if (profile.higher_institution_type) localStorage.setItem(KEY_HIGHER_INSTITUTION, profile.higher_institution_type)
+    cacheProfile(profile)
+    setCachedProfile(profile)
   }, [profile])
 
   const isAnonymous = session?.user?.is_anonymous ?? true
@@ -356,6 +375,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     hasSession: !!session,
     status,
     profile,
+    profileCached: profile === null || cachedProfile === profile,
     refreshProfile,
     authGateReason,
     authGateCourseId,
@@ -372,4 +392,22 @@ export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth must be used within AuthProvider')
   return ctx
+}
+
+/**
+ * Data Safety S1 v2: may a results page read its saved results from this browser's cache yet?
+ *
+ * The SPM results page (`onboarding/grades`) reads the cache ONCE, on mount, and shows what the
+ * student saved — because it is normally opened from a screen that has already waited for the
+ * profile, so the cache already holds the server's copy. Opened straight from a link or a refresh,
+ * a page mounts BEFORE `getProfile` returns, reads an empty cache, and never looks again. The other
+ * results pages keep the SPM page's way of reading (once, from the cache) and wait for this first.
+ *
+ * True when signed out, when the profile fetch failed or returned, AND its copy has been written.
+ * Outside an AuthProvider (unit tests, the design sandbox) it is true at once.
+ */
+export function useSavedResultsReady(): boolean {
+  const ctx = useContext(AuthContext)
+  if (!ctx) return true
+  return !ctx.isLoading && ctx.profileCached !== false
 }

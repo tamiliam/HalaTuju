@@ -134,6 +134,8 @@ export default function ProfileInputPage() {
     if (token && !isAnonymous) {
       // Build sync payload including grades from localStorage
       const syncPayload: SyncProfileData = {
+        // Data Safety S1 v2: the student's own save — the server writes it as typed (locks still apply).
+        sync_source: 'page',
         gender,
         nationality,
         bumiputera: savedBumiputera,

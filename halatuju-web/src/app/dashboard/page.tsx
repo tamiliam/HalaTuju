@@ -18,6 +18,7 @@ import {
   type StpmRankedCourse,
 } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
+import { resultsEditPath } from '@/lib/qualification'   // S1 v2: Edit Profile opens the results form this view shows
 import { useSavedCourses } from '@/hooks/useSavedCourses'
 import CourseCard from '@/components/CourseCard'
 import AppHeader from '@/components/AppHeader'
@@ -417,7 +418,7 @@ export default function DashboardPage() {
                     {eligibilityData.insights.merit_summary.no_data > 0 && (
                       <span className="text-ground-400">&middot; {eligibilityData.insights.merit_summary.no_data} unrated</span>
                     )}
-                    <Link href="/onboarding/grades" className="inline-flex min-h-11 items-center text-xs text-ground-400 hover:text-primary-600 underline md:min-h-0">
+                    <Link href={resultsEditPath(examType)} className="inline-flex min-h-11 items-center text-xs text-ground-400 hover:text-primary-600 underline md:min-h-0">
                       {t('dashboard.editProfile')}
                     </Link>
                   </div>
@@ -688,7 +689,7 @@ function StpmDashboardCards({
                 </div>
               </div>
             )}
-            <Link href="/onboarding/stpm-grades" className="mt-1 inline-flex min-h-11 items-center text-xs text-ground-400 hover:text-primary-600 underline md:min-h-0">
+            <Link href={resultsEditPath('stpm')} className="mt-1 inline-flex min-h-11 items-center text-xs text-ground-400 hover:text-primary-600 underline md:min-h-0">
               {t('dashboard.editProfile')}
             </Link>
           </div>
