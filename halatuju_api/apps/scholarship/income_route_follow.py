@@ -65,15 +65,52 @@ def align_route_to_documents(application, *, by='auto'):
         if route != 'str':
             assignment.switch_income_route(application, route='str', earner=str_member or '', by=by)
         return 'str'
+    from .income_shown import income_shown
+    if _str_waits_on_a_card(application):
+        return route
     earners = _earners_if_salary(application)
+    # "Complete salary documents" must stand WITHOUT the STR (review R3 round 2): the cluster check
+    # counts a non-breached household STR as income evidence, so on a row whose STR is on file but
+    # not yet matched (a parent's IC still to come) the STR itself would flip the route to salary
+    # mid-wizard. ``income_shown`` is the per-earner answer with no STR arm, by ruling.
     complete = [m for m in earners
-                if member_cluster_complete(application, m) and cluster_income_matched(application, m)]
+                if member_cluster_complete(application, m) and cluster_income_matched(application, m)
+                and income_shown(application, m).shown]
     if complete and route != 'salary':
-        # Every earner goes with the switch, not only the complete ones (review R3 round 1, S1): an
-        # earner whose papers are still missing stays in the household and keeps the ask for them.
-        assignment.switch_income_route(application, route='salary', members=earners, by=by)
+        assignment.switch_income_route(application, route='salary',
+                                       members=_salary_members(application, earners, complete), by=by)
         return 'salary'
     return route
+
+
+def _str_waits_on_a_card(application):
+    """An STR on file, not breached, whose recipient is still to be settled by a card the family can
+    send (a parent's IC missing or unreadable, or the STR page with the recipient's IC number): the
+    documents do not point away from the STR yet, so the route holds (review R3 round 2: the route
+    flipped to salary mid-wizard, between the STR and the mother's IC, and the STR route's force-tag
+    then let an EPF keep the mother's tag). The same reading Check 2 asks for those cards from."""
+    from .income_engine import str_not_breached
+    if not str_not_breached(application):
+        return False
+    from .income_str_ownership import str_check2_ic_asks
+    slots, near = str_check2_ic_asks(application)
+    return bool(slots.get('missing') or slots.get('unreadable') or near)
+
+
+#: The income papers that make a person an earner the switch keeps (an IC alone never does).
+_INCOME_PAPERS = ('salary_slip', 'epf', 'income_support_doc')
+
+
+def _salary_members(application, earners, complete):
+    """Who goes with a switch to salary: the complete earners, plus any earner with an income paper
+    on file whose set is not complete yet, so their income stays in and their ask stays open (review
+    R3 round 1, S1). A person tagged only on an IC (often the STR's homemaker recipient) is not an
+    earner and is left out (review R3 round 2). Stamped and worked-out rows ignore this list
+    (``family_earners.switch_members``)."""
+    from .document_snapshot import live_docs
+    paid = set(live_docs(application, doc_types=_INCOME_PAPERS)
+               .values_list('household_member', flat=True))
+    return [m for m in earners if m in complete or m in paid]
 
 
 def _skips(row):
@@ -84,12 +121,12 @@ def _skips(row):
     (the cases ``reextract_documents`` and the rejudge leave alone)."""
     from .closure import POST_AWARD_STATUSES
     from .family import DECIDED_STATUSES
-    from .reopen import open_reopen
     from .services.apply_gate import FINISHED_STATUSES
     status = row.status or ''
     if status in FINISHED_STATUSES or status in POST_AWARD_STATUSES or status in DECIDED_STATUSES:
         return True
-    return status == 'interviewed' and open_reopen(row) is None
+    # ``decision_reopened_at`` is set and cleared with the open reopen row (no extra query).
+    return status == 'interviewed' and row.decision_reopened_at is None
 
 
 def follow_documents(application, doc_type, *, by='auto_documents'):

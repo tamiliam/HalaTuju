@@ -469,8 +469,12 @@ switch writes the consent switch's log line, never changes the status or un-subm
 about itself (the asks it raises email as usual), takes the row lock, never runs inside itself, does
 nothing on finished cases, at or past award, or on a decided case that is not reopened (`recommended`;
 `interviewed` with no open reopen: the route it was decided on stays), and a failure is logged, never
-raised into the read. A switch back to salary carries every earner on the list, not only the complete
-ones (a missing earner's income stays in and their ask stays open).
+raised into the read. "Complete salary papers" must stand without the STR (`income_shown`, the
+per-earner answer with no STR arm), and the route holds while a non-breached STR waits on a card
+the family can send to settle whose it is (`str_check2_ic_asks`: a parent's IC missing or unreadable,
+or the STR page with the recipient's IC number). A switch to
+salary carries the complete earners plus any earner with an income paper on file (salary slip, EPF,
+support letter) whose set is not complete yet; a person tagged only on an IC is never added.
 Part 1's guard (`income_route_guard.py`) is kept as it is: a tap to STR after consent stands until
 the next income read moves it.
 

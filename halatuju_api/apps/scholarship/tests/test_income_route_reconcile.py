@@ -42,7 +42,7 @@ class _Base(TestCase):
 
 
 def _patch_signals(*, str_status, salary_ok, members=('father',)):
-    """Patch the five income-engine signals reconcile/gate read (imported at call time)."""
+    """Patch the six income signals reconcile/gate read (imported at call time)."""
     return [
         mock.patch(f'{ENGINE}.household_str_status', return_value=str_status),
         mock.patch(f'{ENGINE}.salary_income_satisfied', return_value=salary_ok),
@@ -51,6 +51,8 @@ def _patch_signals(*, str_status, salary_ok, members=('father',)):
         # TD-402 (2026-10-25): reconcile reads the gate's rule, so a stubbed clean cluster also has
         # its income matched (shown on its own, or a MATCHED STR — `cluster_income_matched`).
         mock.patch(f'{ENGINE}.cluster_income_matched', return_value=True),
+        # Request #88 R3: the salary side must stand without the STR (the per-earner answer).
+        mock.patch('apps.scholarship.income_shown.income_shown', return_value=mock.Mock(shown=True)),
     ]
 
 

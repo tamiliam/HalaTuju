@@ -25,6 +25,7 @@ from apps.scholarship.tests.test_family_earners_reopen_str import _FAMILY
 from apps.scholarship.tests.test_family_earners_stamp import _decide, _slip_with_pay
 
 ENGINE = 'apps.scholarship.income_engine'
+SHOWN = 'apps.scholarship.income_shown'
 VALID_STR = ('current', 'father')
 NO_STR = (None, None)
 
@@ -35,6 +36,7 @@ def _signals(test, *, str_status, complete):
         mock.patch(f'{ENGINE}.household_str_status', return_value=str_status),
         mock.patch(f'{ENGINE}.member_cluster_complete', return_value=complete),
         mock.patch(f'{ENGINE}.cluster_income_matched', return_value=True),
+        mock.patch(f'{SHOWN}.income_shown', return_value=mock.Mock(shown=complete)),
     ]
     for p in patches:
         p.start()
@@ -80,6 +82,44 @@ class TestTheRule(TestCase):
         with mock.patch(f'{ENGINE}.member_cluster_complete', side_effect=lambda _a, m: m == 'father'):
             self.assertEqual(align_route_to_documents(app, by='test_follow'), 'salary')
         self.assertEqual(_row(app).income_working_members, ['father', 'mother'])
+
+    def test_an_ic_only_person_is_not_taken_as_an_earner(self):
+        """Review R3 round 2: a person tagged only on an IC (often the STR's homemaker recipient) is
+        not stored as a salary earner when the route moves to salary."""
+        app = make_application('profile_complete', income_route='str', income_earner='mother',
+                               income_working_members=[])
+        _slip_with_pay(app, 'father', 'RM 1,800.00')
+        create_document(application=app, doc_type='parent_ic', household_member='mother',
+                        storage_path=f'fake/parent_ic/mother/{app.id}')
+        _signals(self, str_status=NO_STR, complete=True)
+        with mock.patch(f'{ENGINE}.member_cluster_complete', side_effect=lambda _a, m: m == 'father'):
+            self.assertEqual(align_route_to_documents(app, by='test_follow'), 'salary')
+        self.assertEqual(_row(app).income_working_members, ['father'])
+
+    def test_salary_leaning_on_the_str_does_not_move_the_route(self):
+        """Review R3 round 2: a cluster counted complete only because a not-yet-matched STR stands in
+        (no income shown on its own) is not "complete salary documents"; the route stays."""
+        app = make_application('shortlisted', income_route='str', income_earner='mother')
+        _signals(self, str_status=NO_STR, complete=True)
+        with mock.patch(f'{SHOWN}.income_shown', return_value=mock.Mock(shown=False)):
+            self.assertEqual(align_route_to_documents(app, by='test_follow'), 'str')
+        self.assertEqual(_row(app).income_route, 'str')
+
+    def test_an_str_waiting_on_a_parent_card_holds_the_route(self):
+        """Review R3 round 2: the STR is on file and not breached, but its recipient waits on the
+        mother's IC: the route holds even with complete salary papers; once nothing waits, it moves."""
+        app = make_application('shortlisted', income_route='str', income_earner='father')
+        _signals(self, str_status=NO_STR, complete=True)
+        _slip_with_pay(app, 'father', 'RM 1,800.00')
+        with mock.patch(f'{ENGINE}.str_not_breached', return_value=True):
+            for slots, near, want in (({'missing': ['mother'], 'unreadable': []}, '', 'str'),
+                                      ({'missing': [], 'unreadable': ['mother']}, '', 'str'),
+                                      ({'missing': [], 'unreadable': []}, 'mother', 'str'),
+                                      ({'missing': [], 'unreadable': []}, '', 'salary')):
+                with self.subTest(slots=slots, near=near), mock.patch(
+                        'apps.scholarship.income_str_ownership.str_check2_ic_asks',
+                        return_value=(slots, near)):
+                    self.assertEqual(align_route_to_documents(_row(app), by='test_follow'), want)
 
     def test_salary_route_incomplete_with_a_valid_str_goes_to_str(self):
         result, row, switches, _ = self._run(route='salary', str_status=VALID_STR, complete=False)
