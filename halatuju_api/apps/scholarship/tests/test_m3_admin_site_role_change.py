@@ -56,7 +56,7 @@ class DemotingAMigratedOrgAdmin(TestCase):
                 self.assertEqual((row.before, row.after), (held, list(sp.preset_for(role))))
 
     def test_a_retired_label_is_refused_by_the_form(self):
-        # S6c (TD-663): `finance` and `qc` left ROLE_CHOICES (migration 0104), so the Django admin form refuses
+        # S6c (TD-663): `finance` and `qc` left ROLE_CHOICES (migration 0105), so the Django admin form refuses
         # them as an invalid choice: the demotion to `finance` this test once made is an impossible path now.
         # The row is untouched and nothing is recorded.
         lead = make_working_admin('org_admin', owning_org=self.org, permissions=['review'])
