@@ -196,16 +196,50 @@ def _fillable(profile, field, saved, fresh):
                                           or saved == _model_default(profile, field)))
 
 
+#: Tertiary RESULTS on file (STPM or the third route). Any one of them means "no move up".
+_TERTIARY_ON_FILE = ('stpm_grades', 'stpm_cgpa', 'stpm_koko', 'higher_cgpa', 'higher_koko',
+                     'higher_institution_type')
+
+
+def _completed_after_stamp(profile, data):
+    """No switch stamp, or this completion (`results_completed_at`, sent with a tertiary
+    completion by the web's `resultsSyncFields`) is LATER than it. Missing or unreadable = stale."""
+    stamp = getattr(profile, 'held_results_cleared_at', None)
+    if stamp is None:
+        return True
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+    raw = data.get('results_completed_at')
+    from datetime import datetime
+    try:
+        when = raw if isinstance(raw, datetime) else (
+            parse_datetime(raw) if isinstance(raw, str) else None)
+    except ValueError:
+        when = None
+    if when is None:
+        return False
+    if timezone.is_naive(when):
+        when = timezone.make_aware(when)
+    return when > stamp
+
+
 def _moves_up(profile, data):
     """The sign-in MOVE UP (S2b round 2, finding B; the web's `browserMovesUp`): the browser
-    completed a TERTIARY results form (STPM or the third route) and the server holds no tertiary
-    results. The web's sign-in door sends that set on purpose; it is the student's new results,
-    not a stale copy. The serializer's guards (no-demote, the switch's stamp, the shut third
-    route, one higher qualification) still judge it."""
+    completed a TERTIARY results form (STPM or the third route), the server holds no tertiary
+    results, and no switch to SPM came after that completion. The web's sign-in door sends that
+    set on purpose; it is the student's new results, not a stale copy. The serializer's guards
+    (no-demote, the switch's stamp, the shut third route, one higher qualification) still judge it.
+
+    Review round 2: "holds no tertiary results" is checked on the RESULTS themselves
+    (`_TERTIARY_ON_FILE`), not only `results_held`, so a legacy row recorded 'spm' with STPM grades
+    on file is no move up; and a completion not later than the switch stamp is stale. When this
+    says no, every results field is fill-only again."""
     from .exam_questions import is_tertiary, results_held
     recorded = data.get('results_exam_type')
-    return isinstance(recorded, str) and is_tertiary(recorded) and not is_tertiary(
-        results_held(profile))
+    return (isinstance(recorded, str) and is_tertiary(recorded)
+            and not is_tertiary(results_held(profile))
+            and all(is_empty(getattr(profile, f, None)) for f in _TERTIARY_ON_FILE)
+            and _completed_after_stamp(profile, data))
 
 
 def filter_sync(profile, data, source=UNMARKED):

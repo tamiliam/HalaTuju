@@ -21,12 +21,14 @@ subject (STPM 4 -> 3 included) still saves. So does a ``spm_prereq_grades`` save
 ``spm_stream`` other than the stored one (review round 1): the SPM block deletes the old stream's
 grades when the stream changes, and they must not come back under the new stream.
 
-THE MAIN SPM ``grades`` MAP IS BACKSTOPPED ON THE SIGN-IN RESEND ONLY (review round 1, second
-message). The grades page deletes the old stream's grades on a stream change and saves the stream
-list it holds, ``[]`` when no new stream subject is graded yet; the server keeps no stream column
-for this map. So a stream change looks exactly like a blank section, and merging there would bring
-removed stream grades back into SPM course eligibility. A page save, an unmarked sync and PUT write
-it as typed. An EMPTY map is a deliberate whole clear (the existing
+THE MAIN SPM ``grades`` MAP (review rounds 1 and 2): the grades page deletes the old stream's
+grades on a stream change and saves the stream list it holds, ``[]`` when no new stream subject is
+graded yet; the server keeps no stream column for this map. So when the STORED ``stream_subjects``
+names the stream, a page save, an unmarked sync and PUT write the map as typed: merging there would
+bring removed stream grades back into SPM course eligibility. When the stored list is EMPTY (a
+legacy row: the page shows blank stream slots and filters those grades out, so a core-only save
+is the blank-section wipe), the map is backstopped from every source. The sign-in resend is
+always backstopped. An EMPTY map is a deliberate whole clear (the existing
 demotion door, `_never_demote_held_results`; the forms never send one) and passes as typed.
 
 THE LISTS THAT NAME THE GROUP stay with it: when a map's group is merged back, an EMPTY
@@ -43,7 +45,7 @@ from .stpm_subjects import PENGAJIAN_AM
 #: The four compulsory SPM subjects, profile keys (web `subjects.ts`; pinned by the drift test).
 SPM_CORE_KEYS = frozenset({'bm', 'eng', 'math', 'hist'})
 
-#: Backstopped only when the write is the sign-in resend (see the module docstring).
+#: Backstopped on the sign-in resend, else only while the stored stream list is empty (module note).
 _SIGNIN_ONLY = frozenset({'grades'})
 #: field -> (is this key in the PROTECTED group?, the lists that name that group, the stream column)
 _MAPS = {
@@ -77,7 +79,8 @@ def keep_stored_groups(instance, attrs, source=None):
         incoming = attrs.get(field)
         stored = getattr(instance, field, None)
         if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict) \
-                or (field in _SIGNIN_ONLY and source != SIGNIN):
+                or (field in _SIGNIN_ONLY and source != SIGNIN
+                    and not is_empty(getattr(instance, 'stream_subjects', None))):
             continue
         if any(protected(k) and _carried(v) for k, v in incoming.items()) \
                 or _stream_changed(instance, attrs, stream):

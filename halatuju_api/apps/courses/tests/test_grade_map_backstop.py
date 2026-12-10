@@ -120,6 +120,20 @@ class TestSpmGrades:
         p = _put(student, sent) if source == 'put' else _sync(student, sent, source)
         assert (p.grades, p.stream_subjects) == ({**CORE, 'eng': 'A'}, [])
 
+    @pytest.mark.parametrize('source', [None, 'page', 'put'])
+    def test_a_legacy_row_core_only_save_keeps_them(self, source):
+        """Review round 2 (3): no stored stream list, so the page shows blank stream slots."""
+        student = make_student(grades=dict(EIGHT), stream_subjects=[], elective_subjects=[])
+        sent = {'grades': {**CORE, 'eng': 'A'}, 'stream_subjects': [], 'elective_subjects': []}
+        p = _put(student, sent) if source == 'put' else _sync(student, sent, source)
+        assert p.grades == {**EIGHT, 'eng': 'A'}
+
+    def test_a_legacy_row_with_new_stream_subjects_replaces_as_typed(self):
+        student = make_student(grades=dict(EIGHT), stream_subjects=[], elective_subjects=[])
+        sent = {**CORE, 'ekonomi': 'A', 'poa': 'B'}
+        p = _sync(student, {'grades': sent, 'stream_subjects': ['ekonomi', 'poa']}, 'page')
+        assert (p.grades, p.stream_subjects) == (sent, ['ekonomi', 'poa'])
+
     def test_a_signin_resend_with_only_the_core_keeps_them(self):
         p = _sync(self._science(), {'grades': dict(CORE), 'stream_subjects': [],
                                     'elective_subjects': []}, 'signin')

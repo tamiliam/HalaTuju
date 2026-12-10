@@ -8,6 +8,7 @@ own file, `test_grade_map_backstop.py`.
 """
 import logging
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -420,6 +421,48 @@ class TestSyncSource:
             'stpm', 'stpm', STPM, 4)
         assert set(p.completed_qualifications) == {'spm', 'stpm'}
         assert p.grades == GRADES                              # SPM results stay fill-only
+
+    @pytest.mark.parametrize('completed', ['before', 'at', None])
+    def test_signin_stpm_completion_older_than_the_switch_is_no_move_up(self, completed):
+        """Review round 2 (1): the old browser's STPM completion predates the switch to SPM."""
+        stamp = timezone.now() - timedelta(days=1)
+        student = _submitted(exam_type='spm', results_exam_type='spm', grades=GRADES,
+                             completed_qualifications=['spm'], muet_band=5, spm_stream='science',
+                             spm_elective_subjects=['addmath'], held_results_cleared_at=stamp)
+        sent = {'exam_type': 'stpm', 'results_exam_type': 'stpm', 'stpm_grades': STPM,
+                'completed_qualifications': ['spm', 'stpm'], 'muet_band': 2,
+                'spm_stream': 'arts', 'spm_elective_subjects': ['ekonomi']}
+        if completed:
+            sent['results_completed_at'] = (stamp if completed == 'at' else
+                                            stamp - timedelta(days=3)).isoformat()
+        assert _sync(sent, student.pk, 'signin').status_code == 200
+        p = _reload(student)
+        assert (p.exam_type, p.results_exam_type, p.stpm_grades, p.muet_band, p.spm_stream,
+                p.spm_elective_subjects) == ('spm', 'spm', {}, 5, 'science', ['addmath'])
+
+    def test_signin_stpm_completion_after_the_switch_still_moves_up(self):
+        stamp = timezone.now() - timedelta(days=3)
+        student = _submitted(exam_type='spm', results_exam_type='spm', grades=GRADES,
+                             completed_qualifications=['spm'], held_results_cleared_at=stamp)
+        _sync({'exam_type': 'stpm', 'results_exam_type': 'stpm', 'stpm_grades': STPM,
+               'completed_qualifications': ['spm', 'stpm'], 'muet_band': 4,
+               'results_completed_at': timezone.now().isoformat()}, student.pk, 'signin')
+        p = _reload(student)
+        assert (p.results_exam_type, p.stpm_grades, p.muet_band) == ('stpm', STPM, 4)
+
+    def test_signin_legacy_row_with_stpm_results_is_no_move_up(self):
+        """Review round 2 (2): blank completion list, recorded 'spm', STPM results on file."""
+        student = _submitted(exam_type='spm', results_exam_type='spm', grades=GRADES,
+                             completed_qualifications=[], stpm_grades=STPM, stpm_cgpa=3.0,
+                             muet_band=3)
+        stale = {'PA': 'A', 'MATH_T': 'A', 'PHY': 'A', 'CHEM': 'A'}
+        sent = {'exam_type': 'stpm', 'results_exam_type': 'stpm', 'stpm_grades': stale,
+                'stpm_cgpa': 3.9, 'completed_qualifications': ['spm', 'stpm'], 'muet_band': 5}
+        assert rule._moves_up(student, dict(sent)) is False
+        _sync(sent, student.pk, 'signin')
+        p = _reload(student)
+        assert (p.results_exam_type, p.stpm_grades, p.stpm_cgpa, p.muet_band) == (
+            'spm', STPM, 3.0, 3)
 
     def test_signin_resend_that_is_no_move_up_is_still_refused(self):
         student = make_student(exam_type='stpm', results_exam_type='stpm', stpm_grades=STPM,
