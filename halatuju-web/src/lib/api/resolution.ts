@@ -35,6 +35,8 @@ export interface ResolutionItem {
   resolution_text: string
   created_at: string
   resolved_at: string | null
+  // #74: when the STUDENT answered (upload, typed answer, confirm, "I don't have this"); null while open and for an admin or system close.
+  answered_at?: string | null
   // Vircle setup task only: the account type Vircle's birth-year rule expects the student to
   // have registered ('principal' born ≤2008, 'child' after). null on every other item; a
   // payload predating the field degrades to 'principal' in the card (lib/vircleAccount.ts).

@@ -396,7 +396,7 @@ function StaffScholarshipList() {
                 <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0 grow basis-40 break-words text-[15px] font-semibold">
-                    {a.name || '—'}{a.new_note && <NewNoteMark label={t('admin.scholarship.newNote')} />}
+                    {a.name || '—'}{a.new_note && <NewNoteMark label={t('admin.scholarship.newNote')} />}{a.new_document && <NewNoteMark kind="document" label={t('admin.scholarship.newDocument')} />}
                     <ReturnedByQcMark show={a.returned_by_qc} label={t('admin.scholarship.returnedByQc')} />
                   </span>
                   <span className="flex shrink-0 gap-1">
@@ -486,7 +486,7 @@ function StaffScholarshipList() {
                     <Link href={`/admin/scholarship/${a.id}`} className="text-primary-600 font-medium hover:underline">
                       {a.name || '—'}
                     </Link>
-                    {a.new_note && <NewNoteMark label={t('admin.scholarship.newNote')} />}
+                    {a.new_note && <NewNoteMark label={t('admin.scholarship.newNote')} />}{a.new_document && <NewNoteMark kind="document" label={t('admin.scholarship.newDocument')} />}
                     <ReturnedByQcMark show={a.returned_by_qc} label={t('admin.scholarship.returnedByQc')} />
                   </td>
                   <td className="px-4 py-3 text-ground-600" title={sourceTitle(a.referral_source)}>{referralAcronym(a.referral_source, sourceNames[a.referral_source ?? '']) || '—'}</td>

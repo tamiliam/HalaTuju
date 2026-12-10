@@ -14,6 +14,8 @@ import type { AdminScholarshipDetail, AdminResolutionItem } from '@/lib/admin-ap
 import { REQUEST_CATEGORIES, REQ_CAT, type ResolvedReq, type T } from './shared'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { declineList } from '@/lib/declineList'
+import { formatReadTime, MY_TIME_ZONE } from '@/lib/docChips'
+import { useDateLocale } from './docChipRow'
 
 /** The refusal codes `resolution-items/` answers with that have their own words. */
 const REQUEST_REFUSAL_CODES = ['querying_closed', 'prompt_required', 'bad_kind', 'bad_member', 'results_kind_required']
@@ -68,6 +70,20 @@ export function OutstandingPanel({
   // Request #40: while the student is still at their Documents step the server refuses every
   // request (the student cannot see one yet), so the controls are replaced by one line saying so.
   const documentsStep = app.officer_requests === 'documents_step'
+  const dateLocale = useDateLocale()
+  // #74: "Asked 2 Dec, 10:15 · Uploaded 9 Dec, 21:47" in Malaysia time. The second part shows only when the
+  // student answered (`answered_at`); an open item, or one an admin or the system closed, shows "Asked" alone.
+  const askedLine = (item: AdminResolutionItem): string => {
+    const at = (iso: string | null | undefined) => formatReadTime(iso, { locale: dateLocale, timeZone: MY_TIME_ZONE })
+    const asked = at(item.created_at)
+    const answered = at(item.answered_at)
+    const parts = [asked && t('admin.scholarship.outstanding.askedAt', { date: asked })]
+    if (answered) {
+      parts.push(t(item.kind === 'doc' ? 'admin.scholarship.outstanding.uploadedAt' : 'admin.scholarship.outstanding.answeredAt',
+        { date: answered }))
+    }
+    return parts.filter(Boolean).join(' · ')
+  }
   return (<>
 
       {/* ── Check 2 — Outstanding: student-facing tasks only (queries + doc requests).
@@ -194,6 +210,9 @@ export function OutstandingPanel({
                             </p>
                             {detail && (
                               <p className="mt-1 text-xs text-ground-500 break-words">{detail}</p>
+                            )}
+                            {askedLine(item) && (
+                              <p className="mt-1 text-xs text-ground-400" data-asked-line>{askedLine(item)}</p>
                             )}
                             {answered && typeof item.params?.declined_reason === 'string' && (
                               <div className="mt-2 rounded-md border border-primary-100 bg-primary-50 p-2">
