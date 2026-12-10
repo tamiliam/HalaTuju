@@ -220,10 +220,23 @@ class TestTheDetailRead(_Door):
         row = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now(), permissions=['review'])
         mentor, err = staff_mentor.add(None, row)
         self.assertIsNone(err)
-        r = authed_client(PartnerAdmin.objects.get(pk=row.pk)).get(self.detail(mentor))
-        self.assertEqual(r.status_code, 200, r.content[:200])
-        self.assertFalse(r.json()['switches']['may_change'])
-        self.assertEqual(r.json()['history'], [])
+        # Round 4 LOW 1: a real Mentor-switch row exists, so an empty history proves the `may_change` gate.
+        StaffPermissionChange.objects.create(
+            target=row, target_email=row.email, organisation_id=row.owning_organisation_id, kind='edit',
+            role=row.role, before=['review', sp.MENTOR_ASSIGNED], after=['review'],
+            changed_by_email='super@example.test', changed_by_role='super')
+        fellow = make_admin('org_admin', owning_org=self.org)
+        for by in (PartnerAdmin.objects.get(pk=row.pk), fellow):
+            with self.subTest(by='self' if by.pk == row.pk else 'fellow'):
+                r = authed_client(by).get(self.detail(mentor))
+                self.assertEqual(r.status_code, 200, r.content[:200])
+                self.assertFalse(r.json()['switches']['may_change'])
+                self.assertEqual(r.json()['history'], [])
+        # The same row IS served to a super, who may change it: the gate, not an empty log, hid it.
+        r = authed_client(make_admin('super', super_admin=True)).get(self.detail(mentor))
+        box, rows = r.json()['switches'], r.json()['history']
+        self.assertTrue(box['may_change'])
+        self.assertEqual(len(rows), 1)
 
     def test_a_revoked_login_shows_no_box(self):
         PartnerAdmin.objects.filter(pk=self.login.pk).update(is_active=False)

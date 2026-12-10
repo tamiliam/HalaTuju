@@ -20,7 +20,7 @@ import {
  * **Permissions** tab, laid out exactly like a reviewer's — the same card, the folding box with its count
  * (`BoxShell`), one switch row per key (`SwitchRow`, the editor's own `KeyRow`), the same footnote, the same
  * save bar (`PermSaveBar`: status line, Reset, Save, and the red refusal box) and, under it, the same
- * **Changes** card (`PermissionHistory`). Every mentor, a mentor-only login or a staff mentor, gets it through
+ * **Changes** card (`PermissionHistory`, shown only to a caller who may change). Every mentor gets it through
  * the ONE Mentors door (`GET admin/mentors/<id>/` `switches` + `history`; `PATCH …/switches/`).
  *
  * ⚠ THE SERVER DECIDES. Every change asks the door for a DRY RUN and the bar is worded from its answer; the
@@ -144,6 +144,6 @@ export default function MentorPermissions({ mentorId, name, box, history, token,
           saveOff={!dirty || busy || !!refusal || !plan} onSave={save} />
       )}
     </section>
-    <PermissionHistory rows={rows ?? []} name={name} role="mentor" />
+    {!fixed && <PermissionHistory rows={rows ?? []} name={name} role="mentor" />}
   </>)
 }

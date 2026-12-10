@@ -5,6 +5,26 @@ ACCESS-BY-SWITCHES S6d (9 Dec 2026; owner ruling Q6, closes TD-919). Brief:
 `docs/plans/s6c-deploy-order.md`, which must be live first. The data step is the D4 command
 `store_mentor_switches` (`apps/scholarship/management/commands/store_mentor_switches.py`).
 
+## D4 at a glance: ONLY on the owner's own yes, given at run time
+
+A yes for the publish is not a yes for D4. Run it after the S6d publish, on the `release-decisions` job (full
+steps, probes and what it writes: step 4 below).
+
+1. Dry run first (read-only, the default; it prints `mentor_logins=N staff_mentors=N stored=N to_write=N`):
+
+   ```
+   gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account tamiliam@gmail.com \
+     --project gen-lang-client-0871147736 --args=manage.py,store_mentor_switches
+   ```
+
+2. Apply, with each number copied from the dry run's totals line (it writes nothing and fails if any differs):
+
+   ```
+   gcloud run jobs execute release-decisions --region asia-southeast1 --wait --account tamiliam@gmail.com \
+     --project gen-lang-client-0871147736 \
+     --args=manage.py,store_mentor_switches,--apply,--expect-mentor-logins,N,--expect-staff-mentors,N,--expect-stored,0
+   ```
+
 ## The rule in one line
 
 A mentor now has ONE switch, ON by default: **"Mentor assigned students"** (`mentor.assigned`; part 3b, owner
@@ -206,10 +226,10 @@ COMMIT;
    nobody changes.
 3. **Owner phone checks** (after the publish, before D4):
    - A mentor also on Admins or Reviewers and a mentor-only login alike: the Mentors page shows one switch, "Mentor assigned
-     students", on. (The switch UI is part 4; until then check through the door's dry run.)
+     students", on, on the mentor's Permissions tab (part 4).
    - For a mentor holding a scholar, switching it off is refused ("hand the scholars to another mentor first").
    - For a mentor with no current scholar, switching it off works; their My students page then refuses (the menu
-     link stays until part 4) and they cannot be picked on a scholar's Mentoring tab.
+     link stays until S6e) and they cannot be picked on a scholar's Mentoring tab.
    - Switch it back on and everything works again.
 4. **D4 on the owner's own yes, at run time, after the publish.** On the `release-decisions` job (it follows
    the api image, so after step 2 it is the S6d image).

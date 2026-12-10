@@ -163,12 +163,13 @@ describe('Reset, Save and the Changes card', () => {
 
 describe('read-only', () => {
   it('may_change false: locked switches under the fixed line, no Save, no Reset, no dry run', () => {
-    draw({ ...BOX, may_change: false })
+    draw({ ...BOX, may_change: false }, [ROW])
     expect(screen.getByTestId('perm-fixed').textContent).toBe('admin.permEditor.fixed(name=Mentor A)')
     for (const b of screen.getAllByRole('switch')) expect((b as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('admin.permEditor.save')).toBeNull()
     expect(screen.queryByTestId('perm-reset')).toBeNull()
     expect(mock.patchMentorSwitches).not.toHaveBeenCalled()
-    expect(screen.getByTestId('permission-history')).toBeTruthy()      // Changes still reads
+    // Round 4 LOW 3: no Changes card on a read-only box (the server serves no rows to it; no false "no changes yet").
+    expect(screen.queryByTestId('permission-history')).toBeNull()
   })
 })
