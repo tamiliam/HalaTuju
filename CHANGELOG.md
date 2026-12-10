@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### perf: /scholarship/application - the next-steps form is its own chunk (2026-12-10, branch train/1210-2100-trim, not live)
+
+- Why: on the 21:00 train `/scholarship/application` read 209.754 kB against its 210 line (0.246 kB of room; the budget script asks for 0.25). Request #87's two longer help lines are in the scholarship words this page loads first. No budget is raised.
+- New `halatuju-web/src/components/LazyScholarshipNextSteps.tsx`: the page reaches `ScholarshipNextSteps` (the shortlisted student's five-step form, consent, review) only through this wrapper, which owns a literal `import()` (chunk `ns`). Only a shortlisted application draws the form, so every other student no longer downloads it.
+- No behaviour change: while the chunk comes, the student sees the page's own "loading" line (an existing string), then the form with the same props. A chunk that cannot be fetched (a tab held across a deploy) says so in place with the existing network-error line.
+- Result (gate tree, no `.env.local`): the route reads 193.775 kB, about 16 kB lighter. The budget script's ratchet then asks for a tighter line, so `halatuju-web/code-standards.json` `first_load_js["/scholarship/application"]` goes DOWN from 210 to 195 (lead's number; inside the 2 kB slack, with room for the heavier deploy-gate build). Nothing is raised.
+- Tests: `LazyScholarshipNextSteps.test.tsx` (loading line, then the form; the page reaches it only through the wrapper; a literal `import()`) and `LazyScholarshipNextSteps.failure.test.tsx`.
+
 ### fix: Request #87 - a parent's own birth certificate is named as such (2026-12-10, branch req87, not live)
 
 - The case: a student with no connector in their name (so the father cannot be linked by the patronymic) uploaded the father's OWN birth certificate. Its child row named the father, the link went red, and the coach blamed the father's MyKad.

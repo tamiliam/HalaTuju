@@ -168,7 +168,7 @@
     "first_load_js": {
       "/profile": 200.8,
       "/scholarship/apply": 198.8,
-      "/scholarship/application": 210
+      "/scholarship/application": 195
     },
     "first_load_js_median_kb": 156
   }
