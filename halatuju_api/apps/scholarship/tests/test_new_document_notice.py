@@ -178,6 +178,40 @@ class UploadDoorTest(_Base):
         self._upload(code=item.code)
         self.assertEqual(list(self._rows(self.reviewer).values_list('source_id', flat=True)), [item.pk])
 
+    def test_one_upload_is_one_notice_and_one_email_even_after_the_cron_read_resolves_it(self, *_):
+        """Lead's ruling: the upload door fires; later the read-documents cron (`upload_read.run_pending`, the
+        real path: claim, read, judge, `resolve_doc_items_for_upload` → `resolve_item(doc=...)`) closes the
+        same request. Still ONE row, untouched by the read (not re-armed), and ONE email. Every paid read is
+        mocked; the verdict is forced 'ok' so the read really resolves the item."""
+        from apps.scholarship import upload_read
+        from apps.scholarship.models import ApplicantDocument
+        item = self._item()
+        with mock.patch(SEND, return_value=True) as sent:
+            doc_id = self._upload().data['id']
+            self.assertEqual(ApplicantDocument.objects.get(pk=doc_id).read_state, upload_read.PENDING)
+            row = self._rows(self.reviewer).get()
+            item.refresh_from_db()
+            self.assertEqual(item.status, 'open')                  # the upload alone closes nothing
+            with mock.patch('apps.scholarship.vision.run_vision_for_document', return_value=None), \
+                    mock.patch('apps.scholarship.vision.ocr_document_full', return_value={'text': '', 'error': None}), \
+                    mock.patch('apps.scholarship.vision.run_vision_match_for_document', return_value=None), \
+                    mock.patch('apps.scholarship.vision.read_text_document', return_value=None), \
+                    mock.patch('apps.scholarship.views.DocumentListCreateView._maybe_extract_fields',
+                               return_value=None), \
+                    mock.patch('apps.scholarship.resolution.doc_match_verdict', return_value='ok'), \
+                    self.captureOnCommitCallbacks(execute=True):
+                counts = upload_read.run_pending()
+        self.assertEqual(counts['done'], 1, counts)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolution_doc_id, item.resolved_by), ('resolved', doc_id, 'student'))
+        rows = self._rows()
+        self.assertEqual(rows.count(), 1)
+        again = rows.get()
+        self.assertEqual((again.pk, again.recipient_id, again.source_id, again.application_id),
+                         (row.pk, self.reviewer.pk, item.pk, self.app.pk))
+        self.assertEqual((again.seen_at, again.created_at), (None, row.created_at))   # the read never re-armed it
+        self.assertEqual(sent.call_count, 1)
+
     def test_an_upload_with_no_open_request_makes_no_row(self, *_):
         resolved = self._item()
         resolve_item(resolved, by='system')
