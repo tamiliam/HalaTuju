@@ -332,3 +332,69 @@ class JunkTests(SimpleTestCase):
                     for chips in (O.chips_for(doc), S.chips_for(doc)):
                         for c in chips:
                             self.assertEqual(c['state'], O.STATES[c['status']])
+
+
+class V11AcademicRowsTests(SimpleTestCase):
+    """Request #90 P2a: key document v1.1 (request #90), grade and CGPA chips by colour of consequence,
+    and the new IC No chip. The live ``slip_rows`` / ``higher_rows`` are unchanged."""
+
+    @staticmethod
+    def _st(rows):
+        return {f: (st, why) for f, st, why, _c in rows}
+
+    def test_slip_results_unreadable_is_red_and_asks_for_a_clearer_copy(self):
+        d = slip(results='unreadable', subjects='unreadable')
+        rows = self._st(A.v11_slip_rows(d, d['academic_check']))
+        self.assertEqual(rows['results'], ('not', 'unreadable'))
+        self.assertEqual(rows['subjects'][0], 'partial')          # Subjects is a supporting detail: unchanged
+        self.assertEqual(A.v11_student_action('results', 'red', 'unreadable', False), 'reupload')
+
+    def test_a_wrong_typed_grade_is_amber_with_fix_entry(self):
+        d = slip(results='mismatch')
+        self.assertEqual(self._st(A.v11_slip_rows(d, d['academic_check']))['results'], ('partial', 'mismatch'))
+        self.assertEqual(self._st(A.slip_rows(d, d['academic_check']))['results'][0], 'not')   # live: red
+        self.assertEqual(A.v11_student_action('results', 'amber', 'mismatch', False), 'fix_entry')
+
+    def test_a_broken_rule_is_red_rule_not_met(self):
+        d = slip(results='mismatch')
+        rows = self._st(A.v11_slip_rows(d, d['academic_check'], rule_broken=True))
+        self.assertEqual(rows['results'], ('not', 'rule_not_met'))
+
+    def test_the_ic_no_chip(self):
+        d = slip()
+        c = d['academic_check']
+        # Never read today: grey, reason slip_ic_not_captured (printed on the slip, not kept by our read).
+        self.assertEqual(self._st(A.v11_slip_rows(d, c))['ic'], ('unknown', 'slip_ic_not_captured'))
+        self.assertEqual(self._st(A.v11_slip_rows(d, c, ic_status='match'))['ic'][0], 'verified')
+        self.assertEqual(self._st(A.v11_slip_rows(d, c, ic_status='mismatch'))['ic'][0], 'not')
+        self.assertEqual(self._st(A.v11_higher_rows(higher(), higher()['higher_check'],
+                                                    ic_status='not_printed'))['ic'], ('unknown', 'not_printed'))
+
+    def test_slip_ic_not_captured_only_on_spm_and_stpm(self):
+        """Lead, 9 Dec: the grey IC No chip of an SPM slip or an STPM result carries slip_ic_not_captured;
+        a Matriculation / Asasi / Diploma result does not (its IC is not printed); a not-printed STPM
+        IC stays not_printed."""
+        h = higher()
+        c = h['higher_check']
+        self.assertEqual(self._st(A.v11_higher_rows(h, c, stpm=True))['ic'], ('unknown', 'slip_ic_not_captured'))
+        self.assertEqual(self._st(A.v11_higher_rows(h, c))['ic'], ('unknown', 'not_read'))
+        self.assertEqual(self._st(A.v11_higher_rows(h, c, ic_status='not_printed', stpm=True))['ic'],
+                         ('unknown', 'not_printed'))
+        self.assertEqual(self._st(A.v11_higher_rows(h, c, ic_status='match', stpm=True))['ic'][0], 'verified')
+
+    def test_a_red_type_caps_the_ic_no_chip_too(self):
+        d = slip(a=auth('not_results_slip'))
+        rows = A.v11_slip_rows(d, d['academic_check'], ic_status='match')
+        self.assertEqual(rows[-1][:2], ('ic', 'not'))
+        self.assertTrue(rows[-1][3])
+
+    def test_higher_cgpa_and_grades(self):
+        d = higher(cgpa_status='unreadable', grades_status='pending')
+        rows = self._st(A.v11_higher_rows(d, d['higher_check']))
+        self.assertEqual(rows['cgpa'], ('not', 'unreadable'))
+        self.assertEqual(rows['results'], ('not', 'unreadable'))   # no result row read at all
+        d = higher(cgpa_status='mismatch', grades_status='mismatch')
+        rows = self._st(A.v11_higher_rows(d, d['higher_check']))
+        self.assertEqual((rows['cgpa'][0], rows['results'][0]), ('partial', 'partial'))
+        d = higher(grades_status='pending', unrecognised=['x'])
+        self.assertEqual(self._st(A.v11_higher_rows(d, d['higher_check']))['results'], ('partial', 'pending'))

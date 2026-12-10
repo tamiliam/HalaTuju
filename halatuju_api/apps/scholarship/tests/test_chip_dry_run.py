@@ -117,7 +117,23 @@ class ChipDryRunTests(TestCase):
                          ['chips_for', 'genuineness_note_key', 'pill_for'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_offer),            # chip S7
                          ['is_empty', 'is_unread', 'offer_rows', 'offer_student_action', 'rows_for',
-                          'student_values'])
+                          'student_values', 'v11_offer_rows', 'v11_offer_student_action',
+                          'v11_wholly_unreadable'])                                   # request #90 P2
+
+    def test_the_guard_really_refuses_the_v11_offer_functions_with_real_arguments(self):
+        """Request #90 P2: the three v1.1 offer functions run for real outside the guard, and are refused
+        inside it, called through the module with the arguments the card adapter passes."""
+        doc = {'doc_type': 'offer_letter', 'vision_fields': {}}
+        check = {'name': 'match', 'ic': 'match'}
+        calls = {'v11_offer_rows': (doc, check), 'v11_wholly_unreadable': (doc, check),
+                 'v11_offer_student_action': ('name', 'red', 'unreadable', False)}
+        self.assertEqual(set(calls), {n for n in chip_dry_run.public_chip_functions(doc_chips_offer)
+                                      if n.startswith('v11_')})
+        for name, args in calls.items():
+            with self.subTest(name):
+                getattr(doc_chips_offer, name)(*args)                    # really runs, no raise
+                with self.assertRaises(chip_dry_run.ChipsRefused), chip_dry_run._chips_refused():
+                    getattr(doc_chips_offer, name)(*args)
 
     def test_the_guard_trips_when_a_verdict_path_calls_year_chip(self):
         from apps.scholarship import verdict_engine
