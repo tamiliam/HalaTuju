@@ -80,7 +80,6 @@ from .views_admin import (
     AdminScholarThanksView, AdminScholarThanksReviewView,   # THANKS-SCHOLARS
     AdminSetAwardAmountView,
     AdminSponsorshipListView,
-    AdminApplicationRefereeView,
     AdminAssignableAdminsView,
     AdminScopeListView, AdminProgrammeConfigurationView,
     AdminProgrammeListView, AdminProgrammeDetailView, AdminApplyCopyDraftView, AdminMyProgrammesView,
@@ -93,39 +92,17 @@ from .views_admin import (
     AdminStudentEmailSwitchView,
     AdminStudentEmailsView,
     AdminOverviewLayoutView,
-    AdminGenerateProfileView,
-    AdminPublishAnonProfileView,
-    AdminInterviewView,
-    AdminInterviewSubmitView,
-    AdminInterviewReopenView,
-    AdminFinaliseProfileView,
-    AdminProfileEditView,
-    AdminPublishProfileView,
     AdminOrgRejectView,
     AdminReportingDateView,
     AdminNudgeStudentView,
     AdminRejectView,
     AdminCancelDeclineView,
     AdminHoldAwardView,
-    AdminRefereeDetailView,
-    AdminRecordVerdictView,
-    AdminReopenDecisionView,
-    AdminCancelReopenView,
-    AdminSubmitDeclineView,
-    AdminQcDecisionView,
-    AdminRequestInfoView,
-    AdminResolutionItemView,
-    AdminAssignReviewerView,
-    AdminInterviewSlotsView,
-    AdminResolutionItemActionView,
-    AdminRunVisionView, AdminVerdictMetricsView,
-    ReviewerProfileView,
     AdminSponsorListView,
     AdminSponsorPendingCountView,
     AdminSponsorDetailView,
     AdminSponsorReviewView,
     AdminSponsorMembershipView,
-    AdminSuggestGapsView,
     AdminReleaseNricLockView,
     AdminVerifyAcceptView,
     AdminPaymentRunListView,
@@ -213,6 +190,7 @@ from .views_admin import (
     AdminSponsorTermsValidateView, AdminSponsorTermsPublishView,
     AdminSponsorTermsPreviewView, AdminSponsorTermsImportDocxView, AdminApplicationWitnessView,
 )
+from .urls_case_actions import urlpatterns as CASE_ACTION_URLS   # case actions, the tail of the main list (TD-921 P0)
 from .urls_me import urlpatterns as ME_URLS   # admin/me/… own account (common profile S1-S4)
 from .urls_source import urlpatterns as SOURCE_CONSOLE_URLS   # admin/source/… (source sign-in)
 from .urls_letters import urlpatterns as LETTERS_URLS   # letters (maintenance S6b)
@@ -563,37 +541,4 @@ urlpatterns = [
     # Cool-off controls: cancel a pending decline / hold a pending award before it reveals.
     path('admin/scholarship/applications/<int:pk>/cancel-decline/', AdminCancelDeclineView.as_view()),
     path('admin/scholarship/applications/<int:pk>/hold-award/', AdminHoldAwardView.as_view()),
-    # F7: super-only audited reviewer (re)assignment.
-    path('admin/scholarship/applications/<int:pk>/assign/', AdminAssignReviewerView.as_view()),
-    # Interview scheduling (reviewer proposes times; dark behind INTERVIEW_SCHEDULING_ENABLED)
-    path('admin/scholarship/applications/<int:pk>/interview-slots/', AdminInterviewSlotsView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/referees/', AdminApplicationRefereeView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/referees/<int:ref_id>/', AdminRefereeDetailView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/documents/<int:doc_id>/re-run-vision/', AdminRunVisionView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/generate-profile/', AdminGenerateProfileView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/finalise-profile/', AdminFinaliseProfileView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/suggest-gaps/', AdminSuggestGapsView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/profile/', AdminProfileEditView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/publish/', AdminPublishProfileView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/anon-profile/publish/', AdminPublishAnonProfileView.as_view()),
-    # Phase C: interview capture + request-more-docs
-    path('admin/scholarship/applications/<int:pk>/interview/', AdminInterviewView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/interview/submit/', AdminInterviewSubmitView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/interview/reopen/', AdminInterviewReopenView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/request-info/', AdminRequestInfoView.as_view()),
-    # S3: officer-raised resolution tickets + waive/resolve
-    path('admin/scholarship/applications/<int:pk>/resolution-items/', AdminResolutionItemView.as_view()),
-    path('admin/scholarship/resolution-items/<int:item_id>/<str:action>/', AdminResolutionItemActionView.as_view()),
-    # S5: officer records the verification verdict (+ optional finalise) + override metrics
-    path('admin/scholarship/applications/<int:pk>/record-verdict/', AdminRecordVerdictView.as_view()),
-    # Reverse a recorded decision (super-only): reopen holds the profile from the pool,
-    # cancel-reopen restores it with no change.
-    path('admin/scholarship/applications/<int:pk>/reopen-decision/', AdminReopenDecisionView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/cancel-reopen/', AdminCancelReopenView.as_view()),
-    # QC gate on an AWAITING-QC ('interviewed') case: accept → recommended, or reopen → back to reviewer.
-    path('admin/scholarship/applications/<int:pk>/submit-decline/', AdminSubmitDeclineView.as_view()),
-    path('admin/scholarship/applications/<int:pk>/qc-decision/', AdminQcDecisionView.as_view()),
-    path('admin/scholarship/verdict-metrics/', AdminVerdictMetricsView.as_view()),
-    # F6: a reviewer's own credentials + contact profile (self-scoped, reviewer/super).
-    path('admin/reviewer-profile/', ReviewerProfileView.as_view()),
-] + ME_URLS + SOURCE_CONSOLE_URLS + LETTERS_URLS + MENTORS_URLS + ANNOUNCEMENT_URLS + SURVEY_URLS + DEVELOPMENT_URLS + urls_award.urlpatterns + urls_billing.urlpatterns + urls_pre_interview.urlpatterns + urls_notes.urlpatterns
+] + CASE_ACTION_URLS + ME_URLS + SOURCE_CONSOLE_URLS + LETTERS_URLS + MENTORS_URLS + ANNOUNCEMENT_URLS + SURVEY_URLS + DEVELOPMENT_URLS + urls_award.urlpatterns + urls_billing.urlpatterns + urls_pre_interview.urlpatterns + urls_notes.urlpatterns
