@@ -17,6 +17,9 @@ _DEEPER_FIELDS = (
     # Income Check-1 wizard answers (Documents → Household income).
     'income_route', 'income_earner', 'income_working_members', 'income_declared',
     'income_nonearning', 'siblings_in_school', 'siblings_in_tertiary',
+    # Family list P1: the sibling split. `family_roster_version` is NOT here: only
+    # family.apply_split_marker sets it, from the "finished" count.
+    'siblings_finished_tertiary', 'siblings_finished_away',
     # Structured family roster (redesign 2026-06) — the new inputs. first_in_family
     # + parents_occupation above are DERIVED from these on save (see below).
     'father_name', 'father_occupation', 'father_occupation_other',
@@ -36,10 +39,15 @@ def save_application_details(application, data):
     sends it here so the student saves everything with one button.
     """
     from .. import family
+    from ..family_earners import earners_frozen
+    from ..family_old_words import stored_parents_summary
     deeper = {k: data[k] for k in _DEEPER_FIELDS if k in data}
+    if earners_frozen(application):     # family list P2, review round 1: a stamped list never
+        deeper.pop('income_working_members', None)     # moves again; the browser's ticks are ignored
     # Normalise the optional member pool to a safe shape before persisting.
     if 'other_family_members' in deeper:
         deeper['other_family_members'] = family.clean_other_members(deeper['other_family_members'])
+    family.apply_split_marker(deeper)   # a save carrying "finished" is version 2
     if deeper:
         for k, v in deeper.items():
             setattr(application, k, v)
@@ -52,7 +60,8 @@ def save_application_details(application, data):
         if family.has_structured_roster(application):
             application.first_in_family = family.derive_first_in_family(application)
             derived.append('first_in_family')
-            summary = family.parents_occupation_summary(application)
+            # Owner ruling S4 = A: an old case keeps the old job words (family_old_words).
+            summary = stored_parents_summary(application)
             if summary:
                 application.parents_occupation = summary
                 derived.append('parents_occupation')
@@ -64,8 +73,11 @@ def save_application_details(application, data):
         if (application.profile
                 and application.status not in family.DECIDED_STATUSES
                 and any(k in deeper for k in family.PROFILE_FAMILY_FIELDS)):
-            family.copy_family_roster(application, application.profile)
-            application.profile.save(update_fields=list(family.PROFILE_FAMILY_FIELDS))
+            # A stale old page never overwrites a version 2 profile's split or members, and a
+            # version 1 application never overwrites a version 2 profile's split.
+            copy_fields = family.roster_fields_to_copy(data, application, application.profile)
+            family.copy_family_roster(application, application.profile, copy_fields)
+            application.profile.save(update_fields=list(copy_fields))
     fn_data = data.get('funding_need')
     if fn_data is not None:
         FundingNeed.objects.update_or_create(application=application, defaults=fn_data)

@@ -32,6 +32,10 @@ const warningsOf = (d: AdminApplicantDocument): string[] =>
   // A slip recognised as a higher result: its SPM read warnings stay hidden (fe48cd362, #388).
   d.academic_check?.higher_kind ? [] : (Array.isArray(d.vision_fields?.warnings) ? d.vision_fields!.warnings! : []).filter((w) => typeof w === 'string' && w.trim())
 
+/** Family list P5: the served `archived_earners` (papers of a person NOT on the family list), declared here
+ *  because `admin-api/applications.ts` is at its line limit. Absent (an older api) = nothing archived. */
+type ArchivedDetail = AdminScholarshipDetail & { archived_earners?: { role: string; name: string; document_ids?: number[] | null }[] | null }
+
 export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
   t: T
@@ -122,6 +126,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
           // `unusable` (TD-262) is a SERVED reason code: this document was offered as an earner's
           // income evidence and cannot carry it. The row still shows — the officer must see what
           // the family sent — with a red "not usable" line naming why, and the Missing row beside.
+          const archivedIds = new Set<number>(((app as ArchivedDetail).archived_earners || []).flatMap((a) => a.document_ids || []))
           const docRow = (d: AdminApplicantDocument, unusable = '') => {
             const p = drawerPill(d)
             const chips = drawerChips(d)
@@ -144,6 +149,11 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       </span>
                     )}
                     <DocPill pill={p} className={PHONE_PILL_SM}>{t(`admin.scholarship.docsDrawer.pill.${p}`)}</DocPill>
+                    {archivedIds.has(d.id) && (
+                      <span className="rounded bg-ground-100 px-1.5 py-0.5 text-xs text-ground-600" data-testid={`archived-${d.id}`}>
+                        {t('admin.scholarship.familyAnswers.archived')}
+                      </span>
+                    )}
                     {/* No file link = the row cannot be opened, so the notes could not be read: no icon. */}
                     <NotesIcon count={d.download_url ? warningsOf(d).length : undefined} t={t} />
                     {/* Capture confidence: read deterministically (fixed labels) or by AI? Shown on

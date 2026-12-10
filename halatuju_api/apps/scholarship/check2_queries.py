@@ -29,6 +29,9 @@ from . import (
 # (size standard); re-exported so every import and patch on this module still works.
 from .check2_confirms import (
     _PATHWAY_QUERY_KINDS, _sync_household_size_confirm, _sync_pathway_confirm)
+# Family list P2 (review round 1): the quiet pass and the "is this raise silent" rule live in
+# `family_asks.py`; re-exported so every import of `quiet_sync` / `_QUIET` here still works.
+from .family_asks import _QUIET, family_raise_is_silent, quiet_sync
 from .genuineness.offer_issuers import released_from_officer
 from .models import ResolutionItem
 from .str_check_memo import one_str_reading
@@ -302,9 +305,10 @@ def sync_check2_queries(application):
 
     existing = {r.code: r for r in application.resolution_items.filter(source='check2')}
     now = timezone.now()
-    # Track whether a NEW student-visible check2 item is created this pass → re-notify (all
-    # source='check2' items are student-visible when the flag is on; see views._student_visible).
-    raised_student_visible = False
+    # The codes of the NEW student-visible check2 items this pass → re-notify unless the raise is
+    # silent (all source='check2' items are student-visible when the flag is on; see
+    # views._student_visible; the silent rule is `family_asks.family_raise_is_silent`).
+    new_asks = set()
     from .check2_deferred import held_doc_requests   # a document OUR outage left unread: no change
     held = held_doc_requests(application, DOC_SPECS, existing, proof_wanted)
 
@@ -333,7 +337,7 @@ def sync_check2_queries(application):
                         application=application, source='check2', code=code,
                         fact=spec.get('fact', 'income'), kind='doc',
                         doc_type=spec['doc_type'], params=params)
-                    raised_student_visible = True
+                    new_asks.add(code)
                 except IntegrityError:
                     pass
             elif (item is not None and item.status == 'resolved' and higher_owed.may_raise(application, code, may_ask)
@@ -346,7 +350,7 @@ def sync_check2_queries(application):
                 item.params = released_from_officer(item.params)   # TD-409 review: the real ask, not "checking"
                 item.save(update_fields=['status', 'resolved_by', 'resolved_at',
                                          'resolution_text', 'resolution_doc', 'params'])
-                raised_student_visible = True
+                new_asks.add(code)
         elif item is not None and item.status == 'open' and not own.hold_if_str_unmatched(application, item):
             item.status = 'resolved'                 # auto-resolve always (housekeeping, even locked; TD-409)
             item.resolved_by = 'system'
@@ -378,7 +382,7 @@ def sync_check2_queries(application):
                 )
                 if not uncapped:
                     raised += 1
-                raised_student_visible = True
+                new_asks.add(code)
             except IntegrityError:
                 pass  # created concurrently — fine
 
@@ -392,16 +396,18 @@ def sync_check2_queries(application):
     # The one-tap pathway confirmation (offer differs from the declared course) — a
     # 'confirm', NOT a clarify, so it sits outside the MAX_CLARIFY cap and the gap loop.
     if _sync_pathway_confirm(application, existing, now, may_ask=may_ask):
-        raised_student_visible = True
+        new_asks.add('pathway_confirm')               # not a family ask: always news
 
     # The one-tap household-size confirmation (the roster describes more people than the stated
     # size) — also a 'confirm' outside the clarify cap. C4: + the two STPM results asks (`stpm_asks`).
+    # Neither the size confirm nor an STPM ask is a family ask, so one code stands for both.
     if _sync_household_size_confirm(application, existing, now, may_ask=may_ask) | stpm_asks.sync(application, existing, now, may_ask):
-        raised_student_visible = True
+        new_asks.add('household_size_confirm')
 
-    if raised_student_visible:
+    if new_asks and not family_raise_is_silent(application, new_asks):
         # A new student-visible query/doc-request appeared after the one-time notify →
         # re-announce it via the batched hourly sweep (local import avoids a circular import).
+        # Family list P2: not when every new ask is a family ask on an old case or in the quiet pass.
         from .services import bump_query_notify_on_new_item
         bump_query_notify_on_new_item(application)
 

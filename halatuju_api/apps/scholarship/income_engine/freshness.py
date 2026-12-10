@@ -6,8 +6,9 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from __future__ import annotations
 
-import datetime
 import re
+
+from django.utils import timezone
 
 from ..document_snapshot import live_docs
 from .salary_figures import _doc_fields, _parse_rm
@@ -27,6 +28,13 @@ from .utilities import _parse_billing_month, _reconciled_holder_name, _utility_n
 # handled by _str_currency → 'stale'; EPF statements are often annual, so this targets
 # salary slips only — exactly the reviewer behaviour.)
 _INCOME_DOC_CURRENT_MONTHS = 3
+#: Job-list split (owner 9 Dec 2026): a member on "Unemployed, job ended in the last 12 months"
+#: (``family.RECENTLY_UNEMPLOYED``) may hold only his last slip, from before the job ended. A slip
+#: not older than this many months is usable income paper for him and counts in the normal way;
+#: an older one is not usable. Applies to that member only.
+RECENTLY_UNEMPLOYED_SLIP_MONTHS = 12
+# "Today" for a slip's age is the MALAYSIAN date (TD-209): ``timezone.localdate()``, never the UTC
+# date. A caller may pass ``today=``; tests fix the day by patching ``timezone.localdate``.
 
 
 def _salary_period_age_months(f, today):
@@ -39,21 +47,90 @@ def _salary_period_age_months(f, today):
     return (today.year - year) * 12 + (today.month - month)
 
 
+def recently_unemployed(application, member):
+    """True when the family details hold *member* and every occupation they hold for that role is
+    ``family.RECENTLY_UNEMPLOYED``. A role shared with another code (two brothers, one working)
+    is not, so the 12-month reading never reaches a working member's slip."""
+    from ..family import RECENTLY_UNEMPLOYED, _roster_occupations
+    try:
+        codes = _roster_occupations(application, (member or '').strip()) if member else None
+    except (AttributeError, TypeError):
+        # A junk roster entry (an occupation that is not text) reads as not recently unemployed,
+        # so the slip reads as it always did (review round 1: F4 passes the member, which reaches here).
+        return False
+    return bool(codes) and all(code == RECENTLY_UNEMPLOYED for code in codes)
+
+
+def _slip_holder_earns_nothing(application, member):
+    """True when the family details hold *member* and every occupation they hold for that role is a
+    no-income line (``family.NON_EARNING``). A role shared with an earner (two brothers, one working)
+    is not. Read like ``recently_unemployed``: a junk roster entry reads as False."""
+    from ..family import NON_EARNING, _roster_occupations
+    try:
+        codes = _roster_occupations(application, (member or '').strip()) if member else None
+    except (AttributeError, TypeError):
+        return False
+    return bool(codes) and all(code in NON_EARNING for code in codes)
+
+
+def recent_slip_age(application, doc, today=None, member=None):
+    """The pay-period age in months of *doc*, a slip read for a recently unemployed member
+    (``recently_unemployed``); None for any other slip, or when the period cannot be read.
+
+    *member* is the member the caller is asking about. Review round 1 (F4): on the STR route a
+    BLANK-tagged slip counts for the earner (``identity_checks._cluster_docs``), so the slip's own
+    tag cannot say whose it is; every caller that knows the member passes it. With no *member*
+    (``stale_income_proof``, which asks about no one) the slip's own tag is read, as before."""
+    if member is None:
+        member = getattr(doc, 'household_member', '')
+    member = (member or '').strip()
+    if not recently_unemployed(application, member):
+        return None
+    return _salary_period_age_months(_doc_fields(doc), today or timezone.localdate())
+
+
+def slip_too_old_for_member(application, doc, today=None, member=None):
+    """True when *doc* is a slip of a recently unemployed member whose pay period is older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS``: it is not usable income paper, as if it were missing.
+    A slip whose period cannot be read is never rejected by age; every other member's slip is
+    untouched (False). *member*: the member asked about (``recent_slip_age``)."""
+    age = recent_slip_age(application, doc, today, member=member)
+    return age is not None and age > RECENTLY_UNEMPLOYED_SLIP_MONTHS
+
+
 def stale_income_proof(application, today=None):
     """True when a salary slip is on file but NONE is current (every readable one is older
     than ~3 months) — the student should upload a recent slip. False when there is a current
     slip, no salary slip at all, or no slip period could be read (never guess from an
-    unreadable date). Pure; tolerant of a test double without `.documents`."""
+    unreadable date). Pure; tolerant of a test double without `.documents`.
+
+    Job-list split: every slip of a recently unemployed member (``recently_unemployed``, read from
+    the slip's own tag) is left out of the reading, whatever its age: one no older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS`` is his usable paper (his last slip is all he has), and an
+    older one counts for nothing (review round 2, S1: the missing-paper ask covers it). Neither
+    counts as current, so every other member's old slip still raises this ask as before.
+
+    On a new case or a draft, a slip tagged to a member on a no-income line
+    (``_slip_holder_earns_nothing``) is left out too: he earns nothing, so his old slip raises no
+    ask. On an old case, or inside ``family_earners.before_job_split`` (the dry run's "before"),
+    it is read as on live (``family_earners.reads_before_job_split``, as the F5 EPF rule does)."""
     if today is None:
-        today = datetime.date.today()
+        today = timezone.localdate()             # TD-209: the Malaysian date (was the server's)
     docs = getattr(application, 'documents', None)
     if docs is None:
         return False
     slips = list(live_docs(application, 'salary_slip'))
     if not slips:
         return False
+    from ..family_earners import reads_before_job_split
+    old_case = reads_before_job_split(application)   # as on live: an old case, or the dry run's before
     ages = []
     for s in slips:
+        tag = (getattr(s, 'household_member', '') or '').strip()
+        if recently_unemployed(application, tag):
+            continue
+        if not old_case and _slip_holder_earns_nothing(application, tag):
+            continue
         age = _salary_period_age_months(_doc_fields(s), today)
         if age is not None:
             ages.append(age)

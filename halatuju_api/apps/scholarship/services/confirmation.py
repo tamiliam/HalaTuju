@@ -55,7 +55,10 @@ def confirm_profile(application):
     requirements.freeze(application, save=False)
     application.status = 'profile_complete'
     application.profile_completed_at = timezone.now()
-    application.save(update_fields=['status', 'profile_completed_at', 'requirements_snapshot'])
+    from ..family_earners import keep_first_submit
+    keep_first_submit(application)          # the FIRST submit only; a re-submit keeps the old date
+    application.save(update_fields=['status', 'profile_completed_at', 'first_submitted_at',
+                                    'requirements_snapshot'])
     # Best-effort admin notification (never blocks the confirm).
     name = getattr(application.profile, 'name', '') if application.profile else ''
     send_profile_complete_admin_email(application_id=application.id, applicant_name=name,

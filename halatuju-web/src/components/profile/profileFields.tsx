@@ -17,6 +17,7 @@ export const EMPTY_FAMILY: FamilyRosterForm = {
   fatherName: '', fatherOccupation: '', fatherOccupationOther: '',
   motherName: '', motherOccupation: '', motherOccupationOther: '',
   otherFamilyMembers: [], siblingsInSchool: 0, siblingsInTertiary: 0,
+  siblingsFinishedTertiary: null, siblingsFinishedAway: null,
 }
 
 export const EMPTY_PATHWAY: PathwayForm = {

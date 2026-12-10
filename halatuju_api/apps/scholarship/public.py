@@ -27,16 +27,23 @@ from .family import (
     DECIDED_STATUSES,
     PROFILE_FAMILY_FIELDS,
     PROFILE_PATHWAY_FIELDS,
+    apply_split_marker,
     copy_family_roster,
     copy_pathway,
+    derive_first_in_family,
+    family_save_errors,
+    has_structured_roster,
+    roster_fields_to_copy,
+    tidy_member_names,
 )
 from .models import ApplicantDocument, Invitation, Programme
 from .reviewer_onboarding import reviewer_profile_complete
 
 __all__ = [
     'ApplicantDocument', 'DECIDED_STATUSES', 'Invitation', 'PROFILE_FAMILY_FIELDS',
-    'PROFILE_PATHWAY_FIELDS', 'Programme', 'birth_state', 'constants', 'copy_family_roster',
-    'copy_pathway', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',
-    'StoredTreeRefused', 'reviewer_profile_complete', 'staff_footprint', 'staff_lifecycle',
-    'staff_mentor', 'staff_work', 'usage', 'whatsapp',
+    'PROFILE_PATHWAY_FIELDS', 'Programme', 'apply_split_marker', 'birth_state', 'constants',
+    'copy_family_roster', 'copy_pathway', 'derive_first_in_family', 'emails',
+    'family_save_errors', 'gemini', 'has_structured_roster', 'identity', 'invitations',
+    'mentoring', 'roster_fields_to_copy', 'StoredTreeRefused', 'reviewer_profile_complete',
+    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'tidy_member_names', 'usage', 'whatsapp',
 ]

@@ -163,9 +163,13 @@ def usable_salary_slip(application, member) -> bool:
     requirement. SOFT: the miss becomes a Check-2 're-upload the payslip' item, never a hard trap.
     TD-410 (owner 2026-10-27, option A): a slip flagged as possibly FAKE no longer counts either
     (`income_shown.proof_flagged`); an INFORMAL slip (`suspect`, family `informal`) and one with no
-    genuineness signal still do."""
+    genuineness signal still do.
+    Job-list split: a recently unemployed member's slip older than 12 months does not count
+    (``freshness.slip_too_old_for_member``)."""
     from ..income_shown import proof_flagged
+    from .freshness import slip_too_old_for_member
     return any(not proof_flagged(d, 'salary_slip')
+               and not slip_too_old_for_member(application, d, member=member)
                for d in _cluster_docs(application, member, 'salary_slip'))
 
 
@@ -285,7 +289,10 @@ def member_cluster_complete(application, member):
         return False
     if not member_income_evidenced(application, member):
         return False
+    from .freshness import slip_too_old_for_member
     for p in _cluster_docs(application, member, 'salary_slip'):
+        if slip_too_old_for_member(application, p, member=member):
+            continue                  # job-list split, review round 2 (N1): it counts for nothing
         pc = student_income_proof_check(p)
         if pc and 'mismatch' in (pc.get('name_status'), pc.get('nric_status')):
             return False

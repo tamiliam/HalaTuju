@@ -23,7 +23,11 @@ def sibling_tertiary_funding_unknown(application):
     "which institution + course is your sibling at (or if working, where), and how is it funded /
     what do they earn?" query (household burden + the not-double-funded picture). A one-line,
     non-sensitive question. (Fires on the count; the bundled copy invites all angles at once — the
-    flat Check-2 queue has no branch-on-answer follow-up, owner 2026-07-08.)"""
+    flat Check-2 queue has no branch-on-answer follow-up, owner 2026-07-08.)
+
+    Family list P1: on a version 2 row ``siblings_in_tertiary`` is "in college NOW", so a sibling
+    who only FINISHED (``siblings_finished_tertiary``) costs nothing and raises no ask. Version 1
+    keeps its "now or before" count, as before."""
     return (getattr(application, 'siblings_in_tertiary', None) or 0) > 0
 
 

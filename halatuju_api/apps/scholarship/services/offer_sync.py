@@ -570,6 +570,8 @@ def revert_if_profile_incomplete(application):
         return False
     if application_completeness(application)['complete']:
         return False
+    from ..family_earners import keep_first_submit
+    keep_first_submit(application)    # before clearing: the first submit date is kept for ever
     application.status = 'shortlisted'
     application.profile_completed_at = None
     # Back in the wizard: the frozen requirement set goes with the submission it belonged to.
@@ -582,5 +584,6 @@ def revert_if_profile_incomplete(application):
         del application._requirements_memo
     except AttributeError:
         pass
-    application.save(update_fields=['status', 'profile_completed_at', 'requirements_snapshot'])
+    application.save(update_fields=['status', 'profile_completed_at', 'first_submitted_at',
+                                    'requirements_snapshot'])
     return True

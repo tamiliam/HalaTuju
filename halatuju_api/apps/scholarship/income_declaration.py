@@ -483,8 +483,12 @@ def member_approval_state(application, member) -> str:
     told to try later, never blamed), ``'unapproved'`` (checked, no header / approver — ask for it signed
     and stamped), or ``''`` (neither — the ordinary "show their income" ask)."""
     from .income_engine import _cluster_docs
+    from .income_engine.freshness import slip_too_old_for_member
     from .income_shown import income_support_doc_read, income_support_docs
-    docs = list(_cluster_docs(application, member, 'salary_slip')) + [
+    # Job-list split, review round 1 (F1): a slip too old to count for a recently unemployed member
+    # can never carry his income, stamped or not, so it never makes this 'unchecked'/'unapproved'.
+    docs = [d for d in _cluster_docs(application, member, 'salary_slip')
+            if not slip_too_old_for_member(application, d, member=member)] + [
         d for d in income_support_docs(application, member) if income_support_doc_read(d)]
     if any(approval_unchecked(d) for d in docs):
         return 'unchecked'

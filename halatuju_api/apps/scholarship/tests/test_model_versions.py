@@ -141,6 +141,11 @@ _COURSE_TABLE = (
 _REGISTER_ITSELF = (
     'The register: verdict_context stores the versions it lists beside each record. It never '
     'changes an answer; a version bump moves the record, which is the point.')
+_TICKS_CUT_OFF = (
+    'KNOWN GAP (owner ruling "old b", 8 Dec 2026). A deploy date, not a rule: it is set once, at deploy '
+    'step 0, to the moment the release is cut, and production will not start while it is the placeholder. '
+    'The rule that reads it (family_earners.kept_as_live) is in a listed file. Pinning it would move this '
+    'digest on the deploy commit itself.')
 
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
@@ -152,6 +157,8 @@ _KNOWN_GAPS = {
             'results_requests.py:requested_kind')},
         'apps/courses/models/__init__.py:StpmCourse via apps/scholarship/results_route.py': _COURSE_TABLE,
         'apps/scholarship/model_registry.py:MODELS via apps/scholarship/verdict_context.py': _REGISTER_ITSELF,
+        'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py':
+            _TICKS_CUT_OFF,
         'apps/scholarship/semester_status.py:stored_verdict via apps/scholarship/income_engine/occupation.py':
             _SEMESTER_ASK_ONLY,
         'apps/courses/public.py:*': _COURSES,
@@ -554,3 +561,20 @@ class TestTheRegisterCannotGoStale(SimpleTestCase):
             '_NOT_A_MODEL_VERSION WITH A REASON:\n  ' + '\n  '.join(unknown)))
         self.assertEqual(sorted(set(_NOT_A_MODEL_VERSION) - found), [],
                          'these _NOT_A_MODEL_VERSION entries name nothing now; delete them')
+
+
+class TestTheTicksCutOffGapStaysADate(SimpleTestCase):
+    """Owner ruling "old b", review round 2: the known gap for FAMILY_TICKS_KEPT_BEFORE excuses ONE
+    deploy date, read by ONE listed file. If family_earners starts reading any other name from
+    family_asks, that name must be listed, pinned or given its own reason, not ride on this one."""
+    _KEY = 'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py'
+
+    def test_the_gap_is_recorded_with_its_reason(self):
+        self.assertEqual(_KNOWN_GAPS['verdict_engine'].get(self._KEY), _TICKS_CUT_OFF)
+        self.assertIn('apps/scholarship/family_earners.py', _registered_files('verdict_engine'))
+        self.assertNotIn('apps/scholarship/family_asks.py', _registered_files('verdict_engine'))
+
+    def test_family_earners_reads_only_the_date_from_family_asks(self):
+        names = {name for target, name in registry.model_imports(API_ROOT, 'apps/scholarship/family_earners.py')
+                 if target == 'apps/scholarship/family_asks.py'}
+        self.assertEqual(names, {'FAMILY_TICKS_KEPT_BEFORE'})

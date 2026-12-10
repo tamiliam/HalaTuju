@@ -24,7 +24,8 @@ and ``documents`` (the same rows the cockpit is sent), so it costs no query.
 anyone the page gate lets open the cockpit already sees the household income, the roster and the
 documents these values come from. Nothing here reaches a sponsor or finance serializer.
 """
-from .family import earner_tick_warnings
+from .family_earners import archived_earners, derives, evidence_roles, household_earners
+from .family_old_words import shows_old_job_words
 from .vision import name_match
 
 
@@ -54,8 +55,9 @@ def guardian_ic_name_match(guardians, documents):
 
 
 class ServesTheFamilyAnswers:
-    """Adds ``income_declared``, ``income_nonearning``, ``guardian_ic_name_match`` and (#84)
-    ``earner_tick_warnings`` to the
+    """Adds ``income_declared``, ``income_nonearning``, ``guardian_ic_name_match`` and (family
+    list P2) ``household_earners`` / ``archived_earners`` and (owner ruling S4 = A)
+    ``family_old_words`` to the
     officer's detail payload, after every named field and just before the gift's ``programme``
     (``ServesTheGift`` sits outside this mixin, so ``programme`` stays the last key —
     ``test_gift_context`` pins both the extra keys and that order)."""
@@ -66,7 +68,13 @@ class ServesTheFamilyAnswers:
         data['income_nonearning'] = _plain_dict(getattr(instance, 'income_nonearning', None))
         data['guardian_ic_name_match'] = guardian_ic_name_match(
             data.get('guardians'), data.get('documents'))
-        # Request #84: the saved "working" ticks the family details disagree with, so the card
-        # warns instead of a plain "Earns" (one rule: ``family.earner_tick_conflicts``). Pure.
-        data['earner_tick_warnings'] = earner_tick_warnings(instance)
+        # Family list P2: on an undecided salary case with a roster, who earns is worked out from
+        # Your story; the same key carries it, so the cockpit's earner line follows unchanged.
+        if derives(instance) and 'income_working_members' in data:
+            data['income_working_members'] = evidence_roles(instance)
+        data['household_earners'] = household_earners(instance)
+        docs = data.get('documents')
+        data['archived_earners'] = archived_earners(instance, docs if isinstance(docs, list) else None)
+        # Owner ruling S4 = A: an old case shows the old job words on the officer screens.
+        data['family_old_words'] = shows_old_job_words(instance)
         return data

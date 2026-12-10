@@ -151,8 +151,10 @@ class AnStrNobodyMatchedCarriesNoClusterPastTheGate(TestCase):
         self.assertIs(salary_income_satisfied(app, str_must_match=True), False)
         # A second working member whose IC never arrived: the early return used to wave the whole
         # household through on the father's STR-carried cluster; now her missing IC is asked.
+        # Family list: the family answers decide who earns, so the mother's occupation changes too.
         app.income_working_members = ['father', 'mother']
-        app.save(update_fields=['income_working_members'])
+        app.mother_occupation = 'private'
+        app.save(update_fields=['income_working_members', 'mother_occupation'])
         self.assertIn('parent_ic_missing:mother', income_doc_blockers(app))
 
 
@@ -210,8 +212,10 @@ class AnUnmatchedStrIsNoWorkingMembersIncomeProofEither(TestCase):
         self._mother_cluster(app)
         self._father_ic(app)
         self._str(app, STRANGER, STRANGER_NRIC)
+        # The family answers decide who earns: both parents carry an earning code here.
         self.assertEqual(sorted(income_doc_blockers(app)),
-                         ['income_evidence_missing:mother', STR_NOT_HOUSEHOLD])
+                         ['income_evidence_missing:father', 'income_evidence_missing:mother',
+                          STR_NOT_HOUSEHOLD])
 
     def test_probe_1c_the_str_route_dodge_is_closed(self):
         """The probe-1 family on the STR route (earner = the mother, the father's IC never uploaded,

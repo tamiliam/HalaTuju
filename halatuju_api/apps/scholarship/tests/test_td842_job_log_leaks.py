@@ -9,7 +9,7 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship import sponsor_terms
@@ -87,6 +87,47 @@ class TestReminderDryRun(_AppBase):
             text = run('send_application_reminders', '--dry-run')
         self.assertIn(f'would CLOSE app #{app.pk}', text)
         self.assertClean(text)
+
+
+FAMILY_NAME = 'Sample Name D'
+
+
+class TestFamilyGoLiveCommands(_AppBase):
+    """Family list P2 (review round 1): the two go-live commands print ids, counts and roles only.
+    The family names, and a free-text word in the stored ticks, never reach the job log."""
+
+    def _family_app(self):
+        s = make_student(name=NAME, nric=IC)
+        return make_application(
+            'interviewing', cohort=self.cohort, student=s, notify_email=EMAIL, locale='en',
+            profile_completed_at=timezone.now(), income_route='salary',
+            income_working_members=['mother', FAMILY_NAME],
+            father_name=FAMILY_NAME, father_occupation='factory',
+            mother_name=FAMILY_NAME, mother_occupation='homemaker',
+            other_family_members=[{'role': 'brother', 'name': FAMILY_NAME, 'occupation': 'other'}])
+
+    def test_the_dry_run_prints_ids_and_counts_only(self):
+        app = self._family_app()
+        text = run('family_earners_dry_run')
+        self.assertIn(f'id={app.id} ', text)
+        self.assertIn('stored=[mother]', text)
+        self.assertNotIn(FAMILY_NAME, text)
+        self.assertNotIn('Sample Name', text)
+        self.assertClean(text)
+
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
+    def test_the_quiet_sync_prints_ids_and_counts_only(self):
+        # The switch reads ON, as on the go-live run: a plain --apply with it OFF is refused
+        # (review round 5; pinned in test_family_catch_up.py).
+        app = self._family_app()
+        for args in ((), ('--apply',)):
+            with self.subTest(args=' '.join(args)):
+                text = run('family_quiet_sync', *args)
+                self.assertIn('1 applications', text)
+                if args:
+                    self.assertIn(f'ids={app.id}', text)
+                self.assertNotIn('Sample Name', text)
+                self.assertClean(text)
 
 
 class TestBackfillInvitations(_Leak, TestCase):

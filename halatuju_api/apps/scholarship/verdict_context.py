@@ -294,7 +294,11 @@ def moved_to_higher_ids(notes):
 def declared_values(application):
     """`{field: value}` of `DECLARED_FIELDS`, plus the moved-to-higher fact (`MOVED_TO_HIGHER`)
     derived from `NOTES_FIELD`, for the hash only. A renamed field raises."""
+    from .family_earners import hashed_earners
     values = {name: getattr(application, name) for name in DECLARED_FIELDS}
+    # Family list P2: an undecided salary case hashes its worked-out earner list (the stored value
+    # when it is the same set, so a fingerprint taken before the change does not move).
+    values['income_working_members'] = hashed_earners(application, values['income_working_members'])
     values[MOVED_TO_HIGHER] = moved_to_higher_ids(getattr(application, NOTES_FIELD))
     return values
 
@@ -346,8 +350,12 @@ def stage_facts(application):
     read with the engine's own constant, so a bucket the engine changes moves here too:
 
     * ``submitted_year``: the Malaysian year of the Submit stamp, or None (unsubmitted). The engine
-      reads only whether the stamp is there (`requirements`, `higher_owed`, `results_route`) and its
-      year (`str_route.str_this_year`), never the instant.
+      reads whether the stamp is there (`requirements`, `higher_owed`, `results_route`) and its
+      year (`str_route.str_this_year`). Since the family list, ONE reader also compares an instant:
+      `family_earners.submitted_before_cut_off` reads the first submit date (`first_submitted_at`,
+      else this stamp) against `family_asks.FAMILY_TICKS_KEPT_BEFORE`. That old-or-new fact is NOT
+      in the hash. It is safe only because the first submit date never moves once set and the
+      cut-off is set once, at publish; a change to either needs a new engine version.
     * ``pre_submit_status``: `str_this_year` asks it only of a row with no stamp; None otherwise.
     * ``in_review_status``: a Singapore salary is converted only while in review (`amounts._to_myr`).
     * ``decided_status``: Recommended or later switches off the owed-higher-results arms

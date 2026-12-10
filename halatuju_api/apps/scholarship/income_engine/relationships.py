@@ -291,9 +291,16 @@ _PATRONYMIC_MEMBERS = {'father', 'brother', 'sister'}
 
 def working_members(application) -> list:
     """The ticked salary-route members, de-duped and in display order. Tolerant of a
-    blank/None/garbage JSON value (returns [])."""
+    blank/None/garbage JSON value (returns []).
+
+    Family list P2: on an undecided salary-route case with a structured roster the list is worked
+    out from the roster (``family_earners.evidence_roles``) and the stored ticks are not read. A
+    stamped row off the salary route reads nobody (``family_earners.frozen_off_salary``)."""
+    from ..family_earners import derives, evidence_roles, frozen_off_salary
+    if derives(application):
+        return evidence_roles(application)
     raw = getattr(application, 'income_working_members', None) or []
-    if not isinstance(raw, (list, tuple)):
+    if frozen_off_salary(application) or not isinstance(raw, (list, tuple)):
         return []
     chosen = {m for m in raw if m in _MEMBER_ORDER}
     return [m for m in _MEMBER_ORDER if m in chosen]
@@ -328,6 +335,9 @@ def effective_working_members(application, any_route: bool = False) -> list:
     explicit = working_members(application)
     if explicit:
         return explicit
+    from ..family_earners import no_paper_fallback
+    if no_paper_fallback(application):   # family list P2: a worked-out or stamped list, even when
+        return []                        # empty; no fall-back to tagged papers (archived stay out)
     if not any_route and (getattr(application, 'income_route', '') or '').strip() != 'salary':
         return []
     # (1) Members the uploaded income docs are tagged to — what the student actually did.
