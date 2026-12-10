@@ -211,6 +211,8 @@ export interface IncomeIcCheck {
   display_proof_name_status?: 'match' | 'mismatch' | 'no_ref'
   display_proof_nric_status?: 'match' | 'mismatch' | 'no_ref'
   display_wrong_card?: boolean
+  /** Request #87 (b), officer only: the father's card fits the name pattern (a hint, never a link). */
+  display_name_pattern?: boolean
   // TD-390: the card needed the AI second opinion and our outage skipped it (a half read).
   deferred?: boolean
   // The CLUSTER coach verdict for this member (relationship + coherence across their IC +

@@ -5581,7 +5581,9 @@
             "theAppIc": "nombor KP pada permohonan"
           },
           "identity": {
-            "theProof": "dokumen pendapatan mereka"
+            "theProof": "dokumen pendapatan mereka",
+            "namePattern": "Corak nama",
+            "namePatternFits": "Perkataan terakhir nama pelajar ialah perkataan pertama nama pada kad ini. Petunjuk sahaja: ia tidak membuktikan mereka bapa dan anak."
           }
         },
         "pill": {

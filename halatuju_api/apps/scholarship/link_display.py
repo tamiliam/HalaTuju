@@ -194,8 +194,32 @@ def income_ic_display(doc, chk):
                 nric_st = 'mismatch'
             if row['name'] == FAR:
                 name_st = 'mismatch'
+    pattern = (chk.get('name_status') != 'match' and not chk.get('deferred')
+               and name_pattern_fits(app, member, chk.get('name')))
     return {'display_proof_name_status': name_st, 'display_proof_nric_status': nric_st,
-            'display_wrong_card': wrong}
+            'display_wrong_card': wrong, 'display_name_pattern': pattern}
+
+
+def _words(name):
+    return [w.strip('.,') for w in name.upper().split() if w.strip('.,')]
+
+
+def name_pattern_fits(app, member, ic_name) -> bool:
+    """Request #87 part (b): a HINT for the officer, never a link. True only for the father's card
+    when the student's name has no connector (``father_relationship`` is 'unknown', so the name
+    cannot link them) and the card's FIRST word is the student's LAST word (the common Indian
+    naming pattern: the father's given name ends the child's name). Owner ruling: no green from the
+    name pattern. The decision fields, the link, the verdict and the ticks never read it; only the
+    officer's Checks panel draws one grey line from it."""
+    if member != 'father':
+        return False
+    from .income_engine.relationships import father_relationship, student_name_for_link
+    student = student_name_for_link(app)
+    father = clean_person_name(ic_name)
+    if not (clean_person_name(student) and father) or father_relationship(student, father) != 'unknown':
+        return False
+    s, f = _words(student), _words(father)
+    return len(s) >= 2 and len(f) >= 1 and s[-1] == f[0]
 
 
 _BEST = {GREEN: 0, BLUE: 1, AMBER: 2, RED: 3, GREY: 4}

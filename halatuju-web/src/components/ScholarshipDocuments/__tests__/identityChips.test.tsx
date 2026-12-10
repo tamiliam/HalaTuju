@@ -168,6 +168,21 @@ describe('the Checks panel identity rows and the drawer row', () => {
     expect(identityChecksFor({ doc: admin({ id: 3, doc_type: 'str', vision_run_at: 'x' }), app })).toBeUndefined()
   })
 
+  test('request #87 (b): the name-pattern hint is one extra row, a fixed sentence, only when served', () => {
+    const served = earner([]) as unknown as { income_ic_check: Record<string, unknown> }
+    served.income_ic_check.display_name_pattern = true
+    const last = identityChecksFor({ doc: admin(served as unknown as ApplicantDocument), app }, [])!.groups.at(-1)!
+    expect(last.map((r) => `${r.labelKey}:${r.valueKey}`)).toEqual(['checks.identity.namePattern:checks.identity.namePatternFits'])
+    const capped = identityChecksFor({ doc: admin(served as unknown as ApplicantDocument), app }, [chip('type', 'red', 'reupload', 'not_ic')])!
+    expect(capped.groups).toHaveLength(2)
+    expect(identityChecksFor({ doc: admin(earner([])), app }, [])!.groups).toHaveLength(2)
+    for (const m of [en, ms, ta]) {
+      for (const k of ['namePattern', 'namePatternFits']) {
+        expect(words(m, `admin.scholarship.docsDrawer.checks.identity.${k}`)).toEqual(expect.any(String))
+      }
+    }
+  })
+
   test('no name or IC number in the drawer row', () => {
     const chips = [chip('type', 'amber', 'we_check', 'suspect'), chip('name', 'red', 'fix_entry', 'mismatch'),
       chip('ic_no', 'amber', 'reupload', 'unreadable'), chip('relationship', 'green', 'none', 'match')]

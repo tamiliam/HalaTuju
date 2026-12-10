@@ -14,7 +14,8 @@ All notable changes to this project will be documented in this file.
 - Owner rulings kept: no green from the name pattern, no verdict rule changes, no block lifted, `relationship_doc_for` unchanged (the certificate is asked for, not required).
 - Verdict engine 2026-12-10.2 (on top of the 11:00 join, 2026-12-10.1) (note in model_versions/verdict_engine.json).
 - Tests: tests/test_req87_parent_bc.py (new); request #87 cases in src/lib/__tests__/incomeWizard.test.ts and documentHelp.test.ts.
-- Not in this change: the grey officer "name pattern fits" hint on the parent IC (part b), handed back to the lead.
+- Part (b), the lead's Option A: on the father's IC, the officer's Checks panel shows one extra line, "Name pattern: The last word of the student's name is the first word of the name on this card. A hint only: it does not prove they are father and child." It is served as `display_name_pattern` by `link_display.income_ic_display` (display only, outside the verdict engine's files). It shows only for a father card whose link is not 'match', when the student's name has no connector (`father_relationship` 'unknown') and the card's first word is the student's last word. Officer only: the student serializer drops it. No chip, no tick, no link and no verdict reads it (owner: no green from the name pattern). Strings en / ms / ta (`checks.identity.namePattern`, `namePatternFits`; Sol reviews ms / ta).
+- Logged, not fixed: TD-NEW-req87-father-bc-verdict-wording, TD-NEW-req87-vocab-bc-not-own.
 
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 

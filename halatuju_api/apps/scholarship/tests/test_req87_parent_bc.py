@@ -162,3 +162,54 @@ class CoachTests(SimpleTestCase):
     def test_specifics_name_the_parent(self):
         block = help_engine._specifics_block({'member': 'father', 'bc_looks_like': 'father'})
         self.assertIn("looks like their father's own birth certificate", block)
+
+
+class NamePatternHintTests(_Base):
+    """Request #87 part (b): the officer's grey "name pattern" hint on the father's card. A hint
+    only (owner: no green from the name pattern): the link, the verdict and the ticks never read it."""
+
+    def _shown(self, app, ic):
+        from apps.scholarship.link_display import income_ic_display
+        chk = student_income_ic_check(ic)
+        return chk, income_ic_display(ic, chk)
+
+    def test_fits_without_a_certificate_and_the_link_stays_unknown(self):
+        app, ic = self._father_case(bc='none')
+        chk, shown = self._shown(app, ic)
+        self.assertTrue(shown['display_name_pattern'])
+        self.assertEqual(chk['name_status'], 'unknown')           # never a green from the pattern
+        self.assertNotIn('display_name_pattern', chk)             # the decision fields are untouched
+
+    def test_advice_is_unchanged_by_the_hint(self):
+        app, _ic = self._father_case(bc='none')
+        self.assertNotEqual(income_cluster_advice(app, 'father'), 'bc_not_own')
+
+    def test_no_hint_once_the_students_own_certificate_links_him(self):
+        app, ic = self._father_case(bc='own')
+        _chk, shown = self._shown(app, ic)
+        self.assertFalse(shown['display_name_pattern'])
+
+    def test_no_hint_when_the_pattern_does_not_fit(self):
+        app = self._app('father')
+        ic = _doc(app, 'parent_ic', 'father', name='RAVI SELVAM', nric=FATHER_IC)
+        _chk, shown = self._shown(app, ic)
+        self.assertFalse(shown['display_name_pattern'])
+
+    def test_no_hint_when_the_connector_already_decides(self):
+        app = self._app('father', student='KAVIN A/L KUMAR')
+        ic = _doc(app, 'parent_ic', 'father', name=FATHER, nric=FATHER_IC)
+        _chk, shown = self._shown(app, ic)
+        self.assertFalse(shown['display_name_pattern'])
+
+    def test_no_hint_for_the_mother(self):
+        app = self._app('mother', student='KAVIN MEENA')
+        ic = _doc(app, 'parent_ic', 'mother', name=MOTHER, nric=MOTHER_IC)
+        _chk, shown = self._shown(app, ic)
+        self.assertFalse(shown['display_name_pattern'])
+
+    def test_officer_only(self):
+        from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
+        _app, ic = self._father_case(bc='none')
+        self.assertTrue(AdminApplicantDocumentSerializer(ic).data['income_ic_check']['display_name_pattern'])
+        self.assertNotIn('display_name_pattern', ApplicantDocumentSerializer(ic).data['income_ic_check'])

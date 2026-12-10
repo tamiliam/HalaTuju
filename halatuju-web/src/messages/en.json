@@ -5581,7 +5581,9 @@
             "theAppIc": "the IC number on the application"
           },
           "identity": {
-            "theProof": "their income document"
+            "theProof": "their income document",
+            "namePattern": "Name pattern",
+            "namePatternFits": "The last word of the student's name is the first word of the name on this card. A hint only: it does not prove they are father and child."
           }
         },
         "pill": {
