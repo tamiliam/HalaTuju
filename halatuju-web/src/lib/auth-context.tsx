@@ -2,7 +2,6 @@
 
 import {
   Fragment,
-  createContext,
   useContext,
   useState,
   useEffect,
@@ -22,49 +21,13 @@ import { KEY_GRADES, KEY_PROFILE, KEY_QUIZ_SIGNALS, KEY_STPM_QUIZ_SIGNALS, KEY_S
 /** TD-458: the real (non-anonymous) user id of a session, else null. */
 const realUserId = (s: Session | null) => (s && !s.user?.is_anonymous && s.user?.id) || null
 
-export type AuthGateReason = 'quiz' | 'save' | 'report' | 'eligible' | 'profile' | 'loadmore' | 'apply' | 'application' | null
-export type AuthStatus = 'loading' | 'anonymous' | 'needs-nric' | 'ready'
-
-interface AuthGateOptions {
-  courseId?: string
-}
-
-interface AuthContextValue {
-  session: Session | null
-  token: string | null
-  isLoading: boolean
-  isAuthenticated: boolean  // true = has NRIC, full access
-  isAnonymous: boolean      // true = anonymous session
-  hasSession: boolean       // true = has any session (including anonymous)
-  status: AuthStatus
-  profile: StudentProfile | null
-  /**
-   * Data Safety S1 v2: true once this browser's cache holds the server's copy of `profile` (or there
-   * is no profile to copy). A results page reads the cache only after this — see
-   * `useSavedResultsReady`. Optional: a hand-built context (the design sandbox) counts as ready.
-   */
-  profileCached?: boolean
-  refreshProfile: () => Promise<void>
-  authGateReason: AuthGateReason
-  authGateCourseId: string | null
-  showAuthGate: (reason: NonNullable<AuthGateReason>, options?: AuthGateOptions) => void
-  hideAuthGate: () => void
-}
-
-/**
- * Exported for ONE reason: the design sandbox mounts real signed-in screens without an identity.
- *
- * `AuthProvider` reads the real Supabase session and listens to it (and, before the 2026-11-19
- * captcha repair, minted an anonymous Supabase user on mount), which a sandbox must never do — it
- * must not touch real auth for a design review — so the sandbox supplies this context directly
- * with a synthetic value instead. That is the sandbox's own rule applied rather than dodged: *if a
- * surface cannot be mounted without re-implementing part of it, make it mountable*. The same
- * accommodation `sponsor-portal-context` already makes.
- *
- * ⚠ NOT a second way to be logged in. Nothing in the app may provide this context — `AuthProvider`
- * is the only writer, and `useAuth` is the only reader. Use `useAuth()`.
- */
-export const AuthContext = createContext<AuthContextValue | null>(null)
+// Data Safety S1 v2: the context, its types and `useSavedResultsReady` live in `authContextCore`
+// (no Supabase, no API) so a results page can ask "is the cache ready?" without pulling this
+// provider into its bundle. Re-exported here, so every existing import is unchanged.
+import { AuthContext } from '@/lib/authContextCore'
+import type { AuthContextValue, AuthGateOptions, AuthGateReason, AuthStatus } from '@/lib/authContextCore'
+export { AuthContext, useSavedResultsReady } from '@/lib/authContextCore'
+export type { AuthGateReason, AuthStatus } from '@/lib/authContextCore'
 
 /**
  * Copy the server's profile into this browser's cache (localStorage), which every student screen
@@ -394,20 +357,3 @@ export function useAuth() {
   return ctx
 }
 
-/**
- * Data Safety S1 v2: may a results page read its saved results from this browser's cache yet?
- *
- * The SPM results page (`onboarding/grades`) reads the cache ONCE, on mount, and shows what the
- * student saved — because it is normally opened from a screen that has already waited for the
- * profile, so the cache already holds the server's copy. Opened straight from a link or a refresh,
- * a page mounts BEFORE `getProfile` returns, reads an empty cache, and never looks again. The other
- * results pages keep the SPM page's way of reading (once, from the cache) and wait for this first.
- *
- * True when signed out, when the profile fetch failed or returned, AND its copy has been written.
- * Outside an AuthProvider (unit tests, the design sandbox) it is true at once.
- */
-export function useSavedResultsReady(): boolean {
-  const ctx = useContext(AuthContext)
-  if (!ctx) return true
-  return !ctx.isLoading && ctx.profileCached !== false
-}

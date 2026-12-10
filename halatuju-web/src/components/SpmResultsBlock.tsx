@@ -28,7 +28,7 @@ import {
   getSubjectName,
 } from '@/lib/subjects'
 import { KEY_GRADES, KEY_SPM_PREREQ, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_SPM_ELEKTIF } from '@/lib/storage'
-import { useSavedResultsReady } from '@/lib/auth-context'
+import { useSavedResultsReady } from '@/lib/authContextCore'
 
 /** D4: the block is complete when the four compulsory SPM subjects carry a grade. */
 export function spmBlockComplete(grades: Record<string, string>): boolean {

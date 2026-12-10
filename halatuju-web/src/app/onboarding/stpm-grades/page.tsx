@@ -9,7 +9,7 @@ import { PHONE_GUTTER, PHONE_ROWS } from '@/lib/phoneSection'   // rule 15 (Mobi
 import StpmSubjectRow, { StpmCountTag } from '@/components/StpmSubjectRow'
 import { MUET_BANDS } from '@/lib/subjects'
 import { STPM_SUBJECTS, STPM_GRADES, stpmStreamFromSaved, stpmSlotsFromSaved } from '@/lib/stpmResultsSubjects'
-import { useSavedResultsReady } from '@/lib/auth-context'
+import { useSavedResultsReady } from '@/lib/authContextCore'
 import { calculateCgpa, type StpmCgpaResult } from '@/lib/api'
 import SpmResultsBlock, { useSpmResultsBlock } from '@/components/SpmResultsBlock'
 import { keepOneHigherLocally } from '@/lib/resultsLocal'
