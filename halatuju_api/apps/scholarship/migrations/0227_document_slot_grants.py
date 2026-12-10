@@ -8,12 +8,13 @@ ADDITIVE, nothing rewritten, safe on the live database:
   slot's total after it, the reason). The app only inserts. CASCADE with the application; the granting
   person SET NULL (the email snapshot stays). RLS ON with ONE service_role policy, in the same step.
 
-NUMBERING: 0227. 0226 belongs to Bug Fix #74 (not landed); move the dependency to 0226 at rebase.
+NUMBERING: 0227, on main's scholarship leaf 0225 (main 32c707e6e, 11 Dec). Lead ruling (10 Dec): the number
+stays 0227 and 0226 is left unused; Bug Fix #74 renumbers to 0228 on top of this.
 
 MIGRATE-FIRST, BY HAND, and ONLY WITH THE OWNER'S YES (scholarship ledger 0225 -> 0227; WRITTEN AND TESTED
 ONLY, never applied). `sqlmigrate` renders for the LOCAL backend (SQLite), so this is the Postgres DDL to run,
 verbatim, rendered offline with Django's postgresql schema editor from this migration, with the ledger row in
-the SAME transaction. Check it against the schema editor again after the rebase onto 0226.
+the SAME transaction. The dependency did not move at the rebase onto main 32c707e6e, so the DDL below stands.
 
 Pre-check (read-only; expect bigint, NULL, NULL, 1, 0):
 
@@ -67,7 +68,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('courses', '0105_retire_finance_qc_labels'),
-        # 0226 belongs to Bug Fix #74 (not landed); move the dependency to 0226 at rebase.
+        # main's scholarship leaf (32c707e6e); 0226 is unused, Bug Fix #74 is 0228 on top of this.
         ('scholarship', '0225_first_submitted_at'),
     ]
 
