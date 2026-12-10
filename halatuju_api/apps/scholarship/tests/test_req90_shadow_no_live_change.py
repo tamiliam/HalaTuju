@@ -338,7 +338,10 @@ class SwitchChangesOnlyTheCardsTests(TestCase):
                     if 'points' in fact:
                         scored += 1
                         self.assertEqual(live[i]['card_bands'][fact['fact']], fact['band'])
-                        self.assertEqual(fact['status'], STATUS_OF_BAND[fact['band']])
+                        status = STATUS_OF_BAND[fact['band']]
+                        if fact['waiting'] and status == 'verified':
+                            status = 'review'         # review r1 finding 1: a Waiting card is never verified
+                        self.assertEqual(fact['status'], status)
             for fact in cut[i]['cards']:
                 self.assertNotIn('points', fact)
                 self.assertNotIn('band', fact)

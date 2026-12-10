@@ -39,6 +39,16 @@ class TestFactBand(SimpleTestCase):
         f = _fact('income', 'review', evidence=[_item('utility_hardship')])
         self.assertEqual(vn._fact_band(f), 'Unsure')
 
+    def test_a_card_band_is_read_first(self):
+        """#90 P2b2 review r1 finding 5: a fact carrying its card-points band reads THAT band, as
+        ``fact_bands.fact_band`` does; the status rules are only the fallback for a fact with no band."""
+        probable = dict(_fact('pathway', 'review', evidence=[_item('pathway_declared')]), band='probable')
+        self.assertEqual(vn._fact_band(probable), 'Probable')            # soft evidence, still Probable
+        rule = dict(_fact('pathway', 'gap'), band='ruleNotMet')
+        self.assertEqual(vn._fact_band(rule), 'Rule not met')
+        cant = dict(_fact('identity', 'gap'), band='unverifiable')
+        self.assertEqual(vn._fact_band(cant), "Can't verify")
+
 
 class TestRenderItem(SimpleTestCase):
     def test_interpolates_amount(self):

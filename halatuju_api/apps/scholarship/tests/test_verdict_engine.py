@@ -122,7 +122,7 @@ class TestIdentity(_Base):
         self.assertTrue(f['waiting'])
         self.assertEqual(f['points'], 0)
         self.assertEqual(f['band'], 'certain')
-        self.assertNotEqual(f['status'], 'gap')
+        self.assertEqual(f['status'], 'review')          # review r1 finding 1: Waiting is never 'verified'
         self.assertIn('ic_service_down', _codes(f['unresolved']))
 
     def test_address_state_divergence_does_not_downgrade_identity(self):

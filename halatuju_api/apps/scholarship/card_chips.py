@@ -170,11 +170,57 @@ def academic_routes(application, slip, higher) -> list:
     return [[higher]] if _holds_tertiary(application) else [[slip]]
 
 
+def post_spm_only(application) -> bool:
+    """True when the gift's results rule asks for a post-SPM result ONLY (one 'post_spm' group, under 'all'
+    or 'any'; 'own' is each student on their own result, the highest result)."""
+    mode, groups = results_shape(application)
+    return mode in ('all', 'any') and groups == {'post_spm'}
+
+
+def results_documents_read(application, required) -> frozenset:
+    """The results documents the Academic card reads: those asked for, plus the higher results whenever
+    the gift's rule asks for a post-SPM result only (owner ruling 5, 10 Dec; key document, Academic: "A
+    post-SPM result only: the higher results only, the SPM slip costs 0", and "Higher results needed but
+    missing: 6 or more, Can't verify"). Owed or not: a missing higher result is never Certain on the SPM
+    slip. No results document asked for: none read."""
+    asked = {d for d in ('results_slip', 'higher_results') if d in required}
+    if asked and post_spm_only(application):
+        asked.add('higher_results')
+    return frozenset(asked)
+
+
+def _either_routes(application, slip, higher) -> bool:
+    """True when the gift takes EITHER result ('any' naming both groups) and both documents are asked for:
+    the case ``academic_routes`` splits into two routes of one document each."""
+    if slip is None or higher is None:
+        return False
+    mode, groups = results_shape(application)
+    return mode == 'any' and {'spm', 'post_spm'} <= groups
+
+
+def either_routes_meeting_their_group(application, slip, higher, slip_doc, higher_doc) -> list:
+    """P2b2 review r1 finding 3 (key document, Academic, "Either": if only the other result meets the rule,
+    that document counts instead). Of the two either-or routes, the ones whose OWN document's printed values
+    do not fail that route's own group (``document_rule_answer(group=...)`` is not True). A clean SPM slip
+    that fails the SPM group can no longer stand in for the post-SPM result that is her only passing way.
+    An empty list means every document fails its own group: the card is Rule not met."""
+    kept = []
+    for group, entry, docs in (('spm', slip, {'slip_doc': slip_doc}),
+                               ('post_spm', higher, {'higher_doc': higher_doc})):
+        fails = academic_document_rule.document_rule_answer(
+            application, rows=entry['rows'], waiting=entry['waiting'], group=group, **docs) is True
+        if not fails:
+            kept.append([entry])
+    return kept
+
+
 def academic_card_input(application, required, s) -> dict | None:
     """The Academic card's input, or None when no results document is asked for. P2b1: Rule not met only
     when what the DOCUMENT SHOWS fails the gift's own rule (``academic_document_rule``, True); the chips are
     then rebuilt with ``rule_broken`` so the results row is red (key document v1.1, request #90). P2b2: the
-    routes follow ruling Q3 (``academic_routes``)."""
+    routes follow ruling Q3 (``academic_routes``); a post-SPM-only rule always reads the higher results
+    (``results_documents_read``, owner ruling 5)."""
+    required = results_documents_read(application, required)
     slip_doc = latest_doc(application, 'results_slip') if 'results_slip' in required else None
     higher_doc = latest_doc(application, 'higher_results') if 'higher_results' in required else None
     slip, higher = _academic_entries(required, s, slip_doc, higher_doc, False)
@@ -187,6 +233,9 @@ def academic_card_input(application, required, s) -> dict | None:
     # The rule is judged only once EVERY results document asked for is read (review r1 nit 3, P2b1).
     broken = academic_document_rule.document_rule_answer(
         application, slip_doc, higher_doc, rows, waiting=any(e['waiting'] for e in entries)) is True
+    if not broken and _either_routes(application, slip, higher):
+        routes = either_routes_meeting_their_group(application, slip, higher, slip_doc, higher_doc)
+        broken = not routes                     # no route left: every document fails its own group
     if broken:
         slip, higher = _academic_entries(required, s, slip_doc, higher_doc, True)
         routes = academic_routes(application, slip, higher)
@@ -206,10 +255,18 @@ def offer_entry(doc, s, course_breaks_rule=False, course_to_confirm=False):
     if v11_wholly_unreadable(p, c):
         return _missing('offer'), False
     waiting = is_empty(c) or is_unread(c)
-    rows = [] if waiting else v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule,
-                                             course_to_confirm=course_to_confirm)
-    type_red = any(r[0] == 'type' and r[1] == 'not' for r in v11_offer_rows(p, c))
-    return _entry('offer', rows, waiting), type_red
+    # Built ONCE (review r1 finding 4): the course flags change only the Course row, never the Type row.
+    rows = v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule, course_to_confirm=course_to_confirm)
+    type_red = any(r[0] == 'type' and r[1] == 'not' for r in rows)
+    return _entry('offer', [] if waiting else rows, waiting), type_red
+
+
+def offer_flags(rule_codes) -> dict:
+    """The live verdict's rule flags for the offer letter's chips, ONE home (``card_inputs`` and
+    ``served_card_chips`` both read it, so the served chips and the verdict agree, review r1 finding 4)."""
+    codes = set(rule_codes or ())
+    return {'course_breaks_rule': bool(codes & PATHWAY_RULE_CODES & COURSE_RULE_CODES),
+            'course_to_confirm': bool(codes & COURSE_CONFIRM_CODES)}
 
 
 def offer_letter_wholly_unreadable(doc, check) -> bool:
@@ -238,9 +295,7 @@ def card_inputs(application, rule_codes=frozenset()) -> dict:
             out['academic'] = acad
         if 'offer_letter' in required:
             rules = set(rule_codes) & PATHWAY_RULE_CODES
-            e, type_red = offer_entry(latest_doc(application, 'offer_letter'), s,
-                                      course_breaks_rule=bool(rules & COURSE_RULE_CODES),
-                                      course_to_confirm=bool(set(rule_codes) & COURSE_CONFIRM_CODES))
+            e, type_red = offer_entry(latest_doc(application, 'offer_letter'), s, **offer_flags(rule_codes))
             out['pathway'] = {'routes': [[e]], 'waiting': e['waiting'], 'rule_not_met': bool(rules),
                               'type_red': type_red}
     return out
@@ -291,6 +346,18 @@ def shadow_scores(application, verdict) -> dict:
     return card_scores(application, verdict_rule_codes(verdict), with_report=True)
 
 
+def application_rule_codes(application) -> set:
+    """``verdict_rule_codes`` of the application's live verdict, built ONCE per serialised application: it
+    reuses (and leaves) the ``_cached_verdict`` the officer detail serializer shares between its fields
+    (``serializers_admin.detail_blocks._verdict``), so serving the chips adds no second engine run."""
+    verdict = getattr(application, '_cached_verdict', None)
+    if verdict is None:
+        from .verdict_engine import build_verdict      # lazy: the engine is never loaded by importing this
+        verdict = build_verdict(application)
+        application._cached_verdict = verdict
+    return verdict_rule_codes(verdict)
+
+
 #: The document types the card points read, and the entry builder of each (the serializer's v1.1 chips).
 _SERVED_ENTRY = {'ic': ic_entry, 'results_slip': slip_entry, 'higher_results': higher_entry}
 
@@ -299,10 +366,12 @@ def served_card_chips(doc, serializer) -> dict | None:
     """The v1.1 chips (key document) of ONE stored document, as the document serializer serves them
     (request #90 P2b2, ruling Q7 a: the same adapter the verdict reads, so the screen and the band never
     disagree on a colour). ``{'track', 'rows': [{'key', 'status', 'reason'}], 'missing', 'waiting'}``, or
-    None for a document type the card points do not read. Per document: a card-level rule (a results rule
-    the slip fails, a private course) is the verdict's, not shown here. No storage URL is built."""
+    None for a document type the card points do not read. Per document: a results rule the slip fails is
+    the verdict's, not shown here. The offer letter takes the SAME rule flags ``card_inputs`` passes (review
+    r1 finding 4: a course to confirm is amber, a course that breaks a rule red), read off the application's
+    verdict. No storage URL is built."""
     if doc.doc_type == 'offer_letter':
-        entry, _type_red = offer_entry(doc, serializer)
+        entry, _type_red = offer_entry(doc, serializer, **offer_flags(application_rule_codes(doc.application)))
     elif doc.doc_type in _SERVED_ENTRY:
         entry = _SERVED_ENTRY[doc.doc_type](doc, serializer)
     else:

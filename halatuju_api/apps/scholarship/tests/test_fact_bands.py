@@ -44,13 +44,16 @@ PARITY = [
     ('soft-signal-only review is Unsure', fact('income', 'review', ['utility_percapita_b40']), 'unsure'),
     ('recommend is Unsure', fact('income', 'recommend'), 'unsure'),
     ('gap is Cant verify', fact('identity', 'gap'), 'unverifiable'),
-    # officerCockpit.test.ts - red tile reason. Request #90 P2b2: offer_not_official is no longer a
-    # disqualifier (a not-official offer is a red Type chip, Can't verify), so on a stored verdict with no
-    # band it reads by its status like any other caveat.
-    ('review + offer_not_official reads by its status (P2b2)',
-     fact('pathway', 'review', ['nric_match'], ['offer_not_official']), 'probable'),
-    ('gap + offer_not_official is Cant verify, not Rule not met (P2b2)',
-     fact('pathway', 'gap', [], ['offer_not_official']), 'unverifiable'),
+    # officerCockpit.test.ts - red tile reason. Request #90 P2b2 review r1 finding 2: a stored verdict
+    # with NO band (built before P2b2) reads with the frozen LEGACY disqualifiers, offer_not_official
+    # among them, so an old snapshot keeps its band; a fact WITH a band reads that band (P2b2: a
+    # not-official offer is a red Type chip, Can't verify).
+    ('review + offer_not_official, no band, keeps its old Rule not met (r1 finding 2)',
+     fact('pathway', 'review', ['nric_match'], ['offer_not_official']), 'ruleNotMet'),
+    ('gap + offer_not_official, no band, keeps its old Rule not met (r1 finding 2)',
+     fact('pathway', 'gap', [], ['offer_not_official']), 'ruleNotMet'),
+    ('gap + offer_not_official WITH a band reads the band (P2b2)',
+     dict(fact('pathway', 'gap', [], ['offer_not_official']), band='unverifiable'), 'unverifiable'),
     ('a disqualifier listed second still wins',
      fact('pathway', 'review', ['nric_match'], ['pathway_declared', 'pathway_start_year_outside']), 'ruleNotMet'),
     ('gap + pathway_funded_or_abroad is Rule not met',

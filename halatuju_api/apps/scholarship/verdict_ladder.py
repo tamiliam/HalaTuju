@@ -257,10 +257,18 @@ def card_point_scores(application, facts) -> dict:
 
 
 def _set_card_band(fact, score):
+    """The card points' band on the fact. P2b2 review r1 finding 1: a card still Waiting (a document not
+    read yet, our read service down, a result still owed) adds no points, so its band can be Certain; its
+    STATUS is held at 'review', never 'verified', so no reader of status (the cockpit tile, the
+    submission_review ledger) calls a card Certain before its documents are read. The band stays as it is
+    (key document: Waiting is a display flag, never a band)."""
     fact['band'] = score['band']
     fact['points'] = score['points']
     fact['waiting'] = bool(score['waiting'])
-    fact['status'] = STATUS_OF_BAND[score['band']]
+    status = STATUS_OF_BAND[score['band']]
+    if fact['waiting'] and status == 'verified':
+        status = 'review'
+    fact['status'] = status
 
 
 def _apply_genuineness_ladder(application, facts):
