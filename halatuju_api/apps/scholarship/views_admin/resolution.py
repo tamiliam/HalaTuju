@@ -133,8 +133,8 @@ class AdminResolutionItemActionView(_AdminBase):
             from ..optional_asks import DECLINE_KEYS, SUPERSEDED, is_declined
             if is_declined(item):   # H7: asking again clears a student's "I don't have this" (superseded or not)
                 item.params = {k: v for k, v in item.params.items() if k not in DECLINE_KEYS + (SUPERSEDED,)}
-            # H6: a person asked again, so the document slot takes one more upload past its cap
-            # (document_replace.human_asks). Code-raised tickets never carry this stamp.
+            # H6 stamp: when a person asked again. TD-921 Q2=A: it no longer lifts the upload limit
+            # ("Allow more uploads" does, `document_replace.grant_uploads`); kept as a fact on the item.
             from ..document_replace import ASKED_AGAIN_AT
             item.params = {**(item.params if isinstance(item.params, dict) else {}),
                            ASKED_AGAIN_AT: timezone.now().isoformat()}

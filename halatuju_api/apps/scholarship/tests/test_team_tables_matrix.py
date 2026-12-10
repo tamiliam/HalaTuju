@@ -367,6 +367,18 @@ def crit_added_cells(row):
     return cells
 
 
+#: TD-921 P3 (owner Q1=A, 6 Dec): "Allow more uploads" (`AdminAllowMoreUploadsView`). A NEW route, so NEW cells,
+#: derived from the reopen cell: the same door (`manage_gates.may_grant_uploads` is `may_reopen`) behind the same
+#: fence (`_scoped_application`). A shape that reaches reopen (400, empty body) reads the slots (GET 200) and has its
+#: empty body refused (POST 400 `bad_extra`); every other shape gets reopen's own refusal. Nobody's cell moves.
+P3_ROUTE = 'api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/'
+
+
+def td921_p3_added_cells(row):
+    door = row[_REOPENS[1]]
+    return {f'GET {P3_ROUTE}': 200 if door == 400 else door, f'POST {P3_ROUTE}': door}
+
+
 def admin_routes():
     """`[(route, view_class)]` for every `api/v1/admin/…` URL, in resolver order."""
     out = []
@@ -640,6 +652,7 @@ def _expected_row(shape):
     row.update(nudges_added_cells(row))
     row.update(m1a_added_cells(row))
     row.update(crit_added_cells(row))
+    row.update(td921_p3_added_cells(row))
     return row
 
 

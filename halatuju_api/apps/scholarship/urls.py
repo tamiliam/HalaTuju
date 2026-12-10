@@ -198,7 +198,7 @@ from .urls_mentors import urlpatterns as MENTORS_URLS   # mentors (maintenance S
 from .urls_announcements import urlpatterns as ANNOUNCEMENT_URLS   # announcements (maintenance S8)
 from .urls_surveys import urlpatterns as SURVEY_URLS   # surveys (maintenance S9)
 from .urls_development import urlpatterns as DEVELOPMENT_URLS   # development modules (maintenance S10)
-from . import urls_award, urls_billing, urls_pre_interview, urls_notes   # award withdrawal (A1.13, TD-198); overdue banner; #75; #73
+from . import urls_award, urls_billing, urls_pre_interview, urls_notes, urls_upload_grants   # A1.13; banner; #75; #73; TD-921
 urlpatterns = [
     # Twilio inbound-WhatsApp webhook (STOP/START → opt-out sync; Twilio-signature authed). TD-135.
     path('scholarship/whatsapp/inbound/', WhatsAppInboundView.as_view()),
@@ -541,4 +541,4 @@ urlpatterns = [
     # Cool-off controls: cancel a pending decline / hold a pending award before it reveals.
     path('admin/scholarship/applications/<int:pk>/cancel-decline/', AdminCancelDeclineView.as_view()),
     path('admin/scholarship/applications/<int:pk>/hold-award/', AdminHoldAwardView.as_view()),
-] + CASE_ACTION_URLS + ME_URLS + SOURCE_CONSOLE_URLS + LETTERS_URLS + MENTORS_URLS + ANNOUNCEMENT_URLS + SURVEY_URLS + DEVELOPMENT_URLS + urls_award.urlpatterns + urls_billing.urlpatterns + urls_pre_interview.urlpatterns + urls_notes.urlpatterns
+] + CASE_ACTION_URLS + ME_URLS + SOURCE_CONSOLE_URLS + LETTERS_URLS + MENTORS_URLS + ANNOUNCEMENT_URLS + SURVEY_URLS + DEVELOPMENT_URLS + urls_award.urlpatterns + urls_billing.urlpatterns + urls_pre_interview.urlpatterns + urls_notes.urlpatterns + urls_upload_grants.urlpatterns

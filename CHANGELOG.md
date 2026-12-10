@@ -49,6 +49,17 @@ Bug Fix (money). `AWARD_ACCEPTANCE_ENABLED` (off on live) used to hide only the 
 
 Test default (lead ruling): the suite's switch-on fixture is test-only and the live default stays OFF; the guard `test_award_acceptance_live_default_is_off` loads a fresh copy of `settings/base.py` with the env var removed and fails if the default is ever flipped to on, every test of OFF behaviour sets OFF itself, and the award GET now reads the switch through the same `award_acceptance_enabled()` helper as the POST.
 
+### feat: TD-921 sprint P3 - allow more uploads, logged and capped (2026-12-10, branch td921, not live)
+
+API only; closes TD-780. Migration `scholarship 0227_document_slot_grants` (additive, NOT applied; hand SQL with RLS and a `service_role` policy in its docstring; depends on 0225 until Bug Fix #74's 0226 lands).
+
+- **What changed, in plain words.** Someone who may reopen a case (`manage_gates.may_grant_uploads`: a super, or "Manage applications" inside the organisation fence) can give one document slot more uploads, with a reason of at least 10 characters. Each grant is logged (`DocumentSlotGrant`, insert only) and capped (owner Q1=A: `GRANT_MAX_EACH = 4` per grant, `GRANT_MAX_TOTAL = 8` per slot). The student is never messaged.
+- **Owner Q2=A.** A reviewer's "Ask again" stays, but its `asked_again_at` stamp no longer lifts the upload limit; an officer request still does (`document_replace.human_asks` reads officer requests only).
+- **Route.** `GET/POST admin/scholarship/applications/<pk>/documents/allow-more/` (`AdminAllowMoreUploadsView`, `urls_upload_grants.py`). GET serves the slots with their grants (`{when, by_name, extra}`, no email); POST refuses in order 401, 404 (fence), 403, 400 `bad_extra` / `reason_required` / `bad_slot`, 409 `case_closed` / `documents_locked` / `grant_cap_reached` (with `left`). One transaction with rows locked. The detail payload gains only the served flag `can_grant_uploads` (no new query).
+- **SlotBook.** A slot's grants raise its upload limit, its replace limit and its blocker ceiling by the same number (`DocumentSlotReplaces.granted`).
+- **Pins moved on purpose.** `test_document_replace`: a slip after "Ask again" 201 -> 409 (a grant then lets it through); `test_optional_asks`: `human_asks` before the decline `['electricity_bill']` -> `[]`; `test_stpm_marks`: `can_grant_uploads` after `can_reopen_decision`; `test_team_tables_matrix`: new cells for the new route, derived from the reopen cell; access manifest and org-fence entries for the new view.
+- **Tests.** `apps/scholarship/tests/test_upload_grants.py` (who may grant, the body, the answer per status, the cap and the log, SlotBook after a grant, migration 0227 forwards and backwards).
+
 ### feat: TD-921 sprint P2 - web for Manage applications (2026-12-10, branch td921, not live)
 
 - **Web follows the served flags.** New switch `students.manage` ("Manage applications") in Team > Permissions, door `manage_applications`; "Reject or close applications" is now "Reject applications" (en/ms/ta); Reopen, Cancel reopen and the Close card (both stages) draw only from the served `can_reopen_decision` / `can_close_pre_award`, never the role; Guide and FAQ updated; a caller from another organisation now gets 404 (not 403) on reopen and cancel-reopen, by design (the web shows only the server's message, nothing branches on the status).

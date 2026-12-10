@@ -38,7 +38,8 @@ from .applications import (
 # Sources-and-referrals Sprint C (2026-10-19): moved verbatim out of `.applications` (moves only).
 from .funding_need import FundingNeed
 from .documents import (
-    ApplicantDocument, ApplicantDocumentOcrText, Consent, DocumentSlotReplaces, OnboardingResponse, Referee,
+    ApplicantDocument, ApplicantDocumentOcrText, Consent, DocumentSlotGrant, DocumentSlotReplaces, OnboardingResponse,
+    Referee,
 )
 from .interviews import (
     DecisionReopen, InterviewMessage, InterviewSession, InterviewSlot, SponsorProfile,

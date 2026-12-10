@@ -9,7 +9,7 @@ referral field is ever read.
 IMPORT DIRECTION: this module imports `base` at load time; `base.served_write_flags` imports this one inside
 the function. So `base` stays the leaf of the package and there is no cycle at import time.
 
-A later rule of the same key (TD-921 P3, the [H] extra-upload grant) belongs here, beside `may_reopen`.
+The [H] extra-upload grant (TD-921 P3, `may_grant_uploads`) shares the rule of `may_reopen`.
 """
 from .. import surface_gates
 from .base import org_allows, reads_application, reads_case
@@ -26,3 +26,10 @@ def may_reopen(admin, app):
         return True
     return bool(surface_gates.may_manage_applications(admin) and org_allows(admin, app)
                 and (reads_application(admin, app) or reads_case(admin, app)))
+
+
+def may_grant_uploads(admin, app):
+    """Allow a document slot more uploads (`AdminAllowMoreUploadsView`; served as `can_grant_uploads`; TD-921
+    [H], closes TD-780). The same rule as `may_reopen`: a super, or "Manage applications" in the case's own
+    organisation by a caller who READS the case. QC and an assigned reviewer without the key are refused."""
+    return may_reopen(admin, app)
