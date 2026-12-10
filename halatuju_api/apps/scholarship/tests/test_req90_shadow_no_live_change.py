@@ -75,9 +75,13 @@ _MISSING = object()
 
 def _v11_names():
     """The v1.1 chip functions (``v11_*``) of the live chip modules: only the shadow modules may call them
-    (review r2 nit n1). Read from the modules, so a new one is scanned without editing this test."""
-    from apps.scholarship import doc_chips_academic, doc_chips_identity, doc_chips_offer
-    return frozenset(n for m in (doc_chips_academic, doc_chips_identity, doc_chips_offer) for n in vars(m)
+    (review r2 nit n1). Read from the modules, so a new one is scanned without editing this test.
+    Request #90 P2f1 (review r1 M4) added ``doc_chips`` and ``doc_chips_relationship``: the key document
+    v1.2 income chips live there, shadow only until P2f2 wires them."""
+    from apps.scholarship import (doc_chips, doc_chips_academic, doc_chips_identity, doc_chips_offer,
+                                  doc_chips_relationship)
+    return frozenset(n for m in (doc_chips_academic, doc_chips_identity, doc_chips_offer, doc_chips,
+                                 doc_chips_relationship) for n in vars(m)
                      if n.startswith('v11_') and callable(getattr(m, n)))
 
 
@@ -403,7 +407,25 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
     def test_the_v11_names_are_read_from_the_chip_modules(self):
         self.assertTrue({'v11_ic_rows', 'v11_slip_rows', 'v11_higher_rows', 'v11_offer_rows',
                          'v11_wholly_unreadable'} <= V11_NAMES, V11_NAMES)
+        # Request #90 P2f1: the income chips of the key document v1.2 (shadow only).
+        self.assertTrue({'v11_income_proof_rows', 'v11_str_rows', 'v11_support_doc_rows', 'v11_within_limit',
+                         'v11_parent_ic_rows', 'v11_bc_rows', 'v11_guardianship_rows',
+                         'v11_best_relationship'} <= V11_NAMES, V11_NAMES)
         self.assertFalse({n for n in V11_NAMES if not n.startswith('v11_')})
+
+    def test_the_scan_sees_a_live_use_of_an_income_chip_function(self):
+        """Request #90 P2f1 (review r1 M4): a live caller of a v1.2 income chip function is a hit, by import,
+        by name and by attribute (a synthetic source, no real file)."""
+        src = ("from apps.scholarship.doc_chips import v11_within_limit\n"
+               "from apps.scholarship import doc_chips_relationship as R\n"
+               "a = v11_within_limit([], 0)\n"
+               "b = R.v11_best_relationship([])\n")
+        with mock.patch.object(Path, 'read_text', return_value=src):
+            hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
+        for hit in ('import apps.scholarship.doc_chips.v11_within_limit', 'name v11_within_limit',
+                    'attribute R.v11_best_relationship'):
+            with self.subTest(hit=hit):
+                self.assertIn(hit, hits)
 
     def test_the_scan_covers_all_of_halatuju_api(self):
         scanned = {p.relative_to(API_DIR).parts[0] for p in self._live_files()}
