@@ -61,8 +61,8 @@ class WaitingCardStatusTests(TestCase):
         after = list(consent_blockers(self.app))
         self.assertEqual((set(after) - set(before)) & set(card_blocks.CARD_BLOCK_CODES), set())
         scores = C.card_scores(self.app)
-        reasons = card_blocks.card_block_reasons({k: scores[k] for k in ('identity', 'pathway')}, submitted=True)
-        self.assertEqual(list(reasons), [])               # a waiting card never blocks
+        reasons = card_blocks.card_block_reasons({k: scores[k] for k in ('identity', 'pathway')}, submitted=False)
+        self.assertEqual(list(reasons), [])               # a waiting card never blocks, even on an open case
 
 
 def _old(fact, status, codes, **extra):
@@ -211,6 +211,32 @@ class PostSpmOnlyRuleTests(TestCase):
         app.cohort.criteria = CGPA_ONLY
         app.cohort.save(update_fields=['criteria'])
         self._assert_cant_verify(_fresh(app))
+
+    def test_a_stored_pngk_only_intake_is_post_spm_only(self):
+        """Review round 2: a real PNGK-only intake is stored as 'own' with one 'post_spm' group
+        (criteria.from_legacy). Ruling 5 must apply to it: owed and submitted, only an SPM slip ->
+        Can't verify, and no new block after submit."""
+        from apps.scholarship.services import consent_blockers
+        app = self._owed()
+        app.cohort.criteria = {'all': [{'section': 'results', 'own': [
+            {'route': 'post_spm', 'all': [{'test': 'min_pngk', 'value': 3.0}]}]}]}
+        app.cohort.save(update_fields=['criteria'])
+        from apps.scholarship.tests.test_third_route_s4 import _fresh
+        app = _fresh(app)
+        self.assertTrue(C.post_spm_only(app))
+        scores = self._assert_cant_verify(app)
+        old = list(consent_blockers(app))
+        self.assertEqual(card_blocks.shadow_consent_blockers(app, scores, old), list(dict.fromkeys(old)))
+
+    def test_an_own_rule_naming_both_groups_is_not_post_spm_only(self):
+        from apps.scholarship.tests.test_third_route_higher_owed import _submitted
+        from apps.scholarship.tests.test_third_route_s4 import _fresh
+        app = _submitted()
+        app.cohort.criteria = {'all': [{'section': 'results', 'own': [
+            {'route': 'post_spm', 'all': [{'test': 'min_pngk', 'value': 3.0}]},
+            {'route': 'spm', 'all': [{'test': 'grade_count', 'at_least': 5, 'grade_or_better': 'C'}]}]}]}
+        app.cohort.save(update_fields=['criteria'])
+        self.assertFalse(C.post_spm_only(_fresh(app)))
 
     def test_an_own_result_rule_keeps_the_highest_result(self):
         """Ruling 5 B, the control: the factory's 'own' rule reads the highest result on file (no change)."""

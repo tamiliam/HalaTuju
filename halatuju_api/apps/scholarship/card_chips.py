@@ -171,10 +171,13 @@ def academic_routes(application, slip, higher) -> list:
 
 
 def post_spm_only(application) -> bool:
-    """True when the gift's results rule asks for a post-SPM result ONLY (one 'post_spm' group, under 'all'
-    or 'any'; 'own' is each student on their own result, the highest result)."""
+    """True when the gift's results rule asks for a post-SPM result ONLY: its one group is 'post_spm',
+    under any mode. With one group the mode does not change the answer: 'own' with no 'spm' group judges
+    every student on the post-SPM group (``criteria.results_ok``), and that is how a stored PNGK-only
+    intake reads (``criteria.from_legacy``: a PNGK floor with no SPM bar has no SPM group). An 'own'
+    rule that names both groups is each student on their own result: not post-SPM only."""
     mode, groups = results_shape(application)
-    return mode in ('all', 'any') and groups == {'post_spm'}
+    return mode is not None and groups == {'post_spm'}
 
 
 def results_documents_read(application, required) -> frozenset:
