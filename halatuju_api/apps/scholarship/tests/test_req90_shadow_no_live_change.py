@@ -77,11 +77,12 @@ def _v11_names():
     """The v1.1 chip functions (``v11_*``) of the live chip modules: only the shadow modules may call them
     (review r2 nit n1). Read from the modules, so a new one is scanned without editing this test.
     Request #90 P2f1 (review r1 M4) added ``doc_chips`` and ``doc_chips_relationship``: the key document
-    v1.2 income chips live there, shadow only until P2f2 wires them."""
-    from apps.scholarship import (doc_chips, doc_chips_academic, doc_chips_identity, doc_chips_offer,
-                                  doc_chips_relationship)
+    v1.2 income chips live there, shadow only until P2f2 wires them. The income rows then moved, unchanged,
+    to ``doc_chips_income``, so that module is read too (``doc_chips`` stays in the list)."""
+    from apps.scholarship import (doc_chips, doc_chips_academic, doc_chips_identity, doc_chips_income,
+                                  doc_chips_offer, doc_chips_relationship)
     return frozenset(n for m in (doc_chips_academic, doc_chips_identity, doc_chips_offer, doc_chips,
-                                 doc_chips_relationship) for n in vars(m)
+                                 doc_chips_income, doc_chips_relationship) for n in vars(m)
                      if n.startswith('v11_') and callable(getattr(m, n)))
 
 
@@ -416,13 +417,13 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
     def test_the_scan_sees_a_live_use_of_an_income_chip_function(self):
         """Request #90 P2f1 (review r1 M4): a live caller of a v1.2 income chip function is a hit, by import,
         by name and by attribute (a synthetic source, no real file)."""
-        src = ("from apps.scholarship.doc_chips import v11_within_limit\n"
+        src = ("from apps.scholarship.doc_chips_income import v11_within_limit\n"
                "from apps.scholarship import doc_chips_relationship as R\n"
                "a = v11_within_limit([], 0)\n"
                "b = R.v11_best_relationship([])\n")
         with mock.patch.object(Path, 'read_text', return_value=src):
             hits = self._hits(API_DIR / 'apps' / 'scholarship' / 'views' / 'fake.py')
-        for hit in ('import apps.scholarship.doc_chips.v11_within_limit', 'name v11_within_limit',
+        for hit in ('import apps.scholarship.doc_chips_income.v11_within_limit', 'name v11_within_limit',
                     'attribute R.v11_best_relationship'):
             with self.subTest(hit=hit):
                 self.assertIn(hit, hits)

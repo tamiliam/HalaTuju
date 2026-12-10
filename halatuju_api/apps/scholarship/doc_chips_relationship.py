@@ -16,7 +16,8 @@ no DB query.
 
 A row is ``(key, status, reason, capped)``; ``doc_chips`` and ``doc_chips_student`` turn rows into chips.
 """
-from .doc_chips import _genuineness_chip, _get, _trim, _truthy, _coalesce, _v12_waiting, fact_status
+from .doc_chips import _genuineness_chip, _get, _trim, _truthy, _coalesce, fact_status
+from .doc_chips_income import _v12_waiting
 
 # Lead decision (a), owner yes/no at hand-back: a certificate that names no father shows Father GREY on
 # both screens (nothing to compare), student_action 'none'. TO FLIP, change BOTH this file and the web fallback `halatuju-web/src/lib/relationshipChips.ts` (it hard-codes the grey `no_father` row), then regenerate the parity fixture. None hides the Father
@@ -144,7 +145,7 @@ def _v12_band(points):
     return _V12_RED
 
 
-def _note(side, values):
+def _v12_note(side, values):
     """The plain-words note of a weak side, e.g. "Child name differs from the student's IC; IC No matches
     exactly." (the key document's own example)."""
     label, against = _LABEL[side]
@@ -179,7 +180,7 @@ def _v12_paper(sides):
     status, reason = _v12_band(pts)
     if open_side and status == 'verified':
         return grey
-    note = _note(side, values) if reason == 'close' else ''
+    note = _v12_note(side, values) if reason == 'close' else ''
     return {'row': ('relationship', status, reason, False), 'points': pts, 'note': note}
 
 
@@ -195,7 +196,7 @@ def _v12_bc_relationship(c, earner, doc=None):
     that cannot be read: red 'unreadable'. A father the certificate does not name: red 'no_father' (this
     paper does not prove him). Not a dict: None.
 
-    Review r2 S-A: a certificate whose read is deferred or has not run (``doc_chips._v12_waiting`` on the
+    Review r2 S-A: a certificate whose read is deferred or has not run (``doc_chips_income._v12_waiting`` on the
     served ``doc``), or one whose served read fields (``_V12_BC_READ_FIELDS``) are ALL served and ALL blank
     (read nothing at all; ``unreadable`` is False for that, TD-391), is GREY 'pending' with no points
     (Waiting, principle 10), BEFORE the no-father test: an unread certificate never says "no father"."""

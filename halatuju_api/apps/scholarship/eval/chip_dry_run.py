@@ -34,7 +34,8 @@ audiences now have different rules on purpose, so comparing them says nothing.)
 
 Verdict bands: every application's four fact bands (``build_verdict`` → ``_fact_band``) are taken BEFORE
 the documents are serialized, then AFTER, with EVERY public function of the chip modules (``doc_chips``,
-``doc_chips_student`` and, chip S7, ``doc_chips_offer``: ``chips_for``, ``pill_for``, ``fact_chips``,
+``doc_chips_student``, chip S7's ``doc_chips_offer`` and request #90 P2f1's ``doc_chips_income``:
+``chips_for``, ``pill_for``, ``fact_chips``,
 ``year_chip``, ``offer_rows``, request #90's v1.1 offer functions and the rest, found by
 ``public_chip_functions`` so a new public function is rigged without editing this file) rigged
 to raise ``ChipsRefused``. The serializer calls the chips through the MODULE (``module.chips_for``), so
@@ -80,20 +81,22 @@ def _chips_refused():
     """Any call to a public function of a chip module while this is open raises ``ChipsRefused``
     (they are display only). The calls are also counted, so a caller that swallowed even a
     BaseException is caught on the way out."""
-    from apps.scholarship import doc_chips, doc_chips_offer, doc_chips_student
+    from apps.scholarship import doc_chips, doc_chips_income, doc_chips_offer, doc_chips_student
     calls = []
 
     def refuse(*_a, **_k):
         calls.append(1)
-        raise ChipsRefused('chip_dry_run: a verdict path called doc_chips / doc_chips_student / doc_chips_offer')
+        raise ChipsRefused('chip_dry_run: a verdict path called doc_chips / doc_chips_student / doc_chips_offer'
+                           ' / doc_chips_income')
     with contextlib.ExitStack() as stack:
-        for module in (doc_chips, doc_chips_student, doc_chips_offer):   # S7: + the offer letter's rule
+        # S7: + the offer letter's rule; request #90 P2f1: + the v1.2 income rows (shadow)
+        for module in (doc_chips, doc_chips_student, doc_chips_offer, doc_chips_income):
             for name in public_chip_functions(module):
                 stack.enter_context(mock.patch.object(module, name, refuse))
         yield
     if calls:
-        raise ChipsRefused(f'chip_dry_run: a verdict path called doc_chips / doc_chips_student / doc_chips_offer '
-                           f'{len(calls)} time(s)')
+        raise ChipsRefused(f'chip_dry_run: a verdict path called doc_chips / doc_chips_student / doc_chips_offer'
+                           f' / doc_chips_income {len(calls)} time(s)')
 
 
 def _payloads(doc):

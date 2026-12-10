@@ -18,7 +18,7 @@ from apps.scholarship.tests.factories import create_document, make_application
 COLOURS = {'green', 'amber', 'red', 'grey'}
 TODAY = datetime.date(2026, 6, 15)
 INVENTED_NAME = 'INVENTED EARNER'
-INVENTED_NRIC = '700101-14-5000'
+INVENTED_NRIC = '000101-14-5000'      # an agreed fake birth date (TD-843)
 SERIALIZER = 'apps.scholarship.serializers.documents.ApplicantDocumentSerializer'
 
 

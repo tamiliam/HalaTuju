@@ -247,15 +247,15 @@ def income_chip_rows(payload) -> dict:
     payload serves no declared earner (no ``income_earner`` / household member on it), so BOTH rows are
     kept and each reads "if this parent is the earner": only the declared earner's row would count on the
     card (needs a served field, P2f2). No score, no band."""
-    from . import doc_chips, doc_chips_identity, doc_chips_relationship
+    from . import doc_chips, doc_chips_identity, doc_chips_income, doc_chips_relationship
     old = [(c['key'], c['state']) for c in doc_chips.fact_chips(payload) if c.get('kind') == 'fact']
     dt = payload.get('doc_type')
     if dt in ('salary_slip', 'epf'):
-        rows = doc_chips.v11_income_proof_rows(payload)
+        rows = doc_chips_income.v11_income_proof_rows(payload)
     elif dt == 'str':
-        rows = doc_chips.v11_str_rows(payload)
+        rows = doc_chips_income.v11_str_rows(payload)
     elif dt == 'income_support_doc':
-        rows = doc_chips.v11_support_doc_rows(payload)
+        rows = doc_chips_income.v11_support_doc_rows(payload)
     elif dt == 'parent_ic':
         c = payload.get('income_ic_check')
         rows = doc_chips_identity.v11_parent_ic_rows(payload, c, officer=True) if isinstance(c, dict) else []
