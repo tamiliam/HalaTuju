@@ -176,11 +176,14 @@ class TheHigherCardFold(TestCase):
         self.assertEqual(f['status'], 'verified')                      # neither held back ...
         self.assertFalse(_codes(f) & set(SPM_CODES))                   # ... nor ticked / warned
 
-    def test_a_mismatching_prereq_holds_the_card(self):
+    def test_a_mismatching_prereq_is_named_on_the_card(self):
         app, s3 = self._app(grades=SPM, spm_prereq_grades={**SPM, 'bm': 'C'})
         s3._doc(app, 'results_slip', SPM_READ)
         f = _academic(app)
-        self.assertEqual(f['status'], 'review')
+        # Key doc v1.2, Academic "Each student on their own result: the student's highest result" and principle 9
+        # (a document the gift's rule does not read costs 0): the clean higher results decide, 0 = Certain. The
+        # SPM prerequisite is the course's, not the gift's rule; the reason line still reaches the officer.
+        self.assertEqual((f['status'], f['band']), ('verified', 'certain'))
         self.assertTrue(_codes(f) & {'academic_grade_mismatch', 'academic_grade_band_mismatch'})
 
 

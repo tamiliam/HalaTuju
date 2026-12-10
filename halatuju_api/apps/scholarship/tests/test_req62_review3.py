@@ -67,11 +67,14 @@ class SomeCheckedOthersNot(TestCase):
         self.assertEqual([i['params']['subjects'] for i in items], ['Sejarah'])
         self.assertEqual(_academic_red_chips(app), 0)          # please check, never a red chip
 
-    def test_the_higher_card_hold_carries_the_reason(self):
+    def test_the_higher_card_carries_the_reason(self):
         app, s3 = _higher_app(CORE_TYPED)
         s3._doc(app, 'results_slip', {**SPM_READ, 'results': NO_HIST})
         f = _academic(app)
-        self.assertEqual(f['status'], 'review')
+        # Key doc v1.2, Academic "Each student on their own result: the student's highest result" and principle 9
+        # (a document the gift's rule does not read costs 0): the clean higher results decide, 0 = Certain. The
+        # SPM prerequisite is the course's, not the gift's rule; the reason line still reaches the officer.
+        self.assertEqual((f['status'], f['band']), ('verified', 'certain'))
         self.assertIn('academic_grades_unchecked', _codes(f))
 
 

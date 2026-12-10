@@ -21976,7 +21976,7 @@ Owner ruling, 28 Nov 2026 ("1"). Case 513 (submitted, at interviewing, its quiz 
 ## 2026-12-10 - The card points set the Identity, Academic and Pathway bands (request #90 P2b2; replaces the #78 rule)
 
 Owner rulings 8 to 10 Dec 2026, key document `halatuju_api/docs/card-points-system.html` (v1.2); lead rulings Q3 and
-Q7 (10 Dec). Services: API + web (one constant). Migration: none. Verdict engine 2026-12-10.1 to 2026-12-10.2.
+Q7 (10 Dec). Services: API + web (one constant). Migration: none. Verdict engine 2026-12-10.1 to 2026-12-10.3 (2026-12-10.2 is taken by another branch).
 - **The band is the points.** `build_verdict` takes the Identity, Academic and Pathway bands from the card points of
   the v1.1 chips (`card_points`, read through the ONE adapter `card_chips`, ruling Q7 a; `verdict_ladder` imports it
   lazily, so importing an engine never loads a chip module). Weights and the scale (0-1 Certain, 2-3 Probable, 4-5

@@ -10,9 +10,10 @@ All notable changes to this project will be documented in this file.
 - A not-official offer letter is Can't verify (red Type), not Rule not met: `offer_not_official` left `award.CONFIDENT_DISQUALIFIERS` (API) and the web `cockpitVerdict.ts` list. No STPM exception.
 - Academic Rule not met comes only from what the document shows (`academic_document_rule`); `criteria.results_ok` is unchanged. Ruling Q3: Either and "each on their own" read the one document the decision rests on (fewer points wins), Both adds the two documents.
 - The document serializer serves the same v1.1 rows to the officer as `card_chips` (track, rows, missing, waiting); no storage URL.
-- `VERDICT_ENGINE_VERSION` 2026-12-10.1 to 2026-12-10.2; the model table lists the card and v1.1 chip files.
+- `VERDICT_ENGINE_VERSION` 2026-12-10.1 to 2026-12-10.3 (2026-12-10.2 is taken by another branch); the model table lists the card and v1.1 chip files.
 - Unchanged, and proven by `test_req90_shadow_no_live_change.py` (now: live vs card path cut): Income, `consent_blockers`, the four `services.blockers` gates. `card_blocks` and the band-shift report stay shadow (P2c).
 - Tests: the reworked no-live-change test (key-document example pins, ruling Q3 routes, the adapter's band equals the verdict's), import fence lock 6 (`AdapterRoadTests`), `test_fact_bands.py` (four disqualifiers; a card band on the fact is read as it is).
+- Tests: 27 older tests now expect the key-document band (each names its key-document row; names that lied were changed). Left failing for the lead as possible engine bugs: IC service down (Can't verify, key doc says Waiting), undeclared offer Course grey (2), unchecked TVET offer issuer, STPM CGPA pending grey, higher results owed after submit (4), and the offer chip dry run (chips are no longer display only).
 
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
