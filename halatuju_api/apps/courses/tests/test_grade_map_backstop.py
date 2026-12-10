@@ -105,13 +105,35 @@ class TestSpmPrereqGrades:
 
 @pytest.mark.django_db
 class TestSpmGrades:
-    def test_core_only_keeps_stream_grades_and_their_lists(self):
-        student = make_student(grades=dict(EIGHT), stream_subjects=['phy', 'chem', 'bio', 'addmath'],
-                               elective_subjects=[])
-        p = _sync(student, {'grades': {**CORE, 'eng': 'A'}, 'stream_subjects': [],
-                            'elective_subjects': []}, 'page')
-        assert p.grades == {**EIGHT, 'eng': 'A'}
-        assert p.stream_subjects == ['phy', 'chem', 'bio', 'addmath']
+    @staticmethod
+    def _science():
+        return make_student(grades=dict(EIGHT), stream_subjects=['phy', 'chem', 'bio', 'addmath'],
+                            elective_subjects=[])
+
+    @pytest.mark.parametrize('source', [None, 'page', 'put'])
+    def test_a_stream_change_on_the_grades_page_drops_the_old_stream_grades(self, source):
+        """Round 1, second message: science -> arts deletes the science grades and saves an empty
+        stream list; nothing on the server tells that from a blank section, so a page save of
+        the main map (and unmarked, and PUT) goes as typed."""
+        sent = {'grades': {**CORE, 'eng': 'A'}, 'stream_subjects': [], 'elective_subjects': []}
+        student = self._science()
+        p = _put(student, sent) if source == 'put' else _sync(student, sent, source)
+        assert (p.grades, p.stream_subjects) == ({**CORE, 'eng': 'A'}, [])
+
+    def test_a_signin_resend_with_only_the_core_keeps_them(self):
+        p = _sync(self._science(), {'grades': dict(CORE), 'stream_subjects': [],
+                                    'elective_subjects': []}, 'signin')
+        assert (p.grades, p.stream_subjects) == (EIGHT, ['phy', 'chem', 'bio', 'addmath'])
+
+    def test_the_backstop_merges_the_main_map_for_signin_only(self):
+        student = self._science()
+        attrs = {'grades': dict(CORE), 'stream_subjects': []}
+        assert backstop.keep_stored_groups(student, attrs, 'signin') == ['grades']
+        assert attrs == {'grades': EIGHT}                   # the empty list is dropped too
+        for source in (None, 'page', 'unmarked'):
+            attrs = {'grades': dict(CORE), 'stream_subjects': []}
+            assert backstop.keep_stored_groups(student, attrs, source) == []
+            assert attrs == {'grades': CORE, 'stream_subjects': []}
 
     def test_a_stream_swap_replaces_with_its_lists(self):
         student = make_student(grades=dict(EIGHT), stream_subjects=['phy', 'chem', 'bio', 'addmath'])

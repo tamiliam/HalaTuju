@@ -77,7 +77,8 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         student's whole profile sync over it would trade a display fault for a data-loss one.
         """
         inst = self.instance
-        grade_map_backstop.keep_stored_groups(inst, attrs)   # S1 v2: FIRST, so the clears below win
+        # S1 v2: FIRST, so the clears below win.
+        grade_map_backstop.keep_stored_groups(inst, attrs, self.context.get('sync_source'))
         switched = results_switch.apply_spm_switch(inst, attrs)   # before every rule below
         results_switch.ignore_stale_held_resend(inst, attrs)      # cleared results stay cleared
         self._refuse_third_route_while_closed(attrs)

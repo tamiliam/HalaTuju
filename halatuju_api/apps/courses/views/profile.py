@@ -403,7 +403,8 @@ class ProfileSyncView(APIView):
         data, kept = profile_sync_rule.filter_sync(profile, data, source)
         profile_sync_rule.log_kept(kept, source)
 
-        serializer = ProfileUpdateSerializer(profile, data=data, partial=True)
+        serializer = ProfileUpdateSerializer(profile, data=data, partial=True,
+                                             context={'sync_source': source})
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         family_errors = _family_list_errors(profile, serializer.validated_data)   # family list P1

@@ -19,10 +19,14 @@ some, the stored protected entries are merged back in (the incoming core / PA gr
 If the incoming map carries ANY protected key, it replaces as typed: a deliberate swap or drop of one
 subject (STPM 4 -> 3 included) still saves. So does a ``spm_prereq_grades`` saved beside a
 ``spm_stream`` other than the stored one (review round 1): the SPM block deletes the old stream's
-grades when the stream changes, and they must not come back under the new stream. The main
-``grades`` map has no stream column on the server, so there a new stream saved with only the four
-compulsory grades still gets the old stream grades back (the page cannot be told apart from a blank
-section). An EMPTY map is a deliberate whole clear (the existing
+grades when the stream changes, and they must not come back under the new stream.
+
+THE MAIN SPM ``grades`` MAP IS BACKSTOPPED ON THE SIGN-IN RESEND ONLY (review round 1, second
+message). The grades page deletes the old stream's grades on a stream change and saves the stream
+list it holds, ``[]`` when no new stream subject is graded yet; the server keeps no stream column
+for this map. So a stream change looks exactly like a blank section, and merging there would bring
+removed stream grades back into SPM course eligibility. A page save, an unmarked sync and PUT write
+it as typed. An EMPTY map is a deliberate whole clear (the existing
 demotion door, `_never_demote_held_results`; the forms never send one) and passes as typed.
 
 THE LISTS THAT NAME THE GROUP stay with it: when a map's group is merged back, an EMPTY
@@ -33,12 +37,14 @@ and merit keeps reading the same stream (an empty stream list sends it back to a
 `SPM_CORE_KEYS` mirrors the web's `SPM_PREREQ_COMPULSORY` / `subjects.ts` ``core: true``; the test
 `tests/test_grade_map_backstop.py` reads that file and fails on any difference.
 """
-from .profile_sync_rule import is_empty
+from .profile_sync_rule import SIGNIN, is_empty
 from .stpm_subjects import PENGAJIAN_AM
 
 #: The four compulsory SPM subjects, profile keys (web `subjects.ts`; pinned by the drift test).
 SPM_CORE_KEYS = frozenset({'bm', 'eng', 'math', 'hist'})
 
+#: Backstopped only when the write is the sign-in resend (see the module docstring).
+_SIGNIN_ONLY = frozenset({'grades'})
 #: field -> (is this key in the PROTECTED group?, the lists that name that group, the stream column)
 _MAPS = {
     'grades': (lambda k: k not in SPM_CORE_KEYS, ('stream_subjects', 'elective_subjects'), None),
@@ -60,16 +66,18 @@ def _carried(value):
     return value not in (None, '')
 
 
-def keep_stored_groups(instance, attrs):
+def keep_stored_groups(instance, attrs, source=None):
     """Merge back a stored protected group the incoming map left out (see the module note).
-    Changes ``attrs`` in place; returns the names of the maps it merged into (for tests)."""
+    ``source`` is the sync marker (`profile_sync_rule.source_of`; None for PUT). Changes ``attrs``
+    in place; returns the names of the maps it merged into (for tests)."""
     if instance is None or getattr(instance, 'pk', None) is None:
         return []
     merged = []
     for field, (protected, companions, stream) in _MAPS.items():
         incoming = attrs.get(field)
         stored = getattr(instance, field, None)
-        if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict):
+        if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict) \
+                or (field in _SIGNIN_ONLY and source != SIGNIN):
             continue
         if any(protected(k) and _carried(v) for k, v in incoming.items()) \
                 or _stream_changed(instance, attrs, stream):
