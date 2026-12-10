@@ -177,3 +177,20 @@ tests. Follow-ups (TD numbers from the lead at landing):
   the owner reports the SPM-only page works).
 - **Nit:** `_completed_after_stamp` imports inside the function.
 - **Owed after landing:** read-only count of live students who may already have lost SPM grades (plan item 7).
+
+### Gates and state at build end (11 Dec 2026, code head adf9c27dc)
+
+- API full suite (Python 3.11, laptop): 33,166 passed, 1 failed, 3 skipped. The one failure
+  (`test_replay_exam_store.py::test_as_a_module_an_unproved_put_is_not_verified_with_no_network`) fails the
+  same on base 422181475: macOS injects `__CF_USER_TEXT_ENCODING` into every child env, which
+  `exam_store.environment_ok` refuses. Mac-only, not this branch; passes on Linux/Windows. Follow-up TD.
+- `manage.py check` and `makemigrations --check`: pass. `npm run gates`: pass (10,146 jest).
+- Bundle budget: failed at first (median 156.152 kB; the two onboarding pages pulled the whole AuthProvider);
+  fixed in adf9c27dc (`lib/authContextCore.ts`), median back to 155.532 kB, gate ok. No budget raised.
+- `npm run mobile-check`: NOT CLEAN on the laptop (126 of 756 cells timed out waiting for the page language,
+  mostly on pages this branch does not touch; warm-up took about an hour; no `.env.local` in the worktree).
+  Owed: run it on the station before landing.
+- Live read-only count (plan item 7), 11 Dec: 70 profiles hold only the 4 compulsory SPM grades in
+  `spm_prereq_grades` while an SPM stream is set (68 on the STPM or third route), 0 of them submitted. This is
+  an UPPER bound: it cannot tell a wiped set from a student who only ever entered the compulsory four. No
+  record is touched; with the fix, those students see the page and can fill the rest.
