@@ -234,8 +234,22 @@ class StrStatusReviewR2Tests(SimpleTestCase):
             ('status', 'unknown', 'pending', False), ('current', 'unknown', 'pending', False)])
 
     def test_the_year_stays_in_the_year_chip(self):
+        # review r3: the Year was ('current', 'partial', 'future') - amber; key document line 563 makes a page
+        # that is not this year's red (an old year and a later year alike)
         rows = D.v11_str_rows(str_doc(current_status='future', status='Lulus'))
-        self.assertEqual(rows[2:], [('status', 'verified', 'read', False), ('current', 'partial', 'future', False)])
+        self.assertEqual(rows[2:], [('status', 'verified', 'read', False), ('current', 'not', 'future', False)])
+
+    def test_a_later_year_page_with_an_approved_status_has_a_red_year_r3(self):
+        """Review r3 (key document lines 424 and 563): an approved STR page for a LATER year is Status green,
+        Year RED (costs 3 like an old year), so the card is never Certain on it. The live Year stays amber."""
+        doc = str_doc(current_status='future', status='DILULUSKAN')
+        rows = D.v11_str_rows(doc)
+        self.assertEqual(rows[2], ('status', 'verified', 'read', False))
+        self.assertEqual(rows[3], ('current', 'not', 'future', False))
+        self.assertEqual(D.STATES[rows[3][1]], 'red')
+        self.assertEqual(D.v11_str_rows(str_doc(current_status='stale', status='DILULUSKAN'))[3][1], rows[3][1])
+        live = dict((c['key'], c['state']) for c in D.fact_chips(doc))
+        self.assertEqual(live['current'], 'amber')
 
     def test_wrong_type_does_not_cap_r2_s_e(self):
         """Line 661: the points replace the STR genuineness cap. The red Type costs its own points; Name, IC

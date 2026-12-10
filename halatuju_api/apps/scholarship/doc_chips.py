@@ -605,7 +605,8 @@ def _v12_waiting(doc):
 
 
 # v1.2 STR (lines 412-581): an old Year is RED; a Year not printed or not readable is AMBER; a Status that
-# cannot be read is RED (line 660). 'future' (a later year's page, never the family's fault) stays amber.
+# cannot be read is RED (line 660). Review r3: 'future' (a later year's page) is RED like an old year (line 563:
+# "an STR that is ... not this year's, changes our decision (red)"; line 424 lists no amber for it).
 #: Review r2 M-A (lead note): the ONE colour of an STR Status that did NOT read (no status read: the
 #: engine's 'unreadable', or a blank raw status on a 'stale' / 'future' / other page). Line 660 says RED;
 #: a ruling may make it amber ('partial') here, in this one place (pinned by
@@ -615,7 +616,7 @@ _V12_STR_STATUS_UNREAD = 'not'
 _V12_STR_STATUS_WORDS = {'current': 'verified', 'unconfirmed': 'verified', 'rejected': 'not',
                          'wrong_type': 'not', 'not_approved': 'not'}
 _V12_STR_YEAR = {'current': 'verified', 'stale': 'not', 'unconfirmed': 'partial', 'unreadable': 'partial',
-                 'future': 'partial'}
+                 'future': 'not'}
 _V12_STR_DEFERRED = 'unknown'     # ``str_route._read_str_check`` when the read is deferred (Waiting)
 
 
@@ -653,9 +654,9 @@ def v11_str_rows(doc):
     - Status: ``_v12_str_status`` (review r2 M-A): approved green, not approved red (line 548), not read
       ``_V12_STR_STATUS_UNREAD`` (red, line 660), deferred grey 'pending'. A 'stale' / 'future' page is
       judged from its raw status, never grey.
-    - Year: current green; stale (an earlier year) RED; unconfirmed (approved, no date printed) and
-      unreadable AMBER; future amber; deferred ('unknown') GREY 'pending'; not an approval (rejected /
-      wrong_type / not_approved) grey as today.
+    - Year: current green; stale (an earlier year) and future (a later year, review r3, line 563) RED;
+      unconfirmed (approved, no date printed) and unreadable AMBER; deferred ('unknown') GREY 'pending';
+      not an approval (rejected / wrong_type / not_approved) grey as today.
     - Name and IC No show (score 0: the tie is scored once, on the earner's IC, line 523), today's colours.
       No IC number printed: IC No GREY 'not_printed' (today the row is left out).
     - A wrong type does NOT cap Name, IC No or Status (review r2 S-E, line 661: the points replace the STR
