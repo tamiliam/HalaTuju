@@ -5074,7 +5074,7 @@
         "owes": "The student still owes:",
         "stuck": "The student is currently stuck at the {step} step.",
         "awaitingConsent": "Everything's in — the student only needs to give consent, the final step.",
-        "none": "Nothing outstanding.",
+        "none": "Everything is in. The student only needs to press Submit.",
         "nudge": {
           "send": "Send reminder email",
           "again": "Send another reminder",

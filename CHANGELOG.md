@@ -13,6 +13,13 @@ All notable changes to this project will be documented in this file.
 - Tests: new cases in the three page test files (BM names for English and Tamil readers, A to Z order, a saved pick stays selected).
 - The 2 TD-388 hydration tests (`settings/page.hydration.test.tsx`) now pin the Bahasa Melayu names (owner ruling Q2 = A).
 
+### fix: Request #80 - the Blockers box says what the student still has to do (2026-12-10, branch misc-req80, not live)
+
+- Key `admin.scholarship.blockers.none` (the box state where nothing is owed and consent is given). It used to read "Nothing outstanding."; an organisation admin did not know what that meant. English now reads: "Everything is in. The student only needs to press Submit."
+- Malay and Tamil are drafts for the translator to read later; the Tamil uses the same button word the student sees.
+- Not changed: `admin.scholarship.outstanding.empty` (a different box), billing text, closed cases, and all logic in `BlockersPanel.tsx` and `blockers.ts`. One line changed in each message file.
+- Tests: new `BlockersPanel.test.tsx` (the three states, no box for a status other than shortlisted, the real English line, and the wording of all three languages).
+
 ### fix: family list - the quiet days and the day-7 catch-up read the first submit date (2026-12-09)
 
 Post-review check (review round 3 note, lead ruling A). An old case sent back by the student's own edit and re-submitted after go-live keeps its first submit date (`first_submitted_at`), so the engine reads it as old. Two places still read the submit stamp alone and read such a case as new: `family_asks.family_raise_is_silent` (the quiet days) and `family_catch_up.catch_up_candidates` (the day-7 catch-up). Both now read "first submit date, else the submit stamp", the same as `family_earners.submitted_before_cut_off`. This changes only when an email goes out; no money, eligibility or identity rule moves. Tests: one new test in `test_family_quiet_asks.py` and one in `test_family_catch_up.py`. Docs: the `stage_facts` docstring (`verdict_context.py`) now names the one reader that compares an instant; `docs/deployment.md` step 1 says how to skip a migration that is already in the ledger. No migration.
