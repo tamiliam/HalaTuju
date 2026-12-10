@@ -12,11 +12,10 @@ Pinned here:
     The note logic (sweep, the note counts, the holder's note marks) never reads a new-document row.
   * B6: the detail GET clears the caller's own new-document rows; the notes GET clears only note rows.
   * B7: at assignment the old holder's unseen rows go; the new holder gets no backlog.
-  * B8: one email per case per unread period; at most NEW_DOCUMENT_EMAIL_DAILY_CAP a Malaysian day, counted
-    from the email meter.
+  * The instant per-case email is RETIRED (#74 digest): an answer sends no email at all. The once-a-day
+    digest is pinned in `test_new_document_digest.py`.
 Synthetic data only.
 """
-from datetime import datetime, timedelta, timezone as dt_timezone
 from unittest import mock
 
 from django.core import mail
@@ -24,8 +23,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship import optional_asks, staff_notifications
-from apps.scholarship.emails.new_document_mail import build_new_document_email
-from apps.scholarship.models import ResolutionItem, ScholarshipApplication, StaffNotification, UsageEvent
+from apps.scholarship.models import ResolutionItem, ScholarshipApplication, StaffNotification
 from apps.scholarship.models.staff_notifications import NEW_DOCUMENT, REVIEWER_NOTE
 from apps.scholarship.resolution import resolve_item
 from apps.scholarship.serializers import ResolutionItemSerializer
@@ -37,7 +35,6 @@ from apps.scholarship.tests.factories import (
 LIST = '/api/v1/admin/scholarship/applications/'
 COUNT = '/api/v1/admin/scholarship/staff-notifications/count/'
 DOCS = '/api/v1/scholarship/documents/'
-SEND = 'apps.scholarship.emails.new_document_mail._send_plain'
 
 
 def _detail(pk):
@@ -48,8 +45,7 @@ def _notes(pk):
     return f'/api/v1/admin/scholarship/applications/{pk}/reviewer-notes/'
 
 
-@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET, CHECK2_STUDENT_QUERIES_ENABLED=True,
-                   NEW_DOCUMENT_EMAIL_DAILY_CAP=40)
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET, CHECK2_STUDENT_QUERIES_ENABLED=True)
 class _Base(TestCase):
     def setUp(self):
         self.org = make_org()
@@ -69,6 +65,12 @@ class _Base(TestCase):
             application=app, source='officer', code=f'officer_{n}', kind=kind, doc_type=doc_type,
             prompt='Please send it', params=params, created_by='rev74@example.test', **kw)
 
+    @staticmethod
+    def _mail():
+        """The answer runs inside this block; the test then reads `mail.outbox` (an answer sends nothing)."""
+        from contextlib import nullcontext
+        return nullcontext()
+
     def _rows(self, who=None, **kw):
         qs = StaffNotification.objects.filter(kind=NEW_DOCUMENT, **kw)
         return qs.filter(recipient=who) if who is not None else qs
@@ -77,7 +79,7 @@ class _Base(TestCase):
         return self._rows(who, seen_at__isnull=True).count()
 
     def _answer(self, item, text='My answer'):
-        """A student's typed answer, committed (the email runs on commit)."""
+        """A student's typed answer, committed (any on-commit work runs)."""
         with self.captureOnCommitCallbacks(execute=True):
             resolve_item(item, text=text, by='student')
 
@@ -164,29 +166,28 @@ class UploadDoorTest(_Base):
         self.assertEqual(r.status_code, 201, r.content)
         return r
 
-    def test_an_upload_matching_an_open_request_marks_the_holder_and_emails_once(self, *_):
+    def test_an_upload_matching_an_open_request_marks_the_holder_and_sends_no_email(self, *_):
         item = self._item()
-        with mock.patch(SEND, return_value=True) as sent:
+        with self._mail():
             self._upload()
         row = self._rows(self.reviewer).get()
         self.assertEqual((row.source_id, row.application_id, row.seen_at), (item.pk, self.app.pk, None))
-        self.assertEqual(sent.call_count, 1)
-        self.assertEqual(sent.call_args.args[0], 'rev74@example.test')
+        self.assertEqual(len(mail.outbox), 0)   # no instant email (retired)
 
     def test_an_upload_by_request_code_marks_that_request(self, *_):
         item = self._item()
         self._upload(code=item.code)
         self.assertEqual(list(self._rows(self.reviewer).values_list('source_id', flat=True)), [item.pk])
 
-    def test_one_upload_is_one_notice_and_one_email_even_after_the_cron_read_resolves_it(self, *_):
+    def test_one_upload_is_one_notice_and_no_email_even_after_the_cron_read_resolves_it(self, *_):
         """Lead's ruling: the upload door fires; later the read-documents cron (`upload_read.run_pending`, the
         real path: claim, read, judge, `resolve_doc_items_for_upload` → `resolve_item(doc=...)`) closes the
-        same request. Still ONE row, untouched by the read (not re-armed), and ONE email. Every paid read is
+        same request. Still ONE row, untouched by the read (not re-armed), and no email. Every paid read is
         mocked; the verdict is forced 'ok' so the read really resolves the item."""
         from apps.scholarship import upload_read
         from apps.scholarship.models import ApplicantDocument
         item = self._item()
-        with mock.patch(SEND, return_value=True) as sent:
+        with self._mail():
             doc_id = self._upload().data['id']
             self.assertEqual(ApplicantDocument.objects.get(pk=doc_id).read_state, upload_read.PENDING)
             row = self._rows(self.reviewer).get()
@@ -210,38 +211,38 @@ class UploadDoorTest(_Base):
         self.assertEqual((again.pk, again.recipient_id, again.source_id, again.application_id),
                          (row.pk, self.reviewer.pk, item.pk, self.app.pk))
         self.assertEqual((again.seen_at, again.created_at), (None, row.created_at))   # the read never re-armed it
-        self.assertEqual(sent.call_count, 1)
+        self.assertEqual(len(mail.outbox), 0)   # no instant email (retired)
 
     def test_an_upload_with_no_open_request_makes_no_row(self, *_):
         resolved = self._item()
         resolve_item(resolved, by='system')
         self._item(doc_type='epf')                 # another type
         self._item(member='mother')                # another member
-        with mock.patch(SEND, return_value=True) as sent:
+        with self._mail():
             self._upload()
         self.assertFalse(self._rows().exists())
-        sent.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class StudentDoorsTest(_Base):
     def test_a_typed_answer_through_the_student_view(self):
         item = self._item(kind='explanation', doc_type='', member='')
-        with mock.patch(SEND, return_value=True) as sent, self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True):
             r = authed_client(self.student.supabase_user_id).post(
                 f'/api/v1/scholarship/resolution-items/{item.pk}/resolve/', {'text': 'Because'}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(self._unseen(self.reviewer), 1)
-        self.assertEqual(sent.call_count, 1)
+        self.assertEqual(len(mail.outbox), 0)   # no instant email (retired)
 
     def test_a_decline_through_the_student_view(self):
         item = self._item()
         reason = next(k for k in optional_asks.reasons_for(item) if k != optional_asks.OTHER)
-        with mock.patch(SEND, return_value=True) as sent, self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True):
             r = authed_client(self.student.supabase_user_id).post(
                 f'/api/v1/scholarship/resolution-items/{item.pk}/resolve/', {'reason': reason}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(list(self._rows(self.reviewer).values_list('source_id', flat=True)), [item.pk])
-        self.assertEqual(sent.call_count, 1)
+        self.assertEqual(len(mail.outbox), 0)   # no instant email (retired)
 
     def test_a_confirm(self):
         item = self._item(kind='confirm', doc_type='', member='')
@@ -249,20 +250,20 @@ class StudentDoorsTest(_Base):
         self.assertEqual(self._unseen(self.reviewer), 1)
 
     def test_never_a_system_resolve(self):
-        with mock.patch(SEND, return_value=True) as sent, self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True):
             resolve_item(self._item(), by='system')
         self.assertFalse(self._rows().exists())
-        sent.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_never_an_admin_resolve_or_waive(self):
         for action in ('resolve', 'waive'):
             with self.subTest(action):
                 item = self._item(kind='explanation', doc_type='', member='')
-                with mock.patch(SEND, return_value=True) as sent, self.captureOnCommitCallbacks(execute=True):
+                with self.captureOnCommitCallbacks(execute=True):
                     r = authed_client(self.reviewer).post(
                         f'/api/v1/admin/scholarship/resolution-items/{item.pk}/{action}/')
                 self.assertEqual(r.status_code, 200, r.content)
-                sent.assert_not_called()
+                self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(self._rows().exists())
 
     def test_never_a_document_resolve_from_the_read(self):
@@ -277,10 +278,10 @@ class StudentDoorsTest(_Base):
     def test_never_before_the_first_submit(self):
         ScholarshipApplication.objects.filter(pk=self.app.pk).update(profile_completed_at=None,
                                                                      first_submitted_at=None)
-        with mock.patch(SEND, return_value=True) as sent:
+        with self._mail():
             self._answer(self._item(kind='explanation', doc_type='', member=''))
         self.assertFalse(self._rows().exists())
-        sent.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_the_first_submit_date_alone_counts(self):
         ScholarshipApplication.objects.filter(pk=self.app.pk).update(profile_completed_at=None,
@@ -290,19 +291,19 @@ class StudentDoorsTest(_Base):
 
     def test_no_holder_no_row_and_no_email(self):
         ScholarshipApplication.objects.filter(pk=self.app.pk).update(assigned_to=None, assigned_at=None)
-        with mock.patch(SEND, return_value=True) as sent:
+        with self._mail():
             self._answer(self._item(kind='explanation', doc_type='', member=''))
         self.assertFalse(self._rows().exists())
-        sent.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_an_inactive_or_never_signed_in_holder_gets_nothing(self):
         for label, change in (('inactive', {'is_active': False}), ('never signed in', {'first_seen_at': None})):
             with self.subTest(label):
                 type(self.reviewer).objects.filter(pk=self.reviewer.pk).update(**change)
-                with mock.patch(SEND, return_value=True) as sent:
+                with self._mail():
                     self._answer(self._item(kind='explanation', doc_type='', member=''))
                 self.assertFalse(self._rows().exists())
-                sent.assert_not_called()
+                self.assertEqual(len(mail.outbox), 0)
                 type(self.reviewer).objects.filter(pk=self.reviewer.pk).update(is_active=True,
                                                                               first_seen_at=timezone.now())
 
@@ -413,105 +414,3 @@ class MarkBellAndClearingTest(_Base):
         self._answer(self._item(kind='explanation', doc_type='', member=''))
         with self.assertNumQueries(1):
             staff_notifications.new_document_count(self.reviewer)
-
-
-# ── B8: the email ───────────────────────────────────────────────────────────────────────────────────────────
-class EmailTest(_Base):
-    def _five(self):
-        return [self._item(kind='explanation', doc_type='', member='') for _ in range(5)]
-
-    def test_five_answers_before_opening_are_one_email_then_opening_rearms(self):
-        items = self._five()
-        with mock.patch(SEND, return_value=True) as sent:
-            for item in items:
-                self._answer(item)
-            self.assertEqual(sent.call_count, 1)
-            self._open_case()
-            self._answer(self._item(kind='explanation', doc_type='', member=''))
-            self.assertEqual(sent.call_count, 2)
-
-    def test_ids_only_and_the_link(self):
-        with mock.patch(SEND, return_value=True) as sent:
-            self._answer(self._item(kind='explanation', doc_type='', member=''), text='ZQX private words')
-        to, subject, body = sent.call_args.args[:3]
-        self.assertEqual(to, 'rev74@example.test')
-        self.assertTrue(subject.startswith('New document on a student case'))
-        self.assertIn(f'/admin/scholarship/{self.app.pk}', body)
-        self.assertNotIn('ZQX', body)
-        self.assertNotIn(self.app.profile.name or 'zz-no-name', body)
-
-    def test_a_real_send_is_metered_under_the_tag_the_cap_counts(self):
-        self._answer(self._item(kind='explanation', doc_type='', member=''))
-        self.assertEqual(len(mail.outbox), 1)
-        ev = UsageEvent.objects.get(source=staff_notifications.NEW_DOCUMENT_SOURCE)
-        self.assertEqual((ev.service, ev.organisation_id, ev.application_id), ('email', self.org.pk, self.app.pk))
-        self.assertEqual(staff_notifications.new_document_emails_today(), 1)
-
-    def _sent_today(self, n):
-        UsageEvent.objects.bulk_create([UsageEvent(service='email', source=staff_notifications.NEW_DOCUMENT_SOURCE)
-                                        for _ in range(n)])
-
-    def test_at_39_sent_today_it_sends(self):
-        self._sent_today(39)
-        with mock.patch(SEND, return_value=True) as sent:
-            self._answer(self._item(kind='explanation', doc_type='', member=''))
-        self.assertEqual(sent.call_count, 1)
-
-    def test_at_40_sent_today_it_holds_logs_once_and_still_marks(self):
-        self._sent_today(40)
-        with mock.patch(SEND, return_value=True) as sent, \
-                self.assertLogs('apps.scholarship.staff_notifications', level='INFO') as cm:
-            self._answer(self._item(kind='explanation', doc_type='', member='', ))
-        sent.assert_not_called()
-        held = [line for line in cm.output if 'daily cap' in line]
-        self.assertEqual(len(held), 1)
-        self.assertIn(f'app={self.app.pk}', held[0])
-        self.assertNotIn('@', held[0])
-        self.assertEqual(self._unseen(self.reviewer), 1)
-        self.assertEqual(self._marked(self.reviewer), {self.app.pk})
-        self.assertEqual(authed_client(self.reviewer).get(COUNT).data['new_documents'], 1)
-
-    def test_the_cap_falls_back_to_the_environment_then_40(self):
-        from django.conf import settings as dj
-        with self.settings():
-            del dj.NEW_DOCUMENT_EMAIL_DAILY_CAP     # no Django setting: Cloud Run's variable, else 40
-            for env, want in (({'NEW_DOCUMENT_EMAIL_DAILY_CAP': '7'}, 7),
-                              ({'NEW_DOCUMENT_EMAIL_DAILY_CAP': 'lots'}, 40),
-                              ({'NEW_DOCUMENT_EMAIL_DAILY_CAP': ''}, 40)):
-                with self.subTest(env), mock.patch.dict('os.environ', env):
-                    self.assertEqual(staff_notifications.daily_cap(), want)
-
-    @override_settings(NEW_DOCUMENT_EMAIL_DAILY_CAP=2)
-    def test_the_cap_is_a_setting(self):
-        self._sent_today(2)
-        with mock.patch(SEND, return_value=True) as sent:
-            self._answer(self._item(kind='explanation', doc_type='', member=''))
-        sent.assert_not_called()
-
-    def test_the_day_is_the_malaysian_day_not_utc(self):
-        # 00:30 on 10 Dec in Kuala Lumpur is 16:30 UTC on 9 Dec.
-        now = datetime(2026, 12, 9, 16, 30, tzinfo=dt_timezone.utc)
-        self._sent_today(2)
-        early, late = UsageEvent.objects.order_by('pk')
-        UsageEvent.objects.filter(pk=early.pk).update(created_at=now - timedelta(minutes=40))   # 23:50 MYT, 9 Dec
-        UsageEvent.objects.filter(pk=late.pk).update(created_at=now - timedelta(minutes=20))    # 00:10 MYT, 10 Dec
-        self.assertEqual(staff_notifications.new_document_emails_today(now), 1)
-        # A UTC day would have counted both.
-        self.assertEqual(UsageEvent.objects.filter(created_at__gte=datetime(2026, 12, 9, tzinfo=dt_timezone.utc))
-                         .count(), 2)
-
-    def test_other_email_kinds_do_not_count(self):
-        UsageEvent.objects.create(service='email', source='send_staff_note_email')
-        self.assertEqual(staff_notifications.new_document_emails_today(), 0)
-
-
-class EmailWordingTest(TestCase):
-    def test_all_three_languages_with_the_link_and_the_ref(self):
-        subject, body = build_new_document_email(ref='BP-7', application_id=42)
-        self.assertTrue(subject.startswith('New document on a student case / Dokumen baharu'))
-        self.assertTrue(subject.endswith('— BP-7'))
-        self.assertEqual(body.count('/admin/scholarship/42'), 3)
-        en, ms, ta = 'A student has answered', 'Seorang pelajar telah menjawab', 'ஒரு மாணவர்'
-        self.assertLess(body.index(en), body.index(ms))
-        self.assertLess(body.index(ms), body.index(ta))
-        self.assertNotIn('staff', (subject + body).lower())

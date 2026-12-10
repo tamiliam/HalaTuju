@@ -6,6 +6,8 @@ Two choke-points call in here, and nothing else does:
     Django's one configured backend, so recording there sees every send (`record_email`);
   * `cron_health.run_job`, the body of `CronRunView` — every Cloud Scheduler job (`record_cron`).
 
+One more writer, not a recorder: `claim_day`, the once-a-day marker of a daily job (request #74's digest).
+
 ⚠ A RECORDER MUST NEVER BREAK WHAT IT WATCHES. Every write is (1) deferred with
 `transaction.on_commit`, so it never takes a row lock inside the caller's transaction (an email sent
 mid-request would otherwise hold the `email` row until that request committed, and two such requests
@@ -101,6 +103,28 @@ def record_cron(job: str, ok: bool, error: str = ''):
             d['last_error'] = (error or 'failed')[:_ERROR_MAX]
             d['consecutive_errors'] = int(d.get('consecutive_errors') or 0) + 1
     _record(CRON_PREFIX + job, mutate)
+
+
+def claim_day(key: str, day: str, window_end: str):
+    """Once-a-day marker for a daily job (request #74, the new-document digest, key 'digest:new-document').
+
+    Under `_apply`'s row lock: when the row's ``day`` is already ``day``, nothing changes and this returns
+    ``(False, None)`` (a Scheduler retry or a second run the same day does nothing). Otherwise the row
+    becomes ``{day, window_end}`` and this returns ``(True, <the previous window_end or None>)``.
+    ⚠ CLAIM FIRST, THEN SEND: the caller sends only after a ``True``. Unlike the recorders this RAISES
+    (no marker, no send) and runs at once, never deferred: the caller needs the answer."""
+    taken = {}
+
+    def mutate(d):
+        if d.get('day') == day:
+            return
+        taken['previous_end'] = d.get('window_end')
+        d['day'] = day
+        d['window_end'] = window_end
+    _apply(key, mutate)
+    if 'previous_end' not in taken:
+        return False, None
+    return True, taken['previous_end']
 
 
 def load_all() -> dict:
