@@ -176,7 +176,8 @@ MATRIX = [
     R('A', 'subject_missing', Case({**SPM_HELD, 'grades': CORE_TYPED}, POST_SPM,
                                    slip=(spm_read(SPM_ROWS), GENUINE)), PROBABLE,
       unresolved=('academic_missing_subjects',), evidence=(NAME_OK,), slip_chips=slip_chips(subjects='mismatch')),
-    R('A', 'undeclared_higher', Case(SPM_HELD, POST_SPM, slip=(stpm_read(), None)), PROBABLE,
+    # P2b2 card points: a higher result in the SPM slot is key doc "Document in the wrong slot" (Fail).
+    R('A', 'undeclared_higher', Case(SPM_HELD, POST_SPM, slip=(stpm_read(), None)), FAIL,
       unresolved=('results_slip_is_higher', 'results_slip_missing'), evidence=(NAME_OK,),
       slip_chips=slip_chips(subjects='not_spm', results='not_spm')),
 
@@ -186,13 +187,16 @@ MATRIX = [
     U('B', 'not_final', NO_FINAL_RULE),
     R('B', 'suspect', Case(STPM_HELD, DEGREE, higher=(stpm_read(), SUSPECT)), PROBABLE,
       unresolved=('document_not_genuine',), evidence=HIGHER_OK, higher_chips=higher_chips(grades='match')),
-    # Q2 (changed 2026-11-13): Pengajian Am not read = a short read; what it missed is named, holds Certain.
-    R('B', 'short_read', Case(STPM_HELD, DEGREE, higher=(stpm_read(STPM_ROWS[1:]), GENUINE)), PROBABLE,
+    # Q2 (changed 2026-11-13): Pengajian Am not read = a short read; what it missed is named.
+    # P2b2 card points: the amber Results chip weighs 1 (key doc Higher results weights, STPM Results = 1;
+    # colour by consequence, owner 9 Dec; key doc line 343) = 1 point = Certain.
+    R('B', 'short_read', Case(STPM_HELD, DEGREE, higher=(stpm_read(STPM_ROWS[1:]), GENUINE)), CERTAIN,
       unresolved=('academic_grades_unchecked',), evidence=HIGHER_OK, higher_chips=higher_chips(grades='pending')),
     # Q3 (changed 2026-11-13): an entered STPM subject not on a full EXACT read is flagged, red like
     # missing (an AI read cannot tell "not printed" from "skipped": see EXTRA B:extra_typed_ai_read).
+    # P2b2 card points: a typed difference is amber, STPM Results weight 1 (key doc line 343) = Certain.
     R('B', 'extra_typed', Case({**STPM_HELD, 'stpm_grades': {**STPM_GRADES, 'BIOLOGY': 'C'}}, DEGREE,
-                               higher=(stpm_read(), GENUINE, EXACT_READ)), PROBABLE,
+                               higher=(stpm_read(), GENUINE, EXACT_READ)), CERTAIN,
       unresolved=('academic_extra_subjects',), evidence=HIGHER_OK, higher_chips=higher_chips(grades='mismatch')),
     R('B', 'subject_missing', Case({**STPM_HELD, 'stpm_grades': {k: v for k, v in STPM_GRADES.items()
                                                                 if k != 'CHEMISTRY'}}, DEGREE,
@@ -226,7 +230,9 @@ MATRIX = [
     U('D', 'undeclared_higher', DECLARED),
 
     # ── Table E: Asasi holder (Q5: keep) ──
-    R('E', 'checked', Case(ASASI_HELD, DEGREE, higher=(cgpa_read('asasi', '3.40'), None)), PROBABLE,
+    # P2b2 card points (decisions.md:21988): the TD-114 unscored floor is gone; an unscored Asasi page
+    # with every chip green is 0 points = Certain.
+    R('E', 'checked', Case(ASASI_HELD, DEGREE, higher=(cgpa_read('asasi', '3.40'), None)), CERTAIN,
       evidence=HIGHER_OK + ('higher_results_not_checked',), higher_chips=higher_chips()),
     U('E', 'not_final', NO_FINAL_RULE),
     U('E', 'suspect', 'no Asasi page is ever scored'),
@@ -236,48 +242,55 @@ MATRIX = [
     U('E', 'undeclared_higher', DECLARED),
 
     # ── Table F: SPM holder going to a degree (submitted: the owed / undeclared rules) ──
-    R('F', 'checked', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), GENUINE), stage=SUBMITTED), UNSURE,
+    # P2b2 card points: after submit an owed higher result never costs the card (decisions.md:3-5); with
+    # Ruling Q3 only the documents asked for count (decisions.md:22003). The reason lines stay.
+    R('F', 'checked', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), GENUINE), stage=SUBMITTED), CERTAIN,
       unresolved=(NOT_DECLARED,), evidence=(NAME_OK, 'grades_verified'), slip_chips=slip_chips()),
     R('F', 'not_final', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), GENUINE),
                              higher=(cgpa_read('matric', '3.50'), not_final('matric_result_slip')), stage=SUBMITTED),
-      UNSURE, unresolved=('higher_results_not_final', 'higher_results_undeclared'),
+      CERTAIN, unresolved=('higher_results_not_final', 'higher_results_undeclared'),
       evidence=(NAME_OK, 'higher_results_name_ok', 'grades_verified'),
       slip_chips=slip_chips(), higher_chips=higher_chips(kind='', cgpa='pending')),
-    R('F', 'suspect', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), SUSPECT), stage=SUBMITTED), UNSURE,
+    # P2b2: the slip alone counts; Type amber weighs 2 = Probable.
+    R('F', 'suspect', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), SUSPECT), stage=SUBMITTED), PROBABLE,
       unresolved=(NOT_DECLARED, 'document_not_genuine'), evidence=(NAME_OK, 'grades_verified'),
       slip_chips=slip_chips()),
-    R('F', 'short_read', Case(SPM_HELD, DEGREE, slip=(spm_read(SHORT_ROWS), GENUINE), stage=SUBMITTED), UNSURE,
+    # P2b2: the slip alone counts; its short-read amber chips = 3 points = Probable.
+    R('F', 'short_read', Case(SPM_HELD, DEGREE, slip=(spm_read(SHORT_ROWS), GENUINE), stage=SUBMITTED), PROBABLE,
       unresolved=(NOT_DECLARED, 'academic_grades_unchecked'), evidence=(NAME_OK,),       # Q1
       slip_chips=slip_chips(subjects='pending', results='pending')),
+    # P2b2: the slip alone counts; Subjects red weighs 3 (key doc example) = Probable.
     R('F', 'extra_typed', Case({**SPM_HELD, 'grades': {**SPM_TYPED, 'chem': 'A'}}, DEGREE,
-                               slip=(spm_read(SPM_ROWS), GENUINE), stage=SUBMITTED), UNSURE,
+                               slip=(spm_read(SPM_ROWS), GENUINE), stage=SUBMITTED), PROBABLE,
       unresolved=('academic_extra_subjects', NOT_DECLARED), evidence=(NAME_OK,),
       slip_chips=slip_chips(subjects='mismatch')),
     R('F', 'subject_missing', Case({**SPM_HELD, 'grades': CORE_TYPED}, DEGREE,
-                                   slip=(spm_read(SPM_ROWS), GENUINE), stage=SUBMITTED), UNSURE,
+                                   slip=(spm_read(SPM_ROWS), GENUINE), stage=SUBMITTED), PROBABLE,
       unresolved=('academic_missing_subjects', NOT_DECLARED), evidence=(NAME_OK,),
       slip_chips=slip_chips(subjects='mismatch')),
     R('F', 'undeclared_higher', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), GENUINE),
-                                     higher=(cgpa_read('matric', '3.50'), GENUINE), stage=SUBMITTED), UNSURE,
+                                     higher=(cgpa_read('matric', '3.50'), GENUINE), stage=SUBMITTED), CERTAIN,
       unresolved=('higher_results_undeclared',), evidence=(NAME_OK, 'higher_results_name_ok', 'grades_verified'),
       slip_chips=slip_chips(), higher_chips=higher_chips(kind='', cgpa='pending')),
 
     # ── Table G: the optional SPM slip of a tertiary holder (STPM here; the rule is one for all four) ──
+    # P2b2 card points: the card reads the STPM result only; the optional SPM slip adds no points
+    # (Ruling Q3, decisions.md:21999-22003). Its reason lines stay.
     R('G', 'checked', Case({**STPM_HELD, 'spm_prereq_grades': CORE_TYPED}, DEGREE,
                            slip=(spm_read(CORE_ROWS), GENUINE), higher=(stpm_read(), GENUINE)), CERTAIN,
       evidence=HIGHER_OK + (NAME_OK, 'grades_verified'), slip_chips=slip_chips(),
       higher_chips=higher_chips(grades='match')),
     U('G', 'not_final', NO_FINAL_RULE),
     R('G', 'suspect', Case({**STPM_HELD, 'spm_prereq_grades': CORE_TYPED}, DEGREE,
-                           slip=(spm_read(CORE_ROWS), SUSPECT), higher=(stpm_read(), GENUINE)), PROBABLE,
+                           slip=(spm_read(CORE_ROWS), SUSPECT), higher=(stpm_read(), GENUINE)), CERTAIN,
       unresolved=('document_not_genuine',), evidence=HIGHER_OK + (NAME_OK, 'grades_verified'),
       slip_chips=slip_chips(), higher_chips=higher_chips(grades='match')),
     R('G', 'short_read', Case({**STPM_HELD, 'spm_prereq_grades': CORE_TYPED}, DEGREE,
-                              slip=(spm_read(SHORT_ROWS), GENUINE), higher=(stpm_read(), GENUINE)), PROBABLE,
+                              slip=(spm_read(SHORT_ROWS), GENUINE), higher=(stpm_read(), GENUINE)), CERTAIN,
       unresolved=('academic_grades_unchecked',), evidence=HIGHER_OK + (NAME_OK,),
       slip_chips=slip_chips(results='pending'), higher_chips=higher_chips(grades='match')),
     R('G', 'extra_typed', Case({**STPM_HELD, 'spm_prereq_grades': {**CORE_TYPED, 'chem': 'A'}}, DEGREE,
-                               slip=(spm_read(SPM_ROWS), GENUINE), higher=(stpm_read(), GENUINE)), PROBABLE,
+                               slip=(spm_read(SPM_ROWS), GENUINE), higher=(stpm_read(), GENUINE)), CERTAIN,
       unresolved=('academic_extra_subjects',), evidence=HIGHER_OK + (NAME_OK,),
       slip_chips=slip_chips(subjects='mismatch'), higher_chips=higher_chips(grades='match')),
     R('G', 'subject_missing', Case({**STPM_HELD, 'spm_prereq_grades': CORE_TYPED}, DEGREE,
@@ -293,12 +306,13 @@ EXTRA = [
     R('F', 'checked_before_submit', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS), GENUINE)), FAIL,
       unresolved=('higher_results_missing',), slip_chips=slip_chips()),
     # Q1 review (2026-11-13): the slip prints SIX subjects, the read caught five, all five typed found.
-    # The sixth row was never seen, so no green Subjects chip and at best Probable, the reason named.
+    # The sixth row was never seen, so no green Subjects chip, the reason named. P2b2 card points: Subjects
+    # amber weighs 1 (key doc SPM weights; key doc line 343) = Certain; F also decisions.md:3-5.
     R('A', 'short_read_printed_count', Case(SPM_HELD, POST_SPM, slip=(spm_read(SPM_ROWS, 'ENAM'), GENUINE)),
-      PROBABLE, unresolved=('academic_slip_rows_unread',), evidence=(NAME_OK,),
+      CERTAIN, unresolved=('academic_slip_rows_unread',), evidence=(NAME_OK,),
       slip_chips=slip_chips(subjects='pending')),
     R('F', 'short_read_printed_count', Case(SPM_HELD, DEGREE, slip=(spm_read(SPM_ROWS, 'ENAM'), GENUINE),
-                                            stage=SUBMITTED), UNSURE,
+                                            stage=SUBMITTED), CERTAIN,
       unresolved=(NOT_DECLARED, 'academic_slip_rows_unread'), evidence=(NAME_OK,),
       slip_chips=slip_chips(subjects='pending')),
     # The printed count met (six printed, six read): a full read, Certain - so the row above is the count.
@@ -307,11 +321,12 @@ EXTRA = [
                                                  GENUINE)),
       CERTAIN, evidence=(NAME_OK, 'grades_verified'), slip_chips=slip_chips()),
     # Q3 review (2026-11-13): an AI read that skipped a row (3 of 4, Pengajian Am read, every row
-    # recognised) never calls the typed subject it skipped "not on the slip": amber, named.
-    R('B', 'skipped_row_ai_read', Case(STPM_HELD, DEGREE, higher=(stpm_read(STPM_ROWS[:3]), GENUINE)), PROBABLE,
+    # recognised) never calls the typed subject it skipped "not on the slip": amber, named. P2b2 card
+    # points: STPM Results amber weighs 1 (key doc line 343) = Certain.
+    R('B', 'skipped_row_ai_read', Case(STPM_HELD, DEGREE, higher=(stpm_read(STPM_ROWS[:3]), GENUINE)), CERTAIN,
       unresolved=('academic_grades_unchecked',), evidence=HIGHER_OK, higher_chips=higher_chips(grades='pending')),
     R('B', 'extra_typed_ai_read', Case({**STPM_HELD, 'stpm_grades': {**STPM_GRADES, 'BIOLOGY': 'C'}}, DEGREE,
-                                       higher=(stpm_read(), GENUINE)), PROBABLE,
+                                       higher=(stpm_read(), GENUINE)), CERTAIN,
       unresolved=('academic_grades_unchecked',), evidence=HIGHER_OK, higher_chips=higher_chips(grades='pending')),
     # Table B grade difference, Q4 (changed 2026-11-13): a +/- STPM difference (typed A, slip A-) on an
     # AI read is amber "check by eye"; the PNGK it moves is still a red CGPA difference.
@@ -319,10 +334,10 @@ EXTRA = [
                                     higher=(stpm_read(), GENUINE)), PROBABLE,
       unresolved=('higher_results_grade_uncertain', 'higher_results_cgpa_mismatch'), evidence=HIGHER_OK[:2],
       higher_chips=higher_chips(cgpa='mismatch', grades='pending')),
-    # Q4, the +/- alone: the slip's PNGK matches her typed grades (3.75), so the amber difference is
-    # the ONLY thing holding the card from Certain.
+    # Q4, the +/- alone: the slip's PNGK matches her typed grades (3.75), so the amber difference is the
+    # only chip off green. P2b2 card points: STPM Results amber weighs 1 (key doc line 343) = Certain.
     R('B', 'pm_grade_only', Case({**STPM_HELD, 'stpm_grades': {**STPM_GRADES, 'PHYSICS': 'A'}}, DEGREE,
-                                 higher=(stpm_read(cgpa='3.75'), GENUINE)), PROBABLE,
+                                 higher=(stpm_read(cgpa='3.75'), GENUINE)), CERTAIN,
       unresolved=('higher_results_grade_uncertain',), evidence=HIGHER_OK,
       higher_chips=higher_chips(grades='pending')),
     # Q4: the same difference on the deterministic exact read (letter and point agree) stays red.
