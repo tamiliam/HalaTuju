@@ -358,7 +358,7 @@ class TestTheSlotBookAfterAGrant(_Base):
 
 
 class TestMigration0227(TestCase):
-    """Additive only, numbered 0227 on 0225 (0226 is Bug Fix #74's), and its hand SQL turns RLS on."""
+    """Additive only, numbered 0227 on main's leaf 0225 (0226 unused; #74 is 0228), and its hand SQL turns RLS on."""
 
     def test_it_is_additive_and_its_dependencies(self):
         mod = import_module('apps.scholarship.migrations.0227_document_slot_grants')
