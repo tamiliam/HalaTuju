@@ -64,7 +64,7 @@ it('no token: nothing is asked, on a route change or on focus, and the count is 
   act(() => { window.dispatchEvent(new Event('focus')) })
   await Promise.resolve()
   expect(counts).not.toHaveBeenCalled()
-  expect(result.current).toEqual({ from_reviewer: 0, from_org_admin: 0 })
+  expect(result.current).toEqual({ from_reviewer: 0, from_org_admin: 0, new_documents: 0 })
 })
 
 it('reading a case drops the bell at once, without waiting out the minute (re-check M2)', async () => {

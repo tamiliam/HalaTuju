@@ -254,6 +254,11 @@ const S6C_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
 const OCR15B_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
   ['role-reviewer', 'reviewer-working-a-case', 'reviewer-father-name-out-of-place'],
 ]
+/** Request #74 (2026-12-10): one more Guide SECTION in the reviewer chapter, "New documents and answers from the
+ *  student", after "Notes with your org admin". Same rule as #55: only a shape that sees the reviewer chapter sees it. */
+const R74_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
+  ['role-reviewer', 'reviewer-notes-from-admin', 'reviewer-new-document'],
+]
 function r55GuideMoves(cells: Record<string, unknown>, shape: string): Record<string, unknown> {
   // S6c part 4b: the Payments sections show only to a shape holding the Approve switch (a display rule)
   const holdsApprove = (SHAPES[shape].permissions ?? []).includes('payments_approve') || effectiveRole(SHAPES[shape]) !== 'admin'
@@ -262,7 +267,7 @@ function r55GuideMoves(cells: Record<string, unknown>, shape: string): Record<st
     const [slug, list] = [row.slice(0, row.indexOf(':')), row.slice(row.indexOf(':') + 1)]
     let anchors = list ? list.split(',') : []
     for (const [chapter, after, added] of [
-      ...R55_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS,
+      ...R55_SECTIONS, ...R74_SECTIONS, ...A44_SECTIONS, ...R75_SECTIONS, ...LL2B_SECTIONS, ...OCR15B_SECTIONS,
       ...(holdsApprove ? S6C_SECTIONS : []),
     ]) {
       const at = anchors.indexOf(after)

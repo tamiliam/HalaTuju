@@ -340,6 +340,12 @@ function Chrome(
     }
     noteLine('notesFromReviewer', newNotes.from_reviewer, '/admin/scholarship')
     noteLine('notesFromOrgAdmin', newNotes.from_org_admin, '/admin/scholarship?assigned=me')
+    // #74: students who have answered something on a case this person holds; the list marks each one.
+    const docs = newNotes.new_documents ?? 0
+    if (docs > 0) {
+      out.push({ key: 'newDocuments', href: '/admin/scholarship?assigned=me', tone: 'info',
+        label: t(`admin.shell.attn.newDocuments${docs === 1 ? 'One' : ''}`, { count: String(docs) }) })
+    }
     return out
   }, [pendingSponsors, requestsWaiting, newNotes, t])
 

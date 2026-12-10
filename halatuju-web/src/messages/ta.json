@@ -3524,7 +3524,9 @@
         "notesFromReviewer": "மதிப்பாய்வாளரிடமிருந்து புதிய குறிப்புள்ள {count} மாணவர்கள்",
         "notesFromReviewerOne": "மதிப்பாய்வாளரிடமிருந்து புதிய குறிப்புள்ள 1 மாணவர்",
         "notesFromOrgAdmin": "உங்கள் நிறுவன நிர்வாகியிடமிருந்து புதிய குறிப்புள்ள {count} மாணவர்கள்",
-        "notesFromOrgAdminOne": "உங்கள் நிறுவன நிர்வாகியிடமிருந்து புதிய குறிப்புள்ள 1 மாணவர்"
+        "notesFromOrgAdminOne": "உங்கள் நிறுவன நிர்வாகியிடமிருந்து புதிய குறிப்புள்ள 1 மாணவர்",
+        "newDocuments": "New documents from {count} students",
+        "newDocumentsOne": "New document from 1 student"
       },
       "goTo": "{page} பக்கம் செல்க",
       "then": "பிறகு",
@@ -5382,6 +5384,9 @@
         }
       },
       "outstanding": {
+        "askedAt": "Asked {date}",
+        "uploadedAt": "Uploaded {date}",
+        "answeredAt": "Answered {date}",
         "title": "சரிபார்ப்பு 2 — நிலுவையில் உள்ளவை",
         "subtitle": "கணினி/மதிப்பாய்வாளரால் எழுப்பப்பட்ட வினாக்கள் மற்றும்/அல்லது கோரப்பட்ட ஆவணங்கள்",
         "questionLabel": "வினா",
@@ -5558,6 +5563,8 @@
         },
         "readAt": "படிக்கப்பட்டது {date}",
         "readAtNone": "இன்னும் படிக்கப்படவில்லை",
+        "uploadedIcon": "Uploaded",
+        "readIcon": "Read",
         "notesHint": "AI குறிப்புகள்: {count} - ஆவணத்தைத் திறக்கவும்",
         "checks": {
           "title": "சரிபார்ப்புகள்",
@@ -5821,6 +5828,7 @@
         "or": "அல்லது"
       },
       "newNote": "புதிய குறிப்பு",
+      "newDocument": "New document",
       "returnedByQc": "QC-ஆல் திருப்பி அனுப்பப்பட்டது"
     },
     "students": "மாணவர்கள்",

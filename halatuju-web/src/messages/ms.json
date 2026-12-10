@@ -3524,7 +3524,9 @@
         "notesFromReviewer": "{count} pelajar dengan nota baharu daripada penyemak",
         "notesFromReviewerOne": "1 pelajar dengan nota baharu daripada penyemak",
         "notesFromOrgAdmin": "{count} pelajar dengan nota baharu daripada pentadbir organisasi anda",
-        "notesFromOrgAdminOne": "1 pelajar dengan nota baharu daripada pentadbir organisasi anda"
+        "notesFromOrgAdminOne": "1 pelajar dengan nota baharu daripada pentadbir organisasi anda",
+        "newDocuments": "New documents from {count} students",
+        "newDocumentsOne": "New document from 1 student"
       },
       "goTo": "Pergi ke {page}",
       "then": "kemudian",
@@ -5382,6 +5384,9 @@
         }
       },
       "outstanding": {
+        "askedAt": "Asked {date}",
+        "uploadedAt": "Uploaded {date}",
+        "answeredAt": "Answered {date}",
         "title": "Semakan 2 — Belum selesai",
         "subtitle": "Pertanyaan yang dibangkitkan dan/atau dokumen yang diminta oleh sistem/penyemak",
         "questionLabel": "Soalan",
@@ -5558,6 +5563,8 @@
         },
         "readAt": "dibaca {date}",
         "readAtNone": "belum dibaca",
+        "uploadedIcon": "Uploaded",
+        "readIcon": "Read",
         "notesHint": "Nota AI: {count} - buka dokumen",
         "checks": {
           "title": "Semakan",
@@ -5821,6 +5828,7 @@
         "or": "atau"
       },
       "newNote": "Nota baharu",
+      "newDocument": "New document",
       "returnedByQc": "Dikembalikan oleh QC"
     },
     "students": "Pelajar",

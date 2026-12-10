@@ -167,6 +167,22 @@ export const roleReviewer: ManualChapter = {
       ),
     },
     {
+      anchor: 'reviewer-new-document',
+      perm: 'review',
+      title: 'New documents and answers from the student',
+      body: (
+        <>When a student answers something you asked for (an upload, a typed answer, a confirmation or &ldquo;I
+        don&rsquo;t have this&rdquo;) on a case you hold, a <strong>New document</strong> mark shows by the
+        student&rsquo;s name in your list, and the bell says how many students have something new. The mark clears
+        when you open the case. A case drops off the list of new documents once it reaches <strong>Awaiting
+        QC</strong>. At 08:00 each day you get one email, only on days with something new; it lists case numbers
+        and counts and nothing else. Each file in <strong>Documents</strong> shows when it was uploaded and when
+        it was read (&ldquo;not read yet&rdquo; if it has not been). In <strong>Outstanding</strong>, each item
+        shows when it was asked and, once the student has answered, when they uploaded or answered. All times are
+        Malaysia time.</>
+      ),
+    },
+    {
       anchor: 'reviewer-profile-card',
       perm: 'review',
       title: 'The student profile',

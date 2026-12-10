@@ -34,6 +34,8 @@ export interface AdminResolutionItem {
   resolution_text: string
   created_at: string
   resolved_at: string | null
+  // #74: when the STUDENT answered (upload, typed answer, confirm, "I don't have this"); null while open and for an admin or system close.
+  answered_at?: string | null
   // Vircle setup task only (served by the serializer for every item; null elsewhere).
   vircle_expected?: 'principal' | 'child' | null
   // H7 + income S1b: the reasons a Check 2 document ask accepts for "I don't have this"; [] when it
