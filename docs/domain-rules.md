@@ -467,7 +467,10 @@ story move it to salary; neither: no change. A stamped (decided-then-reopened) r
 frozen list whatever the route (`family_earners.frozen_earners_as_if_salary`, read only here). A
 switch writes the consent switch's log line, never changes the status or un-submits, sends no email
 about itself (the asks it raises email as usual), takes the row lock, never runs inside itself, does
-nothing on finished cases or at or past award, and a failure is logged, never raised into the read.
+nothing on finished cases, at or past award, or on a decided case that is not reopened (`recommended`;
+`interviewed` with no open reopen: the route it was decided on stays), and a failure is logged, never
+raised into the read. A switch back to salary carries every earner on the list, not only the complete
+ones (a missing earner's income stays in and their ask stays open).
 Part 1's guard (`income_route_guard.py`) is kept as it is: a tap to STR after consent stands until
 the next income read moves it.
 

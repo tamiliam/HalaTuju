@@ -69,6 +69,18 @@ class TestTheRule(TestCase):
         self.assertEqual(len(switches), 1)
         self.assertIn('by=test_follow', switches[0])
 
+    def test_back_to_salary_keeps_every_earner_not_only_the_complete_ones(self):
+        """Review R3 round 1, S1: one complete earner moves the row to salary, and an earner whose
+        papers are still missing goes with it (their income stays in; their ask stays open)."""
+        app = make_application('profile_complete', income_route='str', income_earner='father',
+                               income_working_members=[])
+        _slip_with_pay(app, 'father', 'RM 1,800.00')
+        _slip_with_pay(app, 'mother', 'RM 1,200.00')
+        _signals(self, str_status=NO_STR, complete=True)
+        with mock.patch(f'{ENGINE}.member_cluster_complete', side_effect=lambda _a, m: m == 'father'):
+            self.assertEqual(align_route_to_documents(app, by='test_follow'), 'salary')
+        self.assertEqual(_row(app).income_working_members, ['father', 'mother'])
+
     def test_salary_route_incomplete_with_a_valid_str_goes_to_str(self):
         result, row, switches, _ = self._run(route='salary', str_status=VALID_STR, complete=False)
         self.assertEqual((result, row.income_route, row.income_earner), ('str', 'str', 'father'))
@@ -115,10 +127,12 @@ class TestTheHook(TestCase):
             follow_documents(app, 'salary_slip')
             self.assertEqual(align.call_count, 1)
 
-    def test_no_op_on_finished_cases_and_at_or_past_award(self):
-        for stage in ('closed', 'rejected', 'expired', 'awarded', 'active', 'maintenance'):
+    def test_no_op_on_finished_decided_and_awarded_cases(self):
+        for stage in ('closed', 'rejected', 'expired', 'awarded', 'active', 'maintenance',
+                      'awaiting_qc', 'recommended'):
             with self.subTest(stage=stage):
-                app = make_application(stage, income_route='str')
+                outcome = {'awaiting_qc': 'recommend'}.get(stage)
+                app = make_application(stage, outcome=outcome, income_route='str')
                 with mock.patch.object(income_route_follow, 'align_route_to_documents') as align:
                     follow_documents(app, 'str')
                 align.assert_not_called()
@@ -130,7 +144,7 @@ class TestTheHook(TestCase):
         align.assert_not_called()
 
     def test_runs_at_every_open_stage(self):
-        for stage in ('submitted', 'shortlisted', 'profile_complete', 'interviewing', 'recommended'):
+        for stage in ('submitted', 'shortlisted', 'profile_complete', 'interviewing'):
             with self.subTest(stage=stage):
                 app = make_application(stage, income_route='str')
                 with mock.patch.object(income_route_follow, 'align_route_to_documents') as align:
@@ -221,6 +235,7 @@ class TestStampedRow(TestCase):
         app = _decide(app, 'recommended')
         reopen.reopen_decision(app, by_admin=make_admin('admin', super_admin=True), reason='Made-up reason.')
         app = _row(app)
+        self.assertEqual(app.status, 'interviewed')     # reopened: back to awaiting QC, still followed
         frozen = (app.income_working_members, app.earners_frozen_at)
         self.assertEqual(frozen[0], ['father', 'brother'])
 

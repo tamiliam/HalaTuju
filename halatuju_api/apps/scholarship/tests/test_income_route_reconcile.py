@@ -94,10 +94,17 @@ class TestReconcileLogic(_Base):
         _result, sw = self._run(route='salary', str_status=(None, None), salary_ok=True)
         sw.assert_not_called()
 
-    def test_no_switch_when_both_hold(self):
-        # An honest household with both a valid STR and a full salary cluster keeps its declaration.
+    def test_no_switch_when_both_hold_on_str(self):
+        # Both a valid STR and a full salary cluster: STR wins (request #88 Part 2, 3a), so an STR
+        # row stays where it is.
         _result, sw = self._run(route='str', str_status=('current', 'father'), salary_ok=True)
         sw.assert_not_called()
+
+    def test_both_hold_on_salary_switches_to_str(self):
+        # Request #88 Part 2, 3a: both hold -> STR, whatever was declared.
+        result, sw = self._run(route='salary', str_status=('current', 'father'), salary_ok=True)
+        self.assertEqual(result, 'str')
+        self.assertEqual((sw.call_args.kwargs['route'], sw.call_args.kwargs['earner']), ('str', 'father'))
 
 
 class TestSalaryGateHonoursStr(_Base):

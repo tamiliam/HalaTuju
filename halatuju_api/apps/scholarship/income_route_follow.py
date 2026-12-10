@@ -23,7 +23,8 @@ consent's switch, the asks re-synced (each actionable ask emails as usual, owner
 no email about the switch itself, never a status change and never an un-submit.
 
 ``follow_documents`` adds the safety around it: only for the income documents below; a no-op on a
-finished case (closed, rejected, withdrawn, expired) and at or past award; the application row is
+finished case (closed, rejected, withdrawn, expired), at or past award, and on a decided case not
+reopened (``recommended``; ``interviewed`` with no open reopen); the application row is
 locked (``select_for_update``) and read fresh; not re-entrant (a switch that re-syncs asks never
 runs the check again); and it never raises into a document read or a Remove (logged, then carry on).
 """
@@ -64,18 +65,31 @@ def align_route_to_documents(application, *, by='auto'):
         if route != 'str':
             assignment.switch_income_route(application, route='str', earner=str_member or '', by=by)
         return 'str'
-    complete = [m for m in _earners_if_salary(application)
+    earners = _earners_if_salary(application)
+    complete = [m for m in earners
                 if member_cluster_complete(application, m) and cluster_income_matched(application, m)]
     if complete and route != 'salary':
-        assignment.switch_income_route(application, route='salary', members=complete, by=by)
+        # Every earner goes with the switch, not only the complete ones (review R3 round 1, S1): an
+        # earner whose papers are still missing stays in the household and keeps the ask for them.
+        assignment.switch_income_route(application, route='salary', members=earners, by=by)
         return 'salary'
     return route
 
 
-def _skips(status):
+def _skips(row):
+    """Finished, at or past award, or DECIDED and not reopened (review R3 round 1, B1). Decided =
+    ``recommended`` (QC accepted) or ``interviewed`` (the verdict is in, awaiting QC). A reopen moves
+    ``recommended`` back to ``interviewed`` and ``interviewed`` to ``interviewing`` with an OPEN reopen
+    row, so a reopened case is still followed (3b) and a decided one keeps the route it was decided on
+    (the cases ``reextract_documents`` and the rejudge leave alone)."""
     from .closure import POST_AWARD_STATUSES
+    from .family import DECIDED_STATUSES
+    from .reopen import open_reopen
     from .services.apply_gate import FINISHED_STATUSES
-    return status in FINISHED_STATUSES or status in POST_AWARD_STATUSES
+    status = row.status or ''
+    if status in FINISHED_STATUSES or status in POST_AWARD_STATUSES or status in DECIDED_STATUSES:
+        return True
+    return status == 'interviewed' and open_reopen(row) is None
 
 
 def follow_documents(application, doc_type, *, by='auto_documents'):
@@ -89,7 +103,7 @@ def follow_documents(application, doc_type, *, by='auto_documents'):
     try:
         with transaction.atomic():
             row = ScholarshipApplication.objects.select_for_update().filter(pk=application.pk).first()
-            if row is None or _skips(row.status or ''):
+            if row is None or _skips(row):
                 return
             before = row.income_route
             align_route_to_documents(row, by=by)

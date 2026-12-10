@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - A switch writes the consent switch's log line, never changes the status, sends no email about itself; asks it raises email as usual (3c). Row lock, no re-entry, no-op on closed, rejected, withdrawn, expired and at or past award; a failure is logged, never raised.
 - Stamped rows are judged on the frozen list whatever the route (new `family_earners.frozen_earners_as_if_salary`, read only by this check). `VERDICT_ENGINE_VERSION` 2026-12-11.1 (digest only; the verdict reads no new input).
 - Part 1's guard is kept as it is. No migration. Tests: `tests/test_income_route_follow.py`.
+- Review round 1 (2026-12-10): (B1) no-op also on a decided case that is not reopened: `recommended`, and `interviewed` with no open reopen (a reopen moves `recommended` to `interviewed` and `interviewed` to `interviewing`, both with an open reopen row, so reopened cases are still followed). (S1) a switch back to salary carries every earner the salary route would read, not only the complete ones, so a missing earner's income stays in the total and their ask stays open. An empty frozen list never moves a row to salary (Misc's ask, pinned). `test_income_route_reconcile.py`: the "both hold" test now covers STR only, plus a salary row where both hold going to STR.
 
 ### feat: Request #91 - results pages show subject names in Bahasa Melayu, lists sorted A to Z (2026-12-09, branch misc-req91, not live)
 
