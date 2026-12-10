@@ -126,9 +126,15 @@ _SIBLING = frozenset({'brother', 'sister'})
 
 def _v12_proof_word(c, display, raw):
     """The tie word. v1.2 "show on both, score once" (line 523): a raw mismatch is a mismatch here even
-    where today's display word softens it; otherwise the display word first, as today."""
+    where today's display word softens it (partial / close / no_ref); otherwise the display word first, as
+    today. Review r2 S-D: the raw word wins ONLY when the display word is not 'match' (``link_display``'s
+    clean-name rescue against the proof stays green) and the card is not deferred (a deferred read stays
+    Waiting: ``v11_parent_ic_rows`` shows it grey before it gets here)."""
     w = _word(_get(c, raw))
-    return 'mismatch' if w == 'mismatch' else _word(_coalesce(_get(c, display), _get(c, raw)))
+    shown = _word(_coalesce(_get(c, display), _get(c, raw)))
+    if w == 'mismatch' and shown != 'match' and not _truthy(_get(c, 'deferred')):
+        return 'mismatch'
+    return shown
 
 
 def _v12_link_row(c):

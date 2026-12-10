@@ -170,6 +170,18 @@ class IncomeTallyRenderTests(SimpleTestCase):
             '  -         0     0     1     0     0',
         ])
 
+    def test_relationship_rows_say_if_this_parent_is_the_earner_r2_s_b(self):
+        """The payload serves no declared earner, so a birth certificate is counted for both parents; the
+        report says each is only "if this parent is the earner"."""
+        t = {('birth_certificate', 'open', 'relationship_father'): Counter({('-', 'red'): 1}),
+             ('birth_certificate', 'open', 'child'): Counter({('green', 'green'): 1})}
+        self.assertEqual(R.render_income(t)[1:], [
+            '[income birth_certificate] open child:',
+            '  green     1     0     0     0     0',
+            '[income birth_certificate] open relationship_father (if this parent is the earner):',
+            '  -         0     0     1     0     0',
+        ])
+
     def test_render_nothing_is_the_heading_only(self):
         self.assertEqual(len(R.render_income({})), 1)
 

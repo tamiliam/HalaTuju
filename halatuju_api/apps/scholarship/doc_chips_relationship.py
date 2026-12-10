@@ -16,7 +16,7 @@ no DB query.
 
 A row is ``(key, status, reason, capped)``; ``doc_chips`` and ``doc_chips_student`` turn rows into chips.
 """
-from .doc_chips import _genuineness_chip, _get, _trim, _truthy, _coalesce, fact_status
+from .doc_chips import _genuineness_chip, _get, _trim, _truthy, _coalesce, _v12_waiting, fact_status
 
 # Lead decision (a), owner yes/no at hand-back: a certificate that names no father shows Father GREY on
 # both screens (nothing to compare), student_action 'none'. TO FLIP, change BOTH this file and the web fallback `halatuju-web/src/lib/relationshipChips.ts` (it hard-codes the grey `no_father` row), then regenerate the parity fixture. None hides the Father
@@ -183,17 +183,29 @@ def _v12_paper(sides):
     return {'row': ('relationship', status, reason, False), 'points': pts, 'note': note}
 
 
-def _v12_bc_relationship(c, earner):
+_V12_BC_READ_FIELDS = ('child_name', 'mother_name', 'mother_nric', 'father_name', 'bc_number')
+_V12_BC_WAITING = 'pending'        # principle 10 (lines 95, 675): not read yet, no colour (grey)
+
+
+def _v12_bc_relationship(c, earner, doc=None):
     """The birth certificate's Relationship for one earner ('mother' or 'father'), key document lines
     483-536. Side 1: Child (name and IC No vs the student's IC). Side 2: the Mother (name and IC No vs the
     mother's IC; Name weight 2 when the certificate prints no mother's IC number), or the Father, NAME ONLY
     (weight 2): the served ``father_status`` carries no IC No level (needs a served field). A certificate
     that cannot be read: red 'unreadable'. A father the certificate does not name: red 'no_father' (this
-    paper does not prove him). Not a dict: None."""
+    paper does not prove him). Not a dict: None.
+
+    Review r2 S-A: a certificate whose read is deferred or has not run (``doc_chips._v12_waiting`` on the
+    served ``doc``), or one whose served read fields (``_V12_BC_READ_FIELDS``) are ALL served and ALL blank
+    (read nothing at all; ``unreadable`` is False for that, TD-391), is GREY 'pending' with no points
+    (Waiting, principle 10), BEFORE the no-father test: an unread certificate never says "no father"."""
     if not isinstance(c, dict):
         return None
     if _truthy(_get(c, 'unreadable')):
         return {'row': ('relationship', 'not', 'unreadable', False), 'points': 6, 'note': ''}
+    if (doc is not None and _v12_waiting(doc)) or (
+            all(k in c for k in _V12_BC_READ_FIELDS) and not any(_trim(_get(c, k)) for k in _V12_BC_READ_FIELDS)):
+        return {'row': ('relationship', 'unknown', _V12_BC_WAITING, False), 'points': None, 'note': ''}
     sides = [('child', _get(c, 'child_status'), True)]
     if earner == 'mother':
         sides.append(('mother', _coalesce(_get(c, 'display_mother_status'), _get(c, 'mother_status')),
@@ -238,7 +250,7 @@ def v11_bc_rows(doc, c, earner=None):
     if unreadable and 'father' not in words:
         words['father'] = ('partial', 'unreadable')
     rows += _v12_name_rows(words, BC_KEYS, unreadable, cap, gf)
-    rel = _v12_bc_relationship(c, earner) if earner in ('mother', 'father') else None
+    rel = _v12_bc_relationship(c, earner, doc) if earner in ('mother', 'father') else None
     if rel is not None:
         rows.append(('relationship', 'not', gf['reason'], True) if cap else rel['row'])
     return rows

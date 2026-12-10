@@ -115,6 +115,53 @@ class DateRowTests(SimpleTestCase):
             self.assertEqual(D.fact_chips(slip('May 2025'))[2]['state'], 'amber')
 
 
+READ = {'student_verdict': 'ok', 'fields': {'period': 'Mar 2026'}}     # a slip that WAS read (invented)
+
+
+class SlipReviewR2Tests(SimpleTestCase):
+    """Review r2 S-D (the raw mismatch rule) and S-F (IC No when no number was read)."""
+
+    def test_clean_name_rescue_stays_green_r2_s_d(self):
+        doc = slip(name_status='mismatch', display_name_status='match',
+                   nric_status='mismatch', display_nric_status='match')
+        with _today():
+            self.assertEqual(D.v11_income_proof_rows(doc)[:2], [
+                ('name', 'verified', 'match', False), ('ic_no', 'verified', 'match', False)])
+
+    def test_a_softer_display_word_goes_red_r2_s_d(self):
+        for word in ('partial', 'close', 'no_ref'):
+            doc = slip(name_status='mismatch', display_name_status=word,
+                       nric_status='mismatch', display_nric_status=word)
+            with self.subTest(word=word), _today():
+                self.assertEqual(D.v11_income_proof_rows(doc)[:2], [
+                    ('name', 'not', 'mismatch', False), ('ic_no', 'not', 'mismatch', False)])
+
+    def test_a_waiting_slip_is_grey_pending_r2_s_d_s_f(self):
+        pending = [('name', 'unknown', 'pending', False), ('ic_no', 'unknown', 'pending', False),
+                   ('date', 'unknown', 'pending', False)]
+        base = slip(name_status='mismatch', nric='', nric_status='no_ref')
+        for extra in ({'vision_fields': {'student_verdict': 'review_manually'}},       # deferred
+                      {'vision_fields': {}},                                         # never ran
+                      {'vision_fields': READ, 'vision_run_at': None},                # not run yet
+                      {'vision_fields': READ, 'vision_error': 'All AI models failed: invented'}):  # ours
+            with self.subTest(extra=extra), _today():
+                self.assertEqual(D.v11_income_proof_rows(dict(base, **extra)), pending)
+
+    def test_ic_no_when_no_number_was_read_r2_s_f(self):
+        base = slip(nric='', nric_status='no_ref')
+        with _today():
+            read = dict(base, vision_fields=READ, vision_run_at='2026-06-01')
+            self.assertEqual(D.v11_income_proof_rows(read)[1], ('ic_no', 'unknown', 'not_printed', False))
+            failed = dict(base, vision_fields=READ, vision_error='no text read')    # the document's failure
+            self.assertEqual(D.v11_income_proof_rows(failed)[1], ('ic_no', 'partial', 'unreadable', False))
+            wrong = dict(base, vision_fields={'student_verdict': 'wrong_doc'})
+            self.assertEqual(D.v11_income_proof_rows(wrong)[1], ('ic_no', 'partial', 'wrong_doc', False))
+            # a wrong type does not cap (r1 S5): the failed read keeps its own amber
+            capped = dict(base, vision_fields={'student_verdict': 'unreadable'},
+                          authenticity={'status': 'not_salary_slip'})
+            self.assertEqual(D.v11_income_proof_rows(capped)[2], ('ic_no', 'partial', 'unreadable', False))
+
+
 def str_doc(**check):
     c = {'name_status': 'match', 'nric': NRIC, 'nric_status': 'match', 'current_status': 'current'}
     c.update(check)
@@ -128,16 +175,19 @@ class StrTests(SimpleTestCase):
             ('status', 'verified', 'current', False), ('current', 'verified', 'current', False)])
 
     def test_old_year_is_red(self):
+        # review r2 M-A: the expected Status was ('status', 'unknown', 'stale') - grey, the named defect. A
+        # 'stale' page is now judged from its raw status; this fixture serves none, so it did not read.
         self.assertEqual(D.v11_str_rows(str_doc(current_status='stale'))[2:], [
-            ('status', 'unknown', 'stale', False), ('current', 'not', 'stale', False)])
+            ('status', D._V12_STR_STATUS_UNREAD, 'unreadable', False), ('current', 'not', 'stale', False)])
 
     def test_year_not_printed_is_amber(self):
         self.assertEqual(D.v11_str_rows(str_doc(current_status='unconfirmed'))[2:], [
             ('status', 'verified', 'unconfirmed', False), ('current', 'partial', 'unconfirmed', False)])
 
     def test_status_unreadable_is_red_year_amber(self):
+        # r2 lead note: the colour is pinned once, in StrStatusReviewR2Tests.test_status_that_did_not_read_colour
         self.assertEqual(D.v11_str_rows(str_doc(current_status='unreadable'))[2:], [
-            ('status', 'not', 'unreadable', False), ('current', 'partial', 'unreadable', False)])
+            ('status', D._V12_STR_STATUS_UNREAD, 'unreadable', False), ('current', 'partial', 'unreadable', False)])
 
     def test_no_ic_printed_is_grey(self):
         self.assertEqual(D.v11_str_rows(str_doc(nric=''))[1], ('ic_no', 'unknown', 'not_printed', False))
@@ -146,6 +196,57 @@ class StrTests(SimpleTestCase):
         chips = D.fact_chips(str_doc(current_status='stale'))
         self.assertEqual([(c['key'], c['state']) for c in chips],
                          [('recipient', 'green'), ('ic_no', 'green'), ('status', 'grey'), ('current', 'amber')])
+
+
+class StrStatusReviewR2Tests(SimpleTestCase):
+    """Review r2 M-A / S-E: every current word handled; a 'stale' / 'future' Status from the raw status."""
+
+    def test_status_that_did_not_read_colour(self):
+        """THE one pin of the colour of an STR Status that did not read (lead note: a ruling may make it
+        amber; flip ``doc_chips._V12_STR_STATUS_UNREAD`` and this one expected value). Key doc line 660: red."""
+        self.assertEqual(D._V12_STR_STATUS_UNREAD, 'not')
+        for cur, raw in (('unreadable', 'Lulus'), ('stale', ''), ('future', '  '), ('stale', None)):
+            with self.subTest(cur=cur, raw=raw):
+                self.assertEqual(D.v11_str_rows(str_doc(current_status=cur, status=raw))[2],
+                                 ('status', D._V12_STR_STATUS_UNREAD, 'unreadable', False))
+
+    def test_every_current_word(self):
+        unread = (D._V12_STR_STATUS_UNREAD, 'unreadable')
+        table = (('current', '', ('verified', 'current')), ('unconfirmed', '', ('verified', 'unconfirmed')),
+                 ('rejected', 'Lulus', ('not', 'rejected')), ('wrong_type', '', ('not', 'wrong_type')),
+                 ('not_approved', '', ('not', 'not_approved')), ('unreadable', '', unread),
+                 ('unknown', '', ('unknown', 'pending')),
+                 ('stale', 'Lulus', ('verified', 'read')), ('stale', 'Tidak Diluluskan', ('not', 'not_approved')),
+                 ('stale', 'Dalam Proses', ('not', 'not_approved')), ('stale', '', unread),
+                 ('future', 'DILULUSKAN', ('verified', 'read')), ('future', 'Ditolak', ('not', 'not_approved')),
+                 ('future', 'Permohonan Diterima', ('not', 'not_approved')), ('future', '', unread),
+                 ('', 'Lulus', ('verified', 'read')), ('invented_word', '', unread),
+                 ('invented_word', 'invented text', ('not', 'not_approved')))
+        for cur, raw, (status, reason) in table:
+            with self.subTest(cur=cur, raw=raw):
+                row = D.v11_str_rows(str_doc(current_status=cur, status=raw))[2]
+                self.assertEqual(row, ('status', status, reason, False))
+                if cur != 'unknown':
+                    self.assertNotEqual(row[1], 'unknown')       # never grey for a word the engine served
+
+    def test_deferred_read_is_waiting_on_status_and_year(self):
+        self.assertEqual(D.v11_str_rows(str_doc(current_status='unknown'))[2:], [
+            ('status', 'unknown', 'pending', False), ('current', 'unknown', 'pending', False)])
+
+    def test_the_year_stays_in_the_year_chip(self):
+        rows = D.v11_str_rows(str_doc(current_status='future', status='Lulus'))
+        self.assertEqual(rows[2:], [('status', 'verified', 'read', False), ('current', 'partial', 'future', False)])
+
+    def test_wrong_type_does_not_cap_r2_s_e(self):
+        """Line 661: the points replace the STR genuineness cap. The red Type costs its own points; Name, IC
+        No, Status and Year keep their own colours. The live rows still cap (unchanged)."""
+        doc = dict(str_doc(), authenticity={'status': 'not_str'})
+        self.assertEqual(D.v11_str_rows(doc), [
+            ('type', 'not', 'not_str', False), ('recipient', 'verified', 'match', False),
+            ('ic_no', 'verified', 'match', False), ('status', 'verified', 'current', False),
+            ('current', 'verified', 'current', False)])
+        live = dict((c['key'], c['state']) for c in D.fact_chips(doc))
+        self.assertEqual(live['recipient'], 'red')
 
 
 def support(**check):
@@ -226,6 +327,18 @@ class SupportDocReviewR1Tests(SimpleTestCase):
         # a read that FAILED (an error is served) is red, not waiting
         failed = dict(support(read_status='unread'), vision_fields={}, vision_error='InventedError')
         self.assertEqual([r[1:3] for r in D.v11_support_doc_rows(failed)], [('not', 'unreadable')] * 3)
+
+    def test_a_deferred_read_is_waiting_not_red_r2_s_c(self):
+        pending = [('type', 'unknown', 'pending', False), ('name', 'unknown', 'pending', False),
+                   ('ic_no', 'unknown', 'pending', False)]
+        deferred = dict(support(read_status='unread'), vision_fields={'student_verdict': 'review_manually'})
+        self.assertEqual(D.v11_support_doc_rows(deferred), pending)
+        ours = dict(support(read_status='unread'), vision_fields={'student_verdict': 'review_manually'},
+                    vision_error='All AI models failed: invented')
+        self.assertEqual(D.v11_support_doc_rows(ours), pending)
+        # a deferred verdict that still carries read fields was judged: read as usual
+        judged = dict(support(), vision_fields={'student_verdict': 'review_manually', 'fields': {'nric': NRIC}})
+        self.assertEqual(D.v11_support_doc_rows(judged)[2], ('ic_no', 'unknown', 'not_compared', False))
 
 
 class SupportDocTests(SimpleTestCase):
@@ -410,6 +523,22 @@ class EarnerIcTests(SimpleTestCase):
         self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_run_at=None, vision_error='InventedError'), c),
                          [('name', 'not', 'not_readable', False), ('ic_no', 'not', 'not_readable', False)])
 
+    def test_raw_mismatch_rule_r2_s_d(self):
+        # the clean-name rescue against the proof (display 'match') stays green
+        doc, c = parent(proof_name_status='mismatch', display_proof_name_status='match',
+                        proof_nric_status='mismatch', display_proof_nric_status='match')
+        self.assertEqual(I.v11_parent_ic_rows(doc, c), [
+            ('name', 'verified', 'match', False), ('ic_no', 'verified', 'match', False)])
+        # a softer display word: the raw mismatch is red
+        for word in ('partial', 'close', 'no_ref'):
+            with self.subTest(word=word):
+                doc, c = parent(proof_name_status='mismatch', display_proof_name_status=word)
+                self.assertEqual(I.v11_parent_ic_rows(doc, c)[0], ('name', 'not', 'mismatch', False))
+        # a deferred card stays Waiting, and the tie word does not force the mismatch
+        doc, c = parent(proof_name_status='mismatch', display_proof_name_status='close', deferred=True)
+        self.assertEqual(I.v11_parent_ic_rows(doc, c)[0], ('name', 'unknown', 'pending', False))
+        self.assertEqual(I._v12_proof_word(c, 'display_proof_name_status', 'proof_name_status'), 'close')
+
 
 class RelationshipBandTests(SimpleTestCase):
     def test_band_table(self):
@@ -468,6 +597,35 @@ class BirthCertificateTests(SimpleTestCase):
     def test_live_unreadable_unchanged_amber(self):
         doc, c = bc(unreadable=True)
         self.assertEqual(R.bc_rows(doc, c)[0], ('child', 'partial', 'unreadable', False))
+
+    WAITING = {'row': ('relationship', 'unknown', 'pending', False), 'points': None, 'note': ''}
+
+    def test_a_waiting_certificate_is_grey_before_no_father_r2_s_a(self):
+        doc, c = bc()                                             # names no father
+        for extra in ({'vision_run_at': None}, {'vision_fields': {'student_verdict': 'review_manually'}},
+                      {'vision_fields': {}}, {'vision_error': 'All AI models failed: invented'}):
+            with self.subTest(extra=extra):
+                for earner in ('father', 'mother'):
+                    self.assertEqual(R._v12_bc_relationship(c, earner, dict(doc, **extra)), self.WAITING)
+        self.assertEqual(R.v11_bc_rows(dict(doc, vision_run_at=None), c, earner='father')[-1],
+                         ('relationship', 'unknown', 'pending', False))
+
+    def test_a_certificate_that_read_nothing_is_grey_r2_s_a(self):
+        _, c = bc(child_name='', mother_name='', mother_nric='', father_name='', bc_number='',
+                  child_status='no_ref', mother_status='no_ref')
+        self.assertEqual(R._v12_bc_relationship(c, 'father'), self.WAITING)
+        self.assertEqual(R._v12_bc_relationship(c, 'mother'), self.WAITING)
+
+    def test_a_read_certificate_naming_no_father_is_still_red_r2_s_a(self):
+        doc, c = bc(child_name='INVENTED CHILD', mother_name='INVENTED MOTHER', father_name='',
+                    bc_number='INVENTED-0001')
+        read = dict(doc, vision_fields={'student_verdict': 'ok', 'fields': {'bc_number': 'INVENTED-0001'}},
+                    vision_run_at='2026-06-01')
+        self.assertEqual(R._v12_bc_relationship(c, 'father', read)['row'],
+                         ('relationship', 'not', 'no_father', False))
+        # a failed read (the document's error) is not waiting either
+        self.assertEqual(R._v12_bc_relationship(c, 'father', dict(read, vision_error='no text read'))['row'],
+                         ('relationship', 'not', 'no_father', False))
 
 
 class GuardianshipTests(SimpleTestCase):

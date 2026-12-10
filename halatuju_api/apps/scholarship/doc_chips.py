@@ -534,8 +534,15 @@ def v11_income_proof_rows(doc):
       colours are today's (display word first), with ONE change (review r1 S6, as the earner's IC
       ``_v12_proof_word``): a raw 'mismatch' is red even where today's display word softens it (line 669:
       "A mismatch still shows red on both documents").
-    - IC No: no number printed (nothing read) is GREY 'not_printed' (the earner's IC then gives Name weight
-      2). A slip that read nothing at all (unreadable / wrong_doc) stays amber as today.
+      Review r2 S-D: the raw 'mismatch' wins only when the display word is NOT 'match' (a clean-name
+      rescue against the proof stays green) and the slip is not waiting.
+    - IC No (review r2 S-F): a number read is compared as today (raw mismatch red under the S-D rule).
+      No number: GREY 'not_printed' only when the slip WAS read and prints none (the earner's IC then
+      gives Name weight 2); a failed read (verdict unreadable / wrong_doc, or a read error that is not our
+      service failing) is AMBER with the catalogued word, as today (weight 0, not a must-have value, so
+      principle 1, not line 660).
+    - Waiting (review r2 S-D / S-F, principle 10, lines 95 and 675; ``_v12_waiting``): a read our side
+      failed on, a deferred read, or one not run yet: Name, IC No and Date all GREY 'pending'.
     - Date (payslip: the pay period; EPF: the statement date, now aged too): ``_v12_date_status``.
     - A wrong type does NOT cap Name and IC No (review r1 S5). The key document is silent on it, so this
       follows the live ``_income_proof`` (request #88: the Type chip alone carries the problem; Name, IC No
@@ -543,47 +550,118 @@ def v11_income_proof_rows(doc):
     The copied amount / contribution are values, not chips, and are left out. [] when no check is served."""
     dt = _get(doc, 'doc_type')
     gf = _genuineness_chip(doc)
-    cap = gf is not None and gf['status'] == 'not'
     c = _check_obj(doc, 'income_proof_check')
     if c is None:
         return _v12_type_row(gf)
     rows = _v12_type_row(gf)
-    if _word(_get(c, 'name_status')) == 'mismatch':
-        rows.append(('name', 'not', 'mismatch', False))
+    if _v12_waiting(doc):
+        return rows + [(k, 'unknown', _V12_WAITING, False) for k in ('name', 'ic_no', 'date')]
+    rows.append(('name',) + _v12_raw_mismatch_first(c, 'display_name_status', 'name_status') + (False,))
+    if _trim(_get(c, 'nric')):
+        rows.append(('ic_no',) + _v12_raw_mismatch_first(c, 'display_nric_status', 'nric_status') + (False,))
     else:
-        ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
-        rows.append(('name', fact_status(ns), _word(ns) or '', False))
-    ic = _income_ic_status(doc, c, cap)
-    if _trim(_get(c, 'nric')) and _word(_get(c, 'nric_status')) == 'mismatch':
-        rows.append(('ic_no', 'not', 'mismatch', False))
-    elif ic is None:
-        rows.append(('ic_no', 'unknown', _V12_NOT_PRINTED, False))
-    else:
-        rows.append(('ic_no', ic[0], '' if ic[1] is None else str(ic[1]), False))
+        rows.append(('ic_no',) + _v12_slip_no_number(doc) + (False,))
     date = _income_point(c, 'period') if dt == 'salary_slip' else _income_point(c, 'statementDate')
     rows.append(('date', *_v12_date_status(date, _get(doc, 'uploaded_at')), False))
     return rows
 
 
+def _v12_raw_mismatch_first(c, display, raw):
+    """(status, reason) of a slip's Name / IC No (review r1 S6, r2 S-D): a raw 'mismatch' is red unless the
+    display word is 'match' (the clean-name rescue against the proof, ``link_display``); otherwise today's
+    colour from the display word first."""
+    if _word(_get(c, raw)) == 'mismatch' and _word(_get(c, display)) != 'match':
+        return 'not', 'mismatch'
+    w = _coalesce(_get(c, display), _get(c, raw))
+    return fact_status(w), _word(w) or ''
+
+
+def _v12_slip_no_number(doc):
+    """(status, reason) of a slip's IC No when no number was read (review r2 S-F; waiting is handled
+    before): a failed read is AMBER with its word; a read that prints no number is GREY 'not_printed'."""
+    verdict = _get(_get(doc, 'vision_fields'), 'student_verdict') or ''
+    if verdict in ('unreadable', 'wrong_doc'):
+        return 'partial', verdict
+    if _trim(_get(doc, 'vision_error')):
+        return 'partial', _V12_UNREADABLE
+    return 'unknown', _V12_NOT_PRINTED
+
+
+def _v12_waiting(doc):
+    """Principle 10 (lines 95, 675): True when the served read has not JUDGED the document yet, so its rows
+    are Waiting (grey 'pending'), never red: a stored read error that is OUR service failing
+    (``read_errors.is_ai_service_error``); a served read our AI deferred or that never ran
+    (``read_errors.read_deferred``: verdict '' or 'review_manually' with no fields); or a served
+    ``vision_run_at`` that is empty with no error. A payload that serves none of these is not waiting
+    (it says nothing about the read). A read error that is the document's is a FAILED read, not waiting."""
+    from .read_errors import is_ai_service_error, read_deferred
+    err = _trim(_get(doc, 'vision_error'))
+    if err:
+        return is_ai_service_error(err)
+    vf = _get(doc, 'vision_fields')
+    if isinstance(vf, dict) and read_deferred(vf):
+        return True
+    return isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at']
+
+
 # v1.2 STR (lines 412-581): an old Year is RED; a Year not printed or not readable is AMBER; a Status that
 # cannot be read is RED (line 660). 'future' (a later year's page, never the family's fault) stays amber.
-_V12_STR_STATUS = dict(_STR_STATUS, unreadable='not')
+#: Review r2 M-A (lead note): the ONE colour of an STR Status that did NOT read (no status read: the
+#: engine's 'unreadable', or a blank raw status on a 'stale' / 'future' / other page). Line 660 says RED;
+#: a ruling may make it amber ('partial') here, in this one place (pinned by
+#: ``StrStatusReviewR2Tests.test_status_that_did_not_read_colour``).
+_V12_STR_STATUS_UNREAD = 'not'
+#: The engine's own approval words (``str_route._str_currency``) whose Status needs no raw status read.
+_V12_STR_STATUS_WORDS = {'current': 'verified', 'unconfirmed': 'verified', 'rejected': 'not',
+                         'wrong_type': 'not', 'not_approved': 'not'}
 _V12_STR_YEAR = {'current': 'verified', 'stale': 'not', 'unconfirmed': 'partial', 'unreadable': 'partial',
                  'future': 'partial'}
+_V12_STR_DEFERRED = 'unknown'     # ``str_route._read_str_check`` when the read is deferred (Waiting)
+
+
+def _v12_str_status(c, cur):
+    """(status, reason) of the v1.2 STR Status (review r2 M-A; every current word handled):
+
+    - 'unknown' (the read is deferred): GREY 'pending' (Waiting, principle 10).
+    - 'unreadable' (no status read): ``_V12_STR_STATUS_UNREAD`` 'unreadable'.
+    - current / unconfirmed: GREEN; rejected / wrong_type / not_approved: RED (the engine word).
+    - stale / future / any other word: the engine judged only the YEAR, so the Status is scored from the
+      served RAW status (``status``), normalised and judged with ``str_route``'s own words (a rejection
+      word first, as ``_str_currency``): blank -> ``_V12_STR_STATUS_UNREAD`` 'unreadable'; an approval ->
+      GREEN 'read' (the year is told by the Year chip only); anything else (a rejection, "dalam proses",
+      "permohonan diterima", other text) -> RED 'not_approved' (line 548). Never grey."""
+    if cur == _V12_STR_DEFERRED:
+        return 'unknown', _V12_WAITING
+    if cur == 'unreadable':
+        return _V12_STR_STATUS_UNREAD, _V12_UNREADABLE
+    if cur in _V12_STR_STATUS_WORDS:
+        return _V12_STR_STATUS_WORDS[cur], cur
+    from .income_engine.str_route import _STR_APPROVED_RE, _STR_REJECTED_WORDS
+    raw = _get(c, 'status')
+    text = ' '.join((raw if isinstance(raw, str) else '').lower().split())
+    if not text:
+        return _V12_STR_STATUS_UNREAD, _V12_UNREADABLE
+    if any(w in text for w in _STR_REJECTED_WORDS) or not _STR_APPROVED_RE.search(text):
+        return 'not', 'not_approved'
+    return 'verified', 'read'
 
 
 def v11_str_rows(doc):
     """SHADOW (request #90 P2f1): the STR under key document v1.2 (lines 412-581, 656-706). Keys as the
     officer drawer: type, recipient (Name), ic_no, status, current (Year).
 
-    - Status: ``_STR_STATUS`` with ONE change: 'unreadable' (no status read, no current date) is RED.
+    - Status: ``_v12_str_status`` (review r2 M-A): approved green, not approved red (line 548), not read
+      ``_V12_STR_STATUS_UNREAD`` (red, line 660), deferred grey 'pending'. A 'stale' / 'future' page is
+      judged from its raw status, never grey.
     - Year: current green; stale (an earlier year) RED; unconfirmed (approved, no date printed) and
-      unreadable AMBER; future amber; not an approval (rejected / wrong_type / not_approved) grey as today.
+      unreadable AMBER; future amber; deferred ('unknown') GREY 'pending'; not an approval (rejected /
+      wrong_type / not_approved) grey as today.
     - Name and IC No show (score 0: the tie is scored once, on the earner's IC, line 523), today's colours.
       No IC number printed: IC No GREY 'not_printed' (today the row is left out).
-    - A wrong type caps Name, IC No and Status red; the Year keeps its own colour (as today)."""
+    - A wrong type does NOT cap Name, IC No or Status (review r2 S-E, line 661: the points replace the STR
+      genuineness cap). The red Type row costs its own points; every other row keeps its own colour. The
+      live ``_str_rows`` cap is unchanged."""
     gf = _genuineness_chip(doc)
-    cap = gf is not None and gf['status'] == 'not'
     c = _check_obj(doc, 'str_check')
     rows = _v12_type_row(gf)
     if c is None:
@@ -591,12 +669,14 @@ def v11_str_rows(doc):
     ns = _coalesce(_get(c, 'display_name_status'), _get(c, 'name_status'))
     nr = _coalesce(_get(c, 'display_nric_status'), _get(c, 'nric_status'))
     cur = _word(_get(c, 'current_status')) or ''
-    own = [('recipient', fact_status(ns), _word(ns) or ''),
-           ('ic_no', fact_status(nr), _word(nr) or '') if _trim(_get(c, 'nric'))
-           else ('ic_no', 'unknown', _V12_NOT_PRINTED),
-           ('status', _V12_STR_STATUS.get(cur, 'unknown'), cur)]
-    rows += [(k, 'not', gf['reason'], True) if cap else (k, st, why, False) for k, st, why in own]
-    rows.append(('current', _V12_STR_YEAR.get(cur, 'unknown'), cur, False))
+    rows += [('recipient', fact_status(ns), _word(ns) or '', False),
+             ('ic_no', fact_status(nr), _word(nr) or '', False) if _trim(_get(c, 'nric'))
+             else ('ic_no', 'unknown', _V12_NOT_PRINTED, False),
+             ('status',) + _v12_str_status(c, cur) + (False,)]
+    if cur == _V12_STR_DEFERRED:
+        rows.append(('current', 'unknown', _V12_WAITING, False))
+    else:
+        rows.append(('current', _V12_STR_YEAR.get(cur, 'unknown'), cur, False))
     return rows
 
 
@@ -605,8 +685,9 @@ def v11_support_doc_rows(doc):
     Type, Name, IC No replace today's single Evidence chip; the amount is a value, not a chip.
 
     - Still being read (review r1 S3, principle 10, lines 95 and 675): no ``vision_fields.student_verdict``
-      yet and no ``vision_error``, or a served ``vision_run_at`` that is empty: Type, Name and IC No all GREY
-      'pending' (Waiting), never red.
+      yet and no ``vision_error``, or a served ``vision_run_at`` that is empty, or (review r2 S-C) a read our
+      AI deferred (verdict 'review_manually', no fields) or our service failed on: Type, Name and IC No all
+      GREY 'pending' (Waiting), never red.
     - Read but not usable (``read_status`` not 'read': a verdict other than 'ok', or a read error): Type,
       Name and IC No all RED 'unreadable' (line 660 lists the support document among the must-have values
       that turn red).
@@ -642,10 +723,10 @@ def v11_support_doc_rows(doc):
 
 
 def _v12_still_reading(doc, vf):
-    """True when the document is still being read: a served ``vision_run_at`` that is empty, or no verdict
-    yet and no read error (``student_verdict`` is written when the read lands, ``vision_error`` when it fails)."""
-    if isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at'] \
-            and not _trim(_get(doc, 'vision_error')):
+    """True when the document is still being read: ``_v12_waiting`` (review r2 S-C: this now covers a read
+    our AI deferred, verdict 'review_manually', and a read our service failed on), or no verdict yet and no
+    read error (``student_verdict`` is written when the read lands, ``vision_error`` when it fails)."""
+    if _v12_waiting(doc):
         return True
     return not _trim(_get(vf, 'student_verdict')) and not _trim(_get(doc, 'vision_error'))
 

@@ -243,7 +243,10 @@ def income_chip_rows(payload) -> dict:
     as ``{'old': [(key, colour)], 'new': [(key, colour)]}`` (colour green / amber / red / grey). Old = the
     live OFFICER fact chips (plain values left out), read off the officer payload ``income_doc_payload``
     builds by default. New = the v1.2 rows; a birth certificate adds one
-    Relationship row per earner (``relationship_mother`` / ``relationship_father``). No score, no band."""
+    Relationship row per earner (``relationship_mother`` / ``relationship_father``). Review r2 S-B: the
+    payload serves no declared earner (no ``income_earner`` / household member on it), so BOTH rows are
+    kept and each reads "if this parent is the earner": only the declared earner's row would count on the
+    card (needs a served field, P2f2). No score, no band."""
     from . import doc_chips, doc_chips_identity, doc_chips_relationship
     old = [(c['key'], c['state']) for c in doc_chips.fact_chips(payload) if c.get('kind') == 'fact']
     dt = payload.get('doc_type')
