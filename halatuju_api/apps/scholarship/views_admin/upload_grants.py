@@ -10,7 +10,8 @@ uploads to that slot, at most 8 in all (`document_replace.GRANT_MAX_EACH` / `GRA
 
 Gate order: 401 (no session); 404 (no such case, or another organisation's: `_scoped_application`); 403 (out
 of the caller's read scope, or not `manage_gates.may_grant_uploads`); then 400 `bad_extra`,
-`reason_required` (under 10 characters), `bad_slot`; then 409 `case_closed` (ended, not reopened),
+`reason_required` (under 10 characters), `bad_slot`; then 409 `case_closed` (ended, not reopened:
+`services.review_writes_closed`, the rule the review doors and scheduling already ask),
 `documents_locked` (the student's own documents lock for this type, `document_lock.doc_type_open`: a grant
 would be useless), `grant_cap_reached` with `{left}`. A grant never messages the student.
 """
@@ -19,12 +20,11 @@ from rest_framework.response import Response
 
 from .. import document_replace
 from ..models import ApplicantDocument
+from ..services import review_writes_closed
 from ..views.document_lock import DOCUMENTS_LOCKED, doc_type_open
 from .base import _AdminBase
 from .manage_gates import may_grant_uploads
 
-#: A case that ENDED; a reopened decision (`decision_reopened_at`) opens it again.
-_ENDED = ('closed', 'rejected', 'withdrawn', 'expired')
 _REASON_MIN = 10
 _DOC_TYPES = frozenset(k for k, _label in ApplicantDocument.DOC_TYPES)
 _MEMBERS = frozenset(k for k, _label in ApplicantDocument.HOUSEHOLD_MEMBER_CHOICES) | {''}
@@ -78,7 +78,7 @@ class AdminAllowMoreUploadsView(_AdminBase):
                 or not isinstance(request_code, str)
                 or document_replace.request_code_refusal(app, doc_type, member, request_code) is not None):
             return _bad('bad_slot')
-        if app.status in _ENDED and app.decision_reopened_at is None:
+        if review_writes_closed(app):   # ended, not reopened: the review track's own rule (`services.decline`)
             return _conflict('case_closed')
         if not doc_type_open(app, doc_type):
             return _conflict(DOCUMENTS_LOCKED)

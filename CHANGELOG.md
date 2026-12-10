@@ -49,6 +49,16 @@ Bug Fix (money). `AWARD_ACCEPTANCE_ENABLED` (off on live) used to hide only the 
 
 Test default (lead ruling): the suite's switch-on fixture is test-only and the live default stays OFF; the guard `test_award_acceptance_live_default_is_off` loads a fresh copy of `settings/base.py` with the env var removed and fails if the default is ever flipped to on, every test of OFF behaviour sets OFF itself, and the award GET now reads the switch through the same `award_acceptance_enabled()` helper as the POST.
 
+### refactor: TD-921 review round 1 - flags match the doors, roster-checked slot, one ended rule (2026-12-10, branch td921, not live)
+
+API only, no migration.
+
+- **Flags match the doors (L1).** `manage_gates.may_reopen` (and so `may_grant_uploads`) no longer accepts the scholar-file read (`reads_case`): every reopen, cancel-reopen and allow-more door first asks `_scoped_application`, which refuses a caller with no B40 scope, so that branch only served `can_reopen_decision` / `can_grant_uploads` = True to a caller the doors then refused 403. Every ruled holder keeps exactly what `test_td921_no_widening` pins.
+- **One ended rule (L3).** The grant door's `case_closed` now asks `services.review_writes_closed` (the review doors' and scheduling's rule) instead of its own status list; the per-status table is unchanged.
+- **Roster check (L2): not built.** No single existing source names "this application's roster" for every document type (see the review report); `bad_slot` still checks the member against the global choices, as the student's own upload door does.
+- **Debt (L4).** A folded pre-consent STR slot could in theory exceed 8 extra uploads if the income route later folds two separately-granted member rows into one slot; logged as debt, not fixed.
+- **Tests.** `test_upload_grants.TestAScholarFileReaderIsNotServedADoorItCannotPass` (flags False; 403 at reopen, cancel-reopen, allow-more GET and POST).
+
 ### feat: TD-921 sprint P4 - web: Allow more uploads on the cockpit document row (2026-12-10, branch td921, not live)
 
 - **What changed, in plain words.** When the case detail serves `can_grant_uploads`, a document row that has used every upload shows "Allow more uploads" (a yellow limit line, a 1..N picker from the served caps, a reason of at least 10 characters, and the trail of earlier grants). The browser derives no rule: the flag, the slots and every refusal come from the API. Student upload-limit messages now say how many uploads are left (en/ms/ta).
