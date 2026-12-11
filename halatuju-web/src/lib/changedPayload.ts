@@ -7,12 +7,13 @@
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
-/** The server's `is_empty`: null, a blank string, an empty list or an empty object (0 and false are answers). */
+/** The server's `blank_guard.is_empty`: null, a blank string, an empty list, or an object with no
+ * value that is not blank (`{}` or `{course_name: ''}`; review round 2). 0 and false are answers. */
 export function isBlank(v: unknown): boolean {
   if (v == null) return true
   if (typeof v === 'string') return v.trim() === ''
   if (Array.isArray(v)) return v.length === 0
-  return typeof v === 'object' && Object.keys(v as object).length === 0
+  return typeof v === 'object' && Object.values(v as object).every(isBlank)
 }
 
 /** Only the keys this edit changed (a key in one of `groups` brings its whole group), plus

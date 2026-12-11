@@ -240,7 +240,6 @@ export default function ProfileInputPage() {
         }
         await refreshProfile()
       } catch (err) {
-        forgetResultsClears(localStorage)   // Data Safety S2 review round 1: a marker never lingers
         // The results never reached the server: moving on would show the old ones (the apply page
         // reads the server's). Only when a retry can work (a network failure: fetch throws a
         // TypeError; a 5xx; a 408 or 429) stay, keep what was typed, and say so. Anything else (a
@@ -250,6 +249,9 @@ export default function ProfileInputPage() {
         const retryable = err instanceof TypeError
           || (typeof status === 'number' && (status >= 500 || status === 408 || status === 429))
         if (!synced && retryable) { setSaveFailed(true); return }
+        // Data Safety S2: a marker never lingers past a failure a retry cannot mend. Review round 2:
+        // kept for a retryable one, so the retry still names the removed subjects (none merge back).
+        forgetResultsClears(localStorage)
       }
     }
 

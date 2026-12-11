@@ -180,7 +180,11 @@ const SPLIT_KEYS = ['siblings_finished_tertiary', 'siblings_finished_away']
 /** Data Safety S2 (owner D2): the story Save sends only what the student changed since the last
  *  saved copy (`base`, built from the application the page holds), so a tab left open never resends
  *  old answers. A field she emptied on purpose is named in `clear_fields`; the funding note is named
- *  by its own key, as the server reads it. The server still clears only optional fields. */
+ *  by its own key, as the server reads it. The server still clears only optional fields. A save that
+ *  Review round 2: every story save carries the write-only marker `family_split_client` (this page is
+ *  always the new client), so a version 2 row never reads it as an old page's echo. Sent always, not only
+ *  with a family field, because the test cost the story page's first load its budget; the server ignores
+ *  it on a save with no family field, and never stores it. */
 export function changedDetailsPayload(
   full: Record<string, unknown>, base: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -189,5 +193,5 @@ export function changedDetailsPayload(
   if ('funding_need' in out && isBlank(note(full.funding_need)) && !isBlank(note(base.funding_need))) {
     out.clear_fields = [...((out.clear_fields as string[] | undefined) ?? []), 'funding_note']
   }
-  return out
+  return { ...out, family_split_client: true }
 }

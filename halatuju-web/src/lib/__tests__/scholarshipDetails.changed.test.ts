@@ -11,8 +11,14 @@ const saved: DetailsFormState = {
   fears: 'Fees', dailyLife: 'School and chores', fundingCategories: ['fees'], fundingNote: 'Bus fare too',
   programmeMonths: '24', address: '1 Sample Road', postalCode: '10000', city: 'Sample Town',
 }
-const diff = (edit: Partial<DetailsFormState>) =>
+// Review round 2: every story save carries the write-only family marker; `diff` shows the rest.
+const sent = (edit: Partial<DetailsFormState>) =>
   changedDetailsPayload(buildDetailsPayload({ ...saved, ...edit }), buildDetailsPayload(saved))
+const diff = (edit: Partial<DetailsFormState>) => {
+  const { family_split_client: marker, ...rest } = sent(edit)
+  expect(marker).toBe(true)
+  return rest
+}
 
 it('an untouched form sends nothing, so an old tab never resends its answers', () => {
   expect(diff({})).toEqual({})
@@ -28,6 +34,14 @@ it('a changed answer is sent alone, with no clear', () => {
 
 it('inside the roster only the changed key travels, so an old tab cannot resend the rest', () => {
   expect(diff({ motherName: 'SAMPLE MOTHER B' })).toEqual({ mother_name: 'SAMPLE MOTHER B' })
+})
+
+// Review round 2: the write-only marker tells a version 2 application this is the new page, so an added
+// tertiary count is saved, not dropped as an old page's echo. The story page is always the new client.
+it('every story save carries the new-client marker, a roster save and a story-only save alike', () => {
+  expect(sent({ siblingsInTertiary: 2 })).toEqual({ siblings_in_tertiary: 2, family_split_client: true })
+  expect(sent({ aspirations: 'To heal' })).toEqual({ aspirations: 'To heal', family_split_client: true })
+  expect(sent({})).toEqual({ family_split_client: true })
 })
 
 it('the sibling split travels as a pair (the server reads them together)', () => {

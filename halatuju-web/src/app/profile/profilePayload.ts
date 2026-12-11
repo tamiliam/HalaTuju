@@ -86,10 +86,24 @@ const SPLIT_KEYS = ['siblings_finished_tertiary', 'siblings_finished_away']
 
 export { isBlank }
 
+/* Review round 2: the write-only marker `family_split_client` (`family.NEW_CLIENT_KEY` on the server)
+ * goes on every save that carries a family field. Changed-keys saves no longer always carry the
+ * "finished" count, which alone used to prove a new client; without the marker a version 2 row read the
+ * save as an old page's echo and dropped the members and counts. Never stored. The story page sends it
+ * on every save (`changedDetailsPayload`); here it goes only with a family field, because a save with
+ * nothing else in it must stay empty (`useProfileEditor` reads an empty rest as "nothing saved"). */
+const FAMILY_KEYS = [
+  'father_name', 'father_occupation', 'father_occupation_other', 'mother_name', 'mother_occupation',
+  'mother_occupation_other', 'other_family_members', 'siblings_in_school', 'siblings_in_tertiary',
+  ...SPLIT_KEYS,
+]
+
 /** Only the keys this edit changed (the sibling split as a pair), plus `clear_fields` naming every
- * sent key the student took from an answer to blank (`lib/changedPayload.ts`). */
+ * sent key the student took from an answer to blank (`lib/changedPayload.ts`), and the family marker
+ * when a family field goes. */
 export function changedPayload(
   full: Record<string, unknown>, base: Record<string, unknown>,
 ): Record<string, unknown> {
-  return changedKeys(full, base, [SPLIT_KEYS])
+  const out = changedKeys(full, base, [SPLIT_KEYS])
+  return FAMILY_KEYS.some((k) => k in out) ? { ...out, family_split_client: true } : out
 }

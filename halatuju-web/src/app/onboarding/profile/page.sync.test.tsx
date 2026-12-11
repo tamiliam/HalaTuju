@@ -328,6 +328,32 @@ describe('Data Safety S2 (owner D2 a): a subject removed on purpose', () => {
     await waitFor(() => expect(resultsClearFields(localStorage)).toEqual([]))
   })
 
+  // Review round 2: a failure a retry can fix keeps the map, so the retry still names the removal.
+  it('a retryable failure keeps the map, and the retry names it again', async () => {
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 500'), { status: 500 }))
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    markResultsCleared('grades', 'phy')
+    await finish()
+    await screen.findByRole('alert')
+    expect(resultsClearFields(localStorage)).toEqual(['grades:phy'])
+    const button = screen.getByRole('button', { name: /onboarding\.seeRecommendations/ })
+    await act(async () => { fireEvent.click(button) })
+    await waitFor(() => expect(syncMock).toHaveBeenCalledTimes(2))
+    expect(syncMock.mock.calls[1][0].clear_fields).toEqual(['grades:phy'])
+    await waitFor(() => expect(resultsClearFields(localStorage)).toEqual([]))
+  })
+
+  it('a failure a retry cannot fix (400) forgets the map', async () => {
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 400'), { status: 400, fieldErrors: {} }))
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    markResultsCleared('grades', 'phy')
+    await finish()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(resultsClearFields(localStorage)).toEqual([])
+  })
+
   it('a blank state is never sent over a saved one', async () => {
     localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
     const sent = await finish()
