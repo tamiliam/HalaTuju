@@ -523,14 +523,23 @@ def result_dict(row, *, names=None):
     }
 
 
-def activity_dict(row, actors=None, *, names_only=False):
+#: The `meta` keys that carry a payment run's name (`payment_released`: `run` from a run, `reference`
+#: from a hand release). S6e owner ruling 1 (12 Dec 2026): only for the payment runs read.
+RUN_META_KEYS = ('run', 'reference')
+
+
+def activity_dict(row, actors=None, *, names_only=False, may_see_runs=False):
     """One log row for the officer. ``actors`` (`activity_people.Actors`, built once per page) adds
     ``actor: {name, photo_url, kind} | None`` (sprint P1) and serves ``actor_email`` only for an unknown
     writer (P1 review); without it the row carries ``actor: None`` and its email as stored.
     ``names_only`` (S1 ruling A — a MENTOR reads the log): no address at all — not an unknown writer's
-    (``actor_email`` and the name it stood in for are blank), not one in ``meta``."""
+    (``actor_email`` and the name it stood in for are blank), not one in ``meta``.
+    ``may_see_runs`` (S6e owner ruling 1, `payments_chain.may_read`): without it, no event's ``meta``
+    carries ``run`` or ``reference`` — the Money door's rule, on every event."""
     actor, email = actors.of(row) if actors is not None else (None, row.actor_email)
     meta = row.meta or {}
+    if not may_see_runs:
+        meta = {k: v for k, v in meta.items() if k not in RUN_META_KEYS}
     if names_only:
         if email and actor is not None and actor.get('name') == email:
             actor = {**actor, 'name': ''}

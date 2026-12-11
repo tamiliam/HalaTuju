@@ -27,7 +27,8 @@ from rest_framework.response import Response
 
 from apps.courses import public as courses_public
 
-from .. import activity, activity_people, mentor_desk, mentoring, scholars, scholars_filters, surface_gates
+from .. import (activity, activity_people, mentor_desk, mentoring, payments_chain, scholars,
+                 scholars_filters, surface_gates)
 from ..maintenance_scope import has_file, is_in_maintenance
 from ..models import SemesterResult, StudentActivity
 from .base import LOOK_UP, _AdminBase, may_hold, note_rights, scholars_scope
@@ -302,7 +303,7 @@ class AdminScholarMoneyView(_ScholarsBase):
         app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
-        from .. import payments_chain, scholar_money
+        from .. import scholar_money
         return Response(scholar_money.money_payload(app, may_see_spending=admin.has_perm('spending'),
                                                     may_see_runs=payments_chain.may_read(admin)))
 
@@ -404,8 +405,10 @@ class AdminScholarActivityView(_ScholarsBase):
         page = _int(request.query_params.get('page'), 1, 1, max(1, -(-count // size)))
         rows = list(qs[(page - 1) * size:page * size])
         actors = activity_people.Actors(rows, app, may_see_mentors=may_mentoring)
+        runs = payments_chain.may_read(admin)       # S6e owner ruling 1: the run's name, as the Money door
         body = {'count': count, 'page': page, 'page_size': size,
-                'results': [scholars.activity_dict(r, actors, names_only=as_mentor) for r in rows]}
+                'results': [scholars.activity_dict(r, actors, names_only=as_mentor, may_see_runs=runs)
+                            for r in rows]}
         if want_counts:
             body['counts'] = counts
         return Response(body)
@@ -441,5 +444,6 @@ class AdminScholarActivityView(_ScholarsBase):
         as_mentor = self._as_mentor(admin)
         actors = activity_people.Actors([row], app,
                                         may_see_mentors=as_mentor or mentoring.may_read_mentoring(admin))
-        return Response(scholars.activity_dict(row, actors, names_only=as_mentor),
+        return Response(scholars.activity_dict(row, actors, names_only=as_mentor,
+                                               may_see_runs=payments_chain.may_read(admin)),
                         status=status.HTTP_201_CREATED)

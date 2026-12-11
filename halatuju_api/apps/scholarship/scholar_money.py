@@ -135,7 +135,9 @@ def money_payload(application, *, may_see_spending, may_see_runs=False, today=No
         'award_amount': _money(application.award_amount) if application.award_amount is not None else None,
         'paid_to_date': _money(paid_to_date(application)),
         'remaining': _money(_remaining(application)),
-        'releases': [{'amount': _money(d.amount), 'released_on': _day(d.released_at), 'label': d.label or '',
+        # A hand-scheduled tranche with an empty or blank label shows its release date (never the reference).
+        'releases': [{'amount': _money(d.amount), 'released_on': _day(d.released_at),
+                      'label': d.label if (d.label or '').strip() else (_day(d.released_at) or ''),
                       **({'reference': d.reference or ''} if may_see_runs else {})} for d in releases],
         'disbursements': [_tranche(d, runs) for d in rows],
     }
