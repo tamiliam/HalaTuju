@@ -1,4 +1,6 @@
 """The student's consent."""
+import logging
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,6 +13,7 @@ from ..document_snapshot import snapshot_unless_open
 from ..models import Consent
 from ..read_errors import ic_second_opinion_deferred
 from ..serializers import ConsentCreateSerializer, ConsentSerializer
+from ..services.consent_blockers import CHECKS_UNAVAILABLE
 from ..services import (
     consent_blockers,
     CONSENT_VERSION,
@@ -19,6 +22,18 @@ from ..services import (
     record_consent,
 )
 from .common import _current_application
+
+logger = logging.getLogger(__name__)
+
+
+def _gate(app):
+    """``consent_blockers``, but a fault of ours gives the system block ``checks_unavailable`` (logged, no
+    PII) instead of a 500 (P2c review r1 finding 4). Never empty on a fault: consent stays refused."""
+    try:
+        return consent_blockers(app)
+    except Exception:  # noqa: BLE001
+        logger.exception('consent gate failed for application %s', app.pk)
+        return [CHECKS_UNAVAILABLE]
 
 
 class ConsentView(APIView):
@@ -49,9 +64,13 @@ class ConsentView(APIView):
             with snapshot_unless_open(app):
                 # #90 P2c: the gate and the card notes read ONE verdict, built once for this request.
                 if app.profile_completed_at is None:
-                    app._cached_verdict = verdict_of(app)
-                    notes = card_notes(app)
-                blockers = consent_blockers(app)
+                    try:
+                        app._cached_verdict = verdict_of(app)
+                        notes = card_notes(app)
+                    except Exception:  # noqa: BLE001 - P2c review r1 finding 4: no 500, the gate says why
+                        logger.exception('consent page: card notes failed for application %s', app.pk)
+                        notes = []
+                blockers = _gate(app)
         return Response({
             'is_minor': is_minor(profile) if profile else False,
             'consent_version': CONSENT_VERSION,
@@ -84,8 +103,9 @@ class ConsentView(APIView):
         # Consent is the FINAL step: the profile must be complete, the required
         # documents uploaded, and the uploaded IC must be readable + match the
         # student's name/NRIC. Return ALL outstanding items at once so the student
-        # can fix them in one pass (the FE shows the same list). Hard block.
-        blockers = consent_blockers(app)
+        # can fix them in one pass (the FE shows the same list). Hard block. A fault of ours is the
+        # system block ``checks_unavailable``: still a refusal, never a 500 (P2c review r1 finding 4).
+        blockers = _gate(app)
         if blockers:
             return Response(
                 {'error': 'consent_not_ready', 'blockers': blockers},

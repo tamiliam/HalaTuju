@@ -52,7 +52,7 @@ LIVE_CARD_IMPORTERS = {
     'apps/scholarship/serializers/documents.py': 'serves the v1.1 chips (card_chips) to the officer (ruling Q7 a)',
     'apps/scholarship/model_table.py': 'names the card files as strings so the verdict digest moves',
     # #90 P2c: the consent gate and the card notes read the card bands.
-    'apps/scholarship/services/consent_blockers.py': 'the consent gate blocks on a red card (live_card_blocks)',
+    'apps/scholarship/services/consent_blockers.py': 'the gate blocks on a red card; slots via results_documents_read',
     'apps/scholarship/views/consent.py': 'the student consent GET serves the card notes (verdict_of, card_notes)',
     'apps/scholarship/serializers_admin/detail_blocks.py': 'the officer detail serves ai_card_notes (lazy import)',
     # Lead ruling 10 (P2b2): the dry run lets the verdict reach the chip rows through card_chips only; it

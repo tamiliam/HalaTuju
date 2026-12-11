@@ -279,7 +279,14 @@ class ServesTheDetailBlocks:
         """Request #90 P2c: the rows under the Identity, Academic and Pathway cards (``card_notes``):
         Found / Needed / "To make it Certain", as codes. Certain cards have no row."""
         from ..card_notes import card_notes
-        return card_notes(obj, self._verdict(obj))
+        verdict = self._verdict(obj)
+        try:
+            return card_notes(obj, verdict)
+        except Exception:  # noqa: BLE001 - P2c review r1 finding 4: the notes are advisory, never a 500
+            import logging
+            logging.getLogger('apps.scholarship.services').exception(
+                'officer detail: card notes failed for application %s', obj.pk)
+            return []
 
     def get_nudge(self, obj):
         """The "you haven't submitted yet" reminder state for the cockpit button — applicable /

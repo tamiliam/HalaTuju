@@ -43,13 +43,15 @@ ACADEMIC_RULE = 'academic_rule_not_met'
 
 def _entry_found(entry) -> list:
     """The items of ONE document entry that cost points, each ``{doc, track, chip, state, reason,
-    points}``. A missing document is one item (``chip`` None, state ``missing``); a document still being
-    read gives none (it adds no points)."""
+    points}``. A missing document is one item (``chip`` None, state ``missing``); one on file that cannot
+    be read at all costs the same but is state ``unreadable`` (a clearer copy, P2c review r1 finding 3); a
+    document still being read gives none (it adds no points)."""
     track = entry['track']
     doc = DOC_TYPE_OF_TRACK.get(track, track)
     if entry.get('missing'):
-        return [{'doc': doc, 'track': track, 'chip': None, 'state': 'missing', 'reason': '',
-                 'points': card_points.missing_points(track)}]
+        unreadable = bool(entry.get('unreadable'))
+        return [{'doc': doc, 'track': track, 'chip': None, 'state': 'unreadable' if unreadable else 'missing',
+                 'reason': 'unreadable' if unreadable else '', 'points': card_points.missing_points(track)}]
     rows = entry.get('rows') or ()
     weights = card_points.effective_weights(rows, track)
     out = []

@@ -13,10 +13,13 @@ The auto nudge sits ALONGSIDE the existing generic completion reminders (R1 +2d 
 does not replace them. Pure-ish: reads the application + its consent, sends via ``emails`` and
 stamps ``nudge_sent_at``. ``nudge_state`` is the single source of truth the cockpit renders.
 """
+import logging
 from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 def _auto_delay(application=None):
@@ -156,6 +159,9 @@ def send_application_nudges(now=None):
           .select_related('profile').distinct())
     nudged = 0
     for app in qs:
-        if send_nudge(app, manual=False, now=now):
-            nudged += 1
+        try:
+            if send_nudge(app, manual=False, now=now):
+                nudged += 1
+        except Exception:  # noqa: BLE001 - P2c review r1 finding 4: one case's fault never ends the sweep
+            logger.exception('nudge sweep: application %s failed', app.pk)
     return {'nudged': nudged}

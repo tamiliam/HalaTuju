@@ -201,8 +201,7 @@ class NameOnlyUnreadableOfferPinTests(SimpleTestCase):
 
 class NameOnlyUnreadableOfferEndToEndTests(TestCase):
     """The same two cases on stored reads (synthetic). #90 P2c key doc v1.2: the live gate now reads the
-    Pathway card, so (a) (Probable) does not block and (b) (Can't verify) blocks as pathway_unverifiable.
-    TD-NEW band-shift-report-old-gate-column (#90 P2c): the report's "old gate" column runs the new gate."""
+    Pathway card, so (a) (Probable) does not block and (b) (Can't verify) blocks as pathway_unverifiable."""
 
     def _gate(self, app):
         from apps.scholarship.card_blocks import shadow_consent_blockers
@@ -235,7 +234,9 @@ class NameOnlyUnreadableOfferEndToEndTests(TestCase):
         self.assertEqual(score['band'], UNVERIFIABLE)
         self.assertIn(PATHWAY_UNVERIFIABLE, new)                            # the block stays
 
-    def test_the_report_flags_a_as_an_expected_loss_and_not_b(self):
+    def test_the_report_counts_b_as_a_pathway_block_and_not_a(self):
+        """#90 P2c fix round 2 (review r1 finding 1): the report's old gate column is gone (the live gate IS
+        the card gate), so the expected-loss line is gone too; the report counts the gate's own blocks."""
         from apps.scholarship.management.commands import band_shift_report as R
         a = make_application('shortlisted')
         read_offer(a, {'candidate_nric': a.profile.nric, 'programme': 'DIPLOMA SAMPLE',
@@ -243,13 +244,11 @@ class NameOnlyUnreadableOfferEndToEndTests(TestCase):
         b = make_application('shortlisted')
         read_offer(b, {'programme': 'IJAZAH SARJANA MUDA SAMPLE', 'institution': 'UNIVERSITI UTARA MALAYSIA'})
         rows = [R.compare_case(a), R.compare_case(b)]
-        self.assertEqual([r[R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN] for r in rows], [True, False])
+        self.assertEqual([PATHWAY_UNVERIFIABLE in r['new_codes'] for r in rows], [False, True])
         t = R.band_shift_tally(rows)
-        # TD-NEW band-shift-report-old-gate-column (#90 P2c): the report's "old gate" column runs the NEW
-        # gate, which never holds offer_letter_unreadable, so the expected-loss tally is empty; the case
-        # flag above still tells a from b.
-        self.assertEqual(t['expected_lose'][R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN], [])
-        self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 0)
+        self.assertNotIn('expected_lose', t)
+        self.assertEqual(t['card_block_reason'][PATHWAY_UNVERIFIABLE], 1)
+        self.assertIn(R.OLD_GATE_DROPPED, R.render_report(t))
 
 
 def card_points_missing():

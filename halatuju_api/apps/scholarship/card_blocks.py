@@ -41,9 +41,10 @@ _CODE = {('identity', UNVERIFIABLE): IDENTITY_UNVERIFIABLE,
          ('pathway', UNVERIFIABLE): PATHWAY_UNVERIFIABLE,
          ('pathway', RULE_NOT_MET): PATHWAY_RULE_NOT_MET}
 
-#: System blocks (ruling Q5): today's form steps and our own outage, carried exactly as today.
+#: System blocks (ruling Q5): today's form steps and our own outage, carried exactly as today
+#: (``checks_unavailable``: our card check raised, P2c review r1 finding 4).
 SYSTEM_CODES = ('quiz_incomplete', 'story_incomplete', 'family_incomplete', 'address_incomplete',
-                'funding_incomplete', 'ic_service_down')
+                'funding_incomplete', 'ic_service_down', 'checks_unavailable')
 
 #: Today's gate codes that the three cards replace (the band-shift report reads them as "old blocks").
 OLD_CARD_CODES = {
@@ -78,11 +79,6 @@ def card_block_reasons(scores, *, submitted, stpm_offer_type_red=False):
         if code:
             out.append(code)
     return out
-
-
-def old_card_blocked(old_codes, card) -> bool:
-    """Whether today's gate holds the student on this card (one of the codes the card replaces)."""
-    return any(c in OLD_CARD_CODES[card] for c in old_codes)
 
 
 def system_blocks(old_codes):

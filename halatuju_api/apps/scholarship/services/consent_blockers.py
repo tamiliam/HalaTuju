@@ -7,7 +7,9 @@ would otherwise make `completeness` and `blockers` import each other.
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
-from .. import requirements
+import logging
+
+from .. import card_chips, requirements
 from ..card_blocks import live_card_blocks
 from .blockers import (
     document_red_blockers, document_unreadable_blockers, ic_identity_blockers, income_doc_blockers,
@@ -15,8 +17,13 @@ from .blockers import (
 from ..document_snapshot import present_doc_types, snapshot_unless_open
 from .completeness import application_completeness
 
+logger = logging.getLogger('apps.scholarship.services')
+
 #: Request #90 P2c: the system block of our own IC read service (a waiting IC card, never a red chip).
 IC_SERVICE_DOWN = 'ic_service_down'
+#: P2c review r1 finding 4: a system block when OUR card check raised. Consent stays refused (the gate
+#: cannot say the cards are clear) but the page and the upload still work, and every slot stays open.
+CHECKS_UNAVAILABLE = 'checks_unavailable'
 
 
 def consent_blockers(application):
@@ -35,7 +42,8 @@ def consent_blockers(application):
     ``results_slip_name_mismatch``, ``higher_results_name_mismatch``, ``results_slip_unreadable``,
     ``higher_results_unreadable``, ``offer_letter_missing``, ``offer_not_official``,
     ``offer_letter_mismatch``, ``offer_letter_unreadable``). System blocks stay: the form steps and our
-    own IC read service (``ic_service_down``). Income keeps its document codes until P2f2.
+    own IC read service (``ic_service_down``), and ``checks_unavailable`` when the card check itself
+    raised (review r1 finding 4). Income keeps its document codes until P2f2.
     """
     with snapshot_unless_open(application):
         c = application_completeness(application)
@@ -54,7 +62,11 @@ def consent_blockers(application):
         # waits on it (no colour, no points), so only this code says "try later".
         if 'ic' in present_doc_types(application) and IC_SERVICE_DOWN in ic_identity_blockers(application):
             blockers.append(IC_SERVICE_DOWN)
-        blockers.extend(live_card_blocks(application))     # a red Identity / Academic / Pathway card
+        try:
+            blockers.extend(live_card_blocks(application))  # a red Identity / Academic / Pathway card
+        except Exception:  # noqa: BLE001 - a fault of ours must not 500 the page; consent stays refused
+            logger.exception('consent gate: card check failed for application %s', application.pk)
+            blockers.append(CHECKS_UNAVAILABLE)
         blockers.extend(income_doc_blockers(application))  # route-aware (replaces parent_ic + income_proof)
         # POLICY (owner): no red income-document check may stand at consent; since P2c these two read
         # the income documents only (the three cards cover the student's own documents).
@@ -75,7 +87,11 @@ _CARD_BLOCK_DOC_TYPES = {
     'academic_rule_not_met': ('results_slip', 'higher_results'),
     'pathway_unverifiable': ('offer_letter',),
     'pathway_rule_not_met': ('offer_letter',),
+    'pathway_offer_not_official_stpm': ('offer_letter',),
 }
+#: The Academic codes read the results documents the card reads (``card_chips.results_documents_read``):
+#: the higher results too on a post-SPM-only gift, even when only the SPM slip is asked for.
+_ACADEMIC_CODES = ('academic_unverifiable', 'academic_rule_not_met')
 
 #: H6 fix round 4: the consent-gate codes that NO document upload clears, so they never open a slot. The
 #: profile steps (she fills a form, not a slot) and our own "still checking / try later" (a read of ours
@@ -95,6 +111,16 @@ _INCOME_EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')
 
 
 def consent_blocking_slots(application):
+    """The slots the gate holds (``_blocking_slots``). A fault of ours never shuts a slot or 500s an upload
+    (P2c review r1 finding 4): it is logged and every slot stays open (``EVERY_SLOT``)."""
+    try:
+        return _blocking_slots(application)
+    except Exception:  # noqa: BLE001
+        logger.exception('consent blocking slots failed for application %s', application.pk)
+        return set(), {EVERY_SLOT}
+
+
+def _blocking_slots(application):
     """H6 fix rounds 3 and 4 (owner 2026-11-17): the document slots the consent gate is holding this
     student on, as (slots, missing). `slots` is {(doc_type, household_member, request_code)}: each LIVE copy
     whose own check puts a code into `consent_blockers` right now (a red or unreadable income copy, the
@@ -144,10 +170,19 @@ def consent_blocking_slots(application):
             tie(c, live_docs(application, doc_types=('birth_certificate', 'guardianship_letter')))
         required = requirements.required_documents(application)
         for c in codes.intersection(_CARD_BLOCK_DOC_TYPES):
-            # A red card: the latest copy of each document the card reads, or its empty slot.
-            card_types = [t for t in _CARD_BLOCK_DOC_TYPES[c] if t in required] or _CARD_BLOCK_DOC_TYPES[c]
+            # A red card: the latest copy of each document the card reads, or its empty slot (review r1
+            # finding 2: the Academic card's own list, so a post-SPM-only gift holds the higher results).
+            if c in _ACADEMIC_CODES:
+                card_types = sorted(card_chips.results_documents_read(application, required))
+            else:
+                card_types = [t for t in _CARD_BLOCK_DOC_TYPES[c] if t in required]
+            card_types = card_types or list(_CARD_BLOCK_DOC_TYPES[c])
             docs = [latest_doc(application, t) for t in card_types]
-            tie(c, docs, absent=[(t, None) for t, d in zip(card_types, docs) if d is None])
+            tie(c, docs, keys=[(t, '', '') for t in card_types],
+                absent=[(t, None) for t, d in zip(card_types, docs) if d is None])
+        if CHECKS_UNAVAILABLE in codes:
+            # Our card check raised: we cannot tell which card is red, so no slot is shut.
+            tie(CHECKS_UNAVAILABLE, absent=[EVERY_SLOT])
         if STR_NOT_HOUSEHOLD in codes:
             tie(STR_NOT_HOUSEHOLD, live_docs(application, 'str'))
         if 'income_document_unreadable' in codes:

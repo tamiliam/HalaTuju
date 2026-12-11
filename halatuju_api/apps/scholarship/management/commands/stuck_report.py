@@ -31,7 +31,11 @@ class Command(BaseCommand):
             qs = qs.filter(id__in=ids)
         ready = 0
         for a in qs.select_related('profile').order_by('id'):
-            blockers = consent_blockers(a)
+            try:
+                blockers = consent_blockers(a)
+            except Exception as exc:  # noqa: BLE001 - P2c review r1 finding 4: one case never ends the run
+                self.stdout.write(f"{a.id}\tERROR:{type(exc).__name__}")    # the class only: no PII
+                continue
             if not blockers:
                 ready += 1
                 self.stdout.write(f"{a.id}\tREADY")
