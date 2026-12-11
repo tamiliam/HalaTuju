@@ -9,21 +9,28 @@ only the flag `can_grant_uploads`.
 uploads to that slot, at most 8 in all (`document_replace.GRANT_MAX_EACH` / `GRANT_MAX_TOTAL`, TD-921 Q1=A).
 
 Gate order: 401 (no session); 404 (no such case, or another organisation's: `_scoped_application`); 403 (out
-of the caller's read scope, or not `manage_gates.may_grant_uploads`); then 400 `bad_extra`,
+of the caller's read scope, or not `manage_gates.may_call_grant_uploads`: a super, "Manage applications", or
+the assigned reviewer of an open case); then 400 `bad_extra`,
 `reason_required` (under 10 characters), `bad_slot`; then 409 `case_closed` (ended, not reopened:
 `services.review_writes_closed`, the rule the review doors and scheduling already ask),
 `documents_locked` (the student's own documents lock for this type, `document_lock.doc_type_open`: a grant
 would be useless), `grant_cap_reached` with `{left}`. A grant never messages the student.
+
+The GET serves each slot's `grant_open` and `can_grant` (TD-NEW-grant-button-closed-case, owner 12 Dec 2026:
+show the row "only where action is possible"): the case not closed and the type's documents open
+(`doc_type_open`); `can_grant` adds room left under the cap. The web draws a slot's grant row only where
+`grant_open` is true and never derives the stage; the POST keeps every refusal above, in the same order, as
+the backstop.
 """
 from rest_framework import status
 from rest_framework.response import Response
 
 from .. import document_replace
 from ..models import ApplicantDocument
-from ..services import review_writes_closed
+from ..services import querying_locked, review_writes_closed
 from ..views.document_lock import DOCUMENTS_LOCKED, doc_type_open
 from .base import _AdminBase
-from .manage_gates import may_grant_uploads
+from .manage_gates import may_call_grant_uploads
 
 _REASON_MIN = 10
 _DOC_TYPES = frozenset(k for k, _label in ApplicantDocument.DOC_TYPES)
@@ -42,15 +49,33 @@ def _limits():
     return {'grant_max_each': document_replace.GRANT_MAX_EACH, 'grant_max_total': document_replace.GRANT_MAX_TOTAL}
 
 
+def _with_can_grant(app, slots):
+    """Each slot plus `grant_open` and `can_grant`. `grant_open`: the POST's own 409 rules would let a grant in
+    now (the case not closed, `review_writes_closed`, asked once; the type's documents open, `doc_type_open`,
+    asked per type only on a locked case). `can_grant`: that, and room left under the cap (`GRANT_MAX_TOTAL`
+    less the slot's `granted`). The web draws no row where `grant_open` is false, and the "none left" line
+    where it is true but `can_grant` is not."""
+    closed = review_writes_closed(app)
+    every_type_open = not closed and not querying_locked(app)
+    open_types = {}
+    for slot in slots:
+        dt = slot['doc_type']
+        if dt not in open_types:
+            open_types[dt] = every_type_open or (not closed and doc_type_open(app, dt))
+        slot['grant_open'] = open_types[dt]
+        slot['can_grant'] = open_types[dt] and slot['granted'] < document_replace.GRANT_MAX_TOTAL
+    return slots
+
+
 class AdminAllowMoreUploadsView(_AdminBase):
-    """The case's slots (GET) and one grant (POST); who: `manage_gates.may_grant_uploads`."""
+    """The case's slots (GET) and one grant (POST); who: `manage_gates.may_call_grant_uploads`."""
 
     def _case(self, request, pk):
         app, err = self._scoped_application(request, pk)
         if err:
             return None, None, err
         admin = self.get_admin(request)
-        if not may_grant_uploads(admin, app):
+        if not may_call_grant_uploads(admin, app):
             return None, None, self._deny_role()
         return app, admin, None
 
@@ -58,7 +83,7 @@ class AdminAllowMoreUploadsView(_AdminBase):
         app, _admin, err = self._case(request, pk)
         if err:
             return err
-        return Response({**_limits(), 'slots': document_replace.slot_overview(app)})
+        return Response({**_limits(), 'slots': _with_can_grant(app, document_replace.slot_overview(app))})
 
     def post(self, request, pk):
         app, admin, err = self._case(request, pk)
