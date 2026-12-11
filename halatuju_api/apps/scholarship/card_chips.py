@@ -404,3 +404,72 @@ def served_card_chips(doc, serializer) -> dict | None:
         return None
     rows = [{'key': r[0], 'status': r[1], 'reason': r[2] if len(r) > 2 else ''} for r in entry['rows']]
     return {'track': entry['track'], 'rows': rows, 'missing': entry['missing'], 'waiting': entry['waiting']}
+
+
+# ── request #90 P2f1: the income chips, a pass-through for the band-shift report (SHADOW) ───────────────
+#: The income documents the band-shift report's income-chip section compares (key document v1.2).
+INCOME_DOC_TYPES = ('str', 'salary_slip', 'epf', 'income_support_doc', 'parent_ic', 'birth_certificate',
+                    'guardianship_letter')
+
+
+def _officer_serializer():
+    """The OFFICER's document serializer (review r1 S4): the report's old column is what the officer sees
+    today (``chip_audience = 'officer'``: no student softening of the income-proof words)."""
+    from .sgd_conversion import AdminApplicantDocumentSerializer
+    return AdminApplicantDocumentSerializer()
+
+
+def income_doc_payload(doc, serializer=None) -> dict:
+    """``doc_payload`` plus the income serializer words the income chip rules read (no download URL).
+    Defaults to the OFFICER serializer. Also carries the served read stamps (``vision_run_at`` /
+    ``vision_error``) the v1.2 rules use to tell a document still being read from one that failed, and
+    ``figure_refused`` when the serializer serves it."""
+    s = serializer or _officer_serializer()
+    p = doc_payload(doc, s)
+    p.update({'uploaded_at': getattr(doc, 'uploaded_at', None),
+              'vision_run_at': getattr(doc, 'vision_run_at', None),
+              'vision_error': getattr(doc, 'vision_error', None),
+              'income_proof_check': s.get_income_proof_check(doc), 'str_check': s.get_str_check(doc),
+              'support_doc_check': s.get_support_doc_check(doc), 'income_ic_check': s.get_income_ic_check(doc),
+              'bc_check': s.get_bc_check(doc), 'guardianship_check': s.get_guardianship_check(doc)})
+    refused = getattr(s, 'get_figure_refused', None)
+    if callable(refused):
+        p['figure_refused'] = refused(doc)
+    return p
+
+
+def income_chip_rows(payload) -> dict:
+    """SHADOW, report only (request #90 P2f1): ONE income document's chips today and under key document v1.2,
+    as ``{'old': [(key, colour)], 'new': [(key, colour)]}`` (colour green / amber / red / grey). Old = the
+    live OFFICER fact chips (plain values left out), read off the officer payload ``income_doc_payload``
+    builds by default. New = the v1.2 rows; a birth certificate adds one
+    Relationship row per earner (``relationship_mother`` / ``relationship_father``). Review r2 S-B: the
+    payload serves no declared earner (no ``income_earner`` / household member on it), so BOTH rows are
+    kept and each reads "if this parent is the earner": only the declared earner's row would count on the
+    card (needs a served field, P2f2). No score, no band."""
+    from . import doc_chips, doc_chips_identity, doc_chips_income, doc_chips_relationship
+    old = [(c['key'], c['state']) for c in doc_chips.fact_chips(payload) if c.get('kind') == 'fact']
+    dt = payload.get('doc_type')
+    if dt in ('salary_slip', 'epf'):
+        rows = doc_chips_income.v11_income_proof_rows(payload)
+    elif dt == 'str':
+        rows = doc_chips_income.v11_str_rows(payload)
+    elif dt == 'income_support_doc':
+        rows = doc_chips_income.v11_support_doc_rows(payload)
+    elif dt == 'parent_ic':
+        c = payload.get('income_ic_check')
+        rows = doc_chips_identity.v11_parent_ic_rows(payload, c, officer=True) if isinstance(c, dict) else []
+    elif dt == 'birth_certificate':
+        c = payload.get('bc_check')
+        rows = []
+        if isinstance(c, dict):
+            rows = doc_chips_relationship.v11_bc_rows(payload, c)
+            for earner in ('mother', 'father'):      # the last row is that earner's Relationship (cap kept)
+                rel = doc_chips_relationship.v11_bc_rows(payload, c, earner)[-1]
+                rows.append(('relationship_' + earner,) + tuple(rel[1:]))
+    elif dt == 'guardianship_letter':
+        c = payload.get('guardianship_check')
+        rows = doc_chips_relationship.v11_guardianship_rows(payload, c) if isinstance(c, dict) else []
+    else:
+        rows = []
+    return {'old': old, 'new': [(r[0], doc_chips.STATES[r[1]]) for r in rows]}

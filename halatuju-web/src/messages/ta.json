@@ -5435,6 +5435,7 @@
         }
       },
       "docsDrawer": {
+        "noteGreen": "ஏற்கப்பட்டது, ஒரு குறிப்புடன்: {note}",
         "reason": {
           "notWaterBill": "இது தண்ணீர்க் கட்டணச்சீட்டு அல்ல.",
           "notElectricityBill": "இது மின்சாரக் கட்டணச்சீட்டு அல்ல.",
@@ -5667,7 +5668,8 @@
           "school": "பள்ளி",
           "behaviour": "நடத்தை",
           "type": "வகை",
-          "institution": "நிறுவனம்"
+          "institution": "நிறுவனம்",
+          "withinLimit": "வரம்புக்குள்"
         },
         "billValue": {
           "amount": "தொகை",
