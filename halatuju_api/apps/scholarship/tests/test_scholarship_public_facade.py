@@ -36,6 +36,8 @@ SCHOLARSHIP_HOMES = {
     'revert_if_profile_incomplete': 'apps.scholarship.services.offer_sync',
     # Review round 2: the PUT reads it before its copy, so it never un-submits an old gap.
     'is_complete_submission': 'apps.scholarship.services.offer_sync',
+    # Data Safety S3 (owner ruling 11 Dec 2026): the student delete guard's "ever awarded" answer.
+    'ever_awarded_q': 'apps.scholarship.closure',
 }
 SCHOLARSHIP_MODULES = (
     'birth_state', 'constants', 'contact_change', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',
