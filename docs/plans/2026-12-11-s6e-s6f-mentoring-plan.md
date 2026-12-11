@@ -160,6 +160,19 @@ the scholarship leaf on main.
 - **The amount is sensitive.** Who sees it (mentor, super mentor, admins who pay) is part of the review.
 - **A super mentor with no mentor switch.** Q6 decides; tests pin the answer.
 
+## 4a. S6g welfare payments (after S6f)
+
+- **A separate organisation welfare pot** with its own balance. Awards stay as signed: welfare is never taken
+  from a scholar's award and never counts against it.
+- **Where things live:** the payment lives under Payments; the request and the super mentor's recommendation
+  live under Mentoring.
+- **No new switch:** `payments_prepare` and `payments_approve` decide who prepares and who approves the payment.
+- **When it is paid:** on the next monthly run, as a separate "welfare" line, not capped by the award.
+- **S6f prepares for it:** the escalation record S6f adds should allow a later link to a payment (a nullable
+  link added by S6g, or room for one), so S6g needs no change to S6f's meaning.
+- **Gates:** Opus build, adversarial review, owner phone check (money). Likely one migration (the pot, its
+  balance and the welfare line).
+
 ## 5. The mentoring pages redesign (everything the owner asked)
 
 This is S6e parts 0 to 2 plus S6f part 2; it is not a separate sprint. In one place:
@@ -212,6 +225,21 @@ side/laptop (release-train.md, Station and laptop); TD numbers come from the lea
 - **Q7. Who is told when a super mentor recommends payment?** (S6f)
   A (recommended): admins who approve payments see it in their Overview pending cards.
   B: the same, plus an email.
+
+### Owner answers (11 Dec 2026)
+
+- **Q1:** A, plus the **Results** tab: a mentor sees Overview, Results, Mentoring, Growth and Surveys. Money,
+  Contract, Letters and Activity are hidden (404), and the **thank-yous are hidden too** (review round 1, L4).
+  The guard door (the closed list of mentor-login doors in `test_mentor_desk`) gets the meeting log: yes
+  (review round 1, M1).
+- **Q2:** A: the old My students address sends the mentor on to Scholars.
+- **Q3:** A: the old "staff mentor" link stays for now and is retired in a later clean-up.
+- **Q4:** A: a super mentor reviews and recommends only; the payment goes through the payment approvals.
+- **Q5:** the scholar's mentor raises an escalation, from a meeting, naming its kind and, for welfare, an amount.
+- **Q6:** A: a super mentor holds the mentor role and needs no scholars of their own.
+- **Q7:** A: the pending cards of the admins who approve payments; no email.
+- **The /me flag:** `AdminRoleView` gains ONE additive key, `mentor_scholars` (mentoring now with
+  "Mentor assigned students" on; the same two tests as `mentor_desk.mentor_of`). Nothing else in that view changes.
 
 ## 9. Questions for the lead (not the owner)
 

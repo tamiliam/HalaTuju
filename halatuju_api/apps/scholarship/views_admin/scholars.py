@@ -57,6 +57,10 @@ def _int(value, default, lo, hi):
 MENTOR_ROW_DROP = ('status', 'maintenance_substate', 'is_on_hold', 'pending_review', 'next_due',
                    'last_activity_at')
 MENTOR_SUMMARY_DROP = ('on_hold', 'probation', 'ready_to_close')
+#: S6e part 1 review L3: the only `?sort=` keys a MENTOR-ONLY caller may use — the columns they are served
+#: (name, CGPA, #id). The last activity and the next due date are not theirs, so neither is their order;
+#: anything else falls back to `scholars.DEFAULT_SORT`.
+MENTOR_SORTS = ('name', '-name', 'cgpa', '-cgpa', 'id', '-id')
 
 
 class _ScholarsBase(_AdminBase):
@@ -156,7 +160,11 @@ class AdminScholarListView(_ScholarsBase):
         # see the Mentoring tab (`mentoring.may_read_mentoring`, TD-498: a read); for the rest the keys are absent.
         sees_mentors = scope == 'mentor' or mentoring.may_read_mentoring(admin)
         staff = scope != 'mentor'                   # a mentor's "last activity" skips Staff-only rows
-        qs = scholars.filter_rows(scholars.annotate(scoped(closed), with_internal=staff),
+        # S6e part 1 review L2: a mentor's "Mentor concerned" (row, tile, filter) counts only the concerns
+        # THEY logged — the Mentoring tab's own rule — never a previous mentor's.
+        concern_of = None if staff else admin.mentor_id
+        qs = scholars.filter_rows(scholars.annotate(scoped(closed), with_internal=staff,
+                                                    concern_mentor_id=concern_of),
                                   # S6e part 1: a mentor is never served the sub-state or a hold, so
                                   # they cannot filter by them either (`MENTOR_ROW_DROP`).
                                   substate=q.get('substate', '') if staff else '',
@@ -164,14 +172,18 @@ class AdminScholarListView(_ScholarsBase):
                                   search=courses_public.people_search_term(request, 'search'),  # TD-421
                                   below=below if wanted == 'below_minimum' else None,
                                   overdue=overdue if wanted == 'results_overdue' else None,
-                                  mentoring=q.get('mentoring', '') if sees_mentors else '')
+                                  mentoring=q.get('mentoring', '') if sees_mentors else '',
+                                  with_ic=staff)    # review M2: a mentor's search never reads the IC
         sort = q.get('sort') or scholars.DEFAULT_SORT
+        if not staff and sort not in MENTOR_SORTS:  # review L3
+            sort = scholars.DEFAULT_SORT
         qs = qs.order_by(*scholars.SORTS.get(sort, scholars.SORTS['name']))
         count = qs.count()
         size = _int(q.get('page_size'), 25, 1, scholars.MAX_PAGE_SIZE)
         page = _int(q.get('page'), 1, 1, max(1, -(-count // size)))
         page_rows = list(qs[(page - 1) * size:page * size])
-        summary = scholars.summary(scholars.annotate(scoped(None), with_internal=staff), below, overdue)
+        summary = scholars.summary(scholars.annotate(scoped(None), with_internal=staff,
+                                                     concern_mentor_id=concern_of), below, overdue)
         results = scholars.rows(page_rows)
         if not sees_mentors:
             summary = {k: v for k, v in summary.items() if k not in scholars.MENTORING_KEYS}
@@ -208,14 +220,18 @@ class AdminScholarFileView(_ScholarsBase):
             body = scholars.file_payload(app)
         if not (as_mentor or mentoring.may_read_mentoring(admin)):  # S7b: the Mentoring tab's readers' only
             body = {k: v for k, v in body.items() if k not in ('mentor', 'asked_for_help')}
-        writes = not as_mentor
         notes = self._note_rights(admin, app)       # S5: the activity POST's own rule, a mentor's too
-        can_write = writes and self._can_review_app(admin, app)
-        return Response({**body, 'mentor_view': as_mentor, 'controls': scholars.controls(
+        if as_mentor:
+            # S6e part 1 review L1: every offer off, no close refusal, and no money read to work one out;
+            # only the activity note, which a mentor still adds (S5), is served as its door.
+            return Response({**body, 'mentor_view': True,
+                             'controls': scholars.mentor_controls(app, can_write_activity=bool(notes.kinds))})
+        can_write = self._can_review_app(admin, app)
+        return Response({**body, 'mentor_view': False, 'controls': scholars.controls(
             app, can_write=can_write,
             can_close=can_write and surface_gates.may_manage_applications(admin),   # TD-921: the close door
-            can_hold=writes and may_hold(admin, app),            # S4: the offer equals the door
-            can_review_results=writes and self._may_write_file(admin, app),
+            can_hold=may_hold(admin, app),                       # S4: the offer equals the door
+            can_review_results=self._may_write_file(admin, app),
             can_write_activity=bool(notes.kinds), can_mark_staff_only=notes.may_mark_staff_only)})
 
 

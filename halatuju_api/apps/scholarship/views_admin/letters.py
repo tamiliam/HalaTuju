@@ -55,7 +55,8 @@ class AdminScholarLettersView(_LettersBase):
     """GET/POST admin/scholarship/scholars/<pk>/letters/ — the tab; POST issues one letter
     `{kind, language, clause, note, confirm_name, issue_key}` — 201 with the letter, or 200 with the
     SAME letter when `issue_key` was already used on this file (a repeated press; review 3).
-    A mentor (S1-h) reads the tab with nothing to issue or withdraw; their POST is refused."""
+    A mentor-only caller gets 404 (S6e part 1, owner Q1: `mentor_hidden`, as for a scholar not theirs);
+    `mentor_methods` stays so a mentor login gets that same 404 rather than a louder 403."""
     mentor_methods = ('get',)
 
     def get(self, request, pk):
@@ -69,7 +70,8 @@ class AdminScholarLettersView(_LettersBase):
             # The kinds `svc.resend` refuses on a closed file (409 `file_closed`) are not offered either.
             may_resend = tuple(k for k in may_resend if k not in svc.NO_RESEND_WHEN_CLOSED)
         return Response({
-            'letters': [svc.admin_dict(r, names_only=self._as_mentor(admin)) for r in rows],
+            # S6e part 1: a mentor never reaches this tab (`mentor_hidden`), so no `names_only` here.
+            'letters': [svc.admin_dict(r) for r in rows],
             'can_issue': list(kinds),
             'can_withdraw': self._may_write_file(admin, app),
             # S4: Resend is served (the kinds `svc.resend` lets through on this file), never derived.

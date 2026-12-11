@@ -4,9 +4,12 @@ Part of the `views_admin` package; every name below is re-exported from `views_a
 
 ⚠ THE RULING (owner 2026-11-16): "Thank yous are part of the scholar maintenance process." So a
 thank-you follows the scholar file's own rules (`_ScholarsBase`), not the `review` key:
-  * READ (`_file_for`): `scholars` holders in their own organisation, a super anywhere, and a mentor
-    ONLY for a current student, read-only. Everyone else — a reviewer too, even the assigned one —
-    gets the file's answer (403 without the `scholars` key, 404 outside the fence).
+  * READ (`_file_for`): `scholars` holders in their own organisation and a super anywhere. Everyone
+    else — a reviewer too, even the assigned one — gets the file's answer (403 without the `scholars`
+    key, 404 outside the fence). S6e part 1 review L4 (owner, 11 Dec): a MENTOR-ONLY caller is answered
+    404 even for their own current scholar (`mentor_hidden`, the door Money, Contract, Letters and
+    Activity use), so the thank-yous are hidden exactly as those tabs are: one answer, never a louder
+    403 that would say the door exists for them.
   * DECIDE (`may_decide_thanks`, the ONE home of the rule): today the scholar-file write,
     `_may_write_file` — a `scholars` holder of the file's organisation (a super passes every key). A
     mentor never decides (`_file_for` refuses their POST; `_may_write_file` is false for them). The
@@ -26,7 +29,7 @@ from rest_framework.response import Response
 from .. import in_programme as in_programme_service
 from ..models import GraduationMessage
 from ..serializers_admin import AdminGraduationMessageSerializer
-from .scholars import _ScholarsBase, _staff_names
+from .scholars import _ScholarsBase
 
 logger = logging.getLogger('apps.scholarship.views_admin')
 
@@ -42,28 +45,20 @@ class _ThanksBase(_ScholarsBase):
 
 class AdminScholarThanksView(_ThanksBase):
     """GET admin/scholarship/scholars/<pk>/graduation-messages/ — the scholar's thank-yous, newest
-    first, and `may_decide` (served, never derived on the web: the scholar-file write rule). A mentor
-    reads them with `may_decide` false and the decider's NAME in `approved_by`, never an email (S1
-    ruling A)."""
+    first, and `may_decide` (served, never derived on the web: the scholar-file write rule). A
+    mentor-only caller gets 404 (S6e part 1 review L4: `mentor_hidden`); `mentor_methods` stays so a
+    mentor login gets that same 404, as on the other hidden tabs, rather than `get_admin`'s 403."""
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         logger.info('AUDIT graduation_messages_read admin_id=%s app_id=%s', admin.id, app.id)
         # org-fence: `app` came through _file_for (the scholar file's own fence) just above.
         rows = list(GraduationMessage.objects.filter(application=app).order_by('-created_at', '-id'))
         messages = AdminGraduationMessageSerializer(rows, many=True).data
-        as_mentor = self._as_mentor(admin)
-        if as_mentor:
-            names = _staff_names(m['approved_by'] for m in messages)
-            for m in messages:
-                m['approved_by'] = names.get((m['approved_by'] or '').lower(), '')
-                m['review_note'] = ''   # staff-only, as the activity log's internal rows (review round)
-        # A mentor is read-only (`_file_for`); not asking the rule for them saves its scope read.
-        return Response({'messages': messages,
-                         'may_decide': not as_mentor and self.may_decide_thanks(admin, app)})
+        return Response({'messages': messages, 'may_decide': self.may_decide_thanks(admin, app)})
 
 
 class AdminScholarThanksReviewView(_ThanksBase):

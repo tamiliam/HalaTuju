@@ -944,26 +944,22 @@ class TestTheOverviewPendingCardsQueryBudget(TestCase):
 
 #: Sprint THANKS-SCHOLARS (2026-11-16): the scholar file's thank-you read (`views_admin/scholar_thanks.py`,
 #: `AdminScholarThanksView`; it replaced the case page's `applications/<pk>/graduation-messages/`). The file
-#: fence, then ONE list query: a message costs nothing extra, so the readings are EQUAL. A mentor's reading
-#: adds the ONE staff-name query (S1 ruling A: a name, never an email), however many messages there are.
+#: fence, then ONE list query: a message costs nothing extra, so the readings are EQUAL. S6e (owner,
+#: 2026-12-11): thank-yous are hidden from mentors (404), so the mentor reading is gone.
 THANKS_ROUTE = 'api/v1/admin/scholarship/scholars/<int:pk>/graduation-messages/'
 THANKS_BUDGETS = {key: RECORD.get(key) for key in (
-    f'{THANKS_ROUTE}::GET::1-message', f'{THANKS_ROUTE}::GET::3-messages',
-    f'{THANKS_ROUTE}::GET::3-messages-mentor')}
+    f'{THANKS_ROUTE}::GET::1-message', f'{THANKS_ROUTE}::GET::3-messages')}
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,
                    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class TestTheScholarThanksReadQueryBudget(TestCase):
-    """A scholar's thank-yous, counted, read by an organisation admin (a `scholars` holder) or the
-    student's mentor."""
+    """A scholar's thank-yous, counted, read by an organisation admin (a `scholars` holder)."""
 
     def _reading(self, key):
         import datetime
         from django.utils import timezone
-        from apps.scholarship import mentoring
         from apps.scholarship.models import GraduationMessage
-        from apps.scholarship.tests.test_mentoring import make_mentor
         n = int(key.split('::')[2].split('-')[0])
         org = make_org()
         lead = make_admin('org_admin', owning_org=org)
@@ -972,12 +968,7 @@ class TestTheScholarThanksReadQueryBudget(TestCase):
         for i in range(n):
             GraduationMessage.objects.create(application=app, raw_text=f'Thank you {i}.', status='rejected',
                                              approved_by=lead.email)
-        reader = lead
-        if key.endswith('-mentor'):
-            mentor = make_mentor(org)
-            mentoring.assign(lead, app, mentor, email_student=False)
-            reader = mentoring._login(mentor)
-        client, url = authed_client(reader), f'/{THANKS_ROUTE}'.replace('<int:pk>', str(app.pk))
+        client, url = authed_client(lead), f'/{THANKS_ROUTE}'.replace('<int:pk>', str(app.pk))
         self.assertEqual(client.get(url).status_code, 200)               # warm-up
         with CaptureQueriesContext(connection) as captured:
             response = client.get(url)

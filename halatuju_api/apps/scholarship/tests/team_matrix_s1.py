@@ -29,6 +29,9 @@ it to the mentors (`teamTablesMatrix.test.ts`, `s1Moves.ts`).
 
 S5 (owner 3 Dec, Q1 = B): a mentor login's activity POST is opted in (a plain note on a CURRENT student), so
 the probe, no student of theirs, answers 404 like the reads. Every other write of theirs stays 403.
+
+S6e review 1 (owner): a mentor login's meeting POST from Scholars is opted in the same way (their CURRENT
+scholar only), so that probe answers 404 too.
 """
 
 SCHOLARS_PREFIX = 'api/v1/admin/scholarship/scholars/'
@@ -44,6 +47,8 @@ S1_GROWTH = 'GET api/v1/admin/scholarship/scholars/<int:pk>/development/'
 S1_GROWTH_FILE = 'GET api/v1/admin/scholarship/scholars/<int:pk>/development/<int:mid>/file/'
 #: S5: the one write a mentor login's call reaches (`mentor_methods = ('get', 'post')`).
 S5_NOTE = 'POST api/v1/admin/scholarship/scholars/<int:pk>/activity/'
+#: S6e review 1: the meeting log a mentor login's call reaches (`mentor_methods = ('post',)`).
+S6E_MEETING = 'POST api/v1/admin/scholarship/scholars/<int:pk>/mentoring/sessions/'
 
 
 def _s1b_mentor_cells(shape, before):
@@ -54,7 +59,7 @@ def _s1b_mentor_cells(shape, before):
             continue
         if p == S1_LIST:
             out[p] = 200
-        elif method == 'GET' or S1B_MENTORS[shape] or p == S5_NOTE:
+        elif method == 'GET' or S1B_MENTORS[shape] or p in (S5_NOTE, S6E_MEETING):
             out[p] = 404
     return out
 

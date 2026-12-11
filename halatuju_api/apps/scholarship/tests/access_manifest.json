@@ -3785,14 +3785,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a"
+    "admin_a",
+    "mentor_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a (S6e review 1, owner: a mentor logs a meeting with their own current scholar from Scholars, through mentor_desk.log_own_session, as My students does); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/money/",
@@ -3847,15 +3848,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "mentor_a"
+    "admin_a"
    ],
    "hide": [
-    "org_admin_b"
+    "org_admin_b",
+    "mentor_a"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "THANKS-SCHOLARS (owner 2026-11-16, thank-yous are scholar maintenance): the scholar file's read (_file_for); reached by super, org_admin_a, admin_a, mentor_a (read-only, may_decide false); refused to reviewer_a (assigned, review key alone), reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "THANKS-SCHOLARS (owner 2026-11-16, thank-yous are scholar maintenance): the scholar file's read (_file_for); reached by super, org_admin_a, admin_a; mentor_a 404 (S6e review 1, owner: thank-yous are hidden from mentors, like Money, Contract, Letters and Activity); refused to reviewer_a (assigned, review key alone), reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/graduation-messages/<int:message_id>/review/",

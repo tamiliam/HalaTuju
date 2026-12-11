@@ -3,8 +3,9 @@
 A graduation thank-you is read and decided from the SCHOLAR FILE, under the file's own rules
 (`views_admin/scholar_thanks.py`, `_ScholarsBase`), no longer by the `review` key from the case page:
 - GET `admin/scholarship/scholars/<pk>/graduation-messages/` — `_file_for`: `scholars` holders in their own
-  organisation, a super anywhere, a mentor ONLY for a current student (read-only, names never emails);
-  everyone else one 404 (outside the fence) or 403 (no `scholars` key). It serves `may_decide`.
+  organisation and a super anywhere; a mentor-only caller 404 even for a current student (S6e part 1
+  review L4, owner 11 Dec); everyone else one 404 (outside the fence) or 403 (no `scholars` key). It
+  serves `may_decide`.
 - POST `.../graduation-messages/<message_id>/review/` — `_may_write_file`; a mentor never decides. The order
   is fence → validate → lock: a message outside the file is the same 404 as a missing one; the re-scan of
   the scrubbed text (400 `scrubbed_leak`), `bad_text`, `bad_action` and the row lock stay.
@@ -157,24 +158,20 @@ class ThanksOnTheScholarFileTest(TestCase):
         self.assertEqual(self._post(self.org_admin, {'action': 'approve'}, app=no_file, msg_id=msg.id).status_code,
                          404)
 
-    # ── the mentor: read-only, names never emails ─────────────────────────────────────────────
+    # ── the mentor: hidden (S6e part 1 review L4), never decides ─────────────────────────────────────────────
     def _mentor_of(self, app):
         mentor = make_mentor(self.org)
         mentoring.assign(self.org_admin, app, mentor, email_student=False)
         mail.outbox.clear()
         return mentoring._login(mentor)
 
-    def test_a_mentor_reads_their_student_read_only_with_names(self):
+    def test_a_mentor_of_their_own_student_is_answered_404(self):
+        """S6e part 1 review L4 (owner, 11 Dec), a DECLARED flip: the thank-yous are hidden from a mentor as
+        Money, Contract, Letters and Activity are — the same 404 as a scholar not theirs."""
         login = self._mentor_of(self.app)
         self._post(self.org_admin, {'action': 'reject', 'review_note': 'Please write it again.'})
         r = self._get(login)
-        self.assertEqual(r.status_code, 200, r.content)
-        body = r.json()
-        self.assertIs(body['may_decide'], False)
-        self.assertEqual(body['messages'][0]['approved_by'], 'Siti Lead')
-        self.assertNotIn(self.org_admin.email, r.content.decode())
-        # The reject note is staff-only: a mentor gets it blank, never the words.
-        self.assertEqual(body['messages'][0]['review_note'], '')
+        self.assertEqual(r.status_code, 404, r.content)
         self.assertNotIn('Please write it again.', r.content.decode())
 
     def test_staff_still_read_the_reject_note(self):
@@ -196,18 +193,14 @@ class ThanksOnTheScholarFileTest(TestCase):
         mentoring.assign(self.org_admin, app, person.mentor, email_student=False)
         return person
 
-    def test_staff_who_mentor_read_but_never_decide(self):
-        person = self._staff_mentor_of(self.app)
-        self.assertIs(self._get(person).json()['may_decide'], False)
-        self.assertEqual(self._post(person, {'action': 'approve'}).status_code, 403)
-        self._assert_untouched()
-
-    def test_staff_who_mentor_never_read_the_reject_note(self):
+    def test_staff_who_mentor_read_404_and_never_decide(self):
+        """S6e part 1 review L4: a team member who mentors (no `scholars` key) is hidden the thank-yous too."""
         person = self._staff_mentor_of(self.app)
         self._post(self.org_admin, {'action': 'reject', 'review_note': 'Please write it again.'})
-        body = self._get(person).json()
-        self.assertEqual(body['messages'][0]['review_note'], '')
-        self.assertNotIn('Please write it again.', str(body))
+        r = self._get(person)
+        self.assertEqual(r.status_code, 404, r.content)
+        self.assertNotIn('Please write it again.', r.content.decode())
+        self.assertEqual(self._post(person, {'action': 'approve'}).status_code, 403)
 
     def test_a_mentor_login_of_another_student_reads_404_and_posts_403(self):
         login = self._mentor_of(self.other_app)

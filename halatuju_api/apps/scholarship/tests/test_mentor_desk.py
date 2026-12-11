@@ -462,7 +462,10 @@ class TestTheMentorMethodsAreTheListedOnes(TestCase):
         # Sprint S5 (owner 3 Dec) — and the ONE scholar write: a plain note on their current student's log.
         'AdminScholarActivityView': ('get', 'post'),
         # Sprint THANKS-SCHOLARS — the scholar's graduation thank-yous, read only (the decide POST none).
+        # S6e: the GET now answers a mentor 404 (hidden, like Money), kept listed so the login's 404 matches.
         'AdminScholarThanksView': ('get',),
+        # S6e review 1 (owner) — log a meeting with their own current scholar from Scholars, as My students does.
+        'AdminScholarMentoringSessionsView': ('post',),
     }
 
     def test_the_closed_list(self):

@@ -133,9 +133,11 @@ class AdminScholarMentoringSessionsView(_MentoringBase):
     is "I am worried about this student"), and gets their own tab back (`_mentor_body`). The switch off
     ("Mentor assigned students") is 403 before any lookup; another mentor's scholar or an ended
     assignment is 404. Admins with `mentoring.edit` are unchanged (`mentoring.log_session`).
-    ⚠ NOT YET opted in for a MENTOR LOGIN (`mentor_methods`): the closed list of mentor doors
-    (`test_mentor_desk.TestTheMentorMethodsAreTheListedOnes`) must declare it first, a lead's call. Until
-    then a team member who mentors logs here, and a mentor login is refused by `get_admin` (403)."""
+    A MENTOR LOGIN is opted in (`mentor_methods`, owner-approved review M1, 11 Dec; declared in
+    `test_mentor_desk.TestTheMentorMethodsAreTheListedOnes`): the POST alone, never a GET here. Only the
+    fields My students' form sends are read (met_on, mode, minutes, notes, next_step, a literal `concern:
+    true`); who logged it, the mentor and the assignment come from the lock, never from the body."""
+    mentor_methods = ('post',)
 
     def post(self, request, pk):
         app, admin, err = self._mentoring_file(request, pk, mentor_may_write=True)
@@ -150,6 +152,10 @@ class AdminScholarMentoringSessionsView(_MentoringBase):
                     concern=data.get('concern') is True)
             except mentoring.MentoringError as e:
                 return _mentoring_refusal(e.code)
+            # My students' own answer to a race: ended (or changed) between the write and this read, the
+            # meeting is saved and nothing of the file is served (`AdminMentorStudentSessionsView`).
+            if mentor_desk.assignment_for(admin, pk) is None:
+                return Response({'saved': True}, status=status.HTTP_201_CREATED)
             return Response(self._mentor_body(admin, app), status=status.HTTP_201_CREATED)
         try:
             mentoring.log_session(admin, app, met_on=data.get('met_on'), mode=data.get('mode'),

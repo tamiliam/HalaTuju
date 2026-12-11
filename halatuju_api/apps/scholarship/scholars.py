@@ -74,9 +74,12 @@ ASKED_FOR_HELP_Q = (Q(help_university__in=('yes', 'unsure')) | Q(help_scholarshi
 MENTORING_FILTERS = ('no_mentor', 'asked_for_help', 'mentor_concerned')
 
 
-def _open_concern(app_ref):
-    """S7c: a concern the mentor raised that staff have not marked handled."""
-    return MentoringSession.objects.filter(application=app_ref, concern=True, concern_handled_at__isnull=True)
+def _open_concern(app_ref, mentor_id=None):
+    """S7c: a concern the mentor raised that staff have not marked handled. ``mentor_id`` (S6e part 1 review
+    L2): a MENTOR-ONLY reader's own mentor id — then only the concerns THEY logged count, the Mentoring tab's
+    own rule (`mentoring_read.file_payload(mentor_id=...)`), so a previous mentor's open worry is not shown."""
+    rows = MentoringSession.objects.filter(application=app_ref, concern=True, concern_handled_at__isnull=True)
+    return rows if mentor_id is None else rows.filter(logged_by_mentor=True, mentor_id=mentor_id)
 
 
 def _open_assignment(app_ref):
@@ -104,9 +107,10 @@ def _activity(application, with_internal):
     return rows if with_internal else rows.filter(internal=False)
 
 
-def annotate(qs, *, with_internal=True):
+def annotate(qs, *, with_internal=True, concern_mentor_id=None):
     """The per-row facts a list needs, as subqueries on ONE query (no per-row read). A mentor's list
-    passes `with_internal=False`: the same subquery, filtered, so still no per-row read."""
+    passes `with_internal=False`: the same subquery, filtered, so still no per-row read; and
+    `concern_mentor_id`, their mentor id, so "Mentor concerned" counts only their own (`_open_concern`)."""
     return (qs.select_related('profile', 'programme', 'owning_organisation__configuration')
             .annotate(latest_cgpa=_latest('cgpa'), latest_semester=_latest('semester'),
                       latest_result_at=_latest('created_at'), latest_graduated=_latest('graduated'),
@@ -121,7 +125,7 @@ def annotate(qs, *, with_internal=True):
                       # S7b: the current mentor (their login's name) — one subquery, no per-row read.
                       has_mentor=Exists(_open_assignment(OuterRef('pk'))),
                       mentor_name=Subquery(_mentor_name(OuterRef('pk'))),
-                      has_open_concern=Exists(_open_concern(OuterRef('pk'))))
+                      has_open_concern=Exists(_open_concern(OuterRef('pk'), concern_mentor_id)))
             # Something she sent THIS term is waiting for the officer: not her lateness (review M3).
             .annotate(pending_for_due=Exists(SemesterResult.objects.filter(
                 application=OuterRef('pk'), review_status=PENDING,
@@ -185,10 +189,13 @@ def below_minimum_q(custom=None):
     return below & cond
 
 
-def filter_rows(qs, *, substate='', on_hold=False, search='', below=None, overdue=None, mentoring=''):
+def filter_rows(qs, *, substate='', on_hold=False, search='', below=None, overdue=None, mentoring='',
+                with_ic=True):
     """`below` (from `below_minimum_q`) narrows to the students under their minimum; `overdue`
     (from `overdue_q`) to those with a result past due and grace (S4b); `mentoring` (S7b) to
-    `no_mentor` or `asked_for_help` (an ANNOTATED queryset)."""
+    `no_mentor` or `asked_for_help` (an ANNOTATED queryset). `with_ic=False` (S6e part 1 review M2, a
+    MENTOR-ONLY caller): the search never reads the IC — name, #id, email and phone only (what they are
+    served), so a mentor cannot find a scholar by an IC they were never shown."""
     if mentoring == 'no_mentor':
         qs = qs.filter(has_mentor=False)
     elif mentoring == 'asked_for_help':
@@ -204,21 +211,29 @@ def filter_rows(qs, *, substate='', on_hold=False, search='', below=None, overdu
     if on_hold:
         qs = qs.filter(maintenance_substate='on_hold')
     text = (search or '').strip()
-    if not text:
-        return qs
+    return _searched(qs, text, with_ic) if text else qs
+
+
+def _searched(qs, text, with_ic):
+    """`filter_rows`' search, on its own frame (few locals, so an error report's frame keeps `digits` and
+    the Sentry scrub is tested on it, `test_sentry_scrub`)."""
     if text.startswith('#') and text[1:].isdigit():
         return qs.filter(pk=int(text[1:]))      # `#104` is an application number and nothing else
     # The Applications search (`apps.courses.search.apply_people_search`): name / IC / phone / email,
     # IC and phone matched DIGITS-ONLY on both sides, so `000101140001` and a `000101` prefix find
     # `000101-14-0001`. Its own expression is reused rather than the function, because a bare
     # number may ALSO be an application number, and that alternative has to join the same OR.
-    cond = (Q(profile__name__icontains=text) | Q(profile__nric__icontains=text)
+    cond = (Q(profile__name__icontains=text)
             | Q(profile__contact_email__icontains=text) | Q(notify_email__icontains=text))
+    if with_ic:
+        cond |= Q(profile__nric__icontains=text)
     digits = re.sub(r'\D', '', text)
     if digits:
-        qs = qs.annotate(_nric_digits=courses_public.digits_expr('profile__nric'),
-                         _phone_digits=courses_public.digits_expr('profile__contact_phone'))
-        cond |= Q(_nric_digits__icontains=digits) | Q(_phone_digits__icontains=digits)
+        qs = qs.annotate(_phone_digits=courses_public.digits_expr('profile__contact_phone'))
+        cond |= Q(_phone_digits__icontains=digits)
+        if with_ic:
+            qs = qs.annotate(_nric_digits=courses_public.digits_expr('profile__nric'))
+            cond |= Q(_nric_digits__icontains=digits)
     if text.isdigit():
         cond |= Q(pk=int(text))
     return qs.filter(cond)
@@ -321,9 +336,10 @@ def _asked(app):
     return h['university'] or h['scholarship'] or h['flagged']
 
 
-def file_payload(app, *, with_internal=True):
-    """The file header + Overview cards for ONE application the view has fenced. A mentor's file
-    passes `with_internal=False` (its "last activity" ignores Staff-only rows)."""
+def file_payload(app):
+    """The file header + Overview cards for ONE application the view has fenced, for an ADMIN (a `scholars`
+    holder). A mentor-only caller never reaches it (S6e part 1: `mentor_file_payload`), so the "last activity"
+    reads every row, Staff-only ones included."""
     from . import results_expectations
     from .payments import _remaining, paid_to_date
     latest = latest_accepted(app)
@@ -333,7 +349,7 @@ def file_payload(app, *, with_internal=True):
     last = (Disbursement.objects.filter(application=app, status__in=Disbursement.PAID)
             .order_by('-released_at', '-id').values('amount', 'released_at').first())
     agreement = BursaryAgreement.objects.filter(application=app).first()
-    last_activity = (_activity(app, with_internal)
+    last_activity = (_activity(app, True)
                      .order_by('-created_at', '-id').values_list('created_at', flat=True).first())
     result = _result(latest['cgpa'], latest['semester'], latest['created_at']) if latest else None
     return {
@@ -435,6 +451,17 @@ def controls(app, *, can_write, can_hold, can_review_results=None, can_write_act
                           if can_close and post_award and not refusal else []),
         'close_refusal': refusal,
     }
+
+
+def mentor_controls(app, *, can_write_activity):
+    """`controls` for a MENTOR-ONLY caller (S6e part 1 review L1): every header offer off and no close
+    refusal, built WITHOUT the money read `controls` makes (`closure.has_live_money`) — the money is not
+    theirs to know, even as a reason. The ONE offer left is the activity note, served as its door
+    (`base.note_rights`, S5): a mentor still adds a plain note while the file is in maintenance."""
+    return {'can_review_results': False,
+            'can_write_activity': bool(can_write_activity and maintenance_scope.is_in_maintenance(app)),
+            'can_mark_staff_only': False, 'can_set_substate': False, 'can_hold': False,
+            'close_reasons': [], 'close_refusal': ''}
 
 
 def result_dict(row, *, names=None):

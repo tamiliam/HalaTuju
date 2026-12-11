@@ -362,14 +362,6 @@
       "ledger": "query_budgets",
       "key": "api/v1/admin/scholarship/scholars/<int:pk>/graduation-messages/::GET::3-messages",
       "value": 4
-    },
-    {
-      "on": "2026-11-16",
-      "by": "sprint THANKS-SCHOLARS",
-      "why": "Three messages read by the student's mentor (read-only): the mentor fence and the ONE staff-name query (S1 ruling A, a name never an email). Measured 8 on 2026-11-16, and 8 for one message too: flat in the messages.",
-      "ledger": "query_budgets",
-      "key": "api/v1/admin/scholarship/scholars/<int:pk>/graduation-messages/::GET::3-messages-mentor",
-      "value": 8
     }
   ],
   "_history": [
