@@ -14,10 +14,12 @@ const SCAN: Record<string, string> = {
   ta: 'அல்லது, அச்சிட்ட ஆவணத்தின் ஸ்கேனைப் பதிவேற்றலாம்.',
 }
 const KEYS: Record<string, Record<string, string>> = {
-  'scholarship.consent.blocker.offer_letter_unreadable': FULL,
-  'scholarship.consent.blocker.results_slip_unreadable': SCAN,
   'scholarship.consent.blocker.income_document_unreadable': SCAN,
-  'scholarship.consent.blocker.higher_results_unreadable': FULL,
+  // Request #90 P2d2: the student's own offer / results lines are now the card-note words (the
+  // old *_unreadable blocker lines went with their codes).
+  'scholarship.consent.notes.need.offer_letter.clearer': FULL,
+  'scholarship.consent.notes.need.results_slip.clearer': FULL,
+  'scholarship.consent.notes.need.higher_results.clearer': FULL,
   'scholarship.actionCentre.item.offer_unreadable.desc': FULL,
   'scholarship.actionCentre.item.results_slip_unreadable.desc': FULL,
   'scholarship.actionCentre.item.higher_results_unreadable.desc': FULL,
@@ -31,8 +33,8 @@ const get = (msgs: any, key: string): string => key.split('.').reduce((o, k) => 
 describe('unreadable texts offer a photo or scan of the printed document', () => {
   it('pins the English text for one key of each version', () => {
     const en = load('en')
-    expect(get(en, 'scholarship.consent.blocker.offer_letter_unreadable')).toBe(
-      "We couldn't read your offer letter — please re-upload a clearer copy in the Documents step. " +
+    expect(get(en, 'scholarship.consent.notes.need.offer_letter.clearer')).toBe(
+      'A clearer copy of the same offer letter: flat, in good light, all four corners showing. ' +
         'You can also upload a clear photo or scan of the printed document.',
     )
     expect(get(en, 'scholarship.consent.blocker.income_document_unreadable')).toBe(

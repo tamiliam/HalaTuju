@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 P2d2 - the Blockers box and the student consent page read the cards (2026-12-11, branch feat/req90-p2d2, not live)
+
+- Officer Blockers box (mock v2): "Still needed before consent", the unfinished form steps by name ("All done." when none), then one sentence per red band naming the red cards ("See the cards."), then today's income lines; no "stuck at" line. Student consent page: a red card's line is its served note row (`card_notes`), in the cockpit's Found / Needed words without points (`lib/cardNoteRows.ts`, words copied under `scholarship.consent.notes`). The 14 removed blocker codes' labels are gone (en/ms/ta).
+
 ### feat: Request #90 P2d1 - the AI Prediction tiles show the band only, and one row per card says why (2026-12-11, branch feat/req90-p2d1, not live)
 
 - Review r1 fixes: a card is band-only only when a note is served for it; a card with no note (not scored by points, empty or absent `ai_card_notes`) keeps today's subtitle and list, with the #804 start-year reason and the declined line (B1). The Income subtitle skips the interview signals in the server order (S2). "The IC photo cannot be read" only when every IC chip is unreadable (N1). New `cardNotesDrift.test.ts` pins INTERVIEW_SIGNALS to SOFT_EVIDENCE and READ_CHIPS to card_points.WEIGHTS (N2). The row's text column wraps long names (N3). The three "clearer copy" row texts drop the "You can also upload" sentence (S1).

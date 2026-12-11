@@ -4,11 +4,17 @@
  * BLOCKERS — exactly what this student still owes, in the OFFICER's voice, plus the org-admin's
  * manual "you haven't submitted yet" reminder.
  *
- * ⚠ Lifted out of `view.tsx` whole at code health H14. Every line below is the line it was.
+ * ⚠ Lifted out of `view.tsx` whole at code health H14.
+ *
+ * Request #90 P2d2 (key doc v1.2 "The Blockers box", mock v2): under "Still needed before consent"
+ * the box lists the unfinished form steps by name ("All done." when none), then the documents:
+ * one sentence per red band naming the red cards ("See the cards"), then today's income lines
+ * (Income stays as it is until Sprint 3). No "stuck at" line.
  */
 import {
   showsBlockerBox,
-  stuckStep,
+  groupBlockers,
+  formStepLabelKey,
   blockerLabelKey,
   blockerVars,
   nudgeButton,
@@ -38,35 +44,55 @@ export function BlockersPanel({ app, t, busy, role, nudgeMsg, doNudge }: {
             (BLOCKER_BOX_STATUSES — drop `profile_complete` there to retire it). ── */}
       {showsBlockerBox(app.status) && (() => {
         const codes = app.consent_blockers || []
-        const step = stuckStep(codes)
+        const { formSteps, cardBands, documents } = groupBlockers(codes)
+        const B = 'admin.scholarship.blockers'
         return (
           <div className="border-b border-ground-100 py-4 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm space-y-3">
             <h2 className="text-base font-semibold tracking-tight text-ground-900">
-              {t('admin.scholarship.blockers.title')}
+              {t(`${B}.title`)}
             </h2>
             {codes.length > 0 ? (
-              <div className="rounded-lg border border-caution-200 bg-caution-50 p-3 text-sm">
-                <p className="font-medium text-caution-900">{t('admin.scholarship.blockers.owes')}</p>
-                <ul className="mt-1.5 ml-5 list-disc space-y-1 text-caution-800">
-                  {codes.map((raw) => {
-                    // Income codes are member-qualified ("parent_ic_missing:mother") so the line
-                    // names the person — or (TD-403) year-qualified ("str_stale:2025"), so it names
-                    // the year; everything else is a plain code.
-                    const vars = blockerVars(raw, t)
-                    return (
-                      <li key={raw}>
-                        {vars ? t(blockerLabelKey(raw), vars) : t(blockerLabelKey(raw))}
-                      </li>
-                    )
-                  })}
-                </ul>
-                {step && (
-                  <p className="mt-2.5 text-caution-900">
-                    {t('admin.scholarship.blockers.stuck', {
-                      step: t(`admin.scholarship.blockers.step.${step}`),
-                    })}
+              <div className="space-y-1.5 break-words rounded-lg border border-caution-200 bg-caution-50 p-3 text-sm text-caution-800">
+                <p className="font-medium text-caution-900">{t(`${B}.stillNeeded`)}</p>
+                <p className="pt-1 font-semibold text-caution-900">{t(`${B}.formSteps`)}</p>
+                {formSteps.length > 0 ? (
+                  <ul className="ml-5 list-disc space-y-1">
+                    {formSteps.map((raw) => <li key={raw}>{t(formStepLabelKey(raw))}</li>)}
+                  </ul>
+                ) : (
+                  <p>{t(`${B}.allDone`)}</p>
+                )}
+                <p className="pt-1 font-semibold text-caution-900">{t(`${B}.documents`)}</p>
+                {cardBands.length > 0 && (
+                  <p data-testid="blockers-cards">
+                    {cardBands.map(({ band, cards }) => (
+                      <span key={band}>
+                        {t(`${B}.cardsInBand_${cards.length === 1 ? 'one' : 'other'}`, {
+                          n: String(cards.length),
+                          band: t(`admin.scholarship.verdict.band.${band}`),
+                          cards: cards.map((c) => t(`admin.scholarship.verdict.fact.${c}`)).join(', '),
+                        })}{' '}
+                      </span>
+                    ))}
+                    {t(`${B}.seeCards`)}
                   </p>
                 )}
+                {documents.length > 0 && (
+                  <ul className="ml-5 list-disc space-y-1">
+                    {documents.map((raw) => {
+                      // Income codes are member-qualified ("parent_ic_missing:mother") so the line
+                      // names the person, or (TD-403) year-qualified ("str_stale:2025"), so it names
+                      // the year; everything else is a plain code.
+                      const vars = blockerVars(raw, t)
+                      return (
+                        <li key={raw}>
+                          {vars ? t(blockerLabelKey(raw), vars) : t(blockerLabelKey(raw))}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+                {cardBands.length === 0 && documents.length === 0 && <p>{t(`${B}.allDone`)}</p>}
               </div>
             ) : !app.completeness.consent_done ? (
               /* Nothing outstanding but consent not yet given — the gate never emits a

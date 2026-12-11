@@ -3,9 +3,10 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useT } from '@/lib/i18n'
 import { isYearQualified } from '@/lib/blockerCodes'
+import { cardNoteRowWords } from '@/lib/cardNoteRows'
 import {
   getConsentStatus, recordConsent, listDocuments,
-  type ApplicantDocument, type ConsentStatus,
+  type ApplicantDocument, type CardNote, type ConsentStatus,
 } from '@/lib/api'
 import Toggle from '@/components/Toggle'
 import FieldLabel from '@/components/FieldLabel'
@@ -22,6 +23,9 @@ function renderRich(body: string): React.ReactNode[] {
       : <strong key={i}>{chunk}</strong>
   )
 }
+
+/** #90 P2d2: the card row words on the student page (the same words as the officer's rows). */
+const NOTES = 'scholarship.consent.notes'
 
 /** S19 — the 7 structured codes that match Consent.GUARDIAN_RELATIONSHIPS on
  *  the backend. (The guardianship letter is now optional for all of them.) */
@@ -207,6 +211,11 @@ export default function ScholarshipConsent({
   // SUP1: the "Partial match" note is about an IC, so it shows only when an IC item is listed.
   // #90 P2c: a red Identity card blocks as identity_unverifiable, which is an IC item too.
   const hasIcBlocker = blockers.some((b) => /^((parent_)?ic_|identity_unverifiable$)/.test(b.split(':')[0]))
+  // #90 P2d2 (key doc v1.2: "The student's checklist and the cockpit use the same found / needed
+  // words"): a red card's line is its served note row, in the words the officer sees (without the
+  // points). A card code with no note (the notes could not be built) keeps its own line.
+  const blockingNotes = (status?.card_notes ?? []).filter((n) => n.blocks && n.blockCode)
+  const noteFor = (code: string): CardNote | undefined => blockingNotes.find((n) => n.blockCode === code)
 
   const adultIncomplete = !checked
   const minorIncomplete =
@@ -326,6 +335,24 @@ export default function ScholarshipConsent({
           <p className="font-medium">{t('scholarship.consent.blockersHeading')}</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {blockers.map((b) => {
+              const note = noteFor(b)
+              if (note) {
+                const words = cardNoteRowWords(NOTES, note, t, { points: false })
+                return (
+                  <li key={b} data-testid={`consent-note-${note.card}`} className="break-words">
+                    <b>{t(`${NOTES}.card.${note.card}`)}</b>
+                    {words.found.length > 0 && (
+                      <span className="block">
+                        <b>{t(`${NOTES}.found`)}</b>
+                        {words.found.map((seg, i) => <span key={i}>{' '}{seg.text}.</span>)}
+                      </span>
+                    )}
+                    {words.needLabel && (
+                      <span className="block"><b>{t(words.needLabel)}</b> {words.needed.join(' ')}</span>
+                    )}
+                  </li>
+                )
+              }
               // Member-qualified income codes ("parent_ic_missing:father") name the person;
               // year-qualified ones (TD-403, "str_stale:2025") name the year; everything else is
               // a plain blocker code.
