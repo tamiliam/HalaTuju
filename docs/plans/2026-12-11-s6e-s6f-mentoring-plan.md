@@ -121,7 +121,16 @@ Picture: https://claude.ai/artifact/BSknxUjvUvVLGMRVLW6TPU. The owner agreed all
 (1) the Overview tiles open the Scholars list already filtered; (2) Results fold into the file's Profile tab;
 (3) Growth and Surveys fold into Mentoring; (4) a mentor does NOT see status (hold, probation);
 (5) a mentor does NOT see the spending chart; (6) "Last activity" leaves the list.
-Next with the owner: the mentoring details. Part 1 changes this needs are listed for Wipe Guard before any build.
+Two widenings for mentors, approved by the owner the same day: a mentor sees "About this scholar" (the
+anonymised sponsor profile) on Profile, and the results-due date (list column and header, overdue shown).
+Next with the owner: the mentoring details. Part 1 changes this needs are listed for Wipe Guard before any build:
+- List: dropdown filters (status, results standing incl. overdue, mentoring, mentor, intake) and the 7 columns;
+  new sorts (year / funded since, results due, last met); a mentor's allowed sorts gain results due, year, last met.
+- Mentor list rows and file: serve `next_due` again (approved widening), add `last_met` (their own meetings).
+- Mentor file: serve the anonymised sponsor profile text (approved widening); nothing else from the sponsor side.
+- Overview: a new `scholars` section key (tiles + mentoring row), customisable, gated by the Scholars key; the
+  list's summary tiles go.
+- Sponsorship tab (admin): a per-scholar sponsors + interactions read (new aggregation); thank-yous move here.
 
 Goal: a modern, clean Scholars area built on the Applications framework, so mentoring fits in.
 One list for admins and mentors, no actions in the list, a strong header on the file, few tabs.
